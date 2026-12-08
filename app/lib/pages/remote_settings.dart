@@ -38,6 +38,7 @@ class _RemoteSettingsState extends State<RemoteSettings> {
   final _appKey = TextEditingController();
   final _appKeyFocus = FocusNode();
   bool _draftEnable = false;
+  bool _editingAppKey = false;
   bool _saving = false;
   bool _connBusy = false;
   String? _appKeyError;
@@ -62,25 +63,32 @@ class _RemoteSettingsState extends State<RemoteSettings> {
     super.dispose();
   }
 
-  bool get _expanded => _settings.dropboxEnabled || _draftEnable;
+  bool get _showEditor => _draftEnable || _editingAppKey;
+
+  bool get _busy => _saving || _connBusy;
 
   bool get _canToggleSwitch =>
-      !_saving && (!_settings.dropboxEnabled || _settings.canDisableDropbox);
+      !_busy && (!_settings.dropboxEnabled || _settings.canDisableDropbox);
 
-  String get _switchSubtitle =>
+  String? get _switchSubtitle =>
       _settings.dropboxEnabled && !_settings.canDisableDropbox
-      ? '请先锁定当前 Dropbox 密码库后再关闭。'
-      : '使用你自己的 Dropbox 应用完成在线授权与同步。';
+      ? '请先锁定当前 Dropbox 密码库'
+      : null;
 
   void _refresh() {
     if (!mounted) return;
     final next = appSettings();
     final connections = listConnections();
     setState(() {
+      if (_settings.dropboxEnabled && !next.dropboxEnabled) {
+        _draftEnable = false;
+        _editingAppKey = false;
+        _appKeyError = null;
+        _feedback = null;
+      }
       _settings = next;
       _connections = connections;
-      if (next.dropboxEnabled) _draftEnable = false;
-      if (!_draftEnable && !_appKeyFocus.hasFocus && !_saving) {
+      if (!_showEditor && !_saving) {
         _appKey.text = next.dropboxAppKey;
       }
     });
@@ -94,15 +102,30 @@ class _RemoteSettingsState extends State<RemoteSettings> {
     });
   }
 
+  void _editAppKey() {
+    if (_busy) return;
+    setState(() {
+      _editingAppKey = true;
+      _appKeyError = null;
+      _feedback = null;
+      _appKey.text = _settings.dropboxAppKey;
+    });
+    _focusAppKey();
+  }
+
   void _cancelDraft() {
+    if (_busy) return;
     setState(() {
       _draftEnable = false;
+      _editingAppKey = false;
       _appKeyError = null;
+      _feedback = null;
       _appKey.text = _settings.dropboxAppKey;
     });
   }
 
   void _onSwitchChanged(bool next) {
+    if (!_canToggleSwitch) return;
     if (next) {
       setState(() {
         _draftEnable = true;
@@ -129,7 +152,7 @@ class _RemoteSettingsState extends State<RemoteSettings> {
   }
 
   Future<void> _saveDropbox({required bool enabled}) async {
-    if (_saving) return;
+    if (_busy) return;
     final trimmed = _appKey.text.trim();
     if (enabled && trimmed.isEmpty) {
       setState(() => _appKeyError = '请输入 App Key。');
@@ -156,6 +179,7 @@ class _RemoteSettingsState extends State<RemoteSettings> {
         _settings = next;
         _connections = listConnections();
         _draftEnable = false;
+        _editingAppKey = false;
         _appKey.text = next.dropboxAppKey;
         _feedback = enabled ? '已保存 Dropbox 设置。' : '已关闭 Dropbox 支持。';
       });
@@ -415,24 +439,7 @@ class _RemoteSettingsState extends State<RemoteSettings> {
       title: '已连接',
       child: SettingsRows(
         children: [
-          if (_connections.isEmpty)
-            ConstrainedBox(
-              key: const Key('settings-connections-empty'),
-              constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
-              child: Padding(
-                padding: ui.settingsRowPadding,
-                child: Text(
-                  '暂无远端连接。添加 WebDAV 或开启 Dropbox 后即可打开远端密码库。',
-                  style: ui.style(
-                    ui.type.body,
-                    color: ui.colors.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            )
-          else
-            for (final connection in _connections)
-              _connectionRow(ui, connection),
+          for (final connection in _connections) _connectionRow(ui, connection),
           Padding(
             padding: ui.settingsRowPadding.copyWith(
               top: KSpace.sm,
@@ -467,6 +474,43 @@ class _RemoteSettingsState extends State<RemoteSettings> {
     );
   }
 
+  Widget _appKeySummary(KUi ui) {
+    final appKey = _settings.dropboxAppKey;
+    final summary = appKey.length > 10
+        ? '${appKey.substring(0, 4)}…${appKey.substring(appKey.length - 4)}'
+        : appKey;
+    return Padding(
+      key: const Key('settings-dropbox-summary'),
+      padding: ui.settingsRowPadding,
+      child: Row(
+        spacing: KSpace.md,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('App Key', style: ui.style(ui.settingsRowTitle)),
+                Text(
+                  summary,
+                  style: ui
+                      .monospace(ui.type.caption)
+                      .copyWith(color: ui.colors.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          KButton(
+            '修改',
+            key: const Key('settings-dropbox-edit'),
+            kind: KButtonKind.quiet,
+            onPressed: _busy ? null : _editAppKey,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
@@ -484,10 +528,11 @@ class _RemoteSettingsState extends State<RemoteSettings> {
                 fill: Colors.transparent,
                 title: '开启 Dropbox 支持',
                 subtitle: _switchSubtitle,
-                value: _expanded,
+                value: _settings.dropboxEnabled || _draftEnable,
                 onChanged: _canToggleSwitch ? _onSwitchChanged : null,
               ),
-              if (_expanded)
+              if (_settings.dropboxEnabled && !_showEditor) _appKeySummary(ui),
+              if (_showEditor)
                 Padding(
                   padding: ui.settingsRowPadding,
                   child: Column(
@@ -499,9 +544,9 @@ class _RemoteSettingsState extends State<RemoteSettings> {
                         fieldKey: const Key('settings-dropbox-app-key'),
                         controller: _appKey,
                         focusNode: _appKeyFocus,
-                        hint: '输入 Dropbox 应用的 App Key',
+                        hint: 'App Key',
                         error: _appKeyError,
-                        enabled: !_saving,
+                        enabled: !_busy,
                         onChanged: (_) {
                           if (_appKeyError != null) {
                             setState(() => _appKeyError = null);
@@ -514,7 +559,7 @@ class _RemoteSettingsState extends State<RemoteSettings> {
                         spacing: KSpace.labelField,
                         children: [
                           Text(
-                            '回调地址',
+                            'Redirect URI',
                             style: ui.style(
                               ui.type.fieldLabel,
                               color: ui.colors.onSurfaceVariant,
@@ -526,8 +571,7 @@ class _RemoteSettingsState extends State<RemoteSettings> {
                               'settings-dropbox-copy-redirect',
                             ),
                             value: _dropboxRedirectUri,
-                            copyLabel: '复制回调地址',
-                            helper: '请添加到 Dropbox 应用后台的 Redirect URIs。',
+                            copyLabel: '复制 Redirect URI',
                             onCopy: _copyRedirect,
                           ),
                         ],
@@ -541,17 +585,16 @@ class _RemoteSettingsState extends State<RemoteSettings> {
                             key: const Key('settings-dropbox-save'),
                             kind: KButtonKind.primary,
                             busy: _saving,
-                            onPressed: _saving
+                            onPressed: _busy
                                 ? null
                                 : () => _saveDropbox(enabled: true),
                           ),
-                          if (!_settings.dropboxEnabled)
-                            KButton(
-                              '取消',
-                              key: const Key('settings-dropbox-cancel'),
-                              kind: KButtonKind.neutral,
-                              onPressed: _saving ? null : _cancelDraft,
-                            ),
+                          KButton(
+                            '取消',
+                            key: const Key('settings-dropbox-cancel'),
+                            kind: KButtonKind.neutral,
+                            onPressed: _busy ? null : _cancelDraft,
+                          ),
                         ],
                       ),
                     ],

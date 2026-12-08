@@ -3,7 +3,7 @@ import Foundation
 import XCTest
 
 private final class SyntheticWebAuthSession: WebAuthSession {
-  var prefersEphemeralWebBrowserSession = false
+  var prefersEphemeralWebBrowserSession = true
   var startResult = true
   private(set) var startCount = 0
   private(set) var cancelCount = 0
@@ -42,7 +42,7 @@ final class WebAuthTests: XCTestCase {
     let authURL = "https://auth.example.test/authorize?state=synthetic-first"
 
     authenticator.open(authURL: authURL, callbackScheme: "keelune") { firstResults.append($0) }
-    XCTAssertTrue(first.prefersEphemeralWebBrowserSession)
+    XCTAssertFalse(first.prefersEphemeralWebBrowserSession)
     XCTAssertEqual(first.startCount, 1)
     XCTAssertEqual(requestedURLs, [authURL])
     XCTAssertEqual(requestedSchemes, ["keelune"])
@@ -58,7 +58,7 @@ final class WebAuthTests: XCTestCase {
     XCTAssertEqual(firstResults, [.failure(.cancelled)])
 
     authenticator.open(authURL: authURL, callbackScheme: "keelune") { secondResults.append($0) }
-    XCTAssertTrue(second.prefersEphemeralWebBrowserSession)
+    XCTAssertFalse(second.prefersEphemeralWebBrowserSession)
     XCTAssertEqual(second.startCount, 1)
     first.completion?(URL(string: "keelune://callback?code=synthetic-stale&state=synthetic-first"), nil)
     XCTAssertEqual(firstResults, [.failure(.cancelled)])

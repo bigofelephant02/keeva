@@ -339,7 +339,7 @@ void main() {
         await _capture(tester, welcome.boundary, 'welcome-$suffix');
         await _unmount(tester);
 
-        // Dropbox off, no connection: direct WebDAV form with footnote.
+        // Dropbox off, no connection: direct WebDAV form.
         api.resetRemote();
         api.dropboxEnabled = false;
         api.connections = [];
@@ -430,6 +430,12 @@ void main() {
           tester,
           settingsOn,
           'settings-remote-on-$surface-ocean-$mode',
+        );
+        await tapRemote(tester, 'settings-dropbox-edit');
+        await _capture(
+          tester,
+          settingsOn,
+          'settings-remote-edit-$surface-ocean-$mode',
         );
         await _unmount(tester);
 

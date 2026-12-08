@@ -695,10 +695,7 @@ void main() {
         ),
       ]);
       expect(remoteInput(tester, 'password').focusNode.hasFocus, isTrue);
-      expect(
-        tester.widget<Text>(remoteKey('remote-keyfile-hint')).data,
-        '密钥文件仍只从本机选择。',
-      );
+      expect(remoteKey('remote-keyfile-hint'), findsNothing);
       await tester.enterText(remoteKey('password'), 'synthetic-unlock');
       await tapRemote(tester, 'unlock');
       expect(api.submitted(AccessIntentKind.unlockWithPassword), [
@@ -715,7 +712,7 @@ void main() {
       await mountRemoteShell(tester, api);
       await tapRemote(tester, 'open-remote');
       expect(find.text('暂无远端连接'), findsNothing);
-      expect(find.text('选择一个远端服务开始连接'), findsOneWidget);
+      expect(find.text('选择一个远端服务开始连接'), findsNothing);
       expect(find.byType(KRemoteGroup), findsOneWidget);
       expect(remoteKey('remote-add-menu'), findsNothing);
       expect(remoteKey('add-dropbox'), findsOneWidget);
@@ -816,15 +813,24 @@ void main() {
     await tapRemote(tester, 'open-remote');
     expect(remoteKey('webdav-url'), findsOneWidget);
     expect(find.text('添加 WebDAV'), findsOneWidget);
-    expect(
-      tester.widget<Text>(remoteKey('webdav-dropbox-hint')).data,
-      '如需连接 Dropbox，请先在「设置 → 远端存储」开启。',
-    );
+    expect(remoteKey('webdav-dropbox-hint'), findsNothing);
     expect(remoteKey('add-dropbox'), findsNothing);
     expect(remoteInput(tester, 'webdav-name').focusNode.hasFocus, isTrue);
     await tapRemote(tester, 'webdav-cancel');
     expect(remoteKey('remote-manager'), findsNothing);
     expect(remoteKey('open-remote'), findsOneWidget);
+    await tapRemote(tester, 'open-remote');
+    await fillWebdav(tester);
+    await tapRemote(tester, 'webdav-submit');
+    expect(api.additions, [
+      (
+        displayName: '合成 WebDAV',
+        baseUrl: 'https://dav.example.test/vaults/',
+        username: 'synthetic-user',
+      ),
+    ]);
+    expect(api.submittedSyntheticCredential, isTrue);
+    expect(remoteKey('remote-browser'), findsOneWidget);
   });
 
   testWidgets('one connection opens its browser directly', (tester) async {
