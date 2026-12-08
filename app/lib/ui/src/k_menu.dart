@@ -314,6 +314,7 @@ class KMenuRow extends StatelessWidget {
     required this.label,
     this.onPressed,
     this.selected = false,
+    this.showSelectedCheck = true,
     this.leadingCheck = false,
     this.muted = false,
     this.destructive = false,
@@ -335,7 +336,12 @@ class KMenuRow extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final bool leadingCheck;
-  final bool selected, muted, destructive, closeOnPressed, settingsRow;
+  final bool selected,
+      showSelectedCheck,
+      muted,
+      destructive,
+      closeOnPressed,
+      settingsRow;
   final Widget? leading, status;
   final FocusNode? focusNode;
 
@@ -409,10 +415,16 @@ class KMenuRow extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ui.style(
-                      settingsRow ? ui.type.rowTitle : ui.type.control,
-                      color: ink,
-                    ),
+                    style: ui
+                        .style(
+                          settingsRow ? ui.type.rowTitle : ui.type.control,
+                          color: ink,
+                        )
+                        .copyWith(
+                          fontWeight: selected && !showSelectedCheck
+                              ? KTypeTokens.medium
+                              : null,
+                        ),
                   ),
                 ),
                 if (status != null) ...[
@@ -427,7 +439,7 @@ class KMenuRow extends StatelessWidget {
                     child: status!,
                   ),
                 ],
-                if (selected && !leadingCheck) ...[
+                if (selected && !leadingCheck && showSelectedCheck) ...[
                   const SizedBox(width: KSpace.sm),
                   GlyphIcon(
                     Glyph.check,
@@ -435,15 +447,20 @@ class KMenuRow extends StatelessWidget {
                     color: c.onPrimaryContainer,
                   ),
                 ],
-                if (trailingActions.isNotEmpty)
+                if (trailingActions.isNotEmpty) ...[
+                  if (status != null ||
+                      (selected && !leadingCheck && showSelectedCheck))
+                    const SizedBox(width: KSpace.sm)
+                  else
+                    const SizedBox(width: KSpace.sm),
                   _KCompactExtent(
                     extent: extent,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: trailingActions,
                     ),
-                  )
-                else
+                  ),
+                ] else
                   const SizedBox(width: KControlShared.menuPadH),
               ],
             ),

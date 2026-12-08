@@ -393,7 +393,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   void _toggleInfo(BuildContext anchor, VaultSummary v) {
     if (_infoRef == v.id) return _closeInfo(restoreFocus: true);
     _closeInfo();
-    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
     final box = anchor.findRenderObject()! as RenderBox;
     final rect = box.localToGlobal(Offset.zero) & box.size;
     final heading =
@@ -409,8 +408,8 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         beside: menuRight,
         groupId: _menu,
         showReveal: usesDesktopWindows(defaultTargetPlatform),
-        forgetKey: compact ? Key('forget-${v.id}') : null,
-        onForget: compact && _enabled(AccessIntentKind.forgetRecent, v.id)
+        forgetKey: Key('forget-${v.id}'),
+        onForget: _enabled(AccessIntentKind.forgetRecent, v.id)
             ? () {
                 _closeInfo();
                 _forget(v.id);
@@ -786,7 +785,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           label: '最近打开的密码库',
           child: _vaultMenuContent(
             ui,
-            compact: true,
             maxListHeight: maxSheetList,
             useMenuHeadingKey: false,
             closeMenu: close,
@@ -841,7 +839,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
 
   Widget _vaultMenuContent(
     KUi ui, {
-    required bool compact,
     required double maxListHeight,
     required bool useMenuHeadingKey,
     required VoidCallback closeMenu,
@@ -881,6 +878,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                     label: v.label,
                     muted: v.unavailable,
                     selected: v.id == _selected,
+                    showSelectedCheck: false,
                     minHeight: ui.metrics.target,
                     leading: _vaultBadge(ui.colors, v),
                     focusNode: _itemNode('recent-${v.id}'),
@@ -903,7 +901,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                           key: Key('source-${v.id}'),
                           kind: v.sourceKind,
                         ),
-                      // 产品清单 §2.3：ⓘ 显示文件名、目录和 KDBX 版本。
+                      // 产品清单 §2.3：ⓘ 显示文件名、目录、KDBX 版本，并将移除入口收敛在浮层内。
                       Builder(
                         builder: (anchor) => KIconAction(
                           key: Key('info-${v.id}'),
@@ -914,17 +912,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                           onPressed: () => onInfo(anchor, v),
                         ),
                       ),
-                      // 紧凑宽度只在行尾保留 ⓘ，将移除动作收敛进库信息浮层，避免误删与标题过度截断。
-                      if (!compact)
-                        KIconAction(
-                          key: Key('forget-${v.id}'),
-                          label: '从最近打开中移除',
-                          glyph: Glyph.removeItem,
-                          onPressed:
-                              _enabled(AccessIntentKind.forgetRecent, v.id)
-                              ? () => _forget(v.id)
-                              : null,
-                        ),
                     ],
                   ),
                 ),
@@ -993,7 +980,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             label: '最近打开的密码库',
             child: _vaultMenuContent(
               ui,
-              compact: false,
               maxListHeight: (_menuMax - _menuChrome(ui)).clamp(
                 KPopover.listMin,
                 KPopover.menuMax,
