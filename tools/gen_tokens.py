@@ -140,7 +140,8 @@ def shared_glyphs(html):
                'plus', 'copy', 'open-website', 'eye', 'eye-off', 'remove-circle', 'trash', 'more',
                'back', 'empty', 'undo', 'redo', 'password-generate', 'check', 'close', 'chevron',
                'info', 'identity', 'globe', 'note', 'timer', 'paperclip', 'versions', 'download',
-               'settings', 'fingerprint', 'remove-item', 'generate-action')
+               'settings', 'fingerprint', 'remove-item', 'generate-action',
+               'chevron-right', 'provider-dropbox', 'provider-webdav')
     identity = ('vault', 'star', 'tag', 'password-generate', 'folder', 'trash', 'lock',
                 'identity', 'globe', 'note', 'paperclip', 'key', 'card', 'wifi', 'terminal', 'palette', 'clipboard',
                 'key-file', 'timer')
@@ -152,6 +153,9 @@ def shared_glyphs(html):
     pure_plus = ast.literal_eval(re.search(r'const purePlus = (.*?);$', html, re.M)[1])
     fixed = {**{name: linear[name] for name in linear_actions}, 'plus': pure_plus,
              'remove-item': linear['trash'], 'generate-action': linear['password-generate']}
+    for name in ('chevron-right', 'provider-dropbox', 'provider-webdav'):
+        symbol = re.search(fr'<symbol id="icon-{name}" viewBox="([^"]+)">(.*?)</symbol>', html, re.S)
+        fixed[name] = [*map(int, symbol[1].split()), symbol[2]]
     names = list(dict.fromkeys((*actions, *identity)))
     lines = ["// Generated from the four icon packs in Keelune H5. Run make tokens to update.",
              "// Solar (480 Design, CC BY 4.0), Phosphor (MIT), MingCute (Apache-2.0),",

@@ -26,18 +26,138 @@ class KSourceBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final c = ui.colors;
+    final (bg, fg, glyph, label) = switch (kind) {
+      VaultSourceKindView.local => (
+        c.neutralC,
+        c.onNeutralC,
+        Glyph.folder,
+        '本机',
+      ),
+      VaultSourceKindView.webDav => (
+        c.tealC,
+        c.onTealC,
+        Glyph.providerWebdav,
+        'WebDAV',
+      ),
+      VaultSourceKindView.dropbox => (
+        c.blueC,
+        c.onBlueC,
+        Glyph.providerDropbox,
+        'Dropbox',
+      ),
+    };
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: KControlShared.chipPadH,
         vertical: KControlShared.chipPadV,
       ),
       decoration: BoxDecoration(
-        color: ui.colors.containerHigh,
+        color: bg,
         borderRadius: BorderRadius.circular(KRadius.chip),
       ),
-      child: Text(
-        sourceKindLabel(kind),
-        style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: KSpace.xs,
+        children: [
+          GlyphIcon(glyph, size: KIconSize.sm, color: fg),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: ui.style(ui.type.caption, color: fg),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _KRemoteMarkKind { dropbox, webdav, folder, vault }
+
+/// Rounded square icon container used by remote providers, folders and vaults.
+class KRemoteMark extends StatelessWidget {
+  const KRemoteMark.provider(
+    ConnectionKindView kind, {
+    super.key,
+    this.compact = false,
+  }) : _kind = kind == ConnectionKindView.dropbox
+           ? _KRemoteMarkKind.dropbox
+           : _KRemoteMarkKind.webdav;
+
+  const KRemoteMark.folder({super.key})
+    : _kind = _KRemoteMarkKind.folder,
+      compact = false;
+
+  const KRemoteMark.vault({super.key})
+    : _kind = _KRemoteMarkKind.vault,
+      compact = false;
+
+  final _KRemoteMarkKind _kind;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KUi.of(context).colors;
+    final (bg, fg, glyph) = switch (_kind) {
+      _KRemoteMarkKind.dropbox => (c.blueC, c.onBlueC, Glyph.providerDropbox),
+      _KRemoteMarkKind.webdav => (c.tealC, c.onTealC, Glyph.providerWebdav),
+      _KRemoteMarkKind.folder => (c.orangeC, c.onOrangeC, Glyph.folder),
+      _KRemoteMarkKind.vault => (c.blueC, c.onBlueC, Glyph.vault),
+    };
+    return Container(
+      width: compact ? KIconSize.lg : KIconSize.entrySlot,
+      height: compact ? KIconSize.lg : KIconSize.entrySlot,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(
+          compact ? KRadius.chip : KRadius.navigationMark,
+        ),
+      ),
+      child: GlyphIcon(
+        glyph,
+        size: compact ? KIconSize.sm : KIconSize.md,
+        color: fg,
+      ),
+    );
+  }
+}
+
+/// Inset grouped container for remote connection and directory rows.
+class KRemoteGroup extends StatelessWidget {
+  const KRemoteGroup({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    return Container(
+      padding: const EdgeInsets.all(KSpace.xs),
+      decoration: BoxDecoration(
+        color: ui.colors.container,
+        borderRadius: BorderRadius.circular(KRadius.standardCard),
+        border: Border.all(color: ui.colors.outline, width: KStroke.border),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: KStroke.border,
+                thickness: KStroke.border,
+                indent: KSpace.xs + KIconSize.entrySlot + KSpace.md,
+                endIndent: KSpace.md,
+                color: ui.colors.outline,
+              ),
+            children[i],
+          ],
+        ],
       ),
     );
   }
@@ -72,68 +192,107 @@ class KRemoteBrowser extends StatelessWidget {
     // This is presentation of Core's folder path, not URL parsing.
     final segments = path.split('/').where((segment) => segment.isNotEmpty);
     var ancestor = '';
-    final breadcrumbs = <Widget>[
-      KButton(
-        '根目录',
-        key: const Key('remote-root'),
-        kind: KButtonKind.quiet,
-        onPressed: loading ? null : () => onFolder('/'),
-      ),
+    final parts = <({Key key, String label, String path})>[
+      (key: const Key('remote-root'), label: connection.displayName, path: '/'),
     ];
     for (final segment in segments) {
       ancestor = '$ancestor/$segment';
-      final destination = ancestor;
-      breadcrumbs.add(
-        KButton(
-          segment,
-          key: Key('remote-breadcrumb-$destination'),
-          kind: KButtonKind.quiet,
-          onPressed: loading ? null : () => onFolder(destination),
-        ),
-      );
+      parts.add((
+        key: Key('remote-breadcrumb-$ancestor'),
+        label: segment,
+        path: ancestor,
+      ));
+    }
+    final breadcrumbs = <Widget>[];
+    for (var i = 0; i < parts.length; i++) {
+      if (i > 0) {
+        breadcrumbs.add(
+          GlyphIcon(
+            Glyph.chevronRight,
+            size: KIconSize.sm,
+            color: ui.colors.onSurfaceVariant,
+          ),
+        );
+      }
+      final part = parts[i];
+      final current = i == parts.length - 1;
+      if (current) {
+        breadcrumbs.add(
+          Padding(
+            key: part.key,
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.sm,
+              vertical: KSpace.xs,
+            ),
+            child: Text(
+              part.label,
+              style: ui
+                  .style(ui.type.caption, color: ui.colors.onSurface)
+                  .copyWith(fontWeight: KTypeTokens.semibold),
+            ),
+          ),
+        );
+      } else {
+        breadcrumbs.add(
+          KButton(
+            part.label,
+            key: part.key,
+            kind: KButtonKind.quiet,
+            layout: KButtonLayout.compact,
+            textRole: ui.type.caption,
+            onPressed: loading ? null : () => onFolder(part.path),
+          ),
+        );
+      }
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          spacing: KSpace.sm,
-          children: [
-            KSourceBadge(kind: connectionSourceKind(connection.kind)),
-            Expanded(
-              child: Text(
-                connection.displayName,
-                style: ui.style(ui.type.control),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: KSpace.md),
         Semantics(
           label: '远端路径',
-          child: Wrap(
-            spacing: KSpace.xs,
-            runSpacing: KSpace.xs,
-            children: breadcrumbs,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.sm,
+              vertical: KSpace.xs,
+            ),
+            decoration: BoxDecoration(
+              color: ui.colors.container,
+              borderRadius: BorderRadius.circular(KRadius.control),
+              border: Border.all(
+                color: ui.colors.outline,
+                width: KStroke.border,
+              ),
+            ),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: KSpace.xs,
+              runSpacing: KSpace.xs,
+              children: breadcrumbs,
+            ),
           ),
         ),
         const SizedBox(height: KSpace.md),
         if (error != null) ...[
           KRemoteStatus(message: error!),
-          if (onReauthorize != null)
+          if (onReauthorize != null) ...[
+            const SizedBox(height: KSpace.sm),
             KButton(
               '重新授权',
               key: const Key('reauthorize'),
               kind: KButtonKind.tonal,
               onPressed: loading ? null : onReauthorize,
             ),
-          if (onRetry != null)
+          ],
+          if (onRetry != null) ...[
+            const SizedBox(height: KSpace.sm),
             KButton(
               '重试',
               key: const Key('remote-retry'),
               kind: KButtonKind.tonal,
               onPressed: loading ? null : onRetry,
             ),
+          ],
           const SizedBox(height: KSpace.md),
         ],
         if (loading)
@@ -148,55 +307,53 @@ class KRemoteBrowser extends StatelessWidget {
             message: '此文件夹没有密码库',
             error: false,
           )
-        else if (view != null)
-          for (final entry in view.entries)
-            Padding(
-              padding: const EdgeInsets.only(bottom: KSpace.xs),
-              child: KListAction(
-                key: Key('remote-entry-${entry.path}'),
-                label: entry.displayName,
-                onPressed: () {
-                  if (loading) return;
-                  switch (entry.kind) {
-                    case RemoteEntryKindView.folder:
-                      onFolder(entry.path);
-                    case RemoteEntryKindView.vault:
-                      onVault(entry);
-                  }
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(KSpace.sm),
-                  child: Row(
-                    spacing: KSpace.sm,
-                    children: [
-                      GlyphIcon(
+        else if (view != null && view.entries.isNotEmpty)
+          KRemoteGroup(
+            children: [
+              for (final entry in view.entries)
+                KListAction(
+                  key: Key('remote-entry-${entry.path}'),
+                  cornerRadius: KRadius.row,
+                  label: entry.displayName,
+                  onPressed: () {
+                    if (loading) return;
+                    switch (entry.kind) {
+                      case RemoteEntryKindView.folder:
+                        onFolder(entry.path);
+                      case RemoteEntryKindView.vault:
+                        onVault(entry);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(KSpace.sm),
+                    child: Row(
+                      spacing: KSpace.md,
+                      children: [
                         entry.kind == RemoteEntryKindView.folder
-                            ? Glyph.folder
-                            : Glyph.vault,
-                        size: ui.metrics.icon,
-                      ),
-                      Expanded(
-                        child: Text(
-                          entry.displayName,
-                          style: ui.style(ui.type.control),
+                            ? const KRemoteMark.folder()
+                            : const KRemoteMark.vault(),
+                        Expanded(
+                          child: Text(
+                            entry.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ui
+                                .style(ui.type.control)
+                                .copyWith(fontWeight: KTypeTokens.medium),
+                          ),
                         ),
-                      ),
-                      if (entry.kind == RemoteEntryKindView.folder)
-                        RotatedBox(
-                          quarterTurns: 2,
-                          child: GlyphIcon(Glyph.back, size: ui.metrics.icon),
-                        ),
-                    ],
+                        if (entry.kind == RemoteEntryKindView.folder)
+                          GlyphIcon(
+                            Glyph.chevronRight,
+                            size: KIconSize.sm,
+                            color: ui.colors.onSurfaceVariant,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ),
-        const SizedBox(height: KSpace.md),
-        Text(
-          '密钥文件仍只从本机选择。',
-          key: const Key('remote-keyfile-hint'),
-          style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
-        ),
+            ],
+          ),
       ],
     );
   }

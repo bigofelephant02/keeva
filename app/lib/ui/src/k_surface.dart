@@ -508,6 +508,7 @@ class KDialogShell extends StatelessWidget {
     this.maxHeight = double.infinity,
     this.scrollable = true,
     this.expandBody = false,
+    this.headerDivider = false,
     this.footer,
     this.footerDivider = false,
     this.bodyPadding,
@@ -519,15 +520,14 @@ class KDialogShell extends StatelessWidget {
   final VoidCallback? onClose;
   final Key? closeKey;
   final String closeLabel;
-  final bool footerDivider;
+  final bool headerDivider, footerDivider;
   final bool focusClose, showClose, compact, scrollable, expandBody;
   final double maxWidth, maxHeight;
   final EdgeInsetsGeometry? bodyPadding;
   final Widget child;
 
-  Widget _header(KUi ui) => Padding(
-    padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.md, KSpace.lg, 0),
-    child: Row(
+  Widget _header(KUi ui) {
+    final row = Row(
       spacing: KSpace.sm,
       children: [
         ?leading,
@@ -553,8 +553,28 @@ class KDialogShell extends StatelessWidget {
             onPressed: onClose,
           ),
       ],
-    ),
-  );
+    );
+    if (!headerDivider) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.md, KSpace.lg, 0),
+        child: row,
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        KSpace.lg,
+        KSpace.md,
+        KSpace.lg,
+        KSpace.md,
+      ),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: ui.colors.outline, width: KStroke.border),
+        ),
+      ),
+      child: row,
+    );
+  }
 
   Widget _contents(BuildContext context, BoxConstraints constraints) {
     final ui = KUi.of(context);

@@ -43,6 +43,9 @@ enum Glyph {
   fingerprint,
   removeItem,
   generateAction,
+  chevronRight,
+  providerDropbox,
+  providerWebdav,
   key,
   card,
   wifi,
@@ -267,6 +270,33 @@ const Map<Glyph, _GlyphDef> _fixedGlyphs = {
         width: 1.5,
         opacity: 1,
       ),
+    ],
+    fill: [],
+  ),
+  Glyph.chevronRight: (
+    viewBox: 24,
+    stroke: [_P('m9 6 6 6-6 6', opacity: 1)],
+    fill: [],
+  ),
+  Glyph.providerDropbox: (
+    viewBox: 24,
+    stroke: [],
+    fill: [
+      _P(
+        'M7.5 3.6 2 7.2l5.5 3.6 4.5-3.6L7.5 3.6Zm9 0L12 7.2l4.5 3.6L22 7.2l-5.5-3.6ZM2 14.4 7.5 18l4.5-3.6-4.5-3.6L2 14.4Zm14.5-3.6L12 14.4 16.5 18l5.5-3.6-5.5-3.6ZM12 15.8l-4.5 3.6L12 22l4.5-2.6-4.5-3.6Z',
+        evenOdd: false,
+        opacity: 1,
+      ),
+    ],
+  ),
+  Glyph.providerWebdav: (
+    viewBox: 24,
+    stroke: [
+      _P(
+        'M7.5 17.5h9.2a4.3 4.3 0 0 0 .8-8.53A5.5 5.5 0 0 0 6.8 7.6 4 4 0 0 0 7.5 17.5Z',
+        opacity: 1,
+      ),
+      _P('M9.5 13h5M12 10.5v5', opacity: 1),
     ],
     fill: [],
   ),

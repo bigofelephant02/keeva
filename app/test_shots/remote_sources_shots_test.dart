@@ -145,6 +145,8 @@ void main() {
           );
           await tapRemote(tester, 'connections');
           await _capture(tester, shell.boundary, 'manager-$name');
+          await tapRemote(tester, 'remote-add-menu');
+          await _capture(tester, shell.boundary, 'manager-add-menu-$name');
           await tapRemote(tester, 'add-webdav');
           await _enterSyntheticText(tester, 'webdav-name', '合成工作连接');
           await _enterSyntheticText(
@@ -164,11 +166,15 @@ void main() {
           );
           await _capture(tester, shell.boundary, 'webdav-form-$name');
           await tapRemote(tester, 'webdav-cancel');
-          await tapRemote(tester, 'connection-${syntheticWebdav.id}');
+          await tapRemote(tester, 'more-${syntheticWebdav.id}');
+          await _capture(tester, shell.boundary, 'manager-row-menu-$name');
+          await tapRemote(tester, 'browse-${syntheticWebdav.id}');
           await tapRemote(tester, 'remote-entry-/团队');
           await _capture(tester, shell.boundary, 'browser-$name');
           await tapRemote(tester, 'remote-entry-/团队/Synthetic.kdbx');
           await _capture(tester, shell.boundary, 'unlock-$name');
+          await tapRemote(tester, 'vault-trigger');
+          await _capture(tester, shell.boundary, 'unlock-chooser-$name');
           await _unmount(tester);
         });
 
