@@ -24,6 +24,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var ioExecutor: ExecutorService? = null
     private var clipboardController: ClipboardController? = null
     private var systemEventMonitor: SystemEventMonitor? = null
+    private var webAuth: AndroidWebAuth? = null
     private var pendingPickerCallback: ((Uri?) -> Unit)? = null
     private var pendingPhotoCallback: ((Uri?) -> Unit)? = null
     private var pendingCameraPermissionCallback: ((Boolean) -> Unit)? = null
@@ -94,6 +95,7 @@ class MainActivity : FlutterFragmentActivity() {
         )
         val clipboard = ClipboardController(applicationContext)
         val externalUrl = AndroidExternalUrlOpener(applicationContext)
+        val webAuthAdapter = AndroidWebAuth(AndroidCustomTabsBackend(this))
         val imageCapture = AndroidImageCaptureService(
             context = applicationContext,
             contentResolver = contentResolver,
@@ -110,6 +112,7 @@ class MainActivity : FlutterFragmentActivity() {
             clipboardPort = clipboard,
             externalUrlPort = externalUrl,
             imageCapturePort = imageCapture,
+            webAuthPort = webAuthAdapter,
         )
         val monitor = SystemEventMonitor(applicationContext) { eventName ->
             handler.emitSystemEvent(eventName)
@@ -119,6 +122,7 @@ class MainActivity : FlutterFragmentActivity() {
         clipboardController = clipboard
         channelHandler = handler
         systemEventMonitor = monitor
+        webAuth = webAuthAdapter
 
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MethodChannel(messenger, METHOD_CHANNEL).setMethodCallHandler(handler)
@@ -183,8 +187,21 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_VIEW) {
+            webAuth?.onNewIntent(intent.dataString)
+        }
+    }
+
+    override fun onPause() {
+        webAuth?.onPause()
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        webAuth?.onResume()
         val keyguard = getSystemService(KeyguardManager::class.java)
         systemEventMonitor?.onResume(keyguard?.isDeviceLocked == true)
     }
@@ -200,6 +217,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun releaseHostResources() {
+        webAuth?.close()
+        webAuth = null
         pendingPickerCallback?.invoke(null)
         pendingPickerCallback = null
         pendingPhotoCallback?.invoke(null)

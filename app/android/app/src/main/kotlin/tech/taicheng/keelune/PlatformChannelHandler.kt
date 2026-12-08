@@ -21,6 +21,7 @@ internal class PlatformChannelHandler(
     private val clipboardPort: ClipboardPort? = null,
     private val externalUrlPort: ExternalUrlPort? = null,
     private val imageCapturePort: ImageCapturePort? = null,
+    private val webAuthPort: WebAuthPort? = null,
 ) : MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
     private var eventSink: EventChannel.EventSink? = null
 
@@ -158,8 +159,10 @@ internal class PlatformChannelHandler(
                 respond(DispatchResult.Success(port.open(url)))
             }
             "openWebAuth" -> {
-                // TODO(Slice 6): Implement Custom Tabs and a custom-scheme callback.
-                respond(DispatchResult.Error("unsupported"))
+                val port = webAuthPort ?: return respond(DispatchResult.Error("unsupported"))
+                val authUrl = args?.get("authUrl") as? String ?: ""
+                val callbackScheme = args?.get("callbackScheme") as? String ?: ""
+                port.open(authUrl, callbackScheme) { result -> respond(mapWebAuthResult(result)) }
             }
             "clipboardReadImage" -> dispatchImageRead(args, respond) { port, maxEdgePx, maxBytes, cb ->
                 port.clipboardReadImage(maxEdgePx, maxBytes, cb)
@@ -274,6 +277,13 @@ internal class PlatformChannelHandler(
             } else {
                 DispatchResult.Error("failed")
             }
+        },
+    )
+
+    private fun mapWebAuthResult(result: Result<String>): DispatchResult = result.fold(
+        onSuccess = { callbackUri -> DispatchResult.Success(callbackUri) },
+        onFailure = { error ->
+            DispatchResult.Error(if (error is WebAuthException) error.code else "failed")
         },
     )
 

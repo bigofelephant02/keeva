@@ -2473,3 +2473,799 @@ fn webdav_core_contract_restart_reopens_online_through_device_credential_and_get
         "online reopen must never write to the source"
     );
 }
+
+fn dropbox_fixture() -> Fixture {
+    let mut fixture = Fixture::new();
+    fixture.core = Core::with_config(keelune_core::remote::CoreConfig {
+        dropbox_client_id: Some("synthetic-client-id".into()),
+    });
+    fixture.run(fixture.core.start(fixture.dir.path().into()));
+    fixture
+}
+
+fn dropbox_authorization(fixture: &Fixture) -> (keelune_platform::Token, url::Url) {
+    let reply = fixture.core.begin_dropbox_auth().unwrap();
+    assert!(reply.events.is_empty());
+    assert_eq!(reply.effects.len(), 1);
+    let Effect::OpenWebAuth {
+        token,
+        auth_url,
+        callback_scheme,
+    } = &reply.effects[0]
+    else {
+        panic!("Dropbox authorization must use the atomic web authorization capability");
+    };
+    assert_eq!(callback_scheme, "keelune");
+    let url = url::Url::parse(auth_url).unwrap();
+    assert_eq!(
+        url.origin().ascii_serialization(),
+        "https://www.dropbox.com"
+    );
+    assert_eq!(url.path(), "/oauth2/authorize");
+    let fields: std::collections::HashMap<_, _> = url.query_pairs().collect();
+    assert_eq!(fields.get("client_id").unwrap(), "synthetic-client-id");
+    assert_eq!(fields.get("response_type").unwrap(), "code");
+    assert_eq!(
+        fields.get("redirect_uri").unwrap(),
+        "keelune://auth/dropbox"
+    );
+    assert_eq!(fields.get("code_challenge_method").unwrap(), "S256");
+    assert_eq!(fields.get("token_access_type").unwrap(), "offline");
+    assert!(
+        !fields.contains_key("code_verifier"),
+        "private PKCE material must remain in Rust"
+    );
+    assert!(fixture.core.list_connections().is_empty());
+    (*token, url)
+}
+
+fn dropbox_callback(url: &url::Url) -> String {
+    let state = url.query_pairs().find(|(key, _)| key == "state").unwrap().1;
+    let mut callback = url::Url::parse("keelune://auth/dropbox").unwrap();
+    callback
+        .query_pairs_mut()
+        .append_pair("state", &state)
+        .append_pair("code", "synthetic-code");
+    callback.into()
+}
+
+#[test]
+fn dropbox_core_cycle1_authorization_is_bound_and_publishes_only_durable_credentials() {
+    use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+    use keelune_platform::{HttpMethod, WebAuthError};
+    use sha2::{Digest as _, Sha256};
+
+    let fixture = Fixture::new();
+    assert!(fixture.core.begin_dropbox_auth() == Err(RemoteError::DropboxNotConfigured));
+    for scenario in [
+        "success",
+        "wrong-state",
+        "wrong-host",
+        "wrong-path",
+        "wrong-scheme",
+        "duplicate-code",
+        "duplicate-state",
+        "cancel",
+        "late-callback",
+        "late-exchange",
+        "late-store",
+        "store-fails",
+        "catalog-fails",
+        "oversized",
+    ] {
+        let mut fixture = dropbox_fixture();
+        let (token, authorize) = dropbox_authorization(&fixture);
+        let mut callback = dropbox_callback(&authorize);
+        match scenario {
+            "wrong-state" => {
+                callback = "keelune://auth/dropbox?state=wrong&code=synthetic-code".into()
+            }
+            "wrong-host" => callback = callback.replace("//auth/", "//other/"),
+            "wrong-path" => callback = callback.replace("/dropbox?", "/other?"),
+            "wrong-scheme" => callback = callback.replace("keelune:", "other:"),
+            "duplicate-code" => callback.push_str("&code=other-code"),
+            "duplicate-state" => callback.push_str("&state=other-state"),
+            "late-callback" => {
+                fixture.run(fixture.core.lock());
+            }
+            _ => {}
+        }
+        let exchanged = fixture.core.report(
+            Outcome::WebAuthOpened {
+                token,
+                result: if scenario == "cancel" {
+                    Err(WebAuthError::Cancelled)
+                } else {
+                    Ok(Zeroizing::new(callback))
+                },
+            },
+            100,
+        );
+        if matches!(
+            scenario,
+            "wrong-state"
+                | "wrong-host"
+                | "wrong-path"
+                | "wrong-scheme"
+                | "duplicate-code"
+                | "duplicate-state"
+                | "cancel"
+                | "late-callback"
+        ) {
+            assert!(
+                exchanged.effects.is_empty(),
+                "rejected or revoked callbacks must never exchange authorization codes"
+            );
+            assert!(fixture.core.list_connections().is_empty());
+            continue;
+        }
+        let Effect::HttpRequest { token, request } = &exchanged.effects[0] else {
+            panic!("valid callback must exchange code in Rust");
+        };
+        assert_eq!(request.method, HttpMethod::Post);
+        assert_eq!(
+            request.url.as_str(),
+            "https://api.dropboxapi.com/oauth2/token"
+        );
+        assert_eq!(request.max_response_bytes, 4 * 1024 * 1024);
+        let form: std::collections::HashMap<_, _> =
+            url::form_urlencoded::parse(&request.body).collect();
+        assert_eq!(form.get("client_id").unwrap(), "synthetic-client-id");
+        assert_eq!(form.get("code").unwrap(), "synthetic-code");
+        assert_eq!(form.get("grant_type").unwrap(), "authorization_code");
+        assert_eq!(form.get("redirect_uri").unwrap(), "keelune://auth/dropbox");
+        assert!(!form.contains_key("client_secret"));
+        let verifier = form.get("code_verifier").unwrap();
+        assert_eq!(
+            verifier.len(),
+            43,
+            "PKCE verifier must encode 32 CSPRNG bytes"
+        );
+        let challenge = authorize
+            .query_pairs()
+            .find(|(key, _)| key == "code_challenge")
+            .unwrap()
+            .1;
+        assert!(
+            URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes())) == challenge,
+            "S256 challenge must prove the private verifier"
+        );
+        let token = *token;
+        assert!(fixture.core.begin_http_task(token));
+        if scenario == "late-exchange" {
+            fixture.run(fixture.core.shutdown());
+        }
+        let body = if scenario == "oversized" {
+            vec![b' '; 4 * 1024 * 1024 + 1]
+        } else {
+            br#"{"access_token":"synthetic-access-token","refresh_token":"synthetic-refresh-token","expires_in":14400,"token_type":"bearer","account_id":"synthetic-account"}"#.to_vec()
+        };
+        let account_request = fixture.core.report(
+            Outcome::HttpResponse {
+                token,
+                result: Ok(http_response(200, None, &body)),
+            },
+            200,
+        );
+        if matches!(scenario, "late-exchange" | "oversized") {
+            assert!(account_request.effects.is_empty());
+            assert!(fixture.core.list_connections().is_empty());
+            continue;
+        }
+        let Effect::HttpRequest { token, request } = &account_request.effects[0] else {
+            panic!("token exchange must confirm current account in Rust");
+        };
+        assert_eq!(
+            request.url.as_str(),
+            "https://api.dropboxapi.com/2/users/get_current_account"
+        );
+        assert!(fixture.core.begin_http_task(*token));
+        let stored = fixture.core.report(Outcome::HttpResponse { token: *token, result: Ok(http_response(200, None, br#"{"account_id":"synthetic-account","name":{"display_name":"Synthetic Dropbox"}}"#)) }, 200);
+        assert!(
+            fixture.core.list_connections().is_empty(),
+            "token exchange must not publish a connection before durable storage"
+        );
+        let effect = stored.effects.into_iter().next().unwrap();
+        let Effect::KeychainPut {
+            token,
+            account,
+            bytes,
+            policy,
+        } = &effect
+        else {
+            panic!("token exchange must first persist device-only credentials");
+        };
+        assert_eq!(*policy, KeychainPolicy::WhenUnlockedThisDeviceOnly);
+        let secret: keelune_core::remote::DropboxSecret = serde_json::from_slice(bytes).unwrap();
+        assert_eq!(secret.expires_at_ms, 14_400_200);
+        let token = *token;
+        let account = account.clone();
+        assert!(fixture.core.claim_effect(token));
+        assert!(!fixture.core.claim_effect(token));
+        if scenario == "late-store" {
+            fixture.run(fixture.core.lock());
+        }
+        if scenario == "catalog-fails" {
+            std::fs::create_dir(fixture.dir.path().join("connections-v1.json")).unwrap();
+        }
+        let finished = if scenario == "store-fails" {
+            fixture.core.report(
+                Outcome::KeychainStored {
+                    token,
+                    result: Err(KeychainError::Failed),
+                },
+                300,
+            )
+        } else {
+            let (outcome, _) = keelune_platform::execute_effect(&mut fixture.platform, effect);
+            fixture.core.report(outcome.unwrap(), 300)
+        };
+        if matches!(scenario, "late-store" | "store-fails" | "catalog-fails") {
+            assert!(fixture.core.list_connections().is_empty());
+            if scenario != "store-fails" {
+                assert!(finished.effects.iter().any(|effect| matches!(effect, Effect::KeychainDelete { account: removed, .. } if removed == &account)), "revoked or failed catalog commits must clean newly stored credentials");
+            }
+        } else {
+            assert!(finished.events.contains(&Event::ConnectionsChanged));
+            assert_eq!(fixture.core.list_connections().len(), 1);
+            fixture.restart();
+            assert_eq!(
+                fixture.core.list_connections().len(),
+                1,
+                "authorized catalog must survive restart"
+            );
+        }
+    }
+}
+
+fn dropbox_online_fixture() -> (Fixture, super::support::FakeHttp, String) {
+    let mut fixture = dropbox_fixture();
+    let (token, authorization) = dropbox_authorization(&fixture);
+    let reply = fixture.core.report(
+        Outcome::WebAuthOpened {
+            token,
+            result: Ok(Zeroizing::new(dropbox_callback(&authorization))),
+        },
+        100,
+    );
+    let mut http = super::support::FakeHttp::default();
+    http.push(Ok(http_response(200, None, br#"{"access_token":"synthetic-access-token","refresh_token":"synthetic-refresh-token","expires_in":14400,"token_type":"bearer","account_id":"synthetic-account"}"#)));
+    http.push(Ok(http_response(
+        200,
+        None,
+        br#"{"account_id":"synthetic-account","name":{"display_name":"Synthetic Dropbox"}}"#,
+    )));
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 100);
+    assert!(events.contains(&Event::ConnectionsChanged));
+    let connection = fixture.core.list_connections()[0].id.clone();
+    (fixture, http, connection)
+}
+fn dropbox_selection(connection: &str) -> keelune_core::remote::SourceSelection {
+    keelune_core::remote::SourceSelection {
+        source: keelune_core::VaultSource::Dropbox {
+            connection_id: connection.into(),
+            file_id: "id:synthetic-file".into(),
+            path_display: "/synthetic.kdbx".into(),
+        },
+        display_name: "synthetic.kdbx".into(),
+        directory: None,
+        writable: None,
+    }
+}
+fn dropbox_download(rev: &str, bytes: &[u8]) -> keelune_platform::HttpResponse {
+    let mut response = http_response(200, None, bytes);
+    response.headers.push(keelune_platform::HttpHeader { name: "Dropbox-API-Result".into(), value: Zeroizing::new(serde_json::json!({"id":"id:synthetic-file", "rev":rev, "name":"renamed.kdbx", "path_display":"/renamed.kdbx"}).to_string()) });
+    response
+}
+fn dropbox_list(entries: serde_json::Value, has_more: bool) -> keelune_platform::HttpResponse {
+    http_response(200, None, &serde_json::to_vec(&serde_json::json!({"entries":entries, "cursor":"synthetic-cursor", "has_more":has_more})).unwrap())
+}
+fn dropbox_unlocked() -> (Fixture, super::support::FakeHttp, String, Vec<u8>) {
+    let (mut fixture, mut http, connection) = dropbox_online_fixture();
+    let original = super::support::synthetic_vault();
+    http.push(Ok(dropbox_download("synthetic-rev1", &original)));
+    let opened = fixture
+        .core
+        .open_remote_vault(dropbox_selection(&connection), 100)
+        .unwrap();
+    http.drive(&fixture.core, &mut fixture.platform, opened, 100);
+    let target = fixture.core.access_view().target.unwrap();
+    http.push(Ok(dropbox_download("synthetic-rev1", &original)));
+    let unlock = fixture.core.submit_access_at(
+        keelune_core::AccessIntent::UnlockWithPassword {
+            id: target.id.clone(),
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        101,
+    );
+    let events = http.drive(&fixture.core, &mut fixture.platform, unlock, 101);
+    assert!(
+        events.contains(&Event::Unlocked),
+        "remote password unlock must drive its authenticated second download"
+    );
+    let catalog: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture.dir.path().join("access-v2.json")).unwrap())
+            .unwrap();
+    let record = catalog["vaults"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|record| record["id"] == target.id)
+        .unwrap();
+    assert_eq!(
+        record["identity"]["value"], "id:synthetic-file",
+        "Dropbox file identity must use stable file ID, not rev or display path"
+    );
+    let session = fixture.core.workspace_start(1).unwrap().session;
+    (fixture, http, session, original)
+}
+
+#[test]
+fn dropbox_core_cycle2_files_refresh_and_conditional_save_preserve_source_contracts() {
+    use keelune_core::{remote::cache::RemoteCacheStore, save};
+    use keelune_platform::{HttpError, HttpMethod};
+    let (mut fixture, mut http, connection) = dropbox_online_fixture();
+    http.push(Ok(dropbox_list(serde_json::json!([{".tag":"folder","name":"nested","path_display":"/nested","id":"id:folder"}]), true)));
+    http.push(Ok(dropbox_list(serde_json::json!([{".tag":"file","name":"synthetic.kdbx","path_display":"/synthetic.kdbx","id":"id:synthetic-file","rev":"synthetic-rev1"}]), false)));
+    let reply = fixture.core.browse_remote_folder(&connection, "").unwrap();
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 101);
+    assert!(events.contains(&Event::RemoteBrowseChanged));
+    assert_eq!(fixture.core.remote_browse().unwrap().entries.len(), 2);
+    assert!(http.requests().iter().any(|request| {
+        request.url.ends_with("/2/files/list_folder/continue")
+            && request.body.as_slice() == br#"{"cursor":"synthetic-cursor"}"#
+    }));
+    for over_limit in ["pages", "entries"] {
+        let (mut fixture, mut http, connection) = dropbox_online_fixture();
+        if over_limit == "pages" {
+            for _ in 0..20 {
+                http.push(Ok(dropbox_list(serde_json::json!([]), true)));
+            }
+        } else {
+            let entries: Vec<_> = (0..5001).map(|index| serde_json::json!({".tag":"folder","name":format!("folder{index}"),"path_display":format!("/folder{index}"),"id":format!("id:{index}")})).collect();
+            http.push(Ok(dropbox_list(serde_json::json!(entries), false)));
+        }
+        let reply = fixture.core.browse_remote_folder(&connection, "").unwrap();
+        let events = http.drive(&fixture.core, &mut fixture.platform, reply, 102);
+        assert!(
+            events.contains(&Event::RemoteBrowseFailed(RemoteError::TooLarge)),
+            "Dropbox listing budgets must reject excess entries or pages without publishing partial results"
+        );
+        assert!(fixture.core.remote_browse().is_none());
+    }
+    for scenario in [
+        "success",
+        "conflict",
+        "other-409",
+        "timeout",
+        "disconnect",
+        "server-error",
+        "uncertain-original",
+        "refresh",
+        "refresh-store-fails",
+        "refresh-invalid",
+        "second-401",
+        "lock-before-write",
+        "lock-after-write",
+    ] {
+        let (mut fixture, mut http, session, original) = dropbox_unlocked();
+        let revision = remote_edit(&fixture.core, &session);
+        let reply = fixture
+            .core
+            .request_draft_save(&session, &revision)
+            .unwrap();
+        let read = next_http(&mut fixture, reply);
+        let Effect::HttpRequest { request, .. } = &read else {
+            unreachable!()
+        };
+        assert_eq!(
+            request.url.as_str(),
+            "https://content.dropboxapi.com/2/files/download"
+        );
+        assert_eq!(request.method, HttpMethod::Post);
+        assert!(
+            request
+                .headers
+                .iter()
+                .any(|header| header.name == "Dropbox-API-Arg"
+                    && header.value.as_str() == r#"{"path":"id:synthetic-file"}"#)
+        );
+        http.push(Ok(dropbox_download("synthetic-rev1", &original)));
+        let outcome = http.execute(&fixture.core, read).unwrap();
+        let reply = fixture.core.report(outcome, 201);
+        let upload = next_http(&mut fixture, reply);
+        let Effect::HttpRequest {
+            token: upload_token,
+            request,
+        } = &upload
+        else {
+            unreachable!()
+        };
+        assert_eq!(
+            request.url.as_str(),
+            "https://content.dropboxapi.com/2/files/upload"
+        );
+        assert!(request.mutating);
+        let arg = request
+            .headers
+            .iter()
+            .find(|header| header.name == "Dropbox-API-Arg")
+            .unwrap();
+        let arg: serde_json::Value = serde_json::from_str(&arg.value).unwrap();
+        assert_eq!(arg["path"], "id:synthetic-file");
+        assert_eq!(
+            arg["mode"],
+            serde_json::json!({".tag":"update","update":"synthetic-rev1"})
+        );
+        assert_eq!(arg["autorename"], false);
+        assert_eq!(arg["strict_conflict"], true);
+        let candidate = request.body.clone();
+        let upload_token = *upload_token;
+        if scenario == "lock-before-write" {
+            fixture.run(fixture.core.lock());
+            assert!(!fixture.core.claim_effect(upload_token));
+            assert!(!fixture.core.begin_http_task(upload_token));
+            continue;
+        }
+        if scenario == "conflict" {
+            http.push(Ok(http_response(409, None, br#"{"error":{".tag":"path","reason":{".tag":"conflict","conflict":{".tag":"file"}}}}"#)));
+        } else if scenario == "other-409" {
+            http.push(Ok(http_response(
+                409,
+                None,
+                br#"{"error":{".tag":"path","reason":{".tag":"insufficient_space"}}}"#,
+            )));
+        } else if matches!(
+            scenario,
+            "refresh" | "refresh-store-fails" | "refresh-invalid" | "second-401"
+        ) {
+            http.push(Ok(http_response(401, None, b"")));
+        } else if scenario == "server-error" {
+            http.push(Ok(http_response(503, None, b"")));
+        } else if scenario == "disconnect" {
+            http.push(Err(HttpError::Network));
+        } else if matches!(scenario, "timeout" | "uncertain-original") {
+            http.push(Err(HttpError::Timeout));
+        } else {
+            http.push(Ok(http_response(
+                200,
+                None,
+                br#"{"id":"id:synthetic-file","rev":"synthetic-rev2"}"#,
+            )));
+        }
+        let outcome = http.execute(&fixture.core, upload).unwrap();
+        if scenario == "lock-after-write" {
+            fixture.run(fixture.core.lock());
+            assert!(fixture.core.report(outcome, 202).events.is_empty());
+            continue;
+        }
+        let mut reply = fixture.core.report(outcome, 202);
+        if matches!(
+            scenario,
+            "refresh" | "refresh-store-fails" | "refresh-invalid" | "second-401"
+        ) {
+            let refresh = reply
+                .effects
+                .into_iter()
+                .next()
+                .expect("401 must trigger a refresh owned by Core");
+            let Effect::HttpRequest { request, .. } = &refresh else {
+                panic!("401 must use the Rust token endpoint");
+            };
+            assert_eq!(
+                request.url.as_str(),
+                "https://api.dropboxapi.com/oauth2/token"
+            );
+            let form: std::collections::HashMap<_, _> =
+                url::form_urlencoded::parse(&request.body).collect();
+            assert_eq!(form.get("grant_type").unwrap(), "refresh_token");
+            assert_eq!(form.get("client_id").unwrap(), "synthetic-client-id");
+            assert_eq!(
+                form.get("refresh_token").unwrap(),
+                "synthetic-refresh-token"
+            );
+            assert!(!form.contains_key("client_secret"));
+            assert!(!request.mutating);
+            http.push(Ok(if scenario == "refresh-invalid" { http_response(400, None, br#"{"error":"invalid_grant"}"#) } else { http_response(200, None, br#"{"access_token":"synthetic-new-access","expires_in":14400,"token_type":"bearer"}"#) }));
+            let outcome = http.execute(&fixture.core, refresh).unwrap();
+            reply = fixture.core.report(outcome, 203);
+            if scenario != "refresh-invalid" {
+                assert!(
+                    !reply
+                        .effects
+                        .iter()
+                        .any(|effect| matches!(effect, Effect::HttpRequest { .. })),
+                    "fresh access tokens cannot be used before durable credential storage"
+                );
+                let put = reply.effects.into_iter().next().unwrap();
+                let Effect::KeychainPut { token, policy, .. } = &put else {
+                    panic!("refresh must persist before retry");
+                };
+                assert_eq!(*policy, KeychainPolicy::WhenUnlockedThisDeviceOnly);
+                let token = *token;
+                assert!(fixture.core.claim_effect(token));
+                assert!(!fixture.core.claim_effect(token));
+                let outcome = if scenario == "refresh-store-fails" {
+                    Outcome::KeychainStored {
+                        token,
+                        result: Err(KeychainError::Failed),
+                    }
+                } else {
+                    keelune_platform::execute_effect(&mut fixture.platform, put)
+                        .0
+                        .unwrap()
+                };
+                reply = fixture.core.report(outcome, 204);
+                if scenario != "refresh-store-fails" {
+                    let retry = reply.effects.into_iter().next().unwrap();
+                    let Effect::HttpRequest {
+                        token: retry_token,
+                        request,
+                    } = &retry
+                    else {
+                        panic!("durable refresh must retry original request once");
+                    };
+                    assert_ne!(*retry_token, upload_token);
+                    assert!(!fixture.core.claim_effect(upload_token));
+                    assert!(
+                        request
+                            .headers
+                            .iter()
+                            .any(|header| header.name == "Authorization"
+                                && header.value.as_str() == "Bearer synthetic-new-access")
+                    );
+                    assert!(
+                        fixture.core.claim_effect(*retry_token),
+                        "retry write must obtain a fresh Core write permit"
+                    );
+                    assert!(!fixture.core.claim_effect(*retry_token));
+                    assert!(fixture.core.begin_http_task(*retry_token));
+                    reply = fixture.core.report(
+                        Outcome::HttpResponse {
+                            token: *retry_token,
+                            result: Ok(http_response(
+                                if scenario == "second-401" { 401 } else { 200 },
+                                None,
+                                br#"{"id":"id:synthetic-file","rev":"synthetic-rev2"}"#,
+                            )),
+                        },
+                        205,
+                    );
+                }
+            }
+        }
+        let should_save = matches!(
+            scenario,
+            "success" | "timeout" | "disconnect" | "server-error" | "refresh"
+        );
+        if should_save || scenario == "uncertain-original" {
+            http.push(Ok(dropbox_download(
+                "synthetic-rev2",
+                if scenario == "uncertain-original" {
+                    &original
+                } else {
+                    &candidate
+                },
+            )));
+        }
+        let events = http.drive(&fixture.core, &mut fixture.platform, reply, 206);
+        assert_eq!(
+            events
+                .iter()
+                .any(|event| matches!(event, Event::Save(save::Event::Saved { .. }))),
+            should_save,
+            "only verified intended ciphertext may confirm a Dropbox upload"
+        );
+        if scenario == "conflict" {
+            assert!(events.contains(&Event::Save(save::Event::Failed(
+                save::Error::ExternalModification
+            ))));
+        }
+        if scenario == "other-409" {
+            assert!(
+                !events.contains(&Event::Save(save::Event::Failed(
+                    save::Error::ExternalModification
+                ))),
+                "nonconflict endpoint errors must not be misclassified"
+            );
+        }
+        if !should_save {
+            assert!(
+                fixture.core.resume_draft(&session).unwrap().is_some(),
+                "failed or uncertain uploads must retain draft"
+            );
+        }
+        if should_save {
+            let target = fixture.core.access_view().target.unwrap();
+            let connection = fixture.core.list_connections()[0].id.clone();
+            let cached = RemoteCacheStore::load(fixture.dir.path().into())
+                .read_verified(&target.id, &dropbox_selection(&connection).source)
+                .unwrap();
+            assert!(cached.bytes.as_slice() == candidate.as_slice());
+            assert_eq!(cached.remote_version.unwrap().0, "synthetic-rev2");
+        }
+        assert!(
+            http.requests()
+                .iter()
+                .filter(|request| request.url.ends_with("/files/upload"))
+                .count()
+                <= 1,
+            "uncertain uploads must never be automatically retransmitted"
+        );
+    }
+    // Two in-flight requests on one connection must share one refresh operation.
+    let (mut fixture, mut http, connection) = dropbox_online_fixture();
+    let reply1 = fixture.core.browse_remote_folder(&connection, "").unwrap();
+    let request1 = next_http(&mut fixture, reply1);
+    let reply2 = fixture
+        .core
+        .browse_remote_folder(&connection, "/nested")
+        .unwrap();
+    let request2 = next_http(&mut fixture, reply2);
+    http.push(Ok(http_response(401, None, b"")));
+    http.push(Ok(http_response(401, None, b"")));
+    let outcome1 = http.execute(&fixture.core, request1).unwrap();
+    let outcome2 = http.execute(&fixture.core, request2).unwrap();
+    let refresh = fixture.core.report(outcome1, 300);
+    let waiting = fixture.core.report(outcome2, 300);
+    assert!(
+        waiting.effects.is_empty(),
+        "same-connection requests must coalesce refresh"
+    );
+    http.push(Ok(http_response(
+        200,
+        None,
+        br#"{"access_token":"synthetic-new-access","expires_in":14400,"token_type":"bearer"}"#,
+    )));
+    http.push(Ok(dropbox_list(serde_json::json!([]), false)));
+    http.push(Ok(dropbox_list(serde_json::json!([]), false)));
+    let events = http.drive(&fixture.core, &mut fixture.platform, refresh, 301);
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| **event == Event::RemoteBrowseChanged)
+            .count(),
+        2
+    );
+    assert_eq!(
+        http.requests()
+            .iter()
+            .filter(|request| request.url.ends_with("/oauth2/token"))
+            .count(),
+        2,
+        "two pending requests must perform only one refresh beyond the initial exchange"
+    );
+}
+
+#[test]
+fn dropbox_late_unauthorized_receipt_reuses_only_persisted_current_credential_generation() {
+    for locked in [false, true] {
+        let (mut fixture, mut http, connection) = dropbox_online_fixture();
+        let reply = fixture.core.browse_remote_folder(&connection, "").unwrap();
+        let first = next_http(&mut fixture, reply);
+        let reply = fixture
+            .core
+            .browse_remote_folder(&connection, "/nested")
+            .unwrap();
+        let second = next_http(&mut fixture, reply);
+        http.push(Ok(http_response(401, None, b"")));
+        http.push(Ok(http_response(401, None, b"")));
+        let first_receipt = http.execute(&fixture.core, first).unwrap();
+        let late_receipt = http.execute(&fixture.core, second).unwrap();
+        let refresh = fixture.core.report(first_receipt, 400);
+        http.push(Ok(http_response(
+            200,
+            None,
+            br#"{"access_token":"synthetic-new-access","expires_in":14400,"token_type":"bearer"}"#,
+        )));
+        http.push(Ok(dropbox_list(serde_json::json!([]), false)));
+        let events = http.drive(&fixture.core, &mut fixture.platform, refresh, 401);
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| **event == Event::RemoteBrowseChanged)
+                .count(),
+            1
+        );
+        if locked {
+            fixture.run(fixture.core.lock());
+        }
+        let retry = fixture.core.report(late_receipt, 402);
+        if locked {
+            assert!(
+                retry.effects.is_empty() && retry.events.is_empty(),
+                "lock must revoke the old receipt and persisted in-memory generation"
+            );
+            continue;
+        }
+        assert_eq!(retry.effects.len(), 1);
+        let Effect::HttpRequest { request, .. } = &retry.effects[0] else {
+            panic!("late old-generation 401 must retry with the already durable credential");
+        };
+        assert!(
+            request.url.ends_with("/2/files/list_folder"),
+            "late old-generation 401 must not start a second refresh"
+        );
+        assert!(
+            request
+                .headers
+                .iter()
+                .any(|header| header.name == "Authorization"
+                    && header.value.as_str() == "Bearer synthetic-new-access")
+        );
+        http.push(Ok(dropbox_list(serde_json::json!([]), false)));
+        let events = http.drive(&fixture.core, &mut fixture.platform, retry, 403);
+        assert!(events.contains(&Event::RemoteBrowseChanged));
+        assert_eq!(
+            http.requests()
+                .iter()
+                .filter(|request| request.url.ends_with("/oauth2/token"))
+                .count(),
+            2,
+            "concurrent old-generation requests share one durable refresh beyond the initial exchange"
+        );
+    }
+}
+
+#[test]
+fn dropbox_refresh_rejects_a_contradictory_account_before_persistence_or_retry() {
+    let (mut fixture, mut http, connection) = dropbox_online_fixture();
+    let reply = fixture.core.browse_remote_folder(&connection, "").unwrap();
+    let browse = next_http(&mut fixture, reply);
+    http.push(Ok(http_response(401, None, b"")));
+    let unauthorized = http.execute(&fixture.core, browse).unwrap();
+    let refresh = fixture.core.report(unauthorized, 500);
+    http.push(Ok(http_response(200, None, br#"{"access_token":"synthetic-wrong-account-access","expires_in":14400,"token_type":"bearer","account_id":"synthetic-other-account"}"#)));
+    let refresh = refresh.effects.into_iter().next().unwrap();
+    let receipt = http.execute(&fixture.core, refresh).unwrap();
+    let rejected = fixture.core.report(receipt, 501);
+    assert!(
+        rejected.effects.is_empty(),
+        "contradictory account credentials must not reach Keychain or a retry"
+    );
+    assert!(
+        rejected
+            .events
+            .contains(&Event::RemoteBrowseFailed(RemoteError::AuthExpired))
+    );
+    assert_eq!(
+        fixture.core.list_connections().len(),
+        1,
+        "failed refresh must not replace the existing bound connection"
+    );
+}
+
+#[test]
+fn dropbox_authorization_keeps_one_active_operation_through_every_public_transition() {
+    let mut fixture = dropbox_fixture();
+    let (token, authorization) = dropbox_authorization(&fixture);
+    assert!(fixture.core.begin_dropbox_auth() == Err(RemoteError::Busy));
+    let exchange = fixture.core.report(
+        Outcome::WebAuthOpened {
+            token,
+            result: Ok(Zeroizing::new(dropbox_callback(&authorization))),
+        },
+        600,
+    );
+    assert!(fixture.core.begin_dropbox_auth() == Err(RemoteError::Busy));
+    let Effect::HttpRequest { token, .. } = &exchange.effects[0] else {
+        unreachable!()
+    };
+    let token = *token;
+    assert!(fixture.core.begin_http_task(token));
+    assert!(fixture.core.begin_dropbox_auth() == Err(RemoteError::Busy));
+    let account = fixture.core.report(Outcome::HttpResponse { token, result: Ok(http_response(200, None, br#"{"access_token":"synthetic-access-token","refresh_token":"synthetic-refresh-token","expires_in":14400,"token_type":"bearer","account_id":"synthetic-account"}"#)) }, 601);
+    assert!(fixture.core.begin_dropbox_auth() == Err(RemoteError::Busy));
+    let Effect::HttpRequest { token, .. } = &account.effects[0] else {
+        unreachable!()
+    };
+    let token = *token;
+    assert!(fixture.core.begin_http_task(token));
+    let store = fixture.core.report(Outcome::HttpResponse { token, result: Ok(http_response(200, None, br#"{"account_id":"synthetic-account","name":{"display_name":"Synthetic Dropbox"}}"#)) }, 602);
+    assert!(fixture.core.begin_dropbox_auth() == Err(RemoteError::Busy));
+    fixture.run(store);
+    assert!(
+        fixture.core.begin_dropbox_auth().is_ok(),
+        "completed durable operation must release its authorization reservation"
+    );
+}

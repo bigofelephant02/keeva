@@ -505,11 +505,11 @@ impl Core {
     pub(super) fn report_remote_save_write(
         &self,
         token: Token,
-        result: Result<(), crate::remote::webdav::WebDavError>,
+        result: Result<(), crate::remote::RemoteWriteError>,
         now_ms: u64,
     ) -> Reply {
-        use crate::remote::webdav::WebDavError;
-        if result == Err(WebDavError::Conflict) {
+        use crate::remote::RemoteWriteError;
+        if result == Err(RemoteWriteError::Conflict) {
             return self.with(|state| {
                 let mut reply = Reply::default();
                 if let Some(save) = state.pending_save.take_if(|save| {
@@ -535,12 +535,12 @@ impl Core {
                         .map(|save| Some(save.original.identity.clone()))
                 })
                 .ok_or(FileError::Io),
-            Err(WebDavError::OutcomeUncertain) => Err(FileError::OutcomeUncertain),
-            Err(error) => {
-                let error = super::remote::protocol_error(error);
+            Err(RemoteWriteError::OutcomeUncertain) => Err(FileError::OutcomeUncertain),
+            Err(RemoteWriteError::Failed(error)) => {
                 self.mark_remote_save_unavailable(token, error, &mut reply);
                 Err(super::remote::file_error(error))
             }
+            Err(RemoteWriteError::Conflict) => unreachable!("conflict handled before replacement"),
         };
         reply.append(self.report_save_fact(SaveReceipt::Replaced { token, result }, None, now_ms));
         reply
@@ -890,7 +890,9 @@ impl Core {
             }
             if !matches!(
                 target.source,
-                VaultSource::Local { .. } | VaultSource::WebDav { .. }
+                VaultSource::Local { .. }
+                    | VaultSource::WebDav { .. }
+                    | VaultSource::Dropbox { .. }
             ) {
                 return Err(Error::Unsupported);
             }
@@ -1014,6 +1016,27 @@ impl State {
             }
             _ => false,
         }
+    }
+
+    pub(super) fn prepare_remote_write_retry(&mut self, token: Token) -> bool {
+        let Some(save) = self
+            .pending_save
+            .as_ref()
+            .filter(|save| save.token == token)
+        else {
+            return false;
+        };
+        if !save.can_continue(self) {
+            return false;
+        }
+        if let Some(save) = self.pending_save.as_mut()
+            && let Phase::Replacing { claimed, .. } = &mut save.phase
+            && *claimed
+        {
+            *claimed = false;
+            return true;
+        }
+        false
     }
 
     pub(super) fn revoke_save(&mut self, reply: &mut Reply) {

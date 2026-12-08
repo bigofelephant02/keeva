@@ -1316,7 +1316,9 @@ impl From<Reply> for ReplyView {
                         | Event::ConnectionFailed(_)
                         // TODO(Slice 7): expose remote browse state with its bindings.
                         | Event::RemoteBrowseChanged
-                        | Event::RemoteBrowseFailed(_) => return None,
+                        | Event::RemoteBrowseFailed(_)
+                        // TODO(Slice 7): expose cancellation without an error toast.
+                        | Event::DropboxAuthCancelled => return None,
                         Event::TotpSetup(status) => EventView::TotpSetup {
                             status: status.into(),
                         },

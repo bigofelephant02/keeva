@@ -67,6 +67,10 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate {
     return false
   }
 
+  func windowWillClose(_ notification: Notification) {
+    platform?.cancelWindowOperations()
+  }
+
   // MARK: 文件拖入：只取第一个文件 URL，原样交给平台通道。
 
   @objc func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
@@ -119,6 +123,7 @@ final class SettingsWindow: MenuWindow, NSWindowDelegate {
 
   func windowWillClose(_ notification: Notification) {
     closeRequest = nil
+    platform?.cancelWindowOperations()
   }
 
   func restoreGeometry(using name: NSWindow.FrameAutosaveName) {
@@ -282,6 +287,7 @@ extension NSWindow {
 
 final class PlatformChannel: NSObject, FlutterStreamHandler {
   private let secureStore: SecureStore
+  private let webAuthenticator: WebAuthenticator
   private static let files = ScopedFiles()
   private static let fileQueue = DispatchQueue(label: "tech.taicheng.keelune.file-access", qos: .userInitiated)
   private static let ipcQueue = DispatchQueue(label: "tech.taicheng.keelune.local-ipc", qos: .userInitiated)
@@ -308,6 +314,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       preconditionFailure("Missing CFBundleIdentifier")
     }
     secureStore = SecureStore(service: bundleID + ".secure-store")
+    webAuthenticator = WebAuthenticator(presentationAnchor: { [weak window] in window })
     methods = FlutterMethodChannel(name: "keelune/platform", binaryMessenger: messenger)
     events = FlutterEventChannel(name: "keelune/platform/events", binaryMessenger: messenger)
     self.window = window
@@ -412,8 +419,15 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       }
       result(NSWorkspace.shared.open(url))
     case "openWebAuth":
-      // TODO(Slice 6): Implement ASWebAuthenticationSession.
-      result(FlutterError(code: "unsupported", message: nil, details: nil))
+      guard let authURL = args["authUrl"] as? String,
+            let callbackScheme = args["callbackScheme"] as? String else { return result(invalid()) }
+      webAuthenticator.open(authURL: authURL, callbackScheme: callbackScheme) { outcome in
+        switch outcome {
+        case .success(let callback): result(callback)
+        case .failure(let error):
+          result(FlutterError(code: error.rawValue, message: nil, details: nil))
+        }
+      }
     case "revealInFileManager":
       guard let data = reference(args) else { return result(invalid()) }
       Self.fileQueue.async {
@@ -737,6 +751,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   }
 
   func cancelWindowOperations(closingStore: Bool = false) {
+    webAuthenticator.cancelActive()
     secureStore.cancelAuthentication(closingStore: closingStore)
     for panel in Array(panels.values) { panel.cancel(nil) }
   }
@@ -921,7 +936,10 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
     observers.removeAll()
   }
 
-  deinit { removeObservers() }
+  deinit {
+    webAuthenticator.cancelActive()
+    removeObservers()
+  }
 
   private func observe(_ center: NotificationCenter, _ name: Notification.Name, _ event: String) {
     let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in

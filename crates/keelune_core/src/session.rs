@@ -11,6 +11,7 @@ mod clipboard;
 pub mod close;
 mod create;
 pub mod draft;
+mod dropbox_auth;
 mod export;
 pub mod generator;
 pub mod menu;
@@ -210,6 +211,7 @@ pub enum Event {
     ConnectionsChanged,
     RemoteBrowseChanged,
     RemoteBrowseFailed(RemoteError),
+    DropboxAuthCancelled,
     ConnectionFailed(RemoteError),
     AutofillChanged,
     WebTotpBindChanged,
@@ -369,6 +371,7 @@ struct State {
     next_token: Token,
     active_http_tasks: std::collections::HashMap<Token, HttpTaskLease>,
     remote: remote::RemoteState,
+    dropbox_auth: dropbox_auth::DropboxAuthState,
     diagnostics: Arc<DiagnosticLogger>,
 
     create: Option<PendingCreate>,
@@ -502,6 +505,7 @@ impl State {
         self.epoch += 1;
         self.active_http_tasks.clear();
         self.remote.revoke();
+        self.dropbox_auth.revoke();
         self.autofill_unlock = Default::default();
         self.menus.clear();
         let had_standalone_candidate = self.standalone_generator.take().is_some();
@@ -610,8 +614,6 @@ struct LocalData {
 
 /// 单库会话主机。所有方法线程安全。
 pub struct Core {
-    // Slice 6 adds the formal Dropbox consumer and removes this local allowance.
-    #[allow(dead_code)]
     config: CoreConfig,
     autofill: Mutex<autofill_controller::Service>,
     state: Mutex<State>,
@@ -717,7 +719,7 @@ impl Core {
             if !state.access.started || state.access.stopped {
                 return Err(RemoteError::NotStarted);
             }
-            if state.pending_connection.is_some() {
+            if state.pending_connection.is_some() || state.dropbox_auth.active() {
                 return Err(RemoteError::Busy);
             }
             let store = self.connections().ok_or(RemoteError::NotStarted)?;
@@ -787,6 +789,7 @@ impl Core {
                 .remove(connection_id)
                 .map_err(|_| RemoteError::Storage)?
                 .ok_or(RemoteError::NotFound)?;
+            state.remote.forget_connection(connection_id);
             let token = state.token();
             state.connection_deletes.insert(token);
             let mut reply = Reply {
@@ -1749,6 +1752,9 @@ impl Core {
 
     fn report_inner(&self, outcome: Outcome, now_ms: u64) -> Reply {
         let (outcome, system_error) = outcome.into_parts();
+        if self.with(|state| state.dropbox_auth.owns(&outcome)) {
+            return self.report_dropbox_auth(outcome, now_ms);
+        }
         if self.with(|state| state.remote.owns(&outcome)) {
             return self.report_remote_receipt(outcome, now_ms);
         }
@@ -2209,6 +2215,9 @@ impl Core {
         self.with(|state| {
             if state.access.stopped {
                 return false;
+            }
+            if let Some(allowed) = state.remote.claim_refresh(token, state.epoch) {
+                return allowed;
             }
             if state.active_http_tasks.contains_key(&token) {
                 let writable = state
