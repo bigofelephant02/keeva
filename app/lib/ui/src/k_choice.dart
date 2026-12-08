@@ -249,7 +249,7 @@ class KNavigationItem extends StatelessWidget {
                             : ui.type.navigation,
                         color: ink,
                       )
-                      .copyWith(fontWeight: KTypeTokens.semibold),
+                      .copyWith(fontWeight: KTypeTokens.medium),
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -264,7 +264,7 @@ class KNavigationItem extends StatelessWidget {
                                 : ui.type.navigation,
                             color: ink,
                           )
-                          .copyWith(fontWeight: KTypeTokens.semibold),
+                          .copyWith(fontWeight: KTypeTokens.medium),
                     ),
                     Text(
                       subtitle!,
@@ -355,6 +355,7 @@ class KSelectRow<T extends Object> extends StatelessWidget {
               label: entry.value,
               selected: entry.key == value,
               minHeight: KControlShared.sheetOptionHeight,
+              closeOnPressed: false,
               onPressed: () {
                 close();
                 onChanged(entry.key);
@@ -426,7 +427,12 @@ class KSelectRow<T extends Object> extends StatelessWidget {
                             },
                           ),
                     );
-              final label = Text(title, style: ui.style(ui.type.rowTitle));
+              final label = Text(
+                title,
+                style: ui.style(
+                  compact ? ui.type.rowTitle : ui.settingsRowTitle,
+                ),
+              );
               if (!useSheet &&
                   constraints.maxWidth < ui.metrics.menuWidth + KSpace.xxl) {
                 return Column(

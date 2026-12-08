@@ -110,8 +110,6 @@ pub struct SettingsSnapshot {
     #[serde(default)]
     pub diagnostic_logging_enabled: bool,
     #[serde(default)]
-    pub dropbox_enabled: bool,
-    #[serde(default)]
     pub dropbox_app_key: Option<String>,
 }
 
@@ -129,25 +127,27 @@ impl std::fmt::Debug for SettingsSnapshot {
                 "diagnostic_logging_enabled",
                 &self.diagnostic_logging_enabled,
             )
-            .field("dropbox_enabled", &self.dropbox_enabled)
             .field("dropbox_app_key_present", &self.dropbox_app_key.is_some())
             .finish()
     }
 }
 
 impl SettingsSnapshot {
-    pub fn effective_dropbox_app_key(&self) -> Option<&str> {
-        self.dropbox_enabled
-            .then_some(self.dropbox_app_key.as_deref())
-            .flatten()
-            .map(str::trim)
-            .filter(|key| !key.is_empty())
+    pub fn custom_dropbox_app_key(&self) -> Option<&str> {
+        self.dropbox_app_key
+            .as_deref()
+            .and_then(crate::remote::sanitize_dropbox_app_key)
+    }
+
+    pub fn effective_dropbox_app_key<'a>(&'a self, builtin: Option<&'a str>) -> Option<&'a str> {
+        self.custom_dropbox_app_key()
+            .or_else(|| builtin.and_then(crate::remote::sanitize_dropbox_app_key))
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DropboxSupportError {
-    MissingAppKey,
+    InvalidAppKey,
     ActiveDropboxVault,
     Storage,
 }
@@ -155,8 +155,10 @@ pub enum DropboxSupportError {
 impl std::fmt::Display for DropboxSupportError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::MissingAppKey => "Dropbox requires a valid application key",
-            Self::ActiveDropboxVault => "an unlocked Dropbox vault prevents disabling Dropbox",
+            Self::InvalidAppKey => "Dropbox application key is invalid",
+            Self::ActiveDropboxVault => {
+                "an unlocked Dropbox vault prevents changing the Dropbox application key"
+            }
             Self::Storage => "Dropbox application settings could not be saved",
         })
     }
@@ -191,7 +193,6 @@ impl Default for SettingsSnapshot {
             lock_on_screen_sleep: true,
             clipboard_timeout: ClipboardTimeout::default(),
             diagnostic_logging_enabled: false,
-            dropbox_enabled: false,
             dropbox_app_key: None,
         }
     }
@@ -273,102 +274,226 @@ impl AppSettings {
 mod tests {
     use super::*;
     #[test]
-    fn dropbox_defaults_off_and_ignores_build_configuration() {
+    fn builtin_dropbox_app_key_is_active_before_and_after_loading_app_data() {
+        for invalid in [None, Some("   ".into()), Some("synthetic\nkey".into())] {
+            let unconfigured = crate::Core::with_config(crate::remote::CoreConfig {
+                dropbox_client_id: invalid,
+            });
+            assert!(!unconfigured.has_builtin_dropbox_app_key());
+            assert!(!unconfigured.is_dropbox_enabled());
+            assert!(unconfigured.active_dropbox_app_key().is_none());
+            assert!(unconfigured.custom_dropbox_app_key().is_none());
+        }
+
+        let dir = tempfile::tempdir().unwrap();
         let core = crate::Core::with_config(crate::remote::CoreConfig {
-            dropbox_client_id: Some("synthetic-build-client-id".into()),
+            dropbox_client_id: Some("  synthetic-build-client-id  ".into()),
         });
-        assert!(
-            matches!(
-                core.begin_dropbox_auth(),
-                Err(crate::remote::RemoteError::DropboxNotConfigured)
-            ),
-            "build configuration must not enable Dropbox without application settings"
+        assert!(core.has_builtin_dropbox_app_key());
+        assert!(core.is_dropbox_enabled());
+        assert_eq!(
+            core.active_dropbox_app_key().as_deref(),
+            Some("synthetic-build-client-id")
+        );
+        assert!(core.custom_dropbox_app_key().is_none());
+
+        core.start(dir.path().to_owned());
+        assert!(core.has_builtin_dropbox_app_key());
+        assert!(core.is_dropbox_enabled());
+        assert_eq!(
+            core.active_dropbox_app_key().as_deref(),
+            Some("synthetic-build-client-id")
+        );
+        let auth = core.begin_dropbox_auth().unwrap();
+        let [keelune_platform::Effect::OpenWebAuth { auth_url, .. }] = auth.effects.as_slice()
+        else {
+            panic!("Dropbox auth must open a web auth session with the built-in client_id");
+        };
+        let parsed = url::Url::parse(auth_url).unwrap();
+        assert_eq!(
+            parsed
+                .query_pairs()
+                .find(|(k, _)| k == "client_id")
+                .map(|(_, v)| v.into_owned())
+                .as_deref(),
+            Some("synthetic-build-client-id")
         );
     }
 
     #[test]
-    fn dropbox_application_support_validates_and_persists() {
+    fn custom_dropbox_app_key_overrides_builtin_validates_and_clears_back_to_builtin() {
         let dir = tempfile::tempdir().unwrap();
-        let core = crate::Core::new();
+        let builtin_config = crate::remote::CoreConfig {
+            dropbox_client_id: Some("synthetic-builtin-id".into()),
+        };
+        let core = crate::Core::with_config(builtin_config.clone());
         core.start(dir.path().to_owned());
-        assert!(!core.is_dropbox_enabled());
-        assert!(core.active_dropbox_app_key().is_none());
-        for input in [None, Some(""), Some("   "), Some("synthetic\nkey")] {
-            assert!(
-                core.set_dropbox_support(true, input).is_err(),
-                "an absent or invalid application key must not enable Dropbox"
+
+        for invalid in [
+            "synthetic\nkey",
+            "synthetic\tkey",
+            "synthetic\rkey",
+            "synthetic\u{7f}key",
+            "\n",
+        ] {
+            assert_eq!(
+                core.set_custom_dropbox_app_key(Some(invalid)),
+                Err(DropboxSupportError::InvalidAppKey)
             );
         }
         let oversized = "x".repeat(257);
-        assert!(core.set_dropbox_support(true, Some(&oversized)).is_err());
-        assert!(!core.is_dropbox_enabled());
-        core.set_dropbox_support(true, Some("  synthetic-client-id  "))
+        assert_eq!(
+            core.set_custom_dropbox_app_key(Some(&oversized)),
+            Err(DropboxSupportError::InvalidAppKey)
+        );
+        assert_eq!(
+            core.set_custom_dropbox_app_key(Some(&format!("  {oversized}  "))),
+            Err(DropboxSupportError::InvalidAppKey)
+        );
+        assert_eq!(
+            core.active_dropbox_app_key().as_deref(),
+            Some("synthetic-builtin-id")
+        );
+
+        let max_len_key = "k".repeat(256);
+        core.set_custom_dropbox_app_key(Some(&format!("  {max_len_key}  ")))
+            .unwrap();
+        assert_eq!(
+            core.custom_dropbox_app_key().as_deref(),
+            Some(max_len_key.as_str())
+        );
+        assert_eq!(
+            core.active_dropbox_app_key().as_deref(),
+            Some(max_len_key.as_str())
+        );
+
+        core.set_custom_dropbox_app_key(Some("  synthetic-custom-id  "))
             .unwrap();
         assert!(core.is_dropbox_enabled());
-        assert!(
-            core.active_dropbox_app_key().as_deref() == Some("synthetic-client-id"),
-            "the effective application key must be trimmed"
+        assert!(core.has_builtin_dropbox_app_key());
+        assert_eq!(
+            core.custom_dropbox_app_key().as_deref(),
+            Some("synthetic-custom-id")
         );
-        let restored = crate::Core::new();
-        restored.start(dir.path().to_owned());
-        assert!(restored.is_dropbox_enabled());
-        core.set_dropbox_support(false, None).unwrap();
-        assert!(!core.is_dropbox_enabled());
-        assert!(core.active_dropbox_app_key().is_none());
-        let restored = crate::Core::new();
-        restored.start(dir.path().to_owned());
-        assert!(!restored.is_dropbox_enabled());
-        restored.set_dropbox_support(true, None).unwrap();
-        assert!(restored.is_dropbox_enabled());
-        assert!(
-            restored.active_dropbox_app_key().as_deref() == Some("synthetic-client-id"),
-            "disabled support must retain the saved application key"
+        assert_eq!(
+            core.active_dropbox_app_key().as_deref(),
+            Some("synthetic-custom-id")
         );
+
+        let restored = crate::Core::with_config(builtin_config.clone());
+        restored.start(dir.path().to_owned());
+        assert_eq!(
+            restored.custom_dropbox_app_key().as_deref(),
+            Some("synthetic-custom-id")
+        );
+        assert_eq!(
+            restored.active_dropbox_app_key().as_deref(),
+            Some("synthetic-custom-id")
+        );
+
+        for clear in [Some("   "), Some(""), None] {
+            core.set_custom_dropbox_app_key(Some("synthetic-custom-id"))
+                .unwrap();
+            core.set_custom_dropbox_app_key(clear).unwrap();
+            assert!(core.custom_dropbox_app_key().is_none());
+            assert!(core.is_dropbox_enabled());
+            assert_eq!(
+                core.active_dropbox_app_key().as_deref(),
+                Some("synthetic-builtin-id"),
+                "clearing custom key must fall back to built-in key"
+            );
+        }
+
+        let no_builtin = crate::Core::with_config(crate::remote::CoreConfig::default());
+        no_builtin.start(dir.path().to_owned());
+        assert!(!no_builtin.has_builtin_dropbox_app_key());
+        assert!(!no_builtin.is_dropbox_enabled());
+        assert!(no_builtin.active_dropbox_app_key().is_none());
+        no_builtin
+            .set_custom_dropbox_app_key(Some("  synthetic-only-custom  "))
+            .unwrap();
+        assert!(no_builtin.is_dropbox_enabled());
+        assert_eq!(
+            no_builtin.active_dropbox_app_key().as_deref(),
+            Some("synthetic-only-custom")
+        );
+        no_builtin.set_custom_dropbox_app_key(None).unwrap();
+        assert!(!no_builtin.is_dropbox_enabled());
+        assert!(no_builtin.active_dropbox_app_key().is_none());
     }
 
     #[test]
-    fn dropbox_snapshot_defaults_off_for_legacy_settings_and_redacts_key() {
+    fn legacy_dropbox_enabled_false_json_deserializes_and_uses_builtin_or_custom_key() {
         let dir = tempfile::tempdir().unwrap();
-        fs::write(dir.path().join(FILE_NAME), br#"{"appearance_mode":"dark"}"#).unwrap();
+        fs::write(
+            dir.path().join(FILE_NAME),
+            br#"{"appearance_mode":"dark","dropbox_enabled":false,"dropbox_app_key":null}"#,
+        )
+        .unwrap();
         let legacy = AppSettings::load(dir.path().to_owned()).snapshot();
-        assert!(!legacy.dropbox_enabled);
+        assert_eq!(legacy.appearance_mode, AppearanceMode::Dark);
         assert!(legacy.dropbox_app_key.is_none());
-        assert!(legacy.effective_dropbox_app_key().is_none());
-        let with_key = SettingsSnapshot {
-            dropbox_enabled: true,
-            dropbox_app_key: Some("synthetic-debug-app-key".into()),
-            ..legacy
-        };
-        let debug = format!("{with_key:?}");
+        assert!(legacy.custom_dropbox_app_key().is_none());
+        assert_eq!(
+            legacy.effective_dropbox_app_key(Some("synthetic-builtin-id")),
+            Some("synthetic-builtin-id")
+        );
+        assert_eq!(legacy.effective_dropbox_app_key(None), None);
+
+        let core = crate::Core::with_config(crate::remote::CoreConfig {
+            dropbox_client_id: Some("synthetic-builtin-id".into()),
+        });
+        core.start(dir.path().to_owned());
+        assert!(core.is_dropbox_enabled());
+        assert_eq!(
+            core.active_dropbox_app_key().as_deref(),
+            Some("synthetic-builtin-id")
+        );
+
+        let dir_with_custom = tempfile::tempdir().unwrap();
+        fs::write(
+            dir_with_custom.path().join(FILE_NAME),
+            br#"{"appearance_mode":"light","dropbox_enabled":false,"dropbox_app_key":"  synthetic-legacy-custom  "}"#,
+        )
+        .unwrap();
+        let legacy_custom = AppSettings::load(dir_with_custom.path().to_owned()).snapshot();
+        assert_eq!(
+            legacy_custom.custom_dropbox_app_key(),
+            Some("synthetic-legacy-custom")
+        );
+        assert_eq!(
+            legacy_custom.effective_dropbox_app_key(Some("synthetic-builtin-id")),
+            Some("synthetic-legacy-custom")
+        );
+
+        let debug = format!("{legacy_custom:?}");
         assert!(debug.contains("dropbox_app_key_present: true"));
         assert!(
-            !debug.contains("synthetic-debug-app-key"),
+            !debug.contains("synthetic-legacy-custom"),
             "settings Debug must redact the application key"
         );
-        let disabled = SettingsSnapshot {
-            dropbox_enabled: false,
-            ..with_key
-        };
-        assert!(disabled.effective_dropbox_app_key().is_none());
     }
 
     #[test]
-    fn failed_dropbox_settings_write_keeps_support_and_pending_authorization() {
+    fn failed_dropbox_settings_write_keeps_active_key_and_pending_authorization() {
         let dir = tempfile::tempdir().unwrap();
-        let core = crate::Core::new();
+        let core = crate::Core::with_config(crate::remote::CoreConfig::default());
         core.start(dir.path().to_owned());
-        core.set_dropbox_support(true, Some("synthetic-client-id"))
+        core.set_custom_dropbox_app_key(Some("synthetic-client-id"))
             .unwrap();
         core.begin_dropbox_auth().unwrap();
         let path = dir.path().join(FILE_NAME);
         fs::remove_file(&path).unwrap();
         fs::create_dir(&path).unwrap();
         assert!(matches!(
-            core.set_dropbox_support(false, None),
+            core.set_custom_dropbox_app_key(None),
             Err(DropboxSupportError::Storage)
         ));
         assert!(core.is_dropbox_enabled());
-        assert!(core.active_dropbox_app_key().as_deref() == Some("synthetic-client-id"));
+        assert_eq!(
+            core.active_dropbox_app_key().as_deref(),
+            Some("synthetic-client-id")
+        );
         assert!(
             matches!(
                 core.begin_dropbox_auth(),
@@ -376,29 +501,6 @@ mod tests {
             ),
             "a failed settings write must not revoke the pending authorization"
         );
-    }
-
-    #[test]
-    fn disabled_dropbox_support_keeps_or_explicitly_updates_a_valid_saved_key() {
-        let dir = tempfile::tempdir().unwrap();
-        let core = crate::Core::new();
-        core.start(dir.path().to_owned());
-        core.set_dropbox_support(true, Some("synthetic-first-client-id"))
-            .unwrap();
-        core.set_dropbox_support(false, Some(" ")).unwrap();
-        assert!(core.settings().dropbox_app_key.as_deref() == Some("synthetic-first-client-id"));
-        core.set_dropbox_support(false, Some(" synthetic-second-client-id "))
-            .unwrap();
-        assert!(!core.is_dropbox_enabled());
-        assert!(core.settings().dropbox_app_key.as_deref() == Some("synthetic-second-client-id"));
-        for invalid in ["synthetic\tkey", "synthetic\rkey", "synthetic\u{7f}key"] {
-            assert!(matches!(
-                core.set_dropbox_support(false, Some(invalid)),
-                Err(DropboxSupportError::MissingAppKey)
-            ));
-        }
-        core.set_dropbox_support(true, None).unwrap();
-        assert!(core.active_dropbox_app_key().as_deref() == Some("synthetic-second-client-id"));
     }
 
     #[test]

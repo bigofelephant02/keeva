@@ -202,10 +202,8 @@ class AppShellState extends State<AppShell> {
           _creating = false;
           _unlockForm = UniqueKey();
         });
-        await widget.host.run(
-          submitAccess(
-            intent: const AccessIntent(kind: AccessIntentKind.openFile),
-          ),
+        await widget.host.submitAccessIntent(
+          const AccessIntent(kind: AccessIntentKind.openFile),
         );
       case 'generator':
         setState(() => _generator = true);
@@ -252,6 +250,11 @@ class AppShellState extends State<AppShell> {
         context,
         host: widget.host,
         reauthorizeConnectionId: reauthorizeConnectionId,
+        onPickLocalFile: reauthorizeConnectionId == null
+            ? () => widget.host.submitAccessIntent(
+                const AccessIntent(kind: AccessIntentKind.openFile),
+              )
+            : null,
       );
     } finally {
       if (mounted) {
@@ -519,7 +522,7 @@ class AppShellState extends State<AppShell> {
           page,
           PositionedDirectional(
             top: KSpace.sm + chrome.top,
-            end: KSpace.sm + chrome.end,
+            end: ui.metrics.pageInset + chrome.end,
             child: KIconAction(
               key: const Key('app-settings'),
               label: '设置',

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/theme.dart';
 import 'k_chrome.dart';
 import 'k_context.dart';
+import 'k_page_header.dart';
 import 'k_surface.dart';
 import 'k_toast.dart';
 
@@ -35,57 +36,63 @@ class KAccessStage extends StatelessWidget {
         : chrome.bottom;
 
     if (compact) {
-      final horizontal = ui.liquid ? KSpace.lg : KSpace.md;
+      final horizontal = topBar != null
+          ? ui.metrics.pageInset
+          : ui.metrics.stageInset;
+      final topPad = keyboardOpen ? KSpace.sm : KSpace.md;
+      final bottomPad = bottomSafe + KSpace.lg;
+      final scrollBody = LayoutBuilder(
+        builder: (context, viewport) {
+          final minHeight = (viewport.maxHeight - topPad - bottomPad).clamp(
+            0.0,
+            double.infinity,
+          );
+          final aligned = Align(
+            alignment: centerVertically
+                ? Alignment.center
+                : Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: KLayout.authMax),
+              child: child,
+            ),
+          );
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              chrome.left + horizontal,
+              topPad,
+              chrome.right + horizontal,
+              bottomPad,
+            ),
+            child: centerVertically
+                ? ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: minHeight),
+                    child: aligned,
+                  )
+                : aligned,
+          );
+        },
+      );
+      if (topBar != null) {
+        return KScrollUnderBar(
+          headerPadding: EdgeInsets.fromLTRB(
+            chrome.left + horizontal,
+            KWindowChrome.topBarSpacing(context, fallback: KSpace.sm),
+            chrome.right + horizontal,
+            KSpace.xs,
+          ),
+          header: topBar!,
+          body: scrollBody,
+        );
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (topBar != null)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                chrome.left + KSpace.lg,
-                KWindowChrome.topBarSpacing(context, fallback: KSpace.sm),
-                chrome.right + KSpace.lg,
-                KSpace.xs,
-              ),
-              child: topBar,
-            )
-          else
-            SizedBox(
-              height: reserveTopAction
-                  ? chrome.top + KSpace.sm + ui.actionExtent + KSpace.sm
-                  : chrome.top,
-            ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, viewport) => SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  chrome.left + horizontal,
-                  keyboardOpen ? KSpace.sm : KSpace.md,
-                  chrome.right + horizontal,
-                  bottomSafe + KSpace.lg,
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: (viewport.maxHeight - KSpace.xl).clamp(
-                      0.0,
-                      double.infinity,
-                    ),
-                  ),
-                  child: Align(
-                    alignment: centerVertically
-                        ? Alignment.center
-                        : Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: KLayout.authMax,
-                      ),
-                      child: child,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          SizedBox(
+            height: reserveTopAction
+                ? chrome.top + KSpace.sm + ui.actionExtent + KSpace.sm
+                : chrome.top,
           ),
+          Expanded(child: scrollBody),
         ],
       );
     }

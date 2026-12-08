@@ -745,6 +745,20 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
       child: KDialogShell(
         compact: compact,
         title: widget.hasTotp ? '更换验证码' : '设置验证码',
+        leading:
+            compact &&
+                (preview != null ||
+                    _persistentError ==
+                        TotpSetupErrorView.screenPermissionDenied ||
+                    _manual)
+            ? KIconAction(
+                key: const Key('workspace-totp-reselect'),
+                label: '重新选择',
+                glyph: Glyph.back,
+                style: KIconActionStyle.liquidToolbar,
+                onPressed: _busy ? null : _reselect,
+              )
+            : null,
         closeKey: const Key('workspace-totp-close'),
         onClose: _close,
         focusClose: true,
@@ -755,7 +769,8 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
                 spacing: KSpace.sm,
                 runSpacing: KSpace.sm,
                 children: [
-                  KButton('取消', capsule: true, onPressed: _close),
+                  if (!compact || preview != null)
+                    KButton('取消', capsule: true, onPressed: _close),
                   if (preview != null)
                     KButton(
                       preview.replacesExisting ? '更换' : '添加',
@@ -816,9 +831,11 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
             ],
             if (_persistentError case final error?)
               _persistentMessage(ui, error),
-            if (preview != null ||
-                _persistentError == TotpSetupErrorView.screenPermissionDenied ||
-                _manual)
+            if (!compact &&
+                (preview != null ||
+                    _persistentError ==
+                        TotpSetupErrorView.screenPermissionDenied ||
+                    _manual))
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: KButton(

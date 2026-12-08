@@ -191,7 +191,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
       key: const Key('password-generator'),
       title: '生成密码',
       compact: widget.compact,
-      expandBody: true,
+      expandBody: !widget.compact,
       maxWidth: widget.compact ? double.infinity : KGenerator.desktopWidth,
       maxHeight: widget.compact
           ? KGenerator.compactHeight
@@ -231,6 +231,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
   }
 
   Widget _body(KUi ui) => Column(
+    mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       KSegmentedChoice(

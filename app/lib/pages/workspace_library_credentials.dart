@@ -108,9 +108,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
 
   Widget _fieldLabel(KUi ui, String label) => Text(
     label,
-    style: ui
-        .style(ui.type.fieldLabel)
-        .copyWith(fontWeight: KTypeTokens.semibold),
+    style: ui.style(ui.type.fieldLabel, color: ui.colors.onSurfaceVariant),
   );
 
   Widget _passwordField({
@@ -120,15 +118,16 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     FocusNode? focusNode,
     ValueChanged<String>? onSubmitted,
     Widget? supporting,
+    bool supportingGap = true,
     String? hint,
   }) {
     final ui = KUi.of(context);
     final visible = _editable && _visible.contains(controller);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: KSpace.settingsCredentialFieldGap,
       children: [
         _fieldLabel(ui, label),
+        const SizedBox(height: KSpace.settingsCredentialFieldGap),
         KInputSurface(
           key: Key(key),
           semanticLabel: label,
@@ -162,7 +161,11 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
           }),
           onSubmitted: onSubmitted,
         ),
-        ?supporting,
+        if (supporting != null) ...[
+          if (supportingGap)
+            const SizedBox(height: KSpace.settingsCredentialFieldGap),
+          supporting,
+        ],
       ],
     );
   }
@@ -189,6 +192,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
           options: options,
           onChanged: _changePolicy,
           openOnArrow: _editable,
+          sheetTitle: '密钥文件',
           builder: (context, menu, focus) => KSelectionTrigger(
             label: label,
             semanticLabel: '密钥文件，$label',
@@ -421,6 +425,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
                     controller: _new,
                     focusNode: _newFocus,
                     onSubmitted: (_) => _confirmationFocus.requestFocus(),
+                    supportingGap: _new.text.isNotEmpty,
                     supporting: KStrengthMeter(
                       empty: _new.text.isEmpty,
                       score: _score,

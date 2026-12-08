@@ -539,16 +539,26 @@ void main() {
       expect(nodes.evaluate().single.value, level);
       expect(nodes.evaluate().single.flagsCollection.isLiveRegion, isTrue);
       final colors = KUi.of(t.element(meter)).colors;
-      final segments = t
+      final expectedActive = switch (score) {
+        0 || 1 => colors.error,
+        2 => colors.orange,
+        3 => colors.blue,
+        _ => colors.teal,
+      };
+      final decorations = t
           .widgetList<DecoratedBox>(
             find.descendant(of: meter, matching: find.byType(DecoratedBox)),
           )
-          .map((s) => (s.decoration as ShapeDecoration).color);
+          .map((s) => s.decoration as ShapeDecoration)
+          .toList();
       final active = score + 1;
-      expect(segments, [
-        ...List.filled(active, colors.primary),
-        ...List.filled(5 - active, colors.containerHigh),
-      ]);
+      for (var i = 0; i < active; i++) {
+        expect(decorations[i].color, expectedActive);
+      }
+      for (var i = active; i < 5; i++) {
+        final border = decorations[i].shape as RoundedRectangleBorder;
+        expect(border.side.style, BorderStyle.solid);
+      }
     }
   });
 
@@ -975,5 +985,63 @@ void main() {
     final text = t.widget<KFileNameText>(find.byType(KFileNameText));
     expect(icon.color, expectedInk);
     expect(text.style.color, expectedInk);
+  });
+
+  testWidgets('紧凑宽度下 KAccessStage 内容够放时不产生多余滚动，舞台与表单页各自对齐边距', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    t.view.padding = const FakeViewPadding(top: 44, bottom: 34);
+    t.view.viewPadding = const FakeViewPadding(top: 44, bottom: 34);
+    addTearDown(t.view.reset);
+
+    Future<void> mount({
+      required bool withTopBar,
+      required KSurfaceMaterial surfaceMaterial,
+    }) async {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: keeluneTheme(
+            brightness: Brightness.light,
+            surfaceMaterial: surfaceMaterial,
+          ).copyWith(platform: TargetPlatform.android),
+          home: Scaffold(
+            body: KAccessStage(
+              centerVertically: !withTopBar,
+              topBar: withTopBar
+                  ? const KPageHeader(
+                      key: Key('stage-header'),
+                      compact: true,
+                      title: '新建密码库',
+                    )
+                  : null,
+              child: SizedBox(
+                key: const Key('stage-body'),
+                width: double.infinity,
+                height: withTopBar ? 480 : 300,
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    for (final material in KSurfaceMaterial.values) {
+      await mount(withTopBar: false, surfaceMaterial: material);
+      final scroll = t.state<ScrollableState>(find.byType(Scrollable));
+      expect(scroll.position.maxScrollExtent, 0);
+      final ui = KUi.of(t.element(find.byKey(const Key('stage-body'))));
+      final body = t.getRect(find.byKey(const Key('stage-body')));
+      expect(body.left, greaterThanOrEqualTo(ui.metrics.stageInset));
+      expect(390 - body.right, greaterThanOrEqualTo(ui.metrics.stageInset));
+
+      await mount(withTopBar: true, surfaceMaterial: material);
+      final formScroll = t.state<ScrollableState>(find.byType(Scrollable));
+      expect(formScroll.position.maxScrollExtent, 0);
+      final header = t.getRect(find.byKey(const Key('stage-header')));
+      final formBody = t.getRect(find.byKey(const Key('stage-body')));
+      expect(header.left, formBody.left);
+      expect(header.right, formBody.right);
+    }
   });
 }

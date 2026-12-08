@@ -1064,7 +1064,7 @@ return remote(_that.connectionId,_that.folderPath);case _:
 
 class CreateDestinationView_Local extends CreateDestinationView {
   const CreateDestinationView_Local(): super._();
-
+  
 
 
 
@@ -1096,7 +1096,7 @@ String toString() {
 
 class CreateDestinationView_Remote extends CreateDestinationView {
   const CreateDestinationView_Remote({required this.connectionId, required this.folderPath}): super._();
-
+  
 
  final  String connectionId;
  final  String folderPath;
@@ -3571,7 +3571,7 @@ as String,
 
 class EffectView_OpenWebAuth extends EffectView {
   const EffectView_OpenWebAuth({required this.token, required this.authUrl, required this.callbackScheme}): super._();
-
+  
 
  final  BigInt token;
  final  String authUrl;
@@ -3641,7 +3641,7 @@ as String,
 
 class EffectView_RunHttpTask extends EffectView {
   const EffectView_RunHttpTask({required this.token, required this.mutating}): super._();
-
+  
 
  final  BigInt token;
  final  bool mutating;
@@ -4361,7 +4361,7 @@ return quickUnlockFailed(_that.error);case _:
 
 class EventView_ConnectionsChanged extends EventView {
   const EventView_ConnectionsChanged(): super._();
-
+  
 
 
 
@@ -4393,7 +4393,7 @@ String toString() {
 
 class EventView_ConnectionFailed extends EventView {
   const EventView_ConnectionFailed({required this.error}): super._();
-
+  
 
  final  RemoteErrorView error;
 
@@ -4459,7 +4459,7 @@ as RemoteErrorView,
 
 class EventView_RemoteBrowseChanged extends EventView {
   const EventView_RemoteBrowseChanged(): super._();
-
+  
 
 
 
@@ -4491,7 +4491,7 @@ String toString() {
 
 class EventView_RemoteBrowseFailed extends EventView {
   const EventView_RemoteBrowseFailed({required this.error}): super._();
-
+  
 
  final  RemoteErrorView error;
 
@@ -4557,7 +4557,7 @@ as RemoteErrorView,
 
 class EventView_DropboxAuthCancelled extends EventView {
   const EventView_DropboxAuthCancelled(): super._();
-
+  
 
 
 
@@ -7383,7 +7383,7 @@ as bool,
 
 class OutcomeInput_WebAuthOpened extends OutcomeInput {
   const OutcomeInput_WebAuthOpened({required this.token, this.callbackUrl, this.error, this.systemError}): super._();
-
+  
 
  final  BigInt token;
  final  String? callbackUrl;

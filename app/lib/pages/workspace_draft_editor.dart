@@ -577,6 +577,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
         accepted: title.value,
         readOnly: _busy,
         label: '条目标题',
+        showHint: true,
         focus: _titleFocus,
         sensitive: title.isProtected,
         obscure: title.isProtected,
@@ -609,12 +610,13 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   }
 
   String get _currentGroupName =>
-      _groupNames[_draft.groupId] ??
-      _groupName(widget.root, _draft.groupId) ??
+      _nonEmpty(_groupNames[_draft.groupId]) ??
+      _nonEmpty(_groupName(widget.root, _draft.groupId)) ??
       (widget.entry?.groupId == _draft.groupId
-          ? widget.entry?.groupName
+          ? _nonEmpty(widget.entry?.groupName)
           : null) ??
-      '所属分组';
+      _nonEmpty(widget.root.name) ??
+      '根目录';
 
   Widget _metadata() {
     final ui = KUi.of(context);
@@ -650,6 +652,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
             value: template,
             options: _draftTemplates,
             openOnArrow: true,
+            sheetTitle: '选择条目类型',
             onChanged: (choice) => _apply(
               DraftChangeView(
                 kind: DraftChangeKindView.setTemplate,
@@ -740,6 +743,47 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     final ui = KUi.of(context);
     final c = ui.colors;
     final prompt = _prompt;
+    final singleCompact = widget.single && widget.compact;
+    final scrollBody = Padding(
+      padding: EdgeInsets.only(
+        bottom: widget.compact ? KWindowChrome.paddingOf(context).bottom : 0,
+      ),
+      child: FocusScope(
+        node: _formFocus,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
+            child: ListView(
+              key: PageStorageKey('draft-${_draft.draftId}'),
+              padding: _workspaceEntryPadding(
+                context,
+                ui,
+                hasToolbar: singleCompact,
+                hasBottomBar: true,
+              ),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              children: [
+                if (widget.saveBlock case final kind?) ...[
+                  _SaveBlockBanner(
+                    kind: kind,
+                    onReload: widget.onReloadLatest,
+                    onDiscard: _discard,
+                    busy: _busy,
+                  ),
+                  const SizedBox(height: KSpace.lg),
+                ],
+                _identity(ui),
+                const SizedBox(height: KSpace.fieldGap),
+                _fields(),
+                const SizedBox(height: KSpace.lg),
+                _details(ui),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
     return Stack(
       fit: StackFit.expand,
       key: const Key('workspace-draft-editor'),
@@ -759,90 +803,51 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (widget.single && widget.compact)
-                    _WorkspaceEntryToolbar(
-                      children: [
-                        KIconAction(
-                          key: const Key('workspace-draft-cancel'),
-                          label: '取消',
-                          glyph: Glyph.back,
-                          style: KIconActionStyle.liquidToolbar,
-                          onPressed: _busy ? null : cancel,
-                        ),
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: _saveButton(),
-                          ),
-                        ),
-                      ],
-                    ),
-                  if (widget.compact && _issue != null) _issueMessage(ui),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (!(widget.single && widget.compact) &&
-                            KWindowChrome.paddingOf(context).top > 0)
-                          SizedBox(
-                            height: KWindowChrome.paddingOf(context).top,
-                            child: const KWindowDragArea(),
-                          ),
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(
-                              bottom: widget.compact
-                                  ? KWindowChrome.paddingOf(context).bottom
-                                  : 0,
+                  if (singleCompact)
+                    Expanded(
+                      child: KScrollUnderBar(
+                        header: _WorkspaceEntryToolbar(
+                          children: [
+                            KIconAction(
+                              key: const Key('workspace-draft-cancel'),
+                              label: '取消',
+                              glyph: Glyph.back,
+                              style: KIconActionStyle.liquidToolbar,
+                              onPressed: _busy ? null : cancel,
                             ),
-                            child: FocusScope(
-                              node: _formFocus,
+                            Expanded(
                               child: Align(
-                                alignment: Alignment.topCenter,
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: KLayout.editorMax,
-                                  ),
-                                  child: ListView(
-                                    key: PageStorageKey(
-                                      'draft-${_draft.draftId}',
-                                    ),
-                                    padding: _workspaceEntryPadding(
-                                      context,
-                                      ui,
-                                      hasToolbar:
-                                          widget.single && widget.compact,
-                                      hasBottomBar: true,
-                                    ),
-                                    keyboardDismissBehavior:
-                                        ScrollViewKeyboardDismissBehavior
-                                            .onDrag,
-                                    children: [
-                                      if (widget.saveBlock
-                                          case final kind?) ...[
-                                        _SaveBlockBanner(
-                                          kind: kind,
-                                          onReload: widget.onReloadLatest,
-                                          onDiscard: _discard,
-                                          busy: _busy,
-                                        ),
-                                        const SizedBox(height: KSpace.lg),
-                                      ],
-                                      _identity(ui),
-                                      const SizedBox(height: KSpace.fieldGap),
-                                      _fields(),
-                                      const SizedBox(height: KSpace.lg),
-                                      _details(ui),
-                                    ],
-                                  ),
-                                ),
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: _saveButton(),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                        body: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (_issue != null) _issueMessage(ui),
+                            Expanded(child: scrollBody),
+                          ],
+                        ),
+                      ),
+                    )
+                  else ...[
+                    if (widget.compact && _issue != null) _issueMessage(ui),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (KWindowChrome.paddingOf(context).top > 0)
+                            SizedBox(
+                              height: KWindowChrome.paddingOf(context).top,
+                              child: const KWindowDragArea(),
+                            ),
+                          Expanded(child: scrollBody),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                   if (!widget.compact) ...[
                     if (_issue != null) _issueMessage(ui),
                     Container(
@@ -910,6 +915,11 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       ],
     );
   }
+}
+
+String? _nonEmpty(String? value) {
+  final trimmed = value?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
 }
 
 String? _groupName(GroupNodeView group, String id) {

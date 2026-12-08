@@ -153,6 +153,87 @@ class VaultInfoPanel extends StatelessWidget {
     final showFinder =
         showReveal && vault.sourceKind == VaultSourceKindView.local;
 
+    if (compact) {
+      final sheetBody = Column(
+        key: const Key('vault-info-panel'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          textRow('文件名', vault.fileName),
+          if (vault.directory.trim().isNotEmpty)
+            textRow('所在目录', vault.directory),
+          if (sourceWidget != null) widgetRow('来源', sourceWidget),
+          if (writeRestriction == WriteRestrictionView.offlineCache)
+            textRow('模式', '离线缓存 · 只读'),
+          widgetRow('格式版本', version),
+          if (showFinder) ...[
+            const SizedBox(height: KSpace.xs),
+            divider,
+            const SizedBox(height: KSpace.sm),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: KButton(
+                '在 Finder 中显示',
+                key: const Key('vault-info-reveal'),
+                kind: KButtonKind.quiet,
+                glyph: Glyph.folder,
+                onPressed: vault.unavailableReason == null ? onReveal : null,
+              ),
+            ),
+          ],
+          if (status case final reason?
+              when writeRestriction != WriteRestrictionView.offlineCache) ...[
+            const SizedBox(height: KSpace.sm),
+            Text(reason, style: muted),
+          ],
+          if (onForget case final forget?) ...[
+            const SizedBox(height: KSpace.md),
+            KButton(
+              '从最近打开中移除',
+              key: forgetKey,
+              kind: KButtonKind.danger,
+              layout: KButtonLayout.form,
+              glyph: Glyph.removeItem,
+              onPressed: forget,
+            ),
+          ],
+        ],
+      );
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          TapRegion(
+            groupId: groupId,
+            child: KModalScrim(semanticsLabel: '关闭密码库信息', onDismiss: onClose),
+          ),
+          CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): onClose,
+            },
+            child: TapRegion(
+              groupId: groupId,
+              child: KDialogShell(
+                compact: true,
+                title: vault.label,
+                leading: KVaultBadge(
+                  fill: colors.primaryContainer,
+                  ink: colors.onPrimaryContainer,
+                  compact: true,
+                ),
+                headerDivider: true,
+                showClose: true,
+                closeKey: const Key('vault-info-close'),
+                closeLabel: '关闭密码库信息',
+                focusClose: true,
+                onClose: onClose,
+                child: sheetBody,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     final content = Material(
       type: MaterialType.transparency,
       child: SizedBox(

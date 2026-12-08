@@ -132,18 +132,27 @@ class KCreateLocationField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final c = ui.colors;
+    final hc = MediaQuery.highContrastOf(context);
     final radius = ui.liquid ? KRadius.liquidField : KRadius.control;
+    final restingFill = ui.liquid
+        ? Color.lerp(c.container, c.surface, ui.liquidTone.input)!
+        : c.container;
+    final borderColor = open
+        ? c.primary
+        : (hc && enabled ? c.outlineStrong : c.outline);
+    final borderWidth = open || (hc && enabled)
+        ? KStroke.focus
+        : KStroke.border;
     final content = Padding(
-      padding: EdgeInsets.symmetric(horizontal: ui.metrics.buttonPadH),
+      padding: EdgeInsets.symmetric(horizontal: ui.metrics.fieldPadH),
       child: Row(
         spacing: KSpace.sm,
         children: [
           GlyphIcon(
             leadingGlyph,
             size: ui.metrics.buttonIcon,
-            color: enabled
-                ? (leadingColor ?? ui.colors.onSurfaceVariant)
-                : ui.disabled,
+            color: enabled ? (leadingColor ?? c.onSurfaceVariant) : ui.disabled,
           ),
           Expanded(
             child: Text(
@@ -151,12 +160,10 @@ class KCreateLocationField extends StatelessWidget {
               key: labelKey,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: ui
-                  .style(
-                    ui.type.control,
-                    color: enabled ? ui.colors.onSurface : ui.disabled,
-                  )
-                  .copyWith(fontWeight: KTypeTokens.medium),
+              style: ui.style(
+                ui.type.body,
+                color: enabled ? c.onSurface : ui.disabled,
+              ),
             ),
           ),
           RotatedBox(
@@ -164,7 +171,7 @@ class KCreateLocationField extends StatelessWidget {
             child: GlyphIcon(
               Glyph.chevron,
               size: ui.metrics.buttonIcon,
-              color: enabled ? ui.colors.onSurfaceVariant : ui.disabled,
+              color: enabled ? c.onSurfaceVariant : ui.disabled,
             ),
           ),
         ],
@@ -176,20 +183,18 @@ class KCreateLocationField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: ui.style(
-            ui.type.fieldLabel,
-            color: ui.colors.onSurfaceVariant,
-          ),
+          style: ui.style(ui.type.fieldLabel, color: c.onSurfaceVariant),
         ),
         const SizedBox(height: KSpace.labelField),
         DecoratedBox(
           decoration: BoxDecoration(
-            color: open ? ui.colors.containerHigh : ui.colors.surface,
+            color: open
+                ? c.surface
+                : enabled
+                ? restingFill
+                : c.containerHigh,
             borderRadius: BorderRadius.circular(radius),
-            border: Border.all(
-              color: ui.liquid ? ui.workspaceRim : ui.colors.outlineStrong,
-              width: KStroke.border,
-            ),
+            border: Border.all(color: borderColor, width: borderWidth),
           ),
           child: enabled && onPressed != null
               ? KListAction(

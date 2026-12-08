@@ -245,6 +245,66 @@ void main() {
     expect(creates, 1);
   });
 
+  testWidgets('传入 onRemoteSources 时，欢迎页与菜单打开入口触发统一源选择且不再展示独立远端入口', (t) async {
+    final intents = <AccessIntent>[];
+    var remoteOpens = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: UnlockPage(
+            view: const AccessView(
+              phase: AccessPhase.welcome,
+              recent: [],
+              actions: [
+                AccessAction(kind: AccessIntentKind.openFile, enabled: true),
+              ],
+            ),
+            onIntent: intents.add,
+            onCreate: () {},
+            onRemoteSources: () => remoteOpens++,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(control('open-remote'), findsNothing);
+    await t.tap(control('open'));
+    expect(remoteOpens, 1);
+    expect(intents, isEmpty);
+
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: UnlockPage(
+            view: const AccessView(
+              phase: AccessPhase.locked,
+              target: target,
+              recent: [target],
+              actions: [
+                password,
+                AccessAction(kind: AccessIntentKind.openFile, enabled: true),
+              ],
+            ),
+            onIntent: intents.add,
+            onCreate: () {},
+            onRemoteSources: () => remoteOpens++,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(control('vault-trigger'));
+    await t.pumpAndSettle();
+    expect(control('menu-open-remote'), findsNothing);
+    expect(find.text('打开密码库…'), findsOneWidget);
+    await t.tap(control('open'));
+    await t.pumpAndSettle();
+    expect(remoteOpens, 2);
+    expect(intents, isEmpty);
+  });
+
   testWidgets('开场标志经过密码框时仍可点入输入框', (t) async {
     await t.pumpWidget(
       MaterialApp(

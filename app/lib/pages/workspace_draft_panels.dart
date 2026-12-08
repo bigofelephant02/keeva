@@ -48,6 +48,7 @@ extension on _WorkspaceDraftEditorState {
       key: const Key('workspace-draft-add-field'),
       focusNode: _addFieldFocus,
       kind: KButtonKind.tonal,
+      layout: KButtonLayout.compact,
       glyph: Glyph.plus,
       onPressed: _busy || _customField ? null : action,
     );
@@ -57,6 +58,8 @@ extension on _WorkspaceDraftEditorState {
     return KMenuAnchor(
       childFocusNode: _addFieldFocus,
       alignEnd: true,
+      adaptiveSheet: true,
+      sheetTitle: '添加字段',
       menuChildren: [
         for (final field in _draft.availableStandardFields)
           KMenuRow(
@@ -140,12 +143,10 @@ extension on _WorkspaceDraftEditorState {
                   _fieldLabel(field.name),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ui
-                      .style(
-                        ui.type.fieldLabel,
-                        color: ui.colors.onSurfaceVariant,
-                      )
-                      .copyWith(fontWeight: KTypeTokens.medium),
+                  style: ui.style(
+                    ui.type.fieldLabel,
+                    color: ui.colors.onSurfaceVariant,
+                  ),
                 ),
                 Text(
                   '已移除',
@@ -207,6 +208,7 @@ extension on _WorkspaceDraftEditorState {
               key: const Key('workspace-draft-totp'),
               focusNode: _totpFocus,
               kind: KButtonKind.tealTonal,
+              layout: KButtonLayout.compact,
               onPressed: _setTotp,
             ),
             if (_draft.hasTotp)
@@ -234,6 +236,7 @@ extension on _WorkspaceDraftEditorState {
             key: const Key('workspace-draft-add-attachment'),
             focusNode: _attachmentFocus,
             kind: KButtonKind.orangeTonal,
+            layout: KButtonLayout.compact,
             glyph: Glyph.plus,
             busy: _addingAttachment && _attachmentDecision == null,
             onPressed: _busy ? null : _pickAttachment,
@@ -713,7 +716,9 @@ class _DraftGroupPickerState extends State<_DraftGroupPicker> {
                   onPressed: () => setState(
                     () => _read(
                       parent,
-                      _groupName(widget.root, parent) ?? '所属分组',
+                      _nonEmpty(_groupName(widget.root, parent)) ??
+                          _nonEmpty(widget.root.name) ??
+                          '根目录',
                     ),
                   ),
                 ),

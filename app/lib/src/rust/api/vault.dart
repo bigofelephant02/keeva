@@ -23,10 +23,8 @@ StrengthView passwordStrength({required String password}) =>
 AppSettingsView appSettings() =>
     RustLib.instance.api.crateApiVaultAppSettings();
 
-ReplyView setDropboxSupport({required bool enabled, String? appKey}) => RustLib
-    .instance
-    .api
-    .crateApiVaultSetDropboxSupport(enabled: enabled, appKey: appKey);
+ReplyView setCustomDropboxAppKey({String? appKey}) =>
+    RustLib.instance.api.crateApiVaultSetCustomDropboxAppKey(appKey: appKey);
 
 /// 修改配色风格并保存。未初始化或保存失败时返回 false，保留原配色。
 bool setColorStyle({required ColorStyleView style}) =>
@@ -64,8 +62,9 @@ class AppSettingsView {
   final bool lockOnScreenSleep;
   final ClipboardTimeoutView clipboardTimeout;
   final bool dropboxEnabled;
-  final String dropboxAppKey;
-  final bool canDisableDropbox;
+  final bool hasBuiltinDropboxAppKey;
+  final String customDropboxAppKey;
+  final bool canChangeDropboxAppKey;
 
   const AppSettingsView({
     required this.colorStyle,
@@ -76,8 +75,9 @@ class AppSettingsView {
     required this.lockOnScreenSleep,
     required this.clipboardTimeout,
     required this.dropboxEnabled,
-    required this.dropboxAppKey,
-    required this.canDisableDropbox,
+    required this.hasBuiltinDropboxAppKey,
+    required this.customDropboxAppKey,
+    required this.canChangeDropboxAppKey,
   });
 
   @override
@@ -90,8 +90,9 @@ class AppSettingsView {
       lockOnScreenSleep.hashCode ^
       clipboardTimeout.hashCode ^
       dropboxEnabled.hashCode ^
-      dropboxAppKey.hashCode ^
-      canDisableDropbox.hashCode;
+      hasBuiltinDropboxAppKey.hashCode ^
+      customDropboxAppKey.hashCode ^
+      canChangeDropboxAppKey.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -106,8 +107,9 @@ class AppSettingsView {
           lockOnScreenSleep == other.lockOnScreenSleep &&
           clipboardTimeout == other.clipboardTimeout &&
           dropboxEnabled == other.dropboxEnabled &&
-          dropboxAppKey == other.dropboxAppKey &&
-          canDisableDropbox == other.canDisableDropbox;
+          hasBuiltinDropboxAppKey == other.hasBuiltinDropboxAppKey &&
+          customDropboxAppKey == other.customDropboxAppKey &&
+          canChangeDropboxAppKey == other.canChangeDropboxAppKey;
 }
 
 enum AppearanceModeView { system, light, dark }
@@ -117,7 +119,7 @@ enum ClipboardTimeoutView { fifteenSeconds, thirtySeconds, oneMinute }
 /// 配色风格（product.md §11 外观）。
 enum ColorStyleView { ocean, violet, emerald, terracotta, amber, berry }
 
-enum DropboxSupportErrorView { missingAppKey, activeDropboxVault, storage }
+enum DropboxSupportErrorView { invalidAppKey, activeDropboxVault, storage }
 
 class EntryDetailView {
   final String id;

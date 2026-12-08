@@ -1185,6 +1185,7 @@ class KControlMetrics {
     required this.menuRow,
     required this.menuWidth,
     required this.pageInset,
+    required this.stageInset,
     required this.buttonPadH,
     required this.buttonPadV,
     required this.fieldPadH,
@@ -1201,6 +1202,7 @@ class KControlMetrics {
   final double menuRow;
   final double menuWidth;
   final double pageInset;
+  final double stageInset;
   final double buttonPadH;
   final double buttonPadV;
   final double fieldPadH;
@@ -1217,6 +1219,7 @@ class KControlMetrics {
     menuRow: 34.0,
     menuWidth: 208.0,
     pageInset: 24.0,
+    stageInset: 24.0,
     buttonPadH: 12.0,
     buttonPadV: 8.0,
     fieldPadH: 12.0,
@@ -1233,7 +1236,8 @@ class KControlMetrics {
     fieldIconAction: 44.0,
     menuRow: 44.0,
     menuWidth: 240.0,
-    pageInset: 20.0,
+    pageInset: 16.0,
+    stageInset: 24.0,
     buttonPadH: 16.0,
     buttonPadV: 11.0,
     fieldPadH: 12.0,
@@ -1279,6 +1283,7 @@ abstract final class KTypeTokens {
 /// 随输入方式变化的字号角色。
 class KTypeScale {
   const KTypeScale._({
+    required this.barTitle,
     required this.title,
     required this.section,
     required this.body,
@@ -1290,6 +1295,7 @@ class KTypeScale {
     required this.fieldLabel,
     required this.confirmAction,
   });
+  final KTypeRole barTitle;
   final KTypeRole title;
   final KTypeRole section;
   final KTypeRole body;
@@ -1301,6 +1307,7 @@ class KTypeScale {
   final KTypeRole fieldLabel;
   final KTypeRole confirmAction;
   static const pointer = KTypeScale._(
+    barTitle: KTypeRole(21.0, 28.0, FontWeight.w600),
     title: KTypeRole(24.0, 30.0, FontWeight.w500),
     section: KTypeRole(16.0, 22.0, FontWeight.w500),
     body: KTypeRole(15.0, 22.0, FontWeight.w400),
@@ -1309,19 +1316,20 @@ class KTypeScale {
     rowTitle: KTypeRole(15.0, 22.0, FontWeight.w400),
     rowSubtitle: KTypeRole(13.0, 18.0, FontWeight.w400),
     navigation: KTypeRole(15.0, 22.0, FontWeight.w400),
-    fieldLabel: KTypeRole(13.0, 18.0, FontWeight.w400),
+    fieldLabel: KTypeRole(13.0, 18.0, FontWeight.w500),
     confirmAction: KTypeRole(14.0, 20.0, FontWeight.w500),
   );
   static const touch = KTypeScale._(
+    barTitle: KTypeRole(17.0, 22.0, FontWeight.w600),
     title: KTypeRole(22.0, 28.0, FontWeight.w500),
     section: KTypeRole(17.0, 24.0, FontWeight.w500),
     body: KTypeRole(16.0, 24.0, FontWeight.w400),
-    control: KTypeRole(16.0, 22.0, FontWeight.w400),
+    control: KTypeRole(15.0, 22.0, FontWeight.w400),
     caption: KTypeRole(14.0, 20.0, FontWeight.w400),
     rowTitle: KTypeRole(16.0, 22.0, FontWeight.w400),
     rowSubtitle: KTypeRole(14.0, 20.0, FontWeight.w400),
     navigation: KTypeRole(16.0, 24.0, FontWeight.w400),
-    fieldLabel: KTypeRole(14.0, 20.0, FontWeight.w400),
+    fieldLabel: KTypeRole(14.0, 20.0, FontWeight.w500),
     confirmAction: KTypeRole(16.0, 22.0, FontWeight.w500),
   );
 }

@@ -367,7 +367,7 @@ extension on _WorkspaceState {
                         openSettings();
                       },
                     ),
-                    if (!drawer) const SizedBox(height: KSpace.xs),
+                    const SizedBox(height: KSpace.xs),
                   ],
                   _NavigationRow(
                     key: const Key('lock'),
@@ -515,11 +515,25 @@ class _WorkspaceVaultInfo extends StatefulWidget {
 class _WorkspaceVaultInfoState extends State<_WorkspaceVaultInfo> {
   final _portal = OverlayPortalController();
   final _focus = FocusNode();
+  DialogRoute<void>? _route;
+
+  bool get _showing => _portal.isShowing || _route != null;
 
   void _dismiss() {
-    if (!_portal.isShowing) return;
-    setState(_portal.hide);
-    widget.onVisibilityChanged(_dismiss, false);
+    if (_portal.isShowing) {
+      setState(_portal.hide);
+      widget.onVisibilityChanged(_dismiss, false);
+    }
+    final route = _route;
+    if (route != null) {
+      _route = null;
+      widget.onVisibilityChanged(_dismiss, false);
+      if (route.isActive) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (route.isActive) route.navigator?.removeRoute(route);
+        });
+      }
+    }
   }
 
   void _close() {
@@ -527,8 +541,56 @@ class _WorkspaceVaultInfoState extends State<_WorkspaceVaultInfo> {
     _focus.requestFocus();
   }
 
+  Future<void> _openCompactDialog() async {
+    if (_route != null) return;
+    final navigator = Navigator.of(context);
+    final route = DialogRoute<void>(
+      context: context,
+      themes: InheritedTheme.capture(
+        from: context,
+        to: Navigator.of(context, rootNavigator: true).context,
+      ),
+      useSafeArea: false,
+      barrierColor: Colors.transparent,
+      barrierDismissible: false,
+      builder: (dialogContext) => VaultInfoPanel(
+        vault: widget.vault,
+        anchor: Rect.zero,
+        beside: widget.rail ? KLayout.rail : null,
+        alignLeft: KSpace.sm,
+        groupId: _portal,
+        status: widget.status,
+        writeRestriction: widget.writeRestriction,
+        onClose: () => Navigator.of(dialogContext).pop(),
+        showReveal: false,
+      ),
+    );
+    setState(() => _route = route);
+    widget.onVisibilityChanged(_dismiss, true);
+    try {
+      await navigator.push(route);
+    } finally {
+      if (_route == route) {
+        if (mounted) {
+          setState(() => _route = null);
+        } else {
+          _route = null;
+        }
+        widget.onVisibilityChanged(_dismiss, false);
+        if (mounted) _focus.requestFocus();
+      }
+    }
+  }
+
   void _toggle() {
-    if (_portal.isShowing) return _close();
+    if (_showing) {
+      _close();
+      return;
+    }
+    if (MediaQuery.sizeOf(context).width < KBreakpoint.medium) {
+      unawaited(_openCompactDialog());
+      return;
+    }
     setState(_portal.show);
     widget.onVisibilityChanged(_dismiss, true);
   }
@@ -568,7 +630,7 @@ class _WorkspaceVaultInfoState extends State<_WorkspaceVaultInfo> {
           glyph: Glyph.info,
           label: '密码库信息',
           focusNode: _focus,
-          selected: _portal.isShowing,
+          selected: _showing,
           onPressed: _toggle,
         ),
       ),
@@ -834,11 +896,11 @@ class _TagSheetState extends State<_TagSheet> {
         ? widget.scope
         : options.keys.firstOrNull;
     return KDialogShell(
-      semanticLabel: '标签',
-      showClose: false,
-      compact: false,
+      title: '标签',
+      showClose: true,
+      compact: true,
       onClose: widget.onClose,
-      maxWidth: KPopover.tagFilterWidth,
+      maxWidth: double.infinity,
       maxHeight:
           MediaQuery.sizeOf(context).height * KLayout.tagSheetViewportFraction,
       bodyPadding: const EdgeInsets.all(KControlShared.menuInset),

@@ -113,7 +113,7 @@ impl RemoteState {
                 false
             }
         });
-        self.credentials.retain(|id, _| !ids.contains(id));
+        self.credentials.clear();
         if self
             .browse
             .as_ref()

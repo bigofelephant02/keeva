@@ -7,8 +7,7 @@ import 'dart:ui' show CheckedState, Tristate;
 // 验证布局变化与焦点，以及 Rust 设置状态在界面中的呈现。
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/services.dart'
-    show EventChannel, LogicalKeyboardKey, SystemChannels;
+import 'package:flutter/services.dart' show EventChannel, LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_settings.dart';
@@ -36,10 +35,11 @@ class _FakeApi implements RustLibApi {
   IdleTimeoutView idle = IdleTimeoutView.fiveMinutes;
   ClipboardTimeoutView clipboard = ClipboardTimeoutView.thirtySeconds;
   bool dropboxEnabled = false;
-  String dropboxAppKey = '';
-  bool canDisableDropbox = true;
+  bool hasBuiltinDropboxAppKey = false;
+  String customDropboxAppKey = '';
+  bool canChangeDropboxAppKey = true;
   DropboxSupportErrorView? dropboxError;
-  final dropboxCalls = <({bool enabled, String? appKey})>[];
+  final dropboxCalls = <String?>[];
   List<ConnectionSummaryView> connections = [];
   int beginAuthCalls = 0;
   Completer<ReplyView>? authReply;
@@ -101,20 +101,22 @@ class _FakeApi implements RustLibApi {
     idleTimeout: idle,
     lockOnScreenSleep: screenLock,
     clipboardTimeout: clipboard,
-    dropboxEnabled: dropboxEnabled,
-    dropboxAppKey: dropboxAppKey,
-    canDisableDropbox: canDisableDropbox,
+    dropboxEnabled:
+        dropboxEnabled ||
+        hasBuiltinDropboxAppKey ||
+        customDropboxAppKey.trim().isNotEmpty,
+    hasBuiltinDropboxAppKey: hasBuiltinDropboxAppKey,
+    customDropboxAppKey: customDropboxAppKey,
+    canChangeDropboxAppKey: canChangeDropboxAppKey,
   );
 
   @override
-  ReplyView crateApiVaultSetDropboxSupport({
-    required bool enabled,
-    String? appKey,
-  }) {
-    dropboxCalls.add((enabled: enabled, appKey: appKey));
+  ReplyView crateApiVaultSetCustomDropboxAppKey({String? appKey}) {
+    dropboxCalls.add(appKey);
     if (dropboxError case final error?) throw error;
-    dropboxEnabled = enabled;
-    if (appKey != null) dropboxAppKey = appKey;
+    final trimmed = appKey?.trim() ?? '';
+    customDropboxAppKey = trimmed;
+    dropboxEnabled = hasBuiltinDropboxAppKey || customDropboxAppKey.isNotEmpty;
     return const ReplyView(changed: true, effects: [], events: []);
   }
 
@@ -396,8 +398,9 @@ void main() {
       ..idle = IdleTimeoutView.fiveMinutes
       ..clipboard = ClipboardTimeoutView.thirtySeconds
       ..dropboxEnabled = false
-      ..dropboxAppKey = ''
-      ..canDisableDropbox = true
+      ..hasBuiltinDropboxAppKey = false
+      ..customDropboxAppKey = ''
+      ..canChangeDropboxAppKey = true
       ..dropboxError = null
       ..dropboxCalls.clear()
       ..connections = []
@@ -1031,6 +1034,22 @@ void main() {
     expect(keyed('settings-idle'), findsOneWidget);
     expect(keyed('settings-clipboard-time'), findsOneWidget);
 
+    final appearanceGroup = find
+        .descendant(
+          of: keyed('settings-category-list'),
+          matching: find.text('外观'),
+        )
+        .first;
+    final securitySection = find.text('安全与剪贴板');
+    expect(
+      tester.getTopLeft(appearanceGroup).dx,
+      closeTo(tester.getTopLeft(securitySection).dx, 1),
+    );
+    expect(
+      tester.widget<Text>(appearanceGroup).style?.fontWeight,
+      FontWeight.w500,
+    );
+
     await tester.tap(find.text('5 分钟'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('15 分钟'));
@@ -1038,7 +1057,7 @@ void main() {
     expect(api.idle, IdleTimeoutView.fifteenMinutes);
   });
 
-  testWidgets('手机设置二级详情页不重复关闭按钮，退回首页关闭前保留放弃确认', (tester) async {
+  testWidgets('手机设置二级详情页直接提供关闭按钮，未保存时触发放弃确认', (tester) async {
     api.unlocked = true;
     await pump(
       tester,
@@ -1048,6 +1067,7 @@ void main() {
     );
     await select(tester, 'credentials');
     expect(keyed('settings-detail-close'), findsNothing);
+    expect(keyed('settings-return'), findsOneWidget);
 
     await tester.enterText(
       find.descendant(
@@ -1056,10 +1076,6 @@ void main() {
       ),
       'fixture',
     );
-    await tester.tap(keyed('settings-back'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(keyed('settings-return'));
-    await tester.pumpAndSettle();
     await tester.tap(keyed('settings-return'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('继续编辑'));
@@ -1083,6 +1099,7 @@ void main() {
     );
     await select(tester, 'appearance');
     expect(keyed('settings-back'), findsOneWidget);
+    expect(keyed('settings-return'), findsOneWidget);
     expect(
       find.descendant(of: keyed('settings-back'), matching: find.text('返回')),
       findsNothing,
@@ -1095,598 +1112,5 @@ void main() {
       ),
     );
     expect(title.textAlign, TextAlign.center);
-  });
-
-  testWidgets('远端存储分类位于剪贴板之后，默认关闭时隐藏 Dropbox 配置项', (tester) async {
-    await pump(tester);
-    final clipboardRect = tester.getRect(keyed('settings-category-clipboard'));
-    final remoteRect = tester.getRect(keyed('settings-category-remote'));
-    expect(remoteRect.top, greaterThan(clipboardRect.bottom));
-
-    await select(tester, 'remote');
-    expect(keyed('settings-detail-remote'), findsOneWidget);
-    expect(
-      tester.widget<KSwitchRow>(keyed('settings-dropbox-switch')).value,
-      isFalse,
-    );
-    expect(keyed('settings-dropbox-app-key'), findsNothing);
-    expect(keyed('settings-dropbox-redirect'), findsNothing);
-  });
-
-  testWidgets('开启 Dropbox 开关展示配置项，空 App Key 校验拦截，取消后收起', (tester) async {
-    await pump(tester);
-    await select(tester, 'remote');
-
-    await tester.tap(keyed('settings-dropbox-switch'));
-    await tester.pumpAndSettle();
-
-    expect(keyed('settings-dropbox-app-key'), findsOneWidget);
-    expect(keyed('settings-dropbox-redirect'), findsOneWidget);
-    final redirect = tester.widget<KRemoteCopyBar>(
-      keyed('settings-dropbox-redirect'),
-    );
-    expect(redirect.value, 'keelune://auth/dropbox');
-    expect(redirect.helper, isNull);
-    expect(find.text('保存并开启'), findsOneWidget);
-
-    await tester.enterText(
-      find.descendant(
-        of: keyed('settings-dropbox-app-key'),
-        matching: find.byType(EditableText),
-      ),
-      '   ',
-    );
-    await tester.tap(keyed('settings-dropbox-save'));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<KInputSurface>(keyed('settings-dropbox-app-key')).error,
-      isNotNull,
-    );
-    expect(api.dropboxCalls, isEmpty);
-
-    await tester.tap(keyed('settings-dropbox-cancel'));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<KSwitchRow>(keyed('settings-dropbox-switch')).value,
-      isFalse,
-    );
-    expect(keyed('settings-dropbox-app-key'), findsNothing);
-    expect(keyed('settings-dropbox-redirect'), findsNothing);
-  });
-
-  testWidgets('保存 Dropbox 后收起，修改可取消或再次保存', (tester) async {
-    await pump(tester);
-    await select(tester, 'remote');
-
-    final field = keyed('settings-dropbox-app-key');
-    Finder input() =>
-        find.descendant(of: field, matching: find.byType(EditableText));
-    await tester.tap(keyed('settings-dropbox-switch'));
-    await tester.pumpAndSettle();
-    await tester.enterText(input(), 'synthetic-app-key');
-    await tester.tap(keyed('settings-dropbox-save'));
-    await tester.pumpAndSettle();
-
-    expect(api.dropboxCalls, [(enabled: true, appKey: 'synthetic-app-key')]);
-    expect(field, findsNothing);
-    expect(keyed('settings-dropbox-redirect'), findsNothing);
-    expect(keyed('settings-dropbox-save'), findsNothing);
-    expect(keyed('settings-dropbox-summary'), findsOneWidget);
-    expect(
-      tester.widget<KSwitchRow>(keyed('settings-dropbox-switch')).value,
-      isTrue,
-    );
-
-    await tester.tap(keyed('settings-dropbox-edit'));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<KInputSurface>(field).controller.text,
-      'synthetic-app-key',
-    );
-    expect(tester.widget<EditableText>(input()).focusNode.hasFocus, isTrue);
-    await tester.enterText(input(), 'discarded-key');
-    await tester.tap(keyed('settings-dropbox-cancel'));
-    await tester.pumpAndSettle();
-    expect(api.dropboxCalls, [(enabled: true, appKey: 'synthetic-app-key')]);
-    expect(field, findsNothing);
-
-    await tester.tap(keyed('settings-dropbox-edit'));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<KInputSurface>(field).controller.text,
-      'synthetic-app-key',
-    );
-    await tester.enterText(input(), '   ');
-    await tester.tap(keyed('settings-dropbox-save'));
-    await tester.pumpAndSettle();
-    expect(api.dropboxCalls, [(enabled: true, appKey: 'synthetic-app-key')]);
-    expect(tester.widget<KInputSurface>(field).error, isNotNull);
-    await tester.enterText(input(), 'replacement-key');
-    await tester.tap(keyed('settings-dropbox-save'));
-    await tester.pumpAndSettle();
-    expect(api.dropboxCalls, [
-      (enabled: true, appKey: 'synthetic-app-key'),
-      (enabled: true, appKey: 'replacement-key'),
-    ]);
-    expect(field, findsNothing);
-    expect(keyed('settings-dropbox-edit'), findsOneWidget);
-  });
-
-  testWidgets('Dropbox 修改草稿失焦后保留，窗口通知不会覆盖输入', (tester) async {
-    api
-      ..dropboxEnabled = true
-      ..dropboxAppKey = 'synthetic-app-key';
-    await pump(tester);
-    await select(tester, 'remote');
-    await tester.tap(keyed('settings-dropbox-edit'));
-    await tester.pumpAndSettle();
-    final field = keyed('settings-dropbox-app-key');
-    final input = find.descendant(
-      of: field,
-      matching: find.byType(EditableText),
-    );
-    await tester.enterText(input, 'draft-app-key');
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pumpAndSettle();
-    expect(tester.widget<EditableText>(input).focusNode.hasFocus, isFalse);
-
-    final host = tester
-        .widget<AppSettingsPage>(find.byType(AppSettingsPage))
-        .host;
-    await host.notifyChanged();
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<KInputSurface>(field).controller.text,
-      'draft-app-key',
-    );
-    expect(api.dropboxCalls, isEmpty);
-
-    await tester.tap(keyed('settings-dropbox-save'));
-    await tester.pumpAndSettle();
-    expect(api.dropboxCalls, [(enabled: true, appKey: 'draft-app-key')]);
-    expect(field, findsNothing);
-  });
-
-  testWidgets('Dropbox 开启草稿失焦后保留，窗口通知后可继续提交', (tester) async {
-    await pump(tester);
-    await select(tester, 'remote');
-    await tester.tap(keyed('settings-dropbox-switch'));
-    await tester.pumpAndSettle();
-    final field = keyed('settings-dropbox-app-key');
-    final input = find.descendant(
-      of: field,
-      matching: find.byType(EditableText),
-    );
-    await tester.enterText(input, 'draft-app-key');
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pumpAndSettle();
-    expect(tester.widget<EditableText>(input).focusNode.hasFocus, isFalse);
-
-    final host = tester
-        .widget<AppSettingsPage>(find.byType(AppSettingsPage))
-        .host;
-    await host.notifyChanged();
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<KInputSurface>(field).controller.text,
-      'draft-app-key',
-    );
-    expect(api.dropboxCalls, isEmpty);
-    expect(api.dropboxEnabled, isFalse);
-    await tester.tap(keyed('settings-dropbox-save'));
-    await tester.pumpAndSettle();
-    expect(api.dropboxCalls, [(enabled: true, appKey: 'draft-app-key')]);
-    expect(field, findsNothing);
-  });
-
-  for (final editing in [false, true]) {
-    testWidgets('Dropbox 授权忙碌时禁止修改和切换（编辑 $editing）', (tester) async {
-      final reply = Completer<ReplyView>();
-      api
-        ..dropboxEnabled = true
-        ..dropboxAppKey = 'synthetic-app-key'
-        ..authReply = reply;
-      await pump(tester);
-      await select(tester, 'remote');
-      if (editing) {
-        await tester.tap(keyed('settings-dropbox-edit'));
-        await tester.pumpAndSettle();
-      }
-      await tester.tap(keyed('settings-add-dropbox'));
-      await tester.pump();
-      expect(api.beginAuthCalls, 1);
-      expect(
-        tester.widget<KSwitchRow>(keyed('settings-dropbox-switch')).onChanged,
-        isNull,
-      );
-      if (editing) {
-        expect(
-          tester
-              .widget<KInputSurface>(keyed('settings-dropbox-app-key'))
-              .enabled,
-          isFalse,
-        );
-        expect(
-          tester.widget<KButton>(keyed('settings-dropbox-save')).onPressed,
-          isNull,
-        );
-        expect(
-          tester.widget<KButton>(keyed('settings-dropbox-cancel')).onPressed,
-          isNull,
-        );
-      } else {
-        expect(
-          tester.widget<KButton>(keyed('settings-dropbox-edit')).onPressed,
-          isNull,
-        );
-      }
-      expect(api.dropboxCalls, isEmpty);
-      reply.complete(
-        const ReplyView(
-          changed: false,
-          effects: [],
-          events: [EventView.dropboxAuthCancelled()],
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<KSwitchRow>(keyed('settings-dropbox-switch')).onChanged,
-        isNotNull,
-      );
-    });
-  }
-
-  testWidgets('窄屏放大文字仍可修改并取消 Dropbox 配置', (tester) async {
-    api
-      ..dropboxEnabled = true
-      ..dropboxAppKey = 'synthetic-app-key';
-    await pump(
-      tester,
-      size: const Size(360, 650),
-      textScale: 2,
-      platform: TargetPlatform.android,
-    );
-    await select(tester, 'remote');
-    await tester.ensureVisible(keyed('settings-dropbox-edit'));
-    await tester.pumpAndSettle();
-    await tester.tap(keyed('settings-dropbox-edit'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(keyed('settings-dropbox-cancel'));
-    await tester.pumpAndSettle();
-    await tester.tap(keyed('settings-dropbox-cancel'));
-    await tester.pumpAndSettle();
-    expect(keyed('settings-dropbox-app-key'), findsNothing);
-    expect(keyed('settings-dropbox-edit'), findsOneWidget);
-    expect(api.dropboxCalls, isEmpty);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('点击复制回调地址写入剪贴板并提示已复制', (tester) async {
-    String? copied;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
-        }
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
-
-    await pump(tester);
-    await select(tester, 'remote');
-    await tester.tap(keyed('settings-dropbox-switch'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(keyed('settings-dropbox-copy-redirect'));
-    await tester.pumpAndSettle();
-
-    expect(copied, 'keelune://auth/dropbox');
-    expect(find.text('已复制回调地址。'), findsOneWidget);
-  });
-
-  testWidgets('活动 Dropbox 密码库禁止关闭开关，可关闭时切回关闭调用 Rust', (tester) async {
-    api
-      ..dropboxEnabled = true
-      ..dropboxAppKey = 'synthetic-app-key'
-      ..canDisableDropbox = false;
-    await pump(tester);
-    await select(tester, 'remote');
-
-    final blockedSwitch = tester.widget<KSwitchRow>(
-      keyed('settings-dropbox-switch'),
-    );
-    expect(blockedSwitch.value, isTrue);
-    expect(blockedSwitch.onChanged, isNull);
-    expect(blockedSwitch.subtitle, '请先锁定当前 Dropbox 密码库');
-
-    api.canDisableDropbox = true;
-    final host = tester
-        .widget<AppSettingsPage>(find.byType(AppSettingsPage))
-        .host;
-    await host.notifyChanged();
-    await tester.pumpAndSettle();
-
-    expect(
-      tester.widget<KSwitchRow>(keyed('settings-dropbox-switch')).onChanged,
-      isNotNull,
-    );
-    expect(
-      tester.widget<KSwitchRow>(keyed('settings-dropbox-switch')).subtitle,
-      isNull,
-    );
-    await tester.tap(keyed('settings-dropbox-edit'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.descendant(
-        of: keyed('settings-dropbox-app-key'),
-        matching: find.byType(EditableText),
-      ),
-      'discarded-key',
-    );
-    await tester.tap(keyed('settings-dropbox-switch'));
-    await tester.pumpAndSettle();
-
-    expect(api.dropboxCalls, [(enabled: false, appKey: null)]);
-    expect(
-      tester.widget<KSwitchRow>(keyed('settings-dropbox-switch')).value,
-      isFalse,
-    );
-    expect(keyed('settings-dropbox-app-key'), findsNothing);
-    expect(keyed('settings-dropbox-summary'), findsNothing);
-    await tester.tap(keyed('settings-dropbox-switch'));
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<KInputSurface>(keyed('settings-dropbox-app-key'))
-          .controller
-          .text,
-      'synthetic-app-key',
-    );
-  });
-
-  testWidgets('无连接时可添加 WebDAV，Dropbox 入口随开关出现', (tester) async {
-    await pump(tester);
-    await select(tester, 'remote');
-    expect(keyed('settings-add-webdav'), findsOneWidget);
-    expect(
-      tester.widget<KButton>(keyed('settings-add-webdav')).onPressed,
-      isNotNull,
-    );
-    expect(keyed('settings-add-dropbox'), findsNothing);
-  });
-
-  testWidgets('开启 Dropbox 后显示连接 Dropbox 按钮', (tester) async {
-    api
-      ..dropboxEnabled = true
-      ..dropboxAppKey = 'synthetic-app-key';
-    await pump(tester);
-    await select(tester, 'remote');
-    expect(keyed('settings-add-webdav'), findsOneWidget);
-    expect(keyed('settings-add-dropbox'), findsOneWidget);
-    expect(find.text('连接 Dropbox'), findsOneWidget);
-  });
-
-  testWidgets('已连接的 WebDAV 与 Dropbox 行出现在设置里，同名不重复标注', (tester) async {
-    api
-      ..dropboxEnabled = true
-      ..dropboxAppKey = 'synthetic-app-key'
-      ..connections = const [
-        ConnectionSummaryView(
-          id: 'c-web',
-          kind: ConnectionKindView.webDav,
-          displayName: '合成 NAS',
-        ),
-        ConnectionSummaryView(
-          id: 'c-box',
-          kind: ConnectionKindView.dropbox,
-          displayName: 'Dropbox',
-        ),
-      ];
-    await pump(tester);
-    await select(tester, 'remote');
-    expect(keyed('settings-connections-empty'), findsNothing);
-    expect(keyed('settings-connection-c-web'), findsOneWidget);
-    expect(keyed('settings-connection-c-box'), findsOneWidget);
-    expect(find.text('合成 NAS'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: keyed('settings-connection-c-box'),
-        matching: find.text('Dropbox'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: keyed('settings-connection-c-web'),
-        matching: find.text('WebDAV'),
-      ),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('删除连接经确认后移除该行，取消则保留', (tester) async {
-    api.connections = const [
-      ConnectionSummaryView(
-        id: 'c-web',
-        kind: ConnectionKindView.webDav,
-        displayName: '合成 NAS',
-      ),
-    ];
-    await pump(tester);
-    await select(tester, 'remote');
-    await tester.tap(keyed('settings-connection-more-c-web'));
-    await tester.pumpAndSettle();
-    await tester.tap(keyed('settings-connection-delete-c-web'));
-    await tester.pumpAndSettle();
-    expect(find.text('删除连接？'), findsOneWidget);
-    await tester.tap(keyed('settings-delete-cancel'));
-    await tester.pumpAndSettle();
-    expect(api.deletedIds, isEmpty);
-    expect(keyed('settings-connection-c-web'), findsOneWidget);
-
-    await tester.tap(keyed('settings-connection-more-c-web'));
-    await tester.pumpAndSettle();
-    await tester.tap(keyed('settings-connection-delete-c-web'));
-    await tester.pumpAndSettle();
-    await tester.tap(keyed('settings-delete-confirm'));
-    await tester.pumpAndSettle();
-    expect(api.deletedIds, ['c-web']);
-    expect(keyed('settings-connection-c-web'), findsNothing);
-    expect(
-      tester.widget<KButton>(keyed('settings-add-webdav')).onPressed,
-      isNotNull,
-    );
-  });
-
-  testWidgets('连接 Dropbox 调用 Rust 授权，重新授权调用对应连接', (tester) async {
-    api
-      ..dropboxEnabled = true
-      ..dropboxAppKey = 'synthetic-app-key'
-      ..connections = const [
-        ConnectionSummaryView(
-          id: 'c-box',
-          kind: ConnectionKindView.dropbox,
-          displayName: 'Dropbox',
-        ),
-      ];
-    await pump(tester);
-    await select(tester, 'remote');
-    await tester.tap(keyed('settings-add-dropbox'));
-    await tester.pumpAndSettle();
-    expect(api.beginAuthCalls, 1);
-
-    await tester.tap(keyed('settings-connection-more-c-box'));
-    await tester.pumpAndSettle();
-    await tester.tap(keyed('settings-connection-reauth-c-box'));
-    await tester.pumpAndSettle();
-    expect(api.reauthorizedIds, ['c-box']);
-  });
-
-  testWidgets('窄屏分类摘要显示已连接数量', (tester) async {
-    api.connections = const [
-      ConnectionSummaryView(
-        id: 'c-web',
-        kind: ConnectionKindView.webDav,
-        displayName: '合成 NAS',
-      ),
-      ConnectionSummaryView(
-        id: 'c-web-2',
-        kind: ConnectionKindView.webDav,
-        displayName: '合成 NAS 二',
-      ),
-    ];
-    await pump(
-      tester,
-      size: const Size(390, 844),
-      platform: TargetPlatform.android,
-    );
-    final item = keyed('settings-category-remote');
-    await tester.ensureVisible(item);
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: item, matching: find.text('已连接 2 个')),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('窄屏分类摘要在无连接时显示未连接', (tester) async {
-    await pump(
-      tester,
-      size: const Size(390, 844),
-      platform: TargetPlatform.android,
-    );
-    final item = keyed('settings-category-remote');
-    await tester.ensureVisible(item);
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: item, matching: find.text('未连接')),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('连接 Dropbox 等待时按钮转圈并显示连接中状态，完成后清除', (tester) async {
-    final reply = Completer<ReplyView>();
-    api
-      ..dropboxEnabled = true
-      ..dropboxAppKey = 'synthetic-app-key'
-      ..authReply = reply;
-    await pump(tester);
-    await select(tester, 'remote');
-    await tester.tap(keyed('settings-add-dropbox'));
-    await tester.pump();
-    expect(tester.widget<KButton>(keyed('settings-add-dropbox')).busy, isTrue);
-    expect(tester.widget<KButton>(keyed('settings-add-webdav')).busy, isFalse);
-    expect(keyed('settings-remote-loading'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: keyed('settings-remote-loading'),
-        matching: find.text('正在连接 Dropbox…'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: keyed('settings-remote-loading'),
-        matching: find.byType(CircularProgressIndicator),
-      ),
-      findsOneWidget,
-    );
-    reply.complete(
-      const ReplyView(
-        changed: true,
-        effects: [],
-        events: [EventView.dropboxAuthCancelled()],
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(tester.widget<KButton>(keyed('settings-add-dropbox')).busy, isFalse);
-    expect(keyed('settings-remote-loading'), findsNothing);
-  });
-
-  testWidgets('设置页重新授权 Dropbox 等待时行尾显示转圈并展示状态条', (tester) async {
-    final reply = Completer<ReplyView>();
-    api
-      ..dropboxEnabled = true
-      ..dropboxAppKey = 'synthetic-app-key'
-      ..connections = const [
-        ConnectionSummaryView(
-          id: 'c-box',
-          kind: ConnectionKindView.dropbox,
-          displayName: 'Dropbox',
-        ),
-      ]
-      ..authReply = reply;
-    await pump(tester);
-    await select(tester, 'remote');
-    await tester.tap(keyed('settings-connection-more-c-box'));
-    await tester.pumpAndSettle();
-    await tester.tap(keyed('settings-connection-reauth-c-box'));
-    await tester.pump();
-    expect(keyed('settings-connection-loading-c-box'), findsOneWidget);
-    expect(keyed('settings-remote-loading'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: keyed('settings-remote-loading'),
-        matching: find.text('正在重新授权 Dropbox…'),
-      ),
-      findsOneWidget,
-    );
-    reply.complete(
-      const ReplyView(
-        changed: true,
-        effects: [],
-        events: [EventView.connectionsChanged()],
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(keyed('settings-connection-loading-c-box'), findsNothing);
-    expect(keyed('settings-remote-loading'), findsNothing);
   });
 }

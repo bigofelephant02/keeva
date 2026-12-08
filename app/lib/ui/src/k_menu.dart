@@ -1,8 +1,38 @@
 part of 'k_action.dart';
 
+class _SheetMenuController extends MenuController {
+  _SheetMenuController({required this.onOpen, required this.onClose});
+
+  final VoidCallback onOpen;
+  final VoidCallback onClose;
+  bool openState = false;
+
+  @override
+  bool get isOpen => openState;
+
+  @override
+  void open({Offset? position}) => onOpen();
+
+  @override
+  void close() => onClose();
+}
+
+class _InheritedSheetClose extends InheritedWidget {
+  const _InheritedSheetClose({required this.close, required super.child});
+
+  final VoidCallback close;
+
+  static VoidCallback? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_InheritedSheetClose>()?.close;
+
+  @override
+  bool updateShouldNotify(_InheritedSheetClose oldWidget) =>
+      close != oldWidget.close;
+}
+
 /// 下拉菜单浮层：底色、描边、圆角、内边距来自 token；超过 maxHeight 时在菜单内滚动。
-/// 只用 MenuAnchor 做定位与开关，外观全部由这里决定。
-class KMenuAnchor extends StatelessWidget {
+/// 开启 [adaptiveSheet] 时在紧凑宽度下自动以底部面板呈现。
+class KMenuAnchor extends StatefulWidget {
   const KMenuAnchor({
     super.key,
     required this.menuChildren,
@@ -14,6 +44,8 @@ class KMenuAnchor extends StatelessWidget {
     this.maxHeight,
     this.alignEnd = false,
     this.alignBeside = false,
+    this.adaptiveSheet = false,
+    this.sheetTitle,
     this.onOpen,
     this.onClose,
   }) : assert(width == null || outerWidth == null);
@@ -26,27 +58,67 @@ class KMenuAnchor extends StatelessWidget {
   /// 旧调用方按内容宽度布局；固定菜单可直接给定含内边距的外宽。
   final double? width, outerWidth;
   final double? maxHeight;
-  final bool alignEnd, alignBeside;
+  final bool alignEnd, alignBeside, adaptiveSheet;
+  final String? sheetTitle;
   final VoidCallback? onOpen, onClose;
 
   @override
+  State<KMenuAnchor> createState() => _KMenuAnchorState();
+}
+
+class _KMenuAnchorState extends State<KMenuAnchor> {
+  VoidCallback? _closeSheet;
+  late final _SheetMenuController _sheetController = _SheetMenuController(
+    onOpen: _openSheet,
+    onClose: () => _closeSheet?.call(),
+  );
+
+  Future<void> _openSheet() async {
+    if (_sheetController.openState) return;
+    setState(() => _sheetController.openState = true);
+    widget.onOpen?.call();
+    await showKBottomSheet<void>(
+      context,
+      title: widget.sheetTitle,
+      builder: (_, close) {
+        _closeSheet = close;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: widget.menuChildren,
+        );
+      },
+    );
+    _closeSheet = null;
+    if (!mounted) return;
+    setState(() => _sheetController.openState = false);
+    widget.onClose?.call();
+    widget.childFocusNode?.requestFocus();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    if (widget.adaptiveSheet && compact && widget.controller == null) {
+      return widget.builder(context, _sheetController);
+    }
     final ui = KUi.of(context);
     const inset = KControlShared.menuInset;
-    final menuWidth = outerWidth ?? (width ?? ui.metrics.menuWidth) + 2 * inset;
+    final menuWidth =
+        widget.outerWidth ?? (widget.width ?? ui.metrics.menuWidth) + 2 * inset;
     return MenuAnchor(
-      controller: controller,
+      controller: widget.controller,
       clipBehavior: Clip.none,
-      childFocusNode: childFocusNode,
-      onOpen: onOpen,
-      onClose: onClose,
-      alignmentOffset: alignBeside
+      childFocusNode: widget.childFocusNode,
+      onOpen: widget.onOpen,
+      onClose: widget.onClose,
+      alignmentOffset: widget.alignBeside
           ? const Offset(KSpace.sm, 0)
-          : Offset(alignEnd ? -menuWidth : 0, KSpace.xs),
+          : Offset(widget.alignEnd ? -menuWidth : 0, KSpace.xs),
       style: MenuStyle(
-        alignment: alignBeside
+        alignment: widget.alignBeside
             ? AlignmentDirectional.topEnd
-            : alignEnd
+            : widget.alignEnd
             ? AlignmentDirectional.bottomEnd
             : null,
         backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -55,9 +127,9 @@ class KMenuAnchor extends StatelessWidget {
         side: const WidgetStatePropertyAll(BorderSide.none),
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
         visualDensity: VisualDensity.standard,
-        maximumSize: maxHeight == null
+        maximumSize: widget.maxHeight == null
             ? null
-            : WidgetStatePropertyAll(Size(double.infinity, maxHeight!)),
+            : WidgetStatePropertyAll(Size(double.infinity, widget.maxHeight!)),
       ),
       menuChildren: [
         SizedBox(
@@ -69,18 +141,18 @@ class KMenuAnchor extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: menuChildren,
+                children: widget.menuChildren,
               ),
             ),
           ),
         ),
       ],
-      builder: (context, controller, _) => builder(context, controller),
+      builder: (context, controller, _) => widget.builder(context, controller),
     );
   }
 }
 
-/// 单选菜单。触发器和选项共用焦点管理，方向键只移动选项焦点。
+/// 单选菜单。触发器和选项共用焦点管理，方向键只移动选项焦点；紧凑宽度下自动改用底部面板。
 class KOptionMenu<T extends Object> extends StatefulWidget {
   const KOptionMenu({
     super.key,
@@ -100,6 +172,7 @@ class KOptionMenu<T extends Object> extends StatefulWidget {
     this.leadingCheck = false,
     this.selectedStatus,
     this.openOnArrow = false,
+    this.sheetTitle,
   });
 
   final FocusNode? focusNode;
@@ -114,6 +187,7 @@ class KOptionMenu<T extends Object> extends StatefulWidget {
   final double? width, outerWidth, maxHeight;
   final bool alignEnd, leadingCheck, openOnArrow;
   final Widget? selectedStatus;
+  final String? sheetTitle;
 
   @override
   State<KOptionMenu<T>> createState() => _KOptionMenuState<T>();
@@ -121,9 +195,56 @@ class KOptionMenu<T extends Object> extends StatefulWidget {
 
 class _KOptionMenuState<T extends Object> extends State<KOptionMenu<T>> {
   final _controller = MenuController();
+  VoidCallback? _closeSheet;
+  late final _SheetMenuController _sheetController = _SheetMenuController(
+    onOpen: _openSheet,
+    onClose: () => _closeSheet?.call(),
+  );
   FocusNode? _ownedTrigger;
   FocusNode get _trigger => widget.focusNode ?? (_ownedTrigger ??= FocusNode());
   final _rows = <T, FocusNode>{};
+
+  Future<void> _openSheet() async {
+    if (_sheetController.openState) return;
+    setState(() => _sheetController.openState = true);
+    final keys = widget.options.keys.toList();
+    await showKBottomSheet<void>(
+      context,
+      title: widget.sheetTitle,
+      builder: (_, close) {
+        _closeSheet = close;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final key in keys)
+              Semantics(
+                selected: key == widget.value,
+                child: KMenuRow(
+                  key: widget.optionKey?.call(key),
+                  leading: widget.optionLeading?.call(key),
+                  label: widget.options[key]!,
+                  selected: key == widget.value,
+                  leadingCheck: false,
+                  status: key == widget.value ? widget.selectedStatus : null,
+                  minHeight: KControlShared.sheetOptionHeight,
+                  closeOnPressed: false,
+                  onPressed: () {
+                    close();
+                    widget.onChanged(key);
+                  },
+                ),
+              ),
+            ?widget.footer,
+          ],
+        );
+      },
+    );
+    _closeSheet = null;
+    if (!mounted) return;
+    setState(() => _sheetController.openState = false);
+    _trigger.requestFocus();
+  }
 
   @override
   void didUpdateWidget(KOptionMenu<T> oldWidget) {
@@ -187,6 +308,18 @@ class _KOptionMenuState<T extends Object> extends State<KOptionMenu<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    if (compact) {
+      final trigger = widget.builder(context, _sheetController, _trigger);
+      if (!widget.openOnArrow) return trigger;
+      return CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.arrowUp): _openSheet,
+          const SingleActivator(LogicalKeyboardKey.arrowDown): _openSheet,
+        },
+        child: trigger,
+      );
+    }
     final keys = widget.options.keys.toList();
     final traversal = {
       const SingleActivator(LogicalKeyboardKey.tab): () =>
@@ -289,7 +422,7 @@ class KMenuHeader extends StatelessWidget {
               title,
               style: ui
                   .style(ui.type.fieldLabel)
-                  .copyWith(fontWeight: KTypeTokens.semibold),
+                  .copyWith(fontWeight: KTypeTokens.medium),
             ),
           ),
           if (trailing != null)
@@ -358,6 +491,7 @@ class KMenuRow extends StatelessWidget {
         : c.onSurface;
     final fill = selected ? c.primaryContainer : c.surface.withValues(alpha: 0);
     final menu = MenuController.maybeOf(context);
+    final sheetClose = _InheritedSheetClose.maybeOf(context);
     final extent = max(
       settingsRow ? ui.metrics.settingsRow : ui.metrics.menuRow,
       minHeight ?? 0.0,
@@ -367,7 +501,13 @@ class KMenuRow extends StatelessWidget {
       onPressed: onPressed == null
           ? null
           : () {
-              if (closeOnPressed) menu?.close();
+              if (closeOnPressed) {
+                if (menu != null) {
+                  menu.close();
+                } else {
+                  sheetClose?.call();
+                }
+              }
               onPressed!();
             },
       builder: (context, hovered, pressed, ring) => _surface(
@@ -483,7 +623,12 @@ Future<T?> showKBottomSheet<T>(
   required Widget Function(BuildContext context, VoidCallback close) builder,
 }) {
   final navigator = Navigator.of(context);
-  final route = DialogRoute<T>(
+  late final DialogRoute<T> route;
+  void closeSheet() {
+    if (route.isCurrent) navigator.pop();
+  }
+
+  route = DialogRoute<T>(
     context: context,
     themes: InheritedTheme.capture(
       from: context,
@@ -497,34 +642,31 @@ Future<T?> showKBottomSheet<T>(
       children: [
         KModalScrim(
           dismissible: dismissible,
-          onDismiss: dismissible
-              ? () => Navigator.of(routeContext).pop()
-              : null,
+          onDismiss: dismissible ? closeSheet : null,
         ),
         CallbackShortcuts(
           bindings: {
             if (dismissible)
-              const SingleActivator(LogicalKeyboardKey.escape): () =>
-                  Navigator.of(routeContext).pop(),
+              const SingleActivator(LogicalKeyboardKey.escape): closeSheet,
           },
           child: KDialogShell(
             title: title,
             semanticLabel: semanticLabel ?? title,
             showClose: showClose,
-            onClose: () => Navigator.of(routeContext).pop(),
+            onClose: closeSheet,
             compact: true,
             maxHeight: maxHeight,
             bodyPadding:
                 bodyPadding ??
                 const EdgeInsets.fromLTRB(
-                  KSpace.sheetEdgeInset,
+                  KSpace.lg,
                   KSpace.sm,
-                  KSpace.sheetEdgeInset,
+                  KSpace.lg,
                   KSpace.md,
                 ),
-            child: builder(
-              routeContext,
-              () => Navigator.of(routeContext).pop(),
+            child: _InheritedSheetClose(
+              close: closeSheet,
+              child: builder(routeContext, closeSheet),
             ),
           ),
         ),

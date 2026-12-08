@@ -261,6 +261,54 @@ void main() {
       lessThanOrEqualTo(t.getRect(find.byType(KGlassSurface)).right),
     );
   });
+
+  testWidgets('紧凑宽度双按钮确认框采用双列等宽并排，字号放大超宽时自动堆叠', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 700);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.view.resetPhysicalSize);
+    Future<void> show(double scale, String actionLabel) async {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: keeluneTheme(brightness: Brightness.light)
+              .copyWith(platform: TargetPlatform.iOS),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: KConfirmation(
+              title: '移入回收站？',
+              subject: '演示条目',
+              detail: '可在回收站中恢复。',
+              action: actionLabel,
+              danger: true,
+              onAction: () {},
+              cancel: '取消',
+              onCancel: () {},
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    }
+
+    await show(1, '移入回收站');
+    final surface = t.getRect(find.byType(KGlassSurface));
+    final cancel = t.getRect(find.widgetWithText(KButton, '取消'));
+    final confirm = t.getRect(find.widgetWithText(KButton, '移入回收站'));
+    expect(cancel.top, confirm.top);
+    expect(cancel.width, closeTo(confirm.width, 0.5));
+    expect(cancel.left - surface.left, KControlMetrics.touch.pageInset);
+    expect(surface.right - confirm.right, KControlMetrics.touch.pageInset);
+
+    await show(2.0, '移入回收站并保留历史记录');
+    final bigCancel = t.getRect(find.widgetWithText(KButton, '取消'));
+    final bigConfirm = t.getRect(find.widgetWithText(KButton, '移入回收站并保留历史记录'));
+    expect(bigCancel.top, greaterThan(bigConfirm.bottom));
+  });
 }
 
 Widget _harness(

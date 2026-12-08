@@ -241,15 +241,21 @@ pub struct AppSettingsView {
     pub lock_on_screen_sleep: bool,
     pub clipboard_timeout: ClipboardTimeoutView,
     pub dropbox_enabled: bool,
-    pub dropbox_app_key: String,
-    pub can_disable_dropbox: bool,
+    pub has_builtin_dropbox_app_key: bool,
+    pub custom_dropbox_app_key: String,
+    pub can_change_dropbox_app_key: bool,
 }
 
 fn project_app_settings(
     settings: keelune_core::SettingsSnapshot,
     dropbox_enabled: bool,
-    can_disable_dropbox: bool,
+    has_builtin_dropbox_app_key: bool,
+    can_change_dropbox_app_key: bool,
 ) -> AppSettingsView {
+    let custom_dropbox_app_key = settings
+        .custom_dropbox_app_key()
+        .unwrap_or_default()
+        .to_owned();
     AppSettingsView {
         color_style: settings.color_style.into(),
         appearance_mode: settings.appearance_mode.into(),
@@ -259,8 +265,9 @@ fn project_app_settings(
         lock_on_screen_sleep: settings.lock_on_screen_sleep,
         clipboard_timeout: settings.clipboard_timeout.into(),
         dropbox_enabled,
-        dropbox_app_key: settings.dropbox_app_key.unwrap_or_default(),
-        can_disable_dropbox,
+        has_builtin_dropbox_app_key,
+        custom_dropbox_app_key,
+        can_change_dropbox_app_key,
     }
 }
 
@@ -269,13 +276,14 @@ pub fn app_settings() -> AppSettingsView {
     project_app_settings(
         core().settings(),
         core().is_dropbox_enabled(),
+        core().has_builtin_dropbox_app_key(),
         !core().has_unlocked_dropbox_vault(),
     )
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DropboxSupportErrorView {
-    MissingAppKey,
+    InvalidAppKey,
     ActiveDropboxVault,
     Storage,
 }
@@ -283,7 +291,7 @@ pub enum DropboxSupportErrorView {
 impl From<keelune_core::DropboxSupportError> for DropboxSupportErrorView {
     fn from(error: keelune_core::DropboxSupportError) -> Self {
         match error {
-            keelune_core::DropboxSupportError::MissingAppKey => Self::MissingAppKey,
+            keelune_core::DropboxSupportError::InvalidAppKey => Self::InvalidAppKey,
             keelune_core::DropboxSupportError::ActiveDropboxVault => Self::ActiveDropboxVault,
             keelune_core::DropboxSupportError::Storage => Self::Storage,
         }
@@ -291,12 +299,11 @@ impl From<keelune_core::DropboxSupportError> for DropboxSupportErrorView {
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn set_dropbox_support(
-    enabled: bool,
+pub fn set_custom_dropbox_app_key(
     app_key: Option<String>,
 ) -> Result<ReplyView, DropboxSupportErrorView> {
     core()
-        .set_dropbox_support(enabled, app_key.as_deref())
+        .set_custom_dropbox_app_key(app_key.as_deref())
         .map(Into::into)
         .map_err(Into::into)
 }
@@ -377,35 +384,53 @@ mod remote_projection_tests {
     use super::*;
 
     #[test]
-    fn dropbox_settings_projection_preserves_configuration_and_domain_availability() {
-        let defaults = project_app_settings(keelune_core::SettingsSnapshot::default(), false, true);
-        assert!(
-            !defaults.dropbox_enabled
-                && defaults.dropbox_app_key.is_empty()
-                && defaults.can_disable_dropbox,
-            "default application projection must hide Dropbox while allowing configuration"
+    fn dropbox_settings_projection_preserves_builtin_custom_and_domain_availability() {
+        let unconfigured = project_app_settings(
+            keelune_core::SettingsSnapshot::default(),
+            false,
+            false,
+            true,
         );
-        let configured = project_app_settings(
+        assert!(
+            !unconfigured.dropbox_enabled
+                && !unconfigured.has_builtin_dropbox_app_key
+                && unconfigured.custom_dropbox_app_key.is_empty()
+                && unconfigured.can_change_dropbox_app_key,
+            "unconfigured projection must report no built-in key and no custom override"
+        );
+
+        let builtin_only =
+            project_app_settings(keelune_core::SettingsSnapshot::default(), true, true, true);
+        assert!(
+            builtin_only.dropbox_enabled
+                && builtin_only.has_builtin_dropbox_app_key
+                && builtin_only.custom_dropbox_app_key.is_empty()
+                && builtin_only.can_change_dropbox_app_key,
+            "built-in Dropbox key must enable Dropbox while keeping custom override empty"
+        );
+
+        let custom_override = project_app_settings(
             keelune_core::SettingsSnapshot {
-                dropbox_enabled: true,
-                dropbox_app_key: Some("synthetic-app-key".into()),
+                dropbox_app_key: Some("  synthetic-custom-key  ".into()),
                 ..keelune_core::SettingsSnapshot::default()
             },
+            true,
             true,
             false,
         );
         assert!(
-            configured.dropbox_enabled
-                && configured.dropbox_app_key == "synthetic-app-key"
-                && !configured.can_disable_dropbox,
-            "the facade must preserve stored configuration and Core disable availability"
+            custom_override.dropbox_enabled
+                && custom_override.has_builtin_dropbox_app_key
+                && custom_override.custom_dropbox_app_key == "synthetic-custom-key"
+                && !custom_override.can_change_dropbox_app_key,
+            "the facade must project sanitized custom override and unlocked-vault lock state"
         );
     }
 
     #[test]
     fn dropbox_settings_errors_preserve_domain_failure_categories() {
         for (domain, matches) in [
-            (keelune_core::DropboxSupportError::MissingAppKey, 0),
+            (keelune_core::DropboxSupportError::InvalidAppKey, 0),
             (keelune_core::DropboxSupportError::ActiveDropboxVault, 1),
             (keelune_core::DropboxSupportError::Storage, 2),
         ] {
@@ -413,7 +438,7 @@ mod remote_projection_tests {
             assert!(
                 matches!(
                     (matches, view),
-                    (0, DropboxSupportErrorView::MissingAppKey)
+                    (0, DropboxSupportErrorView::InvalidAppKey)
                         | (1, DropboxSupportErrorView::ActiveDropboxVault)
                         | (2, DropboxSupportErrorView::Storage)
                 ),

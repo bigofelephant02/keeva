@@ -218,9 +218,19 @@ void main() {
     await searchWorkspace(t, 'atlas');
     await tapWorkspace(t, 'workspace-drawer');
     await tapWorkspace(t, 'workspace-generator');
+    final sheetSurface = find
+        .descendant(
+          of: workspaceKey('password-generator'),
+          matching: find.byType(KGlassSurface),
+        )
+        .first;
+    final randomHeight = t.getSize(sheetSurface).height;
     final position = t.getRect(workspaceKey('generator-copy'));
     await t.tap(find.text('易记密码短语'));
     await t.pumpAndSettle();
+    final phraseHeight = t.getSize(sheetSurface).height;
+    expect(phraseHeight, lessThan(randomHeight));
+    expect(phraseHeight, lessThan(KGenerator.compactHeight));
     for (final label in ['单词数量', '分隔符']) {
       expect(
         t.getTopLeft(panelText(label)).dx,
@@ -229,7 +239,9 @@ void main() {
     }
     expect(api.phrases.single.words, 6);
     expect(api.phrases.single.separator, GeneratorSeparatorView.hyphen);
-    expect(t.getRect(workspaceKey('generator-copy')), position);
+    final copyRect = t.getRect(workspaceKey('generator-copy'));
+    expect(copyRect.left, position.left);
+    expect(copyRect.size, position.size);
 
     final words = find.descendant(
       of: workspaceKey('generator-words'),

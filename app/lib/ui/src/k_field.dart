@@ -477,7 +477,13 @@ class KField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (label.isNotEmpty) ...[
-          Text(label, style: ui.style(ui.type.fieldLabel)),
+          Text(
+            label,
+            style: ui.style(
+              ui.type.fieldLabel,
+              color: ui.colors.onSurfaceVariant,
+            ),
+          ),
           SizedBox(height: labelGap),
         ],
         if (besideInput case final action?)

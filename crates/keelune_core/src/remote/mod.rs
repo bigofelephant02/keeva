@@ -12,7 +12,15 @@ use zeroize::Zeroizing;
 
 use crate::connections::ConnectionKind;
 
-/// Legacy configuration retained for callers. Dropbox uses application settings.
+pub const BUILTIN_DROPBOX_CLIENT_ID: Option<&str> = option_env!("KEELUNE_DROPBOX_CLIENT_ID");
+
+pub fn sanitize_dropbox_app_key(raw: &str) -> Option<&str> {
+    let trimmed = raw.trim();
+    (!trimmed.is_empty() && trimmed.len() <= 256 && !trimmed.chars().any(char::is_control))
+        .then_some(trimmed)
+}
+
+/// Build-time or host-supplied core configuration.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct CoreConfig {
     pub dropbox_client_id: Option<String>,
@@ -20,7 +28,11 @@ pub struct CoreConfig {
 
 impl CoreConfig {
     pub fn from_env() -> Self {
-        Self::default()
+        Self {
+            dropbox_client_id: BUILTIN_DROPBOX_CLIENT_ID
+                .and_then(sanitize_dropbox_app_key)
+                .map(str::to_owned),
+        }
     }
 }
 
@@ -506,6 +518,43 @@ mod tests {
             )
             .is_err(),
             "userinfo must never enter metadata"
+        );
+    }
+
+    #[test]
+    fn sanitize_dropbox_app_key_trims_whitespace_and_rejects_empty_oversized_or_controls() {
+        assert_eq!(
+            sanitize_dropbox_app_key("  synthetic-client-id  "),
+            Some("synthetic-client-id")
+        );
+        assert_eq!(
+            sanitize_dropbox_app_key("\tsynthetic-client-id\n"),
+            Some("synthetic-client-id")
+        );
+        let max_key = "x".repeat(256);
+        assert_eq!(
+            sanitize_dropbox_app_key(&format!(" {max_key} ")),
+            Some(max_key.as_str())
+        );
+        for invalid in [
+            "",
+            "   ",
+            "\t\r\n",
+            "synthetic\nkey",
+            "synthetic\tkey",
+            "synthetic\rkey",
+            "synthetic\0key",
+            "synthetic\u{7f}key",
+        ] {
+            assert_eq!(sanitize_dropbox_app_key(invalid), None);
+        }
+        let oversized = "x".repeat(257);
+        assert_eq!(sanitize_dropbox_app_key(&oversized), None);
+        assert_eq!(
+            CoreConfig::from_env().dropbox_client_id,
+            BUILTIN_DROPBOX_CLIENT_ID
+                .and_then(sanitize_dropbox_app_key)
+                .map(str::to_owned)
         );
     }
 }

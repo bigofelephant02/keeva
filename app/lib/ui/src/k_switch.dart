@@ -55,7 +55,7 @@ class KSwitchRow extends StatelessWidget {
                     Text(
                       title,
                       style: ui.style(
-                        ui.type.rowTitle,
+                        compact ? ui.type.rowTitle : ui.settingsRowTitle,
                         color: onChanged == null
                             ? ui.disabled
                             : ui.colors.onSurface,
@@ -129,13 +129,7 @@ class KCompactSwitch extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  style: ui
-                      .style(KTypeTokens.protectionLabel, color: ink)
-                      .copyWith(
-                        fontWeight: value
-                            ? KTypeTokens.semibold
-                            : KTypeTokens.medium,
-                      ),
+                  style: ui.style(KTypeTokens.protectionLabel, color: ink),
                 ),
               ),
               _SwitchTrack(

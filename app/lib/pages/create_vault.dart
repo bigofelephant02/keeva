@@ -188,6 +188,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                       controller: _name,
                       focusNode: _nameFocus,
                       error: _submitted ? _nameError : null,
+                      reserveValidationSpace: false,
                       onChanged: (_) {
                         if (_submitted) setState(() {});
                       },
@@ -195,7 +196,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                       autofocus: true,
                       enabled: !widget.busy,
                     ),
-                    const SizedBox(height: KSpace.sm),
+                    const SizedBox(height: KSpace.fieldGap),
                     LayoutBuilder(
                       builder: (context, box) {
                         final remote = _remoteDestination;
@@ -210,6 +211,8 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                           null => ui.colors.onSurfaceVariant,
                         };
                         return KMenuAnchor(
+                          adaptiveSheet: true,
+                          sheetTitle: '选择存储位置',
                           width:
                               (box.maxWidth.isFinite
                                   ? box.maxWidth
@@ -274,13 +277,14 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                         );
                       },
                     ),
-                    const SizedBox(height: KSpace.sm),
+                    const SizedBox(height: KSpace.fieldGap),
                     KField(
                       label: '主密码',
                       fieldKey: const Key('create-password'),
                       controller: _master,
                       focusNode: _masterFocus,
                       error: _submitted ? _masterError : null,
+                      reserveValidationSpace: false,
                       onChanged: _updateStrength,
                       onSubmitted: (_) => _confirmFocus.requestFocus(),
                       sensitive: true,
@@ -303,8 +307,8 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                     ),
                     SizedBox(
                       height: _master.text.isEmpty
-                          ? KSpace.sm
-                          : KSpace.labelField,
+                          ? KSpace.fieldGap
+                          : KSpace.sm,
                     ),
                     KStrengthMeter(empty: _master.text.isEmpty, score: _score),
                     if (_master.text.isNotEmpty)
@@ -315,6 +319,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                       controller: _confirm,
                       focusNode: _confirmFocus,
                       error: _submitted ? _confirmError : null,
+                      reserveValidationSpace: false,
                       onChanged: (_) {
                         if (_submitted) setState(() {});
                       },
@@ -337,7 +342,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                       ),
                       onSubmitted: (_) => _submit(),
                     ),
-                    const SizedBox(height: KSpace.sm),
+                    const SizedBox(height: KSpace.fieldGap),
                     KSwitchRow(
                       key: const Key('create-key-file'),
                       compact: true,

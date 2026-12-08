@@ -507,7 +507,7 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
                               )
                               .copyWith(
                                 fontWeight: selected
-                                    ? KTypeTokens.semibold
+                                    ? KTypeTokens.medium
                                     : null,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
@@ -833,6 +833,8 @@ class _WorkspaceHistoryDetailState extends State<_WorkspaceHistoryDetail> {
               ),
               if (widget.onDelete case final delete?)
                 KMenuAnchor(
+                  adaptiveSheet: true,
+                  sheetTitle: '版本操作',
                   menuChildren: [
                     KMenuRow(
                       key: const Key('workspace-history-delete'),
@@ -894,7 +896,7 @@ class _WorkspaceHistoryDetailState extends State<_WorkspaceHistoryDetail> {
                     '附件',
                     style: ui
                         .style(ui.type.control)
-                        .copyWith(fontWeight: KTypeTokens.semibold),
+                        .copyWith(fontWeight: KTypeTokens.medium),
                   ),
                   const SizedBox(height: KSpace.xs),
                   _workspaceGlassRows(ui, [

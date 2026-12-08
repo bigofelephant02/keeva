@@ -44,9 +44,13 @@ void main() {
     // 先后打开两个库，得到两条最近记录。
     await t.tap(find.byKey(const Key('open')));
     await settle(t);
+    await t.tap(find.byKey(const Key('open-local-file')));
+    await settle(t);
     await t.tap(find.byKey(const Key('vault-trigger')));
     await settle(t);
     await t.tap(find.byKey(const Key('open')).last);
+    await settle(t);
+    await t.tap(find.byKey(const Key('open-local-file')));
     await settle(t);
 
     final before = access.accessView().recent;

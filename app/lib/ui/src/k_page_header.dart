@@ -35,7 +35,7 @@ class KPageHeader extends StatelessWidget {
         textAlign: compact ? TextAlign.center : TextAlign.start,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: ui.style(KTypeTokens.settingsTitle),
+        style: ui.style(compact ? KTypeScale.touch.barTitle : ui.type.barTitle),
       ),
     );
     return ConstrainedBox(
@@ -63,6 +63,82 @@ class KPageHeader extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// 顶栏与垂直滚动区联动：未滚动时与背景融为一体，向上滚动后显现半透底板与细分隔线。
+class KScrollUnderBar extends StatefulWidget {
+  const KScrollUnderBar({
+    super.key,
+    required this.header,
+    required this.body,
+    this.headerPadding = EdgeInsets.zero,
+  });
+
+  final Widget header;
+  final Widget body;
+  final EdgeInsetsGeometry headerPadding;
+
+  @override
+  State<KScrollUnderBar> createState() => _KScrollUnderBarState();
+}
+
+class _KScrollUnderBarState extends State<KScrollUnderBar> {
+  bool _scrolled = false;
+
+  void _updateScrolled(ScrollMetrics metrics) {
+    if (metrics.axis != Axis.vertical) return;
+    final next = metrics.extentBefore > 0;
+    if (next != _scrolled && mounted) {
+      setState(() => _scrolled = next);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final barColor = _scrolled
+        ? (ui.liquid
+              ? c.surface.withValues(alpha: KStateOpacity.choiceFill)
+              : c.surface)
+        : c.surface.withValues(alpha: 0);
+    final borderColor = _scrolled ? c.outline : c.outline.withValues(alpha: 0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AnimatedContainer(
+          duration: KDurations.feedback,
+          padding: widget.headerPadding,
+          decoration: BoxDecoration(
+            color: barColor,
+            border: Border(
+              bottom: BorderSide(color: borderColor, width: KStroke.border),
+            ),
+          ),
+          child: widget.header,
+        ),
+        Expanded(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (notification.depth == 0) {
+                _updateScrolled(notification.metrics);
+              }
+              return false;
+            },
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (notification) {
+                if (notification.depth == 0) {
+                  _updateScrolled(notification.metrics);
+                }
+                return false;
+              },
+              child: widget.body,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -31,12 +31,12 @@
     {
       "file": "MiSansLatin_Semibold.ttf",
       "weight": 600,
-      "source": "MiSans Latin/ttf/MiSansLatin-Semibold.ttf",
-      "source_weight_class": 520,
-      "source_bytes": 219712,
-      "source_sha256": "2080f37e783eb269129c15f7f40028943fe659c1859efc5ba5f0de4e726c0e62",
-      "bytes": 219636,
-      "sha256": "29a80c6dce35b37a24c185238ab31b55beee5c4eeaccb2b4abc3ce47f697069e",
+      "source": "MiSans Latin/ttf/MiSansLatin-Demibold.ttf",
+      "source_weight_class": 450,
+      "source_bytes": 220172,
+      "source_sha256": "56eda09a603c5ad2113dca8cbcba90a670e9e7618176cb772c55c3836e033443",
+      "bytes": 220116,
+      "sha256": "1ce35c0230fe8f9a1f8ae937cb312beb4d67d0bcec557935fed3e62927dd9591",
       "glyphs": 1498,
       "family": "MiSans Latin",
       "subfamily": "SemiBold"
