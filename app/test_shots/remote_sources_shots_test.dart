@@ -9,12 +9,16 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/host/effect_host.dart';
+import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
+import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/support/remote_fixture.dart';
@@ -268,6 +272,148 @@ void main() {
           await _unmount(tester);
         });
       }
+    }
+  }
+
+  for (final (mode, brightness, contrast) in const [
+    ('light', Brightness.light, false),
+    ('dark', Brightness.dark, false),
+  ]) {
+    for (final (surface, size) in _surfaces) {
+      final theme = _appearance(KColorStyle.ocean, brightness, contrast);
+
+      testWidgets('远端设置、空目录新建与存储位置 / $surface-ocean-$mode', (tester) async {
+        await tester.runAsync(_loadFonts);
+
+        Future<GlobalKey> mountSettings() async {
+          tester.view
+            ..devicePixelRatio = 1
+            ..physicalSize = size;
+          addTearDown(tester.view.reset);
+          const platform = RemoteTestPlatform();
+          final host = EffectHost(platform, clock: () => BigInt.from(424242));
+          addTearDown(host.dispose);
+          final boundary = GlobalKey();
+          await tester.pumpWidget(
+            RepaintBoundary(
+              key: boundary,
+              child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: theme.copyWith(
+                  platform: size.width < KBreakpoint.medium
+                      ? TargetPlatform.iOS
+                      : TargetPlatform.macOS,
+                ),
+                builder: (context, child) => KFocusVisibility(child: child!),
+                home: AppSettingsPage(host: host, platform: platform),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tapRemote(tester, 'settings-category-remote');
+          return boundary;
+        }
+
+        api.dropboxEnabled = false;
+        api.dropboxAppKey = '';
+        final settingsOff = await mountSettings();
+        await _capture(
+          tester,
+          settingsOff,
+          'settings-remote-off-$surface-ocean-$mode',
+        );
+        await _unmount(tester);
+
+        api.resetRemote();
+        api.dropboxEnabled = true;
+        api.dropboxAppKey = 'synthetic-app-key';
+        final settingsOn = await mountSettings();
+        await _capture(
+          tester,
+          settingsOn,
+          'settings-remote-on-$surface-ocean-$mode',
+        );
+        await _unmount(tester);
+
+        api.resetRemote();
+        api.dropboxEnabled = false;
+        final dropboxOff = await mountRemoteShell(
+          tester,
+          api,
+          size: size,
+          theme: theme,
+        );
+        await tapRemote(tester, 'connections');
+        await _capture(
+          tester,
+          dropboxOff.boundary,
+          'manager-dropbox-off-$surface-ocean-$mode',
+        );
+        await _unmount(tester);
+
+        api.resetRemote();
+        api.connections = const [
+          ConnectionSummaryView(
+            id: 'dropbox-synthetic',
+            kind: ConnectionKindView.dropbox,
+            displayName: 'Dropbox',
+          ),
+        ];
+        final dropboxRoot = await mountRemoteShell(
+          tester,
+          api,
+          size: size,
+          theme: theme,
+        );
+        await tapRemote(tester, 'connections');
+        await tapRemote(tester, 'connection-dropbox-synthetic');
+        await _capture(
+          tester,
+          dropboxRoot.boundary,
+          'dropbox-root-$surface-ocean-$mode',
+        );
+        await _unmount(tester);
+
+        api.resetRemote();
+        api.browseReplyRemote = (folderPath) {
+          api.folder = RemoteBrowseView(
+            connectionId: 'dav-synthetic',
+            folderPath: folderPath,
+            entries: const [],
+          );
+          return remoteEvents([const EventView.remoteBrowseChanged()]);
+        };
+        final emptyCreate = await mountRemoteShell(
+          tester,
+          api,
+          size: size,
+          theme: theme,
+        );
+        await tapRemote(tester, 'connections');
+        await tapRemote(tester, 'connection-dav-synthetic');
+        await _capture(
+          tester,
+          emptyCreate.boundary,
+          'empty-create-$surface-ocean-$mode',
+        );
+        await _unmount(tester);
+
+        api.resetRemote();
+        final createMenu = await mountRemoteShell(
+          tester,
+          api,
+          size: size,
+          theme: theme,
+        );
+        await tapRemote(tester, 'create');
+        await tapRemote(tester, 'create-location-trigger');
+        await _capture(
+          tester,
+          createMenu.boundary,
+          'create-location-menu-$surface-ocean-$mode',
+        );
+        await _unmount(tester);
+      });
     }
   }
 }

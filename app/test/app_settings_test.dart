@@ -7,7 +7,8 @@ import 'dart:ui' show CheckedState, Tristate;
 // 验证布局变化与焦点，以及 Rust 设置状态在界面中的呈现。
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/services.dart' show EventChannel, LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show EventChannel, LogicalKeyboardKey, SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_settings.dart';
@@ -34,6 +35,11 @@ class _FakeApi implements RustLibApi {
   int screenLockWrites = 0;
   IdleTimeoutView idle = IdleTimeoutView.fiveMinutes;
   ClipboardTimeoutView clipboard = ClipboardTimeoutView.thirtySeconds;
+  bool dropboxEnabled = false;
+  String dropboxAppKey = '';
+  bool canDisableDropbox = true;
+  DropboxSupportErrorView? dropboxError;
+  final dropboxCalls = <({bool enabled, String? appKey})>[];
 
   final saved = <ColorStyleView>[];
 
@@ -46,7 +52,22 @@ class _FakeApi implements RustLibApi {
     idleTimeout: idle,
     lockOnScreenSleep: screenLock,
     clipboardTimeout: clipboard,
+    dropboxEnabled: dropboxEnabled,
+    dropboxAppKey: dropboxAppKey,
+    canDisableDropbox: canDisableDropbox,
   );
+
+  @override
+  ReplyView crateApiVaultSetDropboxSupport({
+    required bool enabled,
+    String? appKey,
+  }) {
+    dropboxCalls.add((enabled: enabled, appKey: appKey));
+    if (dropboxError case final error?) throw error;
+    dropboxEnabled = enabled;
+    if (appKey != null) dropboxAppKey = appKey;
+    return const ReplyView(changed: true, effects: [], events: []);
+  }
 
   @override
   bool crateApiVaultSetColorStyle({required ColorStyleView style}) {
@@ -235,7 +256,10 @@ void main() {
   }
 
   Future<void> select(WidgetTester tester, String category) async {
-    await tester.tap(keyed('settings-category-$category'));
+    final target = keyed('settings-category-$category');
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
     await tester.pumpAndSettle();
   }
 
@@ -322,6 +346,11 @@ void main() {
       ..writeSucceeds = true
       ..idle = IdleTimeoutView.fiveMinutes
       ..clipboard = ClipboardTimeoutView.thirtySeconds
+      ..dropboxEnabled = false
+      ..dropboxAppKey = ''
+      ..canDisableDropbox = true
+      ..dropboxError = null
+      ..dropboxCalls.clear()
       ..saved.clear(),
   );
 
@@ -513,6 +542,15 @@ void main() {
     await tester.pumpAndSettle();
     await select(tester, 'appearance');
     await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      keyed('settings-return'),
+      -200,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('settings-category-scroll')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(keyed('settings-return'));
     await tester.pumpAndSettle();
@@ -966,6 +1004,8 @@ void main() {
     );
     await tester.tap(keyed('settings-back'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(keyed('settings-return'));
+    await tester.pumpAndSettle();
     await tester.tap(keyed('settings-return'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('继续编辑'));
@@ -1001,5 +1041,139 @@ void main() {
       ),
     );
     expect(title.textAlign, TextAlign.center);
+  });
+
+  testWidgets('远端存储分类位于剪贴板之后，默认关闭时隐藏 Dropbox 配置项', (tester) async {
+    await pump(tester);
+    final clipboardRect = tester.getRect(keyed('settings-category-clipboard'));
+    final remoteRect = tester.getRect(keyed('settings-category-remote'));
+    expect(remoteRect.top, greaterThan(clipboardRect.bottom));
+
+    await select(tester, 'remote');
+    expect(keyed('settings-detail-remote'), findsOneWidget);
+    expect(
+      tester.widget<KSwitchRow>(keyed('settings-dropbox-switch')).value,
+      isFalse,
+    );
+    expect(keyed('settings-dropbox-app-key'), findsNothing);
+    expect(keyed('settings-dropbox-redirect'), findsNothing);
+  });
+
+  testWidgets('开启 Dropbox 开关展示配置项，空 App Key 校验拦截，取消后收起', (tester) async {
+    await pump(tester);
+    await select(tester, 'remote');
+
+    await tester.tap(keyed('settings-dropbox-switch'));
+    await tester.pumpAndSettle();
+
+    expect(keyed('settings-dropbox-app-key'), findsOneWidget);
+    expect(keyed('settings-dropbox-redirect'), findsOneWidget);
+    expect(find.text('keelune://auth/dropbox'), findsOneWidget);
+    expect(find.textContaining('Redirect URIs'), findsOneWidget);
+    expect(find.text('保存并开启'), findsOneWidget);
+
+    await tester.tap(keyed('settings-dropbox-save'));
+    await tester.pumpAndSettle();
+    expect(find.text('请输入 App Key。'), findsOneWidget);
+    expect(api.dropboxCalls, isEmpty);
+
+    await tester.tap(keyed('settings-dropbox-cancel'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<KSwitchRow>(keyed('settings-dropbox-switch')).value,
+      isFalse,
+    );
+    expect(keyed('settings-dropbox-app-key'), findsNothing);
+    expect(keyed('settings-dropbox-redirect'), findsNothing);
+  });
+
+  testWidgets('填写有效 App Key 并保存并开启后调用 Rust 且按钮切换为保存', (tester) async {
+    await pump(tester);
+    await select(tester, 'remote');
+
+    await tester.tap(keyed('settings-dropbox-switch'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.descendant(
+        of: keyed('settings-dropbox-app-key'),
+        matching: find.byType(EditableText),
+      ),
+      'synthetic-app-key',
+    );
+    await tester.tap(keyed('settings-dropbox-save'));
+    await tester.pumpAndSettle();
+
+    expect(api.dropboxCalls, [(enabled: true, appKey: 'synthetic-app-key')]);
+    expect(find.text('保存'), findsOneWidget);
+    expect(find.text('保存并开启'), findsNothing);
+    expect(keyed('settings-dropbox-cancel'), findsNothing);
+  });
+
+  testWidgets('点击复制回调地址写入剪贴板并提示已复制', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    await pump(tester);
+    await select(tester, 'remote');
+    await tester.tap(keyed('settings-dropbox-switch'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(keyed('settings-dropbox-copy-redirect'));
+    await tester.pumpAndSettle();
+
+    expect(copied, 'keelune://auth/dropbox');
+    expect(find.text('已复制回调地址。'), findsOneWidget);
+  });
+
+  testWidgets('活动 Dropbox 密码库禁止关闭开关，可关闭时切回关闭调用 Rust', (tester) async {
+    api
+      ..dropboxEnabled = true
+      ..dropboxAppKey = 'synthetic-app-key'
+      ..canDisableDropbox = false;
+    await pump(tester);
+    await select(tester, 'remote');
+
+    final blockedSwitch = tester.widget<KSwitchRow>(
+      keyed('settings-dropbox-switch'),
+    );
+    expect(blockedSwitch.value, isTrue);
+    expect(blockedSwitch.onChanged, isNull);
+    expect(find.text('请先锁定当前 Dropbox 密码库后再关闭。'), findsOneWidget);
+
+    api.canDisableDropbox = true;
+    final host = tester
+        .widget<AppSettingsPage>(find.byType(AppSettingsPage))
+        .host;
+    await host.notifyChanged();
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<KSwitchRow>(keyed('settings-dropbox-switch')).onChanged,
+      isNotNull,
+    );
+    await tester.tap(keyed('settings-dropbox-switch'));
+    await tester.pumpAndSettle();
+
+    expect(api.dropboxCalls, [(enabled: false, appKey: null)]);
+    expect(
+      tester.widget<KSwitchRow>(keyed('settings-dropbox-switch')).value,
+      isFalse,
+    );
+    expect(keyed('settings-dropbox-app-key'), findsNothing);
   });
 }

@@ -83,6 +83,11 @@ impl Core {
                 })
                 .filter(|vault| vault.source.connection_id().is_some())
                 .ok_or(RemoteError::NotFound)?;
+            if target.source.kind() == crate::remote::VaultSourceKind::Dropbox
+                && state.dropbox_app_key.is_none()
+            {
+                return Err(RemoteError::DropboxNotConfigured);
+            }
             Ok((state.epoch, target))
         })?;
         let cache = self.local_data.get().ok_or(RemoteError::NotStarted)?;
@@ -104,6 +109,11 @@ impl Core {
                 || !matches!(state.phase(), AccessPhase::Welcome | AccessPhase::Locked)
             {
                 return Err(RemoteError::Busy);
+            }
+            if target.source.kind() == crate::remote::VaultSourceKind::Dropbox
+                && state.dropbox_app_key.is_none()
+            {
+                return Err(RemoteError::DropboxNotConfigured);
             }
             self.select(state, target, reply);
             state.access.source_mode = Some(SourceMode::OfflineCache);
@@ -179,6 +189,7 @@ impl Core {
                 token,
                 ActiveRead {
                     epoch: state.epoch,
+                    vault_id: job.vault_id.clone(),
                     source,
                     phase: AccessPhase::Unlocking,
                     quick: false,
@@ -282,7 +293,7 @@ impl Core {
                 }
                 return None;
             };
-            if s.epoch != job.epoch || s.access.stopped {
+            if s.epoch != job.epoch || s.access.stopped || matches!(job.task, Task::Revoked) {
                 self.diagnostics.record(
                     DiagnosticEvent::new(
                         DiagnosticLevel::WARN,
@@ -529,6 +540,7 @@ impl Core {
                         token,
                         ActiveRead {
                             epoch: s.epoch,
+                            vault_id: job.vault_id.clone(),
                             source: selection.source.clone(),
                             phase: job.task.phase(),
                             quick: job.task.is_quick(),
@@ -574,9 +586,11 @@ impl Core {
             read,
         );
         self.edit_access(&mut reply, |s, reply| {
-            s.access.reading.remove(&token);
+            let active = s.access.reading.remove(&token).is_some();
             let selected = job.file.expect("read jobs have a file reference");
-            if s.epoch == job.epoch && !s.access.stopped {
+            let source_enabled = selected.source.kind() != crate::remote::VaultSourceKind::Dropbox
+                || s.dropbox_app_key.is_some();
+            if active && source_enabled && s.epoch == job.epoch && !s.access.stopped {
                 match result {
                     Err(error) => {
                         if let Some(id) = job.vault_id.as_ref() {

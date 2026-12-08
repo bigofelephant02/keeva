@@ -8,13 +8,14 @@ import 'package:material_ui/material_ui.dart';
 import '../host/effect_host.dart' show usesDesktopWindows;
 import '../src/rust/api/access.dart';
 import '../src/rust/api/remote.dart';
-import '../src/rust/api/session.dart' show OpenErrorView;
+import '../src/rust/api/session.dart' show CreateDestinationView, OpenErrorView;
 import '../src/rust/api/vault.dart'
     show UnavailableReasonView, passwordStrength;
 import '../theme/theme.dart';
 import '../ui/glyphs.dart' show Glyph, GlyphIcon, IdentityGlyph;
 import '../ui/ui.dart';
 import 'access_feedback.dart';
+import 'remote_sources.dart';
 import 'vault_info_panel.dart';
 
 part 'create_vault.dart';
@@ -31,6 +32,7 @@ class UnlockPage extends StatefulWidget {
     required this.view,
     required this.onIntent,
     required this.onCreate,
+    this.dropboxEnabled = false,
     this.onRemoteSources,
     this.onRemoteProvider,
     this.onReauthorizeWebdav,
@@ -39,6 +41,7 @@ class UnlockPage extends StatefulWidget {
   final AccessView view;
   final ValueChanged<AccessIntent> onIntent;
   final VoidCallback onCreate;
+  final bool dropboxEnabled;
   final VoidCallback? onRemoteSources;
   final ValueChanged<ConnectionKindView>? onRemoteProvider;
   final ValueChanged<String>? onReauthorizeWebdav;
@@ -300,7 +303,9 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     );
     final hasRemote =
         widget.onRemoteProvider != null || widget.onRemoteSources != null;
-    final actionsHeight = hasRemote ? 2 * action + 2 * action : 2 * action;
+    final actionsHeight = hasRemote
+        ? 2 * action + (widget.dropboxEnabled ? 2 * action : action)
+        : 2 * action;
     return 2 * KControlShared.menuInset + header + divider + actionsHeight;
   }
 
@@ -323,7 +328,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     _itemNode('open'),
     if (widget.onRemoteProvider != null || widget.onRemoteSources != null) ...[
       _itemNode('menu-remote-webdav'),
-      _itemNode('menu-remote-dropbox'),
+      if (widget.dropboxEnabled) _itemNode('menu-remote-dropbox'),
     ],
     _itemNode('create-menu'),
   ];
@@ -986,13 +991,14 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           label: '从 WebDAV 打开…',
           onPressed: _busy ? null : onOpenWebdav,
         ),
-        KMenuRow(
-          key: const Key('menu-remote-dropbox'),
-          focusNode: _itemNode('menu-remote-dropbox'),
-          leading: GlyphIcon(Glyph.providerDropbox, color: ui.colors.blue),
-          label: '从 Dropbox 打开…',
-          onPressed: _busy ? null : onOpenDropbox,
-        ),
+        if (widget.dropboxEnabled)
+          KMenuRow(
+            key: const Key('menu-remote-dropbox'),
+            focusNode: _itemNode('menu-remote-dropbox'),
+            leading: GlyphIcon(Glyph.providerDropbox, color: ui.colors.blue),
+            label: '从 Dropbox 打开…',
+            onPressed: _busy ? null : onOpenDropbox,
+          ),
       ],
       KMenuRow(
         key: const Key('create-menu'),

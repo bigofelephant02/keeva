@@ -6,33 +6,46 @@ import '../host/effect_host.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/remote.dart';
 import '../src/rust/api/session.dart';
-import '../src/rust/api/vault.dart' show UnavailableReasonView;
+import '../src/rust/api/vault.dart' show UnavailableReasonView, appSettings;
 import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 
+class RemoteFolderPick {
+  const RemoteFolderPick({required this.connection, required this.folderPath});
+  final ConnectionSummaryView connection;
+  final String folderPath;
+}
+
 /// One adaptive task route serves connection management and remote browsing.
-Future<void> showRemoteSources(
+Future<RemoteFolderPick?> showRemoteSources(
   BuildContext context, {
   required EffectHost host,
   String? reauthorizeConnectionId,
   ConnectionKindView? initialProvider,
+  bool pickFolderMode = false,
+  ConnectionSummaryView? initialConnection,
 }) async {
   final previousFocus = FocusManager.instance.primaryFocus;
-  await Navigator.of(context).push(
-    confirmationRoute<bool>(
+  final picked = await Navigator.of(context).push(
+    confirmationRoute<RemoteFolderPick?>(
       context,
-      cancelled: false,
+      cancelled: null,
       builder: (close) => RemoteSourcesPanel(
         host: host,
         reauthorizeConnectionId: reauthorizeConnectionId,
         initialProvider: initialProvider,
-        onClose: () => close(false),
+        pickFolderMode: pickFolderMode,
+        initialConnection: initialConnection,
+        onClose: () => close(null),
+        onCreateVaultHere: pickFolderMode ? null : (pick) => close(pick),
+        onSelectFolder: pickFolderMode ? (pick) => close(pick) : null,
       ),
     ),
   );
   if (previousFocus?.context != null) previousFocus!.requestFocus();
+  return picked;
 }
 
 enum _RemotePage { connections, webdav, browser }
@@ -44,11 +57,19 @@ class RemoteSourcesPanel extends StatefulWidget {
     required this.onClose,
     this.reauthorizeConnectionId,
     this.initialProvider,
+    this.pickFolderMode = false,
+    this.initialConnection,
+    this.onCreateVaultHere,
+    this.onSelectFolder,
   });
   final EffectHost host;
   final VoidCallback onClose;
   final String? reauthorizeConnectionId;
   final ConnectionKindView? initialProvider;
+  final bool pickFolderMode;
+  final ConnectionSummaryView? initialConnection;
+  final ValueChanged<RemoteFolderPick>? onCreateVaultHere;
+  final ValueChanged<RemoteFolderPick>? onSelectFolder;
 
   @override
   State<RemoteSourcesPanel> createState() => _RemoteSourcesPanelState();
@@ -86,7 +107,22 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
       _reauthorizeId = id;
       _page = _RemotePage.webdav;
       _focusForm();
+    } else if (widget.initialConnection case final conn?) {
+      final resolved =
+          _connections
+              .where((connection) => connection.id == conn.id)
+              .firstOrNull ??
+          conn;
+      _connection = resolved;
+      _page = _RemotePage.browser;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _folder(resolved, '/');
+      });
     } else if (widget.initialProvider case final provider?) {
+      if (provider == ConnectionKindView.dropbox &&
+          !appSettings().dropboxEnabled) {
+        return;
+      }
       final existing = _connections
           .where((connection) => connection.kind == provider)
           .firstOrNull;
@@ -283,8 +319,8 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
           event is EventView_RemoteBrowseChanged,
     )) {
       _clearCredentials();
-      if (_error != null) return;
       if (_reauthorizing) {
+        if (_error != null) return;
         final access = accessView();
         if (_reauthorizingBrowser && access.target?.connectionId != id) {
           _reauthorizing = false;
@@ -310,13 +346,17 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
             },
           );
         }
-      } else if (!events.any(
-        (event) => event is EventView_RemoteBrowseChanged,
-      )) {
+      } else if (events.any((event) => event is EventView_ConnectionsChanged) &&
+          !events.any((event) => event is EventView_RemoteBrowseChanged)) {
         final added = _connections
             .where((connection) => !before.contains(connection.id))
             .firstOrNull;
-        if (added != null) await _folder(added, '/');
+        if (added != null) {
+          setState(() {
+            _connection = added;
+            _page = _RemotePage.browser;
+          });
+        }
       }
     }
   }
@@ -325,7 +365,6 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     final before = _connections.map((connection) => connection.id).toSet();
     final events = await _run(() => widget.host.run(beginDropboxAuth()));
     if (!mounted ||
-        _error != null ||
         events.any((event) => event is EventView_DropboxAuthCancelled)) {
       return;
     }
@@ -334,7 +373,23 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
       final added = _connections
           .where((connection) => !before.contains(connection.id))
           .firstOrNull;
-      if (added != null) await _folder(added, '/');
+      if (added != null) {
+        setState(() {
+          _connection = added;
+          _page = _RemotePage.browser;
+        });
+      }
+    }
+  }
+
+  void _createHere() {
+    if (_connection case final conn?) {
+      widget.onCreateVaultHere?.call(
+        RemoteFolderPick(
+          connection: conn,
+          folderPath: _browse?.folderPath ?? '/',
+        ),
+      );
     }
   }
 
@@ -509,7 +564,11 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     ),
   );
 
-  Widget _connectionsBody(KUi ui, bool compact) {
+  Widget _connectionsBody(
+    KUi ui,
+    bool compact, {
+    required bool dropboxEnabled,
+  }) {
     final dropboxCard = _providerCard(
       ui,
       key: const Key('add-dropbox'),
@@ -562,15 +621,19 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
                                             fontWeight: KTypeTokens.medium,
                                           ),
                                     ),
-                                    Text(
-                                      sourceKindLabel(
-                                        connectionSourceKind(connection.kind),
+                                    if (hasDistinctRemoteDisplayName(
+                                      connection.kind,
+                                      connection.displayName,
+                                    ))
+                                      Text(
+                                        sourceKindLabel(
+                                          connectionSourceKind(connection.kind),
+                                        ),
+                                        style: ui.style(
+                                          ui.type.caption,
+                                          color: ui.colors.onSurfaceVariant,
+                                        ),
                                       ),
-                                      style: ui.style(
-                                        ui.type.caption,
-                                        color: ui.colors.onSurfaceVariant,
-                                      ),
-                                    ),
                                   ],
                                 ),
                               ),
@@ -638,7 +701,9 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         else ...[
           const KRemoteStatus(message: '暂无远端连接', error: false),
           const SizedBox(height: KSpace.md),
-          if (compact)
+          if (!dropboxEnabled)
+            webdavCard
+          else if (compact)
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: KSpace.sm,
@@ -875,17 +940,45 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final dropboxEnabled = appSettings().dropboxEnabled;
+    final showPickFooter =
+        widget.pickFolderMode &&
+        _page == _RemotePage.browser &&
+        _connection != null;
     return KDialogShell(
       key: Key(
         _page == _RemotePage.browser ? 'remote-browser' : 'remote-manager',
       ),
       headerDivider: true,
+      footerDivider: showPickFooter,
+      footer: showPickFooter
+          ? KButton(
+              '使用此目录',
+              key: const Key('remote-use-folder'),
+              kind: KButtonKind.primary,
+              layout: KButtonLayout.form,
+              onPressed: _busy
+                  ? null
+                  : () => widget.onSelectFolder?.call(
+                      RemoteFolderPick(
+                        connection: _connection!,
+                        folderPath: _browse?.folderPath ?? '/',
+                      ),
+                    ),
+            )
+          : null,
       title: switch (_page) {
-        _RemotePage.connections => '远端连接',
+        _RemotePage.connections => widget.pickFolderMode ? '选择存储位置' : '远端连接',
         _RemotePage.webdav => _reauthorizing ? '重新授权' : '添加 WebDAV',
         _RemotePage.browser => _connection?.displayName ?? '选择密码库',
       },
-      subtitle: _page == _RemotePage.browser && _connection != null
+      subtitle:
+          _page == _RemotePage.browser &&
+              _connection != null &&
+              hasDistinctRemoteDisplayName(
+                _connection!.kind,
+                _connection!.displayName,
+              )
           ? Padding(
               padding: const EdgeInsets.only(top: KSpace.xs),
               child: KSourceBadge(
@@ -929,6 +1022,17 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         ),
       },
       trailing: switch (_page) {
+        _RemotePage.connections
+            when _connections.isNotEmpty && !dropboxEnabled =>
+          KButton(
+            '添加 WebDAV',
+            key: const Key('remote-add-webdav'),
+            kind: KButtonKind.tonal,
+            glyph: Glyph.plus,
+            capsule: true,
+            busy: _busy,
+            onPressed: _busy ? null : _openAddWebdav,
+          ),
         _RemotePage.connections when _connections.isNotEmpty => KMenuAnchor(
           alignEnd: true,
           outerWidth: KPopover.contextWidth,
@@ -971,6 +1075,13 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
           alignEnd: true,
           outerWidth: KPopover.contextWidth,
           menuChildren: [
+            if (!widget.pickFolderMode && widget.onCreateVaultHere != null)
+              KMenuRow(
+                key: const Key('browser-create-here'),
+                leading: const GlyphIcon(Glyph.plus),
+                label: '在此新建密码库',
+                onPressed: _busy ? null : _createHere,
+              ),
             KMenuRow(
               key: const Key('browser-reauth'),
               leading: const GlyphIcon(Glyph.globe),
@@ -998,7 +1109,11 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         _ => null,
       },
       child: switch (_page) {
-        _RemotePage.connections => _connectionsBody(ui, compact),
+        _RemotePage.connections => _connectionsBody(
+          ui,
+          compact,
+          dropboxEnabled: dropboxEnabled,
+        ),
         _RemotePage.webdav => _form(ui),
         _RemotePage.browser =>
           _connection == null
@@ -1017,6 +1132,12 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
                       : null,
                   onReauthorize: _error == RemoteErrorView.authExpired
                       ? _reauthorizeBrowser
+                      : null,
+                  pickFolderMode: widget.pickFolderMode,
+                  onCreateHere:
+                      (!widget.pickFolderMode &&
+                          widget.onCreateVaultHere != null)
+                      ? _createHere
                       : null,
                   onFolder: (path) => _folder(_connection!, path),
                   onVault: _open,

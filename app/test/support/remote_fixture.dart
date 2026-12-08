@@ -106,6 +106,11 @@ class RemoteFixture extends AccessFixture {
     quick = false;
     unlockError = OpenErrorView.wrongPassword;
     recovery = [AccessIntentKind.retry];
+    dropboxEnabled = true;
+    dropboxAppKey = 'synthetic-app-key';
+    canDisableDropbox = true;
+    createDestinations.clear();
+    remoteCreateReply = null;
   }
 
   @override
@@ -136,7 +141,13 @@ class RemoteFixture extends AccessFixture {
   @override
   List<ConnectionSummaryView> crateApiRemoteListConnections() {
     connectionReads++;
-    return connections;
+    return dropboxEnabled
+        ? connections
+        : connections
+              .where(
+                (connection) => connection.kind != ConnectionKindView.dropbox,
+              )
+              .toList();
   }
 
   @override
@@ -199,7 +210,21 @@ class RemoteFixture extends AccessFixture {
         displayName: displayName,
       ),
     ];
-    return remoteEvents([const EventView.connectionsChanged()]);
+    folder = const RemoteBrowseView(
+      connectionId: 'dav-added-synthetic',
+      folderPath: '/',
+      entries: [
+        RemoteEntryView(
+          path: '/团队',
+          displayName: '团队',
+          kind: RemoteEntryKindView.folder,
+        ),
+      ],
+    );
+    return remoteEvents([
+      const EventView.connectionsChanged(),
+      const EventView.remoteBrowseChanged(),
+    ]);
   }
 
   @override

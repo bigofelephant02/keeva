@@ -102,9 +102,9 @@ void main() {
     api.addReply = null;
     await tapRemote(tester, 'webdav-submit');
     expect(api.additions, hasLength(2));
-    expect(api.folderRequests, [
-      (connectionId: 'dav-added-synthetic', folderPath: '/'),
-    ]);
+    expect(api.folderRequests, isEmpty);
+    expect(remoteKey('remote-browser'), findsOneWidget);
+    expect(remoteKey('remote-entry-/团队'), findsOneWidget);
     await tapRemote(tester, 'remote-back');
     await tapRemote(tester, 'remote-add-menu');
     await tapRemote(tester, 'add-webdav');
@@ -406,7 +406,9 @@ void main() {
     api.addReply = null;
     await tapRemote(tester, 'webdav-submit');
     expect(api.additions, hasLength(2));
-    expect(api.folderRequests.single.connectionId, 'dav-added-synthetic');
+    expect(api.folderRequests, isEmpty);
+    expect(remoteKey('remote-browser'), findsOneWidget);
+    expect(remoteKey('remote-entry-/团队'), findsOneWidget);
   });
 
   testWidgets(
@@ -768,6 +770,149 @@ void main() {
           remoteEvents([const EventView.connectionsChanged()]);
       await tapRemote(tester, 'webdav-submit');
       expect(api.updates.single.connectionId, 'dav-synthetic');
+    },
+  );
+
+  testWidgets(
+    'Dropbox disabled hides Dropbox in unlock chooser, remote manager and create location menu',
+    (tester) async {
+      api.dropboxEnabled = false;
+      api.recent = [remoteVault(sourceKind: VaultSourceKindView.webDav)];
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'vault-trigger');
+      expect(remoteKey('menu-remote-webdav'), findsOneWidget);
+      expect(remoteKey('menu-remote-dropbox'), findsNothing);
+      await tapRemote(tester, 'create-menu');
+      await tapRemote(tester, 'create-location-trigger');
+      expect(remoteKey('create-location-dav-synthetic'), findsOneWidget);
+      expect(remoteKey('create-location-dropbox-synthetic'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tapRemote(tester, 'create-cancel');
+      await tapRemote(tester, 'connections');
+      expect(remoteKey('remote-add-menu'), findsNothing);
+      expect(remoteKey('add-dropbox'), findsNothing);
+      expect(remoteKey('remote-add-webdav'), findsOneWidget);
+      expect(remoteKey('connection-dropbox-synthetic'), findsNothing);
+      await tapRemote(tester, 'remote-close');
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      api.resetRemote();
+      api.dropboxEnabled = false;
+      api.connections = [];
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'connections');
+      expect(remoteKey('add-dropbox'), findsNothing);
+      expect(remoteKey('add-webdav'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'de-duplicates Dropbox display name in connection row and browser header',
+    (tester) async {
+      api.connections = const [
+        ConnectionSummaryView(
+          id: 'dropbox-synthetic',
+          kind: ConnectionKindView.dropbox,
+          displayName: 'Dropbox',
+        ),
+      ];
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'connections');
+      final row = remoteKey('connection-dropbox-synthetic');
+      expect(
+        find.descendant(of: row, matching: find.text('Dropbox')),
+        findsOneWidget,
+      );
+      await tapRemote(tester, 'connection-dropbox-synthetic');
+      final browser = remoteKey('remote-browser');
+      expect(
+        find.descendant(of: browser, matching: find.byType(KSourceBadge)),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'empty remote folder offers create-here and submits CreateDestinationView.remote',
+    (tester) async {
+      api.browseReplyRemote = (folderPath) {
+        api.folder = RemoteBrowseView(
+          connectionId: 'dav-synthetic',
+          folderPath: folderPath,
+          entries: const [],
+        );
+        return remoteEvents([const EventView.remoteBrowseChanged()]);
+      };
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'connection-dav-synthetic');
+      expect(find.text('此目录没有密码库'), findsOneWidget);
+      expect(remoteKey('remote-create-here'), findsOneWidget);
+      await tapRemote(tester, 'remote-create-here');
+      expect(
+        tester.widget<Text>(remoteKey('create-location-label')).data,
+        '合成 WebDAV · WebDAV',
+      );
+      expect(find.text('创建密码库'), findsOneWidget);
+      await tapRemote(tester, 'create-key-file');
+      expect(
+        tester.widget<Text>(remoteKey('create-notice')).data,
+        '主密码无法找回，密钥文件仅存于本机。',
+      );
+      await tester.enterText(remoteKey('create-name'), '合成远端新库');
+      await tester.enterText(remoteKey('create-password'), 'synthetic-pass-1');
+      await tester.enterText(remoteKey('create-confirm'), 'synthetic-pass-1');
+      await tapRemote(tester, 'create-submit');
+      expect(api.createDestinations, const [
+        CreateDestinationView.remote(
+          connectionId: 'dav-synthetic',
+          folderPath: '/',
+        ),
+      ]);
+      expect(api.createRequests.last, (name: '合成远端新库', generateKeyFile: true));
+    },
+  );
+
+  testWidgets(
+    'create vault location menu picks remote folder with vaults disabled and submits remote destination',
+    (tester) async {
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'create');
+      expect(
+        tester.widget<Text>(remoteKey('create-location-label')).data,
+        '本机',
+      );
+      await tapRemote(tester, 'create-location-trigger');
+      await tapRemote(tester, 'create-location-dav-synthetic');
+      expect(remoteKey('remote-use-folder'), findsOneWidget);
+      await tapRemote(tester, 'remote-entry-/团队');
+      expect(
+        tester
+            .widget<Semantics>(remoteKey('remote-entry-/团队/Synthetic.kdbx'))
+            .properties
+            .enabled,
+        isFalse,
+      );
+      await tapRemote(tester, 'remote-entry-/团队/Synthetic.kdbx');
+      expect(api.opens, isEmpty);
+      await tapRemote(tester, 'remote-use-folder');
+      expect(
+        tester.widget<Text>(remoteKey('create-location-label')).data,
+        '合成 WebDAV · WebDAV · /团队',
+      );
+      expect(find.text('创建密码库'), findsOneWidget);
+      await tester.enterText(remoteKey('create-name'), '合成团队库');
+      await tester.enterText(remoteKey('create-password'), 'synthetic-pass-2');
+      await tester.enterText(remoteKey('create-confirm'), 'synthetic-pass-2');
+      await tapRemote(tester, 'create-submit');
+      expect(api.createDestinations, const [
+        CreateDestinationView.remote(
+          connectionId: 'dav-synthetic',
+          folderPath: '/团队',
+        ),
+      ]);
     },
   );
 }

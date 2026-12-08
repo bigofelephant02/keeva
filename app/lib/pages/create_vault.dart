@@ -9,13 +9,27 @@ class CreateVaultForm extends StatefulWidget {
     required this.onCancel,
     this.busy = false,
     this.error,
+    this.remoteConnections = const [],
+    this.initialDestination,
+    this.onPickRemoteFolder,
   });
 
-  final Future<void> Function(String name, String master, bool generateKeyFile)
+  final Future<void> Function(
+    String name,
+    String master,
+    bool generateKeyFile,
+    CreateDestinationView destination,
+  )
   onSubmit;
   final VoidCallback onCancel;
   final bool busy;
   final String? error;
+  final List<ConnectionSummaryView> remoteConnections;
+  final RemoteFolderPick? initialDestination;
+  final Future<RemoteFolderPick?> Function(
+    ConnectionSummaryView? initialConnection,
+  )?
+  onPickRemoteFolder;
 
   @override
   State<CreateVaultForm> createState() => _CreateVaultFormState();
@@ -33,6 +47,39 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
   bool _revealConfirm = false;
   bool _submitted = false;
   bool _generateKeyFile = false;
+  RemoteFolderPick? _remoteDestination;
+
+  @override
+  void initState() {
+    super.initState();
+    _remoteDestination = widget.initialDestination;
+  }
+
+  String _locationLabel() {
+    final remote = _remoteDestination;
+    if (remote == null) return '本机';
+    final base = formatRemoteSourceLabel(
+      remote.connection.kind,
+      remote.connection.displayName,
+    );
+    return remote.folderPath == '/' ? base : '$base · ${remote.folderPath}';
+  }
+
+  Future<void> _chooseRemoteConnection(ConnectionSummaryView? conn) async {
+    if (widget.onPickRemoteFolder case final picker?) {
+      final picked = await picker(conn);
+      if (mounted && picked != null) {
+        setState(() => _remoteDestination = picked);
+      }
+    } else if (conn != null) {
+      setState(
+        () => _remoteDestination = RemoteFolderPick(
+          connection: conn,
+          folderPath: '/',
+        ),
+      );
+    }
+  }
 
   String? get _nameError => _name.text.trim().isEmpty ? '请输入库名。' : null;
   String? get _masterError => _master.text.isEmpty ? '请输入主密码。' : null;
@@ -65,7 +112,18 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
         return;
       }
     }
-    await widget.onSubmit(_name.text.trim(), _master.text, _generateKeyFile);
+    final remote = _remoteDestination;
+    await widget.onSubmit(
+      _name.text.trim(),
+      _master.text,
+      _generateKeyFile,
+      remote == null
+          ? const CreateDestinationView.local()
+          : CreateDestinationView.remote(
+              connectionId: remote.connection.id,
+              folderPath: remote.folderPath,
+            ),
+    );
   }
 
   void _clearPasswords() {
@@ -136,6 +194,85 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                       onSubmitted: (_) => _masterFocus.requestFocus(),
                       autofocus: true,
                       enabled: !widget.busy,
+                    ),
+                    const SizedBox(height: KSpace.sm),
+                    LayoutBuilder(
+                      builder: (context, box) {
+                        final remote = _remoteDestination;
+                        final leadingGlyph = switch (remote?.connection.kind) {
+                          ConnectionKindView.dropbox => Glyph.providerDropbox,
+                          ConnectionKindView.webDav => Glyph.providerWebdav,
+                          null => Glyph.folder,
+                        };
+                        final leadingColor = switch (remote?.connection.kind) {
+                          ConnectionKindView.dropbox => ui.colors.blue,
+                          ConnectionKindView.webDav => ui.colors.teal,
+                          null => ui.colors.onSurfaceVariant,
+                        };
+                        return KMenuAnchor(
+                          width:
+                              (box.maxWidth.isFinite
+                                  ? box.maxWidth
+                                  : KLayout.authMax) -
+                              2 * KControlShared.menuInset,
+                          menuChildren: [
+                            KMenuRow(
+                              key: const Key('create-location-local'),
+                              leading: const GlyphIcon(Glyph.folder),
+                              label: '本机',
+                              selected: remote == null,
+                              onPressed: () =>
+                                  setState(() => _remoteDestination = null),
+                            ),
+                            for (final conn in widget.remoteConnections)
+                              KMenuRow(
+                                key: Key('create-location-${conn.id}'),
+                                leading: KRemoteMark.provider(
+                                  conn.kind,
+                                  compact: true,
+                                ),
+                                label: formatRemoteSourceLabel(
+                                  conn.kind,
+                                  conn.displayName,
+                                ),
+                                selected: remote?.connection.id == conn.id,
+                                onPressed: () => _chooseRemoteConnection(conn),
+                              ),
+                            if (widget.onPickRemoteFolder != null) ...[
+                              const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  vertical: KSpace.xs,
+                                ),
+                                child: Divider(height: KStroke.border),
+                              ),
+                              KMenuRow(
+                                key: const Key('create-location-add-remote'),
+                                leading: const GlyphIcon(Glyph.plus),
+                                label: '添加远端连接…',
+                                onPressed: () => _chooseRemoteConnection(null),
+                              ),
+                            ],
+                          ],
+                          builder: (context, controller) =>
+                              KCreateLocationField(
+                                label: '存储位置',
+                                valueLabel: _locationLabel(),
+                                leadingGlyph: leadingGlyph,
+                                leadingColor: leadingColor,
+                                open: controller.isOpen,
+                                enabled: !widget.busy,
+                                triggerKey: const Key(
+                                  'create-location-trigger',
+                                ),
+                                labelKey: const Key('create-location-label'),
+                                onPressed: widget.busy
+                                    ? null
+                                    : () => controller.isOpen
+                                          ? controller.close()
+                                          : controller.open(),
+                              ),
+                        );
+                      },
                     ),
                     const SizedBox(height: KSpace.sm),
                     KField(
@@ -215,7 +352,9 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                     ),
                     const SizedBox(height: KSpace.md),
                     Text(
-                      _generateKeyFile
+                      _generateKeyFile && _remoteDestination != null
+                          ? '主密码无法找回，密钥文件仅存于本机。'
+                          : _generateKeyFile
                           ? '主密码无法找回，请将密钥文件分开保管。'
                           : '主密码无法找回，请妥善保管。',
                       key: const Key('create-notice'),
@@ -240,7 +379,9 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                     ],
                     const SizedBox(height: KSpace.md),
                     KButton(
-                      widget.busy ? '正在创建…' : '选择位置并创建',
+                      widget.busy
+                          ? '正在创建…'
+                          : (_remoteDestination == null ? '选择位置并创建' : '创建密码库'),
                       key: const Key('create-submit'),
                       kind: KButtonKind.primary,
                       layout: KButtonLayout.form,

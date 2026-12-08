@@ -1528,6 +1528,20 @@ body:has(#dashboard-view[data-presentation]:not([hidden])) .review-shell {displa
 .remote-panel input {width:100%;min-width:0;min-height:max(var(--k-control-field),var(--review-hit));padding:var(--k-control-fieldPadV) var(--k-control-fieldPadH);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-control);background:var(--k-surface);color:var(--k-on-surface);font:inherit}
 .remote-panel input[aria-invalid=true] {border-color:var(--k-error)}
 .remote-panel .remote-form-actions {display:grid;gap:var(--k-space-sm)}
+#remote-files-empty-box {display:grid;justify-items:center;gap:var(--k-space-sm);padding:var(--k-space-lg)}
+#remote-files-empty-box .remote-empty {padding:var(--k-space-sm)}
+#create-location-field {position:relative;z-index:16}
+#create-location-trigger {display:flex;align-items:center;gap:var(--k-space-sm);width:100%;min-height:var(--k-control-field);padding:var(--k-control-fieldPadV) var(--k-control-fieldPadH);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-control);background:var(--k-surface);color:var(--k-on-surface);font:inherit;text-align:start}
+#create-location-trigger span {flex:1;min-width:0;overflow-wrap:anywhere}
+#create-location-trigger svg {flex:none;width:var(--k-icon-md);height:var(--k-icon-md)}
+#create-location-trigger:focus-visible,#create-location-menu button:focus-visible {outline:var(--k-stroke-focus) solid var(--k-primary);outline-offset:2px}
+#create-location-menu {position:absolute;top:calc(100% + var(--k-space-xs));inset-inline:0;z-index:20;display:grid;gap:2px;padding:var(--k-space-xs);max-height:calc(6 * var(--k-control-target));overflow:auto;border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-popover);background:var(--k-surface);box-shadow:var(--k-shadow-liquidMenu) color-mix(in srgb,var(--k-material-shadow) var(--k-opacity-liquidMenuShadowAlpha),transparent)}
+#create-location-menu[hidden] {display:none}
+#create-location-menu .remote-menu-item {display:flex;align-items:center;gap:var(--k-space-sm);width:100%;min-height:var(--k-control-target);padding:var(--k-space-sm) var(--k-space-md);border:0;border-radius:var(--k-radius-row);background:transparent;color:var(--k-on-surface);font:inherit;text-align:start}
+#create-location-menu .remote-menu-item:hover {background:var(--k-hover)}
+#create-location-menu .remote-menu-item[aria-checked=true] {background:var(--k-primary-container);color:var(--k-on-primary-container)}
+#create-location-menu .remote-menu-item svg {flex:none;width:var(--k-icon-md);height:var(--k-icon-md)}
+#create-location-menu .remote-menu-divider {height:var(--k-stroke-border);margin:var(--k-space-xs) var(--k-space-sm);background:var(--k-outline)}
 .remote-panel .remote-form .remote-primary,.remote-panel .remote-form .remote-secondary {width:100%}
 .remote-panel .remote-breadcrumbs {display:flex;align-items:center;flex-wrap:wrap;gap:2px;padding:var(--k-space-xs) var(--k-space-sm);border-radius:var(--k-radius-control);border:var(--k-stroke-border) solid var(--k-outline);background:var(--k-container)}
 .remote-panel .remote-breadcrumbs button {min-height:var(--k-control-fieldIconAction);padding:0 var(--k-space-sm);border-radius:var(--k-radius-chip);background:transparent;color:var(--k-primary);font-size:var(--k-type-infoLabel-size);font-weight:var(--k-type-weight-medium);overflow-wrap:anywhere;text-align:start}
@@ -2161,7 +2175,7 @@ h1, h2, h3, h4, p { margin: 0; }
 .nav-item:hover, .back:hover { background: var(--hover); }
 .nav-item[aria-current=page] { color: var(--on-primary-container); background: var(--primary-container); }
 .mark { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; flex: none; }
-.mark:is([data-cat=appearance],[data-cat=vault-general]) { background: var(--blue-c); color: var(--on-blue-c); }
+.mark:is([data-cat=appearance],[data-cat=vault-general],[data-cat=remote]) { background: var(--blue-c); color: var(--on-blue-c); }
 .mark[data-cat=security] { background: var(--teal-c); color: var(--on-teal-c); }
 .mark:is([data-cat=clipboard],[data-cat=vault-credentials]) { background: var(--rose-c); color: var(--on-rose-c); }
 .mark:is([data-cat=autofill],[data-cat=vault-history]) { background: var(--orange-c); color: var(--on-orange-c); }
@@ -2256,6 +2270,24 @@ h1, h2, h3, h4, p { margin: 0; }
 .scroll::-webkit-scrollbar-thumb, .home::-webkit-scrollbar-thumb, .time-menu::-webkit-scrollbar-thumb { border-radius: 9px; background: var(--outline); }
 .scroll h4 { margin: 18px 0 7px; color: var(--on-surface-variant); font-size: var(--k-type-settingsSection-size); line-height: var(--k-type-settingsSection-line); font-weight: var(--k-type-settingsSection-weight); }
 .scroll h4:first-child { margin-top: 0; }
+.remote-settings-form {display:grid;gap:var(--k-space-fieldGap);margin-top:var(--k-space-lg);padding:var(--k-space-settingsInset);border-radius:var(--k-radius-settingsCategoryGroup);background:var(--group)}
+.remote-settings-field {display:grid;gap:var(--k-space-labelField);min-width:0}
+.remote-settings-field label,.remote-settings-label {font-size:var(--k-type-settingsRowTitle-size);font-weight:var(--k-type-weight-medium)}
+.remote-settings-field input {width:100%;min-width:0;min-height:var(--k-control-field);padding:var(--k-control-fieldPadV) var(--k-control-fieldPadH);border:var(--k-stroke-border) solid var(--outline);border-radius:var(--k-radius-control);background:var(--s-surface);color:var(--on-surface);font:inherit}
+.remote-settings-field input:focus-visible {outline:var(--k-stroke-focus) solid var(--primary);outline-offset:2px}
+.remote-settings-field input[aria-invalid=true] {border-color:var(--k-error)}
+.remote-settings-copy {display:flex;align-items:center;gap:var(--k-space-sm);min-width:0;background:var(--container);border-radius:var(--radius-sm,10px);padding:6px 8px 6px 12px}
+.remote-settings-copy code {font-family:monospace;font-size:13px;color:var(--on-surface-variant);user-select:all;overflow-wrap:anywhere;flex:1;min-width:0}
+.remote-settings-copy button {flex:none;min-width:var(--target);padding:var(--k-space-sm)}
+.remote-settings-hint {margin:0;color:var(--on-surface-variant);font-size:12px;line-height:1.45}
+.remote-settings-actions {display:flex;flex-wrap:wrap;gap:var(--k-space-related)}
+.remote-settings-primary {min-height:var(--target);padding:var(--k-space-sm) var(--k-space-lg);border:0;border-radius:var(--k-radius-pill);background:var(--primary);color:var(--on-primary);font:inherit;font-weight:var(--k-type-weight-medium)}
+.remote-settings-primary:focus-visible {outline:var(--k-stroke-focus) solid var(--primary);outline-offset:2px}
+.remote-settings-error,.remote-settings-feedback {margin:0;font-size:var(--k-type-settingsRowSubtitle-size);overflow-wrap:anywhere}
+.remote-settings-error {color:var(--k-error)}
+.remote-settings-error:empty,.remote-settings-feedback:empty {display:none}
+.remote-settings-feedback {margin-top:var(--k-space-sm);color:var(--on-surface-variant)}
+[data-layout=single] .remote-settings-form {padding:var(--k-space-compactSettingsInset)}
 /* The thumbnail is the colored object. Selection and focus have separate marks. */
 .choices { display: grid; gap: 8px; }
 .choices.cards { grid-template-columns: repeat(3,minmax(0,1fr)); }
@@ -3460,6 +3492,23 @@ Package: @iconify-json/hugeicons@1.2.36.
           </dl>
         </section>
 <script>
+window.reviewRemoteConfig = (() => {
+  let state = {dropboxEnabled:false,dropboxAppKey:''};
+  const listeners = new Set();
+  const read = () => ({...state});
+  const set = next => {
+    const key = typeof next.dropboxAppKey === 'string' ? next.dropboxAppKey.trim() : state.dropboxAppKey;
+    const enabled = typeof next.dropboxEnabled === 'boolean' ? next.dropboxEnabled : state.dropboxEnabled;
+    state = {dropboxEnabled:enabled && Boolean(key),dropboxAppKey:key};
+    for (const listener of listeners) listener(read());
+    return read();
+  };
+  const subscribe = listener => {listeners.add(listener);return () => listeners.delete(listener);};
+  if (new URLSearchParams(location.search).get('settings') === 'remote-on') {
+    set({dropboxEnabled:true,dropboxAppKey:'synthetic-review-app-key'});
+  }
+  return Object.freeze({read,set,subscribe});
+})();
 // One in-memory design state. It does not read or write product preferences.
 const reviewTheme = window.KeeluneReviewTheme = (() => {
   const presets = [
@@ -3673,7 +3722,11 @@ const vaultInfo = (() => {
         <option value="remote-manager">远端 · 连接列表</option>
         <option value="remote-webdav">远端 · 添加 WebDAV</option>
         <option value="remote-webdav-invalid">远端 · WebDAV 地址校验失败</option>
-        <option value="remote-dropbox">远端 · Dropbox 未配置</option>
+        <option value="remote-dropbox">远端 · 添加 Dropbox</option>
+        <option value="remote-dropbox-off">远端 · Dropbox 未开启</option>
+        <option value="remote-scan-found">远端 · 根目录有密码库</option>
+        <option value="remote-scan-empty">远端 · 根目录为空</option>
+        <option value="create-remote">新建 · Dropbox 存储位置</option>
         <option value="remote-authorizing">远端 · Dropbox 授权中</option>
         <option value="remote-browser">远端 · 文件夹与密码库</option>
         <option value="remote-browser-empty">远端 · 空文件夹</option>
@@ -3769,6 +3822,11 @@ const vaultInfo = (() => {
           <div class="field"><input id="create-name" type="text" required aria-invalid="false" aria-describedby="create-name-error" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
           <div class="create-feedback"><span aria-hidden="true">请输入库名。</span><span id="create-name-error" aria-live="polite"></span></div>
         </div>
+        <div class="create-field" id="create-location-field">
+          <label id="create-location-label" for="create-location-trigger">存储位置</label>
+          <button type="button" id="create-location-trigger" aria-labelledby="create-location-label create-location-text" aria-haspopup="menu" aria-expanded="false" aria-controls="create-location-menu"><svg class="ico" aria-hidden="true"><use href="#icon-folder"/></svg><span id="create-location-text">本机</span><svg class="ico" aria-hidden="true"><use href="#icon-chevron"/></svg></button>
+          <div id="create-location-menu" class="remote-popover" role="menu" aria-label="存储位置" hidden></div>
+        </div>
         <div class="create-field"><label for="create-password">主密码</label>
           <div class="field"><input id="create-password" type="password" required aria-invalid="false" aria-describedby="create-password-error" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="create-eye" data-create-eye="create-password" aria-label="显示主密码" aria-controls="create-password" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#icon-eye"/></svg></button></div>
           <div class="create-feedback"><span aria-hidden="true">请输入主密码。</span><span id="create-password-error" aria-live="polite"></span></div>
@@ -3782,7 +3840,7 @@ const vaultInfo = (() => {
         <label class="create-key-row" for="create-key"><span>生成密钥文件</span><input class="k-switch" type="checkbox" role="switch" aria-controls="create-key-note" id="create-key"></label>
         <p id="create-key-note" hidden>将同步生成 <strong>演示密钥.keyx</strong></p>
         <p class="create-notice" id="create-notice">主密码无法找回，请妥善保管。</p>
-        <button class="primary" type="submit">选择位置并创建</button>
+        <button class="primary" type="submit" id="create-submit">选择位置并创建</button>
         <button class="neutral" type="button" data-action="cancel-create">取消</button>
       </form>
       <div class="welcome-actions" id="opened" hidden>
@@ -3870,6 +3928,7 @@ const vaultInfo = (() => {
     <div class="remote-head-actions">
       <button type="button" id="remote-browser-menu-trigger" class="remote-more" aria-label="连接操作" aria-haspopup="menu" aria-expanded="false" aria-controls="remote-browser-menu"><svg aria-hidden="true"><use href="#icon-more"/></svg></button>
       <div class="remote-popover" id="remote-browser-menu" role="menu" aria-label="连接操作" hidden>
+        <button type="button" class="remote-menu-item" id="remote-browser-create" role="menuitem"><svg aria-hidden="true"><use href="#icon-plus"/></svg><span>在此新建密码库</span></button>
         <button type="button" class="remote-menu-item" id="remote-browser-reauth" role="menuitem"><svg aria-hidden="true"><use href="#icon-globe"/></svg><span>重新授权</span></button>
         <button type="button" class="remote-menu-item" id="remote-browser-manage" role="menuitem"><svg aria-hidden="true"><use href="#icon-settings"/></svg><span>管理远端连接</span></button>
       </div>
@@ -3882,8 +3941,9 @@ const vaultInfo = (() => {
     <div class="remote-group" id="remote-files-group">
       <ul class="remote-list" id="remote-files" aria-label="文件夹和密码库"></ul>
     </div>
-    <p class="remote-empty" id="remote-files-empty" hidden>此文件夹没有密码库</p>
+    <div id="remote-files-empty-box" hidden><p class="remote-empty" id="remote-files-empty">此目录没有密码库</p><button type="button" class="remote-primary" id="remote-create-here"><svg aria-hidden="true"><use href="#icon-plus"/></svg>在此新建密码库</button></div>
   </div>
+  <footer class="remote-actions" id="remote-location-footer" hidden><button type="button" class="remote-primary" id="remote-use-folder">使用此目录</button></footer>
 </dialog>
 <dialog id="remote-delete" class="remote-panel" aria-labelledby="remote-delete-title" aria-describedby="remote-delete-effect remote-delete-error">
   <header class="remote-panel-head"><h2 id="remote-delete-title">删除连接？</h2></header>
@@ -4106,6 +4166,11 @@ function notice(message, tone = 'error') {
   toastTimer = setTimeout(() => box.hidden = true, duration);
 }
 const sourceNames = {Local:'本机',WebDav:'WebDAV',Dropbox:'Dropbox'};
+function remoteSourceLabel(connection) {
+  const base=sourceNames[connection.kind] || connection.kind;
+  const name=(connection.display_name || '').trim();
+  return !name || name===base?base:base+' · '+name;
+}
 const sourceIcons = {Local:'folder',WebDav:'provider-webdav',Dropbox:'provider-dropbox'};
 function providerGlyph(kind) {
   return icon(sourceIcons[kind] || 'globe');
@@ -4127,11 +4192,11 @@ function paintSource(container,entry) {
 }
 const remoteFixtures = [
   {id:'fixture-webdav',kind:'WebDav',display_name:'工作连接'},
-  {id:'fixture-dropbox',kind:'Dropbox',display_name:'个人 Dropbox'},
+  {id:'fixture-dropbox',kind:'Dropbox',display_name:'Dropbox'},
 ];
 const remoteVaults = [
   {id:'fixture-webdav-vault',connection_id:'fixture-webdav',source_kind:'WebDav',source_label:'WebDAV · 工作连接',source_mode:'Online',name:'团队密码库',file:'Team.kdbx',path:'/密码库/团队',version:'4.1',color:'rose',offline_available:true},
-  {id:'fixture-dropbox-vault',connection_id:'fixture-dropbox',source_kind:'Dropbox',source_label:'Dropbox · 个人 Dropbox',source_mode:'Online',name:'旅行密码库',file:'Travel.kdbx',path:'/密码库/旅行',version:'4.0',color:'mint',offline_available:true},
+  {id:'fixture-dropbox-vault',connection_id:'fixture-dropbox',source_kind:'Dropbox',source_label:'Dropbox',source_mode:'Online',name:'旅行密码库',file:'Travel.kdbx',path:'/密码库/旅行',version:'4.0',color:'mint',offline_available:true},
 ];
 // Mirrors ConnectionSummaryView / RemoteBrowseView and typed Core outcomes.
 // Preview-only projection state. Product consumers never infer credentials, versions or Busy.
@@ -4141,6 +4206,11 @@ let remoteManagerPage = 'list', remoteDeleteTarget = null, remoteDeleteTrigger =
 let remoteAuthorization = false, remoteManagerScroll = 0, remoteManagerSelection = null;
 let remoteReauth = null, remoteReauthRevision = 0, remoteReauthPending = null;
 let remoteRowMenuId = null;
+let remoteRootEmpty = false, remoteAuthRevision = 0, remoteAuthPending = null;
+const dropboxEnabled = () => window.reviewRemoteConfig.read().dropboxEnabled;
+const remoteVisible = entry => (entry.kind || entry.source_kind) !== 'Dropbox' || dropboxEnabled();
+const visibleConnections = () => remoteConnections.filter(remoteVisible);
+let remoteLocationPick = false, remoteCreateOrigin = false, createLocation = null, createFolder = '/';
 function remoteClosePopovers() {
   remoteRowMenuId = null;
   $('remote-add-menu').hidden = true;
@@ -4171,6 +4241,8 @@ function remoteAction(text,handler,tone='remote-primary') {
   const node=document.createElement('button');node.type='button';node.className=tone;node.textContent=text;node.onclick=handler;return node;
 }
 function remoteCloseAll() {
+  remoteRootEmpty=false;remoteLocationPick=false;remoteCreateOrigin=false;
+  ++remoteAuthRevision;clearTimeout(remoteAuthPending);
   remoteAuthorization=false;remoteReauth=null;++remoteReauthRevision;clearTimeout(remoteReauthPending);
   remoteClosePopovers();
   for(const id of ['remote-delete','remote-browser','remote-manager'])if($(id).open)$(id).close();
@@ -4179,14 +4251,16 @@ function remoteCloseAll() {
 function remoteManagerRender() {
   remoteClosePopovers();
   const list = $('remote-connections'); list.replaceChildren();
-  remoteConnections.forEach((connection, index) => {
+  const connections=visibleConnections();
+  connections.forEach((connection, index) => {
     const item=document.createElement('li');
     const browse=remoteAction('',()=>remoteBrowseOpen(connection),'remote-row');
     browse.dataset.connectionId=connection.id;
     const mark=document.createElement('span');mark.className='remote-mark';mark.dataset.provider=connection.kind;mark.innerHTML=providerGlyph(connection.kind);
     const copy=document.createElement('span');copy.className='remote-row-copy';
     const subtitle = connection.kind === 'Dropbox' ? 'Dropbox' : 'WebDAV';
-    copy.append(remoteCopy(connection.display_name,'strong'),remoteCopy(subtitle,'small'));
+    copy.append(remoteCopy(connection.display_name,'strong'));
+    if(subtitle!==connection.display_name)copy.append(remoteCopy(subtitle,'small'));
     const end=document.createElement('span');end.className='remote-row-end';end.innerHTML=icon('chevron-right');
     browse.append(mark,copy,end);
     const actions=document.createElement('div');actions.className='remote-head-actions';
@@ -4196,7 +4270,7 @@ function remoteManagerRender() {
     more.setAttribute('aria-haspopup','menu');
     more.setAttribute('aria-expanded','false');
     const pop=document.createElement('div');pop.className='remote-popover';pop.setAttribute('role','menu');pop.hidden=true;
-    if (index === remoteConnections.length - 1 && remoteConnections.length >= 2) pop.dataset.placement = 'above';
+    if (index === connections.length - 1 && connections.length >= 2) pop.dataset.placement = 'above';
     const popBrowse=remoteAction('','null','remote-menu-item');
     popBrowse.setAttribute('role','menuitem');popBrowse.innerHTML=icon('folder');popBrowse.append(document.createTextNode('浏览密码库'));
     popBrowse.onclick=()=>{remoteClosePopovers();remoteBrowseOpen(connection);};
@@ -4220,35 +4294,38 @@ function remoteManagerRender() {
     actions.append(more,pop);
     item.append(browse,actions);list.append(item);
   });
-  const hasConnections = remoteConnections.length > 0;
+  const hasConnections = connections.length > 0;
   $('remote-connected-section').hidden = !hasConnections;
   $('remote-connections-empty').hidden = hasConnections;
   $('remote-provider-section').hidden = hasConnections;
+  $('remote-connect-dropbox').hidden = !dropboxEnabled();
+  $('remote-menu-dropbox').hidden = !dropboxEnabled();
   const reauth=remoteManagerPage==='reauth';
   const form=remoteManagerPage==='webdav' || reauth;
   $('remote-connections-page').hidden=form;$('remote-webdav-form').hidden=!form;
   $('remote-manager-back').hidden=!form;
-  $('remote-add-menu-trigger').hidden = form || !hasConnections;
+  const add=$('remote-add-menu-trigger');
+  add.hidden=form;
+  add.innerHTML=icon('plus')+'<span>'+(dropboxEnabled()?'添加连接':'添加 WebDAV')+'</span>'+(dropboxEnabled()?icon('chevron'):'');
+  if(dropboxEnabled()) {add.setAttribute('aria-haspopup','menu');add.setAttribute('aria-controls','remote-add-menu');}
+  else {add.removeAttribute('aria-haspopup');add.removeAttribute('aria-controls');}
   $('remote-name-field').hidden=$('remote-url-field').hidden=reauth;
   $('remote-webdav-identity').hidden = !reauth;
   $('remote-webdav-heading').textContent = remoteReauth?.connection.display_name || '';
   $('remote-manager-title').textContent=reauth?'重新授权':form?'添加 WebDAV':'远端连接';
   $('remote-webdav-submit').textContent=reauth?'更新授权':'连接并浏览';
-  $('remote-add-menu-trigger').disabled=remoteAuthorization;
-  $('remote-menu-dropbox').disabled=remoteAuthorization;
-  $('remote-menu-webdav').disabled=remoteAuthorization;
-  $('remote-connect-dropbox').disabled=remoteAuthorization;
-  $('remote-add-webdav').disabled=remoteAuthorization;
+  for(const id of ['remote-add-menu-trigger','remote-menu-dropbox','remote-menu-webdav','remote-connect-dropbox','remote-add-webdav'])$(id).disabled=remoteAuthorization;
   const status=$('remote-dropbox-status');status.replaceChildren();status.hidden=!remoteAuthorization;
   if(remoteAuthorization) {
     const busy=remoteCopy('正在等待 Dropbox 系统网页授权…');busy.setAttribute('aria-live','polite');
     status.append(busy,remoteAction('取消授权',()=>{
-      // DropboxAuthCancelled is a non-error event. No error Toast.
-      remoteAuthorization=false;remoteManagerRender();(hasConnections ? $('remote-add-menu-trigger') : $('remote-connect-dropbox')).focus();
+      ++remoteAuthRevision;clearTimeout(remoteAuthPending);
+      remoteAuthorization=false;remoteReauth=null;remoteManagerRender();add.focus({preventScroll:true});
     },'remote-secondary'));
   }
 }
 function remoteManagerOpen(trigger=$('manage-remote'),page='list') {
+  remoteCreateOrigin=trigger===$('create-location-trigger') || remoteLocationPick;
   closeMenu();vaultInfo.close();remoteManagerTrigger=trigger;remoteManagerPage=page;
   if($('remote-browser').open)$('remote-browser').close();
   remoteManagerRender();if(!$('remote-manager').open){$('remote-manager').returnValue='';$('remote-manager').showModal();}
@@ -4259,13 +4336,28 @@ function remoteManagerOpen(trigger=$('manage-remote'),page='list') {
 function remoteWebDavOpen() {
   remoteAuthorization=false;remoteReauth=null;remoteManagerPage='webdav';remoteClearDraft();remoteManagerRender();$('remote-name').focus();
 }
-function remoteDropboxConnect(connection=null) {
-  // Both new OAuth and same-ID reauthorization require a configured Dropbox App Key.
-  remoteAuthorization=false;remoteManagerRender();
-  const status=$('remote-dropbox-status');status.hidden=false;
-  if(connection)status.append(remoteCopy(connection.display_name,'strong'));
-  status.append(remoteCopy(connection?'此版本未配置 Dropbox App Key。暂时无法重新授权。':'此版本未配置 Dropbox App Key。暂时无法连接 Dropbox。'));
-  $('remote-connect-dropbox').focus({preventScroll:true});
+function remoteDropboxConnect(connection=null,hold=false) {
+  const config=window.reviewRemoteConfig.read();
+  if(!config.dropboxEnabled || !config.dropboxAppKey)return;
+  // Synthetic OAuth uses the application App Key. There is no connection form or network exchange.
+  const context=remoteReauth,revision=++remoteAuthRevision;
+  clearTimeout(remoteAuthPending);remoteAuthorization=true;remoteManagerPage='list';remoteManagerRender();
+  $('remote-dropbox-status').querySelector('button')?.focus({preventScroll:true});
+  if(hold)return;
+  remoteAuthPending=setTimeout(()=>{
+    if(revision!==remoteAuthRevision || !$('remote-manager').open || !dropboxEnabled())return;
+    const result=connection || {id:'fixture-added-dropbox',kind:'Dropbox',display_name:'Dropbox'};
+    remoteConnections=[...remoteConnections.filter(item=>item.id!==result.id),result];
+    remoteAuthorization=false;remoteReauth=null;
+    if(context) {
+      $('remote-manager').close('reauthorized');
+      if(context.target==='access' && current?.connection_id===result.id) {
+        delete current.source_issue;current.source_mode='Online';current.readonly=false;currentUnavailable=false;render();$('password').focus();return;
+      }
+      remoteBrowseOpen(result,context.folder_path);return;
+    }
+    remoteRootOpen(result);
+  },700);
 }
 function remoteReauthorizeOpen(connection,target='access') {
   // Same connection identity. Never call add_webdav_connection or begin_dropbox_auth to replace it.
@@ -4310,12 +4402,30 @@ function remoteDeleteCommit() {
   $('remote-manager-close').focus({preventScroll:true});
   notice('已删除本机连接和缓存。','success');
 }
+function remoteRootOpen(connection,empty=false) {
+  // A single root listing follows authorization. Child folders are never scanned recursively.
+  remoteBrowseOpen(connection,'/','',empty);
+}
+function remoteCreateHere() {
+  if(!remoteConnection)return;
+  const connection=remoteConnection,folder=remoteFolder,picking=remoteLocationPick;
+  remoteLocationPick=false;remoteCreateOrigin=false;
+  $('remote-browser').close('create');
+  if(!picking)clearCreateDraft();
+  setCreateLocation(connection,folder);phase='create';render();$('create-name').focus({preventScroll:true});
+}
 function remoteDirectoryEntries() {
-  const vault=remoteVaults.find(entry=>entry.connection_id===remoteConnection?.id) || remoteVaults[0];
+  const known=remoteVaults.find(entry=>entry.connection_id===remoteConnection?.id);
+  const template=remoteVaults.find(entry=>entry.source_kind===remoteConnection?.kind) || remoteVaults[0];
+  const vault=known || {...template,id:remoteConnection.id+'-vault',connection_id:remoteConnection.id,source_kind:remoteConnection.kind,source_label:remoteSourceLabel(remoteConnection)};
   // Core emits only Folder and Vault. No other files or remote key files are presented.
-  if(remoteFolder==='/')return [
-    {kind:'Folder',path:'/密码库',display_name:'密码库'},
-    {kind:'Folder',path:'/年度归档与跨设备共享资料',display_name:'年度归档与跨设备共享资料'},
+  if(remoteFolder==='/')return remoteRootEmpty?[]:[
+    {kind:'Vault',path:'/Personal.kdbx',display_name:'Personal.kdbx',vault:{...vault,id:remoteConnection.id+'-personal',name:'个人密码库',file:'Personal.kdbx',path:'/'}},
+    {kind:'Vault',path:'/Team.kdbx',display_name:'Team.kdbx',vault:{...vault,id:remoteConnection.id+'-team',name:'团队密码库',file:'Team.kdbx',path:'/'}},
+    {kind:'Folder',path:'/归档',display_name:'归档'},
+  ];
+  if(remoteFolder==='/归档')return [
+    {kind:'Vault',path:'/归档/Archive.kdbx',display_name:'Archive.kdbx',vault:{...vault,id:remoteConnection.id+'-archive',name:'归档密码库',file:'Archive.kdbx',path:'/归档'}},
   ];
   if(remoteFolder==='/密码库')return [
     {kind:'Folder',path:vault.path,display_name:vault.path.split('/').at(-1)},
@@ -4330,12 +4440,14 @@ function remoteDirectoryEntries() {
 function remoteBrowseRender() {
   remoteClosePopovers();
   $('remote-browser-title').textContent=remoteConnection.display_name;
+  $('remote-browser-back').setAttribute('aria-label',remoteLocationPick?'返回新建密码库':'返回远端连接');
   $('remote-browser-mark').dataset.provider=remoteConnection.kind;
   $('remote-browser-mark').innerHTML=providerGlyph(remoteConnection.kind);
-  paintSource($('remote-browser-source'),{source_kind:remoteConnection.kind});
+  paintSource($('remote-browser-source'),{source_kind:remoteConnection.kind,source_label:remoteSourceLabel(remoteConnection)});
+  $('remote-browser-source').hidden=remoteConnection.display_name===sourceNames[remoteConnection.kind];
   const crumbs=$('remote-breadcrumbs');crumbs.replaceChildren();
   const segments=remoteFolder.split('/').filter(Boolean);
-  const paths=[{path:'/',label:remoteConnection.display_name},...segments.map((label,i)=>({label,path:'/'+segments.slice(0,i+1).join('/')}))];
+  const paths=[{path:'/',label:'/'},...segments.map((label,i)=>({label,path:'/'+segments.slice(0,i+1).join('/')}))];
   paths.forEach((part,i)=>{
     if(i){
       const divider=document.createElement('span');divider.className='remote-crumb-sep';divider.setAttribute('aria-hidden','true');divider.innerHTML=icon('chevron-right');
@@ -4357,8 +4469,10 @@ function remoteBrowseRender() {
     },'remote-primary'));
   }
   const list=$('remote-files');list.replaceChildren();
-  const entries=remoteFailure?[]:remoteDirectoryEntries();
+  const entries=remoteFailure?[]:remoteDirectoryEntries().sort((a,b)=>a.kind===b.kind?0:a.kind==='Vault'?-1:1);
   $('remote-files-group').hidden = !entries.length;
+  $('remote-location-footer').hidden=!remoteLocationPick;
+  $('remote-browser-create').disabled=Boolean(remoteFailure);
   for(const entry of entries) {
     const item=document.createElement('li');item.style.gridTemplateColumns='minmax(0,1fr)';
     const button=remoteAction('',()=>{
@@ -4367,26 +4481,29 @@ function remoteBrowseRender() {
         ($('remote-files').querySelector('button') || $('remote-breadcrumbs').querySelector('[aria-current=page]'))?.focus();return;
       }
       // OpenRemoteVault is one intent. No separate download or confirmation step.
-      $('remote-browser').close('chosen');choose({...entry.vault,connection_id:remoteConnection.id,source_kind:remoteConnection.kind,source_label:sourceNames[remoteConnection.kind]+' · '+remoteConnection.display_name});
+      $('remote-browser').close('chosen');choose({...entry.vault,connection_id:remoteConnection.id,source_kind:remoteConnection.kind,source_label:remoteSourceLabel(remoteConnection)});
     },'remote-row');
     const mark=document.createElement('span');mark.className='remote-mark';mark.dataset.kind=entry.kind;mark.innerHTML=icon(entry.kind==='Folder'?'folder':'vault');
     const copy=document.createElement('span');copy.className='remote-row-copy';
     copy.append(remoteCopy(entry.display_name,'strong'));
     const end=document.createElement('span');end.className='remote-row-end';
     if (entry.kind === 'Folder') end.innerHTML=icon('chevron-right');
-    button.append(mark,copy,end);button.setAttribute('aria-label',(entry.kind==='Folder'?'打开文件夹 · ':'选择密码库 · ')+entry.display_name);
+    button.append(mark,copy,end);button.disabled=remoteLocationPick && entry.kind==='Vault';button.setAttribute('aria-label',(entry.kind==='Folder'?'打开文件夹 · ':'选择密码库 · ')+entry.display_name);
     item.append(button);list.append(item);
   }
-  $('remote-files-empty').hidden=Boolean(entries.length)||Boolean(remoteFailure);
+  const empty=Boolean(entries.length)||Boolean(remoteFailure);
+  $('remote-files-empty-box').hidden=empty;$('remote-files-empty').hidden=empty;
 }
-function remoteBrowseOpen(connection,folder='/',failure='') {
+function remoteBrowseOpen(connection,folder='/',failure='',empty=false) {
+  if(!remoteVisible(connection))return;
+  remoteRootEmpty=empty;remoteLocationPick=remoteCreateOrigin;
   remoteConnection=connection;remoteFolder=folder;remoteFailure=failure;
   if($('remote-manager').open){remoteManagerScroll=$('remote-manager').querySelector('.remote-body').scrollTop;remoteManagerSelection=connection.id;$('remote-manager').close('browse');}
   remoteBrowseRender();if(!$('remote-browser').open){$('remote-browser').returnValue='';$('remote-browser').showModal();}$('remote-browser-close').focus({preventScroll:true});
 }
 function remoteScenario(scenario) {
   if(!scenario.startsWith('remote-'))return;
-  if(scenario==='remote-manager')remoteManagerOpen();
+  if(['remote-manager','remote-dropbox-off'].includes(scenario))remoteManagerOpen();
   if(scenario==='remote-webdav')remoteManagerOpen($('manage-remote'),'webdav');
   if(scenario==='remote-webdav-invalid') {
     remoteManagerOpen($('manage-remote'),'webdav');
@@ -4404,7 +4521,9 @@ function remoteScenario(scenario) {
   }
   if(scenario==='remote-reauth-dropbox')remoteReauthorizeOpen(remoteConnections[1]);
   if(scenario==='remote-dropbox'){remoteManagerOpen();remoteDropboxConnect();}
-  if(scenario==='remote-authorizing'){remoteManagerOpen();remoteAuthorization=true;remoteManagerRender();}
+  if(scenario==='remote-scan-found')remoteRootOpen(remoteConnections[1]);
+  if(scenario==='remote-scan-empty')remoteRootOpen(remoteConnections[1],true);
+  if(scenario==='remote-authorizing'){remoteManagerOpen();remoteDropboxConnect(null,true);}
   if(scenario==='remote-browser')remoteBrowseOpen(remoteConnections[0],'/密码库');
   if(scenario==='remote-browser-empty')remoteBrowseOpen(remoteConnections[0],'/年度归档与跨设备共享资料');
   if(scenario==='remote-browser-auth')remoteBrowseOpen(remoteConnections[1],'/密码库','AuthExpired');
@@ -4414,9 +4533,21 @@ function remoteScenario(scenario) {
     remoteDeleteOpen(remoteConnections[0],trigger,scenario==='remote-busy');
   }
 }
+window.reviewRemoteConfig.subscribe(()=>{
+  if(!dropboxEnabled()) {
+    if(remoteConnection?.kind==='Dropbox' && $('remote-browser').open)$('remote-browser').close();
+    if(remoteReauth?.connection.kind==='Dropbox'){remoteReauth=null;remoteManagerPage='list';}
+    remoteAuthorization=false;++remoteAuthRevision;clearTimeout(remoteAuthPending);
+    vaultInfo.close();
+  }
+  remoteManagerRender();
+  if(phase)render();
+  if(!$('create-location-menu').hidden) {closeCreateLocationMenu();openCreateLocationMenu();}
+});
 $('manage-remote').onclick=()=>remoteManagerOpen();
 $('remote-add-menu-trigger').onclick=event=>{
   event.stopPropagation();
+  if(!dropboxEnabled()){remoteWebDavOpen();return;}
   const menu=$('remote-add-menu');
   const willOpen=menu.hidden;
   remoteClosePopovers();
@@ -4433,6 +4564,9 @@ $('remote-webdav-cancel').onclick=()=>{
 };
 $('remote-password-toggle').onclick=()=>remoteSetPasswordVisible($('remote-password').type==='password');
 $('remote-connect-dropbox').onclick=()=>remoteDropboxConnect();
+$('remote-create-here').onclick=remoteCreateHere;
+$('remote-browser-create').onclick=remoteCreateHere;
+$('remote-use-folder').onclick=remoteCreateHere;
 $('remote-browser-menu-trigger').onclick=event=>{
   event.stopPropagation();
   const menu=$('remote-browser-menu');
@@ -4440,23 +4574,39 @@ $('remote-browser-menu-trigger').onclick=event=>{
   remoteClosePopovers();
   menu.hidden=!willOpen;
   $('remote-browser-menu-trigger').setAttribute('aria-expanded',String(willOpen));
-  if(willOpen)$('remote-browser-reauth').focus({preventScroll:true});
+  if(willOpen)$('remote-browser-create').focus({preventScroll:true});
 };
 $('remote-browser-reauth').onclick=()=>{remoteClosePopovers();if(remoteConnection)remoteReauthorizeOpen(remoteConnection,'browse');};
 $('remote-browser-manage').onclick=()=>{remoteClosePopovers();remoteManagerOpen($('manage-remote'));};
 document.addEventListener('click',event=>{
   if(!event.target.closest('.remote-head-actions') && !event.target.closest('.remote-popover'))remoteClosePopovers();
 });
+document.addEventListener('keydown',event=>{
+  const menu=event.target.closest('.remote-panel .remote-popover');if(!menu || menu.hidden)return;
+  if(event.key==='Escape'){
+    event.preventDefault();event.stopPropagation();
+    const trigger=menu.id==='remote-add-menu'?$('remote-add-menu-trigger'):menu.id==='remote-browser-menu'?$('remote-browser-menu-trigger'):menu.parentElement.querySelector('.remote-more');
+    remoteClosePopovers();trigger?.focus({preventScroll:true});return;
+  }
+  if(event.key==='Tab'){remoteClosePopovers();return;}
+  if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+  const buttons=[...menu.querySelectorAll('button:enabled:not([hidden])')],index=buttons.indexOf(document.activeElement);
+  const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
+  event.preventDefault();buttons[next]?.focus({preventScroll:true});
+});
 $('remote-manager-back').onclick=()=>{remoteReauth=null;++remoteReauthRevision;clearTimeout(remoteReauthPending);remoteClearDraft();remoteManagerPage='list';remoteManagerRender();$('remote-add-menu-trigger').focus();};
 $('remote-manager-close').onclick=()=>$('remote-manager').close();
 $('remote-manager').addEventListener('close',()=>{
-  remoteAuthorization=false;remoteReauth=null;++remoteReauthRevision;clearTimeout(remoteReauthPending);remoteClearDraft();
+  ++remoteAuthRevision;clearTimeout(remoteAuthPending);remoteAuthorization=false;remoteReauth=null;++remoteReauthRevision;clearTimeout(remoteReauthPending);remoteClearDraft();
   if(['browse','reauthorized'].includes($('remote-manager').returnValue))return;
   if(remoteManagerTrigger?.isConnected)remoteManagerTrigger.focus({preventScroll:true});
 });
-$('remote-browser-back').onclick=()=>remoteManagerOpen();
+$('remote-browser-back').onclick=()=>{if(remoteLocationPick){$('remote-browser').close();return;}remoteManagerOpen();};
 $('remote-browser-close').onclick=()=>$('remote-browser').close();
-$('remote-browser').addEventListener('close',()=>{if($('remote-browser').returnValue!=='chosen')$('manage-remote').focus({preventScroll:true});});
+$('remote-browser').addEventListener('close',()=>{
+  const picking=remoteLocationPick;remoteLocationPick=false;
+  if(!['chosen','create'].includes($('remote-browser').returnValue))(picking?$('create-location-trigger'):$('manage-remote')).focus({preventScroll:true});
+});
 $('remote-delete-cancel').onclick=()=>$('remote-delete').close();
 $('remote-delete-confirm').onclick=remoteDeleteCommit;
 $('remote-delete').addEventListener('close',()=>{if($('remote-delete').returnValue!=='deleted'&&remoteDeleteTrigger?.isConnected)remoteDeleteTrigger.focus({preventScroll:true});});
@@ -4477,7 +4627,7 @@ $('remote-webdav-form').addEventListener('submit',event=>{
   }
   const connection={id:'fixture-added-webdav',kind:'WebDav',display_name:$('remote-name').value.trim()};
   remoteConnections=[...remoteConnections.filter(item=>item.id!==connection.id),connection];
-  remoteClearDraft();remoteBrowseOpen(connection);
+  remoteClearDraft();remoteRootOpen(connection);
 });
 $('reauthorize-remote').onclick=()=>{
   const connection=remoteConnections.find(entry=>entry.id===current?.connection_id);
@@ -4506,6 +4656,46 @@ const recoveryStates = {
 // Synthetic creation preview. Only this form holds the draft; nothing serializes its contents.
 const createForm = $('create-form');
 const createIds = ['create-name','create-password','create-confirm'];
+function closeCreateLocationMenu(focus=false) {
+  $('create-location-menu').hidden=true;$('create-location-trigger').setAttribute('aria-expanded','false');
+  if(focus)$('create-location-trigger').focus({preventScroll:true});
+}
+function setCreateLocation(connection=null,folder='/') {
+  createLocation=connection;createFolder=folder;
+  const trigger=$('create-location-trigger');
+  trigger.querySelector('use').setAttribute('href',connection?'#icon-provider-'+(connection.kind==='Dropbox'?'dropbox':'webdav'):'#icon-folder');
+  $('create-location-text').textContent=connection?remoteSourceLabel(connection)+' '+folder:'本机';
+  $('create-submit').textContent=connection?'创建密码库':'选择位置并创建';
+  closeCreateLocationMenu();syncCreateKeyNote();
+}
+function openCreateLocationMenu() {
+  const menu=$('create-location-menu');if(!menu.hidden){closeCreateLocationMenu(true);return;}
+  menu.replaceChildren();
+  const add=(label,connection)=>{
+    const button=remoteAction('',()=>{
+      if(!connection){setCreateLocation();$('create-location-trigger').focus();return;}
+      closeCreateLocationMenu();remoteBrowseOpen(connection,createLocation?.id===connection.id?createFolder:'/');remoteLocationPick=true;remoteBrowseRender();
+    },'remote-menu-item');
+    button.innerHTML=icon(connection?'provider-'+(connection.kind==='Dropbox'?'dropbox':'webdav'):'folder');button.append(document.createTextNode(label));
+    button.setAttribute('role','menuitemradio');button.setAttribute('aria-checked',String((createLocation?.id || null)===(connection?.id || null)));menu.append(button);
+  };
+  add('本机',null);for(const connection of visibleConnections())add(remoteSourceLabel(connection),connection);
+  const divider=document.createElement('div');divider.className='remote-menu-divider';divider.setAttribute('role','separator');
+  const connect=remoteAction('',()=>{closeCreateLocationMenu();remoteManagerOpen($('create-location-trigger'));},'remote-menu-item');connect.innerHTML=icon('plus');connect.append(document.createTextNode('添加远端连接…'));connect.setAttribute('role','menuitem');menu.append(divider,connect);
+  menu.hidden=false;$('create-location-trigger').setAttribute('aria-expanded','true');menu.querySelector('[aria-checked=true]')?.focus({preventScroll:true});
+}
+$('create-location-trigger').onclick=openCreateLocationMenu;
+$('create-location-trigger').onkeydown=event=>{if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();if($('create-location-menu').hidden)openCreateLocationMenu();}};
+$('create-location-menu').onkeydown=event=>{
+  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeCreateLocationMenu(true);return;}
+  if(event.key==='Tab'){closeCreateLocationMenu();return;}
+  if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+  const buttons=[...$('create-location-menu').querySelectorAll('button')],index=buttons.indexOf(document.activeElement);
+  const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
+  event.preventDefault();buttons[next]?.focus();
+};
+document.addEventListener('click',event=>{if(!event.target.closest('#create-location-field'))closeCreateLocationMenu();});
+document.addEventListener('focusin',event=>{if(!$('create-location-menu').hidden && !event.target.closest('#create-location-field'))closeCreateLocationMenu();});
 // A shared length-only design preview. Never retain the input or infer real password safety.
 window.reviewPasswordStrength = value => {
   const n = [...value].length;
@@ -4535,10 +4725,10 @@ function createFeedback(id,message) {$(id).setAttribute('aria-invalid',String(Bo
 function syncCreateKeyNote() {
   const withKey = $('create-key').checked;
   $('create-key-note').hidden = !withKey;
-  $('create-notice').textContent = withKey ? '主密码无法找回，请将密钥文件分开保管。' : '主密码无法找回，请妥善保管。';
+  $('create-notice').textContent = withKey && createLocation ? '主密码无法找回，密钥文件仅存于本机。' : withKey ? '主密码无法找回，请将密钥文件分开保管。' : '主密码无法找回，请妥善保管。';
 }
 function clearCreateDraft() {
-  createForm.reset();
+  createForm.reset();setCreateLocation();
   for (const id of createIds) {$(id).value='';createFeedback(id,'');}
   for (const id of createIds.slice(1)) createVisibility($(id),false);
   syncCreateKeyNote(); updateCreateStrength();
@@ -4588,6 +4778,9 @@ function revealPassword(visible) {
 }
 function render() {
   const scenario = $('scenario').value;
+  if(current && !remoteVisible(current)){clearAccessInputs();current=null;currentUnavailable=false;phase='welcome';}
+  if(createLocation && !remoteVisible(createLocation))setCreateLocation();
+  syncCreateKeyNote();
   const sourceRecovery = current?.source_mode !== 'OfflineCache' && current?.source_issue;
   const recovery = phase !== 'lock' ? null : credentialRejected ? recoveryStates['unsupported-credentials'] : currentUnavailable ? recoveryStates[sourceRecovery || scenario] : null;
   const remoteRecovery = Boolean(recovery && sourceRecovery);
@@ -4684,7 +4877,8 @@ function render() {
   handle.className = 'sheet-handle';
   handle.setAttribute('aria-hidden','true');
   menu.append(handle);
-  if (recent.length) {
+  const visibleRecent=recent.filter(remoteVisible);
+  if (visibleRecent.length) {
     const heading = document.createElement('div');
     heading.className = 'history-heading';
     heading.append('最近打开');
@@ -4695,8 +4889,8 @@ function render() {
     menu.append(heading);
     const list = document.createElement('div');
     list.className = 'recent-list';
-    count.textContent = recent.length + ' 个';
-    list.append(...recent.map(historyItem));
+    count.textContent = visibleRecent.length + ' 个';
+    list.append(...visibleRecent.map(historyItem));
     list.addEventListener('scroll', () => {
       if (vaultInfo.anchoredIn(list)) vaultInfo.close(true);
     });
@@ -4707,12 +4901,14 @@ function render() {
   actions.append(
     menuAction('打开本机密码库…','folder','open'),
     menuAction('从 WebDAV 打开…','provider-webdav','remote-webdav'),
-    menuAction('从 Dropbox 打开…','provider-dropbox','remote-dropbox'),
     menuAction('新建密码库','plus','create'),
   );
+  if(dropboxEnabled())actions.insertBefore(menuAction('从 Dropbox 添加…','provider-dropbox','remote-dropbox'),actions.lastChild);
+  actions.append(menuAction('管理远端连接…','provider-webdav','remote-manager'));
   menu.append(actions);
 }
 function choose(entry) {
+  if(!remoteVisible(entry))return;
   if ($('picker').open) $('picker').close(entry.error || entry.unavailable ? 'rejected' : 'chosen');
   if (entry.error || entry.unavailable) {
     closeMenu(true);
@@ -4738,7 +4934,10 @@ function choose(entry) {
 }
 function reset(scenario) {
   clearCreateDraft();
-  remoteCloseAll();remoteConnections=remoteFixtures.map(entry=>({...entry}));remoteManagerScroll=0;remoteManagerSelection=null;
+  remoteCloseAll();
+  if(scenario==='remote-dropbox-off')window.reviewRemoteConfig.set({dropboxEnabled:false,dropboxAppKey:''});
+  if(['remote-dropbox','remote-scan-found','remote-scan-empty','create-remote','remote-authorizing','remote-reauth-dropbox','remote-browser-auth'].includes(scenario))window.reviewRemoteConfig.set({dropboxEnabled:true,dropboxAppKey:'synthetic-review-app-key'});
+  remoteConnections=remoteFixtures.map(entry=>({...entry}));remoteManagerScroll=0;remoteManagerSelection=null;
   syncReviewSelect($('scenario'));
   cancelPendingUnlock();
   clearTimeout(toastTimer);
@@ -4747,7 +4946,7 @@ function reset(scenario) {
   revealPassword(false);
   currentUnavailable = ['permission-denied','lost','not-found','remote-auth-expired','remote-reauth-webdav','remote-reauth-check','remote-reauth-dropbox','remote-network'].includes(scenario);
   lockMessage = ''; credentialRejected = scenario === 'unsupported-credentials';
-  recent = ['first','create'].includes(scenario) ? [] : clone(base);
+  recent = ['first','create','create-remote'].includes(scenario) ? [] : clone(base);
   if (scenario === 'many') {
     // 产品清单 §2.3：最近列表最多 5 条。
     recent.splice(2,0,{id:'recent-0', name:'日常登录', file:'Vault-1.kdbx', path:'文稿 / 密码库', version:'4.0'});
@@ -4756,10 +4955,10 @@ function reset(scenario) {
     id:'other-personal', name:'个人密码库', file:'Personal.kdbx',
     path:'外置磁盘 / 跨设备同步资料 / 一个用于检查文件路径截断和完整提示的长目录', color:'rose'
   });
-  current = ['first','create','loading'].includes(scenario) ? null
+  current = ['first','create','create-remote','loading'].includes(scenario) ? null
     : ['readonly','opened'].includes(scenario) ? recent.find(entry => entry.id === 'read') : recent[0];
   if (scenario.startsWith('remote-')) {
-    recent=[...remoteVaults.map(entry=>({...entry})),...recent].slice(0,recentLimit);
+    recent=[...remoteVaults.filter(remoteVisible).map(entry=>({...entry})),...recent].slice(0,recentLimit);
     current=recent[0];
     if(scenario==='remote-reauth-dropbox')current=recent[1];
     if(['remote-auth-expired','remote-reauth-webdav','remote-reauth-check','remote-reauth-dropbox','remote-network'].includes(scenario))current.source_issue=scenario==='remote-network'?'remote-network':'remote-auth-expired';
@@ -4779,7 +4978,7 @@ function reset(scenario) {
     current.quickOutcome = scenario === 'quick-keyfile' ? 'quick-failed' : scenario;
   }
   if (scenario === 'candidate-keyfile') current.keyfile = '共享密码库离线恢复密钥-2026.keyx';
-  phase = scenario.startsWith('candidate') ? 'candidate' : scenario === 'create' ? 'create' : scenario === 'first' ? 'welcome'
+  phase = scenario.startsWith('candidate') ? 'candidate' : ['create','create-remote'].includes(scenario) ? 'create' : scenario === 'first' ? 'welcome'
     : scenario === 'opened' ? 'opened'
     : scenario === 'loading' ? 'loading' : scenario === 'busy' ? 'busy' : 'lock';
   closeMenu();
@@ -4790,6 +4989,7 @@ function reset(scenario) {
   const failure = openFailures[scenario === 'rejected' ? 'denied' : scenario];
   if (failure) notice(failure);
   remoteScenario(scenario);
+  if(scenario==='create-remote'){$('create-name').value='个人密码库';setCreateLocation(remoteConnections[1],'/');}
 }
 $('trigger').addEventListener('click', () => toggleMenu());
 $('history-scrim').addEventListener('click', () => closeMenu(true));
@@ -4955,7 +5155,9 @@ document.addEventListener('click', event => {
       const existing = remoteConnections.find(entry => entry.kind === 'WebDav');
       if (existing) remoteBrowseOpen(existing); else remoteManagerOpen($('trigger'),'webdav');
     }
+    if (action.dataset.action === 'remote-manager') {remoteManagerOpen($('trigger'));return;}
     if (action.dataset.action === 'remote-dropbox') {
+      if(!dropboxEnabled())return;
       const existing = remoteConnections.find(entry => entry.kind === 'Dropbox');
       if (existing) remoteBrowseOpen(existing); else { remoteManagerOpen($('trigger')); remoteDropboxConnect(); }
     }
@@ -8318,6 +8520,7 @@ function fileCommand(kind) {
 }
 window.reviewWorkspace=Object.freeze({enter:enterVault,command:fileCommand,lock:lockWorkspace,get locked(){return physicallyLocked;},
   get id(){return activeVaultId;},get name(){return activeVaultName;},get file(){return activeVaultFile;},
+  get source_kind(){return activeVaultSource.source_kind;},
   rename(name) {name=String(name||'').trim();if(!name)return;activeVaultName=name;vaultNames.set(activeVaultId,name);$('#vault .vault-name').textContent=name;
     if(activeVaultId==='personal') personalVault.name=name;window.dispatchEvent(new CustomEvent('review-vault-rename',{detail:{id:activeVaultId,name}}));}
 });
@@ -10049,7 +10252,7 @@ const Panels = (() => {
   'use strict';
   const colorRoles=["surface","container","container-high","hover","on-surface","on-surface-variant","outline","primary","on-primary","primary-container","on-primary-container","blue","blue-c","on-blue-c","teal","teal-c","on-teal-c","rose","rose-c","on-rose-c","orange","orange-c","on-orange-c","favorite","favorite-container","neutral-c","on-neutral-c"];
   const names=Object.fromEntries(reviewTheme.presets.map(([id,label])=>[id,label]));
-  const appCats={appearance:['外观','palette'],security:['安全','lock'],clipboard:['剪贴板','clipboard'],autofill:['自动填充','autofill'],diagnostics:['诊断日志','diagnostics']};
+  const appCats={appearance:['外观','palette'],security:['安全','lock'],clipboard:['剪贴板','clipboard'],remote:['远端存储','remote'],autofill:['自动填充','autofill'],diagnostics:['诊断日志','diagnostics']};
   const vaultCats={'vault-general':['常规','vault'],'vault-history':['条目历史','timer'],'vault-credentials':['解锁凭据','lock']};
   const cats={...appCats,...vaultCats};
   const panelIds=['vs-panel-general','vs-panel-history','vs-panel-credentials','vs-feedback'];
@@ -10116,10 +10319,10 @@ const Panels = (() => {
     }
     root.style.colorScheme=theme;
   }
-  const sharedIcons={signal:'#settings-signal',timer:'#icon-timer',close:'#icon-close',navback:'#icon-back',autofill:'#workspace-glyph-key',diagnostics:'#workspace-glyph-terminal'};
+  const sharedIcons={signal:'#settings-signal',timer:'#icon-timer',close:'#icon-close',navback:'#icon-back',remote:'#icon-provider-webdav',copy:'#icon-copy',autofill:'#workspace-glyph-key',diagnostics:'#workspace-glyph-terminal'};
   const symbol=(key,pack=state.icons)=>sharedIcons[key] ?? `#settings-${pack}-${key}`;
   const outlineGlyph='fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"';
-  const icon=(key,pack)=>`<svg class="glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" ${key==='timer'||key==='close'||key==='navback'?outlineGlyph:''}><use href="${symbol(key,pack)}" width="24" height="24"/></svg>`;
+  const icon=(key,pack)=>`<svg class="glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" ${key==='timer'||key==='close'||key==='navback'||key==='remote'||key==='copy'?outlineGlyph:''}><use href="${symbol(key,pack)}" width="24" height="24"/></svg>`;
   const badge=k=>`<span class="mark" data-cat="${k}">${icon(cats[k][1])}</span>`;
   function attr(key,val){return `data-${key}="${val}" data-focus="${key}-${val}"`}
   function button(k,v,label,cls,current=''){return `<button type="button" class="${cls}" ${attr(k,v)} ${current}>${label}</button>`}
@@ -10136,6 +10339,7 @@ const Panels = (() => {
       const keyVal=document.getElementById('vs-current-key')?.value;
       return keyVal && keyVal!=='none'?'主密码 · 密钥文件':'主密码';
     }
+    if (id==='remote') return window.reviewRemoteConfig.read().dropboxEnabled?'Dropbox 已开启':'Dropbox 未开启';
     if (id==='diagnostics') return diagnostics.enabled?(diagnostics.hasLogs?'已开启 · 有日志':'已开启'):'未开启';
     return '';
   }
@@ -10156,7 +10360,8 @@ const Panels = (() => {
       }
       const diagItems=appCategoryAvailable('autofill')?`${homeRow('autofill','自动填充')}${homeRow('diagnostics','诊断日志')}`:homeRow('diagnostics','诊断日志');
       const diagGroup=`<div class="home-group"><h4>诊断${appCategoryAvailable('autofill')?'与工具':''}</h4><div class="home-group-items">${diagItems}</div></div>`;
-      return appearanceGroup+securityGroup+vaultGroup+diagGroup;
+      const remoteGroup=`<div class="home-group"><h4>远端存储</h4><div class="home-group-items">${homeRow('remote','远端存储')}</div></div>`;
+      return appearanceGroup+securityGroup+remoteGroup+vaultGroup+diagGroup;
     }
     function group(label, categories) {
       const buttons=Object.entries(categories).filter(([id])=>appCategoryAvailable(id)).map(([id,[title]])=>{
@@ -10181,6 +10386,8 @@ const Panels = (() => {
     if (diagnosticNote) diagnosticNote.textContent='仅在本机记录，不包含密码、文件名和路径。';
     const note=shell.querySelector('#quick-note');
     if (note) note.textContent=quickUnlock().note;
+    const remoteNote=shell.querySelector('#dropbox-enabled-note');
+    if(remoteNote)remoteNote.textContent=dropboxDisableNote;
   }
   function segmentGroup(key,label,items) {
     const segments=Object.entries(items).map(([id,text])=>button(key,id,text,'mode-option',selected(state[key]===id)));
@@ -10221,6 +10428,68 @@ const Panels = (() => {
   function switchRow(key,label,enabled,note='',disabled=false) {
     return `<button type="button" class="row switch-row" role="switch" aria-checked="${enabled}" aria-label="${label}" ${note?`aria-describedby="${key}-note"`:''} ${attr('switch',key)} ${disabled?'disabled':''}><span class="copy"><b>${label}</b>${note?`<small id="${key}-note"></small>`:''}</span><span class="switch-track" aria-hidden="true"></span></button>`;
   }
+  const remoteDraft={editing:false,key:window.reviewRemoteConfig.read().dropboxAppKey,error:'',receipt:''};
+  let publishingRemote=false;
+  const escapeRemote=value=>String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  const dropboxWorkspaceUnlocked=()=>window.reviewWorkspace?.locked===false && window.reviewWorkspace.source_kind==='Dropbox';
+  const dropboxDisableNote='请先锁定当前 Dropbox 密码库后再关闭。';
+  function remoteDetail() {
+    const {dropboxEnabled}=window.reviewRemoteConfig.read();
+    const expanded=dropboxEnabled || remoteDraft.editing;
+    const cannotDisable=dropboxEnabled && dropboxWorkspaceUnlocked();
+    return `<h4>Dropbox</h4><div class="rows">${switchRow('dropbox-enabled','开启 Dropbox 支持',dropboxEnabled,cannotDisable?dropboxDisableNote:'',cannotDisable)}</div>${expanded?`
+      <form class="remote-settings-form" id="settings-remote-form" novalidate autocomplete="off">
+        <div class="remote-settings-field"><label for="settings-dropbox-app-key">App Key</label><input id="settings-dropbox-app-key" data-focus="remote-app-key" type="text" value="${escapeRemote(remoteDraft.key)}" required autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid="${Boolean(remoteDraft.error)}" aria-describedby="settings-dropbox-key-error"><p id="settings-dropbox-key-error" class="remote-settings-error" role="alert">${remoteDraft.error}</p></div>
+        <div class="remote-settings-field"><span class="remote-settings-label" id="settings-dropbox-callback-label">回调地址</span><div class="remote-settings-copy" aria-labelledby="settings-dropbox-callback-label"><code id="settings-dropbox-callback">keelune://auth/dropbox</code><button type="button" class="time-trigger" data-remote-action="copy" data-focus="remote-copy" aria-label="复制回调地址">${icon('copy')}</button></div><p class="remote-settings-hint">请添加到 Dropbox 应用后台的 Redirect URIs。</p></div>
+        <div class="remote-settings-actions"><button type="submit" class="remote-settings-primary" data-focus="remote-save">${dropboxEnabled?'保存':'保存并开启'}</button>${!dropboxEnabled?button('remote-action','cancel','取消','time-trigger'):''}</div>
+      </form>`:''}<p class="remote-settings-feedback" role="status">${remoteDraft.receipt}</p>`;
+  }
+  function publishRemote(next) {
+    publishingRemote=true;
+    try {window.reviewRemoteConfig.set(next);} finally {publishingRemote=false;}
+  }
+  function changeRemote(action) {
+    const config=window.reviewRemoteConfig.read();
+    remoteDraft.receipt='';
+    if(action==='dropbox-enabled') {
+      if(config.dropboxEnabled && dropboxWorkspaceUnlocked()) {render({focus:'remote-save'});return;}
+      if(config.dropboxEnabled) {
+        publishRemote({dropboxEnabled:false});remoteDraft.editing=false;remoteDraft.key=config.dropboxAppKey;remoteDraft.error='';
+        render({focus:'switch-dropbox-enabled'});
+      } else {
+        remoteDraft.editing=!remoteDraft.editing;remoteDraft.key=config.dropboxAppKey;remoteDraft.error='';
+        render({focus:remoteDraft.editing?'remote-app-key':'switch-dropbox-enabled'});
+      }
+    } else if(action==='cancel') {
+      remoteDraft.editing=false;remoteDraft.key=config.dropboxAppKey;remoteDraft.error='';render({focus:'switch-dropbox-enabled'});
+    }
+  }
+  shell.addEventListener('input',event=>{
+    if(event.target.id!=='settings-dropbox-app-key')return;
+    remoteDraft.key=event.target.value;remoteDraft.error='';remoteDraft.receipt='';
+    event.target.setAttribute('aria-invalid','false');shell.querySelector('#settings-dropbox-key-error').textContent='';
+    shell.querySelector('.remote-settings-feedback').textContent='';
+  });
+  shell.addEventListener('submit',event=>{
+    if(event.target.id!=='settings-remote-form')return;
+    event.preventDefault();const key=remoteDraft.key.trim();
+    if(!key) {remoteDraft.error='请输入 App Key。';render({focus:'remote-app-key'});return;}
+    publishRemote({dropboxEnabled:true,dropboxAppKey:key});remoteDraft.key=key;remoteDraft.editing=false;remoteDraft.error='';remoteDraft.receipt='已保存 Dropbox 配置。';render({focus:'remote-save'});
+  });
+  async function copyRemoteCallback(button) {
+    button.disabled=true;remoteDraft.receipt='';
+    try {
+      if(!navigator.clipboard?.writeText)throw new Error('ClipboardUnavailable');
+      await navigator.clipboard.writeText('keelune://auth/dropbox');
+      remoteDraft.receipt='已复制回调地址。';
+    } catch {remoteDraft.receipt='无法复制回调地址。请手动复制。';}
+    finally {if(button.isConnected) {button.disabled=false;shell.querySelector('.remote-settings-feedback').textContent=remoteDraft.receipt;}}
+  }
+  window.reviewRemoteConfig.subscribe(config=>{
+    if(publishingRemote)return;
+    remoteDraft.editing=false;remoteDraft.key=config.dropboxAppKey;remoteDraft.error='';remoteDraft.receipt='';
+    if(!settingsView.hidden)render();
+  });
   const chromeClient='Chrome 扩展 · client01';
   function autofillActionRow(id,title,note,label,disabled=false) {
     const action=button('autofill-action',id,`<span class="time-face">${label}</span>`,'time-trigger',disabled?'disabled':'');
@@ -10283,6 +10552,7 @@ const Panels = (() => {
     if (state.category==='appearance') return appearance();
     if (state.category==='autofill') return autofillDetail();
     if (state.category==='diagnostics') return diagnosticsDetail();
+    if (state.category==='remote') return remoteDetail();
     if (state.category==='clipboard') return `<h4>自动清除</h4><div class="rows">${timeRow('clear')}</div>`;
     const quick=quickUnlock();
     return `<h4>快速解锁</h4><div class="rows">${switchRow('quick',quick.label,quick.active,quick.note,quick.disabled)}</div><h4>自动锁定</h4><div class="rows">${timeRow('idle')}${switchRow('sleep','锁屏或睡眠时锁定',state.sleep)}</div>`;
@@ -10349,7 +10619,7 @@ const Panels = (() => {
     const active=document.activeElement;
     const target=focus ?? open?.trigger.dataset.focus ?? (shell.contains(active)?active.closest('[data-focus]')?.dataset.focus:undefined);
     const preserve=active?.closest('#vs-panel-general,#vs-panel-history,#vs-panel-credentials,#vs-feedback');
-    const selection=preserve && typeof active.selectionStart==='number'
+    const selection=(preserve || active?.id==='settings-dropbox-app-key') && typeof active.selectionStart==='number'
       ? [active.selectionStart,active.selectionEnd,active.selectionDirection] : null;
     const y=reset?0:shell.querySelector('.scroll')?.scrollTop || 0;
     const oldHome=shell.querySelector('.home');
@@ -10371,6 +10641,7 @@ const Panels = (() => {
     const nextFocus=target?shell.querySelector(`[data-focus="${CSS.escape(target)}"]`):null;
     if (nextFocus) {
       nextFocus.focus({preventScroll:true});
+      if(selection && nextFocus.id==='settings-dropbox-app-key')nextFocus.setSelectionRange(...selection);
       if (home?.contains(nextFocus)) {
         const bounds=home.getBoundingClientRect(), row=nextFocus.getBoundingClientRect();
         if (row.bottom>bounds.bottom) home.scrollTop+=row.bottom-bounds.bottom+4;
@@ -10540,6 +10811,11 @@ const Panels = (() => {
       changeAutofill(el.dataset.autofillAction ?? el.dataset.switch);
       return;
     }
+    if(el.dataset.switch==='dropbox-enabled' || el.dataset.remoteAction) {
+      if(el.dataset.remoteAction==='copy')void copyRemoteCallback(el);
+      else changeRemote(el.dataset.remoteAction ?? el.dataset.switch);
+      return;
+    }
     let focus=el.dataset.focus, themeChange=false, prefsChange=false;
     if (el.dataset.time) { showMenu(el); return; }
     if (el.dataset.value && open?.menu.contains(el)) {
@@ -10577,6 +10853,7 @@ const Panels = (() => {
     if (event.key==='Escape') {
       event.preventDefault();
       if (open) closeMenu();
+      else if (state.category==='remote' && remoteDraft.editing)changeRemote('cancel');
       else if (layout==='single' && state.inCategory) showHome();
       else closeSettings();
       return;
@@ -10732,7 +11009,10 @@ const Panels = (() => {
     }
   });
   if (requested() === 'vault-settings') go('vault-settings',{replace:true});
-  else display(requested() === 'dashboard' && window.reviewWorkspace.locked ? 'access' : requested());
+  else {
+    const setting=new URLSearchParams(location.search).get('settings');
+    display(requested() === 'dashboard' && window.reviewWorkspace.locked ? 'access' : requested(),['remote','remote-on'].includes(setting)?'remote':undefined);
+  }
 
 })();
 </script>

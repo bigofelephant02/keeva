@@ -23,8 +23,8 @@ pub mod totp;
 pub mod workspace;
 pub mod workspace_media;
 use access::*;
-pub use create::CreatedKeyFileState;
 use create::PendingCreate;
+pub use create::{CreateDestination, CreatedKeyFileState};
 use keelune_platform::*;
 
 #[cfg(test)]
@@ -384,6 +384,8 @@ struct State {
     active_http_tasks: std::collections::HashMap<Token, HttpTaskLease>,
     remote: remote::RemoteState,
     dropbox_auth: dropbox_auth::DropboxAuthState,
+    // Runtime application settings. Session transitions never acquire the settings lock.
+    dropbox_app_key: Option<String>,
     diagnostics: Arc<DiagnosticLogger>,
 
     create: Option<PendingCreate>,
@@ -416,6 +418,13 @@ struct State {
 }
 
 impl State {
+    fn has_unlocked_dropbox_vault(&mut self) -> bool {
+        self.unlocked.is_some()
+            && self.access.target.as_ref().is_some_and(|target| {
+                target.source.kind() == crate::remote::VaultSourceKind::Dropbox
+            })
+    }
+
     fn token(&mut self) -> Token {
         self.next_token += 1;
         self.next_token
@@ -638,7 +647,6 @@ struct LocalData {
 
 /// 单库会话主机。所有方法线程安全。
 pub struct Core {
-    config: CoreConfig,
     autofill: Mutex<autofill_controller::Service>,
     state: Mutex<State>,
     local_data: OnceLock<LocalData>,
@@ -656,10 +664,9 @@ impl Core {
         Self::with_config(CoreConfig::from_env())
     }
 
-    pub fn with_config(config: CoreConfig) -> Self {
+    pub fn with_config(_config: CoreConfig) -> Self {
         let diagnostics = Arc::new(DiagnosticLogger::new());
         Self {
-            config,
             autofill: Mutex::default(),
             state: Mutex::new(State {
                 idle_ms: DEFAULT_IDLE_MS,
@@ -693,6 +700,7 @@ impl Core {
                     s.change_idle_timeout(stored.idle_timeout);
                     s.change_clipboard_timeout(stored.clipboard_timeout);
                     s.lock_on_system = stored.lock_on_screen_sleep;
+                    s.dropbox_app_key = stored.effective_dropbox_app_key().map(str::to_owned);
                 });
                 LocalData {
                     directory: app_data_dir,
@@ -717,19 +725,25 @@ impl Core {
     }
 
     pub fn list_connections(&self) -> Vec<ConnectionSummary> {
-        self.connections()
-            .map(|store| {
-                store
-                    .list()
-                    .into_iter()
-                    .map(|record| ConnectionSummary {
-                        id: record.connection_id,
-                        kind: record.kind,
-                        display_name: record.display_name,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.with(|state| {
+            self.connections()
+                .map(|store| {
+                    store
+                        .list()
+                        .into_iter()
+                        .filter(|record| {
+                            record.kind != ConnectionKind::Dropbox
+                                || state.dropbox_app_key.is_some()
+                        })
+                        .map(|record| ConnectionSummary {
+                            id: record.connection_id,
+                            kind: record.kind,
+                            display_name: record.display_name,
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        })
     }
 
     pub fn add_webdav_connection(
@@ -990,9 +1004,13 @@ impl Core {
             let account = pending.record.keychain_account.clone();
             let stored = self
                 .connections()
-                .is_some_and(|store| store.upsert(pending.record).is_ok());
+                .is_some_and(|store| store.upsert(pending.record.clone()).is_ok());
             if stored {
                 reply.events.push(Event::ConnectionsChanged);
+                match self.queue_remote_root_browse_locked(state, pending.record) {
+                    Ok(effect) => reply.effects.push(effect),
+                    Err(error) => reply.events.push(Event::RemoteBrowseFailed(error)),
+                }
             } else {
                 reply.effects.push(Effect::KeychainDelete {
                     token: state.token(),
@@ -1019,6 +1037,127 @@ impl Core {
         self.stored_settings()
             .map(crate::AppSettings::snapshot)
             .unwrap_or_default()
+    }
+
+    /// Return the active application key. Legacy build configuration is never consulted.
+    pub fn active_dropbox_app_key(&self) -> Option<String> {
+        self.with(|state| state.dropbox_app_key.clone())
+    }
+
+    pub fn is_dropbox_enabled(&self) -> bool {
+        self.with(|state| state.dropbox_app_key.is_some())
+    }
+
+    pub fn has_unlocked_dropbox_vault(&self) -> bool {
+        self.with(State::has_unlocked_dropbox_vault)
+    }
+
+    /// Persist first, then revoke disabled Dropbox work under the same session guard.
+    pub fn set_dropbox_support(
+        &self,
+        enabled: bool,
+        app_key: Option<&str>,
+    ) -> Result<Reply, crate::settings::DropboxSupportError> {
+        use crate::settings::DropboxSupportError;
+        let op_id = self.diagnostics.next_op_id();
+        self.diagnostics.record(
+            DiagnosticEvent::new(
+                DiagnosticLevel::INFO,
+                DiagnosticOp::SettingsSave,
+                DiagnosticStage::Request,
+                DiagnosticOutcome::Started,
+                op_id,
+            )
+            .reason(Some(DiagnosticReason::SettingDropbox)),
+        );
+        let result = self
+            .stored_settings()
+            .ok_or(DropboxSupportError::Storage)
+            .and_then(|settings| {
+                settings.update_guarded(
+                    || self.state.lock().unwrap_or_else(|error| error.into_inner()),
+                    |next, state| {
+                        if !enabled && state.has_unlocked_dropbox_vault() {
+                            return Err(DropboxSupportError::ActiveDropboxVault);
+                        }
+                        let provided = app_key.map(str::trim).filter(|key| !key.is_empty());
+                        if app_key.is_some_and(|key| key.chars().any(char::is_control))
+                            || provided.is_some_and(|key| key.len() > 256)
+                        {
+                            return Err(DropboxSupportError::MissingAppKey);
+                        }
+                        if enabled && app_key.is_some() && provided.is_none() {
+                            return Err(DropboxSupportError::MissingAppKey);
+                        }
+                        if let Some(key) = provided {
+                            next.dropbox_app_key = Some(key.to_owned());
+                        }
+                        next.dropbox_enabled = enabled;
+                        if enabled
+                            && next.effective_dropbox_app_key().is_none_or(|key| {
+                                key.len() > 256 || key.chars().any(char::is_control)
+                            })
+                        {
+                            return Err(DropboxSupportError::MissingAppKey);
+                        }
+                        Ok(())
+                    },
+                    |next, state| {
+                        state.dropbox_app_key = next.effective_dropbox_app_key().map(str::to_owned);
+                        let mut reply = Reply::default();
+                        if !enabled {
+                            let connection_ids: Vec<_> = self
+                                .connections()
+                                .map(ConnectionsStore::list)
+                                .unwrap_or_default()
+                                .into_iter()
+                                .filter(|record| record.kind == ConnectionKind::Dropbox)
+                                .map(|record| record.connection_id)
+                                .collect();
+                            let mut refs =
+                                state.revoke_disabled_dropbox_creation(&connection_ids, &mut reply);
+                            refs.extend(self.clear_disabled_dropbox_access(state));
+                            for token in state.remote.disable_dropbox(&connection_ids) {
+                                state.active_http_tasks.remove(&token);
+                            }
+                            if let Some(token) = state.dropbox_auth.revoke_disabled() {
+                                state.active_http_tasks.remove(&token);
+                            }
+                            if state.pending_connection.as_ref().is_some_and(|pending| {
+                                pending.record.kind == ConnectionKind::Dropbox
+                            }) && let Some(pending) = state.pending_connection.take()
+                                && pending.claimed
+                            {
+                                state.retired_connection_writes.insert(
+                                    pending.token,
+                                    RetiredConnectionWrite {
+                                        account: pending.record.keychain_account,
+                                        mode: pending.mode,
+                                    },
+                                );
+                            }
+                            self.release_access_refs(state, refs, &mut reply);
+                            reply.events.push(Event::RemoteBrowseChanged);
+                        }
+                        reply
+                            .events
+                            .extend([Event::AccessChanged, Event::ConnectionsChanged]);
+                        reply
+                    },
+                )
+            });
+        let (level, outcome) = if result.is_ok() {
+            (DiagnosticLevel::INFO, DiagnosticOutcome::Succeeded)
+        } else {
+            (DiagnosticLevel::ERROR, DiagnosticOutcome::Failed)
+        };
+        for stage in [DiagnosticStage::OsOutcome, DiagnosticStage::RustDecision] {
+            self.diagnostics.record(
+                DiagnosticEvent::new(level, DiagnosticOp::SettingsSave, stage, outcome, op_id)
+                    .reason(Some(DiagnosticReason::SettingDropbox)),
+            );
+        }
+        result
     }
 
     /// 修改配色风格并保存；未初始化或保存失败时返回 false。
@@ -2338,21 +2477,29 @@ impl Core {
                 return allowed;
             }
             if state.active_http_tasks.contains_key(&token) {
-                let writable = state
-                    .unlocked
-                    .as_ref()
-                    .is_some_and(|vault| workspace::write_restriction(state, vault).is_none());
-                let permitted = writable
-                    && state.active_http_tasks.get(&token).is_some_and(|task| {
-                        task.mutating && task.epoch == state.epoch && !task.claimed
-                    });
+                let permitted = state.active_http_tasks.get(&token).is_some_and(|task| {
+                    task.mutating && task.epoch == state.epoch && !task.claimed
+                });
                 if !permitted {
                     return false;
                 }
-                if let Some(owner_token) = state.remote.write_owner(token)
-                    && !state.claim_save_effect(owner_token)
-                {
-                    return false;
+                if let Some(owner_token) = state.remote.create_write_owner(token) {
+                    if !state.claim_creation_effect(owner_token) {
+                        return false;
+                    }
+                } else {
+                    let writable = state
+                        .unlocked
+                        .as_ref()
+                        .is_some_and(|vault| workspace::write_restriction(state, vault).is_none());
+                    if !writable {
+                        return false;
+                    }
+                    if let Some(owner_token) = state.remote.write_owner(token)
+                        && !state.claim_save_effect(owner_token)
+                    {
+                        return false;
+                    }
                 }
                 if let Some(task) = state.active_http_tasks.get_mut(&token) {
                     task.claimed = true;

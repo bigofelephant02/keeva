@@ -109,6 +109,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ClipboardFieldView dco_decode_box_autoadd_clipboard_field_view(dynamic raw);
 
   @protected
+  CreateDestinationView dco_decode_box_autoadd_create_destination_view(
+    dynamic raw,
+  );
+
+  @protected
   CreatedFileView dco_decode_box_autoadd_created_file_view(dynamic raw);
 
   @protected
@@ -335,6 +340,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ConnectionSummaryView dco_decode_connection_summary_view(dynamic raw);
 
   @protected
+  CreateDestinationView dco_decode_create_destination_view(dynamic raw);
+
+  @protected
   CreatedFileView dco_decode_created_file_view(dynamic raw);
 
   @protected
@@ -417,6 +425,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DropContextView dco_decode_drop_context_view(dynamic raw);
+
+  @protected
+  DropboxSupportErrorView dco_decode_dropbox_support_error_view(dynamic raw);
 
   @protected
   EffectView dco_decode_effect_view(dynamic raw);
@@ -1043,6 +1054,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CreateDestinationView sse_decode_box_autoadd_create_destination_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   CreatedFileView sse_decode_box_autoadd_created_file_view(
     SseDeserializer deserializer,
   );
@@ -1349,6 +1365,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CreateDestinationView sse_decode_create_destination_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   CreatedFileView sse_decode_created_file_view(SseDeserializer deserializer);
 
   @protected
@@ -1455,6 +1476,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DropContextView sse_decode_drop_context_view(SseDeserializer deserializer);
+
+  @protected
+  DropboxSupportErrorView sse_decode_dropbox_support_error_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   EffectView sse_decode_effect_view(SseDeserializer deserializer);
@@ -2256,6 +2282,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_create_destination_view(
+    CreateDestinationView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_created_file_view(
     CreatedFileView self,
     SseSerializer serializer,
@@ -2640,6 +2672,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_create_destination_view(
+    CreateDestinationView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_created_file_view(
     CreatedFileView self,
     SseSerializer serializer,
@@ -2777,6 +2815,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_drop_context_view(
     DropContextView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_dropbox_support_error_view(
+    DropboxSupportErrorView self,
     SseSerializer serializer,
   );
 

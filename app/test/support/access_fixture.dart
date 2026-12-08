@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:keelune/src/rust/api/remote.dart';
 // Synthetic view and replies for page tests. Rust flow tests own file and KDBX behavior.
 import 'package:keelune/src/rust/api/access.dart';
@@ -138,6 +140,9 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   final drops = <String>[];
   final created = <(String, String)>[];
   final createRequests = <({String name, bool generateKeyFile})>[];
+  final createDestinations = <CreateDestinationView>[];
+  FutureOr<ReplyView> Function(String name, CreateDestinationView destination)?
+  remoteCreateReply;
   String? _pendingCreateName;
   SaveBlockKindView? saveBlock;
   final reloaded = <String>[];
@@ -152,6 +157,9 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   AppearanceModeView settingsMode = AppearanceModeView.system;
   SurfaceMaterialView settingsMaterial = SurfaceMaterialView.liquid;
   IconPackView settingsPack = IconPackView.mingcute;
+  bool dropboxEnabled = false;
+  String dropboxAppKey = '';
+  bool canDisableDropbox = true;
   List<AccessIntentKind> recovery = [AccessIntentKind.retry];
   int _serial = 0;
 
@@ -292,7 +300,23 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
     idleTimeout: IdleTimeoutView.fiveMinutes,
     lockOnScreenSleep: true,
     clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
+    dropboxEnabled: dropboxEnabled,
+    dropboxAppKey: dropboxAppKey,
+    canDisableDropbox: canDisableDropbox,
   );
+
+  @override
+  ReplyView crateApiVaultSetDropboxSupport({
+    required bool enabled,
+    String? appKey,
+  }) {
+    dropboxEnabled = enabled;
+    if (appKey != null) dropboxAppKey = appKey;
+    return changed;
+  }
+
+  @override
+  List<ConnectionSummaryView> crateApiRemoteListConnections() => const [];
 
   @override
   ReplyView crateApiVaultRescheduleSettingsTimers() {
@@ -359,6 +383,32 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
           extensions: const ['kdbx'],
         ),
       ],
+    );
+  }
+
+  @override
+  Future<ReplyView> crateApiSessionCreateVaultAt({
+    required String name,
+    required String master,
+    required bool generateKeyFile,
+    required CreateDestinationView destination,
+  }) async {
+    createDestinations.add(destination);
+    if (destination is CreateDestinationView_Local) {
+      return crateApiSessionCreateVault(
+        name: name,
+        master: master,
+        generateKeyFile: generateKeyFile,
+      );
+    }
+    createRequests.add((name: name, generateKeyFile: generateKeyFile));
+    if (remoteCreateReply != null) {
+      return await remoteCreateReply!(name, destination);
+    }
+    return const ReplyView(
+      changed: true,
+      effects: [],
+      events: [EventView.created()],
     );
   }
 

@@ -900,6 +900,266 @@ String toString() {
 
 
 /// @nodoc
+mixin _$CreateDestinationView {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateDestinationView);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'CreateDestinationView()';
+}
+
+
+}
+
+/// @nodoc
+class $CreateDestinationViewCopyWith<$Res>  {
+$CreateDestinationViewCopyWith(CreateDestinationView _, $Res Function(CreateDestinationView) __);
+}
+
+
+/// Adds pattern-matching-related methods to [CreateDestinationView].
+extension CreateDestinationViewPatterns on CreateDestinationView {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CreateDestinationView_Local value)?  local,TResult Function( CreateDestinationView_Remote value)?  remote,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case CreateDestinationView_Local() when local != null:
+return local(_that);case CreateDestinationView_Remote() when remote != null:
+return remote(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CreateDestinationView_Local value)  local,required TResult Function( CreateDestinationView_Remote value)  remote,}){
+final _that = this;
+switch (_that) {
+case CreateDestinationView_Local():
+return local(_that);case CreateDestinationView_Remote():
+return remote(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CreateDestinationView_Local value)?  local,TResult? Function( CreateDestinationView_Remote value)?  remote,}){
+final _that = this;
+switch (_that) {
+case CreateDestinationView_Local() when local != null:
+return local(_that);case CreateDestinationView_Remote() when remote != null:
+return remote(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  local,TResult Function( String connectionId,  String folderPath)?  remote,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case CreateDestinationView_Local() when local != null:
+return local();case CreateDestinationView_Remote() when remote != null:
+return remote(_that.connectionId,_that.folderPath);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  local,required TResult Function( String connectionId,  String folderPath)  remote,}) {final _that = this;
+switch (_that) {
+case CreateDestinationView_Local():
+return local();case CreateDestinationView_Remote():
+return remote(_that.connectionId,_that.folderPath);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  local,TResult? Function( String connectionId,  String folderPath)?  remote,}) {final _that = this;
+switch (_that) {
+case CreateDestinationView_Local() when local != null:
+return local();case CreateDestinationView_Remote() when remote != null:
+return remote(_that.connectionId,_that.folderPath);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class CreateDestinationView_Local extends CreateDestinationView {
+  const CreateDestinationView_Local(): super._();
+
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateDestinationView_Local);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'CreateDestinationView.local()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class CreateDestinationView_Remote extends CreateDestinationView {
+  const CreateDestinationView_Remote({required this.connectionId, required this.folderPath}): super._();
+
+
+ final  String connectionId;
+ final  String folderPath;
+
+/// Create a copy of CreateDestinationView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CreateDestinationView_RemoteCopyWith<CreateDestinationView_Remote> get copyWith => _$CreateDestinationView_RemoteCopyWithImpl<CreateDestinationView_Remote>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateDestinationView_Remote&&(identical(other.connectionId, connectionId) || other.connectionId == connectionId)&&(identical(other.folderPath, folderPath) || other.folderPath == folderPath));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,connectionId,folderPath);
+
+@override
+String toString() {
+  return 'CreateDestinationView.remote(connectionId: $connectionId, folderPath: $folderPath)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CreateDestinationView_RemoteCopyWith<$Res> implements $CreateDestinationViewCopyWith<$Res> {
+  factory $CreateDestinationView_RemoteCopyWith(CreateDestinationView_Remote value, $Res Function(CreateDestinationView_Remote) _then) = _$CreateDestinationView_RemoteCopyWithImpl;
+@useResult
+$Res call({
+ String connectionId, String folderPath
+});
+
+
+
+
+}
+/// @nodoc
+class _$CreateDestinationView_RemoteCopyWithImpl<$Res>
+    implements $CreateDestinationView_RemoteCopyWith<$Res> {
+  _$CreateDestinationView_RemoteCopyWithImpl(this._self, this._then);
+
+  final CreateDestinationView_Remote _self;
+  final $Res Function(CreateDestinationView_Remote) _then;
+
+/// Create a copy of CreateDestinationView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? connectionId = null,Object? folderPath = null,}) {
+  return _then(CreateDestinationView_Remote(
+connectionId: null == connectionId ? _self.connectionId : connectionId // ignore: cast_nullable_to_non_nullable
+as String,folderPath: null == folderPath ? _self.folderPath : folderPath // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$CreatedKeyFileStateView {
 
  String get displayName;

@@ -13,7 +13,8 @@ import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `project_app_settings`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// 评估新主密码强度（新建库强度条）。不保存密码。
 StrengthView passwordStrength({required String password}) =>
@@ -21,6 +22,11 @@ StrengthView passwordStrength({required String password}) =>
 
 AppSettingsView appSettings() =>
     RustLib.instance.api.crateApiVaultAppSettings();
+
+ReplyView setDropboxSupport({required bool enabled, String? appKey}) => RustLib
+    .instance
+    .api
+    .crateApiVaultSetDropboxSupport(enabled: enabled, appKey: appKey);
 
 /// 修改配色风格并保存。未初始化或保存失败时返回 false，保留原配色。
 bool setColorStyle({required ColorStyleView style}) =>
@@ -57,6 +63,9 @@ class AppSettingsView {
   final IdleTimeoutView idleTimeout;
   final bool lockOnScreenSleep;
   final ClipboardTimeoutView clipboardTimeout;
+  final bool dropboxEnabled;
+  final String dropboxAppKey;
+  final bool canDisableDropbox;
 
   const AppSettingsView({
     required this.colorStyle,
@@ -66,6 +75,9 @@ class AppSettingsView {
     required this.idleTimeout,
     required this.lockOnScreenSleep,
     required this.clipboardTimeout,
+    required this.dropboxEnabled,
+    required this.dropboxAppKey,
+    required this.canDisableDropbox,
   });
 
   @override
@@ -76,7 +88,10 @@ class AppSettingsView {
       iconPack.hashCode ^
       idleTimeout.hashCode ^
       lockOnScreenSleep.hashCode ^
-      clipboardTimeout.hashCode;
+      clipboardTimeout.hashCode ^
+      dropboxEnabled.hashCode ^
+      dropboxAppKey.hashCode ^
+      canDisableDropbox.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -89,7 +104,10 @@ class AppSettingsView {
           iconPack == other.iconPack &&
           idleTimeout == other.idleTimeout &&
           lockOnScreenSleep == other.lockOnScreenSleep &&
-          clipboardTimeout == other.clipboardTimeout;
+          clipboardTimeout == other.clipboardTimeout &&
+          dropboxEnabled == other.dropboxEnabled &&
+          dropboxAppKey == other.dropboxAppKey &&
+          canDisableDropbox == other.canDisableDropbox;
 }
 
 enum AppearanceModeView { system, light, dark }
@@ -98,6 +116,8 @@ enum ClipboardTimeoutView { fifteenSeconds, thirtySeconds, oneMinute }
 
 /// 配色风格（product.md §11 外观）。
 enum ColorStyleView { ocean, violet, emerald, terracotta, amber, berry }
+
+enum DropboxSupportErrorView { missingAppKey, activeDropboxVault, storage }
 
 class EntryDetailView {
   final String id;

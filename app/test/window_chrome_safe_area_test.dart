@@ -447,7 +447,7 @@ void main() {
       await t.sendEventToBinding(
         PointerScrollEvent(
           position: t.getCenter(firstCategory),
-          scrollDelta: Offset(0, t.getSize(firstCategory).height),
+          scrollDelta: Offset(0, t.getSize(firstCategory).height * 2),
         ),
       );
       await t.pumpAndSettle();

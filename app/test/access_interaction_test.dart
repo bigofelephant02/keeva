@@ -406,13 +406,13 @@ void main() {
     expect(tester.getRect(name), fieldBefore);
     expect(tester.getRect(submit), submitBefore);
     final nameError = tester.getRect(find.text('请输入库名。'));
-    final passwordLabel = tester.getRect(find.text('主密码'));
+    final locationLabel = tester.getRect(find.text('存储位置'));
     final confirmError = tester.getRect(find.text('两次输入的主密码不同。'));
     final keyFile = tester.getRect(find.byKey(const Key('create-key-file')));
-    expect(passwordLabel.top, greaterThan(nameError.bottom));
+    expect(locationLabel.top, greaterThan(nameError.bottom));
     expect(
       keyFile.top - confirmError.bottom,
-      closeTo(passwordLabel.top - nameError.bottom, 1),
+      closeTo(locationLabel.top - nameError.bottom, 1),
     );
   });
 

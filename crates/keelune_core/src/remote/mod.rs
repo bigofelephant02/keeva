@@ -12,7 +12,7 @@ use zeroize::Zeroizing;
 
 use crate::connections::ConnectionKind;
 
-/// Build-time application configuration. No OAuth client secret is used.
+/// Legacy configuration retained for callers. Dropbox uses application settings.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct CoreConfig {
     pub dropbox_client_id: Option<String>,
@@ -20,12 +20,7 @@ pub struct CoreConfig {
 
 impl CoreConfig {
     pub fn from_env() -> Self {
-        Self {
-            dropbox_client_id: option_env!("KEELUNE_DROPBOX_CLIENT_ID")
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .map(str::to_owned),
-        }
+        Self::default()
     }
 }
 

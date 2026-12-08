@@ -33,6 +33,10 @@ impl DropboxAuthState {
     pub(super) fn revoke(&mut self) {
         self.pending = None;
     }
+    pub(super) fn revoke_disabled(&mut self) -> Option<Token> {
+        self.pending.take().map(|pending| pending.token)
+    }
+
     pub(super) fn owns(&self, outcome: &Outcome) -> bool {
         self.pending
             .as_ref()
@@ -70,11 +74,9 @@ impl Core {
         state: &mut State,
         connection_id: Option<&str>,
     ) -> Result<Reply, RemoteError> {
-        let client_id = self
-            .config
-            .dropbox_client_id
+        let client_id = state
+            .dropbox_app_key
             .as_deref()
-            .filter(|value| !value.trim().is_empty())
             .ok_or(RemoteError::DropboxNotConfigured)?;
         if !state.access.started || state.access.stopped {
             return Err(RemoteError::NotStarted);
@@ -139,7 +141,10 @@ impl Core {
             else {
                 return Reply::default();
             };
-            if state.epoch != pending.epoch || state.access.stopped {
+            if state.epoch != pending.epoch
+                || state.access.stopped
+                || state.dropbox_app_key.is_none()
+            {
                 return Reply::default();
             }
             match (pending.phase, outcome) {
@@ -159,7 +164,7 @@ impl Core {
                             return Self::dropbox_auth_failure(RemoteError::AuthExpired);
                         }
                     };
-                    let Some(client_id) = self.config.dropbox_client_id.as_deref() else {
+                    let Some(client_id) = state.dropbox_app_key.as_deref() else {
                         return Self::dropbox_auth_failure(RemoteError::DropboxNotConfigured);
                     };
                     match authorization.exchange(client_id, &callback) {
@@ -265,7 +270,7 @@ impl Core {
         phase: AuthPhase,
         request: HttpRequest,
     ) -> Reply {
-        if state.epoch != epoch || state.access.stopped {
+        if state.epoch != epoch || state.access.stopped || state.dropbox_app_key.is_none() {
             return Reply::default();
         }
         let token = state.token();
