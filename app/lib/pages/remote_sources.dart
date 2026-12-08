@@ -74,6 +74,16 @@ Future<bool> showWebdavConnectionDialog(
 
 enum _RemotePage { connections, webdav, browser }
 
+enum _RemoteBusyKind {
+  connectDropbox,
+  reauthorizeDropbox,
+  submitWebdav,
+  reauthorizeWebdav,
+  browse,
+  openVault,
+  recover,
+}
+
 class RemoteSourcesPanel extends StatefulWidget {
   const RemoteSourcesPanel({
     super.key,
@@ -117,7 +127,9 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
   RemoteBrowseView? _browse;
   _RemotePage _page = _RemotePage.connections;
   RemoteErrorView? _error;
-  bool _busy = false;
+  _RemoteBusyKind? _busyKind;
+  String? _busyConnectionId;
+  bool get _busy => _busyKind != null;
   bool _reauthorizing = false;
   bool _reauthorizingBrowser = false;
   bool _revealPassword = false;
@@ -242,11 +254,14 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
   }
 
   Future<List<EventView>> _run(
-    Future<List<EventView>> Function() command,
-  ) async {
+    _RemoteBusyKind kind,
+    Future<List<EventView>> Function() command, {
+    String? connectionId,
+  }) async {
     if (_busy) return [];
     setState(() {
-      _busy = true;
+      _busyKind = kind;
+      _busyConnectionId = connectionId;
       _error = null;
     });
     try {
@@ -286,7 +301,12 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
       }
       return [];
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busyKind = null;
+          _busyConnectionId = null;
+        });
+      }
     }
   }
 
@@ -310,9 +330,11 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
       _page = _RemotePage.browser;
     });
     await _run(
+      _RemoteBusyKind.browse,
       () => widget.host.run(
         browseRemoteFolder(connectionId: connection.id, folderPath: path),
       ),
+      connectionId: connection.id,
     );
   }
 
@@ -320,11 +342,13 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     final connection = _connection;
     if (connection == null) return;
     await _run(
+      _RemoteBusyKind.openVault,
       () => widget.host.openRemoteVaultAt(
         connectionId: connection.id,
         path: entry.path,
         fileId: entry.fileId,
       ),
+      connectionId: connection.id,
     );
     if (!mounted || _error != null) return;
     final access = accessView();
@@ -349,6 +373,9 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     final id = _reauthorizeId;
     final before = _connections.map((connection) => connection.id).toSet();
     final events = await _run(
+      _reauthorizing
+          ? _RemoteBusyKind.reauthorizeWebdav
+          : _RemoteBusyKind.submitWebdav,
       () => widget.host.run(
         _reauthorizing
             ? updateWebdavCredentials(
@@ -363,6 +390,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
                 password: _password.text,
               ),
       ),
+      connectionId: id,
     );
     if (!mounted) return;
     if (widget.webdavOnly &&
@@ -424,7 +452,10 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
 
   Future<void> _dropbox() async {
     final before = _connections.map((connection) => connection.id).toSet();
-    final events = await _run(() => widget.host.run(beginDropboxAuth()));
+    final events = await _run(
+      _RemoteBusyKind.connectDropbox,
+      () => widget.host.run(beginDropboxAuth()),
+    );
     if (!mounted ||
         events.any((event) => event is EventView_DropboxAuthCancelled)) {
       return;
@@ -475,9 +506,11 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     bool browseAfter = false,
   }) async {
     final events = await _run(
+      _RemoteBusyKind.reauthorizeDropbox,
       () => widget.host.run(
         reauthorizeDropboxConnection(connectionId: connection.id),
       ),
+      connectionId: connection.id,
     );
     if (!mounted ||
         _error != null ||
@@ -586,12 +619,15 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     required ConnectionKindView kind,
     required String label,
     required VoidCallback onPressed,
+    bool loading = false,
+    Key? loadingKey,
+    bool enabled = true,
   }) => KListAction(
     key: key,
     cornerRadius: KRadius.row,
     label: label,
     onPressed: () {
-      if (!_busy) onPressed();
+      if (!_busy && enabled) onPressed();
     },
     child: Padding(
       padding: const EdgeInsets.all(KSpace.sm),
@@ -603,21 +639,32 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
             child: Text(
               label,
               style: ui
-                  .style(ui.type.control)
+                  .style(
+                    ui.type.control,
+                    color: enabled || loading
+                        ? ui.colors.onSurface
+                        : ui.disabled,
+                  )
                   .copyWith(fontWeight: KTypeTokens.medium),
             ),
           ),
-          GlyphIcon(
-            Glyph.chevronRight,
-            size: KIconSize.sm,
-            color: ui.colors.onSurfaceVariant,
-          ),
+          if (loading)
+            KSpinner(key: loadingKey)
+          else
+            GlyphIcon(
+              Glyph.chevronRight,
+              size: KIconSize.sm,
+              color: enabled ? ui.colors.onSurfaceVariant : ui.disabled,
+            ),
         ],
       ),
     ),
   );
 
   Widget _connectionsBody(KUi ui, {required bool dropboxEnabled}) {
+    final dropboxBusy =
+        _busyKind == _RemoteBusyKind.connectDropbox ||
+        _busyKind == _RemoteBusyKind.reauthorizeDropbox;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -630,105 +677,128 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
                   spacing: KSpace.xs,
                   children: [
                     Expanded(
-                      child: KListAction(
-                        key: Key('connection-${connection.id}'),
-                        cornerRadius: KRadius.row,
-                        label: connection.displayName,
-                        onPressed: () {
-                          if (!_busy) _folder(connection, '/');
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(KSpace.sm),
-                          child: Row(
-                            spacing: KSpace.md,
-                            children: [
-                              KRemoteMark.provider(connection.kind),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      connection.displayName,
-                                      style: ui
-                                          .style(ui.type.control)
-                                          .copyWith(
-                                            fontWeight: KTypeTokens.medium,
-                                          ),
-                                    ),
-                                    if (hasDistinctRemoteDisplayName(
-                                      connection.kind,
-                                      connection.displayName,
-                                    ))
+                      child: IgnorePointer(
+                        ignoring: _busy,
+                        child: KListAction(
+                          key: Key('connection-${connection.id}'),
+                          cornerRadius: KRadius.row,
+                          label: connection.displayName,
+                          onPressed: () {
+                            if (!_busy) _folder(connection, '/');
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(KSpace.sm),
+                            child: Row(
+                              spacing: KSpace.md,
+                              children: [
+                                KRemoteMark.provider(connection.kind),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
                                       Text(
-                                        sourceKindLabel(
-                                          connectionSourceKind(connection.kind),
-                                        ),
-                                        style: ui.style(
-                                          ui.type.caption,
-                                          color: ui.colors.onSurfaceVariant,
-                                        ),
+                                        connection.displayName,
+                                        style: ui
+                                            .style(
+                                              ui.type.control,
+                                              color: _busy
+                                                  ? ui.disabled
+                                                  : ui.colors.onSurface,
+                                            )
+                                            .copyWith(
+                                              fontWeight: KTypeTokens.medium,
+                                            ),
                                       ),
-                                  ],
+                                      if (hasDistinctRemoteDisplayName(
+                                        connection.kind,
+                                        connection.displayName,
+                                      ))
+                                        Text(
+                                          sourceKindLabel(
+                                            connectionSourceKind(
+                                              connection.kind,
+                                            ),
+                                          ),
+                                          style: ui.style(
+                                            ui.type.caption,
+                                            color: _busy
+                                                ? ui.disabled
+                                                : ui.colors.onSurfaceVariant,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              GlyphIcon(
-                                Glyph.chevronRight,
-                                size: KIconSize.sm,
-                                color: ui.colors.onSurfaceVariant,
-                              ),
-                            ],
+                                GlyphIcon(
+                                  Glyph.chevronRight,
+                                  size: KIconSize.sm,
+                                  color: _busy
+                                      ? ui.disabled
+                                      : ui.colors.onSurfaceVariant,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    KMenuAnchor(
-                      alignEnd: true,
-                      outerWidth: KPopover.contextWidth,
-                      menuChildren: [
-                        KMenuRow(
-                          key: Key('browse-${connection.id}'),
-                          leading: const GlyphIcon(Glyph.folder),
-                          label: '浏览密码库',
+                    if (_busyKind == _RemoteBusyKind.reauthorizeDropbox &&
+                        _busyConnectionId == connection.id)
+                      SizedBox.square(
+                        key: Key('reauth-loading-${connection.id}'),
+                        dimension: ui.metrics.target,
+                        child: const Center(child: KSpinner()),
+                      )
+                    else
+                      KMenuAnchor(
+                        alignEnd: true,
+                        outerWidth: KPopover.contextWidth,
+                        menuChildren: [
+                          KMenuRow(
+                            key: Key('browse-${connection.id}'),
+                            leading: const GlyphIcon(Glyph.folder),
+                            label: '浏览密码库',
+                            onPressed: _busy
+                                ? null
+                                : () => _folder(connection, '/'),
+                          ),
+                          KMenuRow(
+                            key: Key('reauth-${connection.id}'),
+                            leading: const GlyphIcon(Glyph.globe),
+                            label: '重新授权',
+                            onPressed: _busy
+                                ? null
+                                : () => _reauthorizeConnection(connection),
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: KSpace.xs),
+                            child: Divider(height: KStroke.border),
+                          ),
+                          KMenuRow(
+                            key: Key('delete-${connection.id}'),
+                            destructive: true,
+                            leading: const GlyphIcon(Glyph.trash),
+                            label: '删除连接',
+                            onPressed: _busy ? null : () => _delete(connection),
+                          ),
+                        ],
+                        builder: (context, controller) => KIconAction(
+                          key: Key('more-${connection.id}'),
+                          focusNode: _moreFocus.putIfAbsent(
+                            connection.id,
+                            FocusNode.new,
+                          ),
+                          label: '更多操作 · ${connection.displayName}',
+                          glyph: Glyph.more,
                           onPressed: _busy
                               ? null
-                              : () => _folder(connection, '/'),
+                              : () => controller.isOpen
+                                    ? controller.close()
+                                    : controller.open(),
                         ),
-                        KMenuRow(
-                          key: Key('reauth-${connection.id}'),
-                          leading: const GlyphIcon(Glyph.globe),
-                          label: '重新授权',
-                          onPressed: _busy
-                              ? null
-                              : () => _reauthorizeConnection(connection),
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: KSpace.xs),
-                          child: Divider(height: KStroke.border),
-                        ),
-                        KMenuRow(
-                          key: Key('delete-${connection.id}'),
-                          destructive: true,
-                          leading: const GlyphIcon(Glyph.trash),
-                          label: '删除连接',
-                          onPressed: _busy ? null : () => _delete(connection),
-                        ),
-                      ],
-                      builder: (context, controller) => KIconAction(
-                        key: Key('more-${connection.id}'),
-                        focusNode: _moreFocus.putIfAbsent(
-                          connection.id,
-                          FocusNode.new,
-                        ),
-                        label: '更多操作 · ${connection.displayName}',
-                        glyph: Glyph.more,
-                        onPressed: _busy
-                            ? null
-                            : () => controller.isOpen
-                                  ? controller.close()
-                                  : controller.open(),
                       ),
-                    ),
                   ],
                 ),
             ],
@@ -743,6 +813,10 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
                   kind: ConnectionKindView.dropbox,
                   label: 'Dropbox',
                   onPressed: _dropbox,
+                  loading: _busyKind == _RemoteBusyKind.connectDropbox,
+                  loadingKey: const Key('add-dropbox-loading'),
+                  enabled:
+                      !_busy || _busyKind == _RemoteBusyKind.connectDropbox,
                 ),
               _providerRow(
                 ui,
@@ -750,8 +824,20 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
                 kind: ConnectionKindView.webDav,
                 label: 'WebDAV',
                 onPressed: _openAddWebdav,
+                enabled: !_busy,
               ),
             ],
+          ),
+        ],
+        if (dropboxBusy) ...[
+          const SizedBox(height: KSpace.md),
+          KRemoteStatus(
+            key: const Key('remote-connections-loading'),
+            message: _busyKind == _RemoteBusyKind.reauthorizeDropbox
+                ? '正在重新授权 Dropbox…'
+                : '正在连接 Dropbox…',
+            error: false,
+            loading: true,
           ),
         ],
         if (_error != null) ...[
@@ -764,6 +850,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
 
   Future<void> _recoverAccess(AccessAction action) async {
     await _run(
+      _RemoteBusyKind.recover,
       () => widget.host.submitAccessIntent(
         AccessIntent(kind: action.kind, id: action.id),
       ),
@@ -941,13 +1028,26 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
               if (_error != null) ...[
                 const SizedBox(height: KSpace.md),
                 KRemoteStatus(message: remoteErrorText(_error!)),
+              ] else if (_busyKind == _RemoteBusyKind.submitWebdav ||
+                  _busyKind == _RemoteBusyKind.reauthorizeWebdav) ...[
+                const SizedBox(height: KSpace.md),
+                KRemoteStatus(
+                  key: const Key('webdav-loading'),
+                  message: _reauthorizing ? '正在更新 WebDAV 授权…' : '正在连接 WebDAV…',
+                  error: false,
+                  loading: true,
+                ),
               ],
             ],
           ),
         ),
         const SizedBox(height: KSpace.lg),
         KButton(
-          _reauthorizing ? '更新授权' : '连接并浏览',
+          _reauthorizing
+              ? '更新授权'
+              : widget.webdavOnly
+              ? '添加连接'
+              : '连接并浏览',
           key: const Key('webdav-submit'),
           kind: KButtonKind.primary,
           layout: KButtonLayout.form,
@@ -1058,7 +1158,6 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
             kind: KButtonKind.tonal,
             glyph: Glyph.plus,
             capsule: true,
-            busy: _busy,
             onPressed: _busy ? null : _openAddWebdav,
           ),
         _RemotePage.connections when _connections.isNotEmpty => KMenuAnchor(
@@ -1091,7 +1190,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
             glyph: Glyph.plus,
             trailingGlyph: Glyph.chevron,
             capsule: true,
-            busy: _busy,
+            busy: _busyKind == _RemoteBusyKind.connectDropbox,
             onPressed: _busy
                 ? null
                 : () => controller.isOpen
@@ -1151,6 +1250,11 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
                       ? _browse
                       : null,
                   loading: _busy,
+                  loadingMessage: switch (_busyKind) {
+                    _RemoteBusyKind.reauthorizeDropbox => '正在重新授权 Dropbox…',
+                    _RemoteBusyKind.openVault => '正在打开远端密码库…',
+                    _ => null,
+                  },
                   error: _persistentBrowserError
                       ? remoteErrorText(_error!)
                       : null,

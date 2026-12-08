@@ -337,6 +337,7 @@ class KRemoteBrowser extends StatelessWidget {
     required this.connection,
     this.view,
     this.loading = false,
+    this.loadingMessage,
     this.error,
     this.onRetry,
     this.onReauthorize,
@@ -348,6 +349,7 @@ class KRemoteBrowser extends StatelessWidget {
   final ConnectionSummaryView connection;
   final RemoteBrowseView? view;
   final bool loading;
+  final String? loadingMessage;
   final String? error;
   final VoidCallback? onRetry, onReauthorize, onCreateHere;
   final bool pickFolderMode;
@@ -468,8 +470,9 @@ class KRemoteBrowser extends StatelessWidget {
         if (loading)
           KRemoteStatus(
             key: const Key('remote-loading'),
-            message: '正在读取远端文件夹…',
+            message: loadingMessage ?? '正在读取远端文件夹…',
             error: false,
+            loading: true,
           )
         else if (view != null && error == null && view.entries.isEmpty)
           Container(
@@ -585,15 +588,25 @@ class KRemoteBrowser extends StatelessWidget {
   }
 }
 
-/// Persistent remote failures stay within the active task panel.
+/// Persistent remote failures and in-flight status stay within the active task panel.
 class KRemoteStatus extends StatelessWidget {
-  const KRemoteStatus({super.key, required this.message, this.error = true});
+  const KRemoteStatus({
+    super.key,
+    required this.message,
+    this.error = true,
+    this.loading = false,
+  });
   final String message;
   final bool error;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final style = ui.style(
+      ui.type.control,
+      color: error ? ui.colors.onErrorContainer : ui.colors.onSurfaceVariant,
+    );
     return Semantics(
       liveRegion: true,
       child: Container(
@@ -602,15 +615,15 @@ class KRemoteStatus extends StatelessWidget {
           color: error ? ui.colors.errorContainer : ui.colors.containerHigh,
           borderRadius: BorderRadius.circular(KRadius.control),
         ),
-        child: Text(
-          message,
-          style: ui.style(
-            ui.type.control,
-            color: error
-                ? ui.colors.onErrorContainer
-                : ui.colors.onSurfaceVariant,
-          ),
-        ),
+        child: loading
+            ? Row(
+                spacing: KSpace.sm,
+                children: [
+                  KSpinner(color: ui.colors.primary),
+                  Expanded(child: Text(message, style: style)),
+                ],
+              )
+            : Text(message, style: style),
       ),
     );
   }

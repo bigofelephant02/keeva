@@ -588,22 +588,35 @@ class KButton extends StatelessWidget {
                 maintainState: true,
                 child: content,
               ),
-              if (busy)
-                ExcludeSemantics(
-                  child: SizedBox.square(
-                    dimension: m.buttonIcon,
-                    child: CircularProgressIndicator(
-                      strokeWidth: KStroke.progress,
-                      // 减少动态效果时静止为 3/4 圆环。
-                      value: MediaQuery.disableAnimationsOf(context)
-                          ? KControlShared.reducedMotionSpinner
-                          : null,
-                      color: ink,
-                    ),
-                  ),
-                ),
+              if (busy) KSpinner(color: ink),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 共享环形进度指示器：尺寸与线宽来自设计 token，尊重减少动态效果设置。
+class KSpinner extends StatelessWidget {
+  const KSpinner({super.key, this.color, this.size});
+
+  final Color? color;
+  final double? size;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: size ?? ui.metrics.buttonIcon,
+        child: CircularProgressIndicator(
+          strokeWidth: KStroke.progress,
+          // 减少动态效果时静止为 3/4 圆环。
+          value: MediaQuery.disableAnimationsOf(context)
+              ? KControlShared.reducedMotionSpinner
+              : null,
+          color: color ?? ui.colors.primary,
         ),
       ),
     );

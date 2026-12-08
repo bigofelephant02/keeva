@@ -2,6 +2,7 @@
 // without a window. Synthetic projections never request a revealed value.
 // Run make shots SHOTS_DIR=<repo>/target/remote_shots. PNGs are review evidence,
 // not pixel baselines, and remain outside version control.
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -520,4 +521,148 @@ void main() {
       });
     }
   }
+
+  testWidgets('远端添加与读取 loading 状态 / desktop-ocean-light', (tester) async {
+    await tester.runAsync(_loadFonts);
+    const size = Size(1280, 800);
+    final theme = _appearance(KColorStyle.ocean, Brightness.light, false);
+
+    // 1. Settings -> 连接 Dropbox 等待态
+    api.resetRemote();
+    api.dropboxEnabled = true;
+    api.dropboxAppKey = 'synthetic-app-key';
+    final settingsDropboxPending = Completer<ReplyView>();
+    api.dropboxReply = () => settingsDropboxPending.future;
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size;
+    addTearDown(tester.view.reset);
+    const platform = RemoteTestPlatform();
+    final host = EffectHost(platform, clock: () => BigInt.from(424242));
+    addTearDown(host.dispose);
+    final settingsBoundary = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: settingsBoundary,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: theme.copyWith(platform: TargetPlatform.macOS),
+          builder: (context, child) => KFocusVisibility(child: child!),
+          home: AppSettingsPage(host: host, platform: platform),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapRemote(tester, 'settings-category-remote');
+    await tester.tap(remoteKey('settings-add-dropbox'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await _capture(
+      tester,
+      settingsBoundary,
+      'loading-settings-dropbox-liquid-ocean-light',
+    );
+    settingsDropboxPending.complete(
+      remoteEvents([const EventView.dropboxAuthCancelled()]),
+    );
+    await tester.pumpAndSettle();
+    await _unmount(tester);
+
+    // 2. 打开远端密码库 -> 0 连接点击 Dropbox 等待态
+    api.resetRemote();
+    api.connections = [];
+    final pickerDropboxPending = Completer<ReplyView>();
+    api.dropboxReply = () => pickerDropboxPending.future;
+    final pickerDropbox = await mountRemoteShell(
+      tester,
+      api,
+      size: size,
+      theme: theme,
+    );
+    await tapRemote(tester, 'open-remote');
+    await tester.tap(remoteKey('add-dropbox'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await _capture(
+      tester,
+      pickerDropbox.boundary,
+      'loading-picker-dropbox-liquid-ocean-light',
+    );
+    pickerDropboxPending.complete(
+      remoteEvents([const EventView.dropboxAuthCancelled()]),
+    );
+    await tester.pumpAndSettle();
+    await _unmount(tester);
+
+    // 3. WebDAV 表单提交等待态
+    api.resetRemote();
+    final webdavPending = Completer<ReplyView>();
+    api.addReply = () => webdavPending.future;
+    final webdavSubmit = await mountRemoteShell(
+      tester,
+      api,
+      size: size,
+      theme: theme,
+    );
+    await tapRemote(tester, 'open-remote');
+    await tapRemote(tester, 'remote-add-menu');
+    await tapRemote(tester, 'add-webdav');
+    await _enterSyntheticText(tester, 'webdav-name', '合成工作库');
+    await _enterSyntheticText(
+      tester,
+      'webdav-url',
+      'https://dav.example.test/vaults/',
+    );
+    await _enterSyntheticText(tester, 'webdav-username', 'synthetic-user');
+    await _enterSyntheticText(
+      tester,
+      'webdav-password',
+      'synthetic-credential',
+    );
+    await tester.ensureVisible(remoteKey('webdav-submit'));
+    await tester.tap(remoteKey('webdav-submit'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await _capture(
+      tester,
+      webdavSubmit.boundary,
+      'loading-webdav-submit-liquid-ocean-light',
+    );
+    webdavPending.complete(
+      remoteEvents([
+        const EventView.connectionFailed(error: RemoteErrorView.invalidUrl),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    await _unmount(tester);
+
+    // 4. 远端目录浏览读取等待态
+    api.resetRemote();
+    final browserPending = Completer<ReplyView>();
+    api.browseReplyRemote = (_) => browserPending.future;
+    final browserLoading = await mountRemoteShell(
+      tester,
+      api,
+      size: size,
+      theme: theme,
+    );
+    await tapRemote(tester, 'open-remote');
+    await tester.tap(remoteKey('connection-dav-synthetic'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await _capture(
+      tester,
+      browserLoading.boundary,
+      'loading-browser-liquid-ocean-light',
+    );
+    browserPending.complete(
+      remoteEvents([
+        const EventView.remoteBrowseFailed(
+          error: RemoteErrorView.networkUnavailable,
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    await _unmount(tester);
+  });
 }

@@ -66,6 +66,7 @@ class _FakeApi implements RustLibApi {
     required String connectionId,
   }) async {
     reauthorizedIds.add(connectionId);
+    if (authReply case final pending?) return pending.future;
     return const ReplyView(
       changed: true,
       effects: [],
@@ -1608,5 +1609,84 @@ void main() {
       find.descendant(of: item, matching: find.text('未连接')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('连接 Dropbox 等待时按钮转圈并显示连接中状态，完成后清除', (tester) async {
+    final reply = Completer<ReplyView>();
+    api
+      ..dropboxEnabled = true
+      ..dropboxAppKey = 'synthetic-app-key'
+      ..authReply = reply;
+    await pump(tester);
+    await select(tester, 'remote');
+    await tester.tap(keyed('settings-add-dropbox'));
+    await tester.pump();
+    expect(tester.widget<KButton>(keyed('settings-add-dropbox')).busy, isTrue);
+    expect(tester.widget<KButton>(keyed('settings-add-webdav')).busy, isFalse);
+    expect(keyed('settings-remote-loading'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: keyed('settings-remote-loading'),
+        matching: find.text('正在连接 Dropbox…'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: keyed('settings-remote-loading'),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    reply.complete(
+      const ReplyView(
+        changed: true,
+        effects: [],
+        events: [EventView.dropboxAuthCancelled()],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<KButton>(keyed('settings-add-dropbox')).busy, isFalse);
+    expect(keyed('settings-remote-loading'), findsNothing);
+  });
+
+  testWidgets('设置页重新授权 Dropbox 等待时行尾显示转圈并展示状态条', (tester) async {
+    final reply = Completer<ReplyView>();
+    api
+      ..dropboxEnabled = true
+      ..dropboxAppKey = 'synthetic-app-key'
+      ..connections = const [
+        ConnectionSummaryView(
+          id: 'c-box',
+          kind: ConnectionKindView.dropbox,
+          displayName: 'Dropbox',
+        ),
+      ]
+      ..authReply = reply;
+    await pump(tester);
+    await select(tester, 'remote');
+    await tester.tap(keyed('settings-connection-more-c-box'));
+    await tester.pumpAndSettle();
+    await tester.tap(keyed('settings-connection-reauth-c-box'));
+    await tester.pump();
+    expect(keyed('settings-connection-loading-c-box'), findsOneWidget);
+    expect(keyed('settings-remote-loading'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: keyed('settings-remote-loading'),
+        matching: find.text('正在重新授权 Dropbox…'),
+      ),
+      findsOneWidget,
+    );
+    reply.complete(
+      const ReplyView(
+        changed: true,
+        effects: [],
+        events: [EventView.connectionsChanged()],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(keyed('settings-connection-loading-c-box'), findsNothing);
+    expect(keyed('settings-remote-loading'), findsNothing);
   });
 }

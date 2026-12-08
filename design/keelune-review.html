@@ -1497,6 +1497,9 @@ body:has(#dashboard-view[data-presentation]:not([hidden])) .review-shell {displa
 .remote-panel .remote-input-wrap input[type=password],.remote-panel .remote-input-wrap input[data-secret=true] {padding-inline-end:calc(var(--k-control-fieldIconAction) + var(--k-space-sm))}
 .remote-panel .remote-eye {position:absolute;inset-inline-end:var(--k-space-xs);top:50%;transform:translateY(-50%);width:var(--k-control-fieldIconAction);height:var(--k-control-fieldIconAction);min-height:var(--k-control-fieldIconAction);padding:0;border-radius:var(--k-radius-chip);background:transparent;color:var(--k-on-surface-variant)}
 .remote-panel .remote-status {display:grid;gap:var(--k-space-md);padding:var(--k-space-md) var(--k-space-lg);border-radius:var(--k-radius-notice);background:var(--k-orange-c);color:var(--k-on-orange-c)}
+.remote-panel .remote-status.loading {display:flex;align-items:center;gap:var(--k-space-sm);padding:var(--k-space-md);border-radius:var(--k-radius-control);background:var(--k-container-high);color:var(--k-on-surface-variant)}
+.k-spinner {flex:none;width:var(--k-control-buttonIcon,16px);height:var(--k-control-buttonIcon,16px);border:var(--k-stroke-progress,1.5px) solid var(--k-primary);border-right-color:transparent;border-radius:100%;animation:spin .75s linear infinite}
+@media(prefers-reduced-motion:reduce){.k-spinner{animation:none;border-right-color:var(--k-primary);border-bottom-color:transparent}}
 .remote-panel .remote-status p {color:inherit}
 .remote-panel .remote-note-bar {display:flex;align-items:center;gap:var(--k-space-sm);padding:var(--k-space-sm) var(--k-space-md);border-radius:var(--k-radius-control);background:var(--k-container);color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size);line-height:var(--k-type-infoLabel-height)}
 .remote-panel .remote-note-bar svg {width:var(--k-icon-sm);height:var(--k-icon-sm)}
@@ -1538,7 +1541,7 @@ body:has(#dashboard-view[data-presentation]:not([hidden])) .review-shell {displa
 #remote-delete .remote-confirm:hover:enabled {background:var(--k-error);color:var(--k-on-error)}
 #offline-banner {display:flex;align-items:flex-start;gap:var(--k-space-sm);margin:0;padding:var(--k-space-sm) var(--k-space-lg);border-bottom:var(--k-stroke-border) solid var(--k-outline);background:var(--k-orange-c);color:var(--k-on-orange-c);font-size:var(--k-type-infoValue-size);line-height:var(--k-type-infoValue-height)}
 #offline-banner svg {flex:none;width:var(--k-icon-md);height:var(--k-icon-md);fill:none;stroke:currentColor;stroke-width:var(--k-icon-stroke)}
-#vault-info-panel .source-badge {font-size:var(--k-type-infoLabel-size)}
+#vault-info-panel .source-badge {font-size:var(--k-type-infoValue-size);line-height:var(--k-type-infoValue-height);font-weight:400;color:var(--k-on-surface)}
 body[data-liquid=high]:not([data-contrast=high]) .remote-panel {background:color-mix(in srgb,var(--k-surface) var(--k-liquid-dialog),transparent);backdrop-filter:blur(var(--k-liquid-dialogBlur));border-radius:var(--k-radius-liquidDialog);box-shadow:var(--k-shadow-liquidDialog) color-mix(in srgb,var(--k-material-shadow) var(--k-opacity-liquidDialogShadow),transparent)}
 body[data-liquid=high]:not([data-contrast=high]) .remote-panel .remote-popover {background:color-mix(in srgb,var(--k-surface) var(--k-liquid-menu),transparent);backdrop-filter:blur(var(--k-liquid-dialogBlur));border-radius:var(--k-radius-liquidMenu)}
 @media(max-width:599px) {
@@ -1618,11 +1621,11 @@ body[data-theme=dark] {color-scheme:dark}
 #vault-info-panel header {gap:10px}
 #vault-info-panel .vault-info-mark {width:var(--k-popover-headerIcon);height:var(--k-popover-headerIcon);border-radius:10px;background:var(--k-primary-container);color:var(--k-on-primary-container)}
 #vault-info-panel h2 {margin:0;font-size:var(--k-type-infoTitle-size);line-height:var(--k-type-infoTitle-height);overflow-wrap:anywhere}
-#vault-info-panel dl {margin-top:12px;background:var(--k-container);border-radius:10px}
-#vault-info-panel .vault-info-field {min-width:0;padding:9px 12px;gap:3px;border-color:var(--k-outline)}
+#vault-info-panel dl {margin-top:12px;padding-top:10px;border-top:1px solid var(--k-outline);background:transparent;border-radius:0}
+#vault-info-panel .vault-info-field {min-width:0;padding:6px 0;gap:12px;border:0}
 #vault-info-panel dt {color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size)}
 #vault-info-panel dd {min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:var(--k-type-infoValue-size);color:var(--k-on-surface)}
-#vault-info-panel .version dd:not([data-unknown]) {color:var(--k-on-teal-c);background:var(--k-teal-c);font-weight:550;font-size:13px}
+#vault-info-panel .version dd:not([data-unknown]) {color:var(--k-on-surface);background:transparent;font-weight:400;font-size:var(--k-type-infoValue-size);padding:0}
 #vault-info-panel .version dd[data-unknown] {color:var(--k-on-surface-variant)}
 #vault-info-close,#vault-info-trigger,#access-view .history-control {box-sizing:border-box;min-width:var(--review-hit);min-height:var(--review-hit);width:var(--review-hit);height:var(--review-hit);border-radius:9px;flex-shrink:0}
 #vault-info-close {color:var(--k-on-surface-variant)}
@@ -3649,7 +3652,12 @@ const vaultInfo = (() => {
     get('source-field').hidden = !remote;
     const source = document.createElement('span'); source.className = 'source-badge';
     source.dataset.source = entry.source_kind || 'Local';
-    source.textContent = remote ? (entry.source_label || entry.source_kind) : ''; get('source').replaceChildren(source);
+    if (remote) {
+      source.innerHTML = providerGlyph(entry.source_kind);
+      const label = entry.source_kind === 'Dropbox' ? 'Dropbox' : (entry.source_label || 'WebDAV');
+      source.append(document.createTextNode(label));
+    }
+    get('source').replaceChildren(source);
     const offline = entry.source_mode === 'OfflineCache'; get('mode-field').hidden = !offline;
     get('mode').textContent = offline ? '离线缓存 · 只读' : '';
     panel.showPopover();
@@ -4269,10 +4277,11 @@ function remoteManagerRender() {
   $('remote-manager-title').textContent=reauth || (authPage && remoteReauth)?'重新授权':authPage?'连接 Dropbox':form?'添加 WebDAV':page==='providers' && remoteCreateOrigin?'添加远端连接':'打开远端密码库';
   $('remote-webdav-submit').textContent=reauth?'更新授权':remoteContext==='settings'?'添加连接':'连接并浏览';
   for(const id of ['remote-connect-dropbox','remote-add-webdav'])$(id).disabled=remoteAuthorization;
-  const status=$('remote-dropbox-status');status.replaceChildren();status.hidden=!remoteAuthorization;
+  const status=$('remote-dropbox-status');status.replaceChildren();status.hidden=!remoteAuthorization;status.classList.toggle('loading',remoteAuthorization);
   if(remoteAuthorization) {
-    const busy=remoteCopy('正在等待 Dropbox 系统网页授权…');busy.setAttribute('aria-live','polite');
-    status.append(busy,remoteAction('取消授权',()=>{
+    const spin=document.createElement('span');spin.className='k-spinner';spin.setAttribute('aria-hidden','true');
+    const busy=remoteCopy('正在连接 Dropbox…');busy.setAttribute('aria-live','polite');busy.style.flex='1';
+    status.append(spin,busy,remoteAction('取消授权',()=>{
       ++remoteAuthRevision;clearTimeout(remoteAuthPending);
       remoteAuthorization=false;remoteReauth=null;
       if(remoteAuthFrom){remoteManagerPage=remoteAuthFrom;remoteManagerRender();$('remote-connect-dropbox').focus({preventScroll:true});}
