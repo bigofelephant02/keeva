@@ -1009,10 +1009,12 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
                 _connection!.kind,
                 _connection!.displayName,
               )
-          ? Padding(
-              padding: const EdgeInsets.only(top: KSpace.xs),
-              child: KSourceBadge(
-                kind: connectionSourceKind(_connection!.kind),
+          ? Text(
+              sourceKindLabel(connectionSourceKind(_connection!.kind)),
+              key: const Key('remote-browser-provider'),
+              style: ui.style(
+                ui.type.caption,
+                color: ui.colors.onSurfaceVariant,
               ),
             )
           : null,

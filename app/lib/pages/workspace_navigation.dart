@@ -464,7 +464,6 @@ extension on _WorkspaceState {
                 overflow: TextOverflow.ellipsis,
                 style: ui.style(KTypeTokens.workspaceVaultTitle),
               ),
-              if (vault != null) KSourceBadge(kind: vault.sourceKind),
               if (readOnly)
                 Text(
                   '只读',
