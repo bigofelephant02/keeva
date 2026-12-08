@@ -304,6 +304,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .rose { --icon-container:var(--icon-rose-container); --icon-ink:var(--icon-on-rose-container); }
 .mint { --icon-container:var(--icon-teal-container); --icon-ink:var(--icon-on-teal-container); }
 .amber { --icon-container:var(--icon-orange-container); --icon-ink:var(--icon-on-orange-container); }
+.neutral { --icon-container:var(--k-neutral-c); --icon-ink:var(--k-on-surface-variant); }
 .sidebar .nav-icon { width:28px; height:28px; border-radius:50%; }
 .sidebar .nav-icon { background:var(--nav-icon-fill); color:var(--icon-on-fill); }
 .sidebar .nav-icon.tonal { background:var(--icon-container); color:var(--icon-ink); }
@@ -5506,10 +5507,10 @@ reset(scenarioSelect.value);
       </div>
       <div class="group-heading">
         <h2 class="group-heading-title">分组</h2>
-        <button type="button" class="group-add" id="new-group" title="新建分组" aria-label="新建分组" data-icon="folder-add" hidden></button>
       </div>
       <nav class="group-list" id="group-list" aria-label="分组"></nav>
       <p class="group-empty" id="group-empty" hidden>暂无分组</p>
+      <button type="button" class="nav-item neutral" id="new-group" data-tip="新建分组" aria-label="新建分组" hidden><span class="nav-icon tonal neutral" data-icon="plus"></span><span class="nav-label">新建分组</span></button>
       <button type="button" class="nav-item" data-nav="recycle" data-tip="回收站" aria-label="回收站"><span class="nav-icon tonal rose" data-icon="trash"></span><span class="nav-label">回收站</span></button>
       <nav class="group-list recycled-group-list" id="recycled-group-list" aria-label="回收站子分组" hidden></nav>
       </div>
