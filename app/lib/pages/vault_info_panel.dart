@@ -183,23 +183,25 @@ class VaultInfoPanel extends StatelessWidget {
                           ),
                         ),
                       ),
-                    divider,
-                    Padding(
-                      padding: fieldPadding,
-                      child: Row(
-                        children: [
-                          Expanded(child: Text('来源', style: muted)),
-                          Flexible(
-                            child: Text(
-                              vault.sourceLabel ??
-                                  sourceKindLabel(vault.sourceKind),
-                              overflow: TextOverflow.ellipsis,
-                              style: ui.style(KTypeTokens.infoValue),
+                    if (vault.sourceKind != VaultSourceKindView.local) ...[
+                      divider,
+                      Padding(
+                        padding: fieldPadding,
+                        child: Row(
+                          children: [
+                            Expanded(child: Text('来源', style: muted)),
+                            Flexible(
+                              child: Text(
+                                vault.sourceLabel ??
+                                    sourceKindLabel(vault.sourceKind),
+                                overflow: TextOverflow.ellipsis,
+                                style: ui.style(KTypeTokens.infoValue),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                     if (writeRestriction ==
                         WriteRestrictionView.offlineCache) ...[
                       divider,

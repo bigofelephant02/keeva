@@ -215,64 +215,6 @@ class KCreateLocationField extends StatelessWidget {
   }
 }
 
-/// Source labels contain no server address, account or authorization token.
-class KSourceBadge extends StatelessWidget {
-  const KSourceBadge({super.key, required this.kind});
-  final VaultSourceKindView kind;
-
-  @override
-  Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    final c = ui.colors;
-    final (bg, fg, glyph, label) = switch (kind) {
-      VaultSourceKindView.local => (
-        c.neutralC,
-        c.onNeutralC,
-        Glyph.folder,
-        '本机',
-      ),
-      VaultSourceKindView.webDav => (
-        c.tealC,
-        c.onTealC,
-        Glyph.providerWebdav,
-        'WebDAV',
-      ),
-      VaultSourceKindView.dropbox => (
-        c.blueC,
-        c.onBlueC,
-        Glyph.providerDropbox,
-        'Dropbox',
-      ),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: KControlShared.chipPadH,
-        vertical: KControlShared.chipPadV,
-      ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(KRadius.chip),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: KSpace.xs,
-        children: [
-          GlyphIcon(glyph, size: KIconSize.sm, color: fg),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              style: ui.style(ui.type.caption, color: fg),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 enum _KRemoteMarkKind { dropbox, webdav, folder, vault }
 
 /// 远端库的轻量来源标记。本机库不显示来源。

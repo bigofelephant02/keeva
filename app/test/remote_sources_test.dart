@@ -993,7 +993,10 @@ void main() {
       await tapRemote(tester, 'open-remote');
       final browser = remoteKey('remote-browser');
       expect(
-        find.descendant(of: browser, matching: find.byType(KSourceBadge)),
+        find.descendant(
+          of: browser,
+          matching: remoteKey('remote-browser-provider'),
+        ),
         findsNothing,
       );
       await tapRemote(tester, 'remote-back');
@@ -1001,6 +1004,56 @@ void main() {
       expect(
         find.descendant(of: row, matching: find.text('Dropbox')),
         findsOneWidget,
+      );
+
+      api.connections = [syntheticWebdav];
+      await tapRemote(tester, 'remote-close');
+      await tapRemote(tester, 'open-remote');
+      expect(
+        find.descendant(
+          of: remoteKey('remote-browser'),
+          matching: remoteKey('remote-browser-provider'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'workspace sidebar hides source badge while vault info shows remote source only',
+    (tester) async {
+      api.recent = [remoteVault()];
+      await mountRemoteShell(tester, api, unlocked: true);
+      expect(find.byKey(const Key('target-source')), findsNothing);
+      expect(find.text('Dropbox'), findsNothing);
+      await tapRemote(tester, 'workspace-library-info');
+      final infoPanel = remoteKey('vault-info-panel');
+      expect(
+        find.descendant(of: infoPanel, matching: find.text('来源')),
+        findsOneWidget,
+      );
+      await tapRemote(tester, 'vault-info-close');
+
+      api.resetRemote();
+      api.recent = const [
+        VaultSummary(
+          sourceKind: VaultSourceKindView.local,
+          id: 'local-synthetic',
+          displayName: '本机合成库',
+          fileName: 'local.kdbx',
+          directory: '/tmp/synthetic',
+          kdbxMinor: 1,
+          readOnly: false,
+        ),
+      ];
+      await mountRemoteShell(tester, api, unlocked: true);
+      await tapRemote(tester, 'workspace-library-info');
+      expect(
+        find.descendant(
+          of: remoteKey('vault-info-panel'),
+          matching: find.text('来源'),
+        ),
+        findsNothing,
       );
     },
   );
