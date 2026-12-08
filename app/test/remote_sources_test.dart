@@ -26,6 +26,16 @@ void main() {
   RustLib.initMock(api: api);
   setUp(api.resetRemote);
 
+  VaultSummary localVault(String id, String name) => VaultSummary(
+    id: id,
+    sourceKind: VaultSourceKindView.local,
+    displayName: name,
+    fileName: '$name.kdbx',
+    directory: '/synthetic',
+    kdbxMinor: 1,
+    readOnly: false,
+  );
+
   Future<void> fillWebdav(
     WidgetTester tester, {
     bool reauthorize = false,
@@ -48,7 +58,7 @@ void main() {
     tester,
   ) async {
     await mountRemoteShell(tester, api);
-    await tapRemote(tester, 'connections');
+    await tapRemote(tester, 'open-remote');
     await tapRemote(tester, 'remote-add-menu');
     await tapRemote(tester, 'add-webdav');
     expect(remoteInput(tester, 'webdav-name').focusNode.hasFocus, isTrue);
@@ -122,7 +132,7 @@ void main() {
     'WebDAV cancel clears credentials and manager close restores entry focus',
     (tester) async {
       await mountRemoteShell(tester, api);
-      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'open-remote');
       await tapRemote(tester, 'remote-add-menu');
       await tapRemote(tester, 'add-webdav');
       await fillWebdav(tester);
@@ -139,7 +149,7 @@ void main() {
         isTrue,
       );
       await tapRemote(tester, 'remote-close');
-      expect(remoteButtonFocused(tester, 'connections'), isTrue);
+      expect(remoteButtonFocused(tester, 'open-remote'), isTrue);
     },
   );
 
@@ -147,7 +157,7 @@ void main() {
     'delete confirmation starts on cancel and Busy keeps connection',
     (tester) async {
       await mountRemoteShell(tester, api);
-      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'open-remote');
       await tapRemote(tester, 'more-dav-synthetic');
       await tapRemote(tester, 'delete-dav-synthetic');
       expect(remoteButtonFocused(tester, 'delete-connection-cancel'), isTrue);
@@ -195,7 +205,7 @@ void main() {
     'Dropbox unconfigured reports Core error and cancellation preserves task',
     (tester) async {
       await mountRemoteShell(tester, api);
-      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'open-remote');
       api.dropboxReply = () => remoteEvents([
         const EventView.connectionFailed(
           error: RemoteErrorView.dropboxNotConfigured,
@@ -354,7 +364,7 @@ void main() {
     'remote browse failure never applies previous connection entries to new identity',
     (tester) async {
       await mountRemoteShell(tester, api);
-      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'open-remote');
       await tapRemote(tester, 'connection-dav-synthetic');
       await tapRemote(tester, 'remote-entry-/团队');
       await tapRemote(tester, 'remote-back');
@@ -388,7 +398,7 @@ void main() {
     tester,
   ) async {
     await mountRemoteShell(tester, api);
-    await tapRemote(tester, 'connections');
+    await tapRemote(tester, 'open-remote');
     await tapRemote(tester, 'remote-add-menu');
     await tapRemote(tester, 'add-webdav');
     await fillWebdav(tester);
@@ -463,7 +473,7 @@ void main() {
         size: const Size(320, 740),
         textScale: 1.3,
       );
-      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'open-remote');
       await tapRemote(tester, 'remote-add-menu');
       await tapRemote(tester, 'add-webdav');
       await fillWebdav(tester);
@@ -495,7 +505,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await tapRemote(tester, 'remote-close');
       expect(api.opens, isEmpty);
-      expect(remoteButtonFocused(tester, 'connections'), isTrue);
+      expect(remoteButtonFocused(tester, 'open-remote'), isTrue);
     },
   );
 
@@ -504,7 +514,7 @@ void main() {
       'browser auth recovery preserves ${connection.kind.name} connection identity',
       (tester) async {
         await mountRemoteShell(tester, api);
-        await tapRemote(tester, 'connections');
+        await tapRemote(tester, 'open-remote');
         api.browseReplyRemote = (_) => remoteEvents([
           const EventView.remoteBrowseFailed(
             error: RemoteErrorView.authExpired,
@@ -648,7 +658,7 @@ void main() {
     'connection selection forwards its identity and navigates into root',
     (tester) async {
       await mountRemoteShell(tester, api);
-      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'open-remote');
       expect(api.connectionReads, greaterThan(0));
       await tapRemote(tester, 'connection-dav-synthetic');
       expect(api.folderRequests, [
@@ -699,11 +709,14 @@ void main() {
   );
 
   testWidgets(
-    'empty state shows provider cards and hides add menu; connected state reverses it',
+    'empty state with Dropbox on shows one provider group and hides add menu; connected state reverses it',
     (tester) async {
       api.connections = [];
       await mountRemoteShell(tester, api);
-      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'open-remote');
+      expect(find.text('暂无远端连接'), findsNothing);
+      expect(find.text('选择一个远端服务开始连接'), findsOneWidget);
+      expect(find.byType(KRemoteGroup), findsOneWidget);
       expect(remoteKey('remote-add-menu'), findsNothing);
       expect(remoteKey('add-dropbox'), findsOneWidget);
       expect(remoteKey('add-webdav'), findsOneWidget);
@@ -720,7 +733,7 @@ void main() {
       await tester.pumpAndSettle();
       api.resetRemote();
       await mountRemoteShell(tester, api);
-      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'open-remote');
       expect(remoteKey('remote-add-menu'), findsOneWidget);
       expect(remoteKey('add-dropbox'), findsNothing);
       expect(remoteKey('add-webdav'), findsNothing);
@@ -728,36 +741,191 @@ void main() {
   );
 
   testWidgets(
-    'unlock chooser menu exposes local and remote actions and opens provider flow',
+    'unlock chooser menu exposes local, one remote entry and create',
     (tester) async {
-      api.recent = [remoteVault()];
+      api.recent = [remoteVault(), localVault('local-a', '本机库')];
       await mountRemoteShell(tester, api);
       await tapRemote(tester, 'vault-trigger');
       expect(find.text('打开本机密码库…'), findsOneWidget);
-      expect(find.text('从 WebDAV 打开…'), findsOneWidget);
-      expect(find.text('从 Dropbox 打开…'), findsOneWidget);
+      expect(remoteKey('menu-open-remote'), findsOneWidget);
+      expect(find.text('打开远端密码库…'), findsOneWidget);
       expect(find.text('新建密码库'), findsOneWidget);
-      await tapRemote(tester, 'menu-remote-webdav');
-      expect(remoteKey('remote-browser'), findsOneWidget);
-      expect(api.folderRequests.single.connectionId, 'dav-synthetic');
-
-      await tester.pumpWidget(const SizedBox());
-      await tester.pumpAndSettle();
-      api.resetRemote();
-      api.recent = [remoteVault()];
-      api.connections = [];
-      await mountRemoteShell(tester, api);
-      await tapRemote(tester, 'vault-trigger');
-      await tapRemote(tester, 'menu-remote-webdav');
-      expect(remoteKey('webdav-url'), findsOneWidget);
+      expect(remoteKey('menu-remote-webdav'), findsNothing);
+      expect(remoteKey('menu-remote-dropbox'), findsNothing);
+      await tapRemote(tester, 'menu-open-remote');
+      expect(remoteKey('remote-manager'), findsOneWidget);
+      expect(find.text('打开远端密码库'), findsOneWidget);
+      expect(remoteKey('connection-dav-synthetic'), findsOneWidget);
+      expect(remoteKey('connection-dropbox-synthetic'), findsOneWidget);
     },
   );
+
+  testWidgets('local vault shows no source mark and no remote shortcut', (
+    tester,
+  ) async {
+    api.recent = [localVault('local-a', '本机库甲'), localVault('local-b', '本机库乙')];
+    await mountRemoteShell(tester, api);
+    expect(remoteKey('target-source'), findsNothing);
+    expect(remoteKey('connections'), findsNothing);
+    expect(remoteKey('open-remote'), findsNothing);
+    await tapRemote(tester, 'vault-trigger');
+    expect(remoteKey('source-local-a'), findsNothing);
+    expect(remoteKey('source-local-b'), findsNothing);
+    expect(find.byType(KRemoteInlineMark), findsNothing);
+    expect(remoteKey('menu-open-remote'), findsOneWidget);
+  });
+
+  testWidgets('remote vault marks the trigger and only remote rows', (
+    tester,
+  ) async {
+    api.recent = [
+      remoteVault(sourceKind: VaultSourceKindView.webDav),
+      localVault('local-a', '本机库甲'),
+    ];
+    await mountRemoteShell(tester, api);
+    expect(
+      find.descendant(
+        of: remoteKey('vault-trigger'),
+        matching: remoteKey('target-source'),
+      ),
+      findsOneWidget,
+    );
+    expect(remoteKey('connections'), findsNothing);
+    await tapRemote(tester, 'vault-trigger');
+    expect(remoteKey('source-remote-synthetic'), findsOneWidget);
+    expect(remoteKey('source-local-a'), findsNothing);
+  });
+
+  testWidgets('remote entry is hidden from Welcome while recent vaults exist', (
+    tester,
+  ) async {
+    api.recent = [localVault('local-a', '本机库甲')];
+    await mountRemoteShell(tester, api);
+    expect(remoteKey('open-remote'), findsNothing);
+    await tapRemote(tester, 'vault-trigger');
+    await tapRemote(tester, 'menu-open-remote');
+    expect(remoteKey('remote-manager'), findsOneWidget);
+  });
+
+  testWidgets('0 connections with Dropbox off opens the WebDAV form directly', (
+    tester,
+  ) async {
+    api.dropboxEnabled = false;
+    api.connections = [];
+    await mountRemoteShell(tester, api);
+    await tapRemote(tester, 'open-remote');
+    expect(remoteKey('webdav-url'), findsOneWidget);
+    expect(find.text('添加 WebDAV'), findsOneWidget);
+    expect(
+      tester.widget<Text>(remoteKey('webdav-dropbox-hint')).data,
+      '如需连接 Dropbox，请先在「设置 → 远端存储」开启。',
+    );
+    expect(remoteKey('add-dropbox'), findsNothing);
+    expect(remoteInput(tester, 'webdav-name').focusNode.hasFocus, isTrue);
+    await tapRemote(tester, 'webdav-cancel');
+    expect(remoteKey('remote-manager'), findsNothing);
+    expect(remoteKey('open-remote'), findsOneWidget);
+  });
+
+  testWidgets('one connection opens its browser directly', (tester) async {
+    api.connections = [syntheticWebdav];
+    await mountRemoteShell(tester, api);
+    await tapRemote(tester, 'open-remote');
+    expect(remoteKey('remote-browser'), findsOneWidget);
+    expect(api.folderRequests, [
+      (connectionId: 'dav-synthetic', folderPath: '/'),
+    ]);
+    await tapRemote(tester, 'remote-back');
+    expect(remoteKey('remote-manager'), findsOneWidget);
+    expect(remoteKey('connection-dav-synthetic'), findsOneWidget);
+  });
+
+  testWidgets('folder picking lists a single connection instead of browsing', (
+    tester,
+  ) async {
+    api.connections = [syntheticWebdav];
+    await mountRemoteShell(tester, api);
+    await tapRemote(tester, 'create');
+    await tapRemote(tester, 'create-location-trigger');
+    await tapRemote(tester, 'create-location-dav-synthetic');
+    expect(remoteKey('remote-use-folder'), findsOneWidget);
+  });
+
+  testWidgets('connection changes notify the host so Settings stays in sync', (
+    tester,
+  ) async {
+    final mounted = await mountRemoteShell(tester, api);
+    await tapRemote(tester, 'open-remote');
+    var notified = 0;
+    final sub = mounted.host.changes.listen((_) => notified++);
+    addTearDown(sub.cancel);
+    await tapRemote(tester, 'remote-add-menu');
+    await tapRemote(tester, 'add-webdav');
+    await fillWebdav(tester);
+    await tapRemote(tester, 'webdav-submit');
+    expect(api.additions, hasLength(1));
+    expect(notified, greaterThan(0));
+  });
+
+  testWidgets('showWebdavConnectionDialog returns false on cancel', (
+    tester,
+  ) async {
+    final mounted = await mountRemoteShell(tester, api);
+    final result = showWebdavConnectionDialog(
+      tester.element(remoteKey('create')),
+      host: mounted.host,
+    );
+    await tester.pumpAndSettle();
+    expect(remoteKey('webdav-url'), findsOneWidget);
+    await tapRemote(tester, 'webdav-cancel');
+    expect(await result, isFalse);
+    expect(api.additions, isEmpty);
+    expect(remoteKey('webdav-url'), findsNothing);
+  });
+
+  testWidgets('showWebdavConnectionDialog returns true after adding', (
+    tester,
+  ) async {
+    final mounted = await mountRemoteShell(tester, api);
+    final result = showWebdavConnectionDialog(
+      tester.element(remoteKey('create')),
+      host: mounted.host,
+    );
+    await tester.pumpAndSettle();
+    await fillWebdav(tester);
+    await tapRemote(tester, 'webdav-submit');
+    expect(await result, isTrue);
+    expect(api.additions, hasLength(1));
+    expect(remoteKey('webdav-url'), findsNothing);
+    expect(api.folderRequests, isEmpty);
+  });
+
+  testWidgets('showWebdavConnectionDialog reauthorizes one connection', (
+    tester,
+  ) async {
+    final mounted = await mountRemoteShell(tester, api);
+    final result = showWebdavConnectionDialog(
+      tester.element(remoteKey('create')),
+      host: mounted.host,
+      reauthorizeConnection: syntheticWebdav,
+    );
+    await tester.pumpAndSettle();
+    expect(remoteKey('webdav-url'), findsNothing);
+    expect(find.text('合成 WebDAV'), findsOneWidget);
+    await fillWebdav(tester, reauthorize: true);
+    api.updateReply = () =>
+        remoteEvents([const EventView.connectionsChanged()]);
+    await tapRemote(tester, 'webdav-submit');
+    expect(await result, isTrue);
+    expect(api.updates.single.connectionId, 'dav-synthetic');
+    expect(api.additions, isEmpty);
+  });
 
   testWidgets(
     'row menu reauthorize preserves connection identity and toggles password visibility',
     (tester) async {
       await mountRemoteShell(tester, api);
-      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'open-remote');
       await tapRemote(tester, 'more-dav-synthetic');
       await tapRemote(tester, 'reauth-dav-synthetic');
       expect(find.text('合成 WebDAV'), findsOneWidget);
@@ -774,13 +942,13 @@ void main() {
   );
 
   testWidgets(
-    'Dropbox disabled hides Dropbox in unlock chooser, remote manager and create location menu',
+    'Dropbox disabled hides Dropbox in remote manager and create location menu',
     (tester) async {
       api.dropboxEnabled = false;
       api.recent = [remoteVault(sourceKind: VaultSourceKindView.webDav)];
       await mountRemoteShell(tester, api);
       await tapRemote(tester, 'vault-trigger');
-      expect(remoteKey('menu-remote-webdav'), findsOneWidget);
+      expect(remoteKey('menu-open-remote'), findsOneWidget);
       expect(remoteKey('menu-remote-dropbox'), findsNothing);
       await tapRemote(tester, 'create-menu');
       await tapRemote(tester, 'create-location-trigger');
@@ -789,22 +957,19 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       await tapRemote(tester, 'create-cancel');
-      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'vault-trigger');
+      await tapRemote(tester, 'menu-open-remote');
+      expect(
+        remoteKey('remote-browser'),
+        findsOneWidget,
+        reason: 'one visible connection opens directly',
+      );
+      await tapRemote(tester, 'remote-back');
       expect(remoteKey('remote-add-menu'), findsNothing);
       expect(remoteKey('add-dropbox'), findsNothing);
       expect(remoteKey('remote-add-webdav'), findsOneWidget);
       expect(remoteKey('connection-dropbox-synthetic'), findsNothing);
       await tapRemote(tester, 'remote-close');
-
-      await tester.pumpWidget(const SizedBox());
-      await tester.pumpAndSettle();
-      api.resetRemote();
-      api.dropboxEnabled = false;
-      api.connections = [];
-      await mountRemoteShell(tester, api);
-      await tapRemote(tester, 'connections');
-      expect(remoteKey('add-dropbox'), findsNothing);
-      expect(remoteKey('add-webdav'), findsOneWidget);
     },
   );
 
@@ -819,17 +984,17 @@ void main() {
         ),
       ];
       await mountRemoteShell(tester, api);
-      await tapRemote(tester, 'connections');
-      final row = remoteKey('connection-dropbox-synthetic');
-      expect(
-        find.descendant(of: row, matching: find.text('Dropbox')),
-        findsOneWidget,
-      );
-      await tapRemote(tester, 'connection-dropbox-synthetic');
+      await tapRemote(tester, 'open-remote');
       final browser = remoteKey('remote-browser');
       expect(
         find.descendant(of: browser, matching: find.byType(KSourceBadge)),
         findsNothing,
+      );
+      await tapRemote(tester, 'remote-back');
+      final row = remoteKey('connection-dropbox-synthetic');
+      expect(
+        find.descendant(of: row, matching: find.text('Dropbox')),
+        findsOneWidget,
       );
     },
   );
@@ -846,7 +1011,7 @@ void main() {
         return remoteEvents([const EventView.remoteBrowseChanged()]);
       };
       await mountRemoteShell(tester, api);
-      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'open-remote');
       await tapRemote(tester, 'connection-dav-synthetic');
       expect(find.text('此目录没有密码库'), findsOneWidget);
       expect(remoteKey('remote-create-here'), findsOneWidget);

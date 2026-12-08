@@ -82,7 +82,6 @@ class AppShellState extends State<AppShell> {
   bool _creating = false;
   bool _creatingBusy = false;
   String? _createError;
-  bool _dropboxEnabled = false;
   List<ConnectionSummaryView> _connections = const [];
   RemoteFolderPick? _createInitialDestination;
 
@@ -112,7 +111,6 @@ class AppShellState extends State<AppShell> {
 
   void _readAccess() {
     _view = accessView();
-    _dropboxEnabled = appSettings().dropboxEnabled;
     _connections = listConnections();
     if (defaultTargetPlatform == TargetPlatform.macOS) {
       _pairing.refresh(autofillView().pairing);
@@ -244,10 +242,7 @@ class AppShellState extends State<AppShell> {
 
   bool _remoteTask = false;
 
-  Future<void> _remoteSources({
-    String? reauthorizeConnectionId,
-    ConnectionKindView? initialProvider,
-  }) async {
+  Future<void> _remoteSources({String? reauthorizeConnectionId}) async {
     if (_remoteTask) return;
     setState(() => _remoteTask = true);
     _nativeMenu.currentState?.queueRefresh();
@@ -257,14 +252,12 @@ class AppShellState extends State<AppShell> {
         context,
         host: widget.host,
         reauthorizeConnectionId: reauthorizeConnectionId,
-        initialProvider: initialProvider,
       );
     } finally {
       if (mounted) {
         setState(() {
           _remoteTask = false;
           _connections = listConnections();
-          _dropboxEnabled = appSettings().dropboxEnabled;
           if (pick != null) {
             _creating = true;
             _createError = null;
@@ -295,7 +288,6 @@ class AppShellState extends State<AppShell> {
         setState(() {
           _remoteTask = false;
           _connections = listConnections();
-          _dropboxEnabled = appSettings().dropboxEnabled;
         });
         _nativeMenu.currentState?.queueRefresh();
       }
@@ -506,10 +498,8 @@ class AppShellState extends State<AppShell> {
       page = UnlockPage(
         key: _unlockForm,
         view: _view,
-        dropboxEnabled: _dropboxEnabled,
         onIntent: widget.host.submitAccessIntent,
         onRemoteSources: _remoteSources,
-        onRemoteProvider: (kind) => _remoteSources(initialProvider: kind),
         onReauthorizeWebdav: (id) =>
             _remoteSources(reauthorizeConnectionId: id),
         onCreate: () => setState(() {

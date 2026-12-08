@@ -4,10 +4,15 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
+import '../src/rust/api/remote.dart';
+import '../src/rust/api/session.dart';
 import '../src/rust/api/vault.dart';
 import '../theme/theme.dart';
+import '../ui/glyphs.dart';
 import '../ui/settings_section.dart';
 import '../ui/ui.dart';
+import 'access_feedback.dart';
+import 'remote_sources.dart' show showWebdavConnectionDialog;
 
 const _dropboxRedirectUri = 'keelune://auth/dropbox';
 
@@ -27,12 +32,14 @@ class RemoteSettings extends StatefulWidget {
 
 class _RemoteSettingsState extends State<RemoteSettings> {
   late AppSettingsView _settings;
+  late List<ConnectionSummaryView> _connections;
   late final StreamSubscription<void> _changes;
   late final AppLifecycleListener _lifecycle;
   final _appKey = TextEditingController();
   final _appKeyFocus = FocusNode();
   bool _draftEnable = false;
   bool _saving = false;
+  bool _connBusy = false;
   String? _appKeyError;
   String? _feedback;
 
@@ -40,6 +47,7 @@ class _RemoteSettingsState extends State<RemoteSettings> {
   void initState() {
     super.initState();
     _settings = appSettings();
+    _connections = listConnections();
     _appKey.text = _settings.dropboxAppKey;
     _changes = widget.host.changes.listen((_) => _refresh());
     _lifecycle = AppLifecycleListener(onShow: _refresh, onResume: _refresh);
@@ -67,8 +75,10 @@ class _RemoteSettingsState extends State<RemoteSettings> {
   void _refresh() {
     if (!mounted) return;
     final next = appSettings();
+    final connections = listConnections();
     setState(() {
       _settings = next;
+      _connections = connections;
       if (next.dropboxEnabled) _draftEnable = false;
       if (!_draftEnable && !_appKeyFocus.hasFocus && !_saving) {
         _appKey.text = next.dropboxAppKey;
@@ -144,6 +154,7 @@ class _RemoteSettingsState extends State<RemoteSettings> {
       final next = appSettings();
       setState(() {
         _settings = next;
+        _connections = listConnections();
         _draftEnable = false;
         _appKey.text = next.dropboxAppKey;
         _feedback = enabled ? '已保存 Dropbox 设置。' : '已关闭 Dropbox 支持。';
@@ -169,12 +180,301 @@ class _RemoteSettingsState extends State<RemoteSettings> {
     }
   }
 
+  Future<void> _runConnection(
+    Future<void> Function() action, {
+    bool notify = true,
+  }) async {
+    if (_connBusy || _saving) return;
+    setState(() {
+      _connBusy = true;
+      _feedback = null;
+    });
+    widget.onBusyChanged(true);
+    try {
+      await action();
+    } on RemoteErrorView catch (error) {
+      if (mounted) setState(() => _feedback = remoteErrorText(error));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _connBusy = false;
+          _settings = appSettings();
+          _connections = listConnections();
+        });
+      }
+      widget.onBusyChanged(false);
+    }
+    if (notify) await widget.host.notifyChanged();
+  }
+
+  /// Returns true when a provider browser flow changed the connection list.
+  Future<bool> _runDropboxAuth(Future<ReplyView> reply) async {
+    final events = await widget.host.run(reply);
+    final failure = events
+        .whereType<EventView_ConnectionFailed>()
+        .firstOrNull
+        ?.error;
+    if (failure != null) {
+      if (mounted) setState(() => _feedback = remoteErrorText(failure));
+      return false;
+    }
+    return events.any((event) => event is EventView_ConnectionsChanged);
+  }
+
+  Future<void> _addWebdav() async {
+    var changed = false;
+    await _runConnection(() async {
+      changed = await showWebdavConnectionDialog(context, host: widget.host);
+    }, notify: false);
+    if (changed) await widget.host.notifyChanged();
+  }
+
+  Future<void> _connectDropbox() async {
+    var changed = false;
+    await _runConnection(() async {
+      changed = await _runDropboxAuth(beginDropboxAuth());
+    }, notify: false);
+    if (changed) await widget.host.notifyChanged();
+  }
+
+  Future<void> _reauthorize(ConnectionSummaryView connection) async {
+    var changed = false;
+    await _runConnection(() async {
+      switch (connection.kind) {
+        case ConnectionKindView.webDav:
+          changed = await showWebdavConnectionDialog(
+            context,
+            host: widget.host,
+            reauthorizeConnection: connection,
+          );
+        case ConnectionKindView.dropbox:
+          changed = await _runDropboxAuth(
+            reauthorizeDropboxConnection(connectionId: connection.id),
+          );
+      }
+    }, notify: false);
+    if (changed) await widget.host.notifyChanged();
+  }
+
+  Future<void> _delete(ConnectionSummaryView connection) async {
+    if (_connBusy || _saving) return;
+    setState(() => _connBusy = true);
+    widget.onBusyChanged(true);
+    var deleted = false;
+    var busy = false;
+    RemoteErrorView? error;
+    try {
+      deleted =
+          await Navigator.of(context).push(
+            confirmationRoute<bool>(
+              context,
+              cancelled: false,
+              builder: (close) => StatefulBuilder(
+                builder: (context, update) => KConfirmation(
+                  key: const Key('settings-delete-connection'),
+                  title: '删除连接？',
+                  subject: connection.displayName,
+                  detail: '只删除本机连接和缓存。远端密码库不受影响。',
+                  error: error == null ? null : remoteErrorText(error!),
+                  cancel: '取消',
+                  action: busy ? '正在删除…' : '删除连接',
+                  danger: true,
+                  cancelKey: const Key('settings-delete-cancel'),
+                  actionKey: const Key('settings-delete-confirm'),
+                  onCancel: () => close(false),
+                  onAction: busy || error == RemoteErrorView.busy
+                      ? null
+                      : () async {
+                          update(() => busy = true);
+                          final List<EventView> events;
+                          try {
+                            events = await widget.host.run(
+                              deleteConnection(connectionId: connection.id),
+                            );
+                          } on RemoteErrorView catch (failure) {
+                            if (context.mounted) {
+                              update(() {
+                                error = failure;
+                                busy = false;
+                              });
+                            }
+                            return;
+                          }
+                          if (!context.mounted) return;
+                          error = events
+                              .whereType<EventView_ConnectionFailed>()
+                              .firstOrNull
+                              ?.error;
+                          if (error != null) {
+                            update(() => busy = false);
+                            return;
+                          }
+                          if (events.any(
+                            (event) => event is EventView_ConnectionsChanged,
+                          )) {
+                            close(true);
+                            _refresh();
+                          } else {
+                            update(() => busy = false);
+                          }
+                        },
+                ),
+              ),
+            ),
+          ) ??
+          false;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _connBusy = false;
+          _settings = appSettings();
+          _connections = listConnections();
+        });
+      }
+      widget.onBusyChanged(false);
+    }
+    if (deleted) await widget.host.notifyChanged();
+  }
+
+  Widget _connectionRow(KUi ui, ConnectionSummaryView connection) {
+    return Padding(
+      key: Key('settings-connection-${connection.id}'),
+      padding: ui.settingsRowPadding,
+      child: Row(
+        spacing: KSpace.md,
+        children: [
+          KRemoteMark.provider(connection.kind),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  connection.displayName,
+                  style: ui.style(ui.settingsRowTitle),
+                ),
+                if (hasDistinctRemoteDisplayName(
+                  connection.kind,
+                  connection.displayName,
+                ))
+                  Text(
+                    sourceKindLabel(connectionSourceKind(connection.kind)),
+                    style: ui.style(
+                      ui.type.caption,
+                      color: ui.colors.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          KMenuAnchor(
+            alignEnd: true,
+            outerWidth: KPopover.contextWidth,
+            menuChildren: [
+              KMenuRow(
+                key: Key('settings-connection-reauth-${connection.id}'),
+                leading: const GlyphIcon(Glyph.globe),
+                label: '重新授权',
+                onPressed: _connBusy || _saving
+                    ? null
+                    : () => unawaited(_reauthorize(connection)),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: KSpace.xs),
+                child: Divider(height: KStroke.border),
+              ),
+              KMenuRow(
+                key: Key('settings-connection-delete-${connection.id}'),
+                destructive: true,
+                leading: const GlyphIcon(Glyph.trash),
+                label: '删除连接',
+                onPressed: _connBusy || _saving
+                    ? null
+                    : () => unawaited(_delete(connection)),
+              ),
+            ],
+            builder: (context, controller) => KIconAction(
+              key: Key('settings-connection-more-${connection.id}'),
+              label: '更多操作 · ${connection.displayName}',
+              glyph: Glyph.more,
+              onPressed: _connBusy || _saving
+                  ? null
+                  : () => controller.isOpen
+                        ? controller.close()
+                        : controller.open(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _connectionsSection(KUi ui) {
+    final disabled = _saving || _connBusy;
+    return SettingsSection(
+      title: '已连接',
+      child: SettingsRows(
+        children: [
+          if (_connections.isEmpty)
+            ConstrainedBox(
+              key: const Key('settings-connections-empty'),
+              constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
+              child: Padding(
+                padding: ui.settingsRowPadding,
+                child: Text(
+                  '暂无远端连接。添加 WebDAV 或开启 Dropbox 后即可打开远端密码库。',
+                  style: ui.style(
+                    ui.type.body,
+                    color: ui.colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            )
+          else
+            for (final connection in _connections)
+              _connectionRow(ui, connection),
+          Padding(
+            padding: ui.settingsRowPadding.copyWith(
+              top: KSpace.sm,
+              bottom: KSpace.sm,
+            ),
+            child: Wrap(
+              spacing: KSpace.sm,
+              runSpacing: KSpace.sm,
+              children: [
+                KButton(
+                  '添加 WebDAV',
+                  key: const Key('settings-add-webdav'),
+                  kind: KButtonKind.tonal,
+                  glyph: Glyph.plus,
+                  onPressed: disabled ? null : () => unawaited(_addWebdav()),
+                ),
+                if (_settings.dropboxEnabled)
+                  KButton(
+                    '连接 Dropbox',
+                    key: const Key('settings-add-dropbox'),
+                    kind: KButtonKind.tonal,
+                    glyph: Glyph.providerDropbox,
+                    onPressed: disabled
+                        ? null
+                        : () => unawaited(_connectDropbox()),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _connectionsSection(ui),
+        SizedBox(height: ui.touch ? KSpace.xl : KSpace.lg),
         SettingsSection(
           title: 'Dropbox',
           child: SettingsRows(

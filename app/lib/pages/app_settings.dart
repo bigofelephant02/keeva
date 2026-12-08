@@ -11,6 +11,7 @@ import '../host/effect_host.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/diagnostics.dart';
+import '../src/rust/api/remote.dart' show listConnections;
 import '../src/rust/api/session.dart';
 import '../src/rust/api/vault.dart';
 import '../src/rust/api/workspace.dart';
@@ -121,6 +122,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     (a) => a.kind == AccessIntentKind.quickUnlock && a.id == _access.target?.id,
   );
   bool _busy = false;
+  int _remoteConnectionCount = 0;
   String? _session;
   LibrarySettingsView? _library;
   SaveBlockKindView? _saveBlock;
@@ -176,6 +178,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
 
   void _readSettings() {
     _settings = appSettings();
+    _remoteConnectionCount = listConnections().length;
     _access = accessView();
     String? session;
     LibrarySettingsView? library;
@@ -507,7 +510,9 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       case _Category.credentials:
         return _access.target?.keyFileName != null ? '主密码 · 密钥文件' : '主密码';
       case _Category.remote:
-        return _settings.dropboxEnabled ? 'Dropbox 已开启' : 'Dropbox 未开启';
+        return _remoteConnectionCount > 0
+            ? '已连接 $_remoteConnectionCount 个'
+            : (_settings.dropboxEnabled ? 'Dropbox 已开启' : '未连接');
       case _Category.diagnostics:
         final status = diagnosticStatus();
         if (!status.enabled) return '未开启';

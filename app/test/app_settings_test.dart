@@ -40,6 +40,52 @@ class _FakeApi implements RustLibApi {
   bool canDisableDropbox = true;
   DropboxSupportErrorView? dropboxError;
   final dropboxCalls = <({bool enabled, String? appKey})>[];
+  List<ConnectionSummaryView> connections = [];
+  int beginAuthCalls = 0;
+  final reauthorizedIds = <String>[];
+  final deletedIds = <String>[];
+
+  @override
+  List<ConnectionSummaryView> crateApiRemoteListConnections() =>
+      List.of(connections);
+
+  @override
+  Future<ReplyView> crateApiRemoteBeginDropboxAuth() async {
+    beginAuthCalls++;
+    return const ReplyView(
+      changed: true,
+      effects: [],
+      events: [EventView.dropboxAuthCancelled()],
+    );
+  }
+
+  @override
+  Future<ReplyView> crateApiRemoteReauthorizeDropboxConnection({
+    required String connectionId,
+  }) async {
+    reauthorizedIds.add(connectionId);
+    return const ReplyView(
+      changed: true,
+      effects: [],
+      events: [EventView.connectionsChanged()],
+    );
+  }
+
+  @override
+  Future<ReplyView> crateApiRemoteDeleteConnection({
+    required String connectionId,
+  }) async {
+    deletedIds.add(connectionId);
+    connections = [
+      for (final item in connections)
+        if (item.id != connectionId) item,
+    ];
+    return const ReplyView(
+      changed: true,
+      effects: [],
+      events: [EventView.connectionsChanged()],
+    );
+  }
 
   final saved = <ColorStyleView>[];
 
@@ -351,6 +397,10 @@ void main() {
       ..canDisableDropbox = true
       ..dropboxError = null
       ..dropboxCalls.clear()
+      ..connections = []
+      ..beginAuthCalls = 0
+      ..reauthorizedIds.clear()
+      ..deletedIds.clear()
       ..saved.clear(),
   );
 
@@ -1175,5 +1225,164 @@ void main() {
       isFalse,
     );
     expect(keyed('settings-dropbox-app-key'), findsNothing);
+  });
+
+  testWidgets('远端存储显示已连接分区：空提示与添加 WebDAV，Dropbox 入口随开关出现', (tester) async {
+    await pump(tester);
+    await select(tester, 'remote');
+    expect(find.text('已连接'), findsOneWidget);
+    expect(keyed('settings-connections-empty'), findsOneWidget);
+    expect(
+      find.text('暂无远端连接。添加 WebDAV 或开启 Dropbox 后即可打开远端密码库。'),
+      findsOneWidget,
+    );
+    expect(keyed('settings-add-webdav'), findsOneWidget);
+    expect(keyed('settings-add-dropbox'), findsNothing);
+  });
+
+  testWidgets('开启 Dropbox 后显示连接 Dropbox 按钮', (tester) async {
+    api
+      ..dropboxEnabled = true
+      ..dropboxAppKey = 'synthetic-app-key';
+    await pump(tester);
+    await select(tester, 'remote');
+    expect(keyed('settings-add-webdav'), findsOneWidget);
+    expect(keyed('settings-add-dropbox'), findsOneWidget);
+    expect(find.text('连接 Dropbox'), findsOneWidget);
+  });
+
+  testWidgets('已连接的 WebDAV 与 Dropbox 行出现在设置里，同名不重复标注', (tester) async {
+    api
+      ..dropboxEnabled = true
+      ..dropboxAppKey = 'synthetic-app-key'
+      ..connections = const [
+        ConnectionSummaryView(
+          id: 'c-web',
+          kind: ConnectionKindView.webDav,
+          displayName: '合成 NAS',
+        ),
+        ConnectionSummaryView(
+          id: 'c-box',
+          kind: ConnectionKindView.dropbox,
+          displayName: 'Dropbox',
+        ),
+      ];
+    await pump(tester);
+    await select(tester, 'remote');
+    expect(keyed('settings-connections-empty'), findsNothing);
+    expect(keyed('settings-connection-c-web'), findsOneWidget);
+    expect(keyed('settings-connection-c-box'), findsOneWidget);
+    expect(find.text('合成 NAS'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: keyed('settings-connection-c-box'),
+        matching: find.text('Dropbox'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: keyed('settings-connection-c-web'),
+        matching: find.text('WebDAV'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('删除连接经确认后移除该行，取消则保留', (tester) async {
+    api.connections = const [
+      ConnectionSummaryView(
+        id: 'c-web',
+        kind: ConnectionKindView.webDav,
+        displayName: '合成 NAS',
+      ),
+    ];
+    await pump(tester);
+    await select(tester, 'remote');
+    await tester.tap(keyed('settings-connection-more-c-web'));
+    await tester.pumpAndSettle();
+    await tester.tap(keyed('settings-connection-delete-c-web'));
+    await tester.pumpAndSettle();
+    expect(find.text('删除连接？'), findsOneWidget);
+    await tester.tap(keyed('settings-delete-cancel'));
+    await tester.pumpAndSettle();
+    expect(api.deletedIds, isEmpty);
+    expect(keyed('settings-connection-c-web'), findsOneWidget);
+
+    await tester.tap(keyed('settings-connection-more-c-web'));
+    await tester.pumpAndSettle();
+    await tester.tap(keyed('settings-connection-delete-c-web'));
+    await tester.pumpAndSettle();
+    await tester.tap(keyed('settings-delete-confirm'));
+    await tester.pumpAndSettle();
+    expect(api.deletedIds, ['c-web']);
+    expect(keyed('settings-connection-c-web'), findsNothing);
+    expect(keyed('settings-connections-empty'), findsOneWidget);
+  });
+
+  testWidgets('连接 Dropbox 调用 Rust 授权，重新授权调用对应连接', (tester) async {
+    api
+      ..dropboxEnabled = true
+      ..dropboxAppKey = 'synthetic-app-key'
+      ..connections = const [
+        ConnectionSummaryView(
+          id: 'c-box',
+          kind: ConnectionKindView.dropbox,
+          displayName: 'Dropbox',
+        ),
+      ];
+    await pump(tester);
+    await select(tester, 'remote');
+    await tester.tap(keyed('settings-add-dropbox'));
+    await tester.pumpAndSettle();
+    expect(api.beginAuthCalls, 1);
+
+    await tester.tap(keyed('settings-connection-more-c-box'));
+    await tester.pumpAndSettle();
+    await tester.tap(keyed('settings-connection-reauth-c-box'));
+    await tester.pumpAndSettle();
+    expect(api.reauthorizedIds, ['c-box']);
+  });
+
+  testWidgets('窄屏分类摘要显示已连接数量', (tester) async {
+    api.connections = const [
+      ConnectionSummaryView(
+        id: 'c-web',
+        kind: ConnectionKindView.webDav,
+        displayName: '合成 NAS',
+      ),
+      ConnectionSummaryView(
+        id: 'c-web-2',
+        kind: ConnectionKindView.webDav,
+        displayName: '合成 NAS 二',
+      ),
+    ];
+    await pump(
+      tester,
+      size: const Size(390, 844),
+      platform: TargetPlatform.android,
+    );
+    final item = keyed('settings-category-remote');
+    await tester.ensureVisible(item);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: item, matching: find.text('已连接 2 个')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('窄屏分类摘要在无连接时显示未连接', (tester) async {
+    await pump(
+      tester,
+      size: const Size(390, 844),
+      platform: TargetPlatform.android,
+    );
+    final item = keyed('settings-category-remote');
+    await tester.ensureVisible(item);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: item, matching: find.text('未连接')),
+      findsOneWidget,
+    );
   });
 }
