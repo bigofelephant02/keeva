@@ -82,30 +82,26 @@ ANDROID_NDK ?= $(ANDROID_HOME_RESOLVED)/ndk/$(ANDROID_NDK_VERSION)
 ANDROID_NDK_BIN ?= $(firstword $(wildcard $(ANDROID_NDK)/toolchains/llvm/prebuilt/*))/bin
 ANDROID_JNILIBS := $(DESKTOP)/android/app/src/main/jniLibs
 
-# 交叉编译 Android Rust 动态库（arm64-v8a 与 x86_64），并校验 16 KB 页对齐。
+# 交叉编译 Android Rust 动态库（仅 arm64-v8a），并校验 16 KB 页对齐。
 build-rust-android:
 	@test -d "$(ANDROID_NDK_BIN)" || { echo "未找到 Android NDK 工具链：$(ANDROID_NDK)"; exit 1; }
-	mkdir -p "$(ANDROID_JNILIBS)/arm64-v8a" "$(ANDROID_JNILIBS)/x86_64"
+	rm -rf "$(ANDROID_JNILIBS)/x86_64"
+	mkdir -p "$(ANDROID_JNILIBS)/arm64-v8a"
 	CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$(ANDROID_NDK_BIN)/aarch64-linux-android$(ANDROID_API)-clang" \
 		CC_aarch64_linux_android="$(ANDROID_NDK_BIN)/aarch64-linux-android$(ANDROID_API)-clang" \
 		AR_aarch64_linux_android="$(ANDROID_NDK_BIN)/llvm-ar" \
 		CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
 		cargo build $(CARGO_ARGS) --locked -p keelune_facade --target aarch64-linux-android --release
 	cp target/aarch64-linux-android/release/libkeelune_facade.so "$(ANDROID_JNILIBS)/arm64-v8a/libkeelune_facade.so"
-	CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$(ANDROID_NDK_BIN)/x86_64-linux-android$(ANDROID_API)-clang" \
-		CC_x86_64_linux_android="$(ANDROID_NDK_BIN)/x86_64-linux-android$(ANDROID_API)-clang" \
-		AR_x86_64_linux_android="$(ANDROID_NDK_BIN)/llvm-ar" \
-		CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
-		cargo build $(CARGO_ARGS) --locked -p keelune_facade --target x86_64-linux-android --release
-	cp target/x86_64-linux-android/release/libkeelune_facade.so "$(ANDROID_JNILIBS)/x86_64/libkeelune_facade.so"
-	@for abi in arm64-v8a x86_64; do \
+	@for abi in arm64-v8a; do \
 		"$(ANDROID_NDK_BIN)/llvm-readelf" -l "$(ANDROID_JNILIBS)/$$abi/libkeelune_facade.so" | \
 		python3 -c 'import sys; lines = [l for l in sys.stdin if "LOAD" in l]; aligns = [l.split()[-1] for l in lines]; print(sys.argv[1], "LOAD aligns:", aligns); assert aligns and all(int(a, 16) >= 0x4000 for a in aligns), f"16 KB alignment failed: {aligns}"' "$$abi"; \
 	done
 
 # 改了 Android Kotlin/Gradle 工程或 Rust 门面后构建 Debug APK。
 build-android: build-rust-android
-	cd $(DESKTOP) && $(FLUTTER) build apk --debug
+	cd $(DESKTOP) && $(FLUTTER) build apk --debug --target-platform android-arm64
+	@python3 -c 'from zipfile import ZipFile; archive = ZipFile("$(DESKTOP)/build/app/outputs/flutter-apk/app-debug.apk"); abis = sorted({name.split("/")[1] for name in archive.namelist() if name.startswith("lib/") and len(name.split("/")) > 2}); print("APK ABIs:", abis); assert abis == ["arm64-v8a"], f"Unexpected APK ABIs: {abis}"'
 
 # 运行 Android Kotlin JVM 合约单测；零用例时失败。
 test-android:
