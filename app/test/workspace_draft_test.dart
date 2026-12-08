@@ -1485,4 +1485,50 @@ void main() {
     expect(nameRect.width, closeTo(valueRect.width, 1));
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('草稿无修改时点击侧边栏或条目直接退出草稿并跳转', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'workspace-new-entry');
+    expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
+
+    await tapWorkspace(t, 'workspace-favorites');
+    expect(find.text('放弃修改？'), findsNothing);
+    expect(workspaceKey('workspace-draft-editor'), findsNothing);
+    expect(api.discarded, hasLength(1));
+    expect(api.workspaceQueries.last.scope.kind, ScopeKindView.favorites);
+
+    await tapWorkspace(t, 'group-all');
+    await tapWorkspace(t, 'workspace-new-entry');
+    expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
+    await tapWorkspace(t, 'entry-synthetic');
+    expect(find.text('放弃修改？'), findsNothing);
+    expect(workspaceKey('workspace-draft-editor'), findsNothing);
+    expect(workspaceKey('workspace-edit-entry'), findsOneWidget);
+  });
+
+  testWidgets('草稿有修改时点击侧边栏或条目先提示放弃，取消保留草稿，确认后再跳转', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'workspace-new-entry');
+    await t.enterText(field('workspace-draft-title'), '未保存标题');
+    await t.pumpAndSettle();
+
+    await tapWorkspace(t, 'workspace-favorites');
+    expect(find.text('放弃修改？'), findsOneWidget);
+    await t.tap(find.text('继续编辑'));
+    await t.pumpAndSettle();
+    expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
+    expect(api.discarded, isEmpty);
+    expect(
+      api.workspaceQueries.last.scope.kind,
+      isNot(ScopeKindView.favorites),
+    );
+
+    await tapWorkspace(t, 'entry-synthetic');
+    expect(find.text('放弃修改？'), findsOneWidget);
+    await t.tap(find.text('放弃修改'));
+    await t.pumpAndSettle();
+    expect(workspaceKey('workspace-draft-editor'), findsNothing);
+    expect(api.discarded, hasLength(1));
+    expect(workspaceKey('workspace-edit-entry'), findsOneWidget);
+  });
 }
