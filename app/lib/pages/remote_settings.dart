@@ -16,6 +16,14 @@ import 'remote_sources.dart' show showWebdavConnectionDialog;
 
 const _dropboxRedirectUri = 'keelune://auth/dropbox';
 
+enum _RemoteSettingsAction {
+  addWebdav,
+  connectDropbox,
+  reauthorizeDropbox,
+  reauthorizeWebdav,
+  delete,
+}
+
 class RemoteSettings extends StatefulWidget {
   const RemoteSettings({
     super.key,
@@ -40,7 +48,8 @@ class _RemoteSettingsState extends State<RemoteSettings> {
   bool _draftEnable = false;
   bool _editingAppKey = false;
   bool _saving = false;
-  bool _connBusy = false;
+  _RemoteSettingsAction? _activeAction;
+  String? _activeConnectionId;
   String? _appKeyError;
   String? _feedback;
 
@@ -64,6 +73,8 @@ class _RemoteSettingsState extends State<RemoteSettings> {
   }
 
   bool get _showEditor => _draftEnable || _editingAppKey;
+
+  bool get _connBusy => _activeAction != null;
 
   bool get _busy => _saving || _connBusy;
 
@@ -206,11 +217,14 @@ class _RemoteSettingsState extends State<RemoteSettings> {
 
   Future<void> _runConnection(
     Future<void> Function() action, {
+    required _RemoteSettingsAction kind,
+    String? connectionId,
     bool notify = true,
   }) async {
     if (_connBusy || _saving) return;
     setState(() {
-      _connBusy = true;
+      _activeAction = kind;
+      _activeConnectionId = connectionId;
       _feedback = null;
     });
     widget.onBusyChanged(true);
@@ -221,7 +235,8 @@ class _RemoteSettingsState extends State<RemoteSettings> {
     } finally {
       if (mounted) {
         setState(() {
-          _connBusy = false;
+          _activeAction = null;
+          _activeConnectionId = null;
           _settings = appSettings();
           _connections = listConnections();
         });
@@ -247,42 +262,60 @@ class _RemoteSettingsState extends State<RemoteSettings> {
 
   Future<void> _addWebdav() async {
     var changed = false;
-    await _runConnection(() async {
-      changed = await showWebdavConnectionDialog(context, host: widget.host);
-    }, notify: false);
+    await _runConnection(
+      () async {
+        changed = await showWebdavConnectionDialog(context, host: widget.host);
+      },
+      kind: _RemoteSettingsAction.addWebdav,
+      notify: false,
+    );
     if (changed) await widget.host.notifyChanged();
   }
 
   Future<void> _connectDropbox() async {
     var changed = false;
-    await _runConnection(() async {
-      changed = await _runDropboxAuth(beginDropboxAuth());
-    }, notify: false);
+    await _runConnection(
+      () async {
+        changed = await _runDropboxAuth(beginDropboxAuth());
+      },
+      kind: _RemoteSettingsAction.connectDropbox,
+      notify: false,
+    );
     if (changed) await widget.host.notifyChanged();
   }
 
   Future<void> _reauthorize(ConnectionSummaryView connection) async {
     var changed = false;
-    await _runConnection(() async {
-      switch (connection.kind) {
-        case ConnectionKindView.webDav:
-          changed = await showWebdavConnectionDialog(
-            context,
-            host: widget.host,
-            reauthorizeConnection: connection,
-          );
-        case ConnectionKindView.dropbox:
-          changed = await _runDropboxAuth(
-            reauthorizeDropboxConnection(connectionId: connection.id),
-          );
-      }
-    }, notify: false);
+    await _runConnection(
+      () async {
+        switch (connection.kind) {
+          case ConnectionKindView.webDav:
+            changed = await showWebdavConnectionDialog(
+              context,
+              host: widget.host,
+              reauthorizeConnection: connection,
+            );
+          case ConnectionKindView.dropbox:
+            changed = await _runDropboxAuth(
+              reauthorizeDropboxConnection(connectionId: connection.id),
+            );
+        }
+      },
+      kind: connection.kind == ConnectionKindView.dropbox
+          ? _RemoteSettingsAction.reauthorizeDropbox
+          : _RemoteSettingsAction.reauthorizeWebdav,
+      connectionId: connection.id,
+      notify: false,
+    );
     if (changed) await widget.host.notifyChanged();
   }
 
   Future<void> _delete(ConnectionSummaryView connection) async {
     if (_connBusy || _saving) return;
-    setState(() => _connBusy = true);
+    setState(() {
+      _activeAction = _RemoteSettingsAction.delete;
+      _activeConnectionId = connection.id;
+    });
     widget.onBusyChanged(true);
     var deleted = false;
     var busy = false;
@@ -350,7 +383,8 @@ class _RemoteSettingsState extends State<RemoteSettings> {
     } finally {
       if (mounted) {
         setState(() {
-          _connBusy = false;
+          _activeAction = null;
+          _activeConnectionId = null;
           _settings = appSettings();
           _connections = listConnections();
         });
@@ -391,43 +425,51 @@ class _RemoteSettingsState extends State<RemoteSettings> {
               ],
             ),
           ),
-          KMenuAnchor(
-            alignEnd: true,
-            outerWidth: KPopover.contextWidth,
-            menuChildren: [
-              KMenuRow(
-                key: Key('settings-connection-reauth-${connection.id}'),
-                leading: const GlyphIcon(Glyph.globe),
-                label: '重新授权',
+          if (_activeAction == _RemoteSettingsAction.reauthorizeDropbox &&
+              _activeConnectionId == connection.id)
+            SizedBox.square(
+              key: Key('settings-connection-loading-${connection.id}'),
+              dimension: ui.metrics.target,
+              child: const Center(child: KSpinner()),
+            )
+          else
+            KMenuAnchor(
+              alignEnd: true,
+              outerWidth: KPopover.contextWidth,
+              menuChildren: [
+                KMenuRow(
+                  key: Key('settings-connection-reauth-${connection.id}'),
+                  leading: const GlyphIcon(Glyph.globe),
+                  label: '重新授权',
+                  onPressed: _connBusy || _saving
+                      ? null
+                      : () => unawaited(_reauthorize(connection)),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: KSpace.xs),
+                  child: Divider(height: KStroke.border),
+                ),
+                KMenuRow(
+                  key: Key('settings-connection-delete-${connection.id}'),
+                  destructive: true,
+                  leading: const GlyphIcon(Glyph.trash),
+                  label: '删除连接',
+                  onPressed: _connBusy || _saving
+                      ? null
+                      : () => unawaited(_delete(connection)),
+                ),
+              ],
+              builder: (context, controller) => KIconAction(
+                key: Key('settings-connection-more-${connection.id}'),
+                label: '更多操作 · ${connection.displayName}',
+                glyph: Glyph.more,
                 onPressed: _connBusy || _saving
                     ? null
-                    : () => unawaited(_reauthorize(connection)),
+                    : () => controller.isOpen
+                          ? controller.close()
+                          : controller.open(),
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: KSpace.xs),
-                child: Divider(height: KStroke.border),
-              ),
-              KMenuRow(
-                key: Key('settings-connection-delete-${connection.id}'),
-                destructive: true,
-                leading: const GlyphIcon(Glyph.trash),
-                label: '删除连接',
-                onPressed: _connBusy || _saving
-                    ? null
-                    : () => unawaited(_delete(connection)),
-              ),
-            ],
-            builder: (context, controller) => KIconAction(
-              key: Key('settings-connection-more-${connection.id}'),
-              label: '更多操作 · ${connection.displayName}',
-              glyph: Glyph.more,
-              onPressed: _connBusy || _saving
-                  ? null
-                  : () => controller.isOpen
-                        ? controller.close()
-                        : controller.open(),
             ),
-          ),
         ],
       ),
     );
@@ -435,6 +477,9 @@ class _RemoteSettingsState extends State<RemoteSettings> {
 
   Widget _connectionsSection(KUi ui) {
     final disabled = _saving || _connBusy;
+    final dropboxBusy =
+        _activeAction == _RemoteSettingsAction.connectDropbox ||
+        _activeAction == _RemoteSettingsAction.reauthorizeDropbox;
     return SettingsSection(
       title: '已连接',
       child: SettingsRows(
@@ -445,26 +490,49 @@ class _RemoteSettingsState extends State<RemoteSettings> {
               top: KSpace.sm,
               bottom: KSpace.sm,
             ),
-            child: Wrap(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               spacing: KSpace.sm,
-              runSpacing: KSpace.sm,
               children: [
-                KButton(
-                  '添加 WebDAV',
-                  key: const Key('settings-add-webdav'),
-                  kind: KButtonKind.tonal,
-                  glyph: Glyph.plus,
-                  onPressed: disabled ? null : () => unawaited(_addWebdav()),
+                Wrap(
+                  spacing: KSpace.sm,
+                  runSpacing: KSpace.sm,
+                  children: [
+                    KButton(
+                      '添加 WebDAV',
+                      key: const Key('settings-add-webdav'),
+                      kind: KButtonKind.tonal,
+                      glyph: Glyph.plus,
+                      onPressed: disabled
+                          ? null
+                          : () => unawaited(_addWebdav()),
+                    ),
+                    if (_settings.dropboxEnabled)
+                      KButton(
+                        '连接 Dropbox',
+                        key: const Key('settings-add-dropbox'),
+                        kind: KButtonKind.tonal,
+                        glyph: Glyph.providerDropbox,
+                        busy:
+                            _activeAction ==
+                            _RemoteSettingsAction.connectDropbox,
+                        onPressed: disabled
+                            ? null
+                            : () => unawaited(_connectDropbox()),
+                      ),
+                  ],
                 ),
-                if (_settings.dropboxEnabled)
-                  KButton(
-                    '连接 Dropbox',
-                    key: const Key('settings-add-dropbox'),
-                    kind: KButtonKind.tonal,
-                    glyph: Glyph.providerDropbox,
-                    onPressed: disabled
-                        ? null
-                        : () => unawaited(_connectDropbox()),
+                if (dropboxBusy)
+                  KRemoteStatus(
+                    key: const Key('settings-remote-loading'),
+                    message:
+                        _activeAction ==
+                            _RemoteSettingsAction.reauthorizeDropbox
+                        ? '正在重新授权 Dropbox…'
+                        : '正在连接 Dropbox…',
+                    error: false,
+                    loading: true,
                   ),
               ],
             ),

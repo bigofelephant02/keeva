@@ -13,6 +13,7 @@ import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -1153,4 +1154,139 @@ void main() {
       ]);
     },
   );
+
+  testWidgets('0 连接点击 Dropbox 与 1+ 连接重新授权时显示明确 loading 状态', (tester) async {
+    api.connections = const [];
+    final connectPending = Completer<ReplyView>();
+    api.dropboxReply = () => connectPending.future;
+    await mountRemoteShell(tester, api);
+    await tapRemote(tester, 'open-remote');
+    await tester.tap(remoteKey('add-dropbox'));
+    await tester.pump();
+    expect(remoteKey('add-dropbox-loading'), findsOneWidget);
+    expect(remoteKey('remote-connections-loading'), findsOneWidget);
+    expect(find.text('正在连接 Dropbox…'), findsOneWidget);
+    connectPending.complete(
+      remoteEvents([const EventView.dropboxAuthCancelled()]),
+    );
+    await tester.pumpAndSettle();
+    expect(remoteKey('add-dropbox-loading'), findsNothing);
+    expect(remoteKey('remote-connections-loading'), findsNothing);
+
+    await tapRemote(tester, 'remote-close');
+    api.resetRemote();
+    final reauthPending = Completer<ReplyView>();
+    api.dropboxReply = () => reauthPending.future;
+    await mountRemoteShell(tester, api);
+    await tapRemote(tester, 'open-remote');
+    await tapRemote(tester, 'more-dropbox-synthetic');
+    await tester.tap(remoteKey('reauth-dropbox-synthetic'));
+    await tester.pump();
+    expect(remoteKey('reauth-loading-dropbox-synthetic'), findsOneWidget);
+    expect(remoteKey('remote-connections-loading'), findsOneWidget);
+    expect(find.text('正在重新授权 Dropbox…'), findsOneWidget);
+    expect(tester.widget<KButton>(remoteKey('remote-add-menu')).busy, isFalse);
+    expect(
+      tester.widget<KButton>(remoteKey('remote-add-menu')).onPressed,
+      isNull,
+    );
+    expect(
+      tester.widget<KIconAction>(remoteKey('more-dav-synthetic')).onPressed,
+      isNull,
+    );
+    await tester.tap(
+      remoteKey('connection-dav-synthetic'),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    expect(api.folderRequests, isEmpty);
+    expect(
+      tester.widget<KIconAction>(remoteKey('remote-close')).onPressed,
+      isNotNull,
+    );
+    reauthPending.complete(
+      remoteEvents([const EventView.connectionsChanged()]),
+    );
+    await tester.pumpAndSettle();
+    expect(remoteKey('reauth-loading-dropbox-synthetic'), findsNothing);
+    expect(remoteKey('remote-connections-loading'), findsNothing);
+  });
+
+  testWidgets('WebDAV 提交、仅添加对话框文案与目录浏览 loading 均显示转圈提示', (tester) async {
+    final submitPending = Completer<ReplyView>();
+    api.addReply = () => submitPending.future;
+    await mountRemoteShell(tester, api);
+    await tapRemote(tester, 'open-remote');
+    await tapRemote(tester, 'remote-add-menu');
+    await tapRemote(tester, 'add-webdav');
+    await fillWebdav(tester);
+    await tester.ensureVisible(remoteKey('webdav-submit'));
+    await tester.tap(remoteKey('webdav-submit'));
+    await tester.pump();
+    expect(remoteKey('webdav-loading'), findsOneWidget);
+    expect(find.text('正在连接 WebDAV…'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: remoteKey('webdav-loading'),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    submitPending.complete(
+      remoteEvents([
+        const EventView.connectionFailed(error: RemoteErrorView.invalidUrl),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    expect(remoteKey('webdav-loading'), findsNothing);
+
+    await tapRemote(tester, 'remote-close');
+    final browsePending = Completer<ReplyView>();
+    api.browseReplyRemote = (_) => browsePending.future;
+    await tapRemote(tester, 'open-remote');
+    await tester.tap(remoteKey('connection-dav-synthetic'));
+    await tester.pump();
+    expect(remoteKey('remote-loading'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: remoteKey('remote-loading'),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    browsePending.complete(
+      remoteEvents([
+        const EventView.remoteBrowseFailed(
+          error: RemoteErrorView.networkUnavailable,
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+
+    await tapRemote(tester, 'remote-close');
+    const platform = RemoteTestPlatform();
+    final host = EffectHost(platform, clock: () => BigInt.from(424242));
+    addTearDown(host.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: RemoteSourcesPanel(
+            host: host,
+            webdavOnly: true,
+            onClose: () {},
+            onWebdavSaved: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: remoteKey('webdav-submit'),
+        matching: find.text('添加连接'),
+      ),
+      findsOneWidget,
+    );
+  });
 }
