@@ -42,13 +42,14 @@
 | `openURL` | 只允许 `http` 与 `https` 协议，使用系统浏览器 `Intent.ACTION_VIEW` 打开。 |
 | 系统事件流 | 通过 `EventChannel` 上报 `screenLocked`（`ACTION_SCREEN_OFF` / `KeyguardManager` 锁定广播）、`appActivated`（`onResume` 时发送，并触发 `effect_host.dart` 按墙钟立即重算 Doze 期间过期的 `WakeAt` 自动锁定与剪贴板清除期限）、`appDeactivated`（`onStop`）、`willSleep` 与 `didWake`。桌面 `requestClose` / `applicationWillTerminate` 关闭流程不适用于 Android。 |
 | `pickPhotoImage` | 调用系统相册 `PickVisualMedia` 选取单张图片，仅按有界像素尺寸下采样并编码为有界 PNG 字节数组返回，不解析图片内容。 |
-| `captureCameraImage` | 拉起 `CameraCaptureActivity` 使用 CameraX 进行单帧内存拍摄（不写磁盘临时文件），转为灰度有界 PNG 字节数组返回，不解析二维码语义。 |
+| `captureCameraImage` | 拉起沉浸式 `CameraCaptureActivity`，使用 CameraX 绑定预览、单帧拍摄与后台预览帧分析。预览帧在内存中检测二维条码出现以自动触发快门，同时提供手动快门回退、点按对焦与手电筒开关。自动或手动触发均只交付单帧完整的有界灰度 PNG 字节数组（不写磁盘临时文件、不输出连续视频流、不裁剪单码区域、不解析条码载荷或筛选候选）。 |
 | `clipboardReadImage` | 从系统剪贴板读取 `image/*` 项的有界 PNG；无图像返回 `empty`，超限返回 `tooLarge`，只读不解码业务内容。 |
 
 ### 3.2 移动端二维码采集（复用 `totp::qr`）
 
 - 共享 Rust `totp::qr` 核心已接入 `PickVisualMedia` 相册选图（`pickPhotoImage`）、CameraX 单帧拍摄（`captureCameraImage`）与剪贴板读图（`clipboardReadImage`）整条链路。
-- 跨层链路覆盖 `docs/architecture.md`、`crates/keelune_platform`、`crates/keelune_core/src/session/draft/totp_setup.rs`、`crates/keelune_facade`（`make frb`）、`app/lib/platform/platform_channel.dart`、`app/lib/host/effect_host.dart`、`app/lib/pages/workspace_totp_setup.dart`、Android Kotlin 宿主（`MobileImageCapture.kt`、`CameraCaptureActivity.kt`、`BoundedImageCodec.kt`），以及 macOS `app/macos/Runner/MainFlutterWindow.swift`（显式返回 `unsupported`）。
+- 相机预览可检测 Y 平面中二维条码出现以自动触发快门，并立即丢弃探测所得文本；自动触发与手动快门均编码并交回完整图像帧的有界灰度 PNG（不裁剪单码区域），使条码内容解码、`NotOtpAuth`、`MultipleQrCodes`、`UnsupportedHotp`、参数校验及会话/草稿修订撤销仍由共享 Rust 独占判定。
+- 跨层链路覆盖 `docs/architecture.md`、`crates/keelune_platform`、`crates/keelune_core/src/session/draft/totp_setup.rs`、`crates/keelune_facade`（`make frb`）、`app/lib/platform/platform_channel.dart`、`app/lib/host/effect_host.dart`、`app/lib/pages/workspace_totp_setup.dart`、Android Kotlin 宿主（`MobileImageCapture.kt`、`CameraCaptureActivity.kt`、`QrFrameTrigger.kt`、`BoundedImageCodec.kt`），以及 macOS `app/macos/Runner/MainFlutterWindow.swift`（显式返回 `unsupported`）。
 
 ### 3.3 明确返回 `unsupported` 的能力
 
