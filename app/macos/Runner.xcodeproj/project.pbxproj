@@ -21,6 +21,13 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		3BDA6A000000000000000004 /* WebAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BDA6A000000000000000003 /* WebAuth.swift */; };
+		3BDA6A000000000000000005 /* WebAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BDA6A000000000000000003 /* WebAuth.swift */; };
+		3BDA6A000000000000000006 /* WebAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BDA6A000000000000000003 /* WebAuth.swift */; };
+		3BDA6A000000000000000008 /* AuthenticationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3BDA6A000000000000000007 /* AuthenticationServices.framework */; };
+		3BDA6A000000000000000009 /* AuthenticationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3BDA6A000000000000000007 /* AuthenticationServices.framework */; };
+		3BDA6A00000000000000000A /* AuthenticationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3BDA6A000000000000000007 /* AuthenticationServices.framework */; };
+		3BDA6A000000000000000002 /* WebAuthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BDA6A000000000000000001 /* WebAuthTests.swift */; };
 		933A5E4178504C9AA4B00005 /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 933A5E4178504C9AA4B00004 /* ScreenCapture.swift */; };
 		933A5E4178504C9AA4B00006 /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 933A5E4178504C9AA4B00004 /* ScreenCapture.swift */; };
 		933A5E4178504C9AA4B00007 /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 933A5E4178504C9AA4B00004 /* ScreenCapture.swift */; };
@@ -113,6 +120,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		3BDA6A000000000000000003 /* WebAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuth.swift; sourceTree = "<group>"; };
+		3BDA6A000000000000000007 /* AuthenticationServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AuthenticationServices.framework; path = System/Library/Frameworks/AuthenticationServices.framework; sourceTree = SDKROOT; };
+		3BDA6A000000000000000001 /* WebAuthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuthTests.swift; sourceTree = "<group>"; };
 		933A5E4178504C9AA4B00004 /* ScreenCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapture.swift; sourceTree = "<group>"; };
 		933A5E4178504C9AA4B00008 /* ScreenCaptureKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ScreenCaptureKit.framework; path = System/Library/Frameworks/ScreenCaptureKit.framework; sourceTree = SDKROOT; };
 		933A5E4178504C9AA4B00000 /* ClipboardImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardImage.swift; sourceTree = "<group>"; };
@@ -162,6 +172,7 @@
 			files = (
 				AFE096A8C40A6634F1260A86 /* Cocoa.framework in Frameworks */,
 				933A5E4178504C9AA4B0000B /* ScreenCaptureKit.framework in Frameworks */,
+				3BDA6A00000000000000000A /* AuthenticationServices.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -170,6 +181,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				933A5E4178504C9AA4B00009 /* ScreenCaptureKit.framework in Frameworks */,
+				3BDA6A000000000000000008 /* AuthenticationServices.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -179,6 +191,7 @@
 			files = (
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
 				933A5E4178504C9AA4B0000A /* ScreenCaptureKit.framework in Frameworks */,
+				3BDA6A000000000000000009 /* AuthenticationServices.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -188,6 +201,7 @@
 		331C80D6294CF71000263BE5 /* RunnerTests */ = {
 			isa = PBXGroup;
 			children = (
+				3BDA6A000000000000000001 /* WebAuthTests.swift */,
 				5EB8B0183A6D4C9DBB07740A /* LocalIPCTests.swift */,
 				331C80D7294CF71000263BE5 /* RunnerTests.swift */,
 				F8417B03A6E1426D81819210 /* SecureKeyboardGuardTests.swift */,
@@ -263,6 +277,7 @@
 				0ACA437BBD834319A1FE29B4 /* SecureKeyboardGuard.swift */,
 				933A5E4178504C9AA4B00000 /* ClipboardImage.swift */,
 				933A5E4178504C9AA4B00004 /* ScreenCapture.swift */,
+				3BDA6A000000000000000003 /* WebAuth.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				8048354DB28F4331A88D38AF /* SettingsWindowGeometry.swift */,
 				616CA2589FB64141973F6705 /* SettingsWindowTokens.g.swift */,
@@ -281,6 +296,7 @@
 			isa = PBXGroup;
 			children = (
 				933A5E4178504C9AA4B00008 /* ScreenCaptureKit.framework */,
+				3BDA6A000000000000000007 /* AuthenticationServices.framework */,
 				F5A0A6D530801ED1C2E20F7E /* OS X */,
 			);
 			name = Frameworks;
@@ -541,6 +557,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3BDA6A000000000000000002 /* WebAuthTests.swift in Sources */,
+				3BDA6A000000000000000004 /* WebAuth.swift in Sources */,
 				F9E07A114D6742EBBC9E2761 /* SettingsWindowGeometry.swift in Sources */,
 				37578E7E65F749959995ECE6 /* SettingsWindowTokens.g.swift in Sources */,
 				331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */,
@@ -571,6 +589,7 @@
 				8246EFDCB3CB4775AD4C130B /* SecureKeyboardGuard.swift in Sources */,
 				933A5E4178504C9AA4B00002 /* ClipboardImage.swift in Sources */,
 				933A5E4178504C9AA4B00006 /* ScreenCapture.swift in Sources */,
+				3BDA6A000000000000000005 /* WebAuth.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				C5C7869D386928C2862DA652 /* ScopedFiles.swift in Sources */,
 				28096A7B8DD849E3A044217A /* LocalIPC.swift in Sources */,
@@ -586,6 +605,7 @@
 				6E671387AAC7C6A3BB2DC27A /* main.swift in Sources */,
 				933A5E4178504C9AA4B00003 /* ClipboardImage.swift in Sources */,
 				933A5E4178504C9AA4B00007 /* ScreenCapture.swift in Sources */,
+				3BDA6A000000000000000006 /* WebAuth.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

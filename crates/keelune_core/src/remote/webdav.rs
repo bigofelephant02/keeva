@@ -407,6 +407,7 @@ fn append_entry(
         display_name,
         kind,
         remote_version: item.etag.as_deref().and_then(strong_version),
+        file_id: None,
     };
     if let Some(previous) = entries.insert(path, entry.clone())
         && previous != entry

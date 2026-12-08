@@ -1,6 +1,7 @@
 //! Remote vault source values and redacted credentials.
 
 pub mod cache;
+pub mod dropbox;
 pub mod webdav;
 
 use std::fmt;
@@ -129,6 +130,8 @@ pub struct RemoteEntry {
     pub display_name: String,
     pub kind: RemoteEntryKind,
     pub remote_version: Option<RemoteVersion>,
+    /// Stable Dropbox file identity. WebDAV entries use their normalized path.
+    pub file_id: Option<String>,
 }
 
 impl fmt::Debug for RemoteEntry {
@@ -213,6 +216,13 @@ pub enum RemoteError {
     DropboxNotConfigured,
     AuthExpired,
     NetworkUnavailable,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RemoteWriteError {
+    Conflict,
+    OutcomeUncertain,
+    Failed(RemoteError),
 }
 
 impl fmt::Display for RemoteError {

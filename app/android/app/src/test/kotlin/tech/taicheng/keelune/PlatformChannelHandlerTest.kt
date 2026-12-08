@@ -231,6 +231,73 @@ class PlatformChannelHandlerTest {
     }
 
     @Test
+    fun webAuthChannelWaitsAndReturnsTheRawCallbackFromTheFormalAdapter() {
+        val launched = mutableListOf<String>()
+        val adapter = AndroidWebAuth(object : CustomTabsBackend {
+            override fun launch(authUrl: String) {
+                launched.add(authUrl)
+            }
+        })
+        val handler = PlatformChannelHandler(
+            supportDirectoryProvider = { "/synthetic" },
+            webAuthPort = adapter,
+        )
+        val responses = mutableListOf<DispatchResult>()
+        val authUrl = "https://example.invalid/authorize?state=synthetic"
+        val callbackUri = "keelune://auth/dropbox?code=synthetic%2Bvalue&state=unverified"
+        handler.dispatchAsync(
+            "openWebAuth",
+            mapOf("authUrl" to authUrl, "callbackScheme" to "keelune"),
+            responses::add,
+        )
+        assertEquals(listOf(authUrl), launched)
+        assertTrue("The channel must await the system callback", responses.isEmpty())
+        adapter.onNewIntent(callbackUri)
+        adapter.onNewIntent(callbackUri)
+        adapter.close()
+        assertEquals(listOf(DispatchResult.Success(callbackUri)), responses)
+    }
+
+    @Test
+    fun webAuthChannelForwardsCancellationAndClassifiedLaunchFailures() {
+        for (code in listOf("unsupported", "failed")) {
+            val adapter = AndroidWebAuth(object : CustomTabsBackend {
+                override fun launch(authUrl: String) {
+                    throw WebAuthException(code)
+                }
+            })
+            val handler = PlatformChannelHandler(
+                supportDirectoryProvider = { "/synthetic" },
+                webAuthPort = adapter,
+            )
+            assertEquals(
+                DispatchResult.Error(code),
+                dispatchSync(handler, "openWebAuth", mapOf(
+                    "authUrl" to "https://example.invalid/authorize",
+                    "callbackScheme" to "keelune",
+                )),
+            )
+        }
+        val adapter = AndroidWebAuth(object : CustomTabsBackend {
+            override fun launch(authUrl: String) = Unit
+        })
+        val handler = PlatformChannelHandler(
+            supportDirectoryProvider = { "/synthetic" },
+            webAuthPort = adapter,
+        )
+        val responses = mutableListOf<DispatchResult>()
+        handler.dispatchAsync(
+            "openWebAuth",
+            mapOf("authUrl" to "https://example.invalid/authorize", "callbackScheme" to "keelune"),
+            responses::add,
+        )
+        adapter.onPause()
+        adapter.onResume()
+        assertEquals(listOf(DispatchResult.Error("cancelled")), responses)
+        assertEquals(DispatchResult.Error("failed"), dispatchSync(handler, "openWebAuth"))
+    }
+
+    @Test
     fun unknownMethodReturnsNotImplemented() {
         val handler = PlatformChannelHandler(supportDirectoryProvider = { "/synthetic" })
         assertEquals(
