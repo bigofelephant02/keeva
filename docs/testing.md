@@ -60,7 +60,7 @@
 | 功能完成 | `make check`、`make test` | token 未过期；页面无尺寸数字（[UI 标准](ui.md)「页面不写尺寸数字」）；Rust fmt + clippy `-D warnings`；dart format、`flutter analyze --fatal-infos`；`cargo test --workspace` 与 `flutter test` |
 | 改了 Swift/Xcode 工程或要交付构建 | `make build-macos` | 先重编 `libkeelune_facade.a` 再 macOS Debug 构建 |
 | 解锁改版的 macOS 验收 | `make test-swift`，交付原生测试结果 | 运行实际 Swift 用例，记录发现、通过、失败和跳过数以及 `.xcresult`；零用例标为缺项 |
-| 改了 Android/Gradle 工程或交付 APK | `make build-android` | 先交叉编译 `arm64-v8a` / `x86_64` `libkeelune_facade.so`（校验 16 KB 页对齐），再 Android Debug APK 构建 |
+| 改了 Android/Gradle 工程或交付 APK | `make build-android` | 先交叉编译仅 `arm64-v8a` 的 `libkeelune_facade.so`（校验 16 KB 页对齐），再 Android Debug APK 构建 |
 | 改了 Android Kotlin 原生适配器 | `make test-android` | 运行 Kotlin JVM 合约单测并统计通过、失败、跳过数；零用例失败 |
 | 改了 Chrome 扩展或通信协议 | `make test-extension` | 用 Rust 的 `wasm32-unknown-unknown` 目标构建扩展。Node.js 验证字段选择、配对和加密通信。仅构建时运行 `make build-extension`。 |
 | 改了 macOS 安装包或 Chrome 主机登记 | `make test-package-macos` | 解包核对应用、主机清单和路径。实机验收另查签名、公证、安装、升级、卸载及 Chrome 首次连接。 |

@@ -6,7 +6,7 @@
 
 ## 1. 目标与范围
 
-- **最低版本与架构**：Android 14（API 34+），发布 ABI 为 `arm64-v8a`（模拟器开发包含 `x86_64`），原生库启用 16 KB 页对齐（`-Wl,-z,max-page-size=16384`）。
+- **最低版本与架构**：Android 14（API 34+）。Debug 与 Release APK 仅打包 `arm64-v8a`。原生库启用 16 KB 页对齐（`-Wl,-z,max-page-size=16384`）。
 - **代码复用**：直接复用共享 Rust（`keelune_core`、`keelune_facade`）与 Flutter 移动端界面（`app/lib/`）。平台只实现[能力清单](../architecture.md#能力清单)中的系统操作，不持有业务状态，也不复制产品流程。
 - **不在本轮范围**：Android 系统自动填充服务（`AutofillService` / Credential Manager）、Chrome 本地进程通信、桌面多窗口与系统菜单、屏幕截图采集（`captureScreenImage`）。
 
@@ -93,7 +93,8 @@
 
 - **Cargo 输出**：在 `crates/keelune_facade/Cargo.toml` 增加 `cdylib`，使 Rust 编译产出 `libkeelune_facade.so`。
 - **Dart 动态库加载**：在 `app/lib/main.dart` 按运行平台区分 `ExternalLibrary`：Apple 平台保留 `ExternalLibrary.process(iKnowHowToUseIt: true)`，Android 加载 `ExternalLibrary.open('libkeelune_facade.so')`。
-- **NDK 交叉编译**：使用 Android NDK 工具链编译 `aarch64-linux-android` 与 `x86_64-linux-android` 目标，传参 `-Wl,-z,max-page-size=16384`，并将产物放入 `app/android/app/src/main/jniLibs/<abi>/libkeelune_facade.so`。
+- **NDK 交叉编译**：使用 Android NDK 工具链只编译 `aarch64-linux-android` 目标。传参 `-Wl,-z,max-page-size=16384`。将产物放入 `app/android/app/src/main/jniLibs/arm64-v8a/libkeelune_facade.so`。
+- **APK 架构限制**：Flutter 使用 `--target-platform android-arm64`。Gradle 设置 `arm64-v8a` 过滤，并排除其他架构的依赖库。打包排除规则适用于 Debug 与 Release。`make build-android` 检查最终 APK 仅含 `arm64-v8a`。
 - **双向合约测试**：扩展 `crates/keelune_platform/tests/contract.rs`，为 Kotlin 宿主设置独立断言集合（不照搬 Swift 的 7 个桌面 UI 窗口端口与 9 类桌面/IPC 事件）：
   1. Kotlin `MethodChannel` 分发表必须精确等于 `CAPABILITIES` 的 32 项能力（无遗漏、无未登记、无禁用词）；
   2. Kotlin `EventChannel` 发送的事件集必须精确匹配 Android 声明的 5 类 `SystemEvent`（`screenLocked`、`willSleep`、`didWake`、`appActivated`、`appDeactivated`），且为 Dart 接收事件集的子集。
