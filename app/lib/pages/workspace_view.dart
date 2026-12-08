@@ -800,7 +800,11 @@ class _WorkspaceState extends State<Workspace> {
             },
             child: Builder(
               builder: (context) {
-                final hasBanner = _saveBlock != null && draft == null;
+                final offlineCache =
+                    _start?.writeRestriction ==
+                    WriteRestrictionView.offlineCache;
+                final hasBanner =
+                    (_saveBlock != null && draft == null) || offlineCache;
                 final chrome = KWindowChrome.directionalPaddingOf(context);
                 final direction = Directionality.of(context);
                 final workspaceStack = Stack(
@@ -996,6 +1000,21 @@ class _WorkspaceState extends State<Workspace> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (offlineCache)
+                      Padding(
+                        padding: EdgeInsetsDirectional.fromSTEB(
+                          KSpace.md + chrome.start,
+                          KWindowChrome.topBarSpacing(
+                            context,
+                            fallback: KSpace.md,
+                          ),
+                          KSpace.md + chrome.end,
+                          0,
+                        ),
+                        child: const KOfflineCacheBanner(
+                          key: Key('offline-banner'),
+                        ),
+                      ),
                     if (_saveBlock case final block? when draft == null) ...[
                       if (chrome.top > 0)
                         SizedBox(

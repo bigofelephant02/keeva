@@ -16,6 +16,7 @@ use keelune_core::{
 
 use super::{
     access::BiometricMethod,
+    remote::RemoteErrorView,
     workspace_draft::{DraftAttachmentStatusView, TotpSetupStatusView},
     workspace_save::SaveEventView,
 };
@@ -1241,6 +1242,15 @@ impl From<ClipboardField> for ClipboardFieldView {
 }
 
 pub enum EventView {
+    ConnectionsChanged,
+    ConnectionFailed {
+        error: RemoteErrorView,
+    },
+    RemoteBrowseChanged,
+    RemoteBrowseFailed {
+        error: RemoteErrorView,
+    },
+    DropboxAuthCancelled,
     Unlocked,
     Locked {
         reason: LockReasonView,
@@ -1311,14 +1321,16 @@ impl From<Reply> for ReplyView {
                     Some(match event {
                         Event::AccessChanged
                         | Event::AutofillChanged
-                        | Event::WebTotpBindChanged
-                        | Event::ConnectionsChanged
-                        | Event::ConnectionFailed(_)
-                        // TODO(Slice 7): expose remote browse state with its bindings.
-                        | Event::RemoteBrowseChanged
-                        | Event::RemoteBrowseFailed(_)
-                        // TODO(Slice 7): expose cancellation without an error toast.
-                        | Event::DropboxAuthCancelled => return None,
+                        | Event::WebTotpBindChanged => return None,
+                        Event::ConnectionsChanged => EventView::ConnectionsChanged,
+                        Event::ConnectionFailed(error) => EventView::ConnectionFailed {
+                            error: error.into(),
+                        },
+                        Event::RemoteBrowseChanged => EventView::RemoteBrowseChanged,
+                        Event::RemoteBrowseFailed(error) => EventView::RemoteBrowseFailed {
+                            error: error.into(),
+                        },
+                        Event::DropboxAuthCancelled => EventView::DropboxAuthCancelled,
                         Event::TotpSetup(status) => EventView::TotpSetup {
                             status: status.into(),
                         },
@@ -1384,7 +1396,7 @@ pub fn create_vault(name: String, master: String, generate_key_file: bool) -> Re
         .into()
 }
 
-#[derive(Default)]
+#[flutter_rust_bridge::frb(ignore)]
 struct PendingHttp {
     requests: Mutex<HashMap<u64, keelune_core::HttpRequest>>,
 }
@@ -1395,6 +1407,12 @@ type HttpReceipt = (
 );
 
 impl PendingHttp {
+    fn new() -> Self {
+        Self {
+            requests: Mutex::new(HashMap::new()),
+        }
+    }
+
     fn insert(&self, token: u64, request: keelune_core::HttpRequest) {
         self.requests
             .lock()
@@ -1441,7 +1459,7 @@ impl PendingHttp {
 
 fn pending_http() -> &'static PendingHttp {
     static PENDING_HTTP: OnceLock<PendingHttp> = OnceLock::new();
-    PENDING_HTTP.get_or_init(PendingHttp::default)
+    PENDING_HTTP.get_or_init(PendingHttp::new)
 }
 
 /// Execute an opaque shared Rust HTTP task without exposing its request to Flutter.
@@ -1514,6 +1532,36 @@ pub fn report_system_event(event: SystemEventView) -> ReplyView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remote_events_preserve_core_failures_and_authorization_cancellation() {
+        let view = ReplyView::from(Reply {
+            effects: Vec::new(),
+            events: vec![
+                Event::ConnectionsChanged,
+                Event::ConnectionFailed(keelune_core::RemoteError::DropboxNotConfigured),
+                Event::RemoteBrowseChanged,
+                Event::RemoteBrowseFailed(keelune_core::RemoteError::NetworkUnavailable),
+                Event::DropboxAuthCancelled,
+            ],
+        });
+        assert!(view.changed);
+        assert!(view.effects.is_empty());
+        assert!(matches!(
+            view.events.as_slice(),
+            [
+                EventView::ConnectionsChanged,
+                EventView::ConnectionFailed {
+                    error: RemoteErrorView::DropboxNotConfigured
+                },
+                EventView::RemoteBrowseChanged,
+                EventView::RemoteBrowseFailed {
+                    error: RemoteErrorView::NetworkUnavailable
+                },
+                EventView::DropboxAuthCancelled,
+            ]
+        ));
+    }
 
     #[test]
     fn http_and_tls_system_errors_preserve_domain_and_numeric_code() {
@@ -1692,7 +1740,7 @@ mod tests {
 
     #[test]
     fn pending_http_runs_once_and_rechecks_permission_without_holding_its_mutex() {
-        let pending = PendingHttp::default();
+        let pending = PendingHttp::new();
         pending.insert(7, synthetic_http_request());
         let calls = std::cell::Cell::new(0);
         let run = || {

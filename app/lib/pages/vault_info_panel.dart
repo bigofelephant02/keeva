@@ -2,6 +2,8 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/access.dart';
+import '../src/rust/api/remote.dart';
+import '../src/rust/api/workspace.dart' show WriteRestrictionView;
 import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
@@ -22,6 +24,7 @@ class VaultInfoPanel extends StatelessWidget {
     this.beside,
     this.alignLeft,
     this.status,
+    this.writeRestriction,
   });
   final VaultSummary vault;
   final Rect anchor;
@@ -34,6 +37,7 @@ class VaultInfoPanel extends StatelessWidget {
   final Key? forgetKey;
   final bool showReveal;
   final String? status;
+  final WriteRestrictionView? writeRestriction;
 
   @override
   Widget build(BuildContext context) {
@@ -162,7 +166,8 @@ class VaultInfoPanel extends StatelessWidget {
                       divider,
                       field('所在目录', vault.directory),
                     ],
-                    if (showReveal)
+                    if (showReveal &&
+                        vault.sourceKind == VaultSourceKindView.local)
                       Padding(
                         padding: const EdgeInsets.only(bottom: KSpace.sm),
                         child: Align(
@@ -183,6 +188,42 @@ class VaultInfoPanel extends StatelessWidget {
                       padding: fieldPadding,
                       child: Row(
                         children: [
+                          Expanded(child: Text('来源', style: muted)),
+                          Flexible(
+                            child: Text(
+                              vault.sourceLabel ??
+                                  sourceKindLabel(vault.sourceKind),
+                              overflow: TextOverflow.ellipsis,
+                              style: ui.style(KTypeTokens.infoValue),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (writeRestriction ==
+                        WriteRestrictionView.offlineCache) ...[
+                      divider,
+                      Padding(
+                        padding: fieldPadding,
+                        child: Row(
+                          children: [
+                            Expanded(child: Text('模式', style: muted)),
+                            Flexible(
+                              child: Text(
+                                '离线缓存 · 只读',
+                                overflow: TextOverflow.ellipsis,
+                                style: ui.style(KTypeTokens.infoValue),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    divider,
+                    Padding(
+                      padding: fieldPadding,
+                      child: Row(
+                        children: [
                           Expanded(child: Text('格式版本', style: muted)),
                           version,
                         ],
@@ -191,7 +232,9 @@ class VaultInfoPanel extends StatelessWidget {
                   ],
                 ),
               ),
-              if (status case final reason?) ...[
+              if (status case final reason?
+                  when writeRestriction !=
+                      WriteRestrictionView.offlineCache) ...[
                 const SizedBox(height: KSpace.sm),
                 Text(reason, style: muted),
               ],

@@ -73,6 +73,8 @@ pub enum UnavailableReasonView {
     NotFound,
     PermissionDenied,
     Unreadable,
+    AuthExpired,
+    NetworkUnavailable,
 }
 
 impl From<UnavailableReason> for UnavailableReasonView {
@@ -81,10 +83,8 @@ impl From<UnavailableReason> for UnavailableReasonView {
             UnavailableReason::NotFound => Self::NotFound,
             UnavailableReason::PermissionDenied => Self::PermissionDenied,
             UnavailableReason::Unreadable => Self::Unreadable,
-            // TODO(Slice 7): expose exact authorization and network reasons.
-            UnavailableReason::AuthExpired | UnavailableReason::NetworkUnavailable => {
-                Self::Unreadable
-            }
+            UnavailableReason::AuthExpired => Self::AuthExpired,
+            UnavailableReason::NetworkUnavailable => Self::NetworkUnavailable,
         }
     }
 }
@@ -328,20 +328,18 @@ pub fn reschedule_settings_timers() -> ReplyView {
 }
 
 #[cfg(test)]
-mod remote_compatibility_tests {
+mod remote_projection_tests {
     use super::*;
 
     #[test]
-    fn remote_unavailability_remains_unreadable_before_binding_update() {
-        // TODO(Slice 7): expose explicit network and authorization reasons.
-        for reason in [
-            UnavailableReason::AuthExpired,
-            UnavailableReason::NetworkUnavailable,
-        ] {
-            assert_eq!(
-                UnavailableReasonView::from(reason),
-                UnavailableReasonView::Unreadable
-            );
-        }
+    fn remote_unavailability_preserves_the_core_recovery_reason() {
+        assert_eq!(
+            UnavailableReasonView::from(UnavailableReason::AuthExpired),
+            UnavailableReasonView::AuthExpired
+        );
+        assert_eq!(
+            UnavailableReasonView::from(UnavailableReason::NetworkUnavailable),
+            UnavailableReasonView::NetworkUnavailable
+        );
     }
 }

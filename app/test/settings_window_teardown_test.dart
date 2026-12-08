@@ -1,3 +1,5 @@
+import 'package:keelune/src/rust/api/remote.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -52,6 +54,7 @@ void main() {
   testWidgets('设置窗关闭前归还未用密钥文件，并等待平台释放回执', (t) async {
     final selected = BigInt.from(51);
     api.target = const VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: 's',
       displayName: 'Synthetic',
       fileName: 's.kdbx',

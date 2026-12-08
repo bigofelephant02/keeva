@@ -1,3 +1,5 @@
+import 'package:keelune/src/rust/api/remote.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -110,6 +112,7 @@ void main() {
     api.target = phase == AccessPhase.welcome
         ? null
         : const VaultSummary(
+            sourceKind: VaultSourceKindView.local,
             id: 'synthetic',
             displayName: '合成密码库',
             fileName: 'synthetic.kdbx',

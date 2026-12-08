@@ -99,10 +99,15 @@ class KConfirmation extends StatelessWidget {
     this.detail,
     this.danger = false,
     this.alternative,
+    this.error,
+    this.cancelKey,
+    this.actionKey,
   }) : assert((cancel == null) == (onCancel == null));
 
   final String title, action;
   final String? cancel, subject, detail;
+  final String? error;
+  final Key? cancelKey, actionKey;
   final bool danger;
   final VoidCallback? onCancel, onAction;
   final ({String label, VoidCallback onPressed})? alternative;
@@ -118,6 +123,7 @@ class KConfirmation extends StatelessWidget {
     final cancelButton = switch (cancel) {
       final label? => KButton(
         label,
+        key: cancelKey,
         kind: KButtonKind.neutral,
         layout: KButtonLayout.confirmation,
         autofocus: true,
@@ -136,6 +142,7 @@ class KConfirmation extends StatelessWidget {
     };
     final actionButton = KButton(
       action,
+      key: actionKey,
       autofocus: cancel == null,
       kind: danger ? KButtonKind.destructive : KButtonKind.primary,
       layout: KButtonLayout.confirmation,
@@ -172,6 +179,19 @@ class KConfirmation extends StatelessWidget {
                   style: ui.style(
                     KTypeTokens.entrySubtitle,
                     color: ui.colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              if (error case final message?) ...[
+                const SizedBox(height: KSpace.md),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    message,
+                    style: ui.style(
+                      KTypeTokens.entrySubtitle,
+                      color: ui.colors.error,
+                    ),
                   ),
                 ),
               ],

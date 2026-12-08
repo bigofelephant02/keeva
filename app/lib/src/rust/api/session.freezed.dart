@@ -3854,10 +3854,15 @@ extension EventViewPatterns on EventView {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EventView_Unlocked value)?  unlocked,TResult Function( EventView_Locked value)?  locked,TResult Function( EventView_ClipboardCleared value)?  clipboardCleared,TResult Function( EventView_ClipboardCopied value)?  clipboardCopied,TResult Function( EventView_ClipboardCopyFailed value)?  clipboardCopyFailed,TResult Function( EventView_WebsiteOpenFailed value)?  websiteOpenFailed,TResult Function( EventView_AttachmentExported value)?  attachmentExported,TResult Function( EventView_AttachmentExportFailed value)?  attachmentExportFailed,TResult Function( EventView_AttachmentPicker value)?  attachmentPicker,TResult Function( EventView_TotpSetup value)?  totpSetup,TResult Function( EventView_Save value)?  save,TResult Function( EventView_RecentSaveFailed value)?  recentSaveFailed,TResult Function( EventView_Created value)?  created,TResult Function( EventView_CreateFailed value)?  createFailed,TResult Function( EventView_QuickUnlockEnabled value)?  quickUnlockEnabled,TResult Function( EventView_QuickUnlockEnableFailed value)?  quickUnlockEnableFailed,TResult Function( EventView_QuickUnlockDisabled value)?  quickUnlockDisabled,TResult Function( EventView_QuickUnlockFailed value)?  quickUnlockFailed,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EventView_ConnectionsChanged value)?  connectionsChanged,TResult Function( EventView_ConnectionFailed value)?  connectionFailed,TResult Function( EventView_RemoteBrowseChanged value)?  remoteBrowseChanged,TResult Function( EventView_RemoteBrowseFailed value)?  remoteBrowseFailed,TResult Function( EventView_DropboxAuthCancelled value)?  dropboxAuthCancelled,TResult Function( EventView_Unlocked value)?  unlocked,TResult Function( EventView_Locked value)?  locked,TResult Function( EventView_ClipboardCleared value)?  clipboardCleared,TResult Function( EventView_ClipboardCopied value)?  clipboardCopied,TResult Function( EventView_ClipboardCopyFailed value)?  clipboardCopyFailed,TResult Function( EventView_WebsiteOpenFailed value)?  websiteOpenFailed,TResult Function( EventView_AttachmentExported value)?  attachmentExported,TResult Function( EventView_AttachmentExportFailed value)?  attachmentExportFailed,TResult Function( EventView_AttachmentPicker value)?  attachmentPicker,TResult Function( EventView_TotpSetup value)?  totpSetup,TResult Function( EventView_Save value)?  save,TResult Function( EventView_RecentSaveFailed value)?  recentSaveFailed,TResult Function( EventView_Created value)?  created,TResult Function( EventView_CreateFailed value)?  createFailed,TResult Function( EventView_QuickUnlockEnabled value)?  quickUnlockEnabled,TResult Function( EventView_QuickUnlockEnableFailed value)?  quickUnlockEnableFailed,TResult Function( EventView_QuickUnlockDisabled value)?  quickUnlockDisabled,TResult Function( EventView_QuickUnlockFailed value)?  quickUnlockFailed,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
-case EventView_Unlocked() when unlocked != null:
+case EventView_ConnectionsChanged() when connectionsChanged != null:
+return connectionsChanged(_that);case EventView_ConnectionFailed() when connectionFailed != null:
+return connectionFailed(_that);case EventView_RemoteBrowseChanged() when remoteBrowseChanged != null:
+return remoteBrowseChanged(_that);case EventView_RemoteBrowseFailed() when remoteBrowseFailed != null:
+return remoteBrowseFailed(_that);case EventView_DropboxAuthCancelled() when dropboxAuthCancelled != null:
+return dropboxAuthCancelled(_that);case EventView_Unlocked() when unlocked != null:
 return unlocked(_that);case EventView_Locked() when locked != null:
 return locked(_that);case EventView_ClipboardCleared() when clipboardCleared != null:
 return clipboardCleared(_that);case EventView_ClipboardCopied() when clipboardCopied != null:
@@ -3893,10 +3898,15 @@ return quickUnlockFailed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EventView_Unlocked value)  unlocked,required TResult Function( EventView_Locked value)  locked,required TResult Function( EventView_ClipboardCleared value)  clipboardCleared,required TResult Function( EventView_ClipboardCopied value)  clipboardCopied,required TResult Function( EventView_ClipboardCopyFailed value)  clipboardCopyFailed,required TResult Function( EventView_WebsiteOpenFailed value)  websiteOpenFailed,required TResult Function( EventView_AttachmentExported value)  attachmentExported,required TResult Function( EventView_AttachmentExportFailed value)  attachmentExportFailed,required TResult Function( EventView_AttachmentPicker value)  attachmentPicker,required TResult Function( EventView_TotpSetup value)  totpSetup,required TResult Function( EventView_Save value)  save,required TResult Function( EventView_RecentSaveFailed value)  recentSaveFailed,required TResult Function( EventView_Created value)  created,required TResult Function( EventView_CreateFailed value)  createFailed,required TResult Function( EventView_QuickUnlockEnabled value)  quickUnlockEnabled,required TResult Function( EventView_QuickUnlockEnableFailed value)  quickUnlockEnableFailed,required TResult Function( EventView_QuickUnlockDisabled value)  quickUnlockDisabled,required TResult Function( EventView_QuickUnlockFailed value)  quickUnlockFailed,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EventView_ConnectionsChanged value)  connectionsChanged,required TResult Function( EventView_ConnectionFailed value)  connectionFailed,required TResult Function( EventView_RemoteBrowseChanged value)  remoteBrowseChanged,required TResult Function( EventView_RemoteBrowseFailed value)  remoteBrowseFailed,required TResult Function( EventView_DropboxAuthCancelled value)  dropboxAuthCancelled,required TResult Function( EventView_Unlocked value)  unlocked,required TResult Function( EventView_Locked value)  locked,required TResult Function( EventView_ClipboardCleared value)  clipboardCleared,required TResult Function( EventView_ClipboardCopied value)  clipboardCopied,required TResult Function( EventView_ClipboardCopyFailed value)  clipboardCopyFailed,required TResult Function( EventView_WebsiteOpenFailed value)  websiteOpenFailed,required TResult Function( EventView_AttachmentExported value)  attachmentExported,required TResult Function( EventView_AttachmentExportFailed value)  attachmentExportFailed,required TResult Function( EventView_AttachmentPicker value)  attachmentPicker,required TResult Function( EventView_TotpSetup value)  totpSetup,required TResult Function( EventView_Save value)  save,required TResult Function( EventView_RecentSaveFailed value)  recentSaveFailed,required TResult Function( EventView_Created value)  created,required TResult Function( EventView_CreateFailed value)  createFailed,required TResult Function( EventView_QuickUnlockEnabled value)  quickUnlockEnabled,required TResult Function( EventView_QuickUnlockEnableFailed value)  quickUnlockEnableFailed,required TResult Function( EventView_QuickUnlockDisabled value)  quickUnlockDisabled,required TResult Function( EventView_QuickUnlockFailed value)  quickUnlockFailed,}){
 final _that = this;
 switch (_that) {
-case EventView_Unlocked():
+case EventView_ConnectionsChanged():
+return connectionsChanged(_that);case EventView_ConnectionFailed():
+return connectionFailed(_that);case EventView_RemoteBrowseChanged():
+return remoteBrowseChanged(_that);case EventView_RemoteBrowseFailed():
+return remoteBrowseFailed(_that);case EventView_DropboxAuthCancelled():
+return dropboxAuthCancelled(_that);case EventView_Unlocked():
 return unlocked(_that);case EventView_Locked():
 return locked(_that);case EventView_ClipboardCleared():
 return clipboardCleared(_that);case EventView_ClipboardCopied():
@@ -3928,10 +3938,15 @@ return quickUnlockFailed(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EventView_Unlocked value)?  unlocked,TResult? Function( EventView_Locked value)?  locked,TResult? Function( EventView_ClipboardCleared value)?  clipboardCleared,TResult? Function( EventView_ClipboardCopied value)?  clipboardCopied,TResult? Function( EventView_ClipboardCopyFailed value)?  clipboardCopyFailed,TResult? Function( EventView_WebsiteOpenFailed value)?  websiteOpenFailed,TResult? Function( EventView_AttachmentExported value)?  attachmentExported,TResult? Function( EventView_AttachmentExportFailed value)?  attachmentExportFailed,TResult? Function( EventView_AttachmentPicker value)?  attachmentPicker,TResult? Function( EventView_TotpSetup value)?  totpSetup,TResult? Function( EventView_Save value)?  save,TResult? Function( EventView_RecentSaveFailed value)?  recentSaveFailed,TResult? Function( EventView_Created value)?  created,TResult? Function( EventView_CreateFailed value)?  createFailed,TResult? Function( EventView_QuickUnlockEnabled value)?  quickUnlockEnabled,TResult? Function( EventView_QuickUnlockEnableFailed value)?  quickUnlockEnableFailed,TResult? Function( EventView_QuickUnlockDisabled value)?  quickUnlockDisabled,TResult? Function( EventView_QuickUnlockFailed value)?  quickUnlockFailed,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EventView_ConnectionsChanged value)?  connectionsChanged,TResult? Function( EventView_ConnectionFailed value)?  connectionFailed,TResult? Function( EventView_RemoteBrowseChanged value)?  remoteBrowseChanged,TResult? Function( EventView_RemoteBrowseFailed value)?  remoteBrowseFailed,TResult? Function( EventView_DropboxAuthCancelled value)?  dropboxAuthCancelled,TResult? Function( EventView_Unlocked value)?  unlocked,TResult? Function( EventView_Locked value)?  locked,TResult? Function( EventView_ClipboardCleared value)?  clipboardCleared,TResult? Function( EventView_ClipboardCopied value)?  clipboardCopied,TResult? Function( EventView_ClipboardCopyFailed value)?  clipboardCopyFailed,TResult? Function( EventView_WebsiteOpenFailed value)?  websiteOpenFailed,TResult? Function( EventView_AttachmentExported value)?  attachmentExported,TResult? Function( EventView_AttachmentExportFailed value)?  attachmentExportFailed,TResult? Function( EventView_AttachmentPicker value)?  attachmentPicker,TResult? Function( EventView_TotpSetup value)?  totpSetup,TResult? Function( EventView_Save value)?  save,TResult? Function( EventView_RecentSaveFailed value)?  recentSaveFailed,TResult? Function( EventView_Created value)?  created,TResult? Function( EventView_CreateFailed value)?  createFailed,TResult? Function( EventView_QuickUnlockEnabled value)?  quickUnlockEnabled,TResult? Function( EventView_QuickUnlockEnableFailed value)?  quickUnlockEnableFailed,TResult? Function( EventView_QuickUnlockDisabled value)?  quickUnlockDisabled,TResult? Function( EventView_QuickUnlockFailed value)?  quickUnlockFailed,}){
 final _that = this;
 switch (_that) {
-case EventView_Unlocked() when unlocked != null:
+case EventView_ConnectionsChanged() when connectionsChanged != null:
+return connectionsChanged(_that);case EventView_ConnectionFailed() when connectionFailed != null:
+return connectionFailed(_that);case EventView_RemoteBrowseChanged() when remoteBrowseChanged != null:
+return remoteBrowseChanged(_that);case EventView_RemoteBrowseFailed() when remoteBrowseFailed != null:
+return remoteBrowseFailed(_that);case EventView_DropboxAuthCancelled() when dropboxAuthCancelled != null:
+return dropboxAuthCancelled(_that);case EventView_Unlocked() when unlocked != null:
 return unlocked(_that);case EventView_Locked() when locked != null:
 return locked(_that);case EventView_ClipboardCleared() when clipboardCleared != null:
 return clipboardCleared(_that);case EventView_ClipboardCopied() when clipboardCopied != null:
@@ -3966,9 +3981,14 @@ return quickUnlockFailed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  unlocked,TResult Function( LockReasonView reason)?  locked,TResult Function()?  clipboardCleared,TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult Function()?  clipboardCopyFailed,TResult Function()?  websiteOpenFailed,TResult Function()?  attachmentExported,TResult Function( FileErrorView error)?  attachmentExportFailed,TResult Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult Function( TotpSetupStatusView status)?  totpSetup,TResult Function( SaveEventView event)?  save,TResult Function()?  recentSaveFailed,TResult Function()?  created,TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult Function()?  quickUnlockEnabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult Function()?  quickUnlockDisabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockFailed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  connectionsChanged,TResult Function( RemoteErrorView error)?  connectionFailed,TResult Function()?  remoteBrowseChanged,TResult Function( RemoteErrorView error)?  remoteBrowseFailed,TResult Function()?  dropboxAuthCancelled,TResult Function()?  unlocked,TResult Function( LockReasonView reason)?  locked,TResult Function()?  clipboardCleared,TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult Function()?  clipboardCopyFailed,TResult Function()?  websiteOpenFailed,TResult Function()?  attachmentExported,TResult Function( FileErrorView error)?  attachmentExportFailed,TResult Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult Function( TotpSetupStatusView status)?  totpSetup,TResult Function( SaveEventView event)?  save,TResult Function()?  recentSaveFailed,TResult Function()?  created,TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult Function()?  quickUnlockEnabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult Function()?  quickUnlockDisabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockFailed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
-case EventView_Unlocked() when unlocked != null:
+case EventView_ConnectionsChanged() when connectionsChanged != null:
+return connectionsChanged();case EventView_ConnectionFailed() when connectionFailed != null:
+return connectionFailed(_that.error);case EventView_RemoteBrowseChanged() when remoteBrowseChanged != null:
+return remoteBrowseChanged();case EventView_RemoteBrowseFailed() when remoteBrowseFailed != null:
+return remoteBrowseFailed(_that.error);case EventView_DropboxAuthCancelled() when dropboxAuthCancelled != null:
+return dropboxAuthCancelled();case EventView_Unlocked() when unlocked != null:
 return unlocked();case EventView_Locked() when locked != null:
 return locked(_that.reason);case EventView_ClipboardCleared() when clipboardCleared != null:
 return clipboardCleared();case EventView_ClipboardCopied() when clipboardCopied != null:
@@ -4004,9 +4024,14 @@ return quickUnlockFailed(_that.error);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  unlocked,required TResult Function( LockReasonView reason)  locked,required TResult Function()  clipboardCleared,required TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)  clipboardCopied,required TResult Function()  clipboardCopyFailed,required TResult Function()  websiteOpenFailed,required TResult Function()  attachmentExported,required TResult Function( FileErrorView error)  attachmentExportFailed,required TResult Function( DraftAttachmentStatusView status)  attachmentPicker,required TResult Function( TotpSetupStatusView status)  totpSetup,required TResult Function( SaveEventView event)  save,required TResult Function()  recentSaveFailed,required TResult Function()  created,required TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)  createFailed,required TResult Function()  quickUnlockEnabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockEnableFailed,required TResult Function()  quickUnlockDisabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockFailed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  connectionsChanged,required TResult Function( RemoteErrorView error)  connectionFailed,required TResult Function()  remoteBrowseChanged,required TResult Function( RemoteErrorView error)  remoteBrowseFailed,required TResult Function()  dropboxAuthCancelled,required TResult Function()  unlocked,required TResult Function( LockReasonView reason)  locked,required TResult Function()  clipboardCleared,required TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)  clipboardCopied,required TResult Function()  clipboardCopyFailed,required TResult Function()  websiteOpenFailed,required TResult Function()  attachmentExported,required TResult Function( FileErrorView error)  attachmentExportFailed,required TResult Function( DraftAttachmentStatusView status)  attachmentPicker,required TResult Function( TotpSetupStatusView status)  totpSetup,required TResult Function( SaveEventView event)  save,required TResult Function()  recentSaveFailed,required TResult Function()  created,required TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)  createFailed,required TResult Function()  quickUnlockEnabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockEnableFailed,required TResult Function()  quickUnlockDisabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockFailed,}) {final _that = this;
 switch (_that) {
-case EventView_Unlocked():
+case EventView_ConnectionsChanged():
+return connectionsChanged();case EventView_ConnectionFailed():
+return connectionFailed(_that.error);case EventView_RemoteBrowseChanged():
+return remoteBrowseChanged();case EventView_RemoteBrowseFailed():
+return remoteBrowseFailed(_that.error);case EventView_DropboxAuthCancelled():
+return dropboxAuthCancelled();case EventView_Unlocked():
 return unlocked();case EventView_Locked():
 return locked(_that.reason);case EventView_ClipboardCleared():
 return clipboardCleared();case EventView_ClipboardCopied():
@@ -4038,9 +4063,14 @@ return quickUnlockFailed(_that.error);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  unlocked,TResult? Function( LockReasonView reason)?  locked,TResult? Function()?  clipboardCleared,TResult? Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult? Function()?  clipboardCopyFailed,TResult? Function()?  websiteOpenFailed,TResult? Function()?  attachmentExported,TResult? Function( FileErrorView error)?  attachmentExportFailed,TResult? Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult? Function( TotpSetupStatusView status)?  totpSetup,TResult? Function( SaveEventView event)?  save,TResult? Function()?  recentSaveFailed,TResult? Function()?  created,TResult? Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult? Function()?  quickUnlockEnabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult? Function()?  quickUnlockDisabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockFailed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  connectionsChanged,TResult? Function( RemoteErrorView error)?  connectionFailed,TResult? Function()?  remoteBrowseChanged,TResult? Function( RemoteErrorView error)?  remoteBrowseFailed,TResult? Function()?  dropboxAuthCancelled,TResult? Function()?  unlocked,TResult? Function( LockReasonView reason)?  locked,TResult? Function()?  clipboardCleared,TResult? Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult? Function()?  clipboardCopyFailed,TResult? Function()?  websiteOpenFailed,TResult? Function()?  attachmentExported,TResult? Function( FileErrorView error)?  attachmentExportFailed,TResult? Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult? Function( TotpSetupStatusView status)?  totpSetup,TResult? Function( SaveEventView event)?  save,TResult? Function()?  recentSaveFailed,TResult? Function()?  created,TResult? Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult? Function()?  quickUnlockEnabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult? Function()?  quickUnlockDisabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockFailed,}) {final _that = this;
 switch (_that) {
-case EventView_Unlocked() when unlocked != null:
+case EventView_ConnectionsChanged() when connectionsChanged != null:
+return connectionsChanged();case EventView_ConnectionFailed() when connectionFailed != null:
+return connectionFailed(_that.error);case EventView_RemoteBrowseChanged() when remoteBrowseChanged != null:
+return remoteBrowseChanged();case EventView_RemoteBrowseFailed() when remoteBrowseFailed != null:
+return remoteBrowseFailed(_that.error);case EventView_DropboxAuthCancelled() when dropboxAuthCancelled != null:
+return dropboxAuthCancelled();case EventView_Unlocked() when unlocked != null:
 return unlocked();case EventView_Locked() when locked != null:
 return locked(_that.reason);case EventView_ClipboardCleared() when clipboardCleared != null:
 return clipboardCleared();case EventView_ClipboardCopied() when clipboardCopied != null:
@@ -4065,6 +4095,234 @@ return quickUnlockFailed(_that.error);case _:
 }
 
 }
+
+/// @nodoc
+
+
+class EventView_ConnectionsChanged extends EventView {
+  const EventView_ConnectionsChanged(): super._();
+
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_ConnectionsChanged);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'EventView.connectionsChanged()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class EventView_ConnectionFailed extends EventView {
+  const EventView_ConnectionFailed({required this.error}): super._();
+
+
+ final  RemoteErrorView error;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EventView_ConnectionFailedCopyWith<EventView_ConnectionFailed> get copyWith => _$EventView_ConnectionFailedCopyWithImpl<EventView_ConnectionFailed>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_ConnectionFailed&&(identical(other.error, error) || other.error == error));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,error);
+
+@override
+String toString() {
+  return 'EventView.connectionFailed(error: $error)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EventView_ConnectionFailedCopyWith<$Res> implements $EventViewCopyWith<$Res> {
+  factory $EventView_ConnectionFailedCopyWith(EventView_ConnectionFailed value, $Res Function(EventView_ConnectionFailed) _then) = _$EventView_ConnectionFailedCopyWithImpl;
+@useResult
+$Res call({
+ RemoteErrorView error
+});
+
+
+
+
+}
+/// @nodoc
+class _$EventView_ConnectionFailedCopyWithImpl<$Res>
+    implements $EventView_ConnectionFailedCopyWith<$Res> {
+  _$EventView_ConnectionFailedCopyWithImpl(this._self, this._then);
+
+  final EventView_ConnectionFailed _self;
+  final $Res Function(EventView_ConnectionFailed) _then;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? error = null,}) {
+  return _then(EventView_ConnectionFailed(
+error: null == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as RemoteErrorView,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EventView_RemoteBrowseChanged extends EventView {
+  const EventView_RemoteBrowseChanged(): super._();
+
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_RemoteBrowseChanged);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'EventView.remoteBrowseChanged()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class EventView_RemoteBrowseFailed extends EventView {
+  const EventView_RemoteBrowseFailed({required this.error}): super._();
+
+
+ final  RemoteErrorView error;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EventView_RemoteBrowseFailedCopyWith<EventView_RemoteBrowseFailed> get copyWith => _$EventView_RemoteBrowseFailedCopyWithImpl<EventView_RemoteBrowseFailed>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_RemoteBrowseFailed&&(identical(other.error, error) || other.error == error));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,error);
+
+@override
+String toString() {
+  return 'EventView.remoteBrowseFailed(error: $error)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EventView_RemoteBrowseFailedCopyWith<$Res> implements $EventViewCopyWith<$Res> {
+  factory $EventView_RemoteBrowseFailedCopyWith(EventView_RemoteBrowseFailed value, $Res Function(EventView_RemoteBrowseFailed) _then) = _$EventView_RemoteBrowseFailedCopyWithImpl;
+@useResult
+$Res call({
+ RemoteErrorView error
+});
+
+
+
+
+}
+/// @nodoc
+class _$EventView_RemoteBrowseFailedCopyWithImpl<$Res>
+    implements $EventView_RemoteBrowseFailedCopyWith<$Res> {
+  _$EventView_RemoteBrowseFailedCopyWithImpl(this._self, this._then);
+
+  final EventView_RemoteBrowseFailed _self;
+  final $Res Function(EventView_RemoteBrowseFailed) _then;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? error = null,}) {
+  return _then(EventView_RemoteBrowseFailed(
+error: null == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as RemoteErrorView,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EventView_DropboxAuthCancelled extends EventView {
+  const EventView_DropboxAuthCancelled(): super._();
+
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_DropboxAuthCancelled);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'EventView.dropboxAuthCancelled()';
+}
+
+
+}
+
+
+
 
 /// @nodoc
 

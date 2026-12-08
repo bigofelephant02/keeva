@@ -8,6 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
+import 'remote.dart';
 import 'session.dart';
 import 'vault.dart';
 import 'workspace_draft.dart';
@@ -21,6 +22,15 @@ AccessView accessView() => RustLib.instance.api.crateApiAccessAccessView();
 
 Future<ReplyView> submitAccess({required AccessIntent intent}) =>
     RustLib.instance.api.crateApiAccessSubmitAccess(intent: intent);
+
+/// The host supplies the clock. Rust alone selects and revokes the access operation.
+Future<ReplyView> submitAccessAt({
+  required AccessIntent intent,
+  required BigInt nowMs,
+}) => RustLib.instance.api.crateApiAccessSubmitAccessAt(
+  intent: intent,
+  nowMs: nowMs,
+);
 
 Future<ReplyView> startAccess({required String appDataDir}) =>
     RustLib.instance.api.crateApiAccessStartAccess(appDataDir: appDataDir);
@@ -85,6 +95,7 @@ class AccessIntent {
 }
 
 enum AccessIntentKind {
+  openOfflineCache,
   openFile,
   selectRecent,
   retry,
@@ -199,6 +210,9 @@ sealed class DropContextView with _$DropContextView {
 
 class VaultSummary {
   final String id;
+  final VaultSourceKindView sourceKind;
+  final String? sourceLabel;
+  final String? connectionId;
   final String? displayName;
   final String fileName;
   final String directory;
@@ -211,6 +225,9 @@ class VaultSummary {
 
   const VaultSummary({
     required this.id,
+    required this.sourceKind,
+    this.sourceLabel,
+    this.connectionId,
     this.displayName,
     required this.fileName,
     required this.directory,
@@ -225,6 +242,9 @@ class VaultSummary {
   @override
   int get hashCode =>
       id.hashCode ^
+      sourceKind.hashCode ^
+      sourceLabel.hashCode ^
+      connectionId.hashCode ^
       displayName.hashCode ^
       fileName.hashCode ^
       directory.hashCode ^
@@ -241,6 +261,9 @@ class VaultSummary {
       other is VaultSummary &&
           runtimeType == other.runtimeType &&
           id == other.id &&
+          sourceKind == other.sourceKind &&
+          sourceLabel == other.sourceLabel &&
+          connectionId == other.connectionId &&
           displayName == other.displayName &&
           fileName == other.fileName &&
           directory == other.directory &&

@@ -181,6 +181,7 @@ impl From<&RecentVault> for VaultSummary {
             id: v.id.clone(),
             source_kind: v.source.kind(),
             source_label: None,
+            connection_id: v.source.connection_id().map(str::to_owned),
             display_name: v.display_name.clone(),
             file_name: v.file_name.clone(),
             directory: v.directory.clone(),
@@ -880,6 +881,47 @@ impl Core {
             }
         })
     }
+    pub(super) fn begin_retry_target(&self, s: &mut State, v: &RecentVault, reply: &mut Reply) {
+        let op_id = self.diagnostics.next_op_id();
+        let related_op_id = s.access.last_failure_op_id.get(&v.id).copied();
+        let vault_id = Some(v.id.clone());
+        self.diagnostics.record(
+            DiagnosticEvent::new(
+                DiagnosticLevel::INFO,
+                DiagnosticOp::RetryVault,
+                DiagnosticStage::ReferenceResolve,
+                DiagnosticOutcome::Started,
+                op_id,
+            )
+            .vault(vault_id.clone())
+            .related_op(related_op_id)
+            .fingerprint(v.identity.as_ref().and_then(identity_fingerprint)),
+        );
+        self.diagnostics.record(
+            DiagnosticEvent::new(
+                DiagnosticLevel::INFO,
+                DiagnosticOp::RetryVault,
+                DiagnosticStage::FileRead,
+                DiagnosticOutcome::Started,
+                op_id,
+            )
+            .vault(vault_id.clone())
+            .related_op(related_op_id),
+        );
+        s.begin(
+            self,
+            Job::new(
+                s.epoch,
+                op_id,
+                vault_id,
+                related_op_id,
+                Task::Inspect(Inspect::Retry),
+            ),
+            SourceSelection::from(v),
+            reply,
+        );
+    }
+
     fn submit_inner(&self, intent: AccessIntent) -> Reply {
         self.with(|s| {
             let mut reply = Reply::default();
@@ -965,48 +1007,26 @@ impl Core {
                     );
                 }
                 I::Retry(_) => {
-                    let v = target.unwrap();
-                    let op_id = self.diagnostics.next_op_id();
-                    let related_op_id = s.access.last_failure_op_id.get(&v.id).copied();
-                    let vault_id = Some(v.id.clone());
-                    self.diagnostics.record(
-                        DiagnosticEvent::new(
-                            DiagnosticLevel::INFO,
-                            DiagnosticOp::RetryVault,
-                            DiagnosticStage::ReferenceResolve,
-                            DiagnosticOutcome::Started,
-                            op_id,
-                        )
-                        .vault(vault_id.clone())
-                        .related_op(related_op_id)
-                        .fingerprint(v.identity.as_ref().and_then(identity_fingerprint)),
-                    );
-                    self.diagnostics.record(
-                        DiagnosticEvent::new(
-                            DiagnosticLevel::INFO,
-                            DiagnosticOp::RetryVault,
-                            DiagnosticStage::FileRead,
-                            DiagnosticOutcome::Started,
-                            op_id,
-                        )
-                        .vault(vault_id.clone())
-                        .related_op(related_op_id),
-                    );
-                    s.begin(
-                        self,
-                        Job::new(
-                            s.epoch,
-                            op_id,
-                            vault_id,
-                            related_op_id,
-                            Task::Inspect(Inspect::Retry),
-                        ),
-                        SourceSelection::from(&v),
-                        &mut reply,
-                    );
+                    self.begin_retry_target(s, &target.unwrap(), &mut reply);
                 }
                 I::Reauthorize(_) => {
                     let v = target.unwrap();
+                    match &v.source {
+                        VaultSource::Dropbox { connection_id, .. } => {
+                            match self.begin_dropbox_auth_locked(s, Some(connection_id)) {
+                                Ok(next) => reply.append(next),
+                                Err(error) => reply.events.push(Event::ConnectionFailed(error)),
+                            }
+                            return reply;
+                        }
+                        VaultSource::WebDav { .. } => {
+                            reply
+                                .events
+                                .push(Event::ConnectionFailed(RemoteError::Unsupported));
+                            return reply;
+                        }
+                        VaultSource::Local { .. } => {}
+                    }
                     let op_id = self.diagnostics.next_op_id();
                     let related_op_id = s.access.last_failure_op_id.get(&v.id).copied();
                     let vault_id = Some(v.id);

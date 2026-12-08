@@ -49,6 +49,7 @@ pub struct VaultSummary {
     pub id: String,
     pub source_kind: crate::remote::VaultSourceKind,
     pub source_label: Option<String>,
+    pub connection_id: Option<String>,
     pub display_name: Option<String>,
     pub file_name: String,
     pub directory: String,

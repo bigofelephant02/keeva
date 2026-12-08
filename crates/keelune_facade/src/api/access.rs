@@ -1,4 +1,5 @@
 //! The unlock page sees stable vault IDs. The host alone transports system resources.
+use super::remote::VaultSourceKindView;
 use super::session::{OpenErrorView, QuickUnlockErrorView, ReplyView, core};
 use super::vault::{KdfKindView, UnavailableReasonView};
 use keelune_core as domain;
@@ -15,6 +16,7 @@ pub enum AccessPhase {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AccessIntentKind {
+    OpenOfflineCache,
     OpenFile,
     SelectRecent,
     Retry,
@@ -42,6 +44,9 @@ pub struct AccessAction {
 
 pub struct VaultSummary {
     pub id: String,
+    pub source_kind: VaultSourceKindView,
+    pub source_label: Option<String>,
+    pub connection_id: Option<String>,
     pub display_name: Option<String>,
     pub file_name: String,
     pub directory: String,
@@ -95,6 +100,9 @@ impl From<domain::VaultSummary> for VaultSummary {
     fn from(row: domain::VaultSummary) -> Self {
         Self {
             id: row.id,
+            source_kind: row.source_kind.into(),
+            source_label: row.source_label,
+            connection_id: row.connection_id,
             display_name: row.display_name,
             file_name: row.file_name,
             directory: row.directory,
@@ -141,12 +149,10 @@ impl From<domain::AccessView> for AccessView {
             actions: view
                 .actions
                 .into_iter()
-                .filter_map(|action| {
-                    Some(AccessAction {
-                        kind: action.kind.try_into().ok()?,
-                        id: action.id,
-                        enabled: action.enabled,
-                    })
+                .map(|action| AccessAction {
+                    kind: action.kind.into(),
+                    id: action.id,
+                    enabled: action.enabled,
                 })
                 .collect(),
             issue: view.issue.map(Into::into),
@@ -160,6 +166,8 @@ impl TryFrom<AccessIntent> for domain::AccessIntent {
         let secret = intent.secret.map(domain::Zeroizing::new);
         let id = || intent.id.ok_or(OpenErrorView::NoSuchItem);
         Ok(match intent.kind {
+            // Offline recovery has its own Core entry point, not a substitute access intent.
+            AccessIntentKind::OpenOfflineCache => return Err(OpenErrorView::Unsupported),
             AccessIntentKind::OpenFile => Self::OpenFile,
             AccessIntentKind::SelectRecent => Self::SelectRecent(id()?),
             AccessIntentKind::Retry => Self::Retry(id()?),
@@ -184,6 +192,30 @@ pub fn access_view() -> AccessView {
 
 pub fn submit_access(intent: AccessIntent) -> Result<ReplyView, OpenErrorView> {
     Ok(core().submit_access(intent.try_into()?).into())
+}
+
+/// The host supplies the clock. Rust alone selects and revokes the access operation.
+pub fn submit_access_at(intent: AccessIntent, now_ms: u64) -> Result<ReplyView, OpenErrorView> {
+    if intent.kind == AccessIntentKind::OpenOfflineCache {
+        // A secret is never needed for cache selection. Clear unexpected transient input.
+        let _secret = intent.secret.map(domain::Zeroizing::new);
+        let id = intent.id.ok_or(OpenErrorView::NoSuchItem)?;
+        return core()
+            .open_offline_cache(&id, now_ms)
+            .map(Into::into)
+            .map_err(|error| match error {
+                domain::RemoteError::NotFound => OpenErrorView::NotFound,
+                domain::RemoteError::NotStarted => OpenErrorView::StaleSession,
+                domain::RemoteError::Busy => OpenErrorView::Busy,
+                domain::RemoteError::AuthExpired => OpenErrorView::PermissionDenied,
+                domain::RemoteError::TooLarge => OpenErrorView::TooLarge,
+                domain::RemoteError::Unsupported | domain::RemoteError::DropboxNotConfigured => {
+                    OpenErrorView::Unsupported
+                }
+                _ => OpenErrorView::Io,
+            });
+    }
+    Ok(core().submit_access_at(intent.try_into()?, now_ms).into())
 }
 
 pub fn start_access(app_data_dir: String) -> ReplyView {
@@ -222,13 +254,10 @@ impl From<domain::AccessPhase> for AccessPhase {
     }
 }
 
-impl TryFrom<domain::AccessActionKind> for AccessIntentKind {
-    type Error = ();
-
-    fn try_from(value: domain::AccessActionKind) -> Result<Self, Self::Error> {
-        Ok(match value {
-            // TODO(Slice 7): expose this exact intent; never substitute Retry.
-            domain::AccessActionKind::OpenOfflineCache => return Err(()),
+impl From<domain::AccessActionKind> for AccessIntentKind {
+    fn from(value: domain::AccessActionKind) -> Self {
+        match value {
+            domain::AccessActionKind::OpenOfflineCache => Self::OpenOfflineCache,
             domain::AccessActionKind::OpenFile => Self::OpenFile,
             domain::AccessActionKind::SelectRecent => Self::SelectRecent,
             domain::AccessActionKind::Retry => Self::Retry,
@@ -239,7 +268,7 @@ impl TryFrom<domain::AccessActionKind> for AccessIntentKind {
             domain::AccessActionKind::QuickUnlock => Self::QuickUnlock,
             domain::AccessActionKind::ForgetRecent => Self::ForgetRecent,
             domain::AccessActionKind::RevealRecent => Self::RevealRecent,
-        })
+        }
     }
 }
 
@@ -280,7 +309,7 @@ mod drop_context_tests {
     };
 
     #[test]
-    fn unbound_offline_action_does_not_become_a_different_intent() {
+    fn offline_action_is_exposed_without_substituting_retry() {
         let view = domain::AccessView {
             biometric: None,
             phase: domain::AccessPhase::Welcome,
@@ -293,8 +322,75 @@ mod drop_context_tests {
             }],
             issue: None,
         };
-        // TODO(Slice 7): expose the exact offline intent with the remote bindings.
-        assert!(AccessView::from(view).actions.is_empty());
+        let actions = AccessView::from(view).actions;
+        assert_eq!(
+            actions.len(),
+            1,
+            "Rust's offline recovery action must reach the UI"
+        );
+        assert_eq!(actions[0].id.as_deref(), Some("synthetic-vault"));
+        assert!(actions[0].enabled);
+        assert_eq!(actions[0].kind, AccessIntentKind::OpenOfflineCache);
+    }
+
+    #[test]
+    fn offline_access_uses_its_exact_core_entry_point_and_requires_a_vault_id() {
+        assert!(matches!(
+            submit_access_at(
+                AccessIntent {
+                    kind: AccessIntentKind::OpenOfflineCache,
+                    id: None,
+                    secret: None,
+                },
+                100_000
+            ),
+            Err(OpenErrorView::NoSuchItem)
+        ));
+        assert!(matches!(
+            submit_access_at(
+                AccessIntent {
+                    kind: AccessIntentKind::OpenOfflineCache,
+                    id: Some("synthetic-not-started-vault".into()),
+                    secret: None,
+                },
+                100_000
+            ),
+            Err(OpenErrorView::StaleSession)
+        ));
+        let intent = AccessIntent {
+            kind: AccessIntentKind::OpenOfflineCache,
+            id: Some("synthetic-vault".into()),
+            secret: None,
+        };
+        assert!(matches!(
+            domain::AccessIntent::try_from(intent),
+            Err(OpenErrorView::Unsupported)
+        ));
+    }
+
+    #[test]
+    fn vault_summary_preserves_the_core_source_kind_and_label() {
+        let summary = VaultSummary::from(domain::VaultSummary {
+            id: "synthetic-vault".into(),
+            source_kind: domain::VaultSourceKind::Dropbox,
+            source_label: Some("Synthetic source".into()),
+            connection_id: Some("synthetic-connection".into()),
+            display_name: None,
+            file_name: "synthetic.kdbx".into(),
+            directory: "/synthetic".into(),
+            kdbx_minor: None,
+            kdf: None,
+            last_opened_ms: None,
+            read_only: true,
+            unavailable_reason: Some(domain::UnavailableReason::AuthExpired),
+            key_file_name: None,
+        });
+        assert_eq!(summary.source_kind, VaultSourceKindView::Dropbox);
+        assert_eq!(summary.source_label.as_deref(), Some("Synthetic source"));
+        assert_eq!(
+            summary.unavailable_reason,
+            Some(UnavailableReasonView::AuthExpired)
+        );
     }
 
     #[test]

@@ -1,0 +1,267 @@
+// Review screenshots (docs/testing.md §2). Render the production AppShell
+// without a window. Synthetic projections never request a revealed value.
+// Run make shots SHOTS_DIR=<repo>/target/remote_shots. PNGs are review evidence,
+// not pixel baselines, and remain outside version control.
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keelune/src/rust/api/vault.dart';
+import 'package:keelune/src/rust/api/workspace.dart';
+import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../test/support/remote_fixture.dart';
+import '../test/support/remote_harness.dart';
+
+const _destination = String.fromEnvironment('SHOTS_DIR');
+const _modes = [
+  ('light', Brightness.light, false),
+  ('dark', Brightness.dark, false),
+  ('hc-light', Brightness.light, true),
+  ('hc-dark', Brightness.dark, true),
+];
+const _surfaces = [('desktop', Size(1280, 800)), ('phone', Size(390, 844))];
+
+Future<void> _loadFonts() async {
+  for (final (family, path) in const [
+    ('ShotLatin', String.fromEnvironment('FONT_LATIN')),
+    ('ShotHan', String.fromEnvironment('FONT_HAN')),
+    ('Menlo', '/System/Library/Fonts/Menlo.ttc'),
+  ]) {
+    if (path.isEmpty) {
+      throw StateError('FONT_LATIN / FONT_HAN 未设置；请用 make shots 运行。');
+    }
+    final bytes = await File(path).readAsBytes();
+    await (FontLoader(
+      family,
+    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+  }
+  await (FontLoader(
+    'MaterialIcons',
+  )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+  const dir = 'assets/fonts/misans_10k';
+  await (FontLoader(kBundledFontFamily)
+        ..addFont(rootBundle.load('$dir/MiSans_Regular.ttf'))
+        ..addFont(rootBundle.load('$dir/MiSans_Medium.ttf'))
+        ..addFont(rootBundle.load('$dir/MiSans_Semibold.ttf')))
+      .load();
+}
+
+ThemeData _appearance(
+  KColorStyle style,
+  Brightness brightness,
+  bool contrast,
+) => keeluneTheme(
+  brightness: brightness,
+  highContrast: contrast,
+  style: style,
+  surfaceMaterial: KSurfaceMaterial.liquid,
+  iconPack: KIconPack.mingcute,
+  fontFamily: 'ShotLatin',
+  fontFamilyFallback: const ['ShotHan', kBundledFontFamily],
+);
+
+Future<void> _capture(
+  WidgetTester tester,
+  GlobalKey boundary,
+  String name,
+) async {
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate()) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pump();
+  await tester.runAsync(() async {
+    final render =
+        boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await render.toImage(pixelRatio: 2);
+    try {
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File('$_destination/remote-$name.png')
+          .writeAsBytes(png!.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
+  });
+}
+
+Future<void> _enterSyntheticText(
+  WidgetTester tester,
+  String key,
+  String value,
+) async {
+  final input = find.descendant(
+    of: remoteKey(key),
+    matching: find.byType(EditableText),
+  );
+  await tester.ensureVisible(input);
+  await tester.enterText(input, value);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _unmount(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  final api = RemoteFixture();
+  RustLib.initMock(api: api);
+  setUpAll(() {
+    if (_destination.isEmpty) {
+      throw StateError('SHOTS_DIR 未设置；请用 make shots 运行。');
+    }
+    Directory(_destination).createSync(recursive: true);
+  });
+  setUp(() {
+    api.resetRemote();
+    api.workspaceWriteRestriction = null;
+    api.browseReply = null;
+    api.entryError = null;
+    api.totpReply = null;
+  });
+
+  for (final style in KColorStyle.values) {
+    for (final (mode, brightness, contrast) in _modes) {
+      for (final (surface, size) in _surfaces) {
+        final name = '$surface-${style.name}-$mode';
+        final theme = _appearance(style, brightness, contrast);
+
+        testWidgets('远端连接、表单与浏览 / $name', (tester) async {
+          await tester.runAsync(_loadFonts);
+          final shell = await mountRemoteShell(
+            tester,
+            api,
+            size: size,
+            theme: theme,
+          );
+          await tapRemote(tester, 'connections');
+          await _capture(tester, shell.boundary, 'manager-$name');
+          await tapRemote(tester, 'add-webdav');
+          await _enterSyntheticText(tester, 'webdav-name', '合成工作连接');
+          await _enterSyntheticText(
+            tester,
+            'webdav-url',
+            'https://dav.example.test/vaults/',
+          );
+          await _enterSyntheticText(
+            tester,
+            'webdav-username',
+            'synthetic-user',
+          );
+          await _enterSyntheticText(
+            tester,
+            'webdav-password',
+            'synthetic-credential',
+          );
+          await _capture(tester, shell.boundary, 'webdav-form-$name');
+          await tapRemote(tester, 'webdav-cancel');
+          await tapRemote(tester, 'connection-${syntheticWebdav.id}');
+          await tapRemote(tester, 'remote-entry-/团队');
+          await _capture(tester, shell.boundary, 'browser-$name');
+          await tapRemote(tester, 'remote-entry-/团队/Synthetic.kdbx');
+          await _capture(tester, shell.boundary, 'unlock-$name');
+          await _unmount(tester);
+        });
+
+        testWidgets('远端授权与网络恢复 / $name', (tester) async {
+          await tester.runAsync(_loadFonts);
+          api.recent = [
+            remoteVault(
+              sourceKind: VaultSourceKindView.webDav,
+              reason: UnavailableReasonView.authExpired,
+            ),
+          ];
+          api.recovery = [
+            AccessIntentKind.reauthorize,
+            AccessIntentKind.openOfflineCache,
+          ];
+          final webdav = await mountRemoteShell(
+            tester,
+            api,
+            size: size,
+            theme: theme,
+          );
+          await _capture(tester, webdav.boundary, 'auth-webdav-$name');
+          await tapRemote(tester, 'reauthorize');
+          await _capture(tester, webdav.boundary, 'reauth-webdav-$name');
+          await _unmount(tester);
+
+          api.resetRemote();
+          api.recent = [remoteVault(reason: UnavailableReasonView.authExpired)];
+          api.recovery = [
+            AccessIntentKind.reauthorize,
+            AccessIntentKind.openOfflineCache,
+          ];
+          final dropbox = await mountRemoteShell(
+            tester,
+            api,
+            size: size,
+            theme: theme,
+          );
+          await _capture(tester, dropbox.boundary, 'auth-dropbox-$name');
+          await _unmount(tester);
+
+          api.resetRemote();
+          api.recent = [
+            remoteVault(reason: UnavailableReasonView.networkUnavailable),
+          ];
+          api.recovery = [
+            AccessIntentKind.retry,
+            AccessIntentKind.openOfflineCache,
+          ];
+          final network = await mountRemoteShell(
+            tester,
+            api,
+            size: size,
+            theme: theme,
+          );
+          await _capture(tester, network.boundary, 'network-$name');
+          await _unmount(tester);
+        });
+
+        testWidgets('远端离线只读工作区 / $name', (tester) async {
+          await tester.runAsync(_loadFonts);
+          api.recent = [remoteVault(readOnly: true)];
+          api.workspaceWriteRestriction = WriteRestrictionView.offlineCache;
+          final workspace = await mountRemoteShell(
+            tester,
+            api,
+            size: size,
+            theme: theme,
+            unlocked: true,
+          );
+          await _capture(tester, workspace.boundary, 'offline-workspace-$name');
+          await tapRemote(tester, 'entry-synthetic');
+          await _capture(tester, workspace.boundary, 'offline-reader-$name');
+          await _unmount(tester);
+
+          // A fresh shell returns to the list without changing the remote
+          // target. The workspace-only harness would replace it with a local
+          // target, so the remote harness must own both offline captures.
+          final info = await mountRemoteShell(
+            tester,
+            api,
+            size: size,
+            theme: theme,
+            unlocked: true,
+          );
+          if (surface == 'phone') {
+            await tapRemote(tester, 'workspace-drawer');
+          }
+          await tapRemote(tester, 'workspace-library-info');
+          await _capture(tester, info.boundary, 'offline-info-$name');
+          await _unmount(tester);
+        });
+      }
+    }
+  }
+}

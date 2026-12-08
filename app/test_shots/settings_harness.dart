@@ -1,3 +1,5 @@
+import 'package:keelune/src/rust/api/remote.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -87,6 +89,7 @@ Future<GlobalKey> mountSettingsShot(
     ..physicalSize = size;
   addTearDown(tester.view.reset);
   const vault = VaultSummary(
+    sourceKind: VaultSourceKindView.local,
     id: 'workspace-a',
     displayName: '个人密码库',
     fileName: 'workspace.kdbx',

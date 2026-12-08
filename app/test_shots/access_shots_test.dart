@@ -1,3 +1,4 @@
+import 'package:keelune/src/rust/api/remote.dart';
 // 评审截图（docs/testing.md §2「评审截图」）。
 // 无窗口渲染欢迎页与解锁页各状态，PNG 写入 SHOTS_DIR，供对照 H5 人工评审。
 // 不做像素断言，不进 make test。只用合成数据。
@@ -99,6 +100,7 @@ ThemeData _theme(
 );
 
 const _vault = VaultSummary(
+  sourceKind: VaultSourceKindView.local,
   id: 'ref-a',
   displayName: 'Synthetic',
   fileName: 'synthetic.kdbx',
@@ -216,6 +218,7 @@ void main() {
       AccessIssue? issue,
     }) {
       final target = VaultSummary(
+        sourceKind: VaultSourceKindView.local,
         id: 'target',
         fileName: 'Keelune-acceptance.kdbx',
         displayName: '个人密码库',
@@ -247,6 +250,7 @@ void main() {
 
     AccessView recovery({AccessIssue? issue}) {
       const target = VaultSummary(
+        sourceKind: VaultSourceKindView.local,
         id: 'target',
         displayName: '个人密码库',
         fileName: 'Keelune-acceptance.kdbx',
@@ -473,6 +477,7 @@ void main() {
       'unlock-unavailable-permission',
       recent: const [
         VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-a',
           displayName: 'Synthetic',
           fileName: 'synthetic.kdbx',
@@ -493,6 +498,7 @@ void main() {
       recent: [
         _vault,
         const VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-l',
           displayName: '个人密码库',
           fileName: 'Personal.kdbx',
@@ -522,6 +528,7 @@ void main() {
       recent: [
         _vault,
         const VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-r',
           displayName: '个人密码库',
           fileName: 'Personal-Archive.kdbx',
@@ -546,6 +553,7 @@ void main() {
       'unlock-menu-recent',
       recent: const [
         VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'personal',
           displayName: '个人密码库',
           fileName: 'Personal.kdbx',
@@ -555,6 +563,7 @@ void main() {
           readOnly: false,
         ),
         VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'read',
           displayName: '个人密码库',
           fileName: 'Personal-Archive.kdbx',
@@ -564,6 +573,7 @@ void main() {
           readOnly: true,
         ),
         VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'team',
           displayName: 'Team',
           fileName: 'Team.kdbx',
@@ -573,6 +583,7 @@ void main() {
           readOnly: false,
         ),
         VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'missing',
           displayName: '旅行密码库',
           fileName: 'Travel.kdbx',
@@ -590,6 +601,7 @@ void main() {
 
   // 真实文件、库内无库名：facade 回退为去扩展名的文件名（与实机 keepass.kdbx 一致）。
   const realFile = VaultSummary(
+    sourceKind: VaultSourceKindView.local,
     id: 'real',
     displayName: 'keepass',
     fileName: 'keepass.kdbx',
@@ -624,6 +636,7 @@ void main() {
       recent: [
         _vault,
         const VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-r',
           displayName: '个人密码库',
           fileName: 'Personal-Archive.kdbx',
@@ -633,6 +646,7 @@ void main() {
           readOnly: true,
         ),
         const VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-lost',
           displayName: 'Travel',
           fileName: 'travel.kdbx',
@@ -663,6 +677,7 @@ void main() {
       recent: [
         _vault,
         const VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-lost',
           displayName: 'Travel',
           fileName: 'travel.kdbx',
@@ -689,6 +704,7 @@ void main() {
         _vault,
         for (final (i, n) in const ['Team', 'Family', 'Work'].indexed)
           VaultSummary(
+            sourceKind: VaultSourceKindView.local,
             id: 'ref-$i',
             displayName: n,
             fileName: '${n.toLowerCase()}.kdbx',
@@ -697,6 +713,7 @@ void main() {
             readOnly: false,
           ),
         const VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-lost',
           displayName: 'Travel',
           fileName: 'travel.kdbx',
@@ -721,6 +738,7 @@ void main() {
       'unlock-menu-current-read-only',
       recent: [
         const VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-r',
           displayName: '个人密码库',
           fileName: 'Personal-Archive.kdbx',
@@ -746,6 +764,7 @@ void main() {
       'unlock-current-read-only',
       recent: [
         const VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-r',
           displayName: '个人密码库',
           fileName: 'Personal-Archive.kdbx',
@@ -815,6 +834,7 @@ void main() {
       recent: const [
         _vault,
         VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-b',
           fileName: 'team.kdbx',
           directory: '~/Shared',
@@ -833,6 +853,7 @@ void main() {
       // 产品清单 §2.3：最近列表最多 5 条。与 H5 many 场景同 id，散列取色逐行一致。
       recent: const [
         VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'personal',
           displayName: '个人密码库',
           fileName: 'Personal.kdbx',
@@ -842,6 +863,7 @@ void main() {
           readOnly: false,
         ),
         VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'read',
           displayName: '个人密码库',
           fileName: 'Personal-Archive.kdbx',
@@ -851,6 +873,7 @@ void main() {
           readOnly: true,
         ),
         VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'recent-0',
           displayName: '日常登录',
           fileName: 'Vault-1.kdbx',
@@ -860,6 +883,7 @@ void main() {
           readOnly: false,
         ),
         VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'team',
           displayName: 'Team',
           fileName: 'Team.kdbx',
@@ -869,6 +893,7 @@ void main() {
           readOnly: false,
         ),
         VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'missing',
           displayName: '旅行密码库',
           fileName: 'Travel.kdbx',
@@ -893,6 +918,7 @@ void main() {
       recent: [
         _vault,
         const VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-lost',
           displayName: 'Travel',
           fileName: 'travel.kdbx',
@@ -921,6 +947,7 @@ void main() {
       recent: [
         _vault,
         const VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-lost',
           displayName: 'Travel',
           fileName: 'travel.kdbx',
@@ -949,6 +976,7 @@ void main() {
       recent: [
         _vault,
         const VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-lost',
           displayName: 'Travel',
           fileName: 'travel.kdbx',
@@ -1009,6 +1037,7 @@ void main() {
       recent: [
         _vault,
         const VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-same',
           displayName: 'Synthetic',
           fileName: 'synthetic-archive.kdbx',
@@ -1060,6 +1089,7 @@ void main() {
       'unlock-unavailable',
       recent: const [
         VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'ref-a',
           displayName: 'Synthetic',
           fileName: 'synthetic.kdbx',

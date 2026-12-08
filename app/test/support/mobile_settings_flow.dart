@@ -1,3 +1,4 @@
+import 'package:keelune/src/rust/api/remote.dart';
 // Both the interaction suite and the screenshot suite exercise this production route.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +28,7 @@ Future<void> checkMobileSettingsReturn(
   final host = EffectHost(platform);
   addTearDown(host.dispose);
   const row = VaultSummary(
+    sourceKind: VaultSourceKindView.local,
     id: 'a',
     displayName: '合成密码库',
     fileName: 'synthetic.kdbx',

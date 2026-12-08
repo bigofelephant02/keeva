@@ -1,3 +1,4 @@
+import 'package:keelune/src/rust/api/remote.dart';
 // 欢迎页与解锁页的提示文案，对齐 H5 access-view（design/keelune-review.html）。
 
 import 'package:flutter_test/flutter_test.dart';
@@ -118,6 +119,7 @@ void main() {
       ('plain', 'plain'),
     ]) {
       final vault = VaultSummary(
+        sourceKind: VaultSourceKindView.local,
         id: 'a',
         displayName: '   ',
         fileName: filename,

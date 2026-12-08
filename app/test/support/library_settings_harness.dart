@@ -1,3 +1,4 @@
+import 'package:keelune/src/rust/api/remote.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_settings.dart';
@@ -46,6 +47,7 @@ Future<EffectHost> mountLibrarySettings(
     ..physicalSize = size;
   addTearDown(tester.view.reset);
   final vault = VaultSummary(
+    sourceKind: VaultSourceKindView.local,
     id: 'workspace-a',
     displayName: '个人密码库',
     fileName: 'workspace.kdbx',

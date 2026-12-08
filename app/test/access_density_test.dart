@@ -1,3 +1,4 @@
+import 'package:keelune/src/rust/api/remote.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/unlock_page.dart';
 import 'package:keelune/pages/vault_info_panel.dart';
@@ -65,6 +66,7 @@ void main() {
       t,
       VaultInfoPanel(
         vault: VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: 'fixture',
           displayName: name,
           fileName: 'fixture.kdbx',

@@ -439,7 +439,9 @@ extension on _WorkspaceState {
             vault: vault,
             onVisibilityChanged: _vaultInfoVisibilityChanged,
             rail: rail,
+            writeRestriction: restriction,
             status: switch (restriction) {
+              WriteRestrictionView.offlineCache => '离线缓存 · 只读',
               WriteRestrictionView.safePublicationUnavailable => '此位置无法安全写入',
               WriteRestrictionView.filePermission => '此文件只允许读取',
               null => null,
@@ -462,6 +464,7 @@ extension on _WorkspaceState {
                 overflow: TextOverflow.ellipsis,
                 style: ui.style(KTypeTokens.workspaceVaultTitle),
               ),
+              if (vault != null) KSourceBadge(kind: vault.sourceKind),
               if (readOnly)
                 Text(
                   '只读',
@@ -487,12 +490,14 @@ class _WorkspaceVaultInfo extends StatefulWidget {
     required this.vault,
     required this.rail,
     required this.status,
+    required this.writeRestriction,
     required this.onVisibilityChanged,
   });
 
   final VaultSummary vault;
   final bool rail;
   final String? status;
+  final WriteRestrictionView? writeRestriction;
   final void Function(VoidCallback dismiss, bool visible) onVisibilityChanged;
 
   @override
@@ -543,6 +548,7 @@ class _WorkspaceVaultInfoState extends State<_WorkspaceVaultInfo> {
           alignLeft: KSpace.sm,
           groupId: _portal,
           status: widget.status,
+          writeRestriction: widget.writeRestriction,
           onClose: _close,
           showReveal: false,
         );

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart' show usesDesktopWindows;
 import '../src/rust/api/access.dart';
+import '../src/rust/api/remote.dart';
 import '../src/rust/api/session.dart' show OpenErrorView;
 import '../src/rust/api/vault.dart'
     show UnavailableReasonView, passwordStrength;
@@ -30,11 +31,15 @@ class UnlockPage extends StatefulWidget {
     required this.view,
     required this.onIntent,
     required this.onCreate,
+    this.onRemoteSources,
+    this.onReauthorizeWebdav,
   });
 
   final AccessView view;
   final ValueChanged<AccessIntent> onIntent;
   final VoidCallback onCreate;
+  final VoidCallback? onRemoteSources;
+  final ValueChanged<String>? onReauthorizeWebdav;
 
   @override
   State<UnlockPage> createState() => _UnlockPageState();
@@ -97,6 +102,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         final message = accessToastText(
           issue,
           biometricName(widget.view.biometric),
+          unavailableReason: widget.view.target?.unavailableReason,
         );
         if (message != null) {
           KStatusToast.show(context, message, tone: KToastTone.error);
@@ -474,6 +480,16 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             showMark: _introDone(context),
             compactKeyboard: compact && keyboardOpen && _introDone(context),
           ),
+          if (current != null) ...[
+            const SizedBox(height: KSpace.sm),
+            Align(
+              alignment: Alignment.center,
+              child: KSourceBadge(
+                key: const Key('target-source'),
+                kind: current.sourceKind,
+              ),
+            ),
+          ],
           if (current == null) ...[
             // 有历史时显示库选择器（docs/ui.md「欢迎与解锁」）。
             if (_recent.isNotEmpty) ...[
@@ -552,6 +568,17 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               SizedBox(height: ui.touch ? KSpace.lg : KSpace.formAction),
             ] else
               const SizedBox(height: KSpace.md),
+            if (current.sourceKind != VaultSourceKindView.local) ...[
+              const SizedBox(height: KSpace.sm),
+              Text(
+                '密钥文件仍只从本机选择。',
+                key: const Key('remote-keyfile-hint'),
+                style: ui.style(
+                  ui.type.caption,
+                  color: ui.colors.onSurfaceVariant,
+                ),
+              ),
+            ],
             KButton(
               _busy ? '正在解锁…' : '解锁',
               key: const Key('unlock'),
@@ -578,13 +605,28 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               ),
             ],
           ],
+          if (widget.onRemoteSources != null) ...[
+            const SizedBox(height: KSpace.md),
+            KButton(
+              '远端密码库',
+              key: const Key('connections'),
+              kind: KButtonKind.quiet,
+              layout: KButtonLayout.form,
+              glyph: Glyph.globe,
+              onPressed: _busy ? null : widget.onRemoteSources,
+            ),
+          ],
         ],
       ),
     );
   }
 
   List<Widget> _recoveryActions(VaultSummary current) {
-    if (current.needsFileAccess) {
+    final reauthorize = _action(AccessIntentKind.reauthorize, current.id);
+    final retry = _action(AccessIntentKind.retry, current.id);
+    final offline = _action(AccessIntentKind.openOfflineCache, current.id);
+    final remote = current.sourceKind != VaultSourceKindView.local;
+    if (current.needsFileAccess && !remote) {
       return [
         KButton(
           '选择原文件…',
@@ -598,8 +640,28 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         ),
       ];
     }
-    final retry = _action(AccessIntentKind.retry, current.id);
     return [
+      if (reauthorize != null) ...[
+        KButton(
+          remote ? '重新授权' : '选择原文件…',
+          key: const Key('reauthorize'),
+          kind: KButtonKind.primary,
+          glyph: remote ? Glyph.globe : Glyph.folder,
+          layout: KButtonLayout.form,
+          onPressed: reauthorize.enabled
+              ? () {
+                  final connectionId = current.connectionId;
+                  if (current.sourceKind == VaultSourceKindView.webDav &&
+                      connectionId != null) {
+                    widget.onReauthorizeWebdav?.call(connectionId);
+                  } else {
+                    _send(reauthorize.kind, id: reauthorize.id);
+                  }
+                }
+              : null,
+        ),
+        const SizedBox(height: KSpace.md),
+      ],
       if (retry != null) ...[
         KButton(
           '重试',
@@ -607,15 +669,27 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           kind: KButtonKind.primary,
           layout: KButtonLayout.form,
           onPressed: retry.enabled
-              ? () => _send(retry.kind, id: current.id)
+              ? () => _send(retry.kind, id: retry.id)
               : null,
+        ),
+        const SizedBox(height: KSpace.md),
+      ],
+      if (offline?.enabled == true) ...[
+        KButton(
+          '以只读离线缓存打开',
+          key: const Key('offline-cache'),
+          kind: KButtonKind.tonal,
+          layout: KButtonLayout.form,
+          onPressed: () => _send(offline!.kind, id: offline.id),
         ),
         const SizedBox(height: KSpace.md),
       ],
       KButton(
         '重新选择…',
         key: const Key('reselect'),
-        kind: retry == null ? KButtonKind.primary : KButtonKind.tonal,
+        kind: retry == null && reauthorize == null
+            ? KButtonKind.primary
+            : KButtonKind.tonal,
         glyph: Glyph.folder,
         layout: KButtonLayout.form,
         onPressed: _enabled(AccessIntentKind.openFile) ? _open : null,
@@ -824,6 +898,10 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                           )
                         : null,
                     trailingActions: [
+                      KSourceBadge(
+                        key: Key('source-${v.id}'),
+                        kind: v.sourceKind,
+                      ),
                       // 产品清单 §2.3：ⓘ 显示文件名、目录和 KDBX 版本。
                       Builder(
                         builder: (anchor) => KIconAction(

@@ -1,3 +1,4 @@
+import 'package:keelune/src/rust/api/remote.dart';
 // Synthetic view and replies for page tests. Rust flow tests own file and KDBX behavior.
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/autofill.dart';
@@ -133,6 +134,7 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   BiometricMethod? biometric = BiometricMethod.touchId;
   AccessIssue? issue;
   final intents = <AccessIntent>[];
+  final accessTimes = <BigInt>[];
   final drops = <String>[];
   final created = <(String, String)>[];
   final createRequests = <({String name, bool generateKeyFile})>[];
@@ -239,9 +241,11 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   }
 
   @override
-  Future<ReplyView> crateApiAccessSubmitAccess({
+  Future<ReplyView> crateApiAccessSubmitAccessAt({
     required AccessIntent intent,
+    required BigInt nowMs,
   }) async {
+    accessTimes.add(nowMs);
     // Record the target and kind only. An assertion failure must not print credentials.
     intents.add(AccessIntent(kind: intent.kind, id: intent.id));
     switch (intent.kind) {
@@ -376,6 +380,7 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
     if (grant == null || name == null) return unchanged;
     created.add((grant.token, name));
     final row = VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: 'created',
       displayName: name,
       fileName: 'New.kdbx',

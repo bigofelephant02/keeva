@@ -1,5 +1,5 @@
 //! Bridge projections for structural command previews and validation.
-use keelune_core::{structure, workspace::WriteRestriction};
+use keelune_core::structure;
 
 use super::{
     session::{OpenErrorView, core},
@@ -269,14 +269,7 @@ impl From<structure::CommandError> for StructureIssueView {
                 };
             }
             Error::WriteRestricted(reason) => {
-                let view = match reason {
-                    WriteRestriction::FilePermission => WriteRestrictionView::FilePermission,
-                    // TODO(Slice 7): expose the explicit offline restriction.
-                    WriteRestriction::OfflineCache
-                    | WriteRestriction::SafePublicationUnavailable => {
-                        WriteRestrictionView::SafePublicationUnavailable
-                    }
-                };
+                let view = reason.into();
                 return Self {
                     write_restriction: Some(view),
                     ..Kind::WriteRestricted.into()
@@ -332,6 +325,7 @@ pub fn workspace_cancel_structure_preview(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use keelune_core::workspace::WriteRestriction;
 
     #[test]
     fn only_shape_valid_intents_cross_the_bridge() {
@@ -356,15 +350,14 @@ mod tests {
     }
 
     #[test]
-    fn offline_write_refusal_remains_a_write_restriction_before_binding_update() {
+    fn offline_write_refusal_preserves_the_exact_core_restriction() {
         let issue = StructureIssueView::from(structure::CommandError::WriteRestricted(
             WriteRestriction::OfflineCache,
         ));
         assert!(issue.kind == StructureIssueKindView::WriteRestricted);
-        // TODO(Slice 7): expose the explicit OfflineCache restriction.
         assert!(matches!(
             issue.write_restriction,
-            Some(WriteRestrictionView::SafePublicationUnavailable)
+            Some(WriteRestrictionView::OfflineCache)
         ));
     }
 

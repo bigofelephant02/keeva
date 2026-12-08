@@ -20,6 +20,7 @@ import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/autofill.dart';
 import '../src/rust/api/session.dart';
+import '../src/rust/api/remote.dart';
 import '../src/rust/api/totp.dart';
 import '../src/rust/api/vault.dart';
 import '../src/rust/api/workspace.dart';
@@ -35,6 +36,7 @@ import 'app_settings.dart';
 import 'draft_save_feedback.dart';
 import 'native_menu.dart';
 import 'password_generator.dart';
+import 'remote_sources.dart';
 import 'unlock_page.dart';
 import 'vault_info_panel.dart';
 
@@ -138,7 +140,10 @@ class AppShellState extends State<AppShell> {
     return NativeMenuContext(
       window: 'main',
       modal:
-          _generator || _settingsRoute != null || workspace?._menuModal == true,
+          _generator ||
+          _settingsRoute != null ||
+          _remoteTask ||
+          workspace?._menuModal == true,
       busy:
           _creatingBusy ||
           workspace?._undoBusy == true ||
@@ -230,6 +235,26 @@ class AppShellState extends State<AppShell> {
     if (!binding.framesEnabled) binding.scheduleForcedFrame();
   }
 
+  bool _remoteTask = false;
+
+  Future<void> _remoteSources([String? reauthorizeConnectionId]) async {
+    if (_remoteTask) return;
+    setState(() => _remoteTask = true);
+    _nativeMenu.currentState?.queueRefresh();
+    try {
+      await showRemoteSources(
+        context,
+        host: widget.host,
+        reauthorizeConnectionId: reauthorizeConnectionId,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _remoteTask = false);
+        _nativeMenu.currentState?.queueRefresh();
+      }
+    }
+  }
+
   void _onEvent(EventView event) {
     if (!mounted) return;
     switch (event) {
@@ -289,6 +314,17 @@ class AppShellState extends State<AppShell> {
       case EventView_RecentSaveFailed() ||
           EventView_Save(event: SaveEventView_RecentSaveFailed()):
         KStatusToast.show(context, '最近记录未能保存', tone: KToastTone.error);
+      case EventView_ConnectionFailed(:final error) ||
+          EventView_RemoteBrowseFailed(:final error):
+        if (!_remoteTask &&
+            error != RemoteErrorView.authExpired &&
+            error != RemoteErrorView.networkUnavailable) {
+          showToast(context, remoteErrorText(error), tone: KToastTone.error);
+        }
+      case EventView_ConnectionsChanged() ||
+          EventView_RemoteBrowseChanged() ||
+          EventView_DropboxAuthCancelled():
+        break;
       case EventView_Unlocked() ||
           EventView_Save() ||
           EventView_AttachmentPicker() ||
@@ -410,7 +446,9 @@ class AppShellState extends State<AppShell> {
       page = UnlockPage(
         key: _unlockForm,
         view: _view,
-        onIntent: (intent) => widget.host.run(submitAccess(intent: intent)),
+        onIntent: widget.host.submitAccessIntent,
+        onRemoteSources: _remoteSources,
+        onReauthorizeWebdav: _remoteSources,
         onCreate: () => setState(() {
           _creating = true;
           _createError = null;
