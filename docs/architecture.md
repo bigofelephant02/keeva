@@ -6,7 +6,8 @@
 
 欢迎与解锁的目标接口见[解锁页接口设计](features/unlock.md)。[能力清单](#能力清单)已登记 Chrome 自动填充所用的平台操作。各操作在通信流程中的职责见[自动填充设计](features/autofill.md#3-平台原子能力)。Android 14+ 宿主规划与 SAF 边界见[Android 宿主设计](features/android-host.md)。
 Dropbox 与 WebDAV 远端来源设计见[远端来源设计](features/remote-sources.md)。
-该设计包含共享 Rust 传输层与实施计划。
+共享 Rust 传输层已接通（待人工验收）。
+实际检查见[人工验收交接](../handoff/remote-sources-manual-acceptance.md)。
 
 ## 第一原则的目标：UI 可替换，平台可扩展
 
@@ -75,7 +76,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 菜单与退出 | `setMenuItems` 应用 Rust 返回的菜单状态。宿主上报 `menuSelected`、菜单打开、快捷键和 `requestClose(requestId, scope)`。`requestApplicationTermination` 向系统提交退出请求。 |
 | 系统事件 | 宿主上报锁屏、睡眠、唤醒、激活和失活。`fileDropped` 只上报文件的不透明句柄，不接收目录。 |
 | 外部打开 | `openURL` 只接受 `http` 和 `https`。`revealInFileManager` 显示并选中文件。引用解析在后台执行。 |
-| 交互式网页授权 | `openWebAuth(authUrl, callbackScheme)` 启动系统网页授权。回执含最终回调地址、取消或失败。macOS 与 iOS 使用 `ASWebAuthenticationSession`。Android 使用 Custom Tabs 与自定义协议回调。平台不解析或存储令牌，不持有账户状态。当前仅登记设计，代码尚未接通。 |
+| 交互式网页授权 | `openWebAuth(authUrl, callbackScheme)` 启动系统网页授权。回执含最终回调地址、取消或失败。macOS 与 iOS 使用 `ASWebAuthenticationSession`。Android 使用 Custom Tabs 与自定义协议回调。平台不解析或存储令牌，不持有账户状态。macOS 与 Android 已接通（待人工验收）。iOS 尚无宿主，接入点须明确报告 `Unsupported`。 |
 
 新增能力要先更新本清单。双向核对清单、Swift 和 Dart 的通道方法；新增原生宿主（如 Android Kotlin）时须同步纳入同一双向通道核对。
 
@@ -123,8 +124,8 @@ iOS 17.0+ 与 Android 14+ 尚无宿主。
 
 ### 远端密码库与共享 Rust 传输层
 
-以下接口是待实现设计。
-当前尚无远端传输产品代码。
+以下接口已接通（待人工验收）。
+业务状态机与传输由共享 Rust 执行。
 
 **共享 Rust 传输。** `keelune_core` 发出 `Effect::HttpRequest { token, request }`。
 该指令的 `capability_name()` 返回 `None`。
@@ -135,7 +136,9 @@ Core 保持同步，不持有网络栈或套接字。
 
 **跨语言隔离。** `keelune_facade` 拦截 HTTP 指令。
 `pending_http` 在 Rust 内存中保留请求。
-请求头和密文体使用 `Zeroizing`。
+项目自有请求与响应缓冲区用 `Zeroizing`。
+`Zeroizing` 在释放时清零内存。
+第三方、TLS 与系统副本不保证清零。
 Flutter 只收到 `EffectView::RunHttpTask { token, mutating }`。
 `EffectHost` 只转发不透明任务标识。
 变更请求先调用同步 `claimEffect(token)`。
@@ -159,7 +162,11 @@ TLS 最低版本为 1.2。
 Rust 仍须校验强 `ETag` 与条件写入能力。
 下载逐段检查 `MAX_DATABASE_BYTES` 上限。
 该上限当前为 32 MiB。
-连接与请求均设置超时。
+连接超时为 10 秒。
+非写入请求总预算为 30 秒。
+密码库下载也使用该预算。
+写请求总预算为 120 秒。
+总预算包含重定向与正文读取。
 
 **连接与清理。** 非敏感元数据存于 `connections-v1.json`。
 该文件采用 `0o600` 原子写入。
@@ -168,12 +175,13 @@ Rust 仍须校验强 `ETag` 与条件写入能力。
 `finish_sweep` 保留有效及在途连接的账户。
 它不能误删远端连接凭据。
 
-**诊断边界。** 后续扩展 `SystemErrorDomain`。
+**诊断边界。** `SystemErrorDomain` 已扩展。
 网络分类只允许白名单，如 `Http` 与 `Tls`。
 分类可附数字状态码。
 日志禁止 URL、路径、请求头、令牌与正文。
 
 详细接口与门禁见[远端来源设计](features/remote-sources.md)。
+真实授权与服务端验收见[人工验收交接](../handoff/remote-sources-manual-acceptance.md)。
 
 ### 禁止出现在平台层的内容
 

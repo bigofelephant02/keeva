@@ -1,23 +1,23 @@
 # Dropbox 与 WebDAV 来源接入交接
 
+远端来源已接通（待人工验收）。
 四项设计决定已锁定。
-本轮只更新文档。
-产品代码与平台通道未改。
-八个实施切片待用户确认。
-确认后才开始编码。
+详细计划已获用户批准。
+七个实现切片已完成。
+本交接保留实施契约。
+真实运行验收见[人工验收交接](remote-sources-manual-acceptance.md)。
 
 ## 当前状态与基线
 
 - 原设计基线为 `main` 的 `725166ab`。
-- 产品范围已纳入远端来源。
-- [产品清单](../docs/product.md)已更新。
-- [架构边界](../docs/architecture.md)已更新。
-- [文档入口](../docs/README.md)已更新。
-- [远端来源设计](../docs/features/remote-sources.md)已创建。
-- 本轮 `make check` 已通过。
-- 154 处本地文件链接已校验。
-- 本轮未执行构建或自动化测试。
-- 远端来源仍为「待做」。
+- 切片 7 已提交为 `04190cb9`。
+- 切片 1–7 已完成实现。
+- 切片 8 同步状态与人工验收条件。
+- [产品清单](../docs/product.md)标为已接通。
+- [架构边界](../docs/architecture.md)记录实际接口。
+- [远端来源设计](../docs/features/remote-sources.md)保留获批契约。
+- 最新门禁与构建见[人工验收交接](remote-sources-manual-acceptance.md)。
+- 真实授权、互操作与故障恢复待验收。
 
 ## 已锁定的设计决定
 
@@ -109,8 +109,8 @@ Rust 管理更新、过期与删除流程。
 删除连接后清除其凭据。
 
 > [!WARNING]
-> 接入连接前必须修改 `finish_sweep`。
-> 当前清理会删除未登记的安全存储键。
+> `finish_sweep` 已扩展连接保留集。
+> 损坏目录不能授权清理凭据。
 
 连接凭据必须进入清理保留集。
 启动时先读取连接元数据。
@@ -135,7 +135,7 @@ Dropbox 来源保存连接与稳定 `file_id`。
 
 | 协议 | 文件身份 | 可变版本 | 条件写入 |
 | --- | --- | --- | --- |
-| Dropbox | 账户范围与稳定 `file_id` | `rev` | `mode: update(rev)`；`autorename: false` |
+| Dropbox | 账户范围与稳定 `file_id` | `rev` | `mode: update(rev)`；`autorename: false`；`strict_conflict: true` |
 | WebDAV | 连接范围与规范化远端路径 | 强 `ETag` | `PUT` 携带 `If-Match` |
 
 `rev` 是 Dropbox 修订号。
@@ -209,7 +209,13 @@ Rust 管理 Dropbox 令牌刷新。
 
 Rust 校验下载字节预算。
 超出 `MAX_DATABASE_BYTES` 时中止。
-秘密缓冲区使用 `Zeroizing`。
+项目自有秘密缓冲区使用 `Zeroizing`。
+`Zeroizing` 在释放时清零内存。
+第三方、TLS 与系统副本不保证清零。
+连接超时为 10 秒。
+非写入请求总预算为 30 秒。
+密码库下载也使用该预算。
+写请求总预算为 120 秒。
 诊断只记录白名单类别和状态码。
 日志不记录地址、请求头或正文。
 
@@ -232,29 +238,42 @@ Flutter 共用远端目录组件。
 | [architecture.md](../docs/architecture.md) | 能力清单、禁用词与边界 |
 | [android-host.md](../docs/features/android-host.md) | Android 原子能力与非原子写入 |
 | [Cargo.toml](../Cargo.toml) | Rust workspace |
-| [Core Cargo.toml](../crates/keelune_core/Cargo.toml) | 当前无网络传输栈 |
+| [Core Cargo.toml](../crates/keelune_core/Cargo.toml) | 协议解析依赖；无网络传输栈 |
+| [http.rs](../crates/keelune_facade/src/http.rs) | 共享 Rust HTTPS 传输与内部测试 |
+| [remote/mod.rs](../crates/keelune_core/src/remote/mod.rs) | 来源类型与构建配置 |
+| [webdav.rs](../crates/keelune_core/src/remote/webdav.rs) | WebDAV 协议与条件保存 |
+| [dropbox.rs](../crates/keelune_core/src/remote/dropbox.rs) | Dropbox 协议与条件上传 |
+| [remote/cache.rs](../crates/keelune_core/src/remote/cache.rs) | 只读密文缓存 |
+| [connections.rs](../crates/keelune_core/src/connections.rs) | 连接目录与完整性检查 |
+| [session/remote.rs](../crates/keelune_core/src/session/remote.rs) | 远端业务状态机与刷新 |
+| [dropbox_auth.rs](../crates/keelune_core/src/session/dropbox_auth.rs) | PKCE 授权与同账户重新授权 |
 | [effect.rs](../crates/keelune_platform/src/effect.rs) | 效果指令与 `capability_name` |
 | [types.rs](../crates/keelune_platform/src/types.rs) | `FileIdentity` 与错误分类 |
 | [contract.rs](../crates/keelune_platform/tests/contract.rs) | 平台清单双向核对 |
 | [recent.rs](../crates/keelune_core/src/recent.rs) | 来源与恢复动作 |
-| [session.rs](../crates/keelune_core/src/session.rs#L1284-L1310) | `finish_sweep` 清理保留集 |
+| [session.rs](../crates/keelune_core/src/session.rs) | `finish_sweep` 清理保留集 |
 | [access.rs](../crates/keelune_core/src/session/access.rs) | 解锁与最近列表投影 |
 | [access/types.rs](../crates/keelune_core/src/session/access/types.rs) | 用户意图与动作投影 |
 | [access/files.rs](../crates/keelune_core/src/session/access/files.rs) | 文件读取与迟到回执 |
 | [save.rs](../crates/keelune_core/src/session/save.rs) | 保存状态机与 claim |
 | [readback.rs](../crates/keelune_core/src/session/save/readback.rs) | 认证读回与不确定结果 |
 | [effect_host.dart](../app/lib/host/effect_host.dart) | Dart 效果执行器 |
+| [remote.rs](../crates/keelune_facade/src/api/remote.rs) | 远端 FRB 应用接口 |
+| [remote_sources.dart](../app/lib/pages/remote_sources.dart) | 共享连接与浏览界面 |
+| [remote_sources_test.dart](../app/test/remote_sources_test.dart) | Mock 页面交互测试 |
+| [remote_sources_shots_test.dart](../app/test_shots/remote_sources_shots_test.dart) | 无窗口远端评审截图 |
 
-## 接手后的实施切片
+## 接手后的人工验收
 
 实施顺序见[远端来源设计](../docs/features/remote-sources.md)。
-该文档定义八个可验证切片。
-本交接不重复切片细节。
-先用问答卡确认八个切片。
-确认后按切片补测试并编码。
-每个切片执行规定门禁。
-提交前运行 `make check` 与 `make test`。
+七个实现切片已完成。
+本轮未新增远端 GUI 集成测试。
+本轮未运行远端真实窗口流程。
+
+按[人工验收交接](remote-sources-manual-acceptance.md)执行。
+该交接列出合成样本与构建配置。
+该交接分别记录自动检查与人工验收。
 实际门禁以[测试规则](../docs/testing.md)为准。
 真实服务端写入需独立客户端互操作。
 真实服务端写入还需故障恢复验收。
-本轮尚未执行这些检查。
+写入验收仅用隔离的合成目录。

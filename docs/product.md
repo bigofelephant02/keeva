@@ -21,7 +21,7 @@
 Keelune 管理 KeePass KDBX 4.0/4.1 密码库。
 本机文件仍是核心来源。
 用户可配置 Dropbox 与 WebDAV 远端来源。
-远端功能已纳入范围，当前状态为待做。
+远端功能已接通（待人工验收）。
 macOS 与 Android 均已建立宿主。
 
 - 同时只打开一个本地或远端密码库，可切换到另一个。
@@ -74,7 +74,7 @@ macOS 与 Android 均已建立宿主。
 | 桌面与手机沉浸布局 | Flutter 已接入窗口几何和系统安全区。macOS 上报标题栏和按钮位置。其他平台待接原生宿主。 | [窗口与安全区](ui.md#窗口与安全区) |
 | 诊断日志 | 应用设置已接入本机记录、导出和清除。Rust 管理开关、字段白名单和文件轮转。 | §11、[日志设计](features/diagnostic-logging.md) |
 | Chrome 自动填充（macOS 第一期） | 已接通扩展、设置、配对和凭证释放。网页扫码绑定已接通主窗口确认。真实 Chrome 与签名应用待实机验收。 | [§12](#12-chrome-自动填充) |
-| 远端密码库（Dropbox / WebDAV） | 待做（范围与架构已批准，见 [远端来源设计](features/remote-sources.md)） | [§13](#13-远端密码库来源dropbox-与-webdav) |
+| 远端密码库（Dropbox / WebDAV） | 已接通（待人工验收）。规则见[远端来源设计](features/remote-sources.md)。结果见[人工验收交接](../handoff/remote-sources-manual-acceptance.md) | [§13](#13-远端密码库来源dropbox-与-webdav) |
 
 Rust 只允许有写权限和认证源的已有库写回。认证源记录已解锁文件的身份和内容哈希。
 
@@ -302,6 +302,10 @@ Keelune 未运行时，扩展提示用户打开应用。密码库已锁定时，
 
 ## 13. 远端密码库来源（Dropbox 与 WebDAV）
 
+当前状态为已接通（待人工验收）。
+真实授权、条件保存与互操作待验证。
+实际结果见[人工验收交接](../handoff/remote-sources-manual-acceptance.md)。
+
 ### 连接与凭据
 
 同一连接可挂载多个远端密码库。
@@ -336,6 +340,8 @@ Android 使用 `noBackupFilesDir`。
 保存先核对原件，再执行条件写入。
 认证读回成功后才报告已保存。
 Dropbox 使用 `mode: update(rev)`。
+请求设置 `strict_conflict: true`。
+请求禁止自动改名。
 WebDAV 使用强 `ETag` 与 `If-Match`。
 请求携带 `Accept-Encoding: identity`。
 无强 `ETag` 时只允许读取。

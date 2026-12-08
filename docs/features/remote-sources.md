@@ -1,15 +1,17 @@
 # Dropbox 与 WebDAV 来源设计
 
-> 状态：待做。详细计划待用户确认。
-> 用户已确认 D1–D4。
-> 本文不表示产品已接通。
+> 状态：已接通（待人工验收）。
+> 用户已批准 D1–D4 与详细计划。
+> 七个实现切片已完成。
+> 切片 8 的真实运行验收待执行。
+> 第 7 节保留已批准的实施契约。
 
 本文定义远端密码库来源。
 远端来源是直接读写的文件位置。
 它不是后台同步系统。
-架构约束见[架构边界](file:///Users/taicheng/dev/source/taicheng/keelune/docs/architecture.md)。
-产品范围见[产品清单](file:///Users/taicheng/dev/source/taicheng/keelune/docs/product.md)。
-测试入口见[测试规则](file:///Users/taicheng/dev/source/taicheng/keelune/docs/testing.md)。
+架构约束见[架构边界](../architecture.md)。
+产品范围见[产品清单](../product.md)。
+测试入口见[测试规则](../testing.md)。
 
 ## 1. 已确认决定与范围
 
@@ -35,9 +37,10 @@ D3 同样适用于每次重定向。
 不把远端来源接入系统文件引用。
 
 > [!IMPORTANT]
-> D1–D4 已确认。
-> 下文接口、切片和验收计划待确认。
-> 用户确认详细计划后才能改产品代码。
+> D1–D4 与详细计划已批准。
+> 本文保留实施契约与验收条件。
+> 代码接通不等于人工验收通过。
+> 实际结果见[人工验收交接](../../handoff/remote-sources-manual-acceptance.md)。
 
 ## 2. 分层与模块接口
 
@@ -78,8 +81,8 @@ HTTP 不是新增操作系统能力。
 
 ### 2.1 共享 HTTP 执行链
 
-拟新增 `Effect::HttpRequest`。
-拟新增 `Outcome::HttpResponse`。
+已接通 `Effect::HttpRequest`。
+已接通 `Outcome::HttpResponse`。
 两者在 Rust 内携带有界数据。
 请求含方法、URL、头、正文和预算。
 回执含状态码、允许的头和正文。
@@ -95,7 +98,7 @@ Facade 使用 `ureq`、`rustls` 和 `rustls-platform-verifier`。
 Facade 用 `pending_http` 保存请求。
 `Authorization` 和密文正文留在 Rust。
 Dart 不取得 HTTP 请求或原始响应。
-拟新增的 `EffectView::RunHttpTask { token, mutating }` 仅给 Dart 执行信息。
+`EffectView::RunHttpTask { token, mutating }` 仅给 Dart 执行信息。
 `token` 是不透明任务标识。
 `mutating` 表示需先领取写入许可。
 Dart 不按协议或 URL 分支。
@@ -125,7 +128,7 @@ Core 为写效果记录领取状态。
 重复或过期任务不发送请求。
 Facade 取请求时再核对执行许可。
 `pending_http` 随撤销清理。
-清理必须清零敏感缓冲区。
+清理须清零项目自有敏感缓冲区。
 锁定后，排队请求不能开始写入。
 已发送请求无法撤销远端写入。
 迟到回执不能发布旧会话结果。
@@ -157,20 +160,25 @@ WebDAV 只访问配置允许的来源。
 所有失败保留原有安全约束。
 失败不能触发明文连接或备用实现。
 
-| 资源 | 计划约束 |
+| 资源 | 实现约束 |
 | --- | --- |
 | 密码库正文 | 最多 32 MiB。复用 `MAX_DATABASE_BYTES`。 |
 | 目录、授权等元数据正文 | 最多 4 MiB。解析前限制字节。 |
 | 连接目录文件 | 最多 4 MiB。加载前限制字节。 |
 | 下载 | 检查 `Content-Length`。同时累计流式字节。 |
-| 超时 | 同时设置连接超时与整次请求超时。整次预算包含重定向。 |
-| 敏感内存 | 凭据、授权码、令牌、密文用 `Zeroizing`。 |
+| 超时 | 连接 10 秒。非写入请求 30 秒。含浏览、下载与 OAuth。写请求 120 秒。整次预算包含重定向。 |
+| 敏感内存 | 项目自有秘密缓冲区用 `Zeroizing`。第三方副本不保证清零。 |
 | 响应头 | 只保留协议需要的有界字段。不得无限累计。 |
 
-切片 2 确定超时秒数。
+上述秒数以协议请求构造器为准。
+传输实现见[http.rs](../../crates/keelune_facade/src/http.rs)。
+`Zeroizing` 在释放时清零内存。
+第三方库、TLS 与系统副本不保证清零。
+传输层总预算上限为 120 秒。
 不能只设置每次读取超时。
 未知长度的正文同样执行上限。
-超限即中止，并清零缓冲区。
+超限即中止。
+释放时清零项目自有缓冲区。
 请求使用 `Accept-Encoding: identity`。
 传输关闭自动正文解压。
 该请求头不证明 ETag 为强标签。
@@ -195,13 +203,13 @@ Core 仍检查每个 ETag。
 所有新增敏感类型手写脱敏 `Debug`。
 不能派生会输出字段的 `Debug`。
 传输库错误须先映射再记录。
-日志边界见[诊断日志设计](file:///Users/taicheng/dev/source/taicheng/keelune/docs/features/diagnostic-logging.md)。
+日志边界见[诊断日志设计](diagnostic-logging.md)。
 
 ## 3. 连接、来源与文件身份
 
 ### 3.1 连接目录与安全存储
 
-拟新增连接目录 `connections-v1.json`。
+连接目录使用 `connections-v1.json`。
 Core 在 `app_data_dir` 管理该文件。
 文件权限为 `0600`。
 目录只保存设备绑定元数据。
@@ -237,8 +245,8 @@ Dropbox 令牌与到期时间只存安全存储。
 删除连接不得影响其他连接的凭据。
 删除的本机元数据和缓存由 Rust 收尾。
 
-现有 `finish_sweep` 会删除未保留条目。
-切片 3 须先扩展保留集合。
+`finish_sweep` 会删除未保留条目。
+切片 3 已扩展保留集合。
 保留集合包含有效连接凭据。
 保留集合包含在途凭据登记。
 现有快速解锁与自动填充身份继续保留。
@@ -246,11 +254,11 @@ Dropbox 令牌与到期时间只存安全存储。
 
 ### 3.2 `VaultSource` 与迁移
 
-拟将 `RecentVault.reference` 改为 `source`。
+`RecentVault` 已改用 `source`。
 旧格式使用 `#[serde(default)]` 与迁移解码。
 默认值必须保留原有本机 `reference`。
 不能把缺失字段默认成空文件引用。
-拟新增来源类型如下：
+来源类型如下：
 
 | 来源 | 数据 |
 | --- | --- |
@@ -299,8 +307,9 @@ WebDAV 改路径按新位置处理。
 
 ### 4.1 缓存内容与原子发布
 
-缓存位置为 `app_data_dir/remote-cache/<vault_id>.kdbx`。
-拟新增索引 `remote-cache-v1.json`。
+缓存目录为 `app_data_dir/remote-cache/`。
+文件名为 `<SHA256(vault_id)>.kdbx`。
+索引 `remote-cache-v1.json` 位于缓存目录。
 `vault_id` 由 Rust 签发。
 不要用远端路径生成本机文件名。
 缓存只保存 KDBX 原始密文。
@@ -323,7 +332,7 @@ Android 使用 `noBackupFilesDir`。
 
 ### 4.2 `OfflineCache` 会话
 
-拟新增会话来源模式 `OfflineCache`。
+会话来源模式使用 `OfflineCache`。
 写入限制使用 `WriteRestriction::OfflineCache`。
 此模式只读解锁本机密文。
 此模式禁止全部密码库写入。
@@ -420,16 +429,19 @@ Core 先走 `PostUncertainCheck` 读回。
 
 ### 6.1 外部配置前置条件
 
-实施前须提供 Dropbox 公开 `client_id`。
+Dropbox App Key 是公开 `client_id`。
 它不是客户端秘密。
-须在 Dropbox 应用配置登记回调。
-须确认所需文件读写权限。
-不得假设应用配置已登记。
+Rust 构建读取 `KEELUNE_DROPBOX_CLIENT_ID`。
+未配置时返回 `DropboxNotConfigured`。
+不能用该构建声称授权可用。
 
-`keelune://auth/dropbox` 仅为回调示例。
-它不是已登记的产品配置。
-确认后才写入正式宿主配置。
+产品回调为 `keelune://auth/dropbox`。
+macOS 与 Android 宿主已登记协议。
+Dropbox 应用仍须登记同一回调。
+外部应用须授予所需文件读写权限。
+当前未提供可用 App Key。
 不把 `client_secret` 放进桌面或手机应用。
+重建命令见[人工验收交接](../../handoff/remote-sources-manual-acceptance.md#3-dropbox-构建配置)。
 
 ### 6.2 授权与令牌刷新
 
@@ -459,6 +471,11 @@ Rust 换令牌后先写系统安全存储。
 刷新失败进入 `AuthExpired`。
 并发请求共用同一刷新状态。
 UI 和平台不管理刷新队列。
+重新授权保留原连接标识。
+Dropbox 必须确认原账户一致。
+不同账户不能替换原连接。
+凭据保存后自动重查所选来源。
+WebDAV 更新凭据也保留连接标识。
 
 ### 6.3 浏览、下载与条件上传
 
@@ -471,6 +488,7 @@ Core 解析元数据并取得 `file_id` 与 `rev`。
 更新使用 `/2/files/upload`。
 模式为 `update(rev)`。
 设置 `autorename: false`。
+更新同时设置 `strict_conflict: true`。
 新建模式为 `add`。
 新建同样禁止自动改名。
 Rust 按类型化 `409` 判断冲突。
@@ -482,14 +500,18 @@ Rust 按类型化 `409` 判断冲突。
 上传成功后仍读回并认证验证。
 不能只凭上传响应宣布保存成功。
 
-## 7. 实施切片
+## 7. 已批准的实施切片
 
-下列八个切片均为待做。
+切片 1–7 已完成实现。
+切片 7 的提交为 `04190cb9`。
+切片 8 的真实运行验收待执行。
+下文保留获批的实施顺序与契约。
 切片顺序包含安全依赖。
-拟新增路径暂不建立文件链接。
-现有文件链接已指向仓库文件。
+「拟新增文件」保留原计划路径。
+原计划路径不作为当前代码清单。
+实际路径见[接入交接](../../handoff/remote-sources-dropbox-webdav.md#已核查的代码基线)。
+实际结果见[人工验收交接](../../handoff/remote-sources-manual-acceptance.md)。
 每个可验证改动独立提交。
-提交记录实际检查与剩余缺口。
 
 ### 切片 1：效果契约与网络权限
 
@@ -497,19 +519,19 @@ Rust 按类型化 `409` 判断冲突。
 
 现有文件：
 
-- [architecture.md](file:///Users/taicheng/dev/source/taicheng/keelune/docs/architecture.md)：能力清单与 HTTP 非平台说明。
-- [effect.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_platform/src/effect.rs)：`Effect`、`Outcome`、脱敏 `Debug`。
-- [types.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_platform/src/types.rs)：有界 HTTP 类型与 `Http` / `Tls` 错误域。
-- [platform.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_platform/src/platform.rs)：`open_web_auth` 原子接口与执行分发。
-- [lib.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_platform/src/lib.rs)：`CAPABILITIES` 与类型导出。
-- [contract.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_platform/tests/contract.rs)：六处通道核对与非平台效果断言。
-- [fake.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_platform/tests/support/fake.rs)：原子授权事实。
-- [DebugProfile.entitlements](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Runner/DebugProfile.entitlements) 与 [Release.entitlements](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Runner/Release.entitlements)：新增 `com.apple.security.network.client`。
-- [AndroidManifest.xml](file:///Users/taicheng/dev/source/taicheng/keelune/app/android/app/src/main/AndroidManifest.xml)：新增 `INTERNET`，禁止明文流量。
-- [MainFlutterWindow.swift](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Runner/MainFlutterWindow.swift)：登记 `openWebAuth` 原子入口与取消收尾。
-- [PlatformChannelHandler.kt](file:///Users/taicheng/dev/source/taicheng/keelune/app/android/app/src/main/kotlin/tech/taicheng/keelune/PlatformChannelHandler.kt)：登记同名入口。
-- [platform_channel.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/lib/platform/platform_channel.dart)：登记同名薄代理。
-- [api/session.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_facade/src/api/session.rs) 与 [effect_host.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/lib/host/effect_host.dart)：授权效果与回执转发。
+- [architecture.md](../architecture.md)：能力清单与 HTTP 非平台说明。
+- [effect.rs](../../crates/keelune_platform/src/effect.rs)：`Effect`、`Outcome`、脱敏 `Debug`。
+- [types.rs](../../crates/keelune_platform/src/types.rs)：有界 HTTP 类型与 `Http` / `Tls` 错误域。
+- [platform.rs](../../crates/keelune_platform/src/platform.rs)：`open_web_auth` 原子接口与执行分发。
+- [lib.rs](../../crates/keelune_platform/src/lib.rs)：`CAPABILITIES` 与类型导出。
+- [contract.rs](../../crates/keelune_platform/tests/contract.rs)：六处通道核对与非平台效果断言。
+- [fake.rs](../../crates/keelune_platform/tests/support/fake.rs)：原子授权事实。
+- [DebugProfile.entitlements](../../app/macos/Runner/DebugProfile.entitlements) 与 [Release.entitlements](../../app/macos/Runner/Release.entitlements)：新增 `com.apple.security.network.client`。
+- [AndroidManifest.xml](../../app/android/app/src/main/AndroidManifest.xml)：新增 `INTERNET`，禁止明文流量。
+- [MainFlutterWindow.swift](../../app/macos/Runner/MainFlutterWindow.swift)：登记 `openWebAuth` 原子入口与取消收尾。
+- [PlatformChannelHandler.kt](../../app/android/app/src/main/kotlin/tech/taicheng/keelune/PlatformChannelHandler.kt)：登记同名入口。
+- [platform_channel.dart](../../app/lib/platform/platform_channel.dart)：登记同名薄代理。
+- [api/session.rs](../../crates/keelune_facade/src/api/session.rs) 与 [effect_host.dart](../../app/lib/host/effect_host.dart)：授权效果与回执转发。
 
 拟新增文件：无。
 尚未接通的授权实现须标 TODO。
@@ -539,12 +561,12 @@ HTTP 效果不从 `Platform` 发出请求。
 
 现有文件：
 
-- [Cargo.toml](file:///Users/taicheng/dev/source/taicheng/keelune/Cargo.toml) 与 [keelune_facade/Cargo.toml](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_facade/Cargo.toml)：传输依赖与测试依赖。
-- [api/session.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_facade/src/api/session.rs)：`pending_http`、`RunHttpTask`、`run_http_task` 与回复转换。
-- [session.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/session.rs)：HTTP 回执入口、执行许可与撤销。
-- [effect_host.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/lib/host/effect_host.dart)：`claimEffect` 与统一回复入队。
-- [effect_host_test.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/test/effect_host_test.dart)：任务转发与防止重复回执。
-- [MainActivity.kt](file:///Users/taicheng/dev/source/taicheng/keelune/app/android/app/src/main/kotlin/tech/taicheng/keelune/MainActivity.kt)：系统校验器 JVM 装配。
+- [Cargo.toml](../../Cargo.toml) 与 [keelune_facade/Cargo.toml](../../crates/keelune_facade/Cargo.toml)：传输依赖与测试依赖。
+- [api/session.rs](../../crates/keelune_facade/src/api/session.rs)：`pending_http`、`RunHttpTask`、`run_http_task` 与回复转换。
+- [session.rs](../../crates/keelune_core/src/session.rs)：HTTP 回执入口、执行许可与撤销。
+- [effect_host.dart](../../app/lib/host/effect_host.dart)：`claimEffect` 与统一回复入队。
+- [effect_host_test.dart](../../app/test/effect_host_test.dart)：任务转发与防止重复回执。
+- [MainActivity.kt](../../app/android/app/src/main/kotlin/tech/taicheng/keelune/MainActivity.kt)：系统校验器 JVM 装配。
 
 拟新增文件：
 
@@ -582,13 +604,13 @@ Android 校验器实机验证留到切片 8。
 
 现有文件：
 
-- [recent.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/recent.rs)：`RecentVault`、旧格式迁移与引用保留。
-- [storage.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/storage.rs)：原子设备元数据写入。
-- [session.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/session.rs)：`finish_sweep`、连接凭据保留与收尾。
-- [access.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/session/access.rs) 与 [access/types.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/session/access/types.rs)：来源投影与远端动作。
-- [access/files.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/session/access/files.rs)：本机文件链路与引用归还。
-- [tests/access.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/tests/access.rs)：迁移与假平台流程。
-- [tests/flow/quick_unlock.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/tests/flow/quick_unlock.rs)：登记保留回归。
+- [recent.rs](../../crates/keelune_core/src/recent.rs)：`RecentVault`、旧格式迁移与引用保留。
+- [storage.rs](../../crates/keelune_core/src/storage.rs)：原子设备元数据写入。
+- [session.rs](../../crates/keelune_core/src/session.rs)：`finish_sweep`、连接凭据保留与收尾。
+- [access.rs](../../crates/keelune_core/src/session/access.rs) 与 [access/types.rs](../../crates/keelune_core/src/session/access/types.rs)：来源投影与远端动作。
+- [access/files.rs](../../crates/keelune_core/src/session/access/files.rs)：本机文件链路与引用归还。
+- [tests/access.rs](../../crates/keelune_core/tests/access.rs)：迁移与假平台流程。
+- [tests/flow/quick_unlock.rs](../../crates/keelune_core/tests/flow/quick_unlock.rs)：登记保留回归。
 
 拟新增文件：
 
@@ -622,12 +644,12 @@ Android 校验器实机验证留到切片 8。
 
 现有文件：
 
-- [storage.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/storage.rs)：有界缓存与原子发布支持。
-- [recent.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/recent.rs)：`AuthExpired`、`NetworkUnavailable` 和恢复动作。
-- [access.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/session/access.rs) 与 [access/files.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/session/access/files.rs)：缓存打开与本机密钥读取。
-- [save.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/session/save.rs)：缓存会话写入阻断。
-- [workspace.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/session/workspace.rs) 与 [draft.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/session/draft.rs)：全部密码库变更入口核对。
-- [tests/flow/save.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/tests/flow/save.rs)：只读保存回归。
+- [storage.rs](../../crates/keelune_core/src/storage.rs)：有界缓存与原子发布支持。
+- [recent.rs](../../crates/keelune_core/src/recent.rs)：`AuthExpired`、`NetworkUnavailable` 和恢复动作。
+- [access.rs](../../crates/keelune_core/src/session/access.rs) 与 [access/files.rs](../../crates/keelune_core/src/session/access/files.rs)：缓存打开与本机密钥读取。
+- [save.rs](../../crates/keelune_core/src/session/save.rs)：缓存会话写入阻断。
+- [workspace.rs](../../crates/keelune_core/src/session/workspace.rs) 与 [draft.rs](../../crates/keelune_core/src/session/draft.rs)：全部密码库变更入口核对。
+- [tests/flow/save.rs](../../crates/keelune_core/tests/flow/save.rs)：只读保存回归。
 
 拟新增文件：`crates/keelune_core/src/remote/cache.rs`。
 切片 3 的远端流程测试继续扩展。
@@ -656,11 +678,11 @@ Android 校验器实机验证留到切片 8。
 
 现有文件：
 
-- [keelune_core/Cargo.toml](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/Cargo.toml)：`quick-xml` 与协议解析依赖。
-- [access.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/session/access.rs)：远端打开与 `Task::KeyForUnlock` 衔接。
-- [save.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/session/save.rs)：条件写入与 `ReadingKeyFile`。
-- [readback.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/src/session/save/readback.rs)：候选认证与 `PostUncertainCheck`。
-- [tests/support/fake.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_core/tests/support/fake.rs)：保留原子假平台。
+- [keelune_core/Cargo.toml](../../crates/keelune_core/Cargo.toml)：`quick-xml` 与协议解析依赖。
+- [access.rs](../../crates/keelune_core/src/session/access.rs)：远端打开与 `Task::KeyForUnlock` 衔接。
+- [save.rs](../../crates/keelune_core/src/session/save.rs)：条件写入与 `ReadingKeyFile`。
+- [readback.rs](../../crates/keelune_core/src/session/save/readback.rs)：候选认证与 `PostUncertainCheck`。
+- [tests/support/fake.rs](../../crates/keelune_core/tests/support/fake.rs)：保留原子假平台。
 
 拟新增文件：
 
@@ -696,16 +718,16 @@ Android 校验器实机验证留到切片 8。
 
 现有文件：
 
-- [MainFlutterWindow.swift](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Runner/MainFlutterWindow.swift)：登记 `openWebAuth`。
-- [Info.plist](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Runner/Info.plist)：已确认回调协议配置。
-- [project.pbxproj](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Runner.xcodeproj/project.pbxproj)：原生授权文件与测试 target。
-- [PlatformChannelHandler.kt](file:///Users/taicheng/dev/source/taicheng/keelune/app/android/app/src/main/kotlin/tech/taicheng/keelune/PlatformChannelHandler.kt)：登记 `openWebAuth`。
-- [MainActivity.kt](file:///Users/taicheng/dev/source/taicheng/keelune/app/android/app/src/main/kotlin/tech/taicheng/keelune/MainActivity.kt)：回调事实转发。
-- [AndroidManifest.xml](file:///Users/taicheng/dev/source/taicheng/keelune/app/android/app/src/main/AndroidManifest.xml)：已确认自定义回调 intent filter。
-- [build.gradle.kts](file:///Users/taicheng/dev/source/taicheng/keelune/app/android/app/build.gradle.kts)：Custom Tabs 依赖。
-- [platform_channel.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/lib/platform/platform_channel.dart)：带类型薄代理。
-- [api/session.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_facade/src/api/session.rs) 与 [effect_host.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/lib/host/effect_host.dart)：授权效果与回执映射。
-- [contract.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_platform/tests/contract.rs)：跨宿主合约回归。
+- [MainFlutterWindow.swift](../../app/macos/Runner/MainFlutterWindow.swift)：登记 `openWebAuth`。
+- [Info.plist](../../app/macos/Runner/Info.plist)：已确认回调协议配置。
+- [project.pbxproj](../../app/macos/Runner.xcodeproj/project.pbxproj)：原生授权文件与测试 target。
+- [PlatformChannelHandler.kt](../../app/android/app/src/main/kotlin/tech/taicheng/keelune/PlatformChannelHandler.kt)：登记 `openWebAuth`。
+- [MainActivity.kt](../../app/android/app/src/main/kotlin/tech/taicheng/keelune/MainActivity.kt)：回调事实转发。
+- [AndroidManifest.xml](../../app/android/app/src/main/AndroidManifest.xml)：已确认自定义回调 intent filter。
+- [build.gradle.kts](../../app/android/app/build.gradle.kts)：Custom Tabs 依赖。
+- [platform_channel.dart](../../app/lib/platform/platform_channel.dart)：带类型薄代理。
+- [api/session.rs](../../crates/keelune_facade/src/api/session.rs) 与 [effect_host.dart](../../app/lib/host/effect_host.dart)：授权效果与回执映射。
+- [contract.rs](../../crates/keelune_platform/tests/contract.rs)：跨宿主合约回归。
 
 拟新增文件：
 
@@ -749,13 +771,13 @@ Android 校验器实机验证留到切片 8。
 
 现有文件：
 
-- [ui.md](file:///Users/taicheng/dev/source/taicheng/keelune/docs/ui.md) 与 [keelune-review.html](file:///Users/taicheng/dev/source/taicheng/keelune/design/keelune-review.html)：先评审远端连接与浏览状态。
-- [unlock_page.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/lib/pages/unlock_page.dart) 与 [access_feedback.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/lib/pages/access_feedback.dart)：最近来源与恢复动作。
-- [vault_info_panel.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/lib/pages/vault_info_panel.dart)：来源展示与隐藏远端 Finder 动作。
-- [api/access.rs](file:///Users/taicheng/dev/source/taicheng/keelune/crates/keelune_facade/src/api/access.rs)：远端投影与业务意图转换。
-- [effect_host_test.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/test/effect_host_test.dart)：正式执行器转发测试。
-- [access_interaction_test.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/test/access_interaction_test.dart) 与 [unlock_page_test.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/test/unlock_page_test.dart)：意图、焦点与导航回归。
-- [access_shots_test.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/test_shots/access_shots_test.dart)：最近来源与恢复截图。
+- [ui.md](../ui.md) 与 [keelune-review.html](../../design/keelune-review.html)：先评审远端连接与浏览状态。
+- [unlock_page.dart](../../app/lib/pages/unlock_page.dart) 与 [access_feedback.dart](../../app/lib/pages/access_feedback.dart)：最近来源与恢复动作。
+- [vault_info_panel.dart](../../app/lib/pages/vault_info_panel.dart)：来源展示与隐藏远端 Finder 动作。
+- [api/access.rs](../../crates/keelune_facade/src/api/access.rs)：远端投影与业务意图转换。
+- [effect_host_test.dart](../../app/test/effect_host_test.dart)：正式执行器转发测试。
+- [access_interaction_test.dart](../../app/test/access_interaction_test.dart) 与 [unlock_page_test.dart](../../app/test/unlock_page_test.dart)：意图、焦点与导航回归。
+- [access_shots_test.dart](../../app/test_shots/access_shots_test.dart)：最近来源与恢复截图。
 
 拟新增文件：
 
@@ -800,18 +822,20 @@ PNG 不提交。
 
 现有文件：
 
-- [Makefile](file:///Users/taicheng/dev/source/taicheng/keelune/Makefile) 与 [testing.md](file:///Users/taicheng/dev/source/taicheng/keelune/docs/testing.md)：复用现有门禁。
-- [core_bridge_test.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/integration_test/core_bridge_test.dart) 与 [android_host_test.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/integration_test/android_host_test.dart)：正式桥接与宿主链路。
-- [synthetic_platform.dart](file:///Users/taicheng/dev/source/taicheng/keelune/app/integration_test/support/synthetic_platform.dart)：明确记录注入能力。
+- [Makefile](../../Makefile) 与 [testing.md](../testing.md)：复用现有门禁。
+- [core_bridge_test.dart](../../app/integration_test/core_bridge_test.dart) 与 [android_host_test.dart](../../app/integration_test/android_host_test.dart)：正式桥接与宿主链路。
+- [synthetic_platform.dart](../../app/integration_test/support/synthetic_platform.dart)：明确记录注入能力。
 
-拟新增文件：`app/integration_test/remote_sources_test.dart`。
-用户要求的交付说明放在 `handoff/`。
-文件名在交付时确定。
+原计划新增 `app/integration_test/remote_sources_test.dart`。
+该集成测试尚未添加。
+本轮未运行远端真实 GUI 流程。
+用户要求的交付说明见[人工验收交接](../../handoff/remote-sources-manual-acceptance.md)。
 不新增一次性验收脚本。
 不新增任务表或进度日志。
 
-自动验收先覆盖完整正式入口。
+后续自动验收须覆盖正式入口。
 真实窗口使用现有 `integration_test`。
+现有用例不证明远端端到端通过。
 它不替代原生授权与服务端验收。
 
 执行顺序：
@@ -896,18 +920,19 @@ Swift/Kotlin 合约只登记 `openWebAuth`。
 权限文件不代替能力实现。
 能力清单一致不证明实现没有业务判断。
 
-## 9. 详细计划确认前的缺口
+## 9. 当前验收缺口
 
+实现状态为已接通（待人工验收）。
 以下条件尚未验证：
 
-- Dropbox `client_id` 与回调登记。
+- 可用 Dropbox App Key 与外部回调登记。
 - 两平台真实系统网页授权。
-- Android 系统校验器 JVM 初始化链路。
+- Android 系统证书校验实际行为。
 - 目标 WebDAV 服务端的条件保存能力。
 - 目标服务端的并发与故障恢复行为。
-- HTTP 连接与整次请求的超时秒数。
-- 本地 Release、APK 与独立客户端验收。
+- KDBX 4.0 / 4.1 独立客户端互操作。
+- 远端正式入口的真实 GUI 流程。
 
-本文只记录待做设计。
-本文没有产品实现结果。
-本文没有构建或测试通过声明。
+最新构建与门禁结果见[人工验收交接](../../handoff/remote-sources-manual-acceptance.md)。
+该交接分别记录自动检查与人工验收。
+自动检查不能替代真实系统验收。
