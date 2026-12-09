@@ -13,11 +13,50 @@ if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
-fun signingProp(propKey: String, envKey: String): String? =
-    keystoreProperties.getProperty(propKey)?.trim()?.takeIf { it.isNotEmpty() }
-        ?: System.getenv(envKey)?.trim()?.takeIf { it.isNotEmpty() }
+val dotenvValues: Map<String, String> = buildMap {
+    val envFile = rootProject.file("../../.env")
+    if (envFile.isFile) {
+        envFile.readLines().forEach { rawLine ->
+            val line = rawLine.trim()
+            if (line.isEmpty() || line.startsWith("#")) return@forEach
+            val idx = line.indexOf('=')
+            if (idx <= 0) return@forEach
+            val key = line.substring(0, idx).trim()
+            var value = line.substring(idx + 1).trim()
+            if ((value.startsWith("\"") && value.endsWith("\"") && value.length >= 2) ||
+                (value.startsWith("'") && value.endsWith("'") && value.length >= 2)
+            ) {
+                value = value.substring(1, value.length - 1)
+            }
+            put(key, value)
+        }
+    }
+}
 
-val releaseStoreFilePath = signingProp("storeFile", "KEELUNE_ANDROID_STORE_FILE")
+val signingPlaceholders = setOf(
+    "CHANGE_ME",
+    "YOUR_KEYSTORE_PATH_HERE",
+    "YOUR_STORE_PASSWORD_HERE",
+    "YOUR_KEY_ALIAS_HERE",
+    "YOUR_KEY_PASSWORD_HERE",
+)
+
+fun signingProp(propKey: String, envKey: String): String? =
+    (keystoreProperties.getProperty(propKey)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv(envKey)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: dotenvValues[envKey]?.trim()?.takeIf { it.isNotEmpty() })
+        ?.takeUnless { it in signingPlaceholders }
+
+fun expandHomePath(path: String): String =
+    if (path == "~") {
+        System.getProperty("user.home")
+    } else if (path.startsWith("~/")) {
+        "${System.getProperty("user.home")}/${path.removePrefix("~/")}"
+    } else {
+        path
+    }
+
+val releaseStoreFilePath = signingProp("storeFile", "KEELUNE_ANDROID_STORE_FILE")?.let(::expandHomePath)
 val releaseStorePassword = signingProp("storePassword", "KEELUNE_ANDROID_STORE_PASSWORD")
 val releaseKeyAlias = signingProp("keyAlias", "KEELUNE_ANDROID_KEY_ALIAS")
 val releaseKeyPassword = signingProp("keyPassword", "KEELUNE_ANDROID_KEY_PASSWORD")
@@ -40,8 +79,9 @@ gradle.taskGraph.whenReady {
         }
     if (buildingRelease && !hasReleaseSigning) {
         throw GradleException(
-            "Android Release signing is not configured. Run tools/android/setup_signing.sh " +
-                "or create app/android/key.properties (see app/android/key.properties.example).",
+            "Android Release signing is not configured. Run tools/android/setup_signing.sh, " +
+                "set KEELUNE_ANDROID_* in .env, or create app/android/key.properties " +
+                "(see app/android/key.properties.example).",
         )
     }
 }
