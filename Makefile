@@ -1,6 +1,8 @@
 # 门禁入口。
 # 提交前手动运行 make quick；功能完成运行 make check && make test。
--include .env
+ifeq ($(origin KEELUNE_DROPBOX_CLIENT_ID),undefined)
+KEELUNE_DROPBOX_CLIENT_ID := $(shell python3 -c 'from pathlib import Path; p = Path(".env"); vals = [l.split("=", 1)[1].strip().strip("\x27\"") for l in (p.read_text().splitlines() if p.is_file() else []) if l.strip() and not l.lstrip().startswith(chr(35)) and l.lstrip().startswith("KEELUNE_DROPBOX_CLIENT_ID=")]; v = vals[-1] if vals else ""; print("" if v in ("", "YOUR_DROPBOX_APP_KEY_HERE") else v)')
+endif
 ifeq ($(filter-out YOUR_DROPBOX_APP_KEY_HERE,$(strip $(KEELUNE_DROPBOX_CLIENT_ID))),)
 unexport KEELUNE_DROPBOX_CLIENT_ID
 else
