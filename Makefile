@@ -1,5 +1,11 @@
 # 门禁入口。
 # 提交前手动运行 make quick；功能完成运行 make check && make test。
+-include .env
+ifeq ($(filter-out YOUR_DROPBOX_APP_KEY_HERE,$(strip $(KEELUNE_DROPBOX_CLIENT_ID))),)
+unexport KEELUNE_DROPBOX_CLIENT_ID
+else
+export KEELUNE_DROPBOX_CLIENT_ID := $(strip $(KEELUNE_DROPBOX_CLIENT_ID))
+endif
 CARGO_ARGS ?= $(KEEPLUNE_CARGO_ARGS)
 FLUTTER ?= fenv exec flutter
 DART ?= fenv exec dart
