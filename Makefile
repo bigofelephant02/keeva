@@ -30,14 +30,14 @@ quick: check
 check: check-tokens check-ui check-arch check-rust check-desktop
 
 check-tokens:
-	fenv exec python3 tools/gen_tokens.py --check
+	fenv exec python3 -B tools/gen_tokens.py --check
 
 check-ui:
-	fenv exec python3 tools/check_ui.py
+	fenv exec python3 -B tools/check_ui.py
 
 check-arch:
-	fenv exec python3 tools/check_arch.py
-	fenv exec python3 -m unittest discover -s tools -p 'test_check_arch_and_hooks.py'
+	fenv exec python3 -B tools/check_arch.py
+	fenv exec python3 -B -m unittest discover -s tools -p 'test_check_*.py'
 
 check-rust:
 	$(_ensure_dropbox_client_id)
@@ -87,7 +87,7 @@ test-extension: build-extension
 
 # 由设计稿重新生成 Flutter 颜色 token。
 tokens:
-	fenv exec python3 tools/gen_tokens.py
+	fenv exec python3 -B tools/gen_tokens.py
 
 # 改了 facade 的 api 后重新生成 FRB 绑定，并按 rustfmt / dart format 规范化。
 frb:

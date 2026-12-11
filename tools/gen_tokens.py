@@ -503,21 +503,27 @@ def chrome_assets_js(t, variants, chrome_css):
     return '\n'.join(lines)
 
 
-html = H5.read_text(encoding='utf-8')
-t = json.loads(SRC.read_text(encoding='utf-8'))
-variants = color_variants(t)
-text, n = dart(t, variants)
-chrome_css = chrome_css_text(t, variants)
-outputs = ((ROOT / 'app/lib/ui/glyphs.g.dart', shared_glyphs(html)),
-           (OUT, text), (SETTINGS_SWIFT, settings_window_swift(t)),
-           (H5, h5_text(t, variants, html)),
-           (CHROME_CSS, chrome_css),
-           (CHROME_ASSETS, chrome_assets_js(t, variants, chrome_css)))
-if '--check' in sys.argv:
-    stale = [str(p.relative_to(ROOT)) for p, v in outputs if not p.exists() or p.read_text(encoding='utf-8') != v]
-    if stale: sys.exit('stale: ' + ', '.join(stale) + '; run make tokens')
-    print('tokens up to date')
-else:
-    for path, value in outputs:
-        path.write_text(value, encoding='utf-8')
-    print(f'wrote {OUT.relative_to(ROOT)} ({n} color roles x {len(variants)} + size tokens), settings window sizes, H5 token blocks and Chrome extension assets')
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else list(argv)
+    html = H5.read_text(encoding='utf-8')
+    t = json.loads(SRC.read_text(encoding='utf-8'))
+    variants = color_variants(t)
+    text, n = dart(t, variants)
+    chrome_css = chrome_css_text(t, variants)
+    outputs = ((ROOT / 'app/lib/ui/glyphs.g.dart', shared_glyphs(html)),
+               (OUT, text), (SETTINGS_SWIFT, settings_window_swift(t)),
+               (H5, h5_text(t, variants, html)),
+               (CHROME_CSS, chrome_css),
+               (CHROME_ASSETS, chrome_assets_js(t, variants, chrome_css)))
+    if '--check' in args:
+        stale = [str(p.relative_to(ROOT)) for p, v in outputs if not p.exists() or p.read_text(encoding='utf-8') != v]
+        if stale: sys.exit('stale: ' + ', '.join(stale) + '; run make tokens')
+        print('tokens up to date')
+    else:
+        for path, value in outputs:
+            path.write_text(value, encoding='utf-8')
+        print(f'wrote {OUT.relative_to(ROOT)} ({n} color roles x {len(variants)} + size tokens), settings window sizes, H5 token blocks and Chrome extension assets')
+
+
+if __name__ == '__main__':
+    main()

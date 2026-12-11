@@ -11,11 +11,21 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGES = ROOT / 'app/lib/pages'
 UI = ROOT / 'app/lib/ui'
 ALLOWED = {0, 1, 2}
-MATERIAL = ['FilledButton', 'TextButton', 'OutlinedButton', 'ElevatedButton', 'IconButton',
-            'TextField', 'TextFormField', 'MenuAnchor', 'MenuItemButton', 'PopupMenuButton',
-            'DropdownButton', 'DropdownMenu', 'ListTile', 'InkWell', 'AlertDialog', 'SimpleDialog',
-            'Dialog', 'SnackBar', 'Switch', 'Checkbox', 'Radio', 'Chip', 'SegmentedButton', 'Slider']
-WIDGET = re.compile(r'\b(' + '|'.join(MATERIAL) + r')\b(\.[a-zA-Z]+)?\s*\(')
+MATERIAL = [
+    'FilledButton', 'TextButton', 'OutlinedButton', 'ElevatedButton', 'IconButton',
+    'TextField', 'TextFormField', 'MenuAnchor', 'MenuItemButton', 'PopupMenuButton',
+    'DropdownButton', 'DropdownMenu', 'ListTile', 'InkWell', 'AlertDialog', 'SimpleDialog',
+    'Dialog', 'SnackBar', 'Switch', 'Checkbox', 'Radio', 'Chip', 'SegmentedButton', 'Slider',
+    'showDialog', 'showGeneralDialog', 'showModalBottomSheet', 'BottomSheet', 'Tooltip',
+    'Card', 'FloatingActionButton', 'NavigationBar', 'NavigationRail', 'NavigationDrawer',
+    'AppBar', 'TabBar', 'LinearProgressIndicator', 'CircularProgressIndicator',
+]
+WIDGET = re.compile(r'\b(' + '|'.join(MATERIAL) + r'|Cupertino[A-Z]\w*)\b(\.[a-zA-Z]+)?(?:\s*<[^;(){}]*>)?\s*\(')
+HARDCODED_COLOR = re.compile(
+    r'(?<![\w.])(?:Color(?:\s*\.\s*(?:fromARGB|fromRGBO|from))?\s*\(|Colors\s*\.\s*(?!transparent\b)[A-Za-z_]\w*)',
+)
+COMMENTS = re.compile(r'//[^\n]*|/\*.*?\*/', re.S)
+IMPORT_DIRECTIVE = re.compile(r'''\b(?:import|export)\s+['"]([^'"]+)['"]''')
 SIZE_CALL = re.compile(r'\b(SizedBox(?:\.square|\.fromSize)?|EdgeInsets(?:Directional)?\.[a-zA-Z]+|BoxConstraints(?:\.[a-zA-Z]+)?|Size(?:\.square)?|BorderRadius\.circular|Radius\.circular|Offset|KTypeRole)\s*\(')
 SIZES = set('width height minWidth maxWidth minHeight maxHeight widthFactor heightFactor flex '
             'fontSize size dimension spacing runSpacing padding margin radius blurRadius strokeWidth '
@@ -27,11 +37,15 @@ STYLE_ARGUMENT = {'Color.lerp': (2, {0, 1}), 'KSurfaceGradient': (0, set()),
                   'withOpacity': (0, {0, 1}), 'withAlpha': (0, {0, 255})}
 STYLE_CALL = re.compile(r'\b(' + '|'.join(map(re.escape, STYLE_ARGUMENT)) + r')\s*\(')
 FONT_WEIGHT = re.compile(r'\bFontWeight\s*\.\s*(?:w[1-9]00|normal|bold)\b')
-DRAWING_METHOD = re.compile(r'\b(?:paint\s*\(\s*Canvas\b|createShader\s*\(\s*Rect\b)')
-NUMBER = r'(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?'
+DRAWING_METHOD = re.compile(r'\b(?:\w+\s*\(\s*Canvas\b|createShader\s*\(\s*Rect\b)')
+NUMBER = r'(?:0[xX][0-9a-fA-F]+|(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)'
 VALUE = re.compile(r'(?<![\w.])(?:(?P<number>-?' + NUMBER + r')(?!\w)|(?P<name>[A-Za-z_]\w*)\b(?!\s*[.(]))')
 DECLARATION = re.compile(r'\b(?:const|final|var|double|int|num)\s+(?:(?:double|int|num|Duration)\s+)?(\w+)\s*=(?!=)')
-NON_CODE = re.compile(r"//[^\n]*|/\*.*?\*/|'''(?:\\.|(?!''').)*'''|\"\"\"(?:\\.|(?!\"\"\").)*\"\"\"|'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"", re.S)
+NON_CODE = re.compile(
+    r"r'''[\s\S]*?'''|r\"\"\"[\s\S]*?\"\"\"|r'[^'\n]*'|r\"[^\"\n]*\"|"
+    r"//[^\n]*|/\*.*?\*/|'''(?:\\.|(?!''').)*'''|\"\"\"(?:\\.|(?!\"\"\").)*\"\"\"|'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"",
+    re.S,
+)
 
 
 def argument_end(text, start, pairs):
@@ -61,19 +75,39 @@ def value_expression(expr):
     return ''.join(chars)
 
 
-def numeric_literals(expr, pos, aliases):
+def _parse_numeric_literal(literal):
+    return int(literal, 0) if literal.lstrip('-').startswith(('0x', '0X')) else float(literal)
+
+
+def numeric_literals(expr, pos, aliases, visited=frozenset()):
     for value in VALUE.finditer(value_expression(expr)):
         if value['number'] is not None:
             yield value['number']
             continue
-        for start, scope_end, initializer in reversed(aliases.get(value['name'], ())):
-            if start < pos < scope_end:
-                yield from numeric_literals(initializer, start, aliases)
+        candidates = aliases.get(value['name'], ())
+        matched = None
+        for decl_pos, _block_start, block_end, initializer in reversed(candidates):
+            if decl_pos < pos < block_end:
+                matched = (decl_pos, initializer)
                 break
+        if matched is None:
+            enclosing = [
+                (block_start, decl_pos, initializer)
+                for decl_pos, block_start, block_end, initializer in candidates
+                if block_start < pos < block_end
+            ]
+            if enclosing:
+                _, decl_pos, initializer = max(enclosing, key=lambda item: item[0])
+                matched = (decl_pos, initializer)
+        if matched is not None:
+            decl_pos, initializer = matched
+            if decl_pos not in visited:
+                yield from numeric_literals(initializer, decl_pos, aliases, visited | {decl_pos})
 
 
-def check(path):
+def check(path, *, pages_dir=PAGES, ui_dir=UI, root=ROOT):
     raw = path.read_text(encoding='utf-8')
+    uncommented = COMMENTS.sub(lambda m: re.sub(r'[^\n]', ' ', m[0]), raw)
     text = NON_CODE.sub(lambda m: re.sub(r'[^\n]', ' ', m[0]), raw)
     pairs = {}
     stack = []
@@ -83,22 +117,23 @@ def check(path):
         elif stack:
             pairs[stack.pop()] = m.start()
 
-    # A local alias is visible up to its enclosing block's closing brace.
+    # Track each declaration's position and direct enclosing block (block_start, block_end).
     aliases = defaultdict(list)
-    scopes = [len(text)]
+    scopes = [(-1, len(text))]
     declarations = {m.start(): m for m in DECLARATION.finditer(text)}
     for pos in sorted((*declarations, *(i for i in pairs if text[i] == '{'))):
-        while scopes[-1] < pos:
+        while scopes[-1][1] < pos:
             scopes.pop()
         if text[pos] == '{':
-            scopes.append(pairs[pos])
+            scopes.append((pos, pairs[pos]))
             continue
         decl = declarations[pos]
         end = argument_end(text, decl.end(), pairs)
-        aliases[decl[1]].append((pos, scopes[-1], text[decl.end():end]))
+        block_start, block_end = scopes[-1]
+        aliases[decl[1]].append((pos, block_start, block_end, text[decl.end():end]))
 
     out = []
-    rel = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+    rel = path.relative_to(root) if path.is_relative_to(root) else path
 
     def report(pos, message):
         line = text.count('\n', 0, pos) + 1
@@ -107,28 +142,51 @@ def check(path):
     def inspect(pos, name, start, allowed):
         end = argument_end(text, start, pairs)
         for literal in numeric_literals(text[start:end], start, aliases):
-            if float(literal) not in allowed:
+            if _parse_numeric_literal(literal) not in allowed:
                 report(pos, f'{name} 使用数值 {literal}；改用 tokens.g.dart 的 token')
                 break
         return end
 
-    if path.is_relative_to(PAGES):
+    if path.is_relative_to(pages_dir):
+        for m in IMPORT_DIRECTIVE.finditer(uncommented):
+            uri = m[1]
+            touches_ui_src = bool(re.search(r'(?:^|/)ui/src/', uri))
+            if not touches_ui_src and not uri.startswith(('dart:', 'package:')):
+                resolved_import = (path.parent / uri).resolve()
+                touches_ui_src = resolved_import.is_relative_to((ui_dir / 'src').resolve())
+            if touches_ui_src:
+                report(
+                    m.start(),
+                    '页面不得直接导入 ui/src/ 内部文件；改从 ui/ui.dart（或 ui/glyphs.dart、ui/settings_section.dart）导入',
+                )
         for m in WIDGET.finditer(text):
-            report(m.start(), f'直接使用 Material 组件 {m[1]}{m[2] or ""}；改用 app/lib/ui 的共享组件')
+            family = 'Cupertino' if m[1].startswith('Cupertino') else 'Material'
+            report(m.start(), f'直接使用 {family} 组件 {m[1]}{m[2] or ""}；改用 app/lib/ui 的共享组件')
     drawing_ranges = []
     for m in DRAWING_METHOD.finditer(text):
         opening = text.index('(', m.start(), m.end())
+        if opening not in pairs:
+            continue
         body = re.compile(r'\s*\{').match(text, pairs[opening] + 1)
-        if body:
+        if body and (body.end() - 1) in pairs:
             drawing_ranges.append((body.end(), pairs[body.end() - 1]))
 
     # A painter's rectangle dimensions, offsets and radii are artwork coordinates.
     geometry = re.compile(r'\b(?:Rect|Size|Radius|Offset)(?:\.\w+)?\s*\(')
     coordinates = [(m.start(), pairs[m.end() - 1]) for a, b in drawing_ranges
-                   for m in geometry.finditer(text, a, b)]
+                   for m in geometry.finditer(text, a, b) if (m.end() - 1) in pairs]
+
+    def is_drawing(pos):
+        return any(a <= pos < b for a, b in drawing_ranges)
 
     def is_coordinate(pos):
         return any(a <= pos < b for a, b in coordinates)
+
+    for m in HARDCODED_COLOR.finditer(text):
+        if is_drawing(m.start()) or is_coordinate(m.start()):
+            continue
+        label = m[0].rstrip('(').strip()
+        report(m.start(), f'硬编码颜色 {label}；改用 tokens.g.dart 的主题颜色 token（透明用 Colors.transparent）')
 
     for m in FONT_WEIGHT.finditer(text):
         report(m.start(), f'{m[0]} 是固定字重；改用 tokens.g.dart 的 token')
