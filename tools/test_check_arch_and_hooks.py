@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-tests for tools/check_arch.py and .agents/hooks/*."""
+"""Self-tests for tools/check_arch.py, tools/gen_tokens.py import safety, and .agents/hooks/*."""
 import contextlib
 import io
 import json
@@ -7,6 +7,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -18,8 +19,10 @@ for _path in (ROOT / 'tools', ROOT / '.agents' / 'hooks'):
         sys.path.insert(0, _text)
 
 import check_arch  # noqa: E402
+import gen_tokens  # noqa: E402
 import post_tool_use  # noqa: E402
 import pre_tool_use  # noqa: E402
+import session_start  # noqa: E402
 import stop_check  # noqa: E402
 
 
@@ -42,104 +45,229 @@ def _run_hook(script: str, raw_stdin: str) -> subprocess.CompletedProcess:
     )
 
 
+class GenTokensImportTest(unittest.TestCase):
+    def test_gen_tokens_exposes_main_without_import_side_effects(self):
+        self.assertTrue(callable(gen_tokens.main))
+
+
 class CheckArchTest(unittest.TestCase):
-    def test_page_dart_io_rejected_and_comment_allowed(self):
-        raw = "import 'package:flutter/material.dart';\nimport 'dart:io';\n"
-        problems = check_arch.check_source('app/lib/pages/sample.dart', raw)
-        self.assertEqual(problems, ['app/lib/pages/sample.dart:2: 页面不得直接使用 dart:io'])
-
-        commented = "// import 'dart:io';\n/*\nimport 'dart:io';\n*/\n"
-        self.assertEqual(check_arch.check_source('app/lib/pages/sample.dart', commented), [])
-
-    def test_page_platform_channel_import_rules(self):
-        src = "import '../platform/platform_channel.dart';\n"
-        self.assertEqual(check_arch.check_source('app/lib/pages/app_shell.dart', src), [])
-
-        unregistered = check_arch.check_source('app/lib/pages/new_page.dart', src)
-        self.assertEqual(
-            unregistered,
-            ['app/lib/pages/new_page.dart:1: 新增平台端口消费者须先审查归属层'],
-        )
-
-        nested = check_arch.check_source('app/lib/pages/sub/app_shell.dart', src)
-        self.assertEqual(
-            nested,
-            ['app/lib/pages/sub/app_shell.dart:1: 平台端口导入仅允许已登记的顶层页面'],
-        )
-
-    def test_page_direct_channel_rejected_and_masked(self):
+    def test_page_forbidden_imports_and_channels(self):
         raw = (
-            "const a = 'MethodChannel';\n"
-            'const b = """EventChannel""";\n'
-            "// MethodChannel('ignored')\n"
-            "/* EventChannel('ignored') */\n"
+            "import 'package:flutter/material.dart';\n"
+            "import 'dart:io';\n"
+            "import 'dart:ffi';\n"
+            "import 'package:http/http.dart' as http;\n"
             "final ch = MethodChannel('keelune');\n"
             "final ev = EventChannel('keelune/events');\n"
+            "final bm = BasicMessageChannel('keelune/msg', StringCodec());\n"
+            "final client = HttpClient();\n"
         )
         problems = check_arch.check_source('app/lib/pages/sample.dart', raw)
-        self.assertEqual(
-            problems,
-            [
-                'app/lib/pages/sample.dart:5: 页面不得直接声明或使用原生通道',
-                'app/lib/pages/sample.dart:6: 页面不得直接声明或使用原生通道',
-            ],
-        )
+        self.assertEqual(len(problems), 7, problems)
+        self.assertIn('dart:io', problems[0])
+        self.assertIn('dart:ffi', problems[1])
+        self.assertIn('package:http/', problems[2])
+        self.assertIn('MethodChannel', problems[3])
+        self.assertIn('EventChannel', problems[4])
+        self.assertIn('BasicMessageChannel', problems[5])
+        self.assertIn('HttpClient', problems[6])
 
-    def test_rust_core_unsafe_and_target_cfg(self):
-        clean = (
+        commented = (
+            "// import 'dart:io'; import 'dart:ffi';\n"
+            "/* BasicMessageChannel HttpClient MethodChannel */\n"
+            "const s = 'MethodChannel BasicMessageChannel HttpClient';\n"
+            "const rawLiteral = r'MethodChannel HttpClient';\n"
+        )
+        self.assertEqual(check_arch.check_source('app/lib/pages/sample.dart', commented), [])
+
+        # Raw string ending with backslash r'\' must not swallow subsequent code.
+        after_raw_backslash = (
+            "const backslash = r'\\';\n"
+            "const tripleRaw = r'''\\''';\n"
+            "final leaked = MethodChannel('keelune');\n"
+        )
+        raw_problems = check_arch.check_source('app/lib/pages/sample.dart', after_raw_backslash)
+        self.assertEqual(len(raw_problems), 1, raw_problems)
+        self.assertIn('MethodChannel', raw_problems[0])
+
+    def test_all_non_generated_app_lib_blocks_http_and_rust_wasm_included(self):
+        bad_http = (
+            "import 'package:http/http.dart' as http;\n"
+            "final client = HttpClient();\n"
+        )
+        for rel in (
+            'app/lib/main.dart',
+            'app/lib/host/effect_host.dart',
+            'app/lib/platform/platform_channel.dart',
+            'app/lib/theme/app_theme.dart',
+        ):
+            with self.subTest(rel=rel):
+                problems = check_arch.check_source(rel, bad_http)
+                self.assertEqual(len(problems), 2, problems)
+
+        # Generated FRB and *.g.dart files remain exempt.
+        self.assertEqual(check_arch.check_source('app/lib/src/rust/frb_generated.dart', bad_http), [])
+        self.assertEqual(check_arch.check_source('app/lib/theme/tokens.g.dart', bad_http), [])
+
+        target_rels = {p.relative_to(ROOT).as_posix() for p in check_arch.code_targets(ROOT)}
+        self.assertIn('app/lib/main.dart', target_rels)
+        self.assertTrue(any(r.startswith('app/lib/host/') for r in target_rels))
+        self.assertTrue(any(r.startswith('app/lib/platform/') for r in target_rels))
+        self.assertTrue(any(r.startswith('app/lib/theme/') for r in target_rels))
+        self.assertTrue(any(r.startswith('extensions/chrome/crypto/wasm/') and r.endswith('.rs') for r in target_rels))
+        self.assertFalse(any(r.startswith('app/lib/src/rust/') for r in target_rels))
+        self.assertFalse(hasattr(check_arch, 'targets'))
+
+    def test_page_and_ui_platform_import_whitelists(self):
+        pc_import = "import '../platform/platform_channel.dart';\n"
+        fill_import = "import '../platform/android_fill_bridge.dart';\n"
+        other_import = "import '../platform/unregistered_bridge.dart';\n"
+
+        for allowed_page in check_arch.PAGE_PORTS:
+            self.assertEqual(check_arch.check_source(f'app/lib/pages/{allowed_page}', pc_import), [])
+        self.assertEqual(len(check_arch.check_source('app/lib/pages/new_page.dart', pc_import)), 1)
+        self.assertEqual(len(check_arch.check_source('app/lib/pages/sub/app_shell.dart', pc_import)), 1)
+
+        for allowed_fill in check_arch.ANDROID_FILL_PORTS:
+            self.assertEqual(check_arch.check_source(f'app/lib/pages/{allowed_fill}', fill_import), [])
+        self.assertEqual(len(check_arch.check_source('app/lib/pages/new_page.dart', fill_import)), 1)
+        self.assertEqual(len(check_arch.check_source('app/lib/pages/sub/autofill_picker.dart', fill_import)), 1)
+        self.assertEqual(len(check_arch.check_source('app/lib/pages/app_shell.dart', other_import)), 1)
+
+        # Shared UI boundary: only app/lib/ui/src/k_chrome.dart may import platform_channel.dart.
+        self.assertEqual(
+            check_arch.check_source('app/lib/ui/src/k_chrome.dart', "import '../../platform/platform_channel.dart';\n"),
+            [],
+        )
+        self.assertEqual(
+            len(check_arch.check_source('app/lib/ui/src/k_chrome.dart', "import '../../platform/android_fill_bridge.dart';\n")),
+            1,
+        )
+        self.assertEqual(
+            len(check_arch.check_source('app/lib/ui/src/k_button.dart', "import '../../platform/platform_channel.dart';\n")),
+            1,
+        )
+        bad_ui = (
+            "import 'dart:io';\n"
+            "import 'dart:ffi';\n"
+            "import 'package:http/http.dart';\n"
+            "final c = MethodChannel('x');\n"
+            "final h = HttpClient();\n"
+        )
+        self.assertEqual(len(check_arch.check_source('app/lib/ui/src/k_bad.dart', bad_ui)), 5)
+
+    def test_rust_core_and_platform_boundaries(self):
+        clean_core = (
             '// unsafe #[cfg(target_os = "macos")]\n'
-            '/* unsafe #[cfg_attr(target_arch = "aarch64", allow(dead_code))] */\n'
-            'const A: &str = "unsafe #[cfg(target_os = \\"macos\\")]";\n'
-            'const B: &str = r#"unsafe #[cfg(target_arch = "x86_64")]"#;\n'
-            '#[cfg(test)]\n'
-            'mod tests {}\n'
+            'const A: &str = r#"unsafe #[cfg(target_arch = "x86_64")]"#;\n'
+            '#[cfg(test)]\nmod tests {}\n'
         )
-        self.assertEqual(check_arch.check_source('crates/keelune_core/src/lib.rs', clean), [])
+        self.assertEqual(check_arch.check_source('crates/keelune_core/src/lib.rs', clean_core), [])
 
-        bad = (
-            'pub fn f() {\n'
-            '    unsafe {}\n'
-            '}\n'
-            '#[cfg(target_os = "macos")]\n'
-            'fn mac() {}\n'
-            '#[cfg_attr(target_arch = "aarch64", allow(dead_code))]\n'
-            'fn arm() {}\n'
+        bad_core = (
+            'pub fn f() { unsafe {} }\n'
+            '#[cfg(target_os = "macos")]\nfn mac() {}\n'
+            '#[cfg_attr(target_arch = "aarch64", allow(dead_code))]\nfn arm() {}\n'
         )
-        problems = check_arch.check_source('crates/keelune_core/src/lib.rs', bad)
-        self.assertEqual(
-            problems,
-            [
-                'crates/keelune_core/src/lib.rs:2: Rust Core 不得包含 unsafe',
-                'crates/keelune_core/src/lib.rs:4: Rust Core 不得按平台或架构拆分业务',
-                'crates/keelune_core/src/lib.rs:6: Rust Core 不得按平台或架构拆分业务',
-            ],
-        )
+        self.assertEqual(len(check_arch.check_source('crates/keelune_core/src/lib.rs', bad_core)), 3)
 
-    def test_rust_core_cargo_toml_reverse_dep(self):
-        ok_toml = '[dependencies]\nkeelune_platform = { path = "../keelune_platform" }\n'
-        self.assertEqual(check_arch.check_source('crates/keelune_core/Cargo.toml', ok_toml), [])
-
-        bad_toml = (
+        bad_core_toml = (
             '[dependencies]\n'
             'keelune_facade = { path = "../keelune_facade" }\n'
-            'flutter_rust_bridge = "2"\n'
+            '[dependencies.flutter_rust_bridge]\n'
+            'version = "2"\n'
+            'ureq = "2.9"\n'
+            'rustls.workspace = true\n'
+            'facade_alias = { path = "../keelune_facade" }\n'
+            'facade_pkg = { package = "keelune_facade", version = "0.1" }\n'
+            '[dependencies.sneaky]\n'
+            'path = "../keelune_facade/"\n'
         )
-        problems = check_arch.check_source('crates/keelune_core/Cargo.toml', bad_toml)
+        self.assertEqual(len(check_arch.check_source('crates/keelune_core/Cargo.toml', bad_core_toml)), 7)
+
+        bad_plat_rs = (
+            'use keelune_core::Session;\n'
+            'use ureq::Agent;\n'
+            'pub fn p() { unsafe {} }\n'
+        )
+        self.assertEqual(len(check_arch.check_source('crates/keelune_platform/src/lib.rs', bad_plat_rs)), 3)
+
+        bad_plat_toml = (
+            '[dependencies]\n'
+            'keelune_core = { path = "../keelune_core" }\n'
+            'ureq.workspace = true\n'
+            '[dependencies.rustls]\n'
+            'workspace = true\n'
+        )
+        self.assertEqual(len(check_arch.check_source('crates/keelune_platform/Cargo.toml', bad_plat_toml)), 3)
+
+    def test_native_http_clients_and_chrome_console_forbidden(self):
+        swift_bad = 'let s = URLSession.shared\n// URLSession in comment\n'
+        swift_problems = check_arch.check_source('app/macos/Runner/Net.swift', swift_bad)
+        self.assertEqual(len(swift_problems), 1)
+        self.assertIn('keelune_facade', swift_problems[0])
+
+        kt_bad = (
+            'import okhttp3.OkHttpClient\n'
+            'import java.net.HttpURLConnection\n'
+            'val c = OkHttpClient()\n'
+        )
+        kt_problems = check_arch.check_source('app/android/app/src/main/kotlin/tech/taicheng/keelune/Net.kt', kt_bad)
+        self.assertEqual(len(kt_problems), 3)
+
+        js_bad = 'console.log("secret");\nconsole.error(err);\n// console.warn("ok")\n'
+        self.assertEqual(len(check_arch.check_source('extensions/chrome/background.js', js_bad)), 2)
+        self.assertEqual(check_arch.check_source('extensions/chrome/test/background.test.mjs', js_bad), [])
+
+    def test_five_platform_zero_skip_static_gate(self):
+        # 1. Rust
+        rs_bad = (
+            '// #[ignore]\n'
+            'const S: &str = "#[ignore]";\n'
+            '#[test]\n#[ignore]\nfn a() {}\n'
+            '#[cfg_attr(test, ignore = "later")]\nfn b() {}\n'
+        )
+        self.assertEqual(len(check_arch.check_source('crates/keelune_core/tests/t.rs', rs_bad)), 2)
+        self.assertEqual(len(check_arch.check_source('extensions/chrome/test/interop/tests/t.rs', rs_bad)), 2)
+        self.assertEqual(len(check_arch.check_source('extensions/chrome/crypto/wasm/src/lib.rs', rs_bad)), 2)
+        self.assertEqual(check_arch.count_test_skips('extensions/chrome/crypto/wasm/src/lib.rs', rs_bad), 2)
+
+        # 2. Dart
+        dart_bad = "test('x', () {}, skip: true);\n"
+        self.assertEqual(len(check_arch.check_source('app/test/foo_test.dart', dart_bad)), 1)
+        self.assertEqual(len(check_arch.check_source('app/integration_test/foo_test.dart', dart_bad)), 1)
         self.assertEqual(
-            problems,
-            [
-                'crates/keelune_core/Cargo.toml:2: Rust Core 不得反向依赖 UI 门面或 FRB',
-                'crates/keelune_core/Cargo.toml:3: Rust Core 不得反向依赖 UI 门面或 FRB',
-            ],
+            check_arch.check_source(
+                'app/integration_test/android_host_test.dart',
+                "testWidgets('x', (t) async {}, skip: !Platform.isAndroid);\n",
+            ),
+            [],
         )
 
-    def test_check_inventory_synthetic_and_repo(self):
+        # 3. Swift
+        swift_bad = 'func testA() throws { throw XCTSkip("no") }\n'
+        self.assertEqual(len(check_arch.check_source('app/macos/PlatformContractsTests/A.swift', swift_bad)), 1)
+
+        # 4. Kotlin
+        kt_bad = '@Ignore("todo")\n@Disabled\nfun testA() {}\n'
+        self.assertEqual(len(check_arch.check_source('app/android/app/src/test/kotlin/A.kt', kt_bad)), 2)
+
+        # 5. Node extension tests
+        mjs_bad = (
+            'test.skip("a", () => {});\n'
+            'it.skip("b", () => {});\n'
+            'describe.skip("c", () => {});\n'
+            'test("d", { skip: true }, () => {});\n'
+        )
+        self.assertEqual(len(check_arch.check_source('extensions/chrome/test/a.test.mjs', mjs_bad)), 4)
+
+    def test_check_inventory_strict_capabilities_and_whitelists(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td).resolve()
             _write(
                 tmp,
                 'crates/keelune_platform/src/lib.rs',
-                'pub const CAPABILITIES: &[&str] = &["readFile", "openURL"];\n',
+                'pub const CAPABILITIES: &[&str] = &["readFile", "openURL"];\nconst UNRELATED: &str = "leakedLiteral";\n',
             )
             _write(tmp, 'crates/keelune_platform/tests/contract.rs', 'const EXTRA: &str = "extraCap";\n')
             _write(tmp, 'docs/architecture.md', 'Capabilities: readFile, openURL\n')
@@ -150,47 +278,112 @@ class CheckArchTest(unittest.TestCase):
                     "// _methods.invokeMethod('ignoredMethod');\n"
                     "await _methods.invokeMethod<void>('readFile');\n"
                     "await _methods.invokeMapMethod<String, Object?>('openURL');\n"
-                    "await _methods.invokeListMethod<String>('extraCap');\n"
+                    "await _methods.invokeMethod<void>('openWindow');\n"
                 ),
+            )
+            _write(
+                tmp,
+                'app/lib/platform/android_fill_bridge.dart',
+                "await _channel.invokeMethod<bool>('openSystemFillSettings');\n",
             )
             self.assertEqual(check_arch.check_inventory(tmp), [])
 
-            _write(tmp, 'docs/architecture.md', 'Capabilities: readFile\n')
-            self.assertEqual(
-                check_arch.check_inventory(tmp),
-                ['docs/architecture.md:1: 原子能力 openURL 未登记'],
-            )
-
-            _write(tmp, 'docs/architecture.md', 'Capabilities: readFile, openURL\n')
+            # Strings present in contract.rs or outside CAPABILITIES must NOT be accepted!
             _write(
                 tmp,
                 'app/lib/platform/platform_channel.dart',
                 (
-                    "await _methods.invokeMethod<void>('readFile');\n"
-                    "await _methods.invokeMapMethod<String, Object?>('missingMap');\n"
-                    "await _methods.invokeListMethod<String>('missingList');\n"
+                    "await _methods.invokeListMethod<String>('extraCap');\n"
+                    "await _methods.invokeMethod<void>('leakedLiteral');\n"
                 ),
             )
-            self.assertEqual(
-                check_arch.check_inventory(tmp),
-                [
-                    'app/lib/platform/platform_channel.dart:2: 通道方法 missingMap 未登记',
-                    'app/lib/platform/platform_channel.dart:3: 通道方法 missingList 未登记',
-                ],
+            _write(
+                tmp,
+                'app/lib/platform/android_fill_bridge.dart',
+                "await _channel.invokeMethod<void>('rogueFillMethod');\n",
             )
-
-            _write(tmp, 'crates/keelune_platform/src/lib.rs', 'pub const OTHER: &[&str] = &[];\n')
-            self.assertEqual(
-                check_arch.check_inventory(tmp),
-                ['crates/keelune_platform/src/lib.rs:1: 找不到 CAPABILITIES 清单'],
-            )
+            inv_problems = check_arch.check_inventory(tmp)
+            self.assertEqual(len(inv_problems), 3, inv_problems)
+            self.assertIn('extraCap', inv_problems[0])
+            self.assertIn('leakedLiteral', inv_problems[1])
+            self.assertIn('rogueFillMethod', inv_problems[2])
 
         self.assertEqual(check_arch.check_inventory(ROOT), [])
+
+    def test_check_docs_and_sensitive_files_on_synthetic_repo(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td).resolve()
+            _write(tmp, 'Makefile', '.PHONY: quick check-ui secret-unregistered\nquick:\n\t@true\n')
+            _write(tmp, 'docs/testing.md', '运行 `make quick` 与 `make check-ui`。\n')
+            _write(tmp, 'design/keelune-review.html', '<html></html>\n')
+            _write(
+                tmp,
+                'AGENTS.md',
+                (
+                    '旧变量 KEEPLUNE_CARGO_ARGS 应报错。\n'
+                    '正常链接 [测试](docs/testing.md#门禁) 与 [H5](design/keelune-review.html?device=phone#access)。\n'
+                    '断链 [不存在](docs/missing.md)。\n'
+                    '行内代码 `[伪链接](not/real.md)` 与代码块：\n'
+                    '```markdown\n'
+                    '[代码块伪链接](also/not/real.md)\n'
+                    '```\n'
+                    '外链 [web](https://example.com) 与锚点 [sec](#top)。\n'
+                ),
+            )
+            doc_problems = check_arch.check_docs(tmp)
+            self.assertEqual(len(doc_problems), 3, doc_problems)
+            joined = '\n'.join(doc_problems)
+            self.assertIn('KEEPLUNE_CARGO_ARGS', joined)
+            self.assertIn('docs/missing.md', joined)
+            self.assertIn('secret-unregistered', joined)
+
+            sens_problems = check_arch.check_sensitive_files(
+                tmp,
+                rel_paths=[
+                    '.env',
+                    '.env.local',
+                    '.env.example',
+                    '.signing.env',
+                    '.signing.env.local',
+                    '.signing.env.example',
+                    'app/android/key.properties',
+                    'app/macos/Runner/Configs/LocalSigning.xcconfig',
+                    'certs/dev.p12',
+                    'leak.kdbx',
+                    'leak.key',
+                    'test-vaults/01-ReadWrite-KDBX-4.0.kdbx',
+                    'test-vaults/synthetic.key',
+                ],
+            )
+            self.assertEqual(len(sens_problems), 9, sens_problems)
+
+        ignored = subprocess.run(
+            ['git', 'check-ignore', '.signing.env.local'],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(ignored.returncode, 0)
+        unignored = subprocess.run(
+            ['git', 'check-ignore', '.signing.env.example'],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(unignored.returncode, 0)
+
+    def test_real_repo_code_targets_pass_under_budget(self):
+        start = time.perf_counter()
+        code_files = [str(p.relative_to(ROOT)) for p in check_arch.code_targets(ROOT)]
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = check_arch.main([])
-        self.assertEqual(code, 0)
+            code = check_arch.main(code_files)
+        elapsed = time.perf_counter() - start
+        self.assertEqual(code, 0, out.getvalue())
         self.assertEqual(out.getvalue(), '')
+        self.assertLess(elapsed, 2.0, f'check_arch code scan took {elapsed:.3f}s')
 
     def test_main_rejects_missing_or_outside_file(self):
         for arg in ('nonexistent_arch_target.dart', '/tmp/outside_keelune_arch.dart'):
@@ -201,27 +394,50 @@ class CheckArchTest(unittest.TestCase):
             self.assertIn('找不到仓库内待检查文件', out.getvalue())
 
 
-class HooksConfigTest(unittest.TestCase):
-    def test_hooks_json_enabled_and_scripts_exist(self):
+class HooksConfigAndSessionStartTest(unittest.TestCase):
+    def test_hooks_json_structure_and_apply_edits_excluded_from_post_hook(self):
         config = json.loads((ROOT / '.agents' / 'hooks.json').read_text(encoding='utf-8'))
 
+        routing = config['keelune-routing']
+        session_cmds = [h['command'] for h in routing['SessionStart']]
+        self.assertTrue(any('hooks/session_start.py' in c for c in session_cmds))
+
         safety = config['keelune-safety']
-        self.assertTrue(safety.get('enabled', True))
+        pre_matchers = [g['matcher'] for g in safety['PreToolUse']]
+        self.assertTrue(any('call_mcp_tool' in m for m in pre_matchers))
         pre_cmds = [h['command'] for g in safety['PreToolUse'] for h in g['hooks']]
         self.assertTrue(any('hooks/pre_tool_use.py' in c for c in pre_cmds))
 
         fast = config['keelune-fast-checks']
-        self.assertTrue(fast.get('enabled', True))
+        post_matchers = [g['matcher'] for g in fast['PostToolUse']]
+        self.assertEqual(post_matchers, ['edit_file|write_file'])
+        post_timeouts = [h['timeout'] for g in fast['PostToolUse'] for h in g['hooks']]
+        stop_timeouts = [h['timeout'] for h in fast['Stop']]
+        self.assertEqual(post_timeouts, [20])
+        self.assertEqual(stop_timeouts, [20])
         post_cmds = [h['command'] for g in fast['PostToolUse'] for h in g['hooks']]
         stop_cmds = [h['command'] for h in fast['Stop']]
         self.assertTrue(any('hooks/post_tool_use.py' in c for c in post_cmds))
         self.assertTrue(any('hooks/stop_check.py' in c for c in stop_cmds))
 
-        for cmd in (*pre_cmds, *post_cmds, *stop_cmds):
+        for cmd in (*session_cmds, *pre_cmds, *post_cmds, *stop_cmds):
             script_tokens = [t for t in shlex.split(cmd) if t.startswith('hooks/') and t.endswith('.py')]
             self.assertTrue(script_tokens, f'missing script token in {cmd}')
             for rel in script_tokens:
                 self.assertTrue((ROOT / '.agents' / rel).is_file(), f'missing {rel}')
+
+    def test_session_start_protojson_output_and_error_fallback(self):
+        valid = _run_hook('hooks/session_start.py', json.dumps({'conversationId': 'conv-1'}))
+        self.assertEqual(valid.returncode, 0)
+        parsed = json.loads(valid.stdout)
+        self.assertEqual(set(parsed.keys()), {'injectSteps'})
+        msg = parsed['injectSteps'][0]['systemMessage']['systemMessage']
+        self.assertIn('.agents/skills/keelune-mode/SKILL.md', msg)
+        self.assertIn('AGENTS.md', msg)
+
+        malformed = _run_hook('hooks/session_start.py', '{not-valid-json')
+        self.assertEqual(malformed.returncode, 0)
+        self.assertEqual(json.loads(malformed.stdout), {})
 
 
 class PreToolUseHookTest(unittest.TestCase):
@@ -231,232 +447,347 @@ class PreToolUseHookTest(unittest.TestCase):
             'toolCall': {'name': name, 'args': args},
         })
 
-    def test_public_decision_alias(self):
-        self.assertIs(pre_tool_use.decision, pre_tool_use.evaluate)
+    def test_dead_aliases_removed(self):
+        self.assertFalse(hasattr(pre_tool_use, 'decision'))
+        self.assertFalse(hasattr(pre_tool_use, 'adds_ignore'))
 
-    def test_blocks_sensitive_vault_or_key_outside_repo(self):
-        cases = [
+    def test_blocks_outside_sensitive_files_and_local_repo_secrets(self):
+        deny_cases = [
             ('read_file', {'Path': '/tmp/real.kdbx'}),
             ('read_file', {'Path': '~/secret.keyx'}),
-            ('read_file', {'Path': '../outside.KDBX'}),
+            ('read_file', {'Path': '/tmp/cert.p12'}),
+            ('read_file', {'Path': '/tmp/release.jks'}),
+            ('read_file', {'Path': '/tmp/priv.pem'}),
+            ('read_file', {'Path': '/tmp/id.key'}),
+            ('read_file', {'Path': '/tmp/profile.mobileprovision'}),
+            ('read_file', {'Path': '.env'}),
+            ('read_file', {'Path': '.env.local'}),
+            ('edit_file', {'Path': '.signing.env', 'Target': 'a', 'Replacement': 'b'}),
+            ('read_file', {'Path': 'app/android/key.properties'}),
+            ('read_file', {'Path': 'app/macos/Runner/Configs/LocalSigning.xcconfig'}),
             ('mcp_agy-fast_fast_read_slices', {'symbols': ['/tmp/real.kdbx::sym']}),
-            ('mcp_agy-fast_fast_read_slices', {'lineRanges': ['/tmp/real.kdbx:1-5']}),
-            ('mcp_agy-fast_fast_read_slices', {'outlines': ['/tmp/real.kdbx']}),
-            (
-                'mcp_agy-fast_fast_batch_search',
-                {'cwd': '/tmp', 'queries': [{'type': 'text', 'path': 'vault.kdbx', 'pattern': 'x'}]},
-            ),
+            ('mcp_agy-fast_fast_batch_search', {'cwd': '/tmp', 'queries': [{'type': 'glob', 'pattern': '*.kdbx'}]}),
+            ('mcp_agy-fast_fast_batch_search', {'queries': [{'type': 'text', 'glob': '.env*', 'pattern': 'KEY'}]}),
+            ('mcp_agy-fast_fast_batch_search', {'queries': [{'type': 'glob', 'pattern': '**/.signing.env'}]}),
+            ('mcp_agy-fast_fast_batch_search', {'queries': [{'type': 'git', 'pattern': 'show HEAD:.env'}]}),
             ('run_command', {'CommandLine': 'cat /tmp/real.kdbx'}),
-            ('run_command', {'CommandLine': 'tool --input=/tmp/real.kdbx'}),
-            ('run_command', {'CommandLine': 'cd /tmp && ls real.kdbx'}),
+            ('run_command', {'CommandLine': 'cat .env'}),
+            ('run_command', {'CommandLine': 'find ~ -name "*.kdbx"'}),
+            ('run_command', {'CommandLine': 'bash -c "cat /tmp/secret.pem"'}),
+            ('run_command', {'CommandLine': 'zsh -lc "cat .signing.env"'}),
+            ('run_command', {'CommandLine': 'python3 -c "print(open(\'.env\').read())"'}),
+            ('run_command', {'CommandLine': 'python3 -c "open(\'/tmp/a.kdbx\')"'}),
             ('mcp_agy-fast_fast_apply_edits', {'edits': [], 'verify': 'cat /tmp/real.kdbx'}),
-            (
-                'mcp_agy-fast_fast_run_checks',
-                {'commands': [{'cwd': '/tmp', 'command': 'cat secret.keyx'}]},
-            ),
+            ('mcp_agy-fast_fast_run_checks', {'commands': [{'cwd': '/tmp', 'command': 'ls *.keystore'}]}),
         ]
-        for tool_name, args in cases:
+        for tool_name, args in deny_cases:
             with self.subTest(tool=tool_name, args=args):
-                res = self._eval(tool_name, args)
-                self.assertEqual(res['decision'], 'deny')
+                self.assertEqual(self._eval(tool_name, args)['decision'], 'deny')
 
-    def test_allows_repo_vault_and_code_payload_mentions(self):
-        self.assertEqual(
-            self._eval('read_file', {'Path': 'test-vaults/01-ReadWrite-KDBX-4.0.kdbx'}),
-            {'decision': 'allow'},
-        )
-        self.assertEqual(
-            self._eval('run_command', {'CommandLine': 'ls test-vaults/01-ReadWrite-KDBX-4.0.kdbx'}),
-            {'decision': 'allow'},
-        )
-        self.assertEqual(
-            self._eval(
-                'write_file',
-                {'Path': 'tools/sample.py', 'Content': 'x = "/tmp/real.kdbx"\ny = "sudo rm -rf app"\n'},
-            ),
-            {'decision': 'allow'},
-        )
-        self.assertEqual(
-            self._eval(
-                'edit_file',
-                {
-                    'Path': 'tools/sample.py',
-                    'Target': 'old',
-                    'Replacement': 'path = "/tmp/real.kdbx"; cmd = "sudo rm"',
-                },
-            ),
-            {'decision': 'allow'},
-        )
-        self.assertEqual(
-            self._eval(
-                'mcp_agy-fast_fast_apply_edits',
-                {'edits': [{'path': 'tools/sample.py', 'create': '/tmp/real.kdbx sudo rm'}]},
-            ),
-            {'decision': 'allow'},
-        )
+    def test_allows_example_templates_and_repo_synthetic_vault_reads(self):
+        allow_cases = [
+            ('read_file', {'Path': '.env.example'}),
+            ('read_file', {'Path': '.signing.env.example'}),
+            ('read_file', {'Path': 'test-vaults/01-ReadWrite-KDBX-4.0.kdbx'}),
+            ('run_command', {'CommandLine': 'cat .env.example'}),
+            ('run_command', {'CommandLine': 'ls test-vaults/01-ReadWrite-KDBX-4.0.kdbx'}),
+            ('mcp_agy-fast_fast_batch_search', {'queries': [{'type': 'text', 'path': '.env.example', 'pattern': 'DROPBOX'}]}),
+            ('write_file', {'Path': 'tools/sample.py', 'Content': 'x = "/tmp/real.kdbx"\ny = "sudo rm -rf app"\n'}),
+        ]
+        for tool_name, args in allow_cases:
+            with self.subTest(tool=tool_name, args=args):
+                self.assertEqual(self._eval(tool_name, args), {'decision': 'allow'})
 
-    def test_blocks_adding_rust_ignore_and_allows_non_increase(self):
-        self.assertEqual(
-            self._eval(
-                'edit_file',
-                {
-                    'Path': 'crates/keelune_core/src/lib.rs',
-                    'Target': '#[test]\nfn a() {}',
-                    'Replacement': '#[test]\n#[ignore]\nfn a() {}',
-                },
-            )['decision'],
-            'deny',
-        )
-        self.assertEqual(
-            self._eval(
-                'edit_file',
-                {
-                    'Path': 'crates/keelune_core/src/lib.rs',
-                    'Edits': [{'Target': 'fn a() {}', 'Replacement': '#[ignore = "flaky"]\nfn a() {}'}],
-                },
-            )['decision'],
-            'deny',
-        )
-        self.assertEqual(
-            self._eval(
-                'edit_file',
-                {
-                    'Path': 'crates/keelune_core/src/lib.rs',
-                    'Target': '#[ignore]\nfn a() {}',
-                    'Replacement': '#[ignore]\nfn b() {}',
-                },
-            ),
-            {'decision': 'allow'},
-        )
-        self.assertEqual(
-            self._eval(
-                'edit_file',
-                {
-                    'Path': 'crates/keelune_core/src/lib.rs',
-                    'Target': '#[ignore]\nfn a() {}',
-                    'Replacement': 'fn a() {}',
-                },
-            ),
-            {'decision': 'allow'},
-        )
-        self.assertEqual(
-            self._eval(
-                'mcp_agy-fast_fast_apply_edits',
-                {
-                    'edits': [
-                        {
-                            'path': 'crates/keelune_core/src/lib.rs',
-                            'hunks': [{'target': 'fn a() {}', 'replacement': '#[ignore]\nfn a() {}'}],
-                        }
-                    ]
-                },
-            )['decision'],
-            'deny',
-        )
-        self.assertEqual(
-            self._eval(
-                'mcp_agy-fast_fast_apply_edits',
-                {'edits': [{'path': 'crates/keelune_core/src/new.rs', 'create': '#[ignore]\nfn a() {}'}]},
-            )['decision'],
-            'deny',
-        )
-        for non_rs in ('tools/test_example.py', 'docs/notes.md'):
+    def test_git_add_and_commit_secret_and_vault_guards(self):
+        for cmd in (
+            'git add .env',
+            'git -C app add ../test-vaults/01-ReadWrite-KDBX-4.0.kdbx',
+            'git add foo.kdbx',
+            'git add cert.p12',
+            'git add key.pem',
+            'git add app/android/key.properties',
+            'git add -f .',
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self._eval('run_command', {'CommandLine': cmd})['decision'], 'deny')
+
+        self.assertEqual(self._eval('run_command', {'CommandLine': 'git add .env.example'}), {'decision': 'allow'})
+
+        with mock.patch.object(
+            pre_tool_use.subprocess,
+            'run',
+            return_value=subprocess.CompletedProcess(['git'], 0, stdout='.env\nREADME.md\n', stderr=''),
+        ):
             self.assertEqual(
-                self._eval('write_file', {'Path': non_rs, 'Content': '#[ignore]\n'}),
-                {'decision': 'allow'},
+                self._eval('run_command', {'CommandLine': 'git -C . commit -m "msg"'})['decision'],
+                'deny',
             )
 
-        with tempfile.TemporaryDirectory() as td:
-            tmp = Path(td).resolve()
-            _write(tmp, 'crates/keelune_core/src/existing.rs', '#[test]\n#[ignore]\nfn old() {}\n')
-            with mock.patch.object(pre_tool_use, 'ROOT', tmp):
+        with mock.patch.object(
+            pre_tool_use.subprocess,
+            'run',
+            return_value=subprocess.CompletedProcess(['git'], 0, stdout='README.md\n', stderr=''),
+        ):
+            self.assertEqual(
+                self._eval('run_command', {'CommandLine': 'git commit -m "fix install and uninstall doc"'}),
+                {'decision': 'allow'},
+            )
+            self.assertEqual(
+                self._eval('run_command', {'CommandLine': 'git commit -m "docs: isolate .env and /tmp/real.kdbx"'}),
+                {'decision': 'allow'},
+            )
+            self.assertEqual(
+                self._eval('run_command', {'CommandLine': 'git commit --message="mention .signing.env"'}),
+                {'decision': 'allow'},
+            )
+            # git commit -F / --file must NOT be treated like -m prose!
+            for bad_commit in (
+                'git commit -F .env',
+                'git commit --file=.env',
+                'git commit -F.env',
+            ):
+                with self.subTest(cmd=bad_commit):
+                    self.assertEqual(
+                        self._eval('run_command', {'CommandLine': bad_commit})['decision'],
+                        'deny',
+                    )
+
+        for git_read_bypass in (
+            'git diff --no-index /dev/null .env',
+            'git show HEAD:.env',
+            'git -C app show HEAD:app/android/key.properties',
+            'git show -m HEAD:.env',
+            'git -c include.path=.signing.env config --list',
+            'git diff --no-index /dev/null /tmp/real.kdbx',
+        ):
+            with self.subTest(cmd=git_read_bypass):
                 self.assertEqual(
-                    self._eval(
-                        'write_file',
-                        {'Path': 'crates/keelune_core/src/brand_new.rs', 'Content': '#[ignore]\nfn a() {}\n'},
-                        cwd=tmp,
-                    )['decision'],
+                    self._eval('run_command', {'CommandLine': git_read_bypass})['decision'],
+                    'deny',
+                )
+
+    def test_subshells_substitutions_globs_inline_scripts_and_lazy_mcp(self):
+        # 1. Subshell & command/process substitution secret/outside vault denies
+        for cmd in (
+            '(cat .env)',
+            '(cd /tmp && cat real.kdbx)',
+            'echo "$(cat .env)"',
+            'echo `cat .signing.env`',
+            'cat <(cat /tmp/real.kdbx)',
+            'echo "don\'t $(cat .env)"',
+        ):
+            with self.subTest(subshell_deny=cmd):
+                self.assertEqual(self._eval('run_command', {'CommandLine': cmd})['decision'], 'deny')
+
+        # 2. Subshell risky ops & non-secret command substitutions degrade to force_ask
+        for cmd in (
+            '(sudo rm -rf app)',
+            'echo "$(whoami)"',
+            'echo `uname -a`',
+            'diff <(ls app) <(ls tools)',
+            'echo hi > >(cat)',
+            'echo "don\'t $(id)"',
+        ):
+            with self.subTest(subshell_ask=cmd):
+                res = self._eval('run_command', {'CommandLine': cmd})
+                self.assertEqual(res['decision'], 'force_ask', cmd)
+
+        # Single-quoted backticks / $(...) are pure literals and must not trigger substitution force_ask
+        self.assertEqual(
+            self._eval('run_command', {'CommandLine': "echo '$(whoami)' '`make check`'"}),
+            {'decision': 'allow'},
+        )
+
+        # 3. Brace expansion & case-insensitive fnmatchcase secret globs vs common valid batch_search globs
+        secret_globs = [
+            '.e*',
+            '.E*',
+            '.sign*',
+            '*.properties',
+            '*.xcconfig',
+            '*env*',
+            '*ENV*',
+            '.{env,signing.env}',
+            '*.{dart,properties}',
+        ]
+        for pat in secret_globs:
+            with self.subTest(secret_glob=pat):
+                self.assertEqual(
+                    self._eval('mcp_agy-fast_fast_batch_search', {'queries': [{'type': 'glob', 'pattern': pat}]})['decision'],
                     'deny',
                 )
                 self.assertEqual(
-                    self._eval(
-                        'write_file',
-                        {'Path': 'crates/keelune_core/src/existing.rs', 'Content': '#[test]\n#[ignore]\nfn kept() {}\n'},
-                        cwd=tmp,
-                    ),
+                    self._eval('run_command', {'CommandLine': f'ls {pat}'})['decision'],
+                    'deny',
+                )
+
+        valid_globs = [
+            '*',
+            '**',
+            '*.*',
+            '**/*',
+            'app/**/*',
+            '*.dart',
+            '*.rs',
+            '*.md',
+            '*.{dart,rs,md}',
+            'test_check_*.py',
+            '.env.example',
+            '.signing.env.example',
+            '.env*.example',
+            '*.example',
+        ]
+        for pat in valid_globs:
+            with self.subTest(valid_glob=pat):
+                self.assertEqual(
+                    self._eval('mcp_agy-fast_fast_batch_search', {'queries': [{'type': 'glob', 'pattern': pat}]}),
                     {'decision': 'allow'},
                 )
                 self.assertEqual(
-                    self._eval(
-                        'write_file',
-                        {
-                            'Path': 'crates/keelune_core/src/existing.rs',
-                            'Content': '#[ignore]\nfn a() {}\n#[ignore]\nfn b() {}\n',
-                        },
-                        cwd=tmp,
-                    )['decision'],
-                    'deny',
-                )
-                self.assertEqual(
-                    self._eval(
-                        'write_file',
-                        {
-                            'Path': 'crates/keelune_core/src/existing.rs',
-                            'Content': '#[ignore]\nfn appended() {}\n',
-                            'Append': True,
-                        },
-                        cwd=tmp,
-                    )['decision'],
-                    'deny',
+                    self._eval('mcp_agy-fast_fast_batch_search', {'queries': [{'type': 'text', 'glob': pat, 'pattern': 'Keelune'}]}),
+                    {'decision': 'allow'},
                 )
 
-    def test_force_ask_for_risky_commands_and_applications_writes(self):
+        # 4. Inline scripts: trailing-space fix, python3 -Bc, node -e/-p, perl/ruby/osascript -e, and paths with spaces
+        inline_denies = [
+            'python3 -c \'open(".env")\'',
+            'python3 -Bc "open(\'.signing.env\')"',
+            'python3 -Bc \'open("/Users/taicheng/My Vaults/real.kdbx")\'',
+            'node -e "require(\'fs\').readFileSync(\'/Users/taicheng/My Vaults/real.kdbx\')"',
+            'node -p "require(\'fs\').readFileSync(\'.env\', \'utf8\')"',
+            'perl -e \'open F, "/Users/taicheng/My Vaults/real.kdbx"\'',
+            'ruby -e \'puts File.read("/Users/taicheng/My Vaults/real.kdbx")\'',
+            'osascript -e \'read POSIX file "/Users/taicheng/My Vaults/real.kdbx"\'',
+        ]
+        for cmd in inline_denies:
+            with self.subTest(inline_cmd=cmd):
+                self.assertEqual(self._eval('run_command', {'CommandLine': cmd})['decision'], 'deny')
+
+        # 5. Lazy MCP call_mcp_tool & JSON-encoded Arguments / edits
+        self.assertEqual(
+            self._eval(
+                'call_mcp_tool',
+                {
+                    'ServerName': 'agy-fast_fast',
+                    'ToolName': 'batch_search',
+                    'Arguments': json.dumps({'queries': [{'type': 'glob', 'pattern': '.e*'}]}),
+                },
+            )['decision'],
+            'deny',
+        )
+        self.assertEqual(
+            self._eval(
+                'call_mcp_tool',
+                {
+                    'ServerName': 'agy-fast_fast',
+                    'ToolName': 'apply_edits',
+                    'Arguments': json.dumps({
+                        'edits': json.dumps([
+                            {
+                                'path': 'crates/keelune_core/src/lib.rs',
+                                'hunks': [{'target': 'fn a() {}', 'replacement': '#[ignore]\nfn a() {}'}],
+                            },
+                        ]),
+                    }),
+                },
+            )['decision'],
+            'deny',
+        )
+        self.assertEqual(
+            self._eval(
+                'call_mcp_tool',
+                {
+                    'ServerName': 'agy-fast_fast',
+                    'ToolName': 'apply_edits',
+                    'Arguments': json.dumps({'edits': [{'path': '/Applications/Keelune.app/Contents/Info.plist', 'create': 'x'}]}),
+                },
+            )['decision'],
+            'force_ask',
+        )
+        self.assertEqual(
+            self._eval('call_mcp_tool', {'Arguments': '{malformed /tmp/real.kdbx'})['decision'],
+            'deny',
+        )
+        self.assertEqual(
+            self._eval('call_mcp_tool', {'Arguments': '{malformed-no-secret'})['decision'],
+            'force_ask',
+        )
+
+    def test_blocks_adding_test_skips_across_five_stacks(self):
+        deny_edits = [
+            ('edit_file', {'Path': 'crates/keelune_core/src/lib.rs', 'Target': 'fn a() {}', 'Replacement': '#[ignore]\nfn a() {}'}),
+            ('edit_file', {'Path': 'crates/keelune_core/src/lib.rs', 'old_string': 'fn a() {}', 'new_string': '#[cfg_attr(test, ignore)]\nfn a() {}'}),
+            ('edit_file', {'Path': 'app/test/a_test.dart', 'Target': "test('a', () {});", 'Replacement': "test('a', () {}, skip: true);"}),
+            ('write_file', {'Path': 'app/macos/PlatformContractsTests/A.swift', 'Content': 'func testA() throws { throw XCTSkip("x") }\n'}),
+            ('write_file', {'Path': 'app/android/app/src/test/kotlin/ATest.kt', 'content': '@Disabled\nfun testA() {}\n'}),
+            ('mcp_agy-fast_fast_apply_edits', {'edits': [{'path': 'extensions/chrome/test/a.test.mjs', 'create': 'test.skip("a", () => {});\n'}]}),
+        ]
+        for tool_name, args in deny_edits:
+            with self.subTest(tool=tool_name, args=args):
+                self.assertEqual(self._eval(tool_name, args)['decision'], 'deny')
+
+        # Existing ignore count unchanged -> allowed.
+        self.assertEqual(
+            self._eval(
+                'edit_file',
+                {'Path': 'crates/keelune_core/src/lib.rs', 'Target': '#[ignore]\nfn a() {}', 'Replacement': '#[ignore]\nfn b() {}'},
+            ),
+            {'decision': 'allow'},
+        )
+
+    def test_force_ask_for_risky_commands_wrappers_and_unclosed_quotes(self):
         risky_commands = [
             'sudo ls',
+            'FOO=1 sudo ls',
             'defaults write com.example.app Key 1',
-            'defaults delete com.example.app Key',
-            'defaults import com.example.app /tmp/a.plist',
             'networksetup -setdnsservers Wi-Fi 1.1.1.1',
             'security add-generic-password -a u -s s -w p',
-            'security authorizationdb write system.privilege.admin allow',
-            'security list-keychains -s login.keychain',
-            'flutter run -d macos',
-            'fenv exec flutter install',
+            'flutter -d macos run',
+            'FOO=bar fenv exec flutter --device-id=macos install',
+            'adb -s emulator-5554 install app.apk',
+            'adb uninstall tech.taicheng.keelune',
+            'adb -d shell am start -n tech.taicheng.keelune/.MainActivity',
             'make test-ui',
+            'make register-chrome-dev',
+            'make unregister-chrome-dev',
             'make uninstall-macos',
+            'python3 tools/macos/chrome_host.py register /tmp/Keelune.app',
+            './tools/macos/uninstall.sh',
+            'installer -pkg target/package/Keelune.pkg -target /',
             'install -m 755 a b',
             'uninstall foo',
             'open -a Safari',
             'open Keelune.app',
-            'git rm app/lib/main.dart',
-            'rm crates/keelune_core/src/lib.rs',
-            'cd app && rm lib/main.dart',
-            'git reset --hard HEAD~1',
+            'open target/package/Keelune.pkg',
+            'git -C app rm lib/main.dart',
+            'git rm docs/foo.md',
+            'rm Makefile',
+            'rm tools/check_ui.py',
+            'rm .agents/hooks.json',
+            'FOO=1 git -c color.ui=false reset --hard HEAD~1',
             'git push --force origin main',
-            'git push -f origin main',
-            'git push --force-with-lease origin main',
             'git clean -fd',
-            'git clean --force',
             'git checkout -- .',
+            'git checkout .',
+            'git restore .',
+            'git branch -D feature',
+            'git stash drop',
+            'git stash clear',
+            'bash -c "sudo ls"',
             'cp -R Foo.app /Applications/Foo.app',
-            'echo hi > /Applications/test.txt',
+            'echo "unclosed quote',
         ]
         for cmd in risky_commands:
             with self.subTest(cmd=cmd):
                 res = self._eval('run_command', {'CommandLine': cmd})
-                self.assertEqual(res['decision'], 'force_ask')
+                self.assertEqual(res['decision'], 'force_ask', cmd)
                 self.assertTrue(res.get('reason'))
 
-        for tool_name, args in (
-            ('write_file', {'Path': '/Applications/Test.txt', 'Content': 'hi'}),
-            ('edit_file', {'Path': '/Applications/Test.txt', 'Target': 'a', 'Replacement': 'b'}),
-        ):
-            with self.subTest(tool=tool_name):
-                res = self._eval(tool_name, args)
-                self.assertEqual(res['decision'], 'force_ask')
-
-    def test_allows_safe_commands_and_unclosed_quotes(self):
+    def test_eliminates_install_false_positives_and_allows_safe_commands(self):
         safe_commands = [
+            'grep uninstall Makefile',
+            'rg install docs/testing.md',
+            'echo "check install instructions"',
             'defaults read com.apple.finder',
             'networksetup -listallnetworkservices',
             'security find-identity -v',
@@ -464,229 +795,70 @@ class PreToolUseHookTest(unittest.TestCase):
             'make check',
             'open README.md',
             'git status',
+            'git -C app status',
             'git push origin main',
             'git clean -n',
-            'git rm docs/foo.md',
+            'git branch -d merged-branch',
             'rm target/tmp.txt',
             'ls /Applications',
-            'echo "unclosed quote',
         ]
         for cmd in safe_commands:
             with self.subTest(cmd=cmd):
                 self.assertEqual(self._eval('run_command', {'CommandLine': cmd}), {'decision': 'allow'})
 
-        self.assertEqual(
-            self._eval('read_file', {'Path': '/Applications/Test.txt'}),
-            {'decision': 'allow'},
-        )
-
-    def test_deny_overrides_force_ask(self):
+    def test_deny_overrides_force_ask_even_with_unclosed_quote(self):
         self.assertEqual(
             self._eval('run_command', {'CommandLine': 'sudo cat /tmp/real.kdbx'})['decision'],
             'deny',
         )
         self.assertEqual(
-            self._eval(
-                'write_file',
-                {'Path': '/Applications/foo.rs', 'Content': '#[ignore]\nfn x() {}\n'},
-            )['decision'],
+            self._eval('run_command', {'CommandLine': 'sudo cat "/tmp/real.kdbx'})['decision'],
             'deny',
         )
 
-    def test_subprocess_protocol_valid_and_malformed(self):
-        valid = _run_hook(
-            'hooks/pre_tool_use.py',
-            json.dumps({
-                'cwd': str(ROOT),
-                'toolCall': {'name': 'run_command', 'args': {'CommandLine': 'sudo ls'}},
-            }),
-        )
-        self.assertEqual(valid.returncode, 0)
-        self.assertEqual(json.loads(valid.stdout)['decision'], 'force_ask')
-
+    def test_subprocess_fail_closed_on_malformed_stdin(self):
         malformed = _run_hook('hooks/pre_tool_use.py', '{not-json')
         self.assertEqual(malformed.returncode, 0)
-        self.assertEqual(json.loads(malformed.stdout), {'decision': 'allow'})
+        parsed = json.loads(malformed.stdout)
+        self.assertEqual(parsed['decision'], 'force_ask')
+        self.assertTrue(parsed.get('reason'))
 
 
 class PostToolUseHookTest(unittest.TestCase):
-    def test_edited_paths_extracts_only_destinations(self):
+    def test_timeout_and_routing_for_tokens_docs_and_self_tests(self):
+        self.assertEqual(post_tool_use.CHECK_TIMEOUT, 5)
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td).resolve()
+            token_out = _write(tmp, 'extensions/chrome/ui_assets.g.js', '')
+            hook_py = _write(tmp, '.agents/hooks/pre_tool_use.py', '')
+            makefile = _write(tmp, 'Makefile', '')
+            doc_md = _write(tmp, 'docs/testing.md', '')
             with mock.patch.object(post_tool_use, 'ROOT', tmp):
-                self.assertEqual(post_tool_use.edited_paths('not-a-dict', tmp), [])
-                single = post_tool_use.edited_paths(
-                    {
-                        'Path': 'app/lib/pages/a.dart',
-                        'Content': 'crates/keelune_core/src/lib.rs',
-                        'Replacement': 'design/tokens.json',
-                    },
-                    tmp,
-                )
-                self.assertEqual(single, [tmp / 'app/lib/pages/a.dart'])
+                tok_checks = dict(post_tool_use.applicable_checks([token_out], include_tokens=True))
+                self.assertIn('tokens', tok_checks)
 
-                batch = post_tool_use.edited_paths(
-                    {
-                        'cwd': 'app',
-                        'edits': [
-                            {'path': 'lib/pages/a.dart', 'create': 'design/tokens.json'},
-                            {'path': '../crates/keelune_core/src/lib.rs', 'hunks': []},
-                        ],
-                    },
-                    tmp,
-                )
+                py_checks = dict(post_tool_use.applicable_checks([hook_py]))
+                self.assertIn('self-tests', py_checks)
+
+                doc_checks = dict(post_tool_use.applicable_checks([makefile, doc_md]))
                 self.assertEqual(
-                    batch,
-                    [tmp / 'app/lib/pages/a.dart', tmp / 'crates/keelune_core/src/lib.rs'],
+                    doc_checks['architecture'],
+                    [sys.executable, '-B', 'tools/check_arch.py', 'Makefile', 'docs/testing.md'],
                 )
 
-    def test_applicable_checks_routing_and_filtering(self):
-        with tempfile.TemporaryDirectory() as td:
-            tmp = Path(td).resolve()
-            tokens = _write(tmp, 'design/tokens.json', '{}')
-            page = _write(tmp, 'app/lib/pages/foo.dart', '')
-            ui = _write(tmp, 'app/lib/ui/btn.dart', '')
-            gen_g = _write(tmp, 'app/lib/theme/tokens.g.dart', '')
-            gen_freezed = _write(tmp, 'app/lib/ui/a.freezed.dart', '')
-            gen_rust = _write(tmp, 'app/lib/src/rust/api.dart', '')
-            gen_frb = _write(tmp, 'app/lib/src/frb_generated.dart', '')
-            arch_tool = _write(tmp, 'tools/check_arch.py', '')
-            arch_doc = _write(tmp, 'docs/architecture.md', '')
-            contract = _write(tmp, 'crates/keelune_platform/tests/contract.rs', '')
-            readme = _write(tmp, 'README.md', '')
-            outside = _write(tmp.parent, f'{tmp.name}_outside.dart', '')
-            try:
-                with mock.patch.object(post_tool_use, 'ROOT', tmp):
-                    self.assertEqual(
-                        [label for label, _ in post_tool_use.applicable_checks([tokens], include_tokens=True)],
-                        ['tokens'],
-                    )
-                    self.assertEqual(post_tool_use.applicable_checks([tokens], include_tokens=False), [])
-
-                    page_checks = dict(post_tool_use.applicable_checks([page]))
-                    self.assertEqual(set(page_checks), {'ui', 'architecture'})
-                    self.assertIn('app/lib/pages/foo.dart', page_checks['ui'])
-                    self.assertIn('app/lib/pages/foo.dart', page_checks['architecture'])
-
-                    ui_checks = dict(post_tool_use.applicable_checks([ui]))
-                    self.assertEqual(set(ui_checks), {'ui'})
-
-                    self.assertEqual(
-                        post_tool_use.applicable_checks([gen_g, gen_freezed, gen_rust, gen_frb, readme, outside]),
-                        [],
-                    )
-
-                    tool_checks = dict(post_tool_use.applicable_checks([arch_tool]))
-                    self.assertEqual(
-                        tool_checks,
-                        {'architecture': [sys.executable, '-B', 'tools/check_arch.py']},
-                    )
-
-                    doc_checks = dict(post_tool_use.applicable_checks([arch_doc, contract]))
-                    self.assertEqual(
-                        doc_checks['architecture'],
-                        [
-                            sys.executable,
-                            '-B',
-                            'tools/check_arch.py',
-                            'crates/keelune_platform/tests/contract.rs',
-                            'docs/architecture.md',
-                        ],
-                    )
-            finally:
-                outside.unlink(missing_ok=True)
-
-    def test_run_fast_checks_handles_exit_timeout_and_oserror(self):
-        fake_checks = [('ui', ['cmd'])]
-        with mock.patch.object(post_tool_use, 'applicable_checks', return_value=fake_checks):
-            with mock.patch.object(
-                post_tool_use.subprocess,
-                'run',
-                return_value=subprocess.CompletedProcess(['cmd'], 1, stdout='bad ui\n', stderr=''),
-            ):
-                failures = post_tool_use.run_fast_checks([])
-                self.assertEqual(len(failures), 1)
-                self.assertIn('exit 1', failures[0])
-                self.assertIn('bad ui', failures[0])
-
-            with mock.patch.object(
-                post_tool_use.subprocess,
-                'run',
-                side_effect=subprocess.TimeoutExpired(['cmd'], 3),
-            ):
-                failures = post_tool_use.run_fast_checks([])
-                self.assertEqual(len(failures), 1)
-                self.assertIn('超过', failures[0])
-
-            with mock.patch.object(
-                post_tool_use.subprocess,
-                'run',
-                side_effect=OSError('missing'),
-            ):
-                failures = post_tool_use.run_fast_checks([])
-                self.assertEqual(len(failures), 1)
-                self.assertIn('OSError', failures[0])
-
-    def test_evaluate_skip_pass_and_failure_truncation(self):
+    def test_apply_edits_not_intercepted_by_post_tool_use(self):
         self.assertEqual(
-            post_tool_use.evaluate({'error': 'failed', 'toolCall': {'name': 'edit_file', 'args': {}}}),
+            post_tool_use.edited_paths({'edits': [{'path': 'app/lib/main.dart'}]}),
+            [],
+        )
+        self.assertEqual(
+            post_tool_use.evaluate({'toolCall': {'name': 'mcp_agy-fast_fast_apply_edits', 'args': {'edits': []}}}),
             {},
         )
-        for non_edit in ('read_file', 'run_command'):
-            self.assertEqual(
-                post_tool_use.evaluate({'toolCall': {'name': non_edit, 'args': {}}}),
-                {},
-            )
-
-        with mock.patch.object(post_tool_use, 'run_fast_checks', return_value=[]):
-            self.assertEqual(
-                post_tool_use.evaluate({'toolCall': {'name': 'edit_file', 'args': {'Path': 'a.dart'}}}),
-                {},
-            )
-
-        long_msg = 'x' * 2500
-        with mock.patch.object(post_tool_use, 'run_fast_checks', return_value=[long_msg]):
-            res = post_tool_use.evaluate({'toolCall': {'name': 'edit_file', 'args': {'Path': 'a.dart'}}})
-            prefix = '工具已执行。后置检查失败。原工具结果未由 Hook 输入提供。\n'
-            self.assertTrue(res['overwriteResult'].startswith(prefix))
-            self.assertEqual(len(res['overwriteResult']), len(prefix) + 1900)
-
-    def test_subprocess_protocol_malformed_and_non_edit(self):
-        malformed = _run_hook('hooks/post_tool_use.py', '{bad')
-        self.assertEqual(malformed.returncode, 0)
-        self.assertEqual(json.loads(malformed.stdout), {})
-
-        non_edit = _run_hook(
-            'hooks/post_tool_use.py',
-            json.dumps({'toolCall': {'name': 'read_file', 'args': {'Path': 'README.md'}}}),
-        )
-        self.assertEqual(non_edit.returncode, 0)
-        self.assertEqual(json.loads(non_edit.stdout), {})
 
 
 class StopCheckHookTest(unittest.TestCase):
-    def test_changed_paths_parses_porcelain_z_including_renames_and_copies(self):
-        with tempfile.TemporaryDirectory() as td:
-            tmp = Path(td).resolve()
-            mod = _write(tmp, 'app/lib/pages/a.dart', '')
-            untracked = _write(tmp, 'crates/keelune_core/src/b.rs', '')
-            ren_dst = _write(tmp, 'app/lib/pages/new_name.dart', '')
-            _write(tmp, 'app/lib/pages/old_name.dart', '')
-            copy_dst = _write(tmp, 'app/lib/pages/copied.dart', '')
-            _write(tmp, 'app/lib/pages/orig.dart', '')
-
-            status = (
-                ' M app/lib/pages/a.dart\0'
-                '?? crates/keelune_core/src/b.rs\0'
-                ' D app/lib/pages/deleted.dart\0'
-                'R  app/lib/pages/new_name.dart\0app/lib/pages/old_name.dart\0'
-                'C  app/lib/pages/copied.dart\0app/lib/pages/orig.dart\0'
-            )
-            with mock.patch.object(stop_check, 'ROOT', tmp):
-                paths = stop_check.changed_paths(status)
-            self.assertEqual(paths, [mod, untracked, ren_dst, copy_dst])
-
-    def test_evaluate_anti_loop_and_skip_guards(self):
+    def test_guards_and_malformed_return_explicit_allow_decision(self):
         guards = [
             {'terminationReason': 'USER_CANCELED', 'continuationActive': False, 'fullyIdle': True},
             {'terminationReason': 'NO_TOOL_CALL', 'continuationActive': True, 'fullyIdle': True},
@@ -696,60 +868,53 @@ class StopCheckHookTest(unittest.TestCase):
         with mock.patch.object(stop_check.subprocess, 'run') as run_mock:
             for payload in guards:
                 with self.subTest(payload=payload):
-                    self.assertEqual(stop_check.evaluate(payload), {})
+                    self.assertEqual(stop_check.evaluate(payload), {'decision': 'allow'})
             run_mock.assert_not_called()
 
-    def test_evaluate_normal_completion_paths(self):
+        malformed = _run_hook('hooks/stop_check.py', '{bad')
+        self.assertEqual(malformed.returncode, 0)
+        self.assertEqual(json.loads(malformed.stdout), {'decision': 'allow'})
+
+    def test_normal_completion_runs_fast_checks_with_tokens_and_repo_checks(self):
         normal = {
             'terminationReason': 'NO_TOOL_CALL',
             'continuationActive': False,
             'error': '',
             'fullyIdle': True,
         }
-        for side_effect, ret in (
-            (None, subprocess.CompletedProcess(['git'], 1, stdout='', stderr='err')),
-            (subprocess.TimeoutExpired(['git'], 2), None),
-            (OSError('no git'), None),
-        ):
-            with mock.patch.object(
-                stop_check.subprocess, 'run', side_effect=side_effect, return_value=ret
-            ):
-                res = stop_check.evaluate(normal)
-                self.assertEqual(res['decision'], 'continue')
-                self.assertIn('无法获取改动文件', res['reason'])
-
         ok_git = subprocess.CompletedProcess(['git'], 0, stdout='', stderr='')
         with (
             mock.patch.object(stop_check.subprocess, 'run', return_value=ok_git),
-            mock.patch.object(stop_check, 'run_fast_checks', return_value=['ui failed']) as checks_mock,
+            mock.patch.object(stop_check, 'run_fast_checks', return_value=[]) as fast_mock,
+            mock.patch.object(stop_check, 'run_repo_checks', return_value=['repository 检查失败：bad doc']) as repo_mock,
         ):
             res = stop_check.evaluate(normal)
-            checks_mock.assert_called_once_with([], include_tokens=False)
+            fast_mock.assert_called_once_with([], include_tokens=True)
+            repo_mock.assert_called_once_with(stop_check.ROOT)
             self.assertEqual(res['decision'], 'continue')
-            self.assertIn('ui failed', res['reason'])
+            self.assertIn('bad doc', res['reason'])
 
         with (
             mock.patch.object(stop_check.subprocess, 'run', return_value=ok_git),
-            mock.patch.object(stop_check, 'run_fast_checks', return_value=[]) as checks_mock,
+            mock.patch.object(stop_check, 'run_fast_checks', return_value=[]),
+            mock.patch.object(stop_check, 'run_repo_checks', return_value=[]),
         ):
-            self.assertEqual(stop_check.evaluate(normal), {})
-            checks_mock.assert_called_once_with([], include_tokens=False)
+            self.assertEqual(stop_check.evaluate(normal), {'decision': 'allow'})
 
-    def test_subprocess_protocol_malformed_and_continuation_active(self):
-        malformed = _run_hook('hooks/stop_check.py', '{bad')
-        self.assertEqual(malformed.returncode, 0)
-        self.assertEqual(json.loads(malformed.stdout), {})
-
-        continued = _run_hook(
-            'hooks/stop_check.py',
-            json.dumps({
-                'terminationReason': 'NO_TOOL_CALL',
-                'continuationActive': True,
-                'fullyIdle': True,
-            }),
-        )
-        self.assertEqual(continued.returncode, 0)
-        self.assertEqual(json.loads(continued.stdout), {})
+        # When tools/check_arch.py is among changed files, run_fast_checks runs full check_arch.py,
+        # so stop_check skips duplicate check_inventory / check_docs calls.
+        arch_modified = subprocess.CompletedProcess(['git'], 0, stdout=' M tools/check_arch.py\0', stderr='')
+        with (
+            mock.patch.object(stop_check.subprocess, 'run', return_value=arch_modified),
+            mock.patch.object(stop_check, 'run_fast_checks', return_value=[]),
+            mock.patch.object(stop_check.check_arch, 'check_inventory') as inv_mock,
+            mock.patch.object(stop_check.check_arch, 'check_docs') as docs_mock,
+            mock.patch.object(stop_check.check_arch, 'check_sensitive_files', return_value=[]) as sens_mock,
+        ):
+            self.assertEqual(stop_check.evaluate(normal), {'decision': 'allow'})
+            inv_mock.assert_not_called()
+            docs_mock.assert_not_called()
+            self.assertTrue(sens_mock.called)
 
 
 if __name__ == '__main__':

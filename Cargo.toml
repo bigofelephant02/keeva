@@ -46,6 +46,11 @@ keepass = { path = "vendor/keepass" }
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 unsafe_op_in_unsafe_fn = "deny"
 
+[workspace.lints.clippy]
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+
 [profile.release]
 panic = "unwind"
 lto = "thin"

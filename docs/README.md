@@ -1,53 +1,47 @@
 # Keelune 文档入口
 
-先读根目录 [AGENTS.md](../AGENTS.md)，再按改动范围选择规范。
+开工前先读根目录 [AGENTS.md](../AGENTS.md)，再按改动范围查阅对应规范。
 
-## 规范
-
-| 文档 | 内容 |
-| --- | --- |
-| [产品清单](product.md) | 功能范围、实现状态与产品验收 |
-| [架构边界](architecture.md) | 分层职责、平台原子能力清单与完成标准 |
-| [UI 标准](ui.md)、[任务流程简化](ui.md#任务流程简化) | 视觉、控件、交互状态、保存与恢复 |
-| [测试规则](testing.md) | 测试类型、准入条件与门禁 |
-
-## 其他入口
+## 核心规范
 
 | 文档 | 内容 |
 | --- | --- |
-| [仓库 README](../README.md)、[用户手册](user-guide.zh-CN.md) | 本地构建、运行与使用 |
-| [解锁界面](features/unlock.md) | 打开与解锁的页面结构及状态 |
-| [Dashboard 业务设计](features/dashboard.md) | 解锁后的浏览、编辑、回收站、历史与验收场景 |
-| [自动填充设计](features/autofill.md) | Chrome 自动填充协议、网址匹配、状态机与分层接口 |
-| [诊断日志设计](features/diagnostic-logging.md) | 本地记录、脱敏、轮转、导出和故障验证 |
-| [Android 宿主设计](features/android-host.md) | Android 14+ 宿主规划、能力映射、SAF 边界与构建门禁 |
-| [远端来源设计](features/remote-sources.md) | Dropbox 与 WebDAV 远端密码库架构、契约、实施切片与分层测试计划 |
-| [窗口与安全区](ui.md#窗口与安全区)、[系统菜单](ui.md#macos-系统菜单)、[常驻菜单与关窗](ui.md#常驻菜单与关窗) | 桌面和手机走查、命令与快捷键状态、关窗和退出 |
-| [统一 H5](../design/keelune-review.html)、[设计稿说明](design/README.md) | 跨页设计稿与走查路径 |
-| [iOS 间距参考](design/ios-spacing.md) | 手机布局与间距的设计参考 |
-| [Flutter 应用](../app/README.md) | 页面、共享控件、Rust 绑定与 macOS 宿主的接入位置 |
+| [产品清单](product.md) | 产品范围、支持平台、功能状态与读写不变量 |
+| [架构边界](architecture.md) | 分层职责、32 项平台原子能力清单、共享传输与系统服务边界 |
+| [UI 标准](ui.md)、[任务流程简化](ui.md#任务流程简化) | 设计令牌规则、共享组件入口、跨端排版与交互状态 |
+| [测试规则](testing.md) | 允许的测试类型、准入条件、全部 30 个 Makefile 门禁与本地签名 |
 
-## 目录约定
+## 功能设计与使用入口
 
-| 位置 | 放置内容 |
+| 文档 | 内容 |
 | --- | --- |
-| `docs/` 根目录 | 长期有效的跨功能规范及文档入口 |
-| [docs/features/](features/) | 单个功能的业务与界面设计 |
-| [docs/design/](design/) | 设计稿说明、设计参考与走查清单 |
-| [docs/agents/](agents/) | 代理使用的议题、标签与领域文档约定 |
-| `docs/adr/` | 架构决策记录。需要记录第一项决策时创建。 |
-| 各包的 `README.md` | 本包职责、入口与接入方式。 |
-| [design/](../design/) | 统一 H5 设计稿、设计令牌与品牌图 |
-| `handoff/` | 用户要求交接材料时创建此目录 |
-| [tools/](../tools/) | 开发、生成与检查脚本 |
+| [仓库 README](../README.md)、[用户指南](user-guide.zh-CN.md) | 快速起步、日常使用、自动填充启用与安装包升级卸载 |
+| [Flutter 应用说明](../app/README.md) | Flutter 目录分层、平台通道、macOS 与 Android 宿主接入位置 |
+| [统一 H5](../design/keelune-review.html)、[设计稿说明](design/README.md) | 跨页交互设计基线与走查路径 |
+| [解锁界面](features/unlock.md) | 打开、解锁、恢复卡片与状态流转 |
+| [Dashboard 业务设计](features/dashboard.md) | 浏览、搜索、编辑、分组、回收站与条目历史 |
+| [Chrome 自动填充设计](features/autofill.md) | Native Messaging 配对、加密协议、网址匹配与同源接力 |
+| [Android 宿主设计](features/android-host.md) | Android 14+ 能力映射、SAF 非原子写入边界与 Keystore 封装 |
+| [Android 自动填充设计](features/android-autofill.md) | `AutofillService`、`CredentialProviderService` 与两阶段释放契约 |
+| [远端来源设计](features/remote-sources.md) | Dropbox 与 WebDAV 传输层、条件写入与离线只读缓存 |
+| [诊断日志设计](features/diagnostic-logging.md) | 本机脱敏事件白名单、文件轮转、导出与清除 |
 
-新版 Rust 包包括 `keelune_core`、`keelune_facade` 和 `keelune_platform`。包文档随实际代码补充。
+## 目录职责
+
+| 位置 | 内容 |
+| --- | --- |
+| `docs/` 根目录 | 跨功能长期规范与用户指南 |
+| [docs/features/](features/) | 单项功能的业务契约与详细设计 |
+| [docs/design/](design/) | 统一 H5 设计稿结构与走查清单 |
+| [design/](../design/) | 统一 H5 源文件、设计令牌 [tokens.json](../design/tokens.json) 与品牌图形 |
+| [handoff/](../handoff/) | 人工验收步骤与跨会话交接文档 |
+| [tools/](../tools/) | 令牌生成、架构检查、UI 检查与打包签名脚本 |
 
 ## 按改动范围审查
 
-| 改动 | 审查重点 |
+| 改动范围 | 审查重点 |
 | --- | --- |
-| 文档、工具配置 | 核对目标、内容、链接及受影响的入口。 |
-| UI | 数值对照[设计令牌](../design/tokens.json)。已有页面用 `make shots` 评审截图。新界面先评审 H5 草图。使用项目 skill `flutter-cross-platform-uiux`，检查共享控件、受影响状态与正式入口。 |
-| 业务与桥接 | 沿正式调用链找到 Rust 决定点。确认替换 UI 或增加平台后可复用流程。给出至少一个失败或撤销场景。 |
-| 产品规则 | 先单独提交用户已批准的决定，再按 HEAD 中的决定实现。 |
+| 文档与工具配置 | 核对代码事实源、相对链接、32 项能力名与 30 个 Makefile 目标。 |
+| UI 与共享组件 | 数值只从 [tokens.json](../design/tokens.json) 生成；新界面先评 H5，已有页面跑 `make shots`；按 [ui-parity.md](../.agents/skills/keelune-mode/playbooks/ui-parity.md) 检查共享组件、响应式断点与焦点返回。 |
+| 业务、桥接与平台 | 沿完整调用链定位 Rust 决策点；确认换 UI 或加平台可复用同一流程；至少覆盖一个失败或撤销场景。 |
+| 产品规则 | 先更新规范并经用户确认，再按确认的契约实现与测试。 |

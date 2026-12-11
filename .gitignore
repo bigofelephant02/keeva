@@ -28,6 +28,8 @@ __pycache__/
 app/android/key.properties
 app/android/local.properties
 .signing.env
+.signing.env.*
+!.signing.env.example
 app/macos/Runner/Configs/LocalSigning.xcconfig
 
 # Generated Rust Android libraries

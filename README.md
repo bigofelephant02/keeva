@@ -1,54 +1,40 @@
 # Keelune · 月匣
 
-Keelune 是一款以本地 KeePass KDBX 文件为核心的密码管理器，优先适配 macOS。密码库保存在你选择的位置。V1 围绕单个本地 KDBX 4.0/4.1 密码库，提供打开与解锁、浏览与搜索、条目编辑与安全保存流程。
+Keelune 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持本机文件密码库以及 Dropbox、WebDAV 远端密码库。当前支持 macOS 15.0+（仅 Apple 芯片）、Android 14+（`arm64-v8a`）与 Chrome 自动填充扩展。应用一次打开一个密码库，提供解锁、搜索、编辑、TOTP 动态验证码、密码生成、导入导出与安全保存。
 
-## 开发入口
+## 快速起步
 
-长期规则见 [文档入口](docs/README.md)，设计评审统一使用 [H5 设计稿](design/keelune-review.html)。产品范围与验收要求见 [产品清单](docs/product.md)。具体平台能力以源码装配为准，缺失能力在接入点标注 TODO。
-
-## 在 macOS 本地构建
-
-Apple 芯片 Mac 上准备 Xcode、[fenv](https://github.com/gavinliu/fenv)、Python 3 和 Rust。Flutter 与 Rust 版本由仓库中的 `.flutter-version` 和 `rust-toolchain.toml` 固定。在仓库根目录执行：
+准备 Rust（`rust-toolchain.toml`）、[fenv](https://github.com/gavinliu/fenv)（`.flutter-version`）、Python 3，以及对应平台的 Xcode 或 Android SDK/NDK。开发调试只使用独立的合成 KDBX 文件。中国网络可设置 `KEELUNE_CARGO_ARGS='--config config/cargo-china.toml'`。
 
 ```sh
 fenv install
+make check
+make test
 make build-macos
+make build-android
 ```
 
-Debug 构建产物为 `app/build/macos/Build/Products/Debug/Keelune.app`。开发试用请使用独立的合成 KDBX 文件。
-
-需要仓库提供的 Cargo 镜像配置时，可设置 `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`。开发与合成验证约定见 [AGENTS.md](AGENTS.md)。
-
-## macOS 安装包和 Chrome 自动填充
-
-`make package-macos` 从 Release 目录的 `Keelune.app` 打包。可用 `APP_BUNDLE` 指定应用路径。安装器签名使用 `INSTALLER_IDENTITY`。公证使用 `NOTARY_PROFILE`。发布前需核对应用签名和沙箱权限。
-
-| 任务 | 命令 | 作用 |
-| --- | --- | --- |
-| 构建 PKG | `make package-macos` | 打包应用和 Chrome 系统级主机清单。 |
-| 核对 PKG | `make test-package-macos` | 解包检查内容。真实安装另行验收。 |
-| 登记开发版 | `make register-chrome-dev` | 写入当前用户的 Chrome 主机清单。`DEV_APP_BUNDLE` 默认指向 Debug 目录的 `Keelune.app`。 |
-| 注销开发版 | `make unregister-chrome-dev` | 移除开发用用户级清单。测试系统级登记前先注销。 |
-| 卸载正式版 | `make uninstall-macos` | 移除安装的应用和系统级主机清单。 |
-
-开发时先运行 `make build-extension`。在 Chrome 的扩展程序页面启用开发者模式，选择「加载已解压的扩展程序」，打开 `extensions/chrome/`。
-
-启用步骤及旧版自定义目录的处理见[用户指南](docs/user-guide.zh-CN.md#macos-上的-chrome-自动填充)。
+扩展开发先运行 `make build-extension`，再在 Chrome 扩展程序页加载 `extensions/chrome/`。完整的 30 个构建、原生单测、签名打包与 Chrome 主机登记命令见 [测试规则](docs/testing.md#4-门禁)。日常使用、安装包升级与卸载步骤见 [用户指南](docs/user-guide.zh-CN.md#macos-上的-chrome-自动填充)。
 
 ## 仓库结构
 
 | 路径 | 职责 |
 | --- | --- |
-| `app` | Flutter 应用（`lib/theme` 为由设计稿生成的主题）与 macOS 宿主 |
-| `crates/keelune_core` | 业务规则、会话与 epoch/generation 撤销，直接读写 keepass-rs 模型 |
-| `crates/keelune_facade` | UI 唯一入口：命令与视图类型，FRB 绑定 |
-| `crates/keelune_platform` | 平台原子能力清单 |
-| `vendor/keepass` | 带本地补丁的 keepass-rs |
-| `tools/` | 设计令牌生成器与界面规范检查脚本 |
-| `design/` | 统一 H5 设计稿、设计令牌与品牌图 |
-| `docs/` | 长期规范、功能设计与设计说明 |
-| `handoff/` | 跨会话交接文档 |
+| `app/` | Flutter 共享界面（`app/lib/`）、macOS Swift 宿主（`app/macos/Runner/`）与 Android Kotlin 宿主（`app/android/`） |
+| `crates/keelune_core` | 业务规则、KDBX 编解码、远端与填充协议、会话状态机与 epoch/generation 撤销 |
+| `crates/keelune_facade` | UI 唯一门面与共享 HTTPS 传输适配，经 `flutter_rust_bridge` 生成绑定 |
+| `crates/keelune_platform` | 平台原子能力清单、请求回执类型与跨端合约测试 |
+| `extensions/chrome/` | Chrome 自动填充扩展与共享 Rust/WASM 加密通信模块 |
+| `vendor/keepass/` | 带本地资源上限解析补丁的 `keepass-rs` |
+| `design/` | [统一 H5 设计稿](design/keelune-review.html)、[设计令牌](design/tokens.json) 与品牌图形 |
+| `tools/` | 令牌生成器、架构门禁、界面规范检查与平台打包签名脚本 |
+| `docs/` | 长期规范、功能设计与用户指南 |
+| `handoff/` | 人工验收清单与跨会话交接文档 |
 
-产品范围见 [产品清单](docs/product.md)，分层和桥接约定见 [架构边界](docs/architecture.md)。
+## 规范入口
 
-界面规范见 [设计指南](docs/ui.md)。阅读顺序见 [文档入口](docs/README.md)。
+- 开发约定与安全边界：[AGENTS.md](AGENTS.md)
+- 文档导航与审查重点：[文档入口](docs/README.md)
+- 产品范围与功能状态：[产品清单](docs/product.md)
+- 分层职责与原子能力：[架构边界](docs/architecture.md)
+- 视觉令牌与交互准则：[UI 标准](docs/ui.md)
