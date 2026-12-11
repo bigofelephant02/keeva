@@ -1,13 +1,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_media.dart';
 
 import 'access_fixture.dart';
 import 'generator_fixture.dart';
+import 'workspace_fixture.dart';
 
 typedef AttachmentCall = ({
   String session,
@@ -22,10 +23,25 @@ typedef HistoryFieldCall = ({
   String key,
 });
 
+WorkspaceAttachmentView attachmentView({
+  required String id,
+  required String name,
+  required BigInt size,
+  bool previewable = false,
+  bool slowSaveWarning = false,
+}) => WorkspaceAttachmentView(
+  id: id,
+  name: name,
+  size: size,
+  previewable: previewable,
+  slowSaveWarning: slowSaveWarning,
+);
+
 class ReaderMediaFixture extends GeneratorFixture {
   static const attachName = '华东运维账号访问权限审核与交接清单_v2.txt';
 
   bool showMedia = true;
+  bool failExport = false;
   Uint8List? imagePreviewBytes;
 
   void showPngPreview({bool damaged = false}) {
@@ -47,6 +63,7 @@ class ReaderMediaFixture extends GeneratorFixture {
     imagePreviewBytes = null;
     previewed.clear();
     exported.clear();
+    failExport = false;
     copied.clear();
     revealed.clear();
   }
@@ -80,7 +97,7 @@ class ReaderMediaFixture extends GeneratorFixture {
   }) {
     if (!showMedia || entryId != 'synthetic' || versionId == 'older') return [];
     return [
-      WorkspaceAttachmentView(
+      attachmentView(
         id: versionId == null ? 'current-note' : 'old-note',
         name: versionId == null && imagePreviewBytes != null
             ? '合成附件.png'
@@ -89,7 +106,7 @@ class ReaderMediaFixture extends GeneratorFixture {
         previewable: versionId == null,
       ),
       if (versionId == null)
-        WorkspaceAttachmentView(
+        attachmentView(
           id: 'current-archive',
           name: '报表.zip',
           size: BigInt.from(9832),
@@ -106,12 +123,11 @@ class ReaderMediaFixture extends GeneratorFixture {
   }) => EntryDetailView(
     id: versionId,
     fields: [
-      FieldViewDto(
+      fieldView(
         key: 'Title',
-        protected: false,
         value: versionId == 'newer' ? '交接时使用的标题' : '首次创建时的标题',
       ),
-      const FieldViewDto(key: 'Password', protected: true),
+      fieldView(key: 'Password', protected: true),
     ],
     tags: const [],
   );
@@ -152,12 +168,12 @@ class ReaderMediaFixture extends GeneratorFixture {
   }
 
   @override
-  WorkspaceAttachmentPreviewView?
+  Future<WorkspaceAttachmentPreviewView?>
   crateApiWorkspaceMediaWorkspaceAttachmentPreview({
     required String session,
     required String entryId,
     required String attachmentId,
-  }) {
+  }) async {
     previewed.add((
       session: session,
       entry: entryId,
@@ -179,6 +195,7 @@ class ReaderMediaFixture extends GeneratorFixture {
     required String attachmentId,
     String? versionId,
   }) {
+    if (failExport) throw StateError('synthetic');
     exported.add((
       session: session,
       entry: entryId,

@@ -7,7 +7,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
-use crate::storage::write_json;
+use crate::storage::write_bytes;
 
 use serde::{Deserialize, Serialize};
 
@@ -130,6 +130,48 @@ struct State {
     complete: bool,
 }
 
+struct BoundedCatalogBuffer {
+    bytes: Vec<u8>,
+    overflowed: bool,
+}
+
+impl BoundedCatalogBuffer {
+    fn encode(stored: &Stored) -> Result<Vec<u8>, ConnectionStoreError> {
+        let mut buffer = Self {
+            bytes: Vec::with_capacity(256),
+            overflowed: false,
+        };
+        match serde_json::to_writer_pretty(&mut buffer, stored) {
+            Ok(()) => Ok(buffer.bytes),
+            Err(_) if buffer.overflowed => Err(ConnectionStoreError::TooLarge),
+            Err(_) => Err(ConnectionStoreError::Storage),
+        }
+    }
+}
+
+impl io::Write for BoundedCatalogBuffer {
+    fn write(&mut self, chunk: &[u8]) -> io::Result<usize> {
+        let next_len = self
+            .bytes
+            .len()
+            .checked_add(chunk.len())
+            .filter(|&len| len <= MAX_CATALOG_BYTES);
+        if next_len.is_none() {
+            self.overflowed = true;
+            return Err(io::Error::new(
+                io::ErrorKind::FileTooLarge,
+                "connection catalog exceeds size limit",
+            ));
+        }
+        self.bytes.extend_from_slice(chunk);
+        Ok(chunk.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 /// Thread-safe catalog. Each mutation is published after its disk commit.
 pub struct ConnectionsStore {
     dir: PathBuf,
@@ -224,12 +266,8 @@ impl ConnectionsStore {
         if !candidate.valid() {
             return Err(ConnectionStoreError::InvalidConnection);
         }
-        let encoded =
-            serde_json::to_vec_pretty(&candidate).map_err(|_| ConnectionStoreError::Storage)?;
-        if encoded.len() > MAX_CATALOG_BYTES {
-            return Err(ConnectionStoreError::TooLarge);
-        }
-        write_json(&self.dir.join(FILE_NAME), &candidate)
+        let encoded = BoundedCatalogBuffer::encode(&candidate)?;
+        write_bytes(&self.dir.join(FILE_NAME), &encoded)
             .map_err(|_| ConnectionStoreError::Storage)?;
         state.stored = candidate;
         Ok(result)
@@ -642,5 +680,40 @@ mod tests {
             reloaded.keychain_accounts() == ["remote-connection-v1:synthetic-connection"],
             "account must preserve the connection namespace"
         );
+    }
+
+    #[test]
+    fn exact_max_catalog_bytes_persists_pretty_and_one_byte_over_rejects_too_large() {
+        let dir = tempfile::tempdir().unwrap();
+        let (store, _) = ConnectionsStore::load(dir.path().to_owned());
+        let mut record = synthetic_record();
+        record.kind = ConnectionKind::Dropbox;
+        record.webdav_base_url = None;
+        record.dropbox_account_id = Some("synthetic-account".into());
+        record.display_name = String::new();
+        let overhead = serde_json::to_vec_pretty(&Stored {
+            version: 1,
+            connections: vec![record.clone()],
+        })
+        .unwrap()
+        .len();
+        let exact_fill = MAX_CATALOG_BYTES - overhead;
+        record.display_name = "a".repeat(exact_fill);
+        store
+            .upsert(record.clone())
+            .expect("catalog at exact MAX_CATALOG_BYTES must persist");
+        let persisted = fs::read(dir.path().join(FILE_NAME)).unwrap();
+        assert_eq!(persisted.len(), MAX_CATALOG_BYTES);
+
+        let mut too_big = record.clone();
+        too_big.display_name.push('b');
+        assert_eq!(
+            store.upsert(too_big),
+            Err(ConnectionStoreError::TooLarge),
+            "catalog one byte over MAX_CATALOG_BYTES must reject without modifying disk"
+        );
+        assert_eq!(fs::read(dir.path().join(FILE_NAME)).unwrap(), persisted);
+        let (reloaded, corrupted) = ConnectionsStore::load(dir.path().to_owned());
+        assert!(!corrupted && reloaded.list() == [record]);
     }
 }

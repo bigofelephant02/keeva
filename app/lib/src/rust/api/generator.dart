@@ -4,16 +4,57 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'remote.dart';
-import 'session.dart';
+import 'session_views.dart';
+import 'vault.dart';
+import 'workspace.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
+import 'workspace_transfer.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `clone`, `eq`, `fmt`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+
+CharacterClassesView generatorCharacterClassesAll() =>
+    RustLib.instance.api.crateApiGeneratorGeneratorCharacterClassesAll();
+
+CharacterClassesView generatorCharacterClassesFromBits({required int bits}) =>
+    RustLib.instance.api.crateApiGeneratorGeneratorCharacterClassesFromBits(
+      bits: bits,
+    );
+
+int generatorCharacterClassesBits({required CharacterClassesView classes}) =>
+    RustLib.instance.api.crateApiGeneratorGeneratorCharacterClassesBits(
+      classes: classes,
+    );
+
+bool generatorCharacterClassesContains({
+  required CharacterClassesView classes,
+  required CharacterClassView class_,
+}) => RustLib.instance.api.crateApiGeneratorGeneratorCharacterClassesContains(
+  classes: classes,
+  class_: class_,
+);
+
+CharacterClassesView generatorCharacterClassesToggle({
+  required CharacterClassesView classes,
+  required CharacterClassView class_,
+  required bool selected,
+}) => RustLib.instance.api.crateApiGeneratorGeneratorCharacterClassesToggle(
+  classes: classes,
+  class_: class_,
+  selected: selected,
+);
+
+CharacterClassesView generatorCharacterClassesValidate({
+  required CharacterClassesView classes,
+}) => RustLib.instance.api.crateApiGeneratorGeneratorCharacterClassesValidate(
+  classes: classes,
+);
 
 GeneratorLimitsView generatorLimits() =>
     RustLib.instance.api.crateApiGeneratorGeneratorLimits();
@@ -51,6 +92,39 @@ void generatorDiscard({String? session, required BigInt id}) => RustLib
     .instance
     .api
     .crateApiGeneratorGeneratorDiscard(session: session, id: id);
+
+enum CharacterClassView { uppercase, lowercase, digits, symbols }
+
+class CharacterClassesView {
+  final bool uppercase;
+  final bool lowercase;
+  final bool digits;
+  final bool symbols;
+
+  const CharacterClassesView({
+    required this.uppercase,
+    required this.lowercase,
+    required this.digits,
+    required this.symbols,
+  });
+
+  @override
+  int get hashCode =>
+      uppercase.hashCode ^
+      lowercase.hashCode ^
+      digits.hashCode ^
+      symbols.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CharacterClassesView &&
+          runtimeType == other.runtimeType &&
+          uppercase == other.uppercase &&
+          lowercase == other.lowercase &&
+          digits == other.digits &&
+          symbols == other.symbols;
+}
 
 class GeneratorCandidateView {
   final BigInt id;

@@ -1,3 +1,5 @@
+import 'dart:async' show Completer;
+
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
@@ -43,6 +45,7 @@ DialogRoute<T> confirmationRoute<T>(
 /// Dismisses the confirmation when its owning page or session is disposed.
 class KConfirmationController {
   DialogRoute<bool>? _route;
+  Completer<bool>? _cancel;
 
   Future<bool> ask(
     BuildContext context, {
@@ -55,6 +58,7 @@ class KConfirmationController {
   }) async {
     if (_route != null) return false;
     final navigator = Navigator.of(context);
+    final cancelled = Completer<bool>();
     final route = confirmationRoute<bool>(
       context,
       cancelled: false,
@@ -70,20 +74,81 @@ class KConfirmationController {
       ),
     );
     _route = route;
+    _cancel = cancelled;
     try {
-      return await navigator.push(route) ?? false;
+      return await Future.any<bool>([
+        navigator.push(route).then((value) => value ?? false),
+        cancelled.future,
+      ]);
     } finally {
-      _route = null;
+      if (identical(_route, route)) _route = null;
+      if (identical(_cancel, cancelled)) _cancel = null;
+    }
+  }
+
+  /// Immediately dismisses any active confirmation route and clears state.
+  void dismiss() {
+    final route = _route;
+    final cancelled = _cancel;
+    _route = null;
+    _cancel = null;
+    if (cancelled != null && !cancelled.isCompleted) {
+      cancelled.complete(false);
+    }
+    if (route == null) return;
+    final routeNav = route.navigator;
+    if (route.isActive && routeNav != null && routeNav.mounted) {
+      routeNav.removeRoute(route);
     }
   }
 
   void dispose() {
     final route = _route;
+    final cancelled = _cancel;
+    _route = null;
+    _cancel = null;
+    if (cancelled != null && !cancelled.isCompleted) {
+      cancelled.complete(false);
+    }
     if (route == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (route.isActive) route.navigator?.removeRoute(route);
+      final routeNav = route.navigator;
+      if (route.isActive && routeNav != null && routeNav.mounted) {
+        routeNav.removeRoute(route);
+      }
     });
   }
+}
+
+const _confirmLabelFitCacheLimit = 64;
+final _confirmLabelFitCache =
+    <(String, TextStyle, double, TextScaler, TextDirection), bool>{};
+
+bool _confirmationLabelFits(
+  String text,
+  TextStyle labelStyle,
+  double labelBudget,
+  TextScaler textScaler,
+  TextDirection direction,
+) {
+  final key = (text, labelStyle, labelBudget, textScaler, direction);
+  final cached = _confirmLabelFitCache.remove(key);
+  if (cached != null) {
+    _confirmLabelFitCache[key] = cached;
+    return cached;
+  }
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: labelStyle),
+    textDirection: direction,
+    textScaler: textScaler,
+    maxLines: 1,
+  )..layout(maxWidth: labelBudget);
+  final ok = !painter.didExceedMaxLines;
+  painter.dispose();
+  if (_confirmLabelFitCache.length >= _confirmLabelFitCacheLimit) {
+    _confirmLabelFitCache.remove(_confirmLabelFitCache.keys.first);
+  }
+  return _confirmLabelFitCache[key] = ok;
 }
 
 /// Confirmation content can also be contained within a session-bound page.
@@ -226,17 +291,13 @@ class KConfirmation extends StatelessWidget {
                     final labelStyle = ui.style(ui.type.confirmAction);
                     final textScaler = MediaQuery.textScalerOf(context);
                     final direction = Directionality.of(context);
-                    bool fits(String text) {
-                      final painter = TextPainter(
-                        text: TextSpan(text: text, style: labelStyle),
-                        textDirection: direction,
-                        textScaler: textScaler,
-                        maxLines: 1,
-                      )..layout(maxWidth: labelBudget);
-                      final ok = !painter.didExceedMaxLines;
-                      painter.dispose();
-                      return ok;
-                    }
+                    bool fits(String text) => _confirmationLabelFits(
+                      text,
+                      labelStyle,
+                      labelBudget,
+                      textScaler,
+                      direction,
+                    );
 
                     if (labelBudget > 0 && fits(cancel!) && fits(action)) {
                       return Row(

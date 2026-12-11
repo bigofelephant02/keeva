@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../pages/draft_save_feedback.dart';
 import '../platform/platform_channel.dart';
-import '../src/rust/api/session.dart';
+import '../src/rust/api/close.dart';
+import '../src/rust/api/session_views.dart';
 import '../src/rust/api/workspace_save.dart';
+import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'effect_host.dart';
 
@@ -17,102 +19,299 @@ Future<bool> handleCloseRequest(
   CloseScopeView scope, {
   required bool Function() canRequestClose,
   required bool Function() hasUnsubmittedInput,
-}) async {
-  if (!canRequestClose()) return false;
-  final cancelled = Completer<void>();
-  DialogRoute<CloseDecisionView>? dialog;
+  bool Function({required String requestId})? isRequestActive,
+}) => _CloseFlowRunner(
+  host: host,
+  resolveNavigator: () => navigator.currentState,
+  id: id,
+  scope: scope,
+  canRequestClose: canRequestClose,
+  hasUnsubmittedInput: hasUnsubmittedInput,
+  isRequestActive: isRequestActive ?? closeRequestActive,
+).run();
 
-  CloseReplyView request() => requestClose(
-    requestId: id,
-    scope: scope,
-    unsubmitted: hasUnsubmittedInput(),
-  );
-  CloseReplyView decide(CloseDecisionView decision) =>
-      decideClose(requestId: id, decision: decision);
+Future<bool> handleCloseRequestWithNavigator(
+  EffectHost host,
+  NavigatorState? nav,
+  PlatformChannel platform,
+  String id,
+  CloseScopeView scope, {
+  required bool Function() canRequestClose,
+  required bool Function() hasUnsubmittedInput,
+  bool Function({required String requestId})? isRequestActive,
+}) => _CloseFlowRunner(
+  host: host,
+  resolveNavigator: () => nav,
+  id: id,
+  scope: scope,
+  canRequestClose: canRequestClose,
+  hasUnsubmittedInput: hasUnsubmittedInput,
+  isRequestActive: isRequestActive ?? closeRequestActive,
+).run();
 
-  CloseReplyView resumeRequest() =>
-      canRequestClose() ? request() : decide(CloseDecisionView.continueEditing);
+void _removeRouteSafely(Route<dynamic>? route) {
+  if (route == null || !route.isActive) return;
+  final routeNav = route.navigator;
+  if (routeNav != null && routeNav.mounted) {
+    routeNav.removeRoute(route);
+  }
+}
 
-  final subscription = platform.closeRequestCancellations().listen((
-    cancelledId,
-  ) {
-    if (cancelledId != id || cancelled.isCompleted) return;
-    cancelled.complete();
-    decide(CloseDecisionView.continueEditing);
-    if (dialog case final route? when route.isActive) {
-      route.navigator?.removeRoute(route);
-    }
+class _CloseFlowRunner {
+  _CloseFlowRunner({
+    required this.host,
+    required this.resolveNavigator,
+    required this.id,
+    required this.scope,
+    required this.canRequestClose,
+    required this.hasUnsubmittedInput,
+    required this.isRequestActive,
   });
 
-  try {
-    var result = request();
-    while (!cancelled.isCompleted) {
-      switch (result) {
-        case CloseReplyView_Allow(:final reply):
-          await host.run(reply);
-          return !cancelled.isCompleted;
-        case CloseReplyView_Cancel():
-          return false;
-        case CloseReplyView_Confirm(:final canSave):
-          final nav = navigator.currentState;
-          final context = nav?.overlay?.context;
-          if (nav == null || context == null || !context.mounted) {
-            decide(CloseDecisionView.continueEditing);
+  final EffectHost host;
+  final NavigatorState? Function() resolveNavigator;
+  final String id;
+  final CloseScopeView scope;
+  final bool Function() canRequestClose;
+  final bool Function() hasUnsubmittedInput;
+  final bool Function({required String requestId}) isRequestActive;
+
+  DialogRoute<CloseDecisionView>? _dialog;
+  DialogRoute<void>? _savingDialog;
+  Completer<void>? _waiter;
+  int _wakeSeq = 0;
+  int _requestSeq = 0;
+  bool _cancelledByCore = false;
+  bool _settled = false;
+
+  NavigatorState? _liveNav() {
+    final current = resolveNavigator();
+    return current != null && current.mounted ? current : null;
+  }
+
+  bool _isRequestActiveSafe(String requestId) {
+    try {
+      return isRequestActive(requestId: requestId);
+    } on Object {
+      return false;
+    }
+  }
+
+  void _wake() {
+    _wakeSeq++;
+    final pending = _waiter;
+    _waiter = null;
+    if (pending != null && !pending.isCompleted) {
+      pending.complete();
+    }
+  }
+
+  void _onHostChanged() {
+    if (_settled || _cancelledByCore) return;
+    if (_isRequestActiveSafe(id)) {
+      _wake();
+      return;
+    }
+    _cancelledByCore = true;
+    final activeDialog = _dialog;
+    _dialog = null;
+    _removeRouteSafely(activeDialog);
+    final activeSaving = _savingDialog;
+    _savingDialog = null;
+    _removeRouteSafely(activeSaving);
+    _wake();
+  }
+
+  CloseReplyView _request() {
+    _requestSeq = _wakeSeq;
+    return requestClose(
+      requestId: id,
+      scope: scope,
+      unsubmitted: hasUnsubmittedInput(),
+    );
+  }
+
+  CloseReplyView _decide(CloseDecisionView decision) {
+    _requestSeq = _wakeSeq;
+    return decideClose(requestId: id, decision: decision);
+  }
+
+  Future<bool> run() async {
+    if (!canRequestClose()) return false;
+    final eventSubscription = host.events.listen((event) {
+      if (event case EventView_CloseSaveSettled(:final requestId)
+          when requestId == id) {
+        _wake();
+      }
+    });
+    final changeSubscription = host.changes.listen((_) => _onHostChanged());
+    try {
+      var result = _request();
+      while (!_cancelledByCore) {
+        switch (result) {
+          case CloseReplyView_Allow(:final reply):
+            _settled = true;
+            await host.run(reply);
+            return true;
+          case CloseReplyView_Cancel():
             return false;
-          }
-          final route = closeConfirmationRoute(
-            context,
-            scope: scope,
-            canSave: canSave,
+          case CloseReplyView_Confirm(:final canSave):
+            result = await _confirm(canSave);
+          case CloseReplyView_StartSave(:final reply):
+            result = await _startSave(reply);
+          case CloseReplyView_WaitForSave():
+            result = await _waitForSave();
+        }
+      }
+      return false;
+    } on Object {
+      if (!_settled && !_cancelledByCore && _isRequestActiveSafe(id)) {
+        _decide(CloseDecisionView.continueEditing);
+      }
+      return false;
+    } finally {
+      _waiter = null;
+      final activeDialog = _dialog;
+      _dialog = null;
+      _removeRouteSafely(activeDialog);
+      final activeSaving = _savingDialog;
+      _savingDialog = null;
+      _removeRouteSafely(activeSaving);
+      unawaited(eventSubscription.cancel());
+      unawaited(changeSubscription.cancel());
+    }
+  }
+
+  Future<CloseReplyView> _confirm(bool canSave) async {
+    if (_cancelledByCore || !_isRequestActiveSafe(id)) {
+      _cancelledByCore = true;
+      return const CloseReplyView.cancel();
+    }
+    final nav = _liveNav();
+    final context = nav?.overlay?.context;
+    if (nav == null || context == null || !context.mounted) {
+      _decide(CloseDecisionView.continueEditing);
+      return const CloseReplyView.cancel();
+    }
+    final route = closeConfirmationRoute(
+      context,
+      scope: scope,
+      canSave: canSave,
+    );
+    _dialog = route;
+    final choice = await nav.push(route);
+    if (identical(_dialog, route)) _dialog = null;
+    if (_cancelledByCore || !_isRequestActiveSafe(id)) {
+      _cancelledByCore = true;
+      return const CloseReplyView.cancel();
+    }
+    return _decide(
+      canRequestClose() && choice != null
+          ? choice
+          : CloseDecisionView.continueEditing,
+    );
+  }
+
+  Future<CloseReplyView> _startSave(ReplyView reply) async {
+    final events = await _withCloseSavingDialog(
+      _liveNav(),
+      () => host.run(reply),
+      onRouteCreated: (route) => _savingDialog = route,
+      onRouteCleared: (route) {
+        if (identical(_savingDialog, route)) _savingDialog = null;
+      },
+    );
+    if (_cancelledByCore || !_isRequestActiveSafe(id)) {
+      _cancelledByCore = true;
+      return const CloseReplyView.cancel();
+    }
+    final overlay = _liveNav()?.overlay;
+    if (overlay != null && overlay.mounted) {
+      for (final event in events) {
+        if (event case EventView_Save(event: SaveEventView_Failed(:final issue))
+            when !draftSaveIssueBlocksSave(issue: issue)) {
+          KStatusToast.showIn(
+            overlay,
+            draftSaveIssueText(issue),
+            tone: KToastTone.error,
           );
-          dialog = route;
-          final choice = await Future.any<CloseDecisionView?>([
-            nav.push(route),
-            cancelled.future.then((_) => null),
-          ]);
-          dialog = null;
-          if (cancelled.isCompleted) return false;
-          result = decide(
-            canRequestClose() && choice != null
-                ? choice
-                : CloseDecisionView.continueEditing,
-          );
-        case CloseReplyView_StartSave(:final reply):
-          final events = await Future.any<List<EventView>>([
-            host.runSave(reply),
-            cancelled.future.then((_) => const []),
-          ]);
-          if (cancelled.isCompleted) return false;
-          final overlay = navigator.currentState?.overlay;
-          if (overlay != null && overlay.mounted) {
-            for (final event in events) {
-              if (event
-                  case EventView_Save(event: SaveEventView_Failed(:final issue))
-                  when !draftSaveIssueBlocksSave(issue: issue)) {
-                KStatusToast.showIn(
-                  overlay,
-                  draftSaveIssueText(issue),
-                  tone: KToastTone.error,
-                );
-              }
-            }
-          }
-          result = resumeRequest();
-        case CloseReplyView_WaitForSave():
-          await Future.any([host.drainSaves(), cancelled.future]);
-          if (cancelled.isCompleted) return false;
-          result = resumeRequest();
-          if (result is CloseReplyView_WaitForSave) {
-            result = decide(CloseDecisionView.continueEditing);
-          }
+        }
       }
     }
-    return false;
-  } on Exception {
-    if (!cancelled.isCompleted) decide(CloseDecisionView.continueEditing);
-    return false;
+    return _request();
+  }
+
+  Future<CloseReplyView> _waitForSave() async {
+    if (_cancelledByCore || !_isRequestActiveSafe(id)) {
+      _cancelledByCore = true;
+      return const CloseReplyView.cancel();
+    }
+    if (_wakeSeq == _requestSeq) {
+      final nextWake = Completer<void>();
+      _waiter = nextWake;
+      await _withCloseSavingDialog(
+        _liveNav(),
+        () => nextWake.future,
+        onRouteCreated: (route) => _savingDialog = route,
+        onRouteCleared: (route) {
+          if (identical(_savingDialog, route)) _savingDialog = null;
+        },
+      );
+      if (identical(_waiter, nextWake)) _waiter = null;
+    }
+    if (_cancelledByCore || !_isRequestActiveSafe(id)) {
+      _cancelledByCore = true;
+      return const CloseReplyView.cancel();
+    }
+    return _request();
+  }
+}
+
+Future<T> _withCloseSavingDialog<T>(
+  NavigatorState? nav,
+  Future<T> Function() run, {
+  void Function(DialogRoute<void>)? onRouteCreated,
+  void Function(DialogRoute<void>)? onRouteCleared,
+}) async {
+  final activeNav = nav != null && nav.mounted ? nav : null;
+  final context = activeNav?.overlay?.context;
+  DialogRoute<void>? route;
+  if (activeNav != null && context != null && context.mounted) {
+    route = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        final ui = KUi.of(context);
+        return KDialogShell(
+          key: const Key('close-flow-saving'),
+          title: '正在保存…',
+          showClose: false,
+          child: Row(
+            spacing: KSpace.sm,
+            children: [
+              const KSpinner(key: Key('close-flow-saving-spinner')),
+              Expanded(
+                child: Text(
+                  '请稍候',
+                  style: ui.style(
+                    ui.type.caption,
+                    color: ui.colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    onRouteCreated?.call(route);
+    unawaited(activeNav.push(route));
+  }
+  try {
+    return await run();
   } finally {
-    unawaited(subscription.cancel());
+    if (route != null) onRouteCleared?.call(route);
+    _removeRouteSafely(route);
   }
 }
 
@@ -121,23 +320,24 @@ DialogRoute<CloseDecisionView> closeConfirmationRoute(
   required CloseScopeView scope,
   required bool canSave,
 }) {
-  final window = scope == CloseScopeView.window;
-  final discard = window ? '放弃并关闭' : '放弃并退出';
+  final (title, action, discard) = switch ((scope, canSave)) {
+    (CloseScopeView.window, true) => ('关闭窗口前保存修改？', '保存并关闭', '放弃并关闭'),
+    (CloseScopeView.window, false) => ('放弃修改并关闭窗口？', '放弃并关闭', '放弃并关闭'),
+    (CloseScopeView.secondaryWindow, true) => ('关闭前保存修改？', '保存并关闭', '放弃并关闭'),
+    (CloseScopeView.secondaryWindow, false) => ('放弃修改并关闭？', '放弃并关闭', '放弃并关闭'),
+    (CloseScopeView.process, true) => ('退出应用前保存修改？', '保存并退出', '放弃并退出'),
+    (CloseScopeView.process, false) => ('放弃修改并退出应用？', '放弃并退出', '放弃并退出'),
+  };
   return confirmationRoute<CloseDecisionView>(
     context,
     cancelled: CloseDecisionView.continueEditing,
     builder: (choose) => KConfirmation(
       key: const Key('close-confirmation'),
-      title: switch ((window, canSave)) {
-        (true, true) => '关闭窗口前保存修改？',
-        (true, false) => '放弃修改并关闭窗口？',
-        (false, true) => '退出应用前保存修改？',
-        (false, false) => '放弃修改并退出应用？',
-      },
+      title: title,
       detail: canSave ? '放弃后，未保存的修改将丢失。' : '未保存的修改将丢失。',
       cancel: '继续编辑',
       onCancel: () => choose(CloseDecisionView.continueEditing),
-      action: canSave ? (window ? '保存并关闭' : '保存并退出') : discard,
+      action: action,
       onAction: () =>
           choose(canSave ? CloseDecisionView.save : CloseDecisionView.discard),
       danger: !canSave,

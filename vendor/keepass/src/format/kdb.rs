@@ -7,8 +7,8 @@ use crate::{
 };
 
 use byteorder::{ByteOrder, LittleEndian};
-use hybrid_array::Array as GenericArray;
 use thiserror::Error;
+use zeroize::Zeroizing;
 
 use std::{
     collections::HashMap,
@@ -400,16 +400,18 @@ pub(crate) fn parse_kdb(data: &[u8], db_key: &DatabaseKey) -> Result<Database, D
 
     // derive master key from composite key, transform_seed, transform_rounds and master_seed
     let key_elements = db_key.get_key_elements()?;
-    let key_elements: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
-    let composite_key = if key_elements.len() == 1 {
-        #[allow(clippy::indexing_slicing, clippy::expect_used)] // key_elements is guaranteed to be 1 byte
-        let key_element: [u8; 32] = key_elements[0]
+    let key_elements_refs: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
+    let composite_key = if key_elements_refs.len() == 1 {
+        #[allow(clippy::indexing_slicing, clippy::expect_used)] // key_elements is guaranteed to be 1 element
+        let key_element: [u8; 32] = key_elements_refs[0]
             .try_into()
             .expect("initializing from single element should always succeed");
-        GenericArray::from(key_element) // single pass of SHA256, already done before the call to parse()
+        Zeroizing::new(key_element) // single pass of SHA256, already done before the call to parse()
     } else {
-        calculate_sha256(&key_elements) // second pass of SHA256
+        calculate_sha256(&key_elements_refs) // second pass of SHA256
     };
+    drop(key_elements_refs);
+    drop(key_elements);
 
     // KDF is always AES
     let kdf_config = KdfConfig::Aes {
@@ -420,7 +422,7 @@ pub(crate) fn parse_kdb(data: &[u8], db_key: &DatabaseKey) -> Result<Database, D
         .get_kdf_seeded(&header.transform_seed)
         .transform_key(&composite_key)?;
 
-    let master_key = calculate_sha256(&[&header.master_seed, &transformed_key]);
+    let master_key = calculate_sha256(&[&header.master_seed, &*transformed_key]);
 
     let outer_cipher_config = if header.flags & 2 != 0 {
         OuterCipherConfig::AES256
@@ -435,7 +437,7 @@ pub(crate) fn parse_kdb(data: &[u8], db_key: &DatabaseKey) -> Result<Database, D
     // Decrypt payload
     #[allow(clippy::expect_used)] // master key is fixed-length, should never fail
     let payload_padded = outer_cipher_config
-        .get_cipher(&master_key, header.encryption_iv.as_ref())
+        .get_cipher(&*master_key, header.encryption_iv.as_ref())
         .expect("Database key correctly derived")
         .decrypt(payload_encrypted)?;
 

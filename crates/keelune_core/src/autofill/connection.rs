@@ -1,13 +1,14 @@
 //! Bind one authenticated native connection to the current committed vault.
 //! The session lock covers snapshot validation, field selection and encryption.
 
-use super::{AccessPhase, Core, Reply, State};
+use super::{AccessPhase, AccessState, Core, Reply, State, Unlocked};
 use crate::autofill::{
     appearance,
     channel::{Channel, ChannelError, ChannelStep, Identity, PairingPrompt},
     requests::{Action, Lifetime, Requests, UnlockSlot, Vault},
 };
 use crate::{ClipboardField, ClipboardSource, LockReason, Token};
+use std::sync::Arc;
 #[path = "bind.rs"]
 mod bind;
 use crate::autofill::web_totp::Capture;
@@ -99,12 +100,41 @@ impl SendGuard {
 pub struct Connection {
     channel: Channel,
     requests: Requests,
+    clock: Arc<dyn crate::Clock>,
     pending_copy: Option<(Token, String)>,
     last_appearance: Option<Vec<u8>>,
     web_totp: Option<Capture>,
 }
 
-fn vault(state: &mut State) -> (Vault<'_>, &mut UnlockSlot) {
+pub(super) fn vault_parts<'a>(
+    access: &'a AccessState,
+    unlocked: Option<&'a Unlocked>,
+    epoch: u64,
+) -> Vault<'a> {
+    let phase = if unlocked.is_some() {
+        AccessPhase::Unlocked
+    } else if access.target.is_some() {
+        AccessPhase::Locked
+    } else {
+        AccessPhase::Welcome
+    };
+    let target = access.target.as_ref().filter(|_| !access.stopped);
+    match (phase, target, unlocked) {
+        (AccessPhase::Unlocked, Some(target), Some(open)) => Vault::Open {
+            epoch,
+            generation: open.snapshot,
+            library: &target.id,
+            database: &open.database,
+        },
+        (AccessPhase::Locked | AccessPhase::Unlocking, Some(target), None) => Vault::Locked {
+            epoch,
+            library: &target.id,
+        },
+        _ => Vault::Unavailable,
+    }
+}
+
+pub(super) fn vault(state: &mut State) -> (Vault<'_>, &mut UnlockSlot) {
     let phase = state.phase();
     let target = state
         .access
@@ -128,10 +158,11 @@ fn vault(state: &mut State) -> (Vault<'_>, &mut UnlockSlot) {
 }
 
 impl Connection {
-    pub fn new(identity: &Identity) -> Result<Self, ChannelError> {
+    pub fn new(identity: &Identity, clock: Arc<dyn crate::Clock>) -> Result<Self, ChannelError> {
         Ok(Self {
-            channel: Channel::new(identity)?,
-            requests: Requests::default(),
+            channel: Channel::new(identity, Arc::clone(&clock))?,
+            requests: Requests::with_clock(Arc::clone(&clock)),
+            clock,
             pending_copy: None,
             last_appearance: None,
             web_totp: None,
@@ -179,13 +210,16 @@ impl Connection {
                 {
                     core.lock_state(state, &mut dispatch.session, LockReason::Idle);
                 }
-                let (vault, slot) = vault(state);
-                let action = self.requests.handle(
+                let vault = vault_parts(&state.access, state.unlocked.as_ref(), state.epoch);
+                let slot = &mut state.autofill_unlock;
+                let cache = state.system_fill.cache_mut();
+                let action = self.requests.handle_with_cache(
                     &request,
                     vault,
                     now_ms,
                     self.channel.capabilities(),
                     slot,
+                    cache,
                 );
                 self.retire_cancelled_copy(state);
                 self.apply(action, identity, state, &mut dispatch)
@@ -265,9 +299,14 @@ impl Connection {
             .as_ref()
             .is_some_and(|open| now >= open.lock_at_ms)
         {
+            state.system_fill.cache_mut().clear();
             Vault::Unavailable
         } else {
-            vault(state).0
+            let v = vault_parts(&state.access, state.unlocked.as_ref(), state.epoch);
+            if !matches!(v, Vault::Open { .. }) {
+                state.system_fill.cache_mut().clear();
+            }
+            v
         };
         self.requests.expire(now, live);
         self.expire_web(state, now);
@@ -286,6 +325,7 @@ impl Connection {
         Some(core.with(|state| {
             self.expire(state, now);
             state
+                .timers
                 .clip
                 .as_mut()
                 .filter(|clip| clip.token == token)
@@ -308,6 +348,7 @@ impl Connection {
         // A receipt may already have installed an owner. Keep its normal cleanup.
         // A claimed write without a receipt moves to the late-receipt cleanup path.
         if state
+            .timers
             .clip
             .as_ref()
             .is_some_and(|clip| clip.token == token && clip.owner.is_none())
@@ -341,7 +382,9 @@ impl Connection {
         let mut dispatch = Dispatch::default();
         core.with(|state| {
             self.resume_web(identity, state, now_ms, &mut dispatch)?;
-            let action = self.requests.resume(vault(state).0, now_ms);
+            let vault = vault_parts(&state.access, state.unlocked.as_ref(), state.epoch);
+            let cache = state.system_fill.cache_mut();
+            let action = self.requests.resume_with_cache(vault, now_ms, cache);
             self.apply(action, identity, state, &mut dispatch)
         })?;
         Ok(dispatch)
@@ -362,7 +405,11 @@ impl Connection {
         }
         self.require_paired(identity)?;
         core.with(|state| {
-            let clip = state.clip.as_ref().filter(|clip| clip.token == token);
+            let clip = state
+                .timers
+                .clip
+                .as_ref()
+                .filter(|clip| clip.token == token);
             if clip.is_some_and(|clip| !clip.claimed) {
                 // Ignore an out-of-order receipt. The queued write still needs
                 // its grant when it is claimed, or revoked if the grant expires.
@@ -389,7 +436,8 @@ impl Connection {
             Action::Reply(plain) => {
                 dispatch.guard = plain
                     .lifetime
-                    .map(|lifetime| SendGuard::capture(state, lifetime))
+                    .as_ref()
+                    .map(|lifetime| SendGuard::capture(state, lifetime.clone()))
                     .transpose()?;
                 dispatch.outbound.push(self.channel.send(&plain, identity)?);
             }
@@ -398,10 +446,9 @@ impl Connection {
                 let result = state
                     .copy_text(code, ClipboardSource::Entry, ClipboardField::Totp)
                     .map_err(|_| ChannelError)?;
-                let token = state.clip.as_ref().ok_or(ChannelError)?.token;
+                let token = state.timers.clip.as_ref().ok_or(ChannelError)?.token;
                 self.pending_copy = Some((token, operation));
-                dispatch.session.effects.extend(result.effects);
-                dispatch.session.events.extend(result.events);
+                dispatch.session.append(result);
             }
             Action::Silent => (),
         }

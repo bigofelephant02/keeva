@@ -4,10 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
 import '../src/rust/api/generator.dart';
-import '../src/rust/api/session.dart';
+import '../src/rust/api/session_views.dart';
 import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
+import 'password_generator_views.dart';
 
 /// Password generator task panel. Generation and clipboard authorization belong to Rust.
 class PasswordGeneratorPanel extends StatefulWidget {
@@ -41,18 +42,11 @@ class PasswordGeneratorPanel extends StatefulWidget {
 enum _Mode { random, phrase }
 
 class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
-  static const _characterTypes = {1: '大写字母', 2: '小写字母', 4: '数字', 8: '符号'};
-  static const _separators = {
-    GeneratorSeparatorView.hyphen: '连字符 -',
-    GeneratorSeparatorView.dot: '圆点 .',
-    GeneratorSeparatorView.space: '空格',
-  };
-
   final _excluded = TextEditingController();
   late final GeneratorLimitsView _limits;
   late int _length;
   late int _words;
-  late int _classes;
+  late CharacterClassesView _classes;
   late bool _excludeSimilar;
   late GeneratorSeparatorView _separator;
 
@@ -65,13 +59,21 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
   bool _copying = false;
   Timer? _copiedTimer;
 
+  CharacterClassesView _initialClasses(int bits) {
+    try {
+      return generatorCharacterClassesFromBits(bits: bits);
+    } on GeneratorErrorView {
+      return generatorCharacterClassesAll();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _limits = generatorLimits();
     _length = _limits.defaultLength;
     _words = _limits.defaultWords;
-    _classes = _limits.defaultClasses;
+    _classes = _initialClasses(_limits.defaultClasses);
     _excludeSimilar = _limits.defaultExcludeSimilar;
     _separator = _limits.defaultSeparator;
     _generate();
@@ -85,7 +87,9 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
         _Mode.random => generatorGenerateRandom(
           session: widget.session,
           length: _length,
-          classes: _classes,
+          classes: generatorCharacterClassesBits(
+            classes: generatorCharacterClassesValidate(classes: _classes),
+          ),
           excludeSimilar: _excludeSimilar,
           excluded: _excluded.text,
         ),
@@ -103,9 +107,6 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
     }
   }
 
-  static String _lengthLabel(int length) => '$length 个字符';
-  static String _wordLabel(int words) => '$words 个单词';
-
   String _errorText(GeneratorErrorView error) => switch (error) {
     GeneratorErrorView.invalidOptions =>
       '请保留至少一类可用字符。排除项最多 ${_limits.maxExcludedChars} 个字符。',
@@ -119,6 +120,22 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
     setState(() {
       change();
       _generate();
+    });
+  }
+
+  void _toggleClass(CharacterClassView charClass, bool selected) {
+    setState(() {
+      try {
+        _classes = generatorCharacterClassesToggle(
+          classes: _classes,
+          class_: charClass,
+          selected: selected,
+        );
+        _generate();
+      } on GeneratorErrorView catch (error) {
+        _invalid = true;
+        _status = _errorText(error);
+      }
     });
   }
 
@@ -142,26 +159,32 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
         generatorCopy(session: widget.session, id: candidate.id),
       );
       if (!mounted || !identical(candidate, _candidate)) return;
-      if (events.any((event) => event is EventView_ClipboardCopyFailed)) {
-        setState(() {
-          _invalid = true;
-          _status = '复制失败';
-        });
-      } else if (events.any((event) => event is EventView_ClipboardCopied)) {
+      if (events.any((event) => event is EventView_ClipboardCopied)) {
         setState(() {
           _invalid = false;
           _status = '已复制';
         });
-        _copiedTimer = Timer(
-          KDurations.copied,
-          () => setState(() => _status = ''),
-        );
+        _copiedTimer = Timer(KDurations.copied, () {
+          if (mounted) setState(() => _status = '');
+        });
+      } else {
+        setState(() {
+          _invalid = true;
+          _status = '复制失败';
+        });
       }
     } on GeneratorErrorView catch (error) {
       if (mounted && identical(_candidate, candidate)) {
         setState(() {
           _candidate = null;
           _status = _errorText(error);
+          _invalid = true;
+        });
+      }
+    } on Object {
+      if (mounted && identical(_candidate, candidate)) {
+        setState(() {
+          _status = '复制失败';
           _invalid = true;
         });
       }
@@ -226,11 +249,11 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
                   ? null
                   : () => use(candidate.id),
             ),
-      child: _body(ui),
+      child: _body(),
     );
   }
 
-  Widget _body(KUi ui) => Column(
+  Widget _body() => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -246,259 +269,45 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
         },
       ),
       const SizedBox(height: KSpace.md),
-      _result(ui),
+      GeneratorResultCard(
+        candidate: _candidate,
+        dragging: _dragging,
+        copying: _copying,
+        status: _status,
+        invalid: _invalid,
+        onRegenerate: () => setState(_generate),
+        onCopy: _copy,
+      ),
       const SizedBox(height: KSpace.lg),
-      if (_mode == _Mode.random) _randomOptions(ui) else _phraseOptions(ui),
-    ],
-  );
-
-  Widget _result(KUi ui) {
-    final c = ui.colors;
-    final output = ConstrainedBox(
-      constraints: const BoxConstraints(
-        minHeight: KGenerator.candidateMinHeight,
-        maxHeight: KGenerator.candidateMaxHeight,
-      ),
-      child: SingleChildScrollView(
-        primary: false,
-        child: Text(
-          _candidate?.value ?? '—',
-          textDirection: TextDirection.ltr,
-          style: ui.monospace(ui.type.body),
+      if (_mode == _Mode.random)
+        GeneratorRandomOptions(
+          limits: _limits,
+          length: _length,
+          classes: _classes,
+          showExclusions: _showExclusions,
+          excludeSimilar: _excludeSimilar,
+          excludedController: _excluded,
+          onLengthChanged: _setLength,
+          onDragStart: () => _dragging = true,
+          onDragEnd: (length) => _change(() {
+            _dragging = false;
+            _length = length;
+          }),
+          onToggleClass: _toggleClass,
+          onToggleExclusions: () =>
+              setState(() => _showExclusions = !_showExclusions),
+          onExcludeSimilarChanged: (value) =>
+              _change(() => _excludeSimilar = value),
+          onExcludedChanged: () => setState(_generate),
+        )
+      else
+        GeneratorPhraseOptions(
+          limits: _limits,
+          words: _words,
+          separator: _separator,
+          onWordsChanged: (value) => _change(() => _words = value),
+          onSeparatorChanged: (value) => _change(() => _separator = value),
         ),
-      ),
-    );
-    final canCopy = _candidate != null && !_dragging && !_copying;
-    final radius = BorderRadius.circular(KRadius.control);
-    return Container(
-      decoration: BoxDecoration(
-        color: ui.liquid
-            ? c.surface.withValues(alpha: ui.liquidTone.workspaceCard)
-            : c.container,
-        borderRadius: radius,
-        border: Border.all(color: ui.liquid ? ui.workspaceRim : c.outline),
-      ),
-      foregroundDecoration: ui.liquid
-          ? BoxDecoration(
-              borderRadius: radius,
-              border: Border(top: BorderSide(color: ui.workspaceSheen)),
-            )
-          : null,
-      padding: const EdgeInsets.all(KSpace.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: KSpace.xs,
-        children: [
-          Row(
-            spacing: KSpace.xs,
-            children: [
-              Expanded(
-                child: Text(
-                  '候选密码',
-                  style: ui.style(
-                    ui.type.fieldLabel,
-                    color: c.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              KIconAction(
-                key: const Key('generator-regenerate'),
-                label: '重新生成',
-                glyph: Glyph.generateAction,
-                style: KIconActionStyle.generatorResult,
-                onPressed: () => setState(_generate),
-              ),
-              KIconAction(
-                key: const Key('generator-copy'),
-                label: '复制候选密码',
-                glyph: Glyph.copy,
-                style: KIconActionStyle.generatorResult,
-                onPressed: canCopy ? _copy : null,
-              ),
-            ],
-          ),
-          if (canCopy)
-            KListAction(
-              key: const Key('generator-candidate'),
-              label: '复制候选密码',
-              onPressed: _copy,
-              child: output,
-            )
-          else
-            output,
-          if (_status.isNotEmpty)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _status,
-                style: ui.style(
-                  ui.type.caption,
-                  color: _invalid ? c.error : c.primary,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _randomOptions(KUi ui) {
-    final c = ui.colors;
-    final choices = _characterTypes.entries.toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: KSpace.md,
-      children: [
-        Column(
-          children: [
-            Row(
-              spacing: KSpace.sm,
-              children: [
-                Expanded(
-                  child: Text(
-                    '密码长度',
-                    style: ui.style(
-                      ui.type.fieldLabel,
-                      color: c.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Text(
-                  _lengthLabel(_length),
-                  style: ui
-                      .style(ui.type.fieldLabel, color: c.primary)
-                      .copyWith(
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        fontWeight: KTypeTokens.semibold,
-                      ),
-                ),
-              ],
-            ),
-            KSlider(
-              key: const Key('generator-length'),
-              label: '密码长度',
-              value: _length,
-              min: _limits.minLength,
-              max: _limits.maxLength,
-              valueText: _lengthLabel,
-              onChanged: _setLength,
-              onDragStart: () => _dragging = true,
-              onDragEnd: (length) => _change(() {
-                _dragging = false;
-                _length = length;
-              }),
-            ),
-          ],
-        ),
-        for (var i = 0; i < choices.length; i += 2)
-          Row(
-            spacing: KSpace.sm,
-            children: [
-              for (final choice in choices.skip(i).take(2))
-                Expanded(
-                  child: KToggleChoice(
-                    label: choice.value,
-                    value: (_classes & choice.key) != 0,
-                    onChanged: (selected) => _change(
-                      () => _classes = selected
-                          ? _classes | choice.key
-                          : _classes & ~choice.key,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: c.outline)),
-          ),
-          child: Semantics(
-            expanded: _showExclusions,
-            child: KListAction(
-              key: const Key('generator-character-exclusions'),
-              label: '字符排除',
-              onPressed: () =>
-                  setState(() => _showExclusions = !_showExclusions),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '字符排除',
-                      style: ui.style(
-                        ui.type.control,
-                        color: c.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  RotatedBox(
-                    quarterTurns: _showExclusions ? 2 : 0,
-                    child: GlyphIcon(
-                      Glyph.chevron,
-                      size: KIconSize.md,
-                      color: c.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (_showExclusions) ...[
-          KSwitchRow(
-            key: const Key('generator-exclude-similar'),
-            compact: true,
-            fill: Colors.transparent,
-            title: '排除易混淆字符',
-            value: _excludeSimilar,
-            onChanged: (value) => _change(() => _excludeSimilar = value),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: KSpace.labelField,
-            children: [
-              Text(
-                '排除指定字符',
-                style: ui.style(ui.type.fieldLabel, color: c.onSurfaceVariant),
-              ),
-              KInputSurface(
-                key: const Key('generator-excluded'),
-                controller: _excluded,
-                semanticLabel: '排除指定字符',
-                hint: '例如 @#%',
-                onChanged: (_) => setState(_generate),
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _phraseOptions(KUi ui) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: KSpace.md,
-    children: [
-      KSelectRow(
-        key: const Key('generator-words'),
-        compact: true,
-        fill: Colors.transparent,
-        title: '单词数量',
-        value: _words,
-        options: {
-          for (var value = _limits.minWords; value <= _limits.maxWords; value++)
-            value: _wordLabel(value),
-        },
-        onChanged: (value) => _change(() => _words = value),
-      ),
-      KSelectRow(
-        key: const Key('generator-separator'),
-        compact: true,
-        fill: Colors.transparent,
-        title: '分隔符',
-        value: _separator,
-        options: _separators,
-        onChanged: (value) => _change(() => _separator = value),
-      ),
     ],
   );
 }

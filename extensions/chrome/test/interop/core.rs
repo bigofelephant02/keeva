@@ -104,6 +104,7 @@ const WEB_TOTP_VAULT: &str = "/syn/web-totp-extension.kdbx";
 
 fn unlocked_web_totp_fixture() -> (Fixture, String, String) {
     let mut fixture = Fixture {
+        config: keelune_core::CoreConfig::default(),
         core: Core::new(),
         platform: FakePlatform::default(),
         dir: tempfile::tempdir().unwrap(),
@@ -121,9 +122,7 @@ fn unlocked_web_totp_fixture() -> (Fixture, String, String) {
     let mut encrypted = Zeroizing::new(Vec::new());
     db.save(&mut *encrypted, DatabaseKey::new().with_password(PASSWORD))
         .unwrap();
-    fixture
-        .platform
-        .add_file(WEB_TOTP_VAULT, &encrypted, true);
+    fixture.platform.add_file(WEB_TOTP_VAULT, &encrypted, true);
     drive(
         &fixture.core,
         &mut fixture.platform,
@@ -134,7 +133,7 @@ fn unlocked_web_totp_fixture() -> (Fixture, String, String) {
     drive(
         &fixture.core,
         &mut fixture.platform,
-        fixture.core.submit_access(AccessIntent::OpenFile),
+        fixture.core.submit_access_at(AccessIntent::OpenFile, NOW),
         NOW,
     );
     assert!(fixture.core.access_view().phase == AccessPhase::Locked);
@@ -142,10 +141,13 @@ fn unlocked_web_totp_fixture() -> (Fixture, String, String) {
     drive(
         &fixture.core,
         &mut fixture.platform,
-        fixture.core.submit_access(AccessIntent::UnlockWithPassword {
-            id: library,
-            secret: Zeroizing::new(PASSWORD.to_owned()),
-        }),
+        fixture.core.submit_access_at(
+            AccessIntent::UnlockWithPassword {
+                id: library,
+                secret: Zeroizing::new(PASSWORD.to_owned()),
+            },
+            NOW,
+        ),
         NOW,
     );
     assert!(fixture.core.access_view().phase == AccessPhase::Unlocked);
@@ -171,7 +173,10 @@ impl AuthenticatedBindSave {
 
     fn next_file(&mut self, fixture: &mut Fixture) -> Effect {
         while let Some(effect) = self.effects.pop_front() {
-            if matches!(effect, Effect::ReadFile { .. } | Effect::AtomicReplace { .. }) {
+            if matches!(
+                effect,
+                Effect::ReadFile { .. } | Effect::AtomicReplace { .. }
+            ) {
                 return effect;
             }
             self.execute(fixture, effect);
@@ -202,11 +207,7 @@ impl AuthenticatedBindSave {
     }
 }
 
-fn confirm_web_totp_create(
-    fixture: &mut Fixture,
-    session: &str,
-    source_entry: &str,
-) -> Value {
+fn confirm_web_totp_create(fixture: &mut Fixture, session: &str, source_entry: &str) -> Value {
     let view = fixture
         .core
         .web_totp_bind_view(NOW as i64)
@@ -228,8 +229,8 @@ fn confirm_web_totp_create(
             .unwrap()
             .to_vec(),
     );
-    let mut save = AuthenticatedBindSave::new(fixture.core.confirm_web_totp_bind(
-        WebTotpBindConfirm {
+    let mut save =
+        AuthenticatedBindSave::new(fixture.core.confirm_web_totp_bind(WebTotpBindConfirm {
             bind_id: view.bind_id.clone(),
             target: WebTotpBindTarget::NewLogin {
                 title: view.prefill_title,
@@ -238,8 +239,7 @@ fn confirm_web_totp_create(
             },
             overwrite_confirmed: false,
             cross_site_confirmed: false,
-        },
-    ));
+        }));
     let read = save.next_file(fixture);
     assert!(matches!(read, Effect::ReadFile { .. }));
     assert!(
@@ -287,14 +287,20 @@ fn confirm_web_totp_create(
     assert!(committed.len() == 2 && committed.iter().any(|row| row.id == entry));
     let readback_verified =
         fixture.platform.file_bytes(WEB_TOTP_VAULT) != Some(original.as_slice());
-    assert!(readback_verified, "authenticated save must publish the new login");
+    assert!(
+        readback_verified,
+        "authenticated save must publish the new login"
+    );
     let code = fixture
         .core
         .workspace_read_totp(session, &entry, NOW as i64)
         .unwrap()
         .expect("authenticated save commits new login TOTP");
     let vector_matches = code.code.as_str() == "94287082";
-    assert!(vector_matches, "committed code must match the independent RFC vector");
+    assert!(
+        vector_matches,
+        "committed code must match the independent RFC vector"
+    );
     assert!(
         fixture
             .core
@@ -372,7 +378,10 @@ fn extension_binds_web_totp_through_authenticated_save_and_unique_continuation()
                 None
             }
             "lock" => {
-                assert!(filled_receipt, "Core must accept the first browser fill receipt");
+                assert!(
+                    filled_receipt,
+                    "Core must accept the first browser fill receipt"
+                );
                 let pending = fixture
                     .core
                     .web_totp_bind_view(NOW as i64)
@@ -422,7 +431,10 @@ fn extension_binds_web_totp_through_authenticated_save_and_unique_continuation()
     assert!(child.wait().unwrap().success(), "extension client failed");
     assert!(completed, "extension client stopped before its assertions");
     assert!(confirmed, "extension flow must request native Create");
-    assert!(filled_receipt, "Core must accept the verified browser fill receipt");
+    assert!(
+        filled_receipt,
+        "Core must accept the verified browser fill receipt"
+    );
     assert!(fixture.core.autofill_view().client_ids.len() == 1);
     assert!(fixture.core.access_view().phase == AccessPhase::Locked);
     assert!(fixture.core.web_totp_bind_view(NOW as i64).is_none());

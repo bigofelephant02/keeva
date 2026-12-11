@@ -20,8 +20,8 @@ import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/pages/unlock_page.dart';
 import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 
 import '../test/support/access_fixture.dart';
 import '../test/support/mobile_settings_flow.dart';
@@ -106,8 +106,8 @@ const _vault = VaultSummary(
   fileName: 'synthetic.kdbx',
   directory: '~/Documents',
   kdbxMinor: 1,
-
   readOnly: false,
+  canRevealInFileManager: true,
 );
 
 void main() {
@@ -225,6 +225,7 @@ void main() {
         keyFileName: keyFile,
         directory: '/synthetic',
         readOnly: false,
+        canRevealInFileManager: true,
       );
       return AccessView(
         phase: AccessPhase.locked,
@@ -257,11 +258,23 @@ void main() {
         directory: '/synthetic',
         readOnly: false,
         unavailableReason: UnavailableReasonView.permissionDenied,
+        canRevealInFileManager: false,
       );
       return AccessView(
         phase: AccessPhase.locked,
         target: target,
         recent: const [target],
+        recovery: const AccessRecoveryView(
+          reason: UnavailableReasonView.permissionDenied,
+          actions: [
+            RecoveryActionView(
+              kind: RecoveryActionKindView.pickOriginalFile(),
+              id: 'target',
+              enabled: true,
+              isPrimary: true,
+            ),
+          ],
+        ),
         issue: issue,
         actions: const [
           AccessAction(
@@ -484,6 +497,7 @@ void main() {
           directory: '~/Documents',
           unavailableReason: UnavailableReasonView.permissionDenied,
           readOnly: false,
+          canRevealInFileManager: false,
         ),
       ],
     );
@@ -504,8 +518,8 @@ void main() {
           fileName: 'Personal.kdbx',
           directory: '外置磁盘 / 跨设备同步资料 / 一个用于检查文件路径截断和完整提示的长目录',
           kdbxMinor: 1,
-
           readOnly: false,
+          canRevealInFileManager: true,
         ),
       ],
       act: (t) async {
@@ -534,8 +548,8 @@ void main() {
           fileName: 'Personal-Archive.kdbx',
           directory: '/Volumes/Backup',
           kdbxMinor: 0,
-
           readOnly: true,
+          canRevealInFileManager: true,
         ),
       ],
       act: (t) async {
@@ -559,8 +573,8 @@ void main() {
           fileName: 'Personal.kdbx',
           directory: '文稿 / 密码库',
           kdbxMinor: 1,
-
           readOnly: false,
+          canRevealInFileManager: true,
         ),
         VaultSummary(
           sourceKind: VaultSourceKindView.local,
@@ -569,8 +583,8 @@ void main() {
           fileName: 'Personal-Archive.kdbx',
           directory: '外置磁盘 / 备份',
           kdbxMinor: 0,
-
           readOnly: true,
+          canRevealInFileManager: true,
         ),
         VaultSummary(
           sourceKind: VaultSourceKindView.local,
@@ -579,8 +593,8 @@ void main() {
           fileName: 'Team.kdbx',
           directory: '文稿 / 工作',
           kdbxMinor: 1,
-
           readOnly: false,
+          canRevealInFileManager: true,
         ),
         VaultSummary(
           sourceKind: VaultSourceKindView.local,
@@ -590,6 +604,7 @@ void main() {
           directory: '外置磁盘',
           unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
+          canRevealInFileManager: false,
         ),
       ],
       act: (t) async {
@@ -607,8 +622,8 @@ void main() {
     fileName: 'keepass.kdbx',
     directory: '文稿',
     kdbxMinor: 1,
-
     readOnly: false,
+    canRevealInFileManager: true,
   );
   testWidgets(
     'unlock-real-file-no-name',
@@ -642,8 +657,8 @@ void main() {
           fileName: 'Personal-Archive.kdbx',
           directory: '/Volumes/Backup',
           kdbxMinor: 0,
-
           readOnly: true,
+          canRevealInFileManager: true,
         ),
         const VaultSummary(
           sourceKind: VaultSourceKindView.local,
@@ -653,6 +668,7 @@ void main() {
           directory: '/Volumes/Backup',
           unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
+          canRevealInFileManager: false,
         ),
       ],
       act: (t) async {
@@ -684,6 +700,7 @@ void main() {
           directory: '/Volumes/Backup',
           unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
+          canRevealInFileManager: false,
         ),
       ],
       size: const Size(390, 844),
@@ -709,8 +726,8 @@ void main() {
             displayName: n,
             fileName: '${n.toLowerCase()}.kdbx',
             directory: '~/Documents',
-
             readOnly: false,
+            canRevealInFileManager: true,
           ),
         const VaultSummary(
           sourceKind: VaultSourceKindView.local,
@@ -720,6 +737,7 @@ void main() {
           directory: '/Volumes/Backup',
           unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
+          canRevealInFileManager: false,
         ),
       ],
       size: const Size(390, 844),
@@ -744,8 +762,8 @@ void main() {
           fileName: 'Personal-Archive.kdbx',
           directory: '/Volumes/Backup',
           kdbxMinor: 0,
-
           readOnly: true,
+          canRevealInFileManager: true,
         ),
         _vault,
       ],
@@ -770,8 +788,8 @@ void main() {
           fileName: 'Personal-Archive.kdbx',
           directory: '/Volumes/Backup',
           kdbxMinor: 0,
-
           readOnly: true,
+          canRevealInFileManager: true,
         ),
         _vault,
       ],
@@ -838,8 +856,8 @@ void main() {
           id: 'ref-b',
           fileName: 'team.kdbx',
           directory: '~/Shared',
-
           readOnly: false,
+          canRevealInFileManager: true,
         ),
       ],
     ),
@@ -859,8 +877,8 @@ void main() {
           fileName: 'Personal.kdbx',
           directory: '文稿 / 私人',
           kdbxMinor: 1,
-
           readOnly: false,
+          canRevealInFileManager: true,
         ),
         VaultSummary(
           sourceKind: VaultSourceKindView.local,
@@ -869,8 +887,8 @@ void main() {
           fileName: 'Personal-Archive.kdbx',
           directory: '外置磁盘 / 备份',
           kdbxMinor: 0,
-
           readOnly: true,
+          canRevealInFileManager: true,
         ),
         VaultSummary(
           sourceKind: VaultSourceKindView.local,
@@ -879,8 +897,8 @@ void main() {
           fileName: 'Vault-1.kdbx',
           directory: '/Users/demo/Documents/密码库',
           kdbxMinor: 0,
-
           readOnly: false,
+          canRevealInFileManager: true,
         ),
         VaultSummary(
           sourceKind: VaultSourceKindView.local,
@@ -889,8 +907,8 @@ void main() {
           fileName: 'Team.kdbx',
           directory: '文稿 / 工作',
           kdbxMinor: 1,
-
           readOnly: false,
+          canRevealInFileManager: true,
         ),
         VaultSummary(
           sourceKind: VaultSourceKindView.local,
@@ -900,6 +918,7 @@ void main() {
           directory: '外置磁盘',
           unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
+          canRevealInFileManager: false,
         ),
       ],
       act: (t) async {
@@ -925,6 +944,7 @@ void main() {
           directory: '/Volumes/Backup',
           unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
+          canRevealInFileManager: false,
         ),
       ],
       act: (t) async {
@@ -954,6 +974,7 @@ void main() {
           directory: '/Volumes/Backup',
           unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
+          canRevealInFileManager: false,
         ),
       ],
       act: (t) async {
@@ -983,6 +1004,7 @@ void main() {
           directory: '/Volumes/Backup',
           unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
+          canRevealInFileManager: false,
         ),
       ],
       act: (t) async {
@@ -1043,8 +1065,8 @@ void main() {
           fileName: 'synthetic-archive.kdbx',
           directory: '/Volumes/Backup',
           kdbxMinor: 0,
-
           readOnly: true,
+          canRevealInFileManager: true,
         ),
       ],
       act: (t) async {
@@ -1096,6 +1118,7 @@ void main() {
           directory: '~/Documents',
           unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
+          canRevealInFileManager: false,
         ),
       ],
     ),

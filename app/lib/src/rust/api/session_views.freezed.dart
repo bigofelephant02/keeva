@@ -3,7 +3,7 @@
 // ignore_for_file: type=lint
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
-part of 'session.dart';
+part of 'session_views.dart';
 
 // **************************************************************************
 // FreezedGenerator
@@ -460,446 +460,6 @@ as String,
 }
 
 /// @nodoc
-mixin _$CloseReplyView {
-
-
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CloseReplyView);
-}
-
-
-@override
-int get hashCode => runtimeType.hashCode;
-
-@override
-String toString() {
-  return 'CloseReplyView()';
-}
-
-
-}
-
-/// @nodoc
-class $CloseReplyViewCopyWith<$Res>  {
-$CloseReplyViewCopyWith(CloseReplyView _, $Res Function(CloseReplyView) __);
-}
-
-
-/// Adds pattern-matching-related methods to [CloseReplyView].
-extension CloseReplyViewPatterns on CloseReplyView {
-/// A variant of `map` that fallback to returning `orElse`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CloseReplyView_Allow value)?  allow,TResult Function( CloseReplyView_Cancel value)?  cancel,TResult Function( CloseReplyView_Confirm value)?  confirm,TResult Function( CloseReplyView_StartSave value)?  startSave,TResult Function( CloseReplyView_WaitForSave value)?  waitForSave,required TResult orElse(),}){
-final _that = this;
-switch (_that) {
-case CloseReplyView_Allow() when allow != null:
-return allow(_that);case CloseReplyView_Cancel() when cancel != null:
-return cancel(_that);case CloseReplyView_Confirm() when confirm != null:
-return confirm(_that);case CloseReplyView_StartSave() when startSave != null:
-return startSave(_that);case CloseReplyView_WaitForSave() when waitForSave != null:
-return waitForSave(_that);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// Callbacks receives the raw object, upcasted.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case final Subclass2 value:
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CloseReplyView_Allow value)  allow,required TResult Function( CloseReplyView_Cancel value)  cancel,required TResult Function( CloseReplyView_Confirm value)  confirm,required TResult Function( CloseReplyView_StartSave value)  startSave,required TResult Function( CloseReplyView_WaitForSave value)  waitForSave,}){
-final _that = this;
-switch (_that) {
-case CloseReplyView_Allow():
-return allow(_that);case CloseReplyView_Cancel():
-return cancel(_that);case CloseReplyView_Confirm():
-return confirm(_that);case CloseReplyView_StartSave():
-return startSave(_that);case CloseReplyView_WaitForSave():
-return waitForSave(_that);}
-}
-/// A variant of `map` that fallback to returning `null`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CloseReplyView_Allow value)?  allow,TResult? Function( CloseReplyView_Cancel value)?  cancel,TResult? Function( CloseReplyView_Confirm value)?  confirm,TResult? Function( CloseReplyView_StartSave value)?  startSave,TResult? Function( CloseReplyView_WaitForSave value)?  waitForSave,}){
-final _that = this;
-switch (_that) {
-case CloseReplyView_Allow() when allow != null:
-return allow(_that);case CloseReplyView_Cancel() when cancel != null:
-return cancel(_that);case CloseReplyView_Confirm() when confirm != null:
-return confirm(_that);case CloseReplyView_StartSave() when startSave != null:
-return startSave(_that);case CloseReplyView_WaitForSave() when waitForSave != null:
-return waitForSave(_that);case _:
-  return null;
-
-}
-}
-/// A variant of `when` that fallback to an `orElse` callback.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( ReplyView reply)?  allow,TResult Function()?  cancel,TResult Function( bool canSave)?  confirm,TResult Function( ReplyView reply)?  startSave,TResult Function()?  waitForSave,required TResult orElse(),}) {final _that = this;
-switch (_that) {
-case CloseReplyView_Allow() when allow != null:
-return allow(_that.reply);case CloseReplyView_Cancel() when cancel != null:
-return cancel();case CloseReplyView_Confirm() when confirm != null:
-return confirm(_that.canSave);case CloseReplyView_StartSave() when startSave != null:
-return startSave(_that.reply);case CloseReplyView_WaitForSave() when waitForSave != null:
-return waitForSave();case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// As opposed to `map`, this offers destructuring.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case Subclass2(:final field2):
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( ReplyView reply)  allow,required TResult Function()  cancel,required TResult Function( bool canSave)  confirm,required TResult Function( ReplyView reply)  startSave,required TResult Function()  waitForSave,}) {final _that = this;
-switch (_that) {
-case CloseReplyView_Allow():
-return allow(_that.reply);case CloseReplyView_Cancel():
-return cancel();case CloseReplyView_Confirm():
-return confirm(_that.canSave);case CloseReplyView_StartSave():
-return startSave(_that.reply);case CloseReplyView_WaitForSave():
-return waitForSave();}
-}
-/// A variant of `when` that fallback to returning `null`
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( ReplyView reply)?  allow,TResult? Function()?  cancel,TResult? Function( bool canSave)?  confirm,TResult? Function( ReplyView reply)?  startSave,TResult? Function()?  waitForSave,}) {final _that = this;
-switch (_that) {
-case CloseReplyView_Allow() when allow != null:
-return allow(_that.reply);case CloseReplyView_Cancel() when cancel != null:
-return cancel();case CloseReplyView_Confirm() when confirm != null:
-return confirm(_that.canSave);case CloseReplyView_StartSave() when startSave != null:
-return startSave(_that.reply);case CloseReplyView_WaitForSave() when waitForSave != null:
-return waitForSave();case _:
-  return null;
-
-}
-}
-
-}
-
-/// @nodoc
-
-
-class CloseReplyView_Allow extends CloseReplyView {
-  const CloseReplyView_Allow({required this.reply}): super._();
-  
-
- final  ReplyView reply;
-
-/// Create a copy of CloseReplyView
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$CloseReplyView_AllowCopyWith<CloseReplyView_Allow> get copyWith => _$CloseReplyView_AllowCopyWithImpl<CloseReplyView_Allow>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CloseReplyView_Allow&&(identical(other.reply, reply) || other.reply == reply));
-}
-
-
-@override
-int get hashCode => Object.hash(runtimeType,reply);
-
-@override
-String toString() {
-  return 'CloseReplyView.allow(reply: $reply)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $CloseReplyView_AllowCopyWith<$Res> implements $CloseReplyViewCopyWith<$Res> {
-  factory $CloseReplyView_AllowCopyWith(CloseReplyView_Allow value, $Res Function(CloseReplyView_Allow) _then) = _$CloseReplyView_AllowCopyWithImpl;
-@useResult
-$Res call({
- ReplyView reply
-});
-
-
-
-
-}
-/// @nodoc
-class _$CloseReplyView_AllowCopyWithImpl<$Res>
-    implements $CloseReplyView_AllowCopyWith<$Res> {
-  _$CloseReplyView_AllowCopyWithImpl(this._self, this._then);
-
-  final CloseReplyView_Allow _self;
-  final $Res Function(CloseReplyView_Allow) _then;
-
-/// Create a copy of CloseReplyView
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? reply = null,}) {
-  return _then(CloseReplyView_Allow(
-reply: null == reply ? _self.reply : reply // ignore: cast_nullable_to_non_nullable
-as ReplyView,
-  ));
-}
-
-
-}
-
-/// @nodoc
-
-
-class CloseReplyView_Cancel extends CloseReplyView {
-  const CloseReplyView_Cancel(): super._();
-  
-
-
-
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CloseReplyView_Cancel);
-}
-
-
-@override
-int get hashCode => runtimeType.hashCode;
-
-@override
-String toString() {
-  return 'CloseReplyView.cancel()';
-}
-
-
-}
-
-
-
-
-/// @nodoc
-
-
-class CloseReplyView_Confirm extends CloseReplyView {
-  const CloseReplyView_Confirm({required this.canSave}): super._();
-  
-
- final  bool canSave;
-
-/// Create a copy of CloseReplyView
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$CloseReplyView_ConfirmCopyWith<CloseReplyView_Confirm> get copyWith => _$CloseReplyView_ConfirmCopyWithImpl<CloseReplyView_Confirm>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CloseReplyView_Confirm&&(identical(other.canSave, canSave) || other.canSave == canSave));
-}
-
-
-@override
-int get hashCode => Object.hash(runtimeType,canSave);
-
-@override
-String toString() {
-  return 'CloseReplyView.confirm(canSave: $canSave)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $CloseReplyView_ConfirmCopyWith<$Res> implements $CloseReplyViewCopyWith<$Res> {
-  factory $CloseReplyView_ConfirmCopyWith(CloseReplyView_Confirm value, $Res Function(CloseReplyView_Confirm) _then) = _$CloseReplyView_ConfirmCopyWithImpl;
-@useResult
-$Res call({
- bool canSave
-});
-
-
-
-
-}
-/// @nodoc
-class _$CloseReplyView_ConfirmCopyWithImpl<$Res>
-    implements $CloseReplyView_ConfirmCopyWith<$Res> {
-  _$CloseReplyView_ConfirmCopyWithImpl(this._self, this._then);
-
-  final CloseReplyView_Confirm _self;
-  final $Res Function(CloseReplyView_Confirm) _then;
-
-/// Create a copy of CloseReplyView
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? canSave = null,}) {
-  return _then(CloseReplyView_Confirm(
-canSave: null == canSave ? _self.canSave : canSave // ignore: cast_nullable_to_non_nullable
-as bool,
-  ));
-}
-
-
-}
-
-/// @nodoc
-
-
-class CloseReplyView_StartSave extends CloseReplyView {
-  const CloseReplyView_StartSave({required this.reply}): super._();
-  
-
- final  ReplyView reply;
-
-/// Create a copy of CloseReplyView
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$CloseReplyView_StartSaveCopyWith<CloseReplyView_StartSave> get copyWith => _$CloseReplyView_StartSaveCopyWithImpl<CloseReplyView_StartSave>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CloseReplyView_StartSave&&(identical(other.reply, reply) || other.reply == reply));
-}
-
-
-@override
-int get hashCode => Object.hash(runtimeType,reply);
-
-@override
-String toString() {
-  return 'CloseReplyView.startSave(reply: $reply)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $CloseReplyView_StartSaveCopyWith<$Res> implements $CloseReplyViewCopyWith<$Res> {
-  factory $CloseReplyView_StartSaveCopyWith(CloseReplyView_StartSave value, $Res Function(CloseReplyView_StartSave) _then) = _$CloseReplyView_StartSaveCopyWithImpl;
-@useResult
-$Res call({
- ReplyView reply
-});
-
-
-
-
-}
-/// @nodoc
-class _$CloseReplyView_StartSaveCopyWithImpl<$Res>
-    implements $CloseReplyView_StartSaveCopyWith<$Res> {
-  _$CloseReplyView_StartSaveCopyWithImpl(this._self, this._then);
-
-  final CloseReplyView_StartSave _self;
-  final $Res Function(CloseReplyView_StartSave) _then;
-
-/// Create a copy of CloseReplyView
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? reply = null,}) {
-  return _then(CloseReplyView_StartSave(
-reply: null == reply ? _self.reply : reply // ignore: cast_nullable_to_non_nullable
-as ReplyView,
-  ));
-}
-
-
-}
-
-/// @nodoc
-
-
-class CloseReplyView_WaitForSave extends CloseReplyView {
-  const CloseReplyView_WaitForSave(): super._();
-  
-
-
-
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CloseReplyView_WaitForSave);
-}
-
-
-@override
-int get hashCode => runtimeType.hashCode;
-
-@override
-String toString() {
-  return 'CloseReplyView.waitForSave()';
-}
-
-
-}
-
-
-
-
-/// @nodoc
 mixin _$CreateDestinationView {
 
 
@@ -1162,7 +722,7 @@ as String,
 /// @nodoc
 mixin _$CreatedKeyFileStateView {
 
- String get displayName;
+ String? get displayName;
 /// Create a copy of CreatedKeyFileStateView
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1193,7 +753,7 @@ abstract mixin class $CreatedKeyFileStateViewCopyWith<$Res>  {
   factory $CreatedKeyFileStateViewCopyWith(CreatedKeyFileStateView value, $Res Function(CreatedKeyFileStateView) _then) = _$CreatedKeyFileStateViewCopyWithImpl;
 @useResult
 $Res call({
- String displayName
+ String? displayName
 });
 
 
@@ -1210,10 +770,10 @@ class _$CreatedKeyFileStateViewCopyWithImpl<$Res>
 
 /// Create a copy of CreatedKeyFileStateView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? displayName = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? displayName = freezed,}) {
   return _then(_self.copyWith(
-displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
-as String,
+displayName: freezed == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -1298,7 +858,7 @@ return uncertain(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String displayName)?  saved,TResult Function( String displayName)?  uncertain,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String? displayName)?  saved,TResult Function( String? displayName)?  uncertain,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case CreatedKeyFileStateView_Saved() when saved != null:
 return saved(_that.displayName);case CreatedKeyFileStateView_Uncertain() when uncertain != null:
@@ -1320,7 +880,7 @@ return uncertain(_that.displayName);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String displayName)  saved,required TResult Function( String displayName)  uncertain,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String? displayName)  saved,required TResult Function( String? displayName)  uncertain,}) {final _that = this;
 switch (_that) {
 case CreatedKeyFileStateView_Saved():
 return saved(_that.displayName);case CreatedKeyFileStateView_Uncertain():
@@ -1338,7 +898,7 @@ return uncertain(_that.displayName);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String displayName)?  saved,TResult? Function( String displayName)?  uncertain,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String? displayName)?  saved,TResult? Function( String? displayName)?  uncertain,}) {final _that = this;
 switch (_that) {
 case CreatedKeyFileStateView_Saved() when saved != null:
 return saved(_that.displayName);case CreatedKeyFileStateView_Uncertain() when uncertain != null:
@@ -1354,10 +914,10 @@ return uncertain(_that.displayName);case _:
 
 
 class CreatedKeyFileStateView_Saved extends CreatedKeyFileStateView {
-  const CreatedKeyFileStateView_Saved({required this.displayName}): super._();
+  const CreatedKeyFileStateView_Saved({this.displayName}): super._();
   
 
-@override final  String displayName;
+@override final  String? displayName;
 
 /// Create a copy of CreatedKeyFileStateView
 /// with the given fields replaced by the non-null parameter values.
@@ -1389,7 +949,7 @@ abstract mixin class $CreatedKeyFileStateView_SavedCopyWith<$Res> implements $Cr
   factory $CreatedKeyFileStateView_SavedCopyWith(CreatedKeyFileStateView_Saved value, $Res Function(CreatedKeyFileStateView_Saved) _then) = _$CreatedKeyFileStateView_SavedCopyWithImpl;
 @override @useResult
 $Res call({
- String displayName
+ String? displayName
 });
 
 
@@ -1406,10 +966,10 @@ class _$CreatedKeyFileStateView_SavedCopyWithImpl<$Res>
 
 /// Create a copy of CreatedKeyFileStateView
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? displayName = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? displayName = freezed,}) {
   return _then(CreatedKeyFileStateView_Saved(
-displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
-as String,
+displayName: freezed == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -1420,10 +980,10 @@ as String,
 
 
 class CreatedKeyFileStateView_Uncertain extends CreatedKeyFileStateView {
-  const CreatedKeyFileStateView_Uncertain({required this.displayName}): super._();
+  const CreatedKeyFileStateView_Uncertain({this.displayName}): super._();
   
 
-@override final  String displayName;
+@override final  String? displayName;
 
 /// Create a copy of CreatedKeyFileStateView
 /// with the given fields replaced by the non-null parameter values.
@@ -1455,7 +1015,7 @@ abstract mixin class $CreatedKeyFileStateView_UncertainCopyWith<$Res> implements
   factory $CreatedKeyFileStateView_UncertainCopyWith(CreatedKeyFileStateView_Uncertain value, $Res Function(CreatedKeyFileStateView_Uncertain) _then) = _$CreatedKeyFileStateView_UncertainCopyWithImpl;
 @override @useResult
 $Res call({
- String displayName
+ String? displayName
 });
 
 
@@ -1472,10 +1032,10 @@ class _$CreatedKeyFileStateView_UncertainCopyWithImpl<$Res>
 
 /// Create a copy of CreatedKeyFileStateView
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? displayName = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? displayName = freezed,}) {
   return _then(CreatedKeyFileStateView_Uncertain(
-displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
-as String,
+displayName: freezed == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -1526,7 +1086,7 @@ extension EffectViewPatterns on EffectView {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult Function( EffectView_LocalIpcListen value)?  localIpcListen,TResult Function( EffectView_LocalIpcStop value)?  localIpcStop,TResult Function( EffectView_LocalIpcSend value)?  localIpcSend,TResult Function( EffectView_LocalIpcClose value)?  localIpcClose,TResult Function( EffectView_CreateReference value)?  createReference,TResult Function( EffectView_ReleaseReference value)?  releaseReference,TResult Function( EffectView_DiscardHandle value)?  discardHandle,TResult Function( EffectView_ReadFile value)?  readFile,TResult Function( EffectView_AtomicReplace value)?  atomicReplace,TResult Function( EffectView_WriteNewFile value)?  writeNewFile,TResult Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult Function( EffectView_KeychainPut value)?  keychainPut,TResult Function( EffectView_KeychainGet value)?  keychainGet,TResult Function( EffectView_KeychainDelete value)?  keychainDelete,TResult Function( EffectView_KeychainList value)?  keychainList,TResult Function( EffectView_BiometricCapability value)?  biometricCapability,TResult Function( EffectView_ClipboardReadImage value)?  clipboardReadImage,TResult Function( EffectView_CaptureScreenImage value)?  captureScreenImage,TResult Function( EffectView_PickPhotoImage value)?  pickPhotoImage,TResult Function( EffectView_CaptureCameraImage value)?  captureCameraImage,TResult Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult Function( EffectView_OpenUrl value)?  openUrl,TResult Function( EffectView_OpenWebAuth value)?  openWebAuth,TResult Function( EffectView_RunHttpTask value)?  runHttpTask,TResult Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult Function( EffectView_SetMenuItems value)?  setMenuItems,TResult Function( EffectView_SetStatusItem value)?  setStatusItem,TResult Function( EffectView_ActivateWindow value)?  activateWindow,TResult Function( EffectView_HideWindow value)?  hideWindow,TResult Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult Function( EffectView_WakeAt value)?  wakeAt,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult Function( EffectView_LocalIpcListen value)?  localIpcListen,TResult Function( EffectView_LocalIpcStop value)?  localIpcStop,TResult Function( EffectView_LocalIpcSend value)?  localIpcSend,TResult Function( EffectView_LocalIpcClose value)?  localIpcClose,TResult Function( EffectView_CreateReference value)?  createReference,TResult Function( EffectView_ReleaseReference value)?  releaseReference,TResult Function( EffectView_DiscardHandle value)?  discardHandle,TResult Function( EffectView_ReadFile value)?  readFile,TResult Function( EffectView_AtomicReplace value)?  atomicReplace,TResult Function( EffectView_WriteNewFile value)?  writeNewFile,TResult Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult Function( EffectView_KeychainPut value)?  keychainPut,TResult Function( EffectView_KeychainGet value)?  keychainGet,TResult Function( EffectView_KeychainDelete value)?  keychainDelete,TResult Function( EffectView_KeychainList value)?  keychainList,TResult Function( EffectView_BiometricCapability value)?  biometricCapability,TResult Function( EffectView_ClipboardReadImage value)?  clipboardReadImage,TResult Function( EffectView_CaptureScreenImage value)?  captureScreenImage,TResult Function( EffectView_PickPhotoImage value)?  pickPhotoImage,TResult Function( EffectView_CaptureCameraImage value)?  captureCameraImage,TResult Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult Function( EffectView_OpenUrl value)?  openUrl,TResult Function( EffectView_OpenWebAuth value)?  openWebAuth,TResult Function( EffectView_RunHttpTask value)?  runHttpTask,TResult Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult Function( EffectView_SetStatusItem value)?  setStatusItem,TResult Function( EffectView_ActivateWindow value)?  activateWindow,TResult Function( EffectView_HideWindow value)?  hideWindow,TResult Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult Function( EffectView_WakeAt value)?  wakeAt,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
@@ -1557,8 +1117,7 @@ return clipboardClearIfToken(_that);case EffectView_OpenUrl() when openUrl != nu
 return openUrl(_that);case EffectView_OpenWebAuth() when openWebAuth != null:
 return openWebAuth(_that);case EffectView_RunHttpTask() when runHttpTask != null:
 return runHttpTask(_that);case EffectView_RevealInFileManager() when revealInFileManager != null:
-return revealInFileManager(_that);case EffectView_SetMenuItems() when setMenuItems != null:
-return setMenuItems(_that);case EffectView_SetStatusItem() when setStatusItem != null:
+return revealInFileManager(_that);case EffectView_SetStatusItem() when setStatusItem != null:
 return setStatusItem(_that);case EffectView_ActivateWindow() when activateWindow != null:
 return activateWindow(_that);case EffectView_HideWindow() when hideWindow != null:
 return hideWindow(_that);case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
@@ -1581,7 +1140,7 @@ return wakeAt(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EffectView_PickOpenFile value)  pickOpenFile,required TResult Function( EffectView_PickSaveFile value)  pickSaveFile,required TResult Function( EffectView_LocalIpcListen value)  localIpcListen,required TResult Function( EffectView_LocalIpcStop value)  localIpcStop,required TResult Function( EffectView_LocalIpcSend value)  localIpcSend,required TResult Function( EffectView_LocalIpcClose value)  localIpcClose,required TResult Function( EffectView_CreateReference value)  createReference,required TResult Function( EffectView_ReleaseReference value)  releaseReference,required TResult Function( EffectView_DiscardHandle value)  discardHandle,required TResult Function( EffectView_ReadFile value)  readFile,required TResult Function( EffectView_AtomicReplace value)  atomicReplace,required TResult Function( EffectView_WriteNewFile value)  writeNewFile,required TResult Function( EffectView_DiscardSaveGrant value)  discardSaveGrant,required TResult Function( EffectView_KeychainPut value)  keychainPut,required TResult Function( EffectView_KeychainGet value)  keychainGet,required TResult Function( EffectView_KeychainDelete value)  keychainDelete,required TResult Function( EffectView_KeychainList value)  keychainList,required TResult Function( EffectView_BiometricCapability value)  biometricCapability,required TResult Function( EffectView_ClipboardReadImage value)  clipboardReadImage,required TResult Function( EffectView_CaptureScreenImage value)  captureScreenImage,required TResult Function( EffectView_PickPhotoImage value)  pickPhotoImage,required TResult Function( EffectView_CaptureCameraImage value)  captureCameraImage,required TResult Function( EffectView_ClipboardWrite value)  clipboardWrite,required TResult Function( EffectView_ClipboardClearIfToken value)  clipboardClearIfToken,required TResult Function( EffectView_OpenUrl value)  openUrl,required TResult Function( EffectView_OpenWebAuth value)  openWebAuth,required TResult Function( EffectView_RunHttpTask value)  runHttpTask,required TResult Function( EffectView_RevealInFileManager value)  revealInFileManager,required TResult Function( EffectView_SetMenuItems value)  setMenuItems,required TResult Function( EffectView_SetStatusItem value)  setStatusItem,required TResult Function( EffectView_ActivateWindow value)  activateWindow,required TResult Function( EffectView_HideWindow value)  hideWindow,required TResult Function( EffectView_RequestApplicationTermination value)  requestApplicationTermination,required TResult Function( EffectView_WakeAt value)  wakeAt,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EffectView_PickOpenFile value)  pickOpenFile,required TResult Function( EffectView_PickSaveFile value)  pickSaveFile,required TResult Function( EffectView_LocalIpcListen value)  localIpcListen,required TResult Function( EffectView_LocalIpcStop value)  localIpcStop,required TResult Function( EffectView_LocalIpcSend value)  localIpcSend,required TResult Function( EffectView_LocalIpcClose value)  localIpcClose,required TResult Function( EffectView_CreateReference value)  createReference,required TResult Function( EffectView_ReleaseReference value)  releaseReference,required TResult Function( EffectView_DiscardHandle value)  discardHandle,required TResult Function( EffectView_ReadFile value)  readFile,required TResult Function( EffectView_AtomicReplace value)  atomicReplace,required TResult Function( EffectView_WriteNewFile value)  writeNewFile,required TResult Function( EffectView_DiscardSaveGrant value)  discardSaveGrant,required TResult Function( EffectView_KeychainPut value)  keychainPut,required TResult Function( EffectView_KeychainGet value)  keychainGet,required TResult Function( EffectView_KeychainDelete value)  keychainDelete,required TResult Function( EffectView_KeychainList value)  keychainList,required TResult Function( EffectView_BiometricCapability value)  biometricCapability,required TResult Function( EffectView_ClipboardReadImage value)  clipboardReadImage,required TResult Function( EffectView_CaptureScreenImage value)  captureScreenImage,required TResult Function( EffectView_PickPhotoImage value)  pickPhotoImage,required TResult Function( EffectView_CaptureCameraImage value)  captureCameraImage,required TResult Function( EffectView_ClipboardWrite value)  clipboardWrite,required TResult Function( EffectView_ClipboardClearIfToken value)  clipboardClearIfToken,required TResult Function( EffectView_OpenUrl value)  openUrl,required TResult Function( EffectView_OpenWebAuth value)  openWebAuth,required TResult Function( EffectView_RunHttpTask value)  runHttpTask,required TResult Function( EffectView_RevealInFileManager value)  revealInFileManager,required TResult Function( EffectView_SetStatusItem value)  setStatusItem,required TResult Function( EffectView_ActivateWindow value)  activateWindow,required TResult Function( EffectView_HideWindow value)  hideWindow,required TResult Function( EffectView_RequestApplicationTermination value)  requestApplicationTermination,required TResult Function( EffectView_WakeAt value)  wakeAt,}){
 final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile():
@@ -1612,8 +1171,7 @@ return clipboardClearIfToken(_that);case EffectView_OpenUrl():
 return openUrl(_that);case EffectView_OpenWebAuth():
 return openWebAuth(_that);case EffectView_RunHttpTask():
 return runHttpTask(_that);case EffectView_RevealInFileManager():
-return revealInFileManager(_that);case EffectView_SetMenuItems():
-return setMenuItems(_that);case EffectView_SetStatusItem():
+return revealInFileManager(_that);case EffectView_SetStatusItem():
 return setStatusItem(_that);case EffectView_ActivateWindow():
 return activateWindow(_that);case EffectView_HideWindow():
 return hideWindow(_that);case EffectView_RequestApplicationTermination():
@@ -1632,7 +1190,7 @@ return wakeAt(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult? Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult? Function( EffectView_LocalIpcListen value)?  localIpcListen,TResult? Function( EffectView_LocalIpcStop value)?  localIpcStop,TResult? Function( EffectView_LocalIpcSend value)?  localIpcSend,TResult? Function( EffectView_LocalIpcClose value)?  localIpcClose,TResult? Function( EffectView_CreateReference value)?  createReference,TResult? Function( EffectView_ReleaseReference value)?  releaseReference,TResult? Function( EffectView_DiscardHandle value)?  discardHandle,TResult? Function( EffectView_ReadFile value)?  readFile,TResult? Function( EffectView_AtomicReplace value)?  atomicReplace,TResult? Function( EffectView_WriteNewFile value)?  writeNewFile,TResult? Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult? Function( EffectView_KeychainPut value)?  keychainPut,TResult? Function( EffectView_KeychainGet value)?  keychainGet,TResult? Function( EffectView_KeychainDelete value)?  keychainDelete,TResult? Function( EffectView_KeychainList value)?  keychainList,TResult? Function( EffectView_BiometricCapability value)?  biometricCapability,TResult? Function( EffectView_ClipboardReadImage value)?  clipboardReadImage,TResult? Function( EffectView_CaptureScreenImage value)?  captureScreenImage,TResult? Function( EffectView_PickPhotoImage value)?  pickPhotoImage,TResult? Function( EffectView_CaptureCameraImage value)?  captureCameraImage,TResult? Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult? Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult? Function( EffectView_OpenUrl value)?  openUrl,TResult? Function( EffectView_OpenWebAuth value)?  openWebAuth,TResult? Function( EffectView_RunHttpTask value)?  runHttpTask,TResult? Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult? Function( EffectView_SetMenuItems value)?  setMenuItems,TResult? Function( EffectView_SetStatusItem value)?  setStatusItem,TResult? Function( EffectView_ActivateWindow value)?  activateWindow,TResult? Function( EffectView_HideWindow value)?  hideWindow,TResult? Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult? Function( EffectView_WakeAt value)?  wakeAt,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult? Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult? Function( EffectView_LocalIpcListen value)?  localIpcListen,TResult? Function( EffectView_LocalIpcStop value)?  localIpcStop,TResult? Function( EffectView_LocalIpcSend value)?  localIpcSend,TResult? Function( EffectView_LocalIpcClose value)?  localIpcClose,TResult? Function( EffectView_CreateReference value)?  createReference,TResult? Function( EffectView_ReleaseReference value)?  releaseReference,TResult? Function( EffectView_DiscardHandle value)?  discardHandle,TResult? Function( EffectView_ReadFile value)?  readFile,TResult? Function( EffectView_AtomicReplace value)?  atomicReplace,TResult? Function( EffectView_WriteNewFile value)?  writeNewFile,TResult? Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult? Function( EffectView_KeychainPut value)?  keychainPut,TResult? Function( EffectView_KeychainGet value)?  keychainGet,TResult? Function( EffectView_KeychainDelete value)?  keychainDelete,TResult? Function( EffectView_KeychainList value)?  keychainList,TResult? Function( EffectView_BiometricCapability value)?  biometricCapability,TResult? Function( EffectView_ClipboardReadImage value)?  clipboardReadImage,TResult? Function( EffectView_CaptureScreenImage value)?  captureScreenImage,TResult? Function( EffectView_PickPhotoImage value)?  pickPhotoImage,TResult? Function( EffectView_CaptureCameraImage value)?  captureCameraImage,TResult? Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult? Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult? Function( EffectView_OpenUrl value)?  openUrl,TResult? Function( EffectView_OpenWebAuth value)?  openWebAuth,TResult? Function( EffectView_RunHttpTask value)?  runHttpTask,TResult? Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult? Function( EffectView_SetStatusItem value)?  setStatusItem,TResult? Function( EffectView_ActivateWindow value)?  activateWindow,TResult? Function( EffectView_HideWindow value)?  hideWindow,TResult? Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult? Function( EffectView_WakeAt value)?  wakeAt,}){
 final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
@@ -1663,8 +1221,7 @@ return clipboardClearIfToken(_that);case EffectView_OpenUrl() when openUrl != nu
 return openUrl(_that);case EffectView_OpenWebAuth() when openWebAuth != null:
 return openWebAuth(_that);case EffectView_RunHttpTask() when runHttpTask != null:
 return runHttpTask(_that);case EffectView_RevealInFileManager() when revealInFileManager != null:
-return revealInFileManager(_that);case EffectView_SetMenuItems() when setMenuItems != null:
-return setMenuItems(_that);case EffectView_SetStatusItem() when setStatusItem != null:
+return revealInFileManager(_that);case EffectView_SetStatusItem() when setStatusItem != null:
 return setStatusItem(_that);case EffectView_ActivateWindow() when activateWindow != null:
 return activateWindow(_that);case EffectView_HideWindow() when hideWindow != null:
 return hideWindow(_that);case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
@@ -1686,7 +1243,7 @@ return wakeAt(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult Function( BigInt token,  String endpoint)?  localIpcListen,TResult Function( BigInt token,  String endpoint)?  localIpcStop,TResult Function( BigInt token,  String connectionId,  Uint8List bytes)?  localIpcSend,TResult Function( BigInt token,  String connectionId)?  localIpcClose,TResult Function( BigInt token,  String handle)?  createReference,TResult Function( String reference)?  releaseReference,TResult Function( String handle)?  discardHandle,TResult Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult Function( String grant)?  discardSaveGrant,TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult Function( BigInt token,  String account)?  keychainDelete,TResult Function( BigInt token)?  keychainList,TResult Function( BigInt token)?  biometricCapability,TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  clipboardReadImage,TResult Function( BigInt token,  int? displayId,  bool excludeSelf,  int maxEdgePx,  BigInt maxBytes)?  captureScreenImage,TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  pickPhotoImage,TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  captureCameraImage,TResult Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult Function( BigInt token,  String url)?  openUrl,TResult Function( BigInt token,  String authUrl,  String callbackScheme)?  openWebAuth,TResult Function( BigInt token,  bool mutating)?  runHttpTask,TResult Function( String reference)?  revealInFileManager,TResult Function( List<MenuItemView> items)?  setMenuItems,TResult Function( StatusItemView? item)?  setStatusItem,TResult Function()?  activateWindow,TResult Function()?  hideWindow,TResult Function()?  requestApplicationTermination,TResult Function( BigInt atMs)?  wakeAt,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult Function( BigInt token,  String endpoint)?  localIpcListen,TResult Function( BigInt token,  String endpoint)?  localIpcStop,TResult Function( BigInt token,  String connectionId,  Uint8List bytes)?  localIpcSend,TResult Function( BigInt token,  String connectionId)?  localIpcClose,TResult Function( BigInt token,  String handle)?  createReference,TResult Function( String reference)?  releaseReference,TResult Function( String handle)?  discardHandle,TResult Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult Function( String grant)?  discardSaveGrant,TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult Function( BigInt token,  String account,  bool interactive)?  keychainGet,TResult Function( BigInt token,  String account)?  keychainDelete,TResult Function( BigInt token)?  keychainList,TResult Function( BigInt token)?  biometricCapability,TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  clipboardReadImage,TResult Function( BigInt token,  int? displayId,  bool excludeSelf,  int maxEdgePx,  BigInt maxBytes)?  captureScreenImage,TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  pickPhotoImage,TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  captureCameraImage,TResult Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult Function( BigInt token,  String url)?  openUrl,TResult Function( BigInt token,  String authUrl,  String callbackScheme)?  openWebAuth,TResult Function( BigInt token,  bool mutating)?  runHttpTask,TResult Function( String reference)?  revealInFileManager,TResult Function( StatusItemView? item)?  setStatusItem,TResult Function()?  activateWindow,TResult Function()?  hideWindow,TResult Function()?  requestApplicationTermination,TResult Function( BigInt atMs)?  wakeAt,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile() when pickSaveFile != null:
@@ -1703,7 +1260,7 @@ return atomicReplace(_that.token,_that.reference,_that.bytes);case EffectView_Wr
 return writeNewFile(_that.token,_that.grant,_that.bytes);case EffectView_DiscardSaveGrant() when discardSaveGrant != null:
 return discardSaveGrant(_that.grant);case EffectView_KeychainPut() when keychainPut != null:
 return keychainPut(_that.token,_that.account,_that.policy,_that.bytes);case EffectView_KeychainGet() when keychainGet != null:
-return keychainGet(_that.token,_that.account,_that.prompt);case EffectView_KeychainDelete() when keychainDelete != null:
+return keychainGet(_that.token,_that.account,_that.interactive);case EffectView_KeychainDelete() when keychainDelete != null:
 return keychainDelete(_that.token,_that.account);case EffectView_KeychainList() when keychainList != null:
 return keychainList(_that.token);case EffectView_BiometricCapability() when biometricCapability != null:
 return biometricCapability(_that.token);case EffectView_ClipboardReadImage() when clipboardReadImage != null:
@@ -1716,8 +1273,7 @@ return clipboardClearIfToken(_that.token,_that.clipboardToken);case EffectView_O
 return openUrl(_that.token,_that.url);case EffectView_OpenWebAuth() when openWebAuth != null:
 return openWebAuth(_that.token,_that.authUrl,_that.callbackScheme);case EffectView_RunHttpTask() when runHttpTask != null:
 return runHttpTask(_that.token,_that.mutating);case EffectView_RevealInFileManager() when revealInFileManager != null:
-return revealInFileManager(_that.reference);case EffectView_SetMenuItems() when setMenuItems != null:
-return setMenuItems(_that.items);case EffectView_SetStatusItem() when setStatusItem != null:
+return revealInFileManager(_that.reference);case EffectView_SetStatusItem() when setStatusItem != null:
 return setStatusItem(_that.item);case EffectView_ActivateWindow() when activateWindow != null:
 return activateWindow();case EffectView_HideWindow() when hideWindow != null:
 return hideWindow();case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
@@ -1740,7 +1296,7 @@ return wakeAt(_that.atMs);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  List<String> extensions)  pickOpenFile,required TResult Function( BigInt token,  String suggestedName,  List<String> extensions)  pickSaveFile,required TResult Function( BigInt token,  String endpoint)  localIpcListen,required TResult Function( BigInt token,  String endpoint)  localIpcStop,required TResult Function( BigInt token,  String connectionId,  Uint8List bytes)  localIpcSend,required TResult Function( BigInt token,  String connectionId)  localIpcClose,required TResult Function( BigInt token,  String handle)  createReference,required TResult Function( String reference)  releaseReference,required TResult Function( String handle)  discardHandle,required TResult Function( BigInt token,  String reference,  BigInt maxBytes)  readFile,required TResult Function( BigInt token,  String reference,  Uint8List bytes)  atomicReplace,required TResult Function( BigInt token,  String grant,  Uint8List bytes)  writeNewFile,required TResult Function( String grant)  discardSaveGrant,required TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)  keychainPut,required TResult Function( BigInt token,  String account,  String prompt)  keychainGet,required TResult Function( BigInt token,  String account)  keychainDelete,required TResult Function( BigInt token)  keychainList,required TResult Function( BigInt token)  biometricCapability,required TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)  clipboardReadImage,required TResult Function( BigInt token,  int? displayId,  bool excludeSelf,  int maxEdgePx,  BigInt maxBytes)  captureScreenImage,required TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)  pickPhotoImage,required TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)  captureCameraImage,required TResult Function( BigInt token,  String text,  bool concealed)  clipboardWrite,required TResult Function( BigInt token,  String clipboardToken)  clipboardClearIfToken,required TResult Function( BigInt token,  String url)  openUrl,required TResult Function( BigInt token,  String authUrl,  String callbackScheme)  openWebAuth,required TResult Function( BigInt token,  bool mutating)  runHttpTask,required TResult Function( String reference)  revealInFileManager,required TResult Function( List<MenuItemView> items)  setMenuItems,required TResult Function( StatusItemView? item)  setStatusItem,required TResult Function()  activateWindow,required TResult Function()  hideWindow,required TResult Function()  requestApplicationTermination,required TResult Function( BigInt atMs)  wakeAt,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  List<String> extensions)  pickOpenFile,required TResult Function( BigInt token,  String suggestedName,  List<String> extensions)  pickSaveFile,required TResult Function( BigInt token,  String endpoint)  localIpcListen,required TResult Function( BigInt token,  String endpoint)  localIpcStop,required TResult Function( BigInt token,  String connectionId,  Uint8List bytes)  localIpcSend,required TResult Function( BigInt token,  String connectionId)  localIpcClose,required TResult Function( BigInt token,  String handle)  createReference,required TResult Function( String reference)  releaseReference,required TResult Function( String handle)  discardHandle,required TResult Function( BigInt token,  String reference,  BigInt maxBytes)  readFile,required TResult Function( BigInt token,  String reference,  Uint8List bytes)  atomicReplace,required TResult Function( BigInt token,  String grant,  Uint8List bytes)  writeNewFile,required TResult Function( String grant)  discardSaveGrant,required TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)  keychainPut,required TResult Function( BigInt token,  String account,  bool interactive)  keychainGet,required TResult Function( BigInt token,  String account)  keychainDelete,required TResult Function( BigInt token)  keychainList,required TResult Function( BigInt token)  biometricCapability,required TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)  clipboardReadImage,required TResult Function( BigInt token,  int? displayId,  bool excludeSelf,  int maxEdgePx,  BigInt maxBytes)  captureScreenImage,required TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)  pickPhotoImage,required TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)  captureCameraImage,required TResult Function( BigInt token,  String text,  bool concealed)  clipboardWrite,required TResult Function( BigInt token,  String clipboardToken)  clipboardClearIfToken,required TResult Function( BigInt token,  String url)  openUrl,required TResult Function( BigInt token,  String authUrl,  String callbackScheme)  openWebAuth,required TResult Function( BigInt token,  bool mutating)  runHttpTask,required TResult Function( String reference)  revealInFileManager,required TResult Function( StatusItemView? item)  setStatusItem,required TResult Function()  activateWindow,required TResult Function()  hideWindow,required TResult Function()  requestApplicationTermination,required TResult Function( BigInt atMs)  wakeAt,}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile():
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile():
@@ -1757,7 +1313,7 @@ return atomicReplace(_that.token,_that.reference,_that.bytes);case EffectView_Wr
 return writeNewFile(_that.token,_that.grant,_that.bytes);case EffectView_DiscardSaveGrant():
 return discardSaveGrant(_that.grant);case EffectView_KeychainPut():
 return keychainPut(_that.token,_that.account,_that.policy,_that.bytes);case EffectView_KeychainGet():
-return keychainGet(_that.token,_that.account,_that.prompt);case EffectView_KeychainDelete():
+return keychainGet(_that.token,_that.account,_that.interactive);case EffectView_KeychainDelete():
 return keychainDelete(_that.token,_that.account);case EffectView_KeychainList():
 return keychainList(_that.token);case EffectView_BiometricCapability():
 return biometricCapability(_that.token);case EffectView_ClipboardReadImage():
@@ -1770,8 +1326,7 @@ return clipboardClearIfToken(_that.token,_that.clipboardToken);case EffectView_O
 return openUrl(_that.token,_that.url);case EffectView_OpenWebAuth():
 return openWebAuth(_that.token,_that.authUrl,_that.callbackScheme);case EffectView_RunHttpTask():
 return runHttpTask(_that.token,_that.mutating);case EffectView_RevealInFileManager():
-return revealInFileManager(_that.reference);case EffectView_SetMenuItems():
-return setMenuItems(_that.items);case EffectView_SetStatusItem():
+return revealInFileManager(_that.reference);case EffectView_SetStatusItem():
 return setStatusItem(_that.item);case EffectView_ActivateWindow():
 return activateWindow();case EffectView_HideWindow():
 return hideWindow();case EffectView_RequestApplicationTermination():
@@ -1790,7 +1345,7 @@ return wakeAt(_that.atMs);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult? Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult? Function( BigInt token,  String endpoint)?  localIpcListen,TResult? Function( BigInt token,  String endpoint)?  localIpcStop,TResult? Function( BigInt token,  String connectionId,  Uint8List bytes)?  localIpcSend,TResult? Function( BigInt token,  String connectionId)?  localIpcClose,TResult? Function( BigInt token,  String handle)?  createReference,TResult? Function( String reference)?  releaseReference,TResult? Function( String handle)?  discardHandle,TResult? Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult? Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult? Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult? Function( String grant)?  discardSaveGrant,TResult? Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult? Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult? Function( BigInt token,  String account)?  keychainDelete,TResult? Function( BigInt token)?  keychainList,TResult? Function( BigInt token)?  biometricCapability,TResult? Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  clipboardReadImage,TResult? Function( BigInt token,  int? displayId,  bool excludeSelf,  int maxEdgePx,  BigInt maxBytes)?  captureScreenImage,TResult? Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  pickPhotoImage,TResult? Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  captureCameraImage,TResult? Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult? Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult? Function( BigInt token,  String url)?  openUrl,TResult? Function( BigInt token,  String authUrl,  String callbackScheme)?  openWebAuth,TResult? Function( BigInt token,  bool mutating)?  runHttpTask,TResult? Function( String reference)?  revealInFileManager,TResult? Function( List<MenuItemView> items)?  setMenuItems,TResult? Function( StatusItemView? item)?  setStatusItem,TResult? Function()?  activateWindow,TResult? Function()?  hideWindow,TResult? Function()?  requestApplicationTermination,TResult? Function( BigInt atMs)?  wakeAt,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult? Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult? Function( BigInt token,  String endpoint)?  localIpcListen,TResult? Function( BigInt token,  String endpoint)?  localIpcStop,TResult? Function( BigInt token,  String connectionId,  Uint8List bytes)?  localIpcSend,TResult? Function( BigInt token,  String connectionId)?  localIpcClose,TResult? Function( BigInt token,  String handle)?  createReference,TResult? Function( String reference)?  releaseReference,TResult? Function( String handle)?  discardHandle,TResult? Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult? Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult? Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult? Function( String grant)?  discardSaveGrant,TResult? Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult? Function( BigInt token,  String account,  bool interactive)?  keychainGet,TResult? Function( BigInt token,  String account)?  keychainDelete,TResult? Function( BigInt token)?  keychainList,TResult? Function( BigInt token)?  biometricCapability,TResult? Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  clipboardReadImage,TResult? Function( BigInt token,  int? displayId,  bool excludeSelf,  int maxEdgePx,  BigInt maxBytes)?  captureScreenImage,TResult? Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  pickPhotoImage,TResult? Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  captureCameraImage,TResult? Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult? Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult? Function( BigInt token,  String url)?  openUrl,TResult? Function( BigInt token,  String authUrl,  String callbackScheme)?  openWebAuth,TResult? Function( BigInt token,  bool mutating)?  runHttpTask,TResult? Function( String reference)?  revealInFileManager,TResult? Function( StatusItemView? item)?  setStatusItem,TResult? Function()?  activateWindow,TResult? Function()?  hideWindow,TResult? Function()?  requestApplicationTermination,TResult? Function( BigInt atMs)?  wakeAt,}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile() when pickSaveFile != null:
@@ -1807,7 +1362,7 @@ return atomicReplace(_that.token,_that.reference,_that.bytes);case EffectView_Wr
 return writeNewFile(_that.token,_that.grant,_that.bytes);case EffectView_DiscardSaveGrant() when discardSaveGrant != null:
 return discardSaveGrant(_that.grant);case EffectView_KeychainPut() when keychainPut != null:
 return keychainPut(_that.token,_that.account,_that.policy,_that.bytes);case EffectView_KeychainGet() when keychainGet != null:
-return keychainGet(_that.token,_that.account,_that.prompt);case EffectView_KeychainDelete() when keychainDelete != null:
+return keychainGet(_that.token,_that.account,_that.interactive);case EffectView_KeychainDelete() when keychainDelete != null:
 return keychainDelete(_that.token,_that.account);case EffectView_KeychainList() when keychainList != null:
 return keychainList(_that.token);case EffectView_BiometricCapability() when biometricCapability != null:
 return biometricCapability(_that.token);case EffectView_ClipboardReadImage() when clipboardReadImage != null:
@@ -1820,8 +1375,7 @@ return clipboardClearIfToken(_that.token,_that.clipboardToken);case EffectView_O
 return openUrl(_that.token,_that.url);case EffectView_OpenWebAuth() when openWebAuth != null:
 return openWebAuth(_that.token,_that.authUrl,_that.callbackScheme);case EffectView_RunHttpTask() when runHttpTask != null:
 return runHttpTask(_that.token,_that.mutating);case EffectView_RevealInFileManager() when revealInFileManager != null:
-return revealInFileManager(_that.reference);case EffectView_SetMenuItems() when setMenuItems != null:
-return setMenuItems(_that.items);case EffectView_SetStatusItem() when setStatusItem != null:
+return revealInFileManager(_that.reference);case EffectView_SetStatusItem() when setStatusItem != null:
 return setStatusItem(_that.item);case EffectView_ActivateWindow() when activateWindow != null:
 return activateWindow();case EffectView_HideWindow() when hideWindow != null:
 return hideWindow();case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
@@ -2810,12 +2364,12 @@ as Uint8List,
 
 
 class EffectView_KeychainGet extends EffectView {
-  const EffectView_KeychainGet({required this.token, required this.account, required this.prompt}): super._();
+  const EffectView_KeychainGet({required this.token, required this.account, required this.interactive}): super._();
   
 
  final  BigInt token;
  final  String account;
- final  String prompt;
+ final  bool interactive;
 
 /// Create a copy of EffectView
 /// with the given fields replaced by the non-null parameter values.
@@ -2827,16 +2381,16 @@ $EffectView_KeychainGetCopyWith<EffectView_KeychainGet> get copyWith => _$Effect
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_KeychainGet&&(identical(other.token, token) || other.token == token)&&(identical(other.account, account) || other.account == account)&&(identical(other.prompt, prompt) || other.prompt == prompt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_KeychainGet&&(identical(other.token, token) || other.token == token)&&(identical(other.account, account) || other.account == account)&&(identical(other.interactive, interactive) || other.interactive == interactive));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,account,prompt);
+int get hashCode => Object.hash(runtimeType,token,account,interactive);
 
 @override
 String toString() {
-  return 'EffectView.keychainGet(token: $token, account: $account, prompt: $prompt)';
+  return 'EffectView.keychainGet(token: $token, account: $account, interactive: $interactive)';
 }
 
 
@@ -2847,7 +2401,7 @@ abstract mixin class $EffectView_KeychainGetCopyWith<$Res> implements $EffectVie
   factory $EffectView_KeychainGetCopyWith(EffectView_KeychainGet value, $Res Function(EffectView_KeychainGet) _then) = _$EffectView_KeychainGetCopyWithImpl;
 @useResult
 $Res call({
- BigInt token, String account, String prompt
+ BigInt token, String account, bool interactive
 });
 
 
@@ -2864,12 +2418,12 @@ class _$EffectView_KeychainGetCopyWithImpl<$Res>
 
 /// Create a copy of EffectView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? account = null,Object? prompt = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? account = null,Object? interactive = null,}) {
   return _then(EffectView_KeychainGet(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,account: null == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
-as String,prompt: null == prompt ? _self.prompt : prompt // ignore: cast_nullable_to_non_nullable
-as String,
+as String,interactive: null == interactive ? _self.interactive : interactive // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -3773,78 +3327,6 @@ as String,
 /// @nodoc
 
 
-class EffectView_SetMenuItems extends EffectView {
-  const EffectView_SetMenuItems({required  List<MenuItemView> items}): _items = items,super._();
-  
-
- final  List<MenuItemView> _items;
- List<MenuItemView> get items {
-  if (_items is EqualUnmodifiableListView) return _items;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_items);
-}
-
-
-/// Create a copy of EffectView
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$EffectView_SetMenuItemsCopyWith<EffectView_SetMenuItems> get copyWith => _$EffectView_SetMenuItemsCopyWithImpl<EffectView_SetMenuItems>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_SetMenuItems&&const DeepCollectionEquality().equals(other._items, _items));
-}
-
-
-@override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_items));
-
-@override
-String toString() {
-  return 'EffectView.setMenuItems(items: $items)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $EffectView_SetMenuItemsCopyWith<$Res> implements $EffectViewCopyWith<$Res> {
-  factory $EffectView_SetMenuItemsCopyWith(EffectView_SetMenuItems value, $Res Function(EffectView_SetMenuItems) _then) = _$EffectView_SetMenuItemsCopyWithImpl;
-@useResult
-$Res call({
- List<MenuItemView> items
-});
-
-
-
-
-}
-/// @nodoc
-class _$EffectView_SetMenuItemsCopyWithImpl<$Res>
-    implements $EffectView_SetMenuItemsCopyWith<$Res> {
-  _$EffectView_SetMenuItemsCopyWithImpl(this._self, this._then);
-
-  final EffectView_SetMenuItems _self;
-  final $Res Function(EffectView_SetMenuItems) _then;
-
-/// Create a copy of EffectView
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? items = null,}) {
-  return _then(EffectView_SetMenuItems(
-items: null == items ? _self._items : items // ignore: cast_nullable_to_non_nullable
-as List<MenuItemView>,
-  ));
-}
-
-
-}
-
-/// @nodoc
-
-
 class EffectView_SetStatusItem extends EffectView {
   const EffectView_SetStatusItem({this.item}): super._();
   
@@ -4114,14 +3596,18 @@ extension EventViewPatterns on EventView {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EventView_ConnectionsChanged value)?  connectionsChanged,TResult Function( EventView_ConnectionFailed value)?  connectionFailed,TResult Function( EventView_RemoteBrowseChanged value)?  remoteBrowseChanged,TResult Function( EventView_RemoteBrowseFailed value)?  remoteBrowseFailed,TResult Function( EventView_DropboxAuthCancelled value)?  dropboxAuthCancelled,TResult Function( EventView_Unlocked value)?  unlocked,TResult Function( EventView_Locked value)?  locked,TResult Function( EventView_ClipboardCleared value)?  clipboardCleared,TResult Function( EventView_ClipboardCopied value)?  clipboardCopied,TResult Function( EventView_ClipboardCopyFailed value)?  clipboardCopyFailed,TResult Function( EventView_WebsiteOpenFailed value)?  websiteOpenFailed,TResult Function( EventView_AttachmentExported value)?  attachmentExported,TResult Function( EventView_AttachmentExportFailed value)?  attachmentExportFailed,TResult Function( EventView_AttachmentPicker value)?  attachmentPicker,TResult Function( EventView_TotpSetup value)?  totpSetup,TResult Function( EventView_Save value)?  save,TResult Function( EventView_RecentSaveFailed value)?  recentSaveFailed,TResult Function( EventView_Created value)?  created,TResult Function( EventView_CreateFailed value)?  createFailed,TResult Function( EventView_QuickUnlockEnabled value)?  quickUnlockEnabled,TResult Function( EventView_QuickUnlockEnableFailed value)?  quickUnlockEnableFailed,TResult Function( EventView_QuickUnlockDisabled value)?  quickUnlockDisabled,TResult Function( EventView_QuickUnlockFailed value)?  quickUnlockFailed,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EventView_ConnectionsChanged value)?  connectionsChanged,TResult Function( EventView_ConnectionAdded value)?  connectionAdded,TResult Function( EventView_ConnectionUpdated value)?  connectionUpdated,TResult Function( EventView_ConnectionFailed value)?  connectionFailed,TResult Function( EventView_RemoteBrowseChanged value)?  remoteBrowseChanged,TResult Function( EventView_RemoteBrowseFailed value)?  remoteBrowseFailed,TResult Function( EventView_RemoteReauthorized value)?  remoteReauthorized,TResult Function( EventView_RemoteVaultOpened value)?  remoteVaultOpened,TResult Function( EventView_DropboxAuthCancelled value)?  dropboxAuthCancelled,TResult Function( EventView_Unlocked value)?  unlocked,TResult Function( EventView_Locked value)?  locked,TResult Function( EventView_ClipboardCleared value)?  clipboardCleared,TResult Function( EventView_ClipboardCopied value)?  clipboardCopied,TResult Function( EventView_ClipboardCopyFailed value)?  clipboardCopyFailed,TResult Function( EventView_WebsiteOpenFailed value)?  websiteOpenFailed,TResult Function( EventView_AttachmentExported value)?  attachmentExported,TResult Function( EventView_AttachmentExportFailed value)?  attachmentExportFailed,TResult Function( EventView_ImportChanged value)?  importChanged,TResult Function( EventView_ImportFailed value)?  importFailed,TResult Function( EventView_VaultExported value)?  vaultExported,TResult Function( EventView_VaultExportFailed value)?  vaultExportFailed,TResult Function( EventView_AttachmentPicker value)?  attachmentPicker,TResult Function( EventView_TotpSetup value)?  totpSetup,TResult Function( EventView_Save value)?  save,TResult Function( EventView_CloseSaveSettled value)?  closeSaveSettled,TResult Function( EventView_RecentSaveFailed value)?  recentSaveFailed,TResult Function( EventView_Created value)?  created,TResult Function( EventView_CreateFailed value)?  createFailed,TResult Function( EventView_QuickUnlockEnabled value)?  quickUnlockEnabled,TResult Function( EventView_QuickUnlockEnableFailed value)?  quickUnlockEnableFailed,TResult Function( EventView_QuickUnlockDisabled value)?  quickUnlockDisabled,TResult Function( EventView_QuickUnlockFailed value)?  quickUnlockFailed,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case EventView_ConnectionsChanged() when connectionsChanged != null:
-return connectionsChanged(_that);case EventView_ConnectionFailed() when connectionFailed != null:
+return connectionsChanged(_that);case EventView_ConnectionAdded() when connectionAdded != null:
+return connectionAdded(_that);case EventView_ConnectionUpdated() when connectionUpdated != null:
+return connectionUpdated(_that);case EventView_ConnectionFailed() when connectionFailed != null:
 return connectionFailed(_that);case EventView_RemoteBrowseChanged() when remoteBrowseChanged != null:
 return remoteBrowseChanged(_that);case EventView_RemoteBrowseFailed() when remoteBrowseFailed != null:
-return remoteBrowseFailed(_that);case EventView_DropboxAuthCancelled() when dropboxAuthCancelled != null:
+return remoteBrowseFailed(_that);case EventView_RemoteReauthorized() when remoteReauthorized != null:
+return remoteReauthorized(_that);case EventView_RemoteVaultOpened() when remoteVaultOpened != null:
+return remoteVaultOpened(_that);case EventView_DropboxAuthCancelled() when dropboxAuthCancelled != null:
 return dropboxAuthCancelled(_that);case EventView_Unlocked() when unlocked != null:
 return unlocked(_that);case EventView_Locked() when locked != null:
 return locked(_that);case EventView_ClipboardCleared() when clipboardCleared != null:
@@ -4130,10 +3616,15 @@ return clipboardCopied(_that);case EventView_ClipboardCopyFailed() when clipboar
 return clipboardCopyFailed(_that);case EventView_WebsiteOpenFailed() when websiteOpenFailed != null:
 return websiteOpenFailed(_that);case EventView_AttachmentExported() when attachmentExported != null:
 return attachmentExported(_that);case EventView_AttachmentExportFailed() when attachmentExportFailed != null:
-return attachmentExportFailed(_that);case EventView_AttachmentPicker() when attachmentPicker != null:
+return attachmentExportFailed(_that);case EventView_ImportChanged() when importChanged != null:
+return importChanged(_that);case EventView_ImportFailed() when importFailed != null:
+return importFailed(_that);case EventView_VaultExported() when vaultExported != null:
+return vaultExported(_that);case EventView_VaultExportFailed() when vaultExportFailed != null:
+return vaultExportFailed(_that);case EventView_AttachmentPicker() when attachmentPicker != null:
 return attachmentPicker(_that);case EventView_TotpSetup() when totpSetup != null:
 return totpSetup(_that);case EventView_Save() when save != null:
-return save(_that);case EventView_RecentSaveFailed() when recentSaveFailed != null:
+return save(_that);case EventView_CloseSaveSettled() when closeSaveSettled != null:
+return closeSaveSettled(_that);case EventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed(_that);case EventView_Created() when created != null:
 return created(_that);case EventView_CreateFailed() when createFailed != null:
 return createFailed(_that);case EventView_QuickUnlockEnabled() when quickUnlockEnabled != null:
@@ -4158,14 +3649,18 @@ return quickUnlockFailed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EventView_ConnectionsChanged value)  connectionsChanged,required TResult Function( EventView_ConnectionFailed value)  connectionFailed,required TResult Function( EventView_RemoteBrowseChanged value)  remoteBrowseChanged,required TResult Function( EventView_RemoteBrowseFailed value)  remoteBrowseFailed,required TResult Function( EventView_DropboxAuthCancelled value)  dropboxAuthCancelled,required TResult Function( EventView_Unlocked value)  unlocked,required TResult Function( EventView_Locked value)  locked,required TResult Function( EventView_ClipboardCleared value)  clipboardCleared,required TResult Function( EventView_ClipboardCopied value)  clipboardCopied,required TResult Function( EventView_ClipboardCopyFailed value)  clipboardCopyFailed,required TResult Function( EventView_WebsiteOpenFailed value)  websiteOpenFailed,required TResult Function( EventView_AttachmentExported value)  attachmentExported,required TResult Function( EventView_AttachmentExportFailed value)  attachmentExportFailed,required TResult Function( EventView_AttachmentPicker value)  attachmentPicker,required TResult Function( EventView_TotpSetup value)  totpSetup,required TResult Function( EventView_Save value)  save,required TResult Function( EventView_RecentSaveFailed value)  recentSaveFailed,required TResult Function( EventView_Created value)  created,required TResult Function( EventView_CreateFailed value)  createFailed,required TResult Function( EventView_QuickUnlockEnabled value)  quickUnlockEnabled,required TResult Function( EventView_QuickUnlockEnableFailed value)  quickUnlockEnableFailed,required TResult Function( EventView_QuickUnlockDisabled value)  quickUnlockDisabled,required TResult Function( EventView_QuickUnlockFailed value)  quickUnlockFailed,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EventView_ConnectionsChanged value)  connectionsChanged,required TResult Function( EventView_ConnectionAdded value)  connectionAdded,required TResult Function( EventView_ConnectionUpdated value)  connectionUpdated,required TResult Function( EventView_ConnectionFailed value)  connectionFailed,required TResult Function( EventView_RemoteBrowseChanged value)  remoteBrowseChanged,required TResult Function( EventView_RemoteBrowseFailed value)  remoteBrowseFailed,required TResult Function( EventView_RemoteReauthorized value)  remoteReauthorized,required TResult Function( EventView_RemoteVaultOpened value)  remoteVaultOpened,required TResult Function( EventView_DropboxAuthCancelled value)  dropboxAuthCancelled,required TResult Function( EventView_Unlocked value)  unlocked,required TResult Function( EventView_Locked value)  locked,required TResult Function( EventView_ClipboardCleared value)  clipboardCleared,required TResult Function( EventView_ClipboardCopied value)  clipboardCopied,required TResult Function( EventView_ClipboardCopyFailed value)  clipboardCopyFailed,required TResult Function( EventView_WebsiteOpenFailed value)  websiteOpenFailed,required TResult Function( EventView_AttachmentExported value)  attachmentExported,required TResult Function( EventView_AttachmentExportFailed value)  attachmentExportFailed,required TResult Function( EventView_ImportChanged value)  importChanged,required TResult Function( EventView_ImportFailed value)  importFailed,required TResult Function( EventView_VaultExported value)  vaultExported,required TResult Function( EventView_VaultExportFailed value)  vaultExportFailed,required TResult Function( EventView_AttachmentPicker value)  attachmentPicker,required TResult Function( EventView_TotpSetup value)  totpSetup,required TResult Function( EventView_Save value)  save,required TResult Function( EventView_CloseSaveSettled value)  closeSaveSettled,required TResult Function( EventView_RecentSaveFailed value)  recentSaveFailed,required TResult Function( EventView_Created value)  created,required TResult Function( EventView_CreateFailed value)  createFailed,required TResult Function( EventView_QuickUnlockEnabled value)  quickUnlockEnabled,required TResult Function( EventView_QuickUnlockEnableFailed value)  quickUnlockEnableFailed,required TResult Function( EventView_QuickUnlockDisabled value)  quickUnlockDisabled,required TResult Function( EventView_QuickUnlockFailed value)  quickUnlockFailed,}){
 final _that = this;
 switch (_that) {
 case EventView_ConnectionsChanged():
-return connectionsChanged(_that);case EventView_ConnectionFailed():
+return connectionsChanged(_that);case EventView_ConnectionAdded():
+return connectionAdded(_that);case EventView_ConnectionUpdated():
+return connectionUpdated(_that);case EventView_ConnectionFailed():
 return connectionFailed(_that);case EventView_RemoteBrowseChanged():
 return remoteBrowseChanged(_that);case EventView_RemoteBrowseFailed():
-return remoteBrowseFailed(_that);case EventView_DropboxAuthCancelled():
+return remoteBrowseFailed(_that);case EventView_RemoteReauthorized():
+return remoteReauthorized(_that);case EventView_RemoteVaultOpened():
+return remoteVaultOpened(_that);case EventView_DropboxAuthCancelled():
 return dropboxAuthCancelled(_that);case EventView_Unlocked():
 return unlocked(_that);case EventView_Locked():
 return locked(_that);case EventView_ClipboardCleared():
@@ -4174,10 +3669,15 @@ return clipboardCopied(_that);case EventView_ClipboardCopyFailed():
 return clipboardCopyFailed(_that);case EventView_WebsiteOpenFailed():
 return websiteOpenFailed(_that);case EventView_AttachmentExported():
 return attachmentExported(_that);case EventView_AttachmentExportFailed():
-return attachmentExportFailed(_that);case EventView_AttachmentPicker():
+return attachmentExportFailed(_that);case EventView_ImportChanged():
+return importChanged(_that);case EventView_ImportFailed():
+return importFailed(_that);case EventView_VaultExported():
+return vaultExported(_that);case EventView_VaultExportFailed():
+return vaultExportFailed(_that);case EventView_AttachmentPicker():
 return attachmentPicker(_that);case EventView_TotpSetup():
 return totpSetup(_that);case EventView_Save():
-return save(_that);case EventView_RecentSaveFailed():
+return save(_that);case EventView_CloseSaveSettled():
+return closeSaveSettled(_that);case EventView_RecentSaveFailed():
 return recentSaveFailed(_that);case EventView_Created():
 return created(_that);case EventView_CreateFailed():
 return createFailed(_that);case EventView_QuickUnlockEnabled():
@@ -4198,14 +3698,18 @@ return quickUnlockFailed(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EventView_ConnectionsChanged value)?  connectionsChanged,TResult? Function( EventView_ConnectionFailed value)?  connectionFailed,TResult? Function( EventView_RemoteBrowseChanged value)?  remoteBrowseChanged,TResult? Function( EventView_RemoteBrowseFailed value)?  remoteBrowseFailed,TResult? Function( EventView_DropboxAuthCancelled value)?  dropboxAuthCancelled,TResult? Function( EventView_Unlocked value)?  unlocked,TResult? Function( EventView_Locked value)?  locked,TResult? Function( EventView_ClipboardCleared value)?  clipboardCleared,TResult? Function( EventView_ClipboardCopied value)?  clipboardCopied,TResult? Function( EventView_ClipboardCopyFailed value)?  clipboardCopyFailed,TResult? Function( EventView_WebsiteOpenFailed value)?  websiteOpenFailed,TResult? Function( EventView_AttachmentExported value)?  attachmentExported,TResult? Function( EventView_AttachmentExportFailed value)?  attachmentExportFailed,TResult? Function( EventView_AttachmentPicker value)?  attachmentPicker,TResult? Function( EventView_TotpSetup value)?  totpSetup,TResult? Function( EventView_Save value)?  save,TResult? Function( EventView_RecentSaveFailed value)?  recentSaveFailed,TResult? Function( EventView_Created value)?  created,TResult? Function( EventView_CreateFailed value)?  createFailed,TResult? Function( EventView_QuickUnlockEnabled value)?  quickUnlockEnabled,TResult? Function( EventView_QuickUnlockEnableFailed value)?  quickUnlockEnableFailed,TResult? Function( EventView_QuickUnlockDisabled value)?  quickUnlockDisabled,TResult? Function( EventView_QuickUnlockFailed value)?  quickUnlockFailed,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EventView_ConnectionsChanged value)?  connectionsChanged,TResult? Function( EventView_ConnectionAdded value)?  connectionAdded,TResult? Function( EventView_ConnectionUpdated value)?  connectionUpdated,TResult? Function( EventView_ConnectionFailed value)?  connectionFailed,TResult? Function( EventView_RemoteBrowseChanged value)?  remoteBrowseChanged,TResult? Function( EventView_RemoteBrowseFailed value)?  remoteBrowseFailed,TResult? Function( EventView_RemoteReauthorized value)?  remoteReauthorized,TResult? Function( EventView_RemoteVaultOpened value)?  remoteVaultOpened,TResult? Function( EventView_DropboxAuthCancelled value)?  dropboxAuthCancelled,TResult? Function( EventView_Unlocked value)?  unlocked,TResult? Function( EventView_Locked value)?  locked,TResult? Function( EventView_ClipboardCleared value)?  clipboardCleared,TResult? Function( EventView_ClipboardCopied value)?  clipboardCopied,TResult? Function( EventView_ClipboardCopyFailed value)?  clipboardCopyFailed,TResult? Function( EventView_WebsiteOpenFailed value)?  websiteOpenFailed,TResult? Function( EventView_AttachmentExported value)?  attachmentExported,TResult? Function( EventView_AttachmentExportFailed value)?  attachmentExportFailed,TResult? Function( EventView_ImportChanged value)?  importChanged,TResult? Function( EventView_ImportFailed value)?  importFailed,TResult? Function( EventView_VaultExported value)?  vaultExported,TResult? Function( EventView_VaultExportFailed value)?  vaultExportFailed,TResult? Function( EventView_AttachmentPicker value)?  attachmentPicker,TResult? Function( EventView_TotpSetup value)?  totpSetup,TResult? Function( EventView_Save value)?  save,TResult? Function( EventView_CloseSaveSettled value)?  closeSaveSettled,TResult? Function( EventView_RecentSaveFailed value)?  recentSaveFailed,TResult? Function( EventView_Created value)?  created,TResult? Function( EventView_CreateFailed value)?  createFailed,TResult? Function( EventView_QuickUnlockEnabled value)?  quickUnlockEnabled,TResult? Function( EventView_QuickUnlockEnableFailed value)?  quickUnlockEnableFailed,TResult? Function( EventView_QuickUnlockDisabled value)?  quickUnlockDisabled,TResult? Function( EventView_QuickUnlockFailed value)?  quickUnlockFailed,}){
 final _that = this;
 switch (_that) {
 case EventView_ConnectionsChanged() when connectionsChanged != null:
-return connectionsChanged(_that);case EventView_ConnectionFailed() when connectionFailed != null:
+return connectionsChanged(_that);case EventView_ConnectionAdded() when connectionAdded != null:
+return connectionAdded(_that);case EventView_ConnectionUpdated() when connectionUpdated != null:
+return connectionUpdated(_that);case EventView_ConnectionFailed() when connectionFailed != null:
 return connectionFailed(_that);case EventView_RemoteBrowseChanged() when remoteBrowseChanged != null:
 return remoteBrowseChanged(_that);case EventView_RemoteBrowseFailed() when remoteBrowseFailed != null:
-return remoteBrowseFailed(_that);case EventView_DropboxAuthCancelled() when dropboxAuthCancelled != null:
+return remoteBrowseFailed(_that);case EventView_RemoteReauthorized() when remoteReauthorized != null:
+return remoteReauthorized(_that);case EventView_RemoteVaultOpened() when remoteVaultOpened != null:
+return remoteVaultOpened(_that);case EventView_DropboxAuthCancelled() when dropboxAuthCancelled != null:
 return dropboxAuthCancelled(_that);case EventView_Unlocked() when unlocked != null:
 return unlocked(_that);case EventView_Locked() when locked != null:
 return locked(_that);case EventView_ClipboardCleared() when clipboardCleared != null:
@@ -4214,10 +3718,15 @@ return clipboardCopied(_that);case EventView_ClipboardCopyFailed() when clipboar
 return clipboardCopyFailed(_that);case EventView_WebsiteOpenFailed() when websiteOpenFailed != null:
 return websiteOpenFailed(_that);case EventView_AttachmentExported() when attachmentExported != null:
 return attachmentExported(_that);case EventView_AttachmentExportFailed() when attachmentExportFailed != null:
-return attachmentExportFailed(_that);case EventView_AttachmentPicker() when attachmentPicker != null:
+return attachmentExportFailed(_that);case EventView_ImportChanged() when importChanged != null:
+return importChanged(_that);case EventView_ImportFailed() when importFailed != null:
+return importFailed(_that);case EventView_VaultExported() when vaultExported != null:
+return vaultExported(_that);case EventView_VaultExportFailed() when vaultExportFailed != null:
+return vaultExportFailed(_that);case EventView_AttachmentPicker() when attachmentPicker != null:
 return attachmentPicker(_that);case EventView_TotpSetup() when totpSetup != null:
 return totpSetup(_that);case EventView_Save() when save != null:
-return save(_that);case EventView_RecentSaveFailed() when recentSaveFailed != null:
+return save(_that);case EventView_CloseSaveSettled() when closeSaveSettled != null:
+return closeSaveSettled(_that);case EventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed(_that);case EventView_Created() when created != null:
 return created(_that);case EventView_CreateFailed() when createFailed != null:
 return createFailed(_that);case EventView_QuickUnlockEnabled() when quickUnlockEnabled != null:
@@ -4241,13 +3750,17 @@ return quickUnlockFailed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  connectionsChanged,TResult Function( RemoteErrorView error)?  connectionFailed,TResult Function()?  remoteBrowseChanged,TResult Function( RemoteErrorView error)?  remoteBrowseFailed,TResult Function()?  dropboxAuthCancelled,TResult Function()?  unlocked,TResult Function( LockReasonView reason)?  locked,TResult Function()?  clipboardCleared,TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult Function()?  clipboardCopyFailed,TResult Function()?  websiteOpenFailed,TResult Function()?  attachmentExported,TResult Function( FileErrorView error)?  attachmentExportFailed,TResult Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult Function( TotpSetupStatusView status)?  totpSetup,TResult Function( SaveEventView event)?  save,TResult Function()?  recentSaveFailed,TResult Function()?  created,TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult Function()?  quickUnlockEnabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult Function()?  quickUnlockDisabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockFailed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  connectionsChanged,TResult Function( String id)?  connectionAdded,TResult Function( String id)?  connectionUpdated,TResult Function( RemoteErrorView error)?  connectionFailed,TResult Function()?  remoteBrowseChanged,TResult Function( RemoteErrorView error)?  remoteBrowseFailed,TResult Function( String id)?  remoteReauthorized,TResult Function( String id)?  remoteVaultOpened,TResult Function()?  dropboxAuthCancelled,TResult Function()?  unlocked,TResult Function( LockReasonView reason)?  locked,TResult Function()?  clipboardCleared,TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult Function()?  clipboardCopyFailed,TResult Function()?  websiteOpenFailed,TResult Function()?  attachmentExported,TResult Function( FileErrorView error)?  attachmentExportFailed,TResult Function()?  importChanged,TResult Function( TransferFailureView error)?  importFailed,TResult Function( ExportFormatView format)?  vaultExported,TResult Function( TransferFailureView error)?  vaultExportFailed,TResult Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult Function( TotpSetupStatusView status)?  totpSetup,TResult Function( SaveEventView event)?  save,TResult Function( String requestId)?  closeSaveSettled,TResult Function()?  recentSaveFailed,TResult Function()?  created,TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult Function()?  quickUnlockEnabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult Function()?  quickUnlockDisabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockFailed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case EventView_ConnectionsChanged() when connectionsChanged != null:
-return connectionsChanged();case EventView_ConnectionFailed() when connectionFailed != null:
+return connectionsChanged();case EventView_ConnectionAdded() when connectionAdded != null:
+return connectionAdded(_that.id);case EventView_ConnectionUpdated() when connectionUpdated != null:
+return connectionUpdated(_that.id);case EventView_ConnectionFailed() when connectionFailed != null:
 return connectionFailed(_that.error);case EventView_RemoteBrowseChanged() when remoteBrowseChanged != null:
 return remoteBrowseChanged();case EventView_RemoteBrowseFailed() when remoteBrowseFailed != null:
-return remoteBrowseFailed(_that.error);case EventView_DropboxAuthCancelled() when dropboxAuthCancelled != null:
+return remoteBrowseFailed(_that.error);case EventView_RemoteReauthorized() when remoteReauthorized != null:
+return remoteReauthorized(_that.id);case EventView_RemoteVaultOpened() when remoteVaultOpened != null:
+return remoteVaultOpened(_that.id);case EventView_DropboxAuthCancelled() when dropboxAuthCancelled != null:
 return dropboxAuthCancelled();case EventView_Unlocked() when unlocked != null:
 return unlocked();case EventView_Locked() when locked != null:
 return locked(_that.reason);case EventView_ClipboardCleared() when clipboardCleared != null:
@@ -4256,10 +3769,15 @@ return clipboardCopied(_that.source,_that.field,_that.clearAfterMs);case EventVi
 return clipboardCopyFailed();case EventView_WebsiteOpenFailed() when websiteOpenFailed != null:
 return websiteOpenFailed();case EventView_AttachmentExported() when attachmentExported != null:
 return attachmentExported();case EventView_AttachmentExportFailed() when attachmentExportFailed != null:
-return attachmentExportFailed(_that.error);case EventView_AttachmentPicker() when attachmentPicker != null:
+return attachmentExportFailed(_that.error);case EventView_ImportChanged() when importChanged != null:
+return importChanged();case EventView_ImportFailed() when importFailed != null:
+return importFailed(_that.error);case EventView_VaultExported() when vaultExported != null:
+return vaultExported(_that.format);case EventView_VaultExportFailed() when vaultExportFailed != null:
+return vaultExportFailed(_that.error);case EventView_AttachmentPicker() when attachmentPicker != null:
 return attachmentPicker(_that.status);case EventView_TotpSetup() when totpSetup != null:
 return totpSetup(_that.status);case EventView_Save() when save != null:
-return save(_that.event);case EventView_RecentSaveFailed() when recentSaveFailed != null:
+return save(_that.event);case EventView_CloseSaveSettled() when closeSaveSettled != null:
+return closeSaveSettled(_that.requestId);case EventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed();case EventView_Created() when created != null:
 return created();case EventView_CreateFailed() when createFailed != null:
 return createFailed(_that.error,_that.keyFile);case EventView_QuickUnlockEnabled() when quickUnlockEnabled != null:
@@ -4284,13 +3802,17 @@ return quickUnlockFailed(_that.error);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  connectionsChanged,required TResult Function( RemoteErrorView error)  connectionFailed,required TResult Function()  remoteBrowseChanged,required TResult Function( RemoteErrorView error)  remoteBrowseFailed,required TResult Function()  dropboxAuthCancelled,required TResult Function()  unlocked,required TResult Function( LockReasonView reason)  locked,required TResult Function()  clipboardCleared,required TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)  clipboardCopied,required TResult Function()  clipboardCopyFailed,required TResult Function()  websiteOpenFailed,required TResult Function()  attachmentExported,required TResult Function( FileErrorView error)  attachmentExportFailed,required TResult Function( DraftAttachmentStatusView status)  attachmentPicker,required TResult Function( TotpSetupStatusView status)  totpSetup,required TResult Function( SaveEventView event)  save,required TResult Function()  recentSaveFailed,required TResult Function()  created,required TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)  createFailed,required TResult Function()  quickUnlockEnabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockEnableFailed,required TResult Function()  quickUnlockDisabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockFailed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  connectionsChanged,required TResult Function( String id)  connectionAdded,required TResult Function( String id)  connectionUpdated,required TResult Function( RemoteErrorView error)  connectionFailed,required TResult Function()  remoteBrowseChanged,required TResult Function( RemoteErrorView error)  remoteBrowseFailed,required TResult Function( String id)  remoteReauthorized,required TResult Function( String id)  remoteVaultOpened,required TResult Function()  dropboxAuthCancelled,required TResult Function()  unlocked,required TResult Function( LockReasonView reason)  locked,required TResult Function()  clipboardCleared,required TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)  clipboardCopied,required TResult Function()  clipboardCopyFailed,required TResult Function()  websiteOpenFailed,required TResult Function()  attachmentExported,required TResult Function( FileErrorView error)  attachmentExportFailed,required TResult Function()  importChanged,required TResult Function( TransferFailureView error)  importFailed,required TResult Function( ExportFormatView format)  vaultExported,required TResult Function( TransferFailureView error)  vaultExportFailed,required TResult Function( DraftAttachmentStatusView status)  attachmentPicker,required TResult Function( TotpSetupStatusView status)  totpSetup,required TResult Function( SaveEventView event)  save,required TResult Function( String requestId)  closeSaveSettled,required TResult Function()  recentSaveFailed,required TResult Function()  created,required TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)  createFailed,required TResult Function()  quickUnlockEnabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockEnableFailed,required TResult Function()  quickUnlockDisabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockFailed,}) {final _that = this;
 switch (_that) {
 case EventView_ConnectionsChanged():
-return connectionsChanged();case EventView_ConnectionFailed():
+return connectionsChanged();case EventView_ConnectionAdded():
+return connectionAdded(_that.id);case EventView_ConnectionUpdated():
+return connectionUpdated(_that.id);case EventView_ConnectionFailed():
 return connectionFailed(_that.error);case EventView_RemoteBrowseChanged():
 return remoteBrowseChanged();case EventView_RemoteBrowseFailed():
-return remoteBrowseFailed(_that.error);case EventView_DropboxAuthCancelled():
+return remoteBrowseFailed(_that.error);case EventView_RemoteReauthorized():
+return remoteReauthorized(_that.id);case EventView_RemoteVaultOpened():
+return remoteVaultOpened(_that.id);case EventView_DropboxAuthCancelled():
 return dropboxAuthCancelled();case EventView_Unlocked():
 return unlocked();case EventView_Locked():
 return locked(_that.reason);case EventView_ClipboardCleared():
@@ -4299,10 +3821,15 @@ return clipboardCopied(_that.source,_that.field,_that.clearAfterMs);case EventVi
 return clipboardCopyFailed();case EventView_WebsiteOpenFailed():
 return websiteOpenFailed();case EventView_AttachmentExported():
 return attachmentExported();case EventView_AttachmentExportFailed():
-return attachmentExportFailed(_that.error);case EventView_AttachmentPicker():
+return attachmentExportFailed(_that.error);case EventView_ImportChanged():
+return importChanged();case EventView_ImportFailed():
+return importFailed(_that.error);case EventView_VaultExported():
+return vaultExported(_that.format);case EventView_VaultExportFailed():
+return vaultExportFailed(_that.error);case EventView_AttachmentPicker():
 return attachmentPicker(_that.status);case EventView_TotpSetup():
 return totpSetup(_that.status);case EventView_Save():
-return save(_that.event);case EventView_RecentSaveFailed():
+return save(_that.event);case EventView_CloseSaveSettled():
+return closeSaveSettled(_that.requestId);case EventView_RecentSaveFailed():
 return recentSaveFailed();case EventView_Created():
 return created();case EventView_CreateFailed():
 return createFailed(_that.error,_that.keyFile);case EventView_QuickUnlockEnabled():
@@ -4323,13 +3850,17 @@ return quickUnlockFailed(_that.error);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  connectionsChanged,TResult? Function( RemoteErrorView error)?  connectionFailed,TResult? Function()?  remoteBrowseChanged,TResult? Function( RemoteErrorView error)?  remoteBrowseFailed,TResult? Function()?  dropboxAuthCancelled,TResult? Function()?  unlocked,TResult? Function( LockReasonView reason)?  locked,TResult? Function()?  clipboardCleared,TResult? Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult? Function()?  clipboardCopyFailed,TResult? Function()?  websiteOpenFailed,TResult? Function()?  attachmentExported,TResult? Function( FileErrorView error)?  attachmentExportFailed,TResult? Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult? Function( TotpSetupStatusView status)?  totpSetup,TResult? Function( SaveEventView event)?  save,TResult? Function()?  recentSaveFailed,TResult? Function()?  created,TResult? Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult? Function()?  quickUnlockEnabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult? Function()?  quickUnlockDisabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockFailed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  connectionsChanged,TResult? Function( String id)?  connectionAdded,TResult? Function( String id)?  connectionUpdated,TResult? Function( RemoteErrorView error)?  connectionFailed,TResult? Function()?  remoteBrowseChanged,TResult? Function( RemoteErrorView error)?  remoteBrowseFailed,TResult? Function( String id)?  remoteReauthorized,TResult? Function( String id)?  remoteVaultOpened,TResult? Function()?  dropboxAuthCancelled,TResult? Function()?  unlocked,TResult? Function( LockReasonView reason)?  locked,TResult? Function()?  clipboardCleared,TResult? Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult? Function()?  clipboardCopyFailed,TResult? Function()?  websiteOpenFailed,TResult? Function()?  attachmentExported,TResult? Function( FileErrorView error)?  attachmentExportFailed,TResult? Function()?  importChanged,TResult? Function( TransferFailureView error)?  importFailed,TResult? Function( ExportFormatView format)?  vaultExported,TResult? Function( TransferFailureView error)?  vaultExportFailed,TResult? Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult? Function( TotpSetupStatusView status)?  totpSetup,TResult? Function( SaveEventView event)?  save,TResult? Function( String requestId)?  closeSaveSettled,TResult? Function()?  recentSaveFailed,TResult? Function()?  created,TResult? Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult? Function()?  quickUnlockEnabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult? Function()?  quickUnlockDisabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockFailed,}) {final _that = this;
 switch (_that) {
 case EventView_ConnectionsChanged() when connectionsChanged != null:
-return connectionsChanged();case EventView_ConnectionFailed() when connectionFailed != null:
+return connectionsChanged();case EventView_ConnectionAdded() when connectionAdded != null:
+return connectionAdded(_that.id);case EventView_ConnectionUpdated() when connectionUpdated != null:
+return connectionUpdated(_that.id);case EventView_ConnectionFailed() when connectionFailed != null:
 return connectionFailed(_that.error);case EventView_RemoteBrowseChanged() when remoteBrowseChanged != null:
 return remoteBrowseChanged();case EventView_RemoteBrowseFailed() when remoteBrowseFailed != null:
-return remoteBrowseFailed(_that.error);case EventView_DropboxAuthCancelled() when dropboxAuthCancelled != null:
+return remoteBrowseFailed(_that.error);case EventView_RemoteReauthorized() when remoteReauthorized != null:
+return remoteReauthorized(_that.id);case EventView_RemoteVaultOpened() when remoteVaultOpened != null:
+return remoteVaultOpened(_that.id);case EventView_DropboxAuthCancelled() when dropboxAuthCancelled != null:
 return dropboxAuthCancelled();case EventView_Unlocked() when unlocked != null:
 return unlocked();case EventView_Locked() when locked != null:
 return locked(_that.reason);case EventView_ClipboardCleared() when clipboardCleared != null:
@@ -4338,10 +3869,15 @@ return clipboardCopied(_that.source,_that.field,_that.clearAfterMs);case EventVi
 return clipboardCopyFailed();case EventView_WebsiteOpenFailed() when websiteOpenFailed != null:
 return websiteOpenFailed();case EventView_AttachmentExported() when attachmentExported != null:
 return attachmentExported();case EventView_AttachmentExportFailed() when attachmentExportFailed != null:
-return attachmentExportFailed(_that.error);case EventView_AttachmentPicker() when attachmentPicker != null:
+return attachmentExportFailed(_that.error);case EventView_ImportChanged() when importChanged != null:
+return importChanged();case EventView_ImportFailed() when importFailed != null:
+return importFailed(_that.error);case EventView_VaultExported() when vaultExported != null:
+return vaultExported(_that.format);case EventView_VaultExportFailed() when vaultExportFailed != null:
+return vaultExportFailed(_that.error);case EventView_AttachmentPicker() when attachmentPicker != null:
 return attachmentPicker(_that.status);case EventView_TotpSetup() when totpSetup != null:
 return totpSetup(_that.status);case EventView_Save() when save != null:
-return save(_that.event);case EventView_RecentSaveFailed() when recentSaveFailed != null:
+return save(_that.event);case EventView_CloseSaveSettled() when closeSaveSettled != null:
+return closeSaveSettled(_that.requestId);case EventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed();case EventView_Created() when created != null:
 return created();case EventView_CreateFailed() when createFailed != null:
 return createFailed(_that.error,_that.keyFile);case EventView_QuickUnlockEnabled() when quickUnlockEnabled != null:
@@ -4387,6 +3923,138 @@ String toString() {
 
 
 
+
+/// @nodoc
+
+
+class EventView_ConnectionAdded extends EventView {
+  const EventView_ConnectionAdded({required this.id}): super._();
+  
+
+ final  String id;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EventView_ConnectionAddedCopyWith<EventView_ConnectionAdded> get copyWith => _$EventView_ConnectionAddedCopyWithImpl<EventView_ConnectionAdded>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_ConnectionAdded&&(identical(other.id, id) || other.id == id));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,id);
+
+@override
+String toString() {
+  return 'EventView.connectionAdded(id: $id)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EventView_ConnectionAddedCopyWith<$Res> implements $EventViewCopyWith<$Res> {
+  factory $EventView_ConnectionAddedCopyWith(EventView_ConnectionAdded value, $Res Function(EventView_ConnectionAdded) _then) = _$EventView_ConnectionAddedCopyWithImpl;
+@useResult
+$Res call({
+ String id
+});
+
+
+
+
+}
+/// @nodoc
+class _$EventView_ConnectionAddedCopyWithImpl<$Res>
+    implements $EventView_ConnectionAddedCopyWith<$Res> {
+  _$EventView_ConnectionAddedCopyWithImpl(this._self, this._then);
+
+  final EventView_ConnectionAdded _self;
+  final $Res Function(EventView_ConnectionAdded) _then;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,}) {
+  return _then(EventView_ConnectionAdded(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EventView_ConnectionUpdated extends EventView {
+  const EventView_ConnectionUpdated({required this.id}): super._();
+  
+
+ final  String id;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EventView_ConnectionUpdatedCopyWith<EventView_ConnectionUpdated> get copyWith => _$EventView_ConnectionUpdatedCopyWithImpl<EventView_ConnectionUpdated>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_ConnectionUpdated&&(identical(other.id, id) || other.id == id));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,id);
+
+@override
+String toString() {
+  return 'EventView.connectionUpdated(id: $id)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EventView_ConnectionUpdatedCopyWith<$Res> implements $EventViewCopyWith<$Res> {
+  factory $EventView_ConnectionUpdatedCopyWith(EventView_ConnectionUpdated value, $Res Function(EventView_ConnectionUpdated) _then) = _$EventView_ConnectionUpdatedCopyWithImpl;
+@useResult
+$Res call({
+ String id
+});
+
+
+
+
+}
+/// @nodoc
+class _$EventView_ConnectionUpdatedCopyWithImpl<$Res>
+    implements $EventView_ConnectionUpdatedCopyWith<$Res> {
+  _$EventView_ConnectionUpdatedCopyWithImpl(this._self, this._then);
+
+  final EventView_ConnectionUpdated _self;
+  final $Res Function(EventView_ConnectionUpdated) _then;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,}) {
+  return _then(EventView_ConnectionUpdated(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
 
 /// @nodoc
 
@@ -4546,6 +4214,138 @@ class _$EventView_RemoteBrowseFailedCopyWithImpl<$Res>
   return _then(EventView_RemoteBrowseFailed(
 error: null == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as RemoteErrorView,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EventView_RemoteReauthorized extends EventView {
+  const EventView_RemoteReauthorized({required this.id}): super._();
+  
+
+ final  String id;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EventView_RemoteReauthorizedCopyWith<EventView_RemoteReauthorized> get copyWith => _$EventView_RemoteReauthorizedCopyWithImpl<EventView_RemoteReauthorized>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_RemoteReauthorized&&(identical(other.id, id) || other.id == id));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,id);
+
+@override
+String toString() {
+  return 'EventView.remoteReauthorized(id: $id)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EventView_RemoteReauthorizedCopyWith<$Res> implements $EventViewCopyWith<$Res> {
+  factory $EventView_RemoteReauthorizedCopyWith(EventView_RemoteReauthorized value, $Res Function(EventView_RemoteReauthorized) _then) = _$EventView_RemoteReauthorizedCopyWithImpl;
+@useResult
+$Res call({
+ String id
+});
+
+
+
+
+}
+/// @nodoc
+class _$EventView_RemoteReauthorizedCopyWithImpl<$Res>
+    implements $EventView_RemoteReauthorizedCopyWith<$Res> {
+  _$EventView_RemoteReauthorizedCopyWithImpl(this._self, this._then);
+
+  final EventView_RemoteReauthorized _self;
+  final $Res Function(EventView_RemoteReauthorized) _then;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,}) {
+  return _then(EventView_RemoteReauthorized(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EventView_RemoteVaultOpened extends EventView {
+  const EventView_RemoteVaultOpened({required this.id}): super._();
+  
+
+ final  String id;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EventView_RemoteVaultOpenedCopyWith<EventView_RemoteVaultOpened> get copyWith => _$EventView_RemoteVaultOpenedCopyWithImpl<EventView_RemoteVaultOpened>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_RemoteVaultOpened&&(identical(other.id, id) || other.id == id));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,id);
+
+@override
+String toString() {
+  return 'EventView.remoteVaultOpened(id: $id)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EventView_RemoteVaultOpenedCopyWith<$Res> implements $EventViewCopyWith<$Res> {
+  factory $EventView_RemoteVaultOpenedCopyWith(EventView_RemoteVaultOpened value, $Res Function(EventView_RemoteVaultOpened) _then) = _$EventView_RemoteVaultOpenedCopyWithImpl;
+@useResult
+$Res call({
+ String id
+});
+
+
+
+
+}
+/// @nodoc
+class _$EventView_RemoteVaultOpenedCopyWithImpl<$Res>
+    implements $EventView_RemoteVaultOpenedCopyWith<$Res> {
+  _$EventView_RemoteVaultOpenedCopyWithImpl(this._self, this._then);
+
+  final EventView_RemoteVaultOpened _self;
+  final $Res Function(EventView_RemoteVaultOpened) _then;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,}) {
+  return _then(EventView_RemoteVaultOpened(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 
@@ -4958,6 +4758,254 @@ as FileErrorView,
 /// @nodoc
 
 
+class EventView_ImportChanged extends EventView {
+  const EventView_ImportChanged(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_ImportChanged);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'EventView.importChanged()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class EventView_ImportFailed extends EventView {
+  const EventView_ImportFailed({required this.error}): super._();
+  
+
+ final  TransferFailureView error;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EventView_ImportFailedCopyWith<EventView_ImportFailed> get copyWith => _$EventView_ImportFailedCopyWithImpl<EventView_ImportFailed>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_ImportFailed&&(identical(other.error, error) || other.error == error));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,error);
+
+@override
+String toString() {
+  return 'EventView.importFailed(error: $error)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EventView_ImportFailedCopyWith<$Res> implements $EventViewCopyWith<$Res> {
+  factory $EventView_ImportFailedCopyWith(EventView_ImportFailed value, $Res Function(EventView_ImportFailed) _then) = _$EventView_ImportFailedCopyWithImpl;
+@useResult
+$Res call({
+ TransferFailureView error
+});
+
+
+$TransferFailureViewCopyWith<$Res> get error;
+
+}
+/// @nodoc
+class _$EventView_ImportFailedCopyWithImpl<$Res>
+    implements $EventView_ImportFailedCopyWith<$Res> {
+  _$EventView_ImportFailedCopyWithImpl(this._self, this._then);
+
+  final EventView_ImportFailed _self;
+  final $Res Function(EventView_ImportFailed) _then;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? error = null,}) {
+  return _then(EventView_ImportFailed(
+error: null == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as TransferFailureView,
+  ));
+}
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TransferFailureViewCopyWith<$Res> get error {
+  
+  return $TransferFailureViewCopyWith<$Res>(_self.error, (value) {
+    return _then(_self.copyWith(error: value));
+  });
+}
+}
+
+/// @nodoc
+
+
+class EventView_VaultExported extends EventView {
+  const EventView_VaultExported({required this.format}): super._();
+  
+
+ final  ExportFormatView format;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EventView_VaultExportedCopyWith<EventView_VaultExported> get copyWith => _$EventView_VaultExportedCopyWithImpl<EventView_VaultExported>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_VaultExported&&(identical(other.format, format) || other.format == format));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,format);
+
+@override
+String toString() {
+  return 'EventView.vaultExported(format: $format)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EventView_VaultExportedCopyWith<$Res> implements $EventViewCopyWith<$Res> {
+  factory $EventView_VaultExportedCopyWith(EventView_VaultExported value, $Res Function(EventView_VaultExported) _then) = _$EventView_VaultExportedCopyWithImpl;
+@useResult
+$Res call({
+ ExportFormatView format
+});
+
+
+
+
+}
+/// @nodoc
+class _$EventView_VaultExportedCopyWithImpl<$Res>
+    implements $EventView_VaultExportedCopyWith<$Res> {
+  _$EventView_VaultExportedCopyWithImpl(this._self, this._then);
+
+  final EventView_VaultExported _self;
+  final $Res Function(EventView_VaultExported) _then;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? format = null,}) {
+  return _then(EventView_VaultExported(
+format: null == format ? _self.format : format // ignore: cast_nullable_to_non_nullable
+as ExportFormatView,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EventView_VaultExportFailed extends EventView {
+  const EventView_VaultExportFailed({required this.error}): super._();
+  
+
+ final  TransferFailureView error;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EventView_VaultExportFailedCopyWith<EventView_VaultExportFailed> get copyWith => _$EventView_VaultExportFailedCopyWithImpl<EventView_VaultExportFailed>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_VaultExportFailed&&(identical(other.error, error) || other.error == error));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,error);
+
+@override
+String toString() {
+  return 'EventView.vaultExportFailed(error: $error)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EventView_VaultExportFailedCopyWith<$Res> implements $EventViewCopyWith<$Res> {
+  factory $EventView_VaultExportFailedCopyWith(EventView_VaultExportFailed value, $Res Function(EventView_VaultExportFailed) _then) = _$EventView_VaultExportFailedCopyWithImpl;
+@useResult
+$Res call({
+ TransferFailureView error
+});
+
+
+$TransferFailureViewCopyWith<$Res> get error;
+
+}
+/// @nodoc
+class _$EventView_VaultExportFailedCopyWithImpl<$Res>
+    implements $EventView_VaultExportFailedCopyWith<$Res> {
+  _$EventView_VaultExportFailedCopyWithImpl(this._self, this._then);
+
+  final EventView_VaultExportFailed _self;
+  final $Res Function(EventView_VaultExportFailed) _then;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? error = null,}) {
+  return _then(EventView_VaultExportFailed(
+error: null == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as TransferFailureView,
+  ));
+}
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TransferFailureViewCopyWith<$Res> get error {
+  
+  return $TransferFailureViewCopyWith<$Res>(_self.error, (value) {
+    return _then(_self.copyWith(error: value));
+  });
+}
+}
+
+/// @nodoc
+
+
 class EventView_AttachmentPicker extends EventView {
   const EventView_AttachmentPicker({required this.status}): super._();
   
@@ -5178,6 +5226,72 @@ $SaveEventViewCopyWith<$Res> get event {
     return _then(_self.copyWith(event: value));
   });
 }
+}
+
+/// @nodoc
+
+
+class EventView_CloseSaveSettled extends EventView {
+  const EventView_CloseSaveSettled({required this.requestId}): super._();
+  
+
+ final  String requestId;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EventView_CloseSaveSettledCopyWith<EventView_CloseSaveSettled> get copyWith => _$EventView_CloseSaveSettledCopyWithImpl<EventView_CloseSaveSettled>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_CloseSaveSettled&&(identical(other.requestId, requestId) || other.requestId == requestId));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,requestId);
+
+@override
+String toString() {
+  return 'EventView.closeSaveSettled(requestId: $requestId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EventView_CloseSaveSettledCopyWith<$Res> implements $EventViewCopyWith<$Res> {
+  factory $EventView_CloseSaveSettledCopyWith(EventView_CloseSaveSettled value, $Res Function(EventView_CloseSaveSettled) _then) = _$EventView_CloseSaveSettledCopyWithImpl;
+@useResult
+$Res call({
+ String requestId
+});
+
+
+
+
+}
+/// @nodoc
+class _$EventView_CloseSaveSettledCopyWithImpl<$Res>
+    implements $EventView_CloseSaveSettledCopyWith<$Res> {
+  _$EventView_CloseSaveSettledCopyWithImpl(this._self, this._then);
+
+  final EventView_CloseSaveSettled _self;
+  final $Res Function(EventView_CloseSaveSettled) _then;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? requestId = null,}) {
+  return _then(EventView_CloseSaveSettled(
+requestId: null == requestId ? _self.requestId : requestId // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
 }
 
 /// @nodoc

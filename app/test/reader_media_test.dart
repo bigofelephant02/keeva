@@ -2,7 +2,9 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/totp.dart';
+import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_media.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
@@ -61,11 +63,12 @@ class _ReaderFixture extends WorkspaceStructureFixture {
       versionId: versionId,
     ),
     if (largeAttachment)
-      WorkspaceAttachmentView(
+      attachmentView(
         id: 'large',
         name: '合成大附件.bin',
         size: BigInt.from(10 * 1024 * 1024),
         previewable: false,
+        slowSaveWarning: true,
       ),
   ];
 }
@@ -281,6 +284,9 @@ void main() {
           favorite: false,
           recycled: false,
           safeNote: false,
+          glyph: EntryGlyphKindView.key,
+          toneSlot: 0,
+          removeMenu: RemoveMenuKindView.moveToRecycle,
         ),
       ],
     );
@@ -366,7 +372,9 @@ void main() {
     expect(workspaceKey('workspace-history-detail'), findsNothing);
     await tapWorkspace(t, 'history-version-0');
     expect(find.text('交接时使用的标题'), findsOneWidget);
-    await tapWorkspace(t, 'workspace-media-close');
+    expect(workspaceKey('workspace-media-close'), findsNothing);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
     await tapWorkspace(t, 'workspace-attachment-preview');
     expectBottomSheetMedia(t);
   });
@@ -471,18 +479,24 @@ void main() {
     expect(versionField('workspace-attachment-preview'), findsNothing);
   });
 
-  testWidgets('0 个历史版本时不显示进入箭头，且点击不打开历史面板', (t) async {
+  testWidgets('附件保存抛出未预期错误时显示失败提示', (t) async {
+    api.failExport = true;
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    final current = workspaceKey('workspace-attachment-export').first;
+    await t.ensureVisible(current);
+    await t.tap(current);
+    await t.pumpAndSettle();
+    expect(find.text('附件保存失败'), findsOneWidget);
+  });
+
+  testWidgets('0 个历史版本时不显示条目历史行，且不打开历史面板', (t) async {
     api.showMedia = false;
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'entry-synthetic');
     final history = workspaceKey('workspace-history');
-    expect(history, findsOneWidget);
+    expect(history, findsNothing);
     expect(workspaceKey('workspace-related-card'), findsNothing);
-    expect(
-      find.descendant(of: history, matching: find.byType(RotatedBox)),
-      findsNothing,
-    );
-    await tapWorkspace(t, 'workspace-history');
     expect(workspaceKey('workspace-history-detail'), findsNothing);
     expect(find.text('暂无历史版本'), findsNothing);
   });

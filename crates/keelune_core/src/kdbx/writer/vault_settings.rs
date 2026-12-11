@@ -152,10 +152,8 @@ impl SettingsPlan {
     }
 
     pub(crate) fn apply(&self, db: &mut Database) -> Result<(), WriteError> {
-        for &(entry, count) in &self.prune {
-            if !db.prune_entry_history_oldest(entry, count) {
-                return Err(WriteError::Edit);
-            }
+        if !db.prune_entries_history_oldest(&self.prune) {
+            return Err(WriteError::Edit);
         }
         let now = Some(Times::now());
         let meta = &mut db.meta;
@@ -192,6 +190,110 @@ impl CertifiedSource {
         plan.authorize(self.source_sha256, confirm_pruning)?;
         Ok(self.prepare(|db| plan.apply(db))?)
     }
+}
+
+const BYTES_PER_MIB: u128 = 1024 * 1024;
+
+/// Formats a byte-count history limit as a compact MiB decimal string.
+pub fn format_history_size_mib(bytes: i64) -> String {
+    if bytes <= 0 {
+        return String::new();
+    }
+    let bytes = bytes as u128;
+    let whole = bytes / BYTES_PER_MIB;
+    let remainder = bytes % BYTES_PER_MIB;
+    if remainder == 0 {
+        return whole.to_string();
+    }
+    // 2^20 in the denominator always yields a terminating base-10 fraction of <= 20 digits.
+    let fraction = remainder * 5u128.pow(20);
+    let formatted = format!("{fraction:020}");
+    let trimmed = formatted.trim_end_matches('0');
+    format!("{whole}.{trimmed}")
+}
+
+/// Parses a user-entered MiB decimal or scientific-notation limit into rounded bytes (`1..=i64::MAX`).
+pub fn parse_history_size_mib(input: &str) -> Option<i64> {
+    parse_history_size_mib_inner(input).ok()
+}
+
+fn parse_history_size_mib_inner(input: &str) -> Result<i64, SettingsError> {
+    let text = input.trim().strip_prefix('+').unwrap_or(input.trim());
+    let (mantissa, exponent_str) = match text.split_once(['e', 'E']) {
+        Some((m, e)) => (m, Some(e)),
+        None => (text, None),
+    };
+    let (whole, fraction) = match mantissa.split_once('.') {
+        Some((w, f)) => (w, f),
+        None => (mantissa, ""),
+    };
+    if (whole.is_empty() && fraction.is_empty())
+        || !whole.bytes().all(|b| b.is_ascii_digit())
+        || !fraction.bytes().all(|b| b.is_ascii_digit())
+    {
+        return Err(SettingsError::InvalidHistoryLimit);
+    }
+    let exponent: i64 = match exponent_str {
+        Some(raw) if !raw.is_empty() => raw
+            .parse::<i64>()
+            .map_err(|_| SettingsError::InvalidHistoryLimit)?,
+        Some(_) => return Err(SettingsError::InvalidHistoryLimit),
+        None => 0,
+    };
+    let combined = format!("{whole}{fraction}");
+    let digits = combined.trim_start_matches('0');
+    if digits.is_empty() {
+        return Err(SettingsError::InvalidHistoryLimit);
+    }
+    let position = (digits.len() as i64)
+        .checked_sub(fraction.len() as i64)
+        .and_then(|v| v.checked_add(exponent))
+        .ok_or(SettingsError::InvalidHistoryLimit)?;
+    // Less than half a byte rounds to zero; >10^13 MiB exceeds i64::MAX bytes.
+    if !(-6..=13).contains(&position) {
+        return Err(SettingsError::InvalidHistoryLimit);
+    }
+    let head = if digits.len() > 24 {
+        &digits[..24]
+    } else {
+        digits
+    };
+    let scale = (head.len() as i64) - position;
+    let value: u128 = head
+        .parse()
+        .map_err(|_| SettingsError::InvalidHistoryLimit)?;
+    let bytes = value * BYTES_PER_MIB;
+    let rounded = if scale > 0 {
+        let divisor = 10u128.pow(scale as u32);
+        let q = bytes / divisor;
+        let rem = bytes % divisor;
+        let half = divisor / 2;
+        if rem >= half { q + 1 } else { q }
+    } else {
+        bytes * 10u128.pow((-scale) as u32)
+    };
+    i64::try_from(rounded)
+        .ok()
+        .filter(|n| *n >= 1)
+        .ok_or(SettingsError::InvalidHistoryLimit)
+}
+
+/// Formats a positive history item-count limit, or empty when unset/disabled/non-positive.
+pub fn format_history_count(count: i64) -> String {
+    if count <= 0 {
+        return String::new();
+    }
+    count.to_string()
+}
+
+/// Parses a user-entered positive integer history item-count limit (`1..=i64::MAX`).
+pub fn parse_history_count(input: &str) -> Option<i64> {
+    let trimmed = input.trim();
+    let digits = trimmed.strip_prefix('+').unwrap_or(trimmed);
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    digits.parse::<i64>().ok().filter(|n| *n >= 1)
 }
 
 #[cfg(test)]

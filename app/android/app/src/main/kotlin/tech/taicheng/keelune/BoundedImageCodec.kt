@@ -3,24 +3,24 @@ package tech.taicheng.keelune
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.Matrix
-import android.graphics.Paint
 import android.net.Uri
-import android.system.ErrnoException
+import android.provider.OpenableColumns
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
-import java.nio.ByteBuffer
-import java.util.zip.CRC32
-import java.util.zip.Deflater
-import kotlin.math.roundToInt
+import java.io.InputStream
+import kotlin.math.floor
 
 internal class ImageReadException(
     val code: String,
     val systemError: Map<String, Any>? = null,
 ) : RuntimeException(code)
+
+internal fun ensureJvmPixelBudgetSafe(width: Int, height: Int) {
+    val pixels = width.toLong() * height.toLong()
+    if (pixels > Int.MAX_VALUE.toLong() || pixels * 4L > Int.MAX_VALUE.toLong()) {
+        throw ImageReadException("tooLarge")
+    }
+}
 
 internal fun validateImageBounds(width: Int, height: Int, maxEdgePx: Int) {
     if (width <= 0 || height <= 0 || maxEdgePx <= 0) {
@@ -29,6 +29,7 @@ internal fun validateImageBounds(width: Int, height: Int, maxEdgePx: Int) {
     if (maxOf(width, height) > maxEdgePx) {
         throw ImageReadException("tooLarge")
     }
+    ensureJvmPixelBudgetSafe(width, height)
 }
 
 internal fun computeBoundedDimensions(
@@ -44,8 +45,8 @@ internal fun computeBoundedDimensions(
         return width to height
     }
     val scale = maxEdgePx.toDouble() / longest.toDouble()
-    val targetWidth = (width * scale).roundToInt().coerceIn(1, maxEdgePx)
-    val targetHeight = (height * scale).roundToInt().coerceIn(1, maxEdgePx)
+    val targetWidth = floor(width * scale).toInt().coerceIn(1, maxEdgePx)
+    val targetHeight = floor(height * scale).toInt().coerceIn(1, maxEdgePx)
     return targetWidth to targetHeight
 }
 
@@ -58,7 +59,11 @@ internal fun computeInSampleSize(
         return 1
     }
     var sample = 1
-    while ((width / (sample * 2)) >= maxEdgePx || (height / (sample * 2)) >= maxEdgePx) {
+    while (
+        (width / (sample * 2)) >= maxEdgePx ||
+        (height / (sample * 2)) >= maxEdgePx ||
+        ((width / sample).toLong() * (height / sample).toLong() * 4L > Int.MAX_VALUE.toLong())
+    ) {
         sample *= 2
     }
     return sample
@@ -86,6 +91,7 @@ internal fun lumaPlaneToGrayscaleArgb(
     if (width <= 0 || height <= 0 || rowStride < width || pixelStride <= 0) {
         throw ImageReadException("failed")
     }
+    ensureJvmPixelBudgetSafe(width, height)
     val out = IntArray(width * height)
     for (row in 0 until height) {
         val rowOffset = row * rowStride
@@ -115,24 +121,12 @@ internal fun effectiveRotatedSize(
     }
 }
 
-internal fun findImageErrnoInChain(error: Throwable): Int? {
-    var current: Throwable? = error
-    val visited = HashSet<Throwable>()
-    while (current != null && visited.add(current)) {
-        if (current is ErrnoException) {
-            return current.errno
-        }
-        current = current.cause
-    }
-    return null
-}
-
 internal fun mapImageReadError(
     error: Throwable,
     emptyOnNotFound: Boolean = false,
 ): ImageReadException {
     if (error is ImageReadException) return error
-    val errno = findImageErrnoInChain(error)
+    val errno = findErrnoInChain(error)
     val detail = errno?.let { mapOf("domain" to "posix", "code" to it) }
     return when (error) {
         is SecurityException -> ImageReadException("permissionDenied", detail)
@@ -142,39 +136,109 @@ internal fun mapImageReadError(
     }
 }
 
-internal fun readImageUriToBoundedPng(
-    contentResolver: ContentResolver,
-    uri: Uri,
+internal fun readBoundedImageStream(
+    input: InputStream,
+    maxBytes: Long,
+    sizeHint: Long? = null,
+): ByteArray {
+    if (maxBytes <= 0L) {
+        throw ImageReadException("failed")
+    }
+    if (sizeHint != null && sizeHint > maxBytes) {
+        throw ImageReadException("tooLarge")
+    }
+    return try {
+        BoundedFileReader.read(input, maxBytes, sizeHint)
+    } catch (error: FileOpException) {
+        throw ImageReadException(
+            if (error.code == "tooLarge") "tooLarge" else "failed",
+            error.systemError,
+        )
+    }
+}
+
+private fun queryImageSizeHint(contentResolver: ContentResolver, uri: Uri): Long? {
+    val cursor = runCatching {
+        contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
+    }.getOrNull() ?: return null
+    cursor.use { c ->
+        if (!c.moveToFirst()) return null
+        val idx = c.getColumnIndex(OpenableColumns.SIZE)
+        if (idx < 0 || c.isNull(idx)) return null
+        return c.getLong(idx).takeIf { it >= 0L }
+    }
+}
+
+internal fun readImageStreamToBoundedPng(
+    input: InputStream,
+    sizeHint: Long?,
     maxEdgePx: Int,
     maxBytes: Long,
-    emptyOnNotFound: Boolean = false,
     allowDownscale: Boolean = false,
+    decodeAndEncodeFallback: (ByteArray, Int, Long, Boolean) -> ByteArray = ::decodeBitmapToBoundedPng,
+): ByteArray {
+    if (maxEdgePx <= 0 || maxBytes <= 0L) {
+        throw ImageReadException("failed")
+    }
+    val rawBytes = readBoundedImageStream(input, maxBytes, sizeHint)
+    var returnedRaw = false
+    try {
+        when (inspectBoundedPng(rawBytes, maxEdgePx, maxBytes)) {
+            is PngInspectionResult.Compliant -> {
+                returnedRaw = true
+                return rawBytes
+            }
+            is PngInspectionResult.Oversize -> {
+                if (!allowDownscale) {
+                    throw ImageReadException("tooLarge")
+                }
+                return decodeAndEncodeFallback(rawBytes, maxEdgePx, maxBytes, true)
+            }
+            PngInspectionResult.Malformed -> throw ImageReadException("failed")
+            PngInspectionResult.NotPng -> {
+                return decodeAndEncodeFallback(rawBytes, maxEdgePx, maxBytes, allowDownscale)
+            }
+        }
+    } finally {
+        if (!returnedRaw) {
+            rawBytes.fill(0)
+        }
+    }
+}
+
+private fun decodeBitmapToBoundedPng(
+    rawBytes: ByteArray,
+    maxEdgePx: Int,
+    maxBytes: Long,
+    allowDownscale: Boolean,
 ): ByteArray {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    contentResolver.openInputStream(uri)?.use { stream ->
-        BitmapFactory.decodeStream(stream, null, bounds)
-    } ?: throw ImageReadException(if (emptyOnNotFound) "empty" else "failed")
-
-    if (allowDownscale) {
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || maxEdgePx <= 0) {
-            throw ImageReadException("failed")
-        }
-    } else {
+    BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+        throw ImageReadException("failed")
+    }
+    if (!allowDownscale) {
         validateImageBounds(bounds.outWidth, bounds.outHeight, maxEdgePx)
     }
 
+    val sampleSize = if (allowDownscale) {
+        computeInSampleSize(bounds.outWidth, bounds.outHeight, maxEdgePx)
+    } else {
+        1
+    }
+    ensureJvmPixelBudgetSafe(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize)
     val decodeOptions = BitmapFactory.Options().apply {
         inPreferredConfig = Bitmap.Config.ARGB_8888
         if (allowDownscale) {
-            inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, maxEdgePx)
+            inSampleSize = sampleSize
         }
     }
-    val decoded = contentResolver.openInputStream(uri)?.use { stream ->
-        BitmapFactory.decodeStream(stream, null, decodeOptions)
-    } ?: throw ImageReadException("failed")
+    val decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOptions)
+        ?: throw ImageReadException("failed")
 
     val bounded = if (allowDownscale && maxOf(decoded.width, decoded.height) > maxEdgePx) {
         val (targetW, targetH) = computeBoundedDimensions(decoded.width, decoded.height, maxEdgePx)
+        ensureJvmPixelBudgetSafe(targetW, targetH)
         try {
             Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
         } finally {
@@ -186,249 +250,30 @@ internal fun readImageUriToBoundedPng(
     return compressBitmapToBoundedPng(bounded, maxBytes)
 }
 
-internal fun encodeGrayscalePngFromLuma(
-    luma: ByteArray,
-    width: Int,
-    height: Int,
-    rowStride: Int,
-    pixelStride: Int,
-    rotationDegrees: Int,
+internal fun readImageUriToBoundedPng(
+    contentResolver: ContentResolver,
+    uri: Uri,
     maxEdgePx: Int,
     maxBytes: Long,
+    emptyOnNotFound: Boolean = false,
+    allowDownscale: Boolean = false,
 ): ByteArray {
-    if (width <= 0 || height <= 0 || rowStride < width || pixelStride <= 0 || maxBytes <= 0L) {
+    if (maxEdgePx <= 0 || maxBytes <= 0L) {
         throw ImageReadException("failed")
     }
-    val minBufferBytes =
-        (height.toLong() - 1L) * rowStride.toLong() +
-            (width.toLong() - 1L) * pixelStride.toLong() +
-            1L
-    if (luma.size.toLong() < minBufferBytes) {
-        throw ImageReadException("failed")
+    val sizeHint = queryImageSizeHint(contentResolver, uri)
+    if (sizeHint != null && sizeHint > maxBytes) {
+        throw ImageReadException("tooLarge")
     }
-    val normalizedRotation = ((rotationDegrees % 360) + 360) % 360
-    if (
-        normalizedRotation != 0 &&
-        normalizedRotation != 90 &&
-        normalizedRotation != 180 &&
-        normalizedRotation != 270
-    ) {
-        throw ImageReadException("failed")
-    }
-    val (effWidth, effHeight) = effectiveRotatedSize(width, height, normalizedRotation)
-    val (targetWidth, targetHeight) = computeBoundedDimensions(effWidth, effHeight, maxEdgePx)
-
-    fun sampleRotated(rx: Int, ry: Int): Int {
-        val sx: Int
-        val sy: Int
-        when (normalizedRotation) {
-            0 -> {
-                sx = rx
-                sy = ry
-            }
-            90 -> {
-                sx = ry
-                sy = height - 1 - rx
-            }
-            180 -> {
-                sx = width - 1 - rx
-                sy = height - 1 - ry
-            }
-            else -> {
-                sx = width - 1 - ry
-                sy = rx
-            }
-        }
-        return luma[sy * rowStride + sx * pixelStride].toInt() and 0xFF
-    }
-
-    val needsDownscale = targetWidth != effWidth || targetHeight != effHeight
-    val x0 = if (needsDownscale) IntArray(targetWidth) else null
-    val x1 = if (needsDownscale) IntArray(targetWidth) else null
-    val wx = if (needsDownscale) IntArray(targetWidth) else null
-    if (needsDownscale) {
-        for (tx in 0 until targetWidth) {
-            val srcX = ((tx + 0.5) * effWidth.toDouble() / targetWidth.toDouble() - 0.5)
-                .coerceIn(0.0, (effWidth - 1).toDouble())
-            val ix0 = srcX.toInt().coerceIn(0, effWidth - 1)
-            val ix1 = (ix0 + 1).coerceAtMost(effWidth - 1)
-            val frac = ((srcX - ix0) * 256.0).roundToInt().coerceIn(0, 256)
-            x0!![tx] = ix0
-            x1!![tx] = ix1
-            wx!![tx] = frac
-        }
-    }
-
-    val idatStream = ByteArrayOutputStream()
-    val scanline = ByteArray(1 + targetWidth)
-    val deflateChunk = ByteArray(8192)
-    val deflater = Deflater(Deflater.DEFAULT_COMPRESSION)
-    try {
-        for (ty in 0 until targetHeight) {
-            scanline[0] = 0 // PNG filter type 0 (None)
-            if (!needsDownscale) {
-                for (tx in 0 until targetWidth) {
-                    scanline[1 + tx] = sampleRotated(tx, ty).toByte()
-                }
-            } else {
-                val srcY = ((ty + 0.5) * effHeight.toDouble() / targetHeight.toDouble() - 0.5)
-                    .coerceIn(0.0, (effHeight - 1).toDouble())
-                val iy0 = srcY.toInt().coerceIn(0, effHeight - 1)
-                val iy1 = (iy0 + 1).coerceAtMost(effHeight - 1)
-                val wy = ((srcY - iy0) * 256.0).roundToInt().coerceIn(0, 256)
-                val invWy = 256 - wy
-                val x0Arr = x0!!
-                val x1Arr = x1!!
-                val wxArr = wx!!
-                for (tx in 0 until targetWidth) {
-                    val fWx = wxArr[tx]
-                    val invWx = 256 - fWx
-                    val p00 = sampleRotated(x0Arr[tx], iy0)
-                    val p10 = sampleRotated(x1Arr[tx], iy0)
-                    val p01 = sampleRotated(x0Arr[tx], iy1)
-                    val p11 = sampleRotated(x1Arr[tx], iy1)
-                    val topBlend = p00 * invWx + p10 * fWx
-                    val botBlend = p01 * invWx + p11 * fWx
-                    val blended = (topBlend * invWy + botBlend * wy + 32768) shr 16
-                    scanline[1 + tx] = blended.coerceIn(0, 255).toByte()
-                }
-            }
-            deflater.setInput(scanline)
-            while (!deflater.needsInput()) {
-                val produced = deflater.deflate(deflateChunk)
-                if (produced > 0) {
-                    idatStream.write(deflateChunk, 0, produced)
-                }
-            }
-        }
-        deflater.finish()
-        while (!deflater.finished()) {
-            val produced = deflater.deflate(deflateChunk)
-            if (produced > 0) {
-                idatStream.write(deflateChunk, 0, produced)
-            } else {
-                break
-            }
-        }
-    } finally {
-        scanline.fill(0)
-        deflateChunk.fill(0)
-        deflater.end()
-    }
-
-    val idatBytes = idatStream.toByteArray()
-    val pngStream = ByteArrayOutputStream(idatBytes.size + 64)
-    try {
-        pngStream.write(PNG_SIGNATURE)
-        val ihdr = ByteBuffer.allocate(13)
-            .putInt(targetWidth)
-            .putInt(targetHeight)
-            .put(8.toByte()) // 8-bit samples
-            .put(0.toByte()) // Color type 0: grayscale
-            .put(0.toByte()) // Deflate compression
-            .put(0.toByte()) // Adaptive filter
-            .put(0.toByte()) // Non-interlaced
-            .array()
-        writePngChunk(pngStream, PNG_CHUNK_IHDR, ihdr)
-        writePngChunk(pngStream, PNG_CHUNK_IDAT, idatBytes)
-        writePngChunk(pngStream, PNG_CHUNK_IEND, PNG_EMPTY_BYTES)
-    } finally {
-        idatBytes.fill(0)
-    }
-    return validateEncodedBudget(pngStream.toByteArray(), maxBytes)
-}
-
-private val PNG_SIGNATURE = byteArrayOf(
-    0x89.toByte(),
-    0x50,
-    0x4E,
-    0x47,
-    0x0D,
-    0x0A,
-    0x1A,
-    0x0A,
-)
-private val PNG_CHUNK_IHDR = byteArrayOf(0x49, 0x48, 0x44, 0x52)
-private val PNG_CHUNK_IDAT = byteArrayOf(0x49, 0x44, 0x41, 0x54)
-private val PNG_CHUNK_IEND = byteArrayOf(0x49, 0x45, 0x4E, 0x44)
-private val PNG_EMPTY_BYTES = ByteArray(0)
-
-private fun writePngChunk(out: ByteArrayOutputStream, type: ByteArray, data: ByteArray) {
-    val lenBytes = ByteBuffer.allocate(4).putInt(data.size).array()
-    out.write(lenBytes)
-    out.write(type)
-    if (data.isNotEmpty()) {
-        out.write(data)
-    }
-    val crc = CRC32().apply {
-        update(type)
-        if (data.isNotEmpty()) {
-            update(data)
-        }
-    }.value.toInt()
-    val crcBytes = ByteBuffer.allocate(4).putInt(crc).array()
-    out.write(crcBytes)
-}
-
-internal fun encodeGrayscalePngFromJpeg(
-    jpegBytes: ByteArray,
-    rotationDegrees: Int,
-    maxEdgePx: Int,
-    maxBytes: Long,
-): ByteArray {
-    try {
-        if (jpegBytes.isEmpty() || maxEdgePx <= 0 || maxBytes <= 0L) {
-            throw ImageReadException("failed")
-        }
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, bounds)
-        val (effW, effH) = effectiveRotatedSize(bounds.outWidth, bounds.outHeight, rotationDegrees)
-        val (targetW, targetH) = computeBoundedDimensions(effW, effH, maxEdgePx)
-
-        val decodeOptions = BitmapFactory.Options().apply {
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-            inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, maxEdgePx)
-        }
-        val decoded = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, decodeOptions)
-            ?: throw ImageReadException("failed")
-
-        val normalizedRotation = ((rotationDegrees % 360) + 360) % 360
-        val rotated = if (normalizedRotation == 0) {
-            decoded
-        } else {
-            try {
-                val matrix = Matrix().apply { postRotate(normalizedRotation.toFloat()) }
-                Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, false)
-            } finally {
-                decoded.recycle()
-            }
-        }
-
-        val scaled = if (maxOf(rotated.width, rotated.height) > maxEdgePx) {
-            try {
-                Bitmap.createScaledBitmap(rotated, targetW, targetH, true)
-            } finally {
-                rotated.recycle()
-            }
-        } else {
-            rotated
-        }
-
-        val grayscale = try {
-            val out = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(out)
-            val paint = Paint().apply {
-                colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
-            }
-            canvas.drawBitmap(scaled, 0f, 0f, paint)
-            out
-        } finally {
-            scaled.recycle()
-        }
-        return compressBitmapToBoundedPng(grayscale, maxBytes)
-    } finally {
-        jpegBytes.fill(0)
-    }
+    return contentResolver.openInputStream(uri)?.use { stream ->
+        readImageStreamToBoundedPng(
+            input = stream,
+            sizeHint = sizeHint,
+            maxEdgePx = maxEdgePx,
+            maxBytes = maxBytes,
+            allowDownscale = allowDownscale,
+        )
+    } ?: throw ImageReadException(if (emptyOnNotFound) "empty" else "failed")
 }
 
 private fun compressBitmapToBoundedPng(bitmap: Bitmap, maxBytes: Long): ByteArray {

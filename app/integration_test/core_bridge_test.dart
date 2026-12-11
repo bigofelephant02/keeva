@@ -37,7 +37,7 @@ void main() {
     await file.writeAsBytes(base64Decode(vaultB64));
     final platform = SyntheticPlatform([file]);
     final host = EffectHost(platform);
-    await host.run(access.startAccess(appDataDir: dir.path));
+    await host.run(access.startAccess(supportDir: dir.path));
     addTearDown(host.dispose);
     await t.pumpWidget(KeeluneApp(host: host, platform: platform));
     await settle(t);

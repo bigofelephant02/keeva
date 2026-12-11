@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
 import 'k_context.dart';
-import 'k_surface.dart' show KSurfaceGradient;
+import 'k_surface.dart' show KGlassSurface, KSurfaceGradient;
 
 /// 编辑中的输入框更新了撤销或重做状态。
 class KTextHistoryChanged extends Notification {
@@ -342,17 +342,19 @@ class _KInputSurfaceState extends State<KInputSurface> {
         ],
       ),
     );
+    final blurPill = liquidPill && !KGlassSurface.isNestedBlur(context);
     final surface = widget.pill && !inline
         ? ClipRRect(
             borderRadius: radius,
-            child: BackdropFilter(
-              enabled: liquidPill,
-              filter: ImageFilter.blur(
-                sigmaX: KLiquid.searchBlur,
-                sigmaY: KLiquid.searchBlur,
-              ),
-              child: field,
-            ),
+            child: blurPill
+                ? BackdropFilter(
+                    filter: ImageFilter.blur(
+                      sigmaX: KLiquid.searchBlur,
+                      sigmaY: KLiquid.searchBlur,
+                    ),
+                    child: field,
+                  )
+                : field,
           )
         : field;
 

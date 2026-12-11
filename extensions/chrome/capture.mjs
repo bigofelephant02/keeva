@@ -1,6 +1,5 @@
-const MAX_EDGE = 2048;
-const MAX_BYTES = 2 * 1024 * 1024;
-const CHUNK_BYTES = 32768;
+import { encodeBase64Url } from './crypto/codec.mjs';
+import { CHUNK_BYTES, MAX_CAPTURE_BYTES, MAX_CHUNKS, MAX_EDGE_PX } from './protocol.mjs';
 
 function failure(code) {
   return Object.assign(new Error(code), {code});
@@ -10,11 +9,7 @@ export function encodeChunk(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > CHUNK_BYTES) {
     throw failure('invalidUpload');
   }
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 8192) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
-  }
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  return encodeBase64Url(bytes);
 }
 
 // Only the trusted worker may call this after a popup or command gesture.
@@ -34,10 +29,10 @@ export async function capturePage(browser, windowId) {
     if (!Number.isSafeInteger(bitmap.width) || !Number.isSafeInteger(bitmap.height) || bitmap.width < 1 || bitmap.height < 1) {
       throw failure('invalidImage');
     }
-    if (Math.max(bitmap.width, bitmap.height) <= MAX_EDGE) {
+    if (Math.max(bitmap.width, bitmap.height) <= MAX_EDGE_PX) {
       output = raw.slice();
     } else {
-      const scale = MAX_EDGE / Math.max(bitmap.width, bitmap.height);
+      const scale = MAX_EDGE_PX / Math.max(bitmap.width, bitmap.height);
       const width = Math.max(1, Math.floor(bitmap.width * scale));
       const height = Math.max(1, Math.floor(bitmap.height * scale));
       canvas = new OffscreenCanvas(width, height);
@@ -48,8 +43,9 @@ export async function capturePage(browser, windowId) {
       output = new Uint8Array(await png.arrayBuffer());
     }
     if (output.length === 0) throw failure('invalidImage');
-    if (output.length > MAX_BYTES) throw failure('tooLarge');
-    const result = {bytes: output, mime: 'image/png', chunkCount: Math.ceil(output.length / CHUNK_BYTES)};
+    const chunkCount = Math.ceil(output.length / CHUNK_BYTES);
+    if (output.length > MAX_CAPTURE_BYTES || chunkCount > MAX_CHUNKS) throw failure('tooLarge');
+    const result = {bytes: output, mime: 'image/png', chunkCount};
     output = undefined;
     return result;
   } finally {

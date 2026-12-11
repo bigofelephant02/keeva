@@ -1,4 +1,8 @@
+use super::lease::LIFETIME_MS;
+use super::protocol::SUMMARY_CHARS;
 use super::*;
+use crate::autofill::OTP_FIELD;
+use keepass::db::fields;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -37,7 +41,7 @@ fn database() -> Database {
     entry.set_unprotected(fields::URL, SITE);
     entry.set_unprotected(fields::USERNAME, "fixture user");
     entry.set_protected(fields::PASSWORD, "fixture password");
-    entry.set_protected("otp", OTP);
+    entry.set_protected(OTP_FIELD, OTP);
     db
 }
 fn open(db: &Database) -> Vault<'_> {
@@ -564,4 +568,59 @@ fn empty_fields_cannot_offer_an_entry_for_the_requested_form() {
             .unwrap()
             .is_empty()
     );
+}
+
+#[test]
+fn injected_clock_expires_requests_without_wall_advance_and_survives_clear() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct FakeClock(AtomicU64);
+    impl crate::Clock for FakeClock {
+        fn wall_ms(&self) -> u64 {
+            self.0.load(Ordering::SeqCst)
+        }
+        fn monotonic_ms(&self) -> u64 {
+            self.0.load(Ordering::SeqCst)
+        }
+    }
+
+    let db = database();
+    let clock = Arc::new(FakeClock(AtomicU64::new(500)));
+    let mut r = Client {
+        requests: Requests::with_clock(clock.clone()),
+        slot: UnlockSlot::default(),
+    };
+    let pick = choose(&mut r, &query("password"), open(&db), 1_000);
+    clock.0.fetch_add(LIFETIME_MS, Ordering::SeqCst);
+    assert_eq!(response(&mut r, &pick, open(&db), 1_001)["code"], "denied");
+
+    r.clear();
+    let pick = choose(&mut r, &query("password"), open(&db), 2_000);
+    clock.0.fetch_add(LIFETIME_MS, Ordering::SeqCst);
+    assert_eq!(response(&mut r, &pick, open(&db), 2_001)["code"], "denied");
+}
+
+#[test]
+fn right_sized_ipc_packet_avoids_full_frame_preallocation_while_enforcing_wire_limit() {
+    let db = database();
+    let mut r = Client::default();
+
+    let Action::Reply(locked_pkt) = send(&mut r, &query("username"), locked(), 1) else {
+        panic!("expected locked reply");
+    };
+    assert!(locked_pkt.buffer_capacity() < 1024);
+
+    let mut r = Client::default();
+    let Action::Reply(cand_pkt) = send(&mut r, &query("usernamePassword"), open(&db), 1) else {
+        panic!("expected candidates reply");
+    };
+    assert!(cand_pkt.buffer_capacity() < 2048);
+
+    let parsed: Value = serde_json::from_slice(&cand_pkt).unwrap();
+    let pick = release(&query("usernamePassword"), &parsed["items"][0]);
+    let Action::Reply(rel_pkt) = send(&mut r, &pick, open(&db), 2) else {
+        panic!("expected released reply");
+    };
+    assert!(rel_pkt.buffer_capacity() < 2048);
+    assert!(rel_pkt.len() <= MAX_PLAINTEXT);
 }

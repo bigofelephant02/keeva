@@ -1,11 +1,16 @@
 //! Session-bound reading and device-local library navigation.
+mod index;
+pub(super) use index::BrowseIndex;
+
 use super::{
-    ClipboardField, ClipboardSource, Core, Effect, OpenError, PendingUrl, Reply, State, Unlocked,
+    ClipboardField, ClipboardSource, Core, Effect, OpenError, PendingUrl, Reply, State, TokenOwner,
+    Unlocked,
 };
 use crate::storage::write_json;
 use crate::template::Template;
 use crate::url::website_address;
-use crate::view::{bin, entry_detail, field_text, plain};
+pub use crate::view::{EntryGlyphKind, FieldRole, RemoveMenuKind};
+use crate::view::{bin, entry_detail, field_text};
 use crate::{EntryDetail, GroupNode};
 use keepass::Database;
 use keepass::db::{EntryRef, GroupId, fields};
@@ -37,7 +42,7 @@ pub enum Order {
 }
 
 #[derive(Default, Clone, Serialize, Deserialize)]
-struct Library {
+pub(super) struct Library {
     scope: Scope,
     #[serde(default)]
     recycled_group: bool,
@@ -46,7 +51,10 @@ struct Library {
 
 pub(super) struct WorkspaceMetadata {
     file: PathBuf,
+    write_lock: Mutex<()>,
     libraries: Mutex<BTreeMap<String, Library>>,
+    #[cfg(test)]
+    update_hook: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
 }
 
 impl WorkspaceMetadata {
@@ -58,7 +66,10 @@ impl WorkspaceMetadata {
             .unwrap_or_default();
         Self {
             file,
+            write_lock: Mutex::new(()),
             libraries: Mutex::new(libraries),
+            #[cfg(test)]
+            update_hook: Mutex::new(None),
         }
     }
 
@@ -72,18 +83,38 @@ impl WorkspaceMetadata {
     }
 
     fn update(&self, id: &str, change: impl FnOnce(&mut Library)) -> Result<(), OpenError> {
-        let mut libraries = self.libraries.lock().unwrap_or_else(|e| e.into_inner());
-        let mut candidate = libraries.clone();
+        let _write = self.write_lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut candidate = self
+            .libraries
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         change(candidate.entry(id.to_owned()).or_default());
+        #[cfg(test)]
+        if let Some(hook) = self
+            .update_hook
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+        {
+            hook();
+        }
         write_json(&self.file, &candidate).map_err(|_| OpenError::Io)?;
-        *libraries = candidate;
+        *self.libraries.lock().unwrap_or_else(|e| e.into_inner()) = candidate;
         Ok(())
+    }
+
+    #[cfg(test)]
+    pub(super) fn set_update_hook(&self, hook: Option<Box<dyn Fn() + Send + Sync>>) {
+        *self.update_hook.lock().unwrap_or_else(|e| e.into_inner()) = hook;
     }
 }
 
 pub struct Start {
     pub session: String,
     pub groups: GroupNode,
+    /// Deleted groups inside the recycle bin, nested to the requested depth.
+    pub recycle_groups: Vec<GroupNode>,
     pub tags: Vec<String>,
     /// All entries outside the recycle bin.
     pub total_entries: u32,
@@ -91,6 +122,14 @@ pub struct Start {
     pub favorite_entries: u32,
     pub scope: Scope,
     pub write_restriction: Option<WriteRestriction>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DraftGroup {
+    pub id: String,
+    pub name: String,
+    pub depth: u32,
+    pub is_root: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,6 +161,9 @@ pub struct Row {
     pub created_at: Option<i64>,
     pub modified_at: Option<i64>,
     pub title_section: String,
+    pub glyph: EntryGlyphKind,
+    pub tone_slot: u8,
+    pub remove_menu: RemoveMenuKind,
 }
 pub struct Page {
     pub groups: Vec<GroupNode>,
@@ -136,6 +178,8 @@ pub struct Page {
     pub scope_name: Option<String>,
     pub parent_scope: Option<Scope>,
     pub in_recycle: bool,
+    pub show_sections: bool,
+    pub remove_menu: RemoveMenuKind,
 }
 
 pub(super) fn group_id(db: &Database, id: &str) -> Result<GroupId, OpenError> {
@@ -144,29 +188,8 @@ pub(super) fn group_id(db: &Database, id: &str) -> Result<GroupId, OpenError> {
     db.group(id).map(|g| g.id()).ok_or(OpenError::NoSuchItem)
 }
 
-fn group_node(db: &Database, id: GroupId, levels: u8, skip: Option<GroupId>) -> Option<GroupNode> {
-    let g = db.group(id)?;
-    let mut children: Vec<_> = if levels == 0 {
-        Vec::new()
-    } else {
-        g.group_ids()
-            .filter(|id| Some(*id) != skip)
-            .filter_map(|id| group_node(db, id, levels - 1, skip))
-            .collect()
-    };
-    children.sort_by_cached_key(|g| (title_key(&g.name), g.id.clone()));
-    Some(GroupNode {
-        id: id.uuid().to_string(),
-        name: g.name.clone(),
-        entry_count: g.entry_ids().count() as u32,
-        children,
-    })
-}
-
-pub(super) fn tags(db: &Database) -> BTreeSet<String> {
-    active_entries(db, &trash_groups(db))
-        .flat_map(|e| e.tags.clone())
-        .collect()
+pub(super) fn known_tags(unlocked: &mut Unlocked) -> BTreeSet<String> {
+    index::ensure(unlocked).known_tags()
 }
 
 // The saved tag identifier must not disclose the label to someone reading app preferences.
@@ -178,27 +201,13 @@ fn tag_id(library: &str, tag: &str) -> String {
     hex::encode(hash.finalize())
 }
 
-fn scope_for_storage(u: &Unlocked, library: &str, scope: Scope) -> Result<Scope, OpenError> {
-    match scope {
-        Scope::Tag(tag) => {
-            if !tags(&u.database).contains(&tag) {
-                return Err(OpenError::NoSuchItem);
-            }
-            Ok(Scope::Tag(tag_id(library, &tag)))
-        }
-        Scope::Group(ref id) => {
-            group_id(&u.database, id)?;
-            Ok(scope)
-        }
-        _ => Ok(scope),
-    }
-}
-
 fn title_key(text: &str) -> String {
     let mut result = String::new();
     for ch in text.trim().chars() {
         if let Some(p) = ch.to_pinyin() {
-            result.push_str(&p.plain().to_ascii_uppercase());
+            for byte in p.plain().bytes() {
+                result.push(byte.to_ascii_uppercase() as char);
+            }
         } else {
             result.extend(ch.to_uppercase());
         }
@@ -272,150 +281,6 @@ pub(crate) fn trash_groups(db: &Database) -> HashSet<GroupId> {
         .unwrap_or_default()
 }
 
-fn active_entries<'a>(
-    db: &'a Database,
-    trash: &'a HashSet<GroupId>,
-) -> impl Iterator<Item = EntryRef<'a>> {
-    db.iter_all_entries()
-        .filter(|e| !trash.contains(&e.parent().id()))
-}
-
-fn browse(u: &Unlocked, prefs: &Library, q: Query<'_>) -> Result<Page, OpenError> {
-    let db = &u.database;
-    let recycle = bin(db);
-    let trash = trash_groups(db);
-    let search = q.text.trim().to_lowercase();
-    let scope_group = match q.scope {
-        Scope::Group(id) => Some(group_id(db, id)?),
-        Scope::Recycle => recycle,
-        _ => None,
-    };
-    let searching = !search.is_empty();
-    let descendants = scope_group
-        .filter(|_| searching)
-        .map(|root| subtree(db, root, recycle));
-    let mut groups = Vec::new();
-    if !searching
-        && let Some(id) = scope_group
-        && let Some(node) = group_node(db, id, 1, recycle)
-    {
-        groups = node.children;
-    }
-    let mut rows = Vec::new();
-    let mut total_entries = 0;
-    let mut favorite_entries = 0;
-    for e in db.iter_all_entries() {
-        let g = e.parent();
-        let group = g.id();
-        let in_trash = trash.contains(&group);
-        let raw_id = e.id().uuid().to_string();
-        let favorite = prefs.favorites.contains(&raw_id);
-        if !in_trash {
-            total_entries += 1;
-            favorite_entries += u32::from(favorite);
-        }
-        let matches_scope = match q.scope {
-            Scope::All => !in_trash,
-            Scope::Favorites => !in_trash && favorite,
-            Scope::Tag(tag) => !in_trash && e.tags.iter().any(|t| t == tag),
-            Scope::Recycle => !searching && Some(group) == scope_group,
-            Scope::Group(_) if searching => {
-                !in_trash && descendants.as_ref().is_some_and(|s| s.contains(&group))
-            }
-            Scope::Group(_) => Some(group) == scope_group,
-        };
-        if !matches_scope {
-            continue;
-        }
-        let title = plain(e.fields.get(fields::TITLE));
-        let username = plain(e.fields.get(fields::USERNAME));
-        if searching
-            && ![
-                title.as_ref(),
-                username.as_ref(),
-                plain(e.fields.get(fields::URL)).as_ref(),
-            ]
-            .into_iter()
-            .flatten()
-            .any(|val| val.to_lowercase().contains(&search))
-        {
-            continue;
-        }
-        let key = title_key(title.as_deref().unwrap_or_default());
-        let title_section = key
-            .chars()
-            .next()
-            .filter(char::is_ascii_uppercase)
-            .unwrap_or('#')
-            .to_string();
-        let template = Template::from_entry(&e);
-        rows.push((
-            key,
-            Row {
-                id: format!("{}/{}", u.workspace, raw_id),
-                title,
-                username,
-                favorite,
-                safe_note: template == Some(Template::SecureNote),
-                template,
-                recycled: in_trash,
-                custom_icon_id: match e.icon() {
-                    Some(keepass::db::Icon::Custom(id)) => Some(id.uuid().to_string()),
-                    _ => None,
-                },
-                icon_id: match e.icon() {
-                    Some(keepass::db::Icon::BuiltIn(id)) => u32::try_from(*id).ok(),
-                    _ => None,
-                },
-                group_id: group.uuid().to_string(),
-                group_name: g.name.clone(),
-                title_section,
-                created_at: e.times.creation.map(|t| t.and_utc().timestamp()),
-                modified_at: e.times.last_modification.map(|t| t.and_utc().timestamp()),
-            },
-        ));
-    }
-    rows.sort_by(|(ka, a), (kb, b)| {
-        let value = match q.order {
-            Order::Title => ka.cmp(kb),
-            Order::Created => a.created_at.cmp(&b.created_at),
-            Order::Modified => a.modified_at.cmp(&b.modified_at),
-        };
-        (if q.descending { value.reverse() } else { value }).then_with(|| a.id.cmp(&b.id))
-    });
-    let total = rows.len() as u32;
-    let selected_matches = q
-        .selected
-        .is_some_and(|id| rows.iter().any(|(_, entry)| entry.id == id));
-    let group = scope_group.and_then(|id| db.group(id));
-    let scope_name = group.as_ref().map(|g| g.name.clone());
-    let parent_scope = if let Scope::Group(_) = q.scope {
-        group.as_ref().and_then(|g| g.parent()).map(|g| {
-            if Some(g.id()) == recycle {
-                Scope::Recycle
-            } else if g.id() == db.root().id() {
-                Scope::All
-            } else {
-                Scope::Group(g.id().uuid().to_string())
-            }
-        })
-    } else {
-        None
-    };
-    Ok(Page {
-        in_recycle: matches!(q.scope, Scope::Recycle)
-            || scope_group.is_some_and(|id| trash.contains(&id)),
-        scope_name,
-        parent_scope,
-        groups,
-        entries: rows.into_iter().map(|(_, row)| row).collect(),
-        total,
-        total_entries,
-        favorite_entries,
-        selected_matches,
-    })
-}
-
 impl Core {
     fn workspace_settings<'a>(
         &'a self,
@@ -428,97 +293,85 @@ impl Core {
 
     pub fn workspace_start(&self, navigation_depth: u8) -> Result<Start, OpenError> {
         self.with(|s| {
-            let u = s.unlocked.as_ref().ok_or(OpenError::StaleSession)?;
-            let (store, key) = self.workspace_settings(s)?;
-            let saved = store.read(key);
-            let trash = trash_groups(&u.database);
-            let mut tags = BTreeSet::new();
-            let mut total_entries = 0;
-            let mut favorite_entries = 0;
-            for entry in active_entries(&u.database, &trash) {
-                tags.extend(entry.tags.iter().cloned());
-                total_entries += 1;
-                if !saved.favorites.is_empty()
-                    && saved.favorites.contains(&entry.id().uuid().to_string())
-                {
-                    favorite_entries += 1;
-                }
-            }
-            let scope = match saved.scope {
-                Scope::Tag(hash) => tags
-                    .iter()
-                    .find(|t| tag_id(key, t) == hash)
-                    .cloned()
-                    .map(Scope::Tag)
-                    .unwrap_or_default(),
-                Scope::Group(id) => match group_id(&u.database, &id) {
-                    Ok(group) if trash.contains(&group) == saved.recycled_group => Scope::Group(id),
-                    _ => Scope::All,
-                },
-                scope => scope,
+            let data = self.local_data.get().ok_or(OpenError::StaleSession)?;
+            let (saved, restriction) = {
+                let u = s.unlocked.as_ref().ok_or(OpenError::StaleSession)?;
+                let target = s.access.target.as_ref().ok_or(OpenError::StaleSession)?;
+                (data.workspace.read(&target.id), write_restriction(s, u))
             };
-            Ok(Start {
-                session: u.workspace.clone(),
-                groups: group_node(
-                    &u.database,
-                    u.database.root().id(),
-                    navigation_depth,
-                    bin(&u.database),
-                )
-                .ok_or(OpenError::NoSuchItem)?,
-                tags: tags.into_iter().collect(),
-                total_entries,
-                favorite_entries,
-                write_restriction: write_restriction(s, u),
-                scope,
-            })
+            let library_key = s
+                .access
+                .target
+                .as_ref()
+                .ok_or(OpenError::StaleSession)?
+                .id
+                .as_str();
+            let u = s.unlocked.as_mut().ok_or(OpenError::StaleSession)?;
+            index::ensure(u).start(&saved, library_key, navigation_depth, restriction)
         })
     }
 
     pub fn workspace_browse(&self, session: &str, q: Query<'_>) -> Result<Page, OpenError> {
         self.with(|s| {
-            let u = unlocked(s, session)?;
+            let _ = unlocked(s, session)?;
             let (store, key) = self.workspace_settings(s)?;
-            browse(u, &store.read(key), q)
+            let prefs = store.read(key);
+            let u = unlocked_mut(s, session)?;
+            index::ensure(u).browse(&prefs, q)
+        })
+    }
+
+    pub fn workspace_draft_groups(&self, session: &str) -> Result<Vec<DraftGroup>, OpenError> {
+        self.with(|s| {
+            let u = unlocked_mut(s, session)?;
+            Ok(index::ensure(u).draft_groups())
         })
     }
     pub fn workspace_remember(&self, session: &str, scope: Scope) -> Result<(), OpenError> {
-        self.with(|s| {
-            let u = unlocked(s, session)?;
-            let (store, key) = self.workspace_settings(s)?;
-            let scope = scope_for_storage(u, key, scope)?;
-            let recycled_group = if let Scope::Group(id) = &scope {
-                trash_groups(&u.database).contains(&group_id(&u.database, id)?)
-            } else {
-                false
-            };
-            store.update(key, |p| {
-                p.scope = scope;
-                p.recycled_group = recycled_group;
-            })
+        let (store, key, scope, recycled_group) = self.with(|s| {
+            let _ = unlocked(s, session)?;
+            let data = self.local_data.get().ok_or(OpenError::StaleSession)?;
+            let target = s.access.target.as_ref().ok_or(OpenError::StaleSession)?;
+            let u = s
+                .unlocked
+                .as_mut()
+                .filter(|u| u.workspace == session)
+                .ok_or(OpenError::StaleSession)?;
+            let (scope, recycled_group) = index::ensure(u).scope_for_storage(&target.id, scope)?;
+            Ok((&data.workspace, target.id.clone(), scope, recycled_group))
+        })?;
+        store.update(&key, |p| {
+            p.scope = scope;
+            p.recycled_group = recycled_group;
         })
     }
+
     pub fn workspace_favorite(
         &self,
         session: &str,
         id: &str,
         favorite: bool,
     ) -> Result<(), OpenError> {
-        self.with(|s| {
-            let u = unlocked(s, session)?;
-            let e = entry_ref(u, id)?;
-            if trash_groups(&u.database).contains(&e.parent().id()) {
+        let (store, key, raw) = self.with(|s| {
+            let (raw, parent_group) = {
+                let u = unlocked(s, session)?;
+                let e = entry_ref(u, id)?;
+                (e.id().uuid().to_string(), e.parent().id())
+            };
+            let u = unlocked_mut(s, session)?;
+            if index::ensure(u).is_in_trash(parent_group) {
                 return Err(OpenError::NoSuchItem);
             }
-            let raw = e.id().uuid().to_string();
-            let (store, key) = self.workspace_settings(s)?;
-            store.update(key, |p| {
-                if favorite {
-                    p.favorites.insert(raw);
-                } else {
-                    p.favorites.remove(&raw);
-                }
-            })
+            let data = self.local_data.get().ok_or(OpenError::StaleSession)?;
+            let target = s.access.target.as_ref().ok_or(OpenError::StaleSession)?;
+            Ok((&data.workspace, target.id.clone(), raw))
+        })?;
+        store.update(&key, |p| {
+            if favorite {
+                p.favorites.insert(raw);
+            } else {
+                p.favorites.remove(&raw);
+            }
         })
     }
     /// Read only a visible entry's custom PNG. Keep image payloads out of list projections.
@@ -575,17 +428,26 @@ impl Core {
                 return Err(OpenError::Busy);
             }
             let entry = entry_ref(u, id)?;
-            if trash_groups(&u.database).contains(&entry.parent().id()) {
+            let in_trash = u
+                .browse_index
+                .as_ref()
+                .filter(|idx| idx.snapshot() == u.snapshot)
+                .map_or_else(
+                    || trash_groups(&u.database).contains(&entry.parent().id()),
+                    |idx| idx.is_in_trash(entry.parent().id()),
+                );
+            if in_trash {
                 return Err(OpenError::NoSuchItem);
             }
             let address = field_text(&entry, fields::URL).map_err(|_| OpenError::InvalidWebsite)?;
             let address = website_address(&address)?;
-            let token = s.token();
+            let token = s.tokens.issue(TokenOwner::WebsiteOpen);
             unlocked_mut(s, session)?.pending_url = Some(PendingUrl {
                 token,
                 claimed: false,
             });
             Ok(Reply {
+                http_tasks: Vec::new(),
                 effects: vec![Effect::OpenUrl {
                     token,
                     url: address.into(),
@@ -603,6 +465,9 @@ impl Core {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;
 
 #[cfg(test)]
 mod metadata_tests {
@@ -644,5 +509,291 @@ mod metadata_tests {
         let after_save = core.workspace_start(1).unwrap();
         assert_eq!(after_save.scope, Scope::Favorites);
         assert_eq!(after_save.favorite_entries, 1);
+    }
+
+    #[test]
+    fn root_group_entries_omit_group_name_while_child_groups_keep_theirs() {
+        let mut database = keepass::db::Database::new();
+        database.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        {
+            let mut root = database.root_mut();
+            root.name = "Root".into();
+            let mut root_entry = root.add_entry();
+            root_entry.set_unprotected(fields::TITLE, "In Root");
+            let mut child = root.add_group();
+            child.name = "Work".into();
+            let mut child_entry = child.add_entry();
+            child_entry.set_unprotected(fields::TITLE, "In Child");
+        }
+        let mut bytes = vec![];
+        database
+            .save(
+                &mut bytes,
+                keepass::DatabaseKey::new().with_password(PASSWORD),
+            )
+            .unwrap();
+
+        let dir = tempfile::tempdir().unwrap();
+        let core = Core::new();
+        core.start(dir.path().to_owned());
+        unlock_fixture(&core, dir.path(), &bytes, PASSWORD, 0);
+        let start = core.workspace_start(1).unwrap();
+        let page = core
+            .workspace_browse(
+                &start.session,
+                Query {
+                    scope: &Scope::All,
+                    text: "",
+                    order: Order::Title,
+                    descending: false,
+                    selected: None,
+                },
+            )
+            .unwrap();
+        let root_row = page
+            .entries
+            .iter()
+            .find(|e| e.title.as_deref() == Some("In Root"))
+            .unwrap();
+        let child_row = page
+            .entries
+            .iter()
+            .find(|e| e.title.as_deref() == Some("In Child"))
+            .unwrap();
+        assert_eq!(root_row.group_name, "");
+        assert_eq!(child_row.group_name, "Work");
+    }
+
+    #[test]
+    fn draft_set_tags_reuses_browse_index_and_stays_consistent_after_save_and_lock() {
+        use super::index::{build_count, reset_build_count};
+        use crate::session::{Event, Reply, draft, save};
+        use crate::{Effect, FileIdentity, FileRead, Outcome};
+        use keepass::{Database, DatabaseKey, config::KdfConfig};
+        use std::collections::VecDeque;
+        use zeroize::Zeroizing;
+
+        let mut database = Database::new();
+        database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+        let trash_uuid = {
+            let mut root = database.root_mut();
+            let mut active = root.add_entry();
+            active.set_unprotected(fields::TITLE, "Alpha");
+            active.tags.push("Work".into());
+
+            let mut trash = root.add_group();
+            trash.name = "Trash".into();
+            let mut discarded = trash.add_entry();
+            discarded.set_unprotected(fields::TITLE, "Trashed");
+            discarded.tags.push("TrashedTag".into());
+            trash.id().uuid()
+        };
+        database.meta.recyclebin_uuid = Some(trash_uuid);
+        let mut bytes = Vec::new();
+        database
+            .save(&mut bytes, DatabaseKey::new().with_password(PASSWORD))
+            .unwrap();
+
+        let dir = tempfile::tempdir().unwrap();
+        let core = Core::new();
+        core.start(dir.path().to_owned());
+        unlock_fixture(&core, dir.path(), &bytes, PASSWORD, 0);
+
+        let session = core.with(|s| s.unlocked.as_ref().unwrap().workspace.clone());
+        let draft_view = core
+            .begin_draft(
+                &session,
+                draft::Target::New {
+                    template: draft::Template::Login,
+                    group: None,
+                },
+            )
+            .unwrap();
+        let rev0 = core
+            .update_draft(
+                &session,
+                &draft_view.revision,
+                1,
+                draft::Change::SetValue {
+                    field: fields::TITLE.into(),
+                    value: Zeroizing::new("Tagged Entry".into()),
+                    edit_group: None,
+                },
+            )
+            .unwrap()
+            .revision;
+
+        reset_build_count();
+        let rev1 = core
+            .update_draft(
+                &session,
+                &rev0,
+                2,
+                draft::Change::SetTags(vec![
+                    Zeroizing::new("work".into()),
+                    Zeroizing::new("trashedtag".into()),
+                ]),
+            )
+            .unwrap();
+        assert_eq!(build_count(), 1);
+        assert!(core.with(|s| s.unlocked.as_ref().unwrap().browse_index.is_some()));
+        assert_eq!(
+            rev1.form
+                .tags
+                .iter()
+                .map(|tag| tag.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Work", "trashedtag"]
+        );
+
+        // Second SetTags and subsequent browse reuse the cached BrowseIndex without rebuilding.
+        let rev2 = core
+            .update_draft(
+                &session,
+                &rev1.revision,
+                3,
+                draft::Change::SetTags(vec![
+                    Zeroizing::new("work".into()),
+                    Zeroizing::new("Urgent".into()),
+                ]),
+            )
+            .unwrap();
+        let _ = core.workspace_start(1).unwrap();
+        assert_eq!(build_count(), 1);
+
+        // Verified save clears BrowseIndex; next SetTags rebuilds and canonicalizes new tag "Urgent".
+        let file = dir.path().join("fixture.kdbx");
+        let reply = core.request_draft_save(&session, &rev2.revision).unwrap();
+        let identity = FileIdentity {
+            scope: "test".into(),
+            value: "fixture".into(),
+        };
+        let mut events = reply.events;
+        let mut queue = VecDeque::from(reply.effects);
+        while let Some(effect) = queue.pop_front() {
+            let next: Reply = match effect {
+                Effect::ReadFile { token, .. } => core.report(
+                    Outcome::FileRead {
+                        token,
+                        result: Ok(FileRead {
+                            bytes: Zeroizing::new(std::fs::read(&file).unwrap()),
+                            identity: Some(identity.clone()),
+                            writable: Some(true),
+                        }),
+                    },
+                    1,
+                ),
+                Effect::AtomicReplace { token, bytes, .. } => {
+                    assert!(core.claim_effect(token));
+                    std::fs::write(&file, &*bytes).unwrap();
+                    core.report(
+                        Outcome::FileReplaced {
+                            token,
+                            result: Ok(Some(identity.clone())),
+                        },
+                        1,
+                    )
+                }
+                _ => continue,
+            };
+            events.extend(next.events);
+            queue.extend(next.effects);
+        }
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, Event::Save(save::Event::Saved { .. })))
+        );
+
+        let second_draft = core
+            .begin_draft(
+                &session,
+                draft::Target::New {
+                    template: draft::Template::Login,
+                    group: None,
+                },
+            )
+            .unwrap();
+        let second_tags = core
+            .update_draft(
+                &session,
+                &second_draft.revision,
+                1,
+                draft::Change::SetTags(vec![Zeroizing::new("urgent".into())]),
+            )
+            .unwrap();
+        assert_eq!(build_count(), 2);
+        assert_eq!(
+            second_tags
+                .form
+                .tags
+                .iter()
+                .map(|tag| tag.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Urgent"]
+        );
+
+        // Lock drops BrowseIndex and next unlock/SetTags rebuilds consistently from persisted database.
+        core.lock();
+        assert!(core.with(|s| s.unlocked.is_none()));
+        let saved_bytes = std::fs::read(&file).unwrap();
+        let unlocked_reply = {
+            let id = core.access_view().target.unwrap().id;
+            let unlock_req = core.submit_access_at(
+                crate::session::access::AccessIntent::UnlockWithPassword {
+                    id,
+                    secret: Zeroizing::new(PASSWORD.into()),
+                },
+                2,
+            );
+            let read_token = unlock_req
+                .effects
+                .into_iter()
+                .find_map(|e| match e {
+                    Effect::ReadFile { token, .. } => Some(token),
+                    _ => None,
+                })
+                .unwrap();
+            core.report(
+                Outcome::FileRead {
+                    token: read_token,
+                    result: Ok(FileRead {
+                        bytes: Zeroizing::new(saved_bytes),
+                        identity: Some(identity),
+                        writable: Some(true),
+                    }),
+                },
+                2,
+            )
+        };
+        assert!(unlocked_reply.events.contains(&Event::Unlocked));
+        let third_session = core.with(|s| s.unlocked.as_ref().unwrap().workspace.clone());
+        let third_draft = core
+            .begin_draft(
+                &third_session,
+                draft::Target::New {
+                    template: draft::Template::Login,
+                    group: None,
+                },
+            )
+            .unwrap();
+        let third_tags = core
+            .update_draft(
+                &third_session,
+                &third_draft.revision,
+                1,
+                draft::Change::SetTags(vec![Zeroizing::new("urgent".into())]),
+            )
+            .unwrap();
+        assert_eq!(build_count(), 3);
+        assert_eq!(
+            third_tags
+                .form
+                .tags
+                .iter()
+                .map(|tag| tag.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Urgent"]
+        );
     }
 }

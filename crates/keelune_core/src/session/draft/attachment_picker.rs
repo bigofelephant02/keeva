@@ -62,6 +62,7 @@ impl PendingPicker {
 
     fn finish(self, core: &Core, state: &State, status: Option<AttachmentPickerStatus>) -> Reply {
         let mut reply = Reply {
+            http_tasks: Vec::new(),
             effects: Vec::new(),
             events: status.into_iter().map(Event::AttachmentPicker).collect(),
         };
@@ -82,10 +83,13 @@ impl PendingPicker {
         effect: impl FnOnce(Token) -> Effect,
     ) -> Reply {
         self.phase = phase;
-        self.token = state.token();
+        self.token = state
+            .tokens
+            .issue(crate::session::TokenOwner::DraftAttachmentPicker);
         let token = self.token;
         self.park(state);
         Reply {
+            http_tasks: Vec::new(),
             effects: vec![effect(token)],
             events: vec![],
         }
@@ -178,164 +182,295 @@ impl Core {
 
     pub(in crate::session) fn report_attachment_receipt(&self, outcome: Outcome) -> Reply {
         self.with(|state| {
-            let token = match &outcome {
-                Outcome::OpenFilePicked { token, .. } | Outcome::FileRead { token, .. } => *token,
-                _ => return Reply::default(),
+            let Some(token) = receipt_token(&outcome) else {
+                return Reply::default();
             };
-            let Some(mut pending) = state.unlocked.as_mut().and_then(|vault| {
+            let Some(pending) = state.unlocked.as_mut().and_then(|vault| {
                 vault
                     .draft_picker
                     .take_if(|picker| picker.receipt_token() == Some(token))
             }) else {
-                return Reply::default();
+                if state.tokens.owner(token)
+                    == Some(crate::session::TokenOwner::DraftAttachmentPicker)
+                {
+                    state.tokens.remove(token);
+                }
+                let mut reply = Reply::default();
+                self.release_late_file_receipt(state, token, outcome, None, &mut reply);
+                return reply;
             };
+            state.tokens.remove(token);
             if let Err(error) = pending.validate(state) {
                 let mut reply =
                     pending.finish(self, state, Some(AttachmentPickerStatus::Rejected(error)));
-                if let Outcome::OpenFilePicked {
-                    result: Ok(Some(file)),
-                    ..
-                } = outcome
-                {
-                    self.release_access_refs(state, vec![file.reference], &mut reply);
-                }
+                self.release_incoming_pick_ref(state, &outcome, &mut reply);
                 return reply;
             }
-            match (pending.phase, outcome) {
-                (
-                    Phase::Choose,
-                    Outcome::OpenFilePicked {
-                        result: Ok(None), ..
-                    },
-                ) => pending.finish(self, state, None),
-                (
-                    Phase::Choose,
-                    Outcome::OpenFilePicked {
-                        result: Ok(Some(file)),
-                        ..
-                    },
-                ) => {
-                    pending.source = Some(Source {
-                        reference: file.reference,
-                        name: Zeroizing::new(file.display_name),
-                        replace: false,
-                    });
-                    let source = pending.source.as_ref().expect("selected source");
-                    let same_name = (|| {
-                        validate_name(&source.name)?;
-                        let unlocked =
-                            super::authorized(state.unlocked.as_ref(), &pending.revision.session)?;
-                        let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
-                        let form = &unlocked
-                            .drafts
-                            .current_record(&pending.revision.session, auth, &pending.revision)?
-                            .payload
-                            .form;
-                        Ok(form.attachments.iter().any(|item| item.name == source.name))
-                    })();
-                    match same_name {
-                        Ok(true) => {
-                            let name = source.name.clone();
-                            pending.phase = Phase::Confirm;
-                            pending.token = state.token();
-                            let token = pending.token;
-                            pending.park(state);
-                            Reply {
-                                effects: vec![],
-                                events: vec![Event::AttachmentPicker(
-                                    AttachmentPickerStatus::ConfirmReplacement { token, name },
-                                )],
-                            }
-                        }
-                        Ok(false) => {
-                            let reference = source.reference.clone();
-                            pending.queue(state, Phase::Read, |token| Effect::ReadFile {
-                                token,
-                                reference,
-                                max_bytes: MAX_DATABASE_BYTES as u64,
-                            })
-                        }
-                        Err(error) => pending.finish(
-                            self,
-                            state,
-                            Some(AttachmentPickerStatus::Rejected(error)),
-                        ),
-                    }
+            self.handle_picker_outcome(state, pending, outcome)
+        })
+    }
+
+    fn release_incoming_pick_ref(&self, state: &State, outcome: &Outcome, reply: &mut Reply) {
+        if let Outcome::OpenFilePicked {
+            result: Ok(Some(file)),
+            ..
+        } = outcome
+        {
+            self.release_access_refs(state, vec![file.reference.clone()], reply);
+        }
+    }
+
+    fn handle_picker_outcome(
+        &self,
+        state: &mut State,
+        mut pending: PendingPicker,
+        outcome: Outcome,
+    ) -> Reply {
+        match (pending.phase, outcome) {
+            (
+                Phase::Choose,
+                Outcome::OpenFilePicked {
+                    result: Ok(None), ..
+                },
+            ) => pending.finish(self, state, None),
+            (
+                Phase::Choose,
+                Outcome::OpenFilePicked {
+                    result: Ok(Some(file)),
+                    ..
+                },
+            ) => self.handle_picked_file(state, &mut pending, file),
+            (
+                Phase::Read,
+                Outcome::FileRead {
+                    result: Ok(FileRead { bytes, .. }),
+                    ..
+                },
+            ) => self.stage_read_attachment(state, pending, bytes),
+            (
+                _,
+                Outcome::OpenFilePicked {
+                    result: Err(error), ..
                 }
-                (
-                    Phase::Read,
-                    Outcome::FileRead {
-                        result: Ok(FileRead { bytes, .. }),
-                        ..
-                    },
-                ) => {
-                    let result = (|| -> Result<View, Error> {
-                        let source = pending.source.as_ref().expect("read has a source");
-                        let session = &pending.revision.session;
-                        let unlocked = super::authorized_mut(state.unlocked.as_mut(), session)?;
-                        let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
-                        let upload = unlocked.drafts.begin_attachment(
-                            session,
-                            auth,
-                            &pending.revision,
-                            source.name.clone(),
-                            bytes.len(),
-                            source.replace,
-                        )?;
-                        let staged = (|| -> Result<View, Error> {
-                            for (index, chunk) in bytes.chunks(CHUNK_BYTES).enumerate() {
-                                unlocked.drafts.append_attachment_chunk(
-                                    session,
-                                    auth,
-                                    &upload,
-                                    index * CHUNK_BYTES,
-                                    Zeroizing::new(chunk.to_vec()),
-                                )?;
-                            }
-                            unlocked.drafts.finish_attachment(
-                                session,
-                                auth,
-                                &upload,
-                                pending.operation,
-                            )
-                        })();
-                        if staged.is_err() {
-                            unlocked.drafts.cancel_attachment_upload(&upload);
-                        }
-                        staged
-                    })();
-                    pending.finish(
-                        self,
-                        state,
-                        Some(match result {
-                            Ok(view) => AttachmentPickerStatus::Accepted(Box::new(view)),
-                            Err(error) => AttachmentPickerStatus::Rejected(error),
-                        }),
-                    )
-                }
-                (
-                    _,
-                    Outcome::OpenFilePicked {
-                        result: Err(error), ..
-                    }
-                    | Outcome::FileRead {
-                        result: Err(error), ..
-                    },
-                ) => pending.finish(
-                    self,
-                    state,
-                    Some(if error == FileError::TooLarge {
-                        AttachmentPickerStatus::Rejected(Error::Limit)
-                    } else {
-                        AttachmentPickerStatus::ReadFailed(error)
-                    }),
-                ),
-                _ => pending.finish(
+                | Outcome::FileRead {
+                    result: Err(error), ..
+                },
+            ) => pending.finish(
+                self,
+                state,
+                Some(if error == FileError::TooLarge {
+                    AttachmentPickerStatus::Rejected(Error::Limit)
+                } else {
+                    AttachmentPickerStatus::ReadFailed(error)
+                }),
+            ),
+            (_, unexpected) => {
+                let mut reply = pending.finish(
                     self,
                     state,
                     Some(AttachmentPickerStatus::ReadFailed(FileError::Io)),
-                ),
+                );
+                self.release_incoming_pick_ref(state, &unexpected, &mut reply);
+                reply
             }
-        })
+        }
+    }
+
+    fn handle_picked_file(
+        &self,
+        state: &mut State,
+        pending: &mut PendingPicker,
+        file: crate::FileSelection,
+    ) -> Reply {
+        let Some(display_name) = file.display_name else {
+            let taken = std::mem::replace(
+                pending,
+                PendingPicker {
+                    token: 0,
+                    epoch: 0,
+                    revision: pending.revision.clone(),
+                    operation: 0,
+                    phase: Phase::Choose,
+                    source: None,
+                },
+            );
+            let mut reply = taken.finish(
+                self,
+                state,
+                Some(AttachmentPickerStatus::Rejected(
+                    Error::InvalidAttachmentName,
+                )),
+            );
+            self.release_access_refs(state, vec![file.reference], &mut reply);
+            return reply;
+        };
+        pending.source = Some(Source {
+            reference: file.reference,
+            name: Zeroizing::new(display_name),
+            replace: false,
+        });
+        let taken = std::mem::replace(
+            pending,
+            PendingPicker {
+                token: 0,
+                epoch: 0,
+                revision: pending.revision.clone(),
+                operation: 0,
+                phase: Phase::Choose,
+                source: None,
+            },
+        );
+        let source = taken.source.as_ref().expect("selected source");
+        let same_name = (|| {
+            validate_name(&source.name)?;
+            let unlocked = super::authorized(state.unlocked.as_ref(), &taken.revision.session)?;
+            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+            let form = &unlocked
+                .drafts
+                .current_record(&taken.revision.session, auth, &taken.revision)?
+                .payload
+                .form;
+            Ok(form.attachments.iter().any(|item| item.name == source.name))
+        })();
+        match same_name {
+            Ok(true) => {
+                let name = source.name.clone();
+                let mut next = taken;
+                next.phase = Phase::Confirm;
+                next.token = state.token();
+                let token = next.token;
+                next.park(state);
+                Reply {
+                    http_tasks: Vec::new(),
+                    effects: vec![],
+                    events: vec![Event::AttachmentPicker(
+                        AttachmentPickerStatus::ConfirmReplacement { token, name },
+                    )],
+                }
+            }
+            Ok(false) => {
+                let reference = source.reference.clone();
+                taken.queue(state, Phase::Read, |token| Effect::ReadFile {
+                    token,
+                    reference,
+                    max_bytes: MAX_DATABASE_BYTES as u64,
+                })
+            }
+            Err(error) => taken.finish(self, state, Some(AttachmentPickerStatus::Rejected(error))),
+        }
+    }
+
+    fn stage_read_attachment(
+        &self,
+        state: &mut State,
+        pending: PendingPicker,
+        bytes: Zeroizing<Vec<u8>>,
+    ) -> Reply {
+        let result = (|| -> Result<View, Error> {
+            let source = pending.source.as_ref().expect("read has a source");
+            let session = &pending.revision.session;
+            let unlocked = super::authorized_mut(state.unlocked.as_mut(), session)?;
+            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+            let upload = unlocked.drafts.begin_attachment(
+                session,
+                auth,
+                &pending.revision,
+                source.name.clone(),
+                bytes.len(),
+                source.replace,
+            )?;
+            let staged = (|| -> Result<View, Error> {
+                for (index, chunk) in bytes.chunks(CHUNK_BYTES).enumerate() {
+                    unlocked.drafts.append_attachment_chunk(
+                        session,
+                        auth,
+                        &upload,
+                        index * CHUNK_BYTES,
+                        Zeroizing::new(chunk.to_vec()),
+                    )?;
+                }
+                unlocked
+                    .drafts
+                    .finish_attachment(session, auth, &upload, pending.operation)
+            })();
+            if staged.is_err() {
+                unlocked.drafts.cancel_attachment_upload(&upload);
+            }
+            staged
+        })();
+        pending.finish(
+            self,
+            state,
+            Some(match result {
+                Ok(view) => AttachmentPickerStatus::Accepted(Box::new(view)),
+                Err(error) => AttachmentPickerStatus::Rejected(error),
+            }),
+        )
+    }
+}
+
+fn receipt_token(outcome: &Outcome) -> Option<Token> {
+    match outcome {
+        Outcome::OpenFilePicked { token, .. } | Outcome::FileRead { token, .. } => Some(*token),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::session::tests::{PASSWORD, fixture, unlock_fixture};
+    use crate::{Effect, FileSelection, Outcome};
+
+    #[test]
+    fn late_or_mismatched_picker_receipt_releases_file_reference_and_token() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = Core::new();
+        core.start(dir.path().to_owned());
+        unlock_fixture(&core, dir.path(), &fixture(), PASSWORD, 0);
+        let session = core.workspace_start(1).unwrap().session;
+        let draft = core
+            .begin_draft(
+                &session,
+                super::super::Target::New {
+                    template: super::super::Template::Login,
+                    group: None,
+                },
+            )
+            .unwrap();
+
+        let pick = core
+            .pick_draft_attachment(&session, &draft.revision, 1)
+            .unwrap();
+        let [
+            Effect::PickOpenFile {
+                token: pick_token, ..
+            },
+        ] = pick.effects.as_slice()
+        else {
+            panic!("expected PickOpenFile");
+        };
+
+        // Simulate picker cleared before OS receipt arrives while token still maps to DraftAttachmentPicker.
+        core.with(|state| {
+            state.unlocked.as_mut().unwrap().draft_picker = None;
+        });
+
+        let late = core.report(
+            Outcome::OpenFilePicked {
+                token: *pick_token,
+                result: Ok(Some(FileSelection {
+                    reference: "late-picker-ref".into(),
+                    display_name: Some("late.bin".into()),
+                    directory: None,
+                    writable: Some(true),
+                })),
+            },
+            0,
+        );
+        assert!(late.effects.contains(&Effect::ReleaseReference {
+            reference: "late-picker-ref".into(),
+        }));
+        assert!(core.with(|state| state.tokens.owner(*pick_token).is_none()));
     }
 }

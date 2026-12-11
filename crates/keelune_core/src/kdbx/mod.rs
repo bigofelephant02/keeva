@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use keepass::{
     Database, DatabaseKey,
     config::{DatabaseVersion, KdfConfig},
-    db::{DatabaseOpenError, Kdbx4ReadLimits},
+    db::{DatabaseOpenError, Kdbx4ReadLimits, Kdbx4SaveLimits},
 };
 
 /// 加密文件大小上限，与 legacy 相同。
@@ -52,23 +52,34 @@ pub enum CreateError {
 
 /// 新建空库（KDBX 4.1），返回加密字节。调用方负责写盘并读回校验（§2.1）。
 pub fn create(name: &str, password: &str) -> Result<Vec<u8>, CreateError> {
-    create_with_keyfile(name, password, None)
+    create_with_keyfile(name, password, None).map(|(bytes, _)| bytes)
 }
 
 pub(crate) fn create_with_keyfile(
     name: &str,
     password: &str,
     canonical: Option<&str>,
-) -> Result<Vec<u8>, CreateError> {
-    create_with(name, password, canonical, default_kdf())
+) -> Result<(Vec<u8>, Kdbx4TransformedKey), CreateError> {
+    create_keyed(name, password, canonical, default_kdf())
 }
 
+#[cfg(test)]
 fn create_with(
     name: &str,
     password: &str,
     canonical: Option<&str>,
     kdf: KdfConfig,
 ) -> Result<Vec<u8>, CreateError> {
+    create_keyed(name, password, canonical, kdf).map(|(bytes, _)| bytes)
+}
+
+/// 新建空库并返回加密字节与本次 KDF 结果，供调用方读回校验时复用，避免第二次 KDF。
+fn create_keyed(
+    name: &str,
+    password: &str,
+    canonical: Option<&str>,
+    kdf: KdfConfig,
+) -> Result<(Vec<u8>, Kdbx4TransformedKey), CreateError> {
     if password.is_empty() {
         return Err(CreateError::EmptyPassword);
     }
@@ -86,10 +97,76 @@ fn create_with(
         .map_err(|_| CreateError::Encode)?;
     let mut out = vec![];
     let _permit = DECODE_GATE.lock().unwrap_or_else(|e| e.into_inner());
-    database
-        .save(&mut out, key)
+    let kdf_key = database
+        .save_kdbx4_limited_with_key(
+            &mut out,
+            key,
+            Kdbx4SaveLimits {
+                conversion_bytes: MAX_PARSE_BYTES,
+                xml_bytes: payload::MAX_XML_BYTES,
+                payload_bytes: payload::MAX_PAYLOAD_BYTES,
+                compressed_bytes: MAX_DATABASE_BYTES,
+            },
+        )
         .map_err(|_| CreateError::Encode)?;
-    Ok(out)
+    Ok((out, kdf_key))
+}
+
+#[allow(dead_code)] // Consumed by transfer::kdbx_transfer::export_kdbx4 until session wiring lands.
+pub(crate) fn save_kdbx4_limited_bytes(
+    database: &Database,
+    digest: &[u8; 32],
+    canonical_keyfile: Option<&str>,
+    conversion_bytes: usize,
+) -> Result<zeroize::Zeroizing<Vec<u8>>, writer::WriteError> {
+    struct BoundedExportBuffer(zeroize::Zeroizing<Vec<u8>>);
+
+    impl std::io::Write for BoundedExportBuffer {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            let required = self.0.len().saturating_add(bytes.len());
+            if required > MAX_DATABASE_BYTES {
+                return Err(std::io::ErrorKind::FileTooLarge.into());
+            }
+            if required > self.0.capacity() {
+                let capacity = required
+                    .max(self.0.capacity().saturating_mul(2))
+                    .clamp(4096, MAX_DATABASE_BYTES);
+                let additional = capacity - self.0.len();
+                self.0
+                    .try_reserve_exact(additional)
+                    .map_err(|_| std::io::ErrorKind::FileTooLarge)?;
+            }
+            self.0.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let key = key_with_factors(digest, canonical_keyfile).map_err(writer::WriteError::Read)?;
+    let mut out = BoundedExportBuffer(zeroize::Zeroizing::new(Vec::new()));
+    let _permit = DECODE_GATE.lock().unwrap_or_else(|e| e.into_inner());
+    database
+        .save_kdbx4_limited_with_key(
+            &mut out,
+            key,
+            Kdbx4SaveLimits {
+                conversion_bytes,
+                xml_bytes: payload::MAX_XML_BYTES,
+                payload_bytes: payload::MAX_PAYLOAD_BYTES,
+                compressed_bytes: MAX_DATABASE_BYTES,
+            },
+        )
+        .map_err(|error| match error {
+            keepass::db::DatabaseSaveError::ResourceLimit => writer::WriteError::ResourceLimit,
+            keepass::db::DatabaseSaveError::UnsupportedVersion => {
+                writer::WriteError::Restricted(writer::WriteRestriction::UnsupportedModel)
+            }
+            _ => writer::WriteError::Encode,
+        })?;
+    Ok(out.0)
 }
 
 pub(crate) fn normalized_name(name: &str) -> Option<&str> {
@@ -164,15 +241,50 @@ pub(crate) fn canonical_keyfile(input: &[u8]) -> Result<zeroize::Zeroizing<Strin
     keyfile::canonical(input).map_err(|_| ReadError::InvalidKeyFile)
 }
 
+pub(crate) use keepass::db::Kdbx4TransformedKey;
+
+#[cfg(test)]
 pub(crate) fn read_with_canonical_factors(
     encrypted: &[u8],
     digest: &[u8; 32],
     keyfile: Option<&str>,
 ) -> Result<Database, ReadError> {
+    read_with_canonical_factors_cached(encrypted, digest, keyfile, None).map(|(db, _)| db)
+}
+
+/// Parses KDBX 4.0/4.1 reusing a cached KDF output when provided. Callers holding a resident
+/// unlocked `Database` should migrate to [`read_with_canonical_factors_cached_within_budget`]
+/// so the resident model is charged against [`MAX_PARSE_BYTES`].
+pub(crate) fn read_with_canonical_factors_cached(
+    encrypted: &[u8],
+    digest: &[u8; 32],
+    keyfile: Option<&str>,
+    cached: Option<&Kdbx4TransformedKey>,
+) -> Result<(Database, Kdbx4TransformedKey), ReadError> {
+    read_with_canonical_factors_cached_within_budget(encrypted, digest, keyfile, cached, 0)
+}
+
+/// Parses KDBX 4.0/4.1 while charging `resident_charge` (from any coexisting unlocked
+/// `Database`) against [`MAX_PARSE_BYTES`].
+pub(crate) fn read_with_canonical_factors_cached_within_budget(
+    encrypted: &[u8],
+    digest: &[u8; 32],
+    keyfile: Option<&str>,
+    cached: Option<&Kdbx4TransformedKey>,
+    resident_charge: usize,
+) -> Result<(Database, Kdbx4TransformedKey), ReadError> {
     if encrypted.len() > MAX_DATABASE_BYTES {
         return Err(ReadError::TooLarge);
     }
-    read_with_key(encrypted, key_with_factors(digest, keyfile)?)
+    let parse_budget = MAX_PARSE_BYTES
+        .checked_sub(resident_charge)
+        .ok_or(ReadError::ResourceLimit)?;
+    read_with_key_cached_within_budget(
+        encrypted,
+        key_with_factors(digest, keyfile)?,
+        cached,
+        parse_budget,
+    )
 }
 
 fn key_with_factors(digest: &[u8; 32], keyfile: Option<&str>) -> Result<DatabaseKey, ReadError> {
@@ -189,19 +301,49 @@ fn add_keyfile(mut key: DatabaseKey, keyfile: Option<&str>) -> Result<DatabaseKe
 }
 
 fn read_with_key(encrypted: &[u8], key: DatabaseKey) -> Result<Database, ReadError> {
-    read_with_audit(encrypted, key, |data| {
-        if payload::assess(data, false)?.charge > MAX_PARSE_BYTES {
-            return Err(CoreError::ResourceLimit);
-        }
-        Ok(())
-    })
+    read_with_key_cached(encrypted, key, None).map(|(db, _)| db)
 }
 
-fn read_with_audit(
+fn read_with_key_cached(
+    encrypted: &[u8],
+    key: DatabaseKey,
+    cached: Option<&Kdbx4TransformedKey>,
+) -> Result<(Database, Kdbx4TransformedKey), ReadError> {
+    read_with_key_cached_within_budget(encrypted, key, cached, MAX_PARSE_BYTES)
+}
+
+fn read_with_key_cached_within_budget(
+    encrypted: &[u8],
+    key: DatabaseKey,
+    cached: Option<&Kdbx4TransformedKey>,
+    parse_budget: usize,
+) -> Result<(Database, Kdbx4TransformedKey), ReadError> {
+    let (database, kdf_key) = read_with_audit_cached(
+        encrypted,
+        key,
+        |data| {
+            if payload::assess(data, false)?.charge > parse_budget {
+                return Err(CoreError::ResourceLimit);
+            }
+            Ok(())
+        },
+        cached,
+    )?;
+    if database
+        .heap_allocation_charge()
+        .is_none_or(|charge| charge > parse_budget)
+    {
+        return Err(ReadError::ResourceLimit);
+    }
+    Ok((database, kdf_key))
+}
+
+pub(super) fn read_with_audit_cached(
     encrypted: &[u8],
     key: DatabaseKey,
     validate_payload: impl Fn(&[u8]) -> Result<(), CoreError>,
-) -> Result<Database, ReadError> {
+    cached: Option<&Kdbx4TransformedKey>,
+) -> Result<(Database, Kdbx4TransformedKey), ReadError> {
     check_version(encrypted)?;
     preflight::check(encrypted)?;
 
@@ -213,7 +355,7 @@ fn read_with_audit(
         binary_bytes: payload::MAX_BINARY_BYTES,
         validate_payload: &validate,
     };
-    Database::parse_kdbx4_limited(encrypted, key, &limits).map_err(from_open_error)
+    Database::parse_kdbx4_limited_cached(encrypted, key, &limits, cached).map_err(from_open_error)
 }
 
 /// 密钥派生函数类型（解锁中提示「正在计算密钥（Argon2id）」）。
@@ -530,5 +672,33 @@ mod tests {
         let bytes = fixture();
         let cut = &bytes[..bytes.len() / 2];
         assert_eq!(read(cut, PASSWORD).err(), Some(ReadError::Corrupted));
+    }
+
+    #[test]
+    fn resident_charge_bounds_read_within_max_parse_bytes() {
+        use sha2::{Digest, Sha256};
+
+        let bytes = fixture();
+        let digest: [u8; 32] = Sha256::digest(PASSWORD.as_bytes()).into();
+        assert_eq!(
+            read_with_canonical_factors_cached_within_budget(
+                &bytes,
+                &digest,
+                None,
+                None,
+                MAX_PARSE_BYTES - 1024,
+            )
+            .err(),
+            Some(ReadError::ResourceLimit)
+        );
+        let (db, _) = read_with_canonical_factors_cached_within_budget(
+            &bytes,
+            &digest,
+            None,
+            None,
+            MAX_PARSE_BYTES - 256 * 1024,
+        )
+        .expect("small synthetic fixture must fit remaining MAX_PARSE_BYTES budget");
+        assert_eq!(db.iter_all_entries().count(), 1);
     }
 }

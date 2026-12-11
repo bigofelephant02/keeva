@@ -12,6 +12,308 @@ part of 'autofill.dart';
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
+mixin _$SystemAutofillQueryResultView {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SystemAutofillQueryResultView);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'SystemAutofillQueryResultView()';
+}
+
+
+}
+
+/// @nodoc
+class $SystemAutofillQueryResultViewCopyWith<$Res>  {
+$SystemAutofillQueryResultViewCopyWith(SystemAutofillQueryResultView _, $Res Function(SystemAutofillQueryResultView) __);
+}
+
+
+/// Adds pattern-matching-related methods to [SystemAutofillQueryResultView].
+extension SystemAutofillQueryResultViewPatterns on SystemAutofillQueryResultView {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( SystemAutofillQueryResultView_Locked value)?  locked,TResult Function( SystemAutofillQueryResultView_Candidates value)?  candidates,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case SystemAutofillQueryResultView_Locked() when locked != null:
+return locked(_that);case SystemAutofillQueryResultView_Candidates() when candidates != null:
+return candidates(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( SystemAutofillQueryResultView_Locked value)  locked,required TResult Function( SystemAutofillQueryResultView_Candidates value)  candidates,}){
+final _that = this;
+switch (_that) {
+case SystemAutofillQueryResultView_Locked():
+return locked(_that);case SystemAutofillQueryResultView_Candidates():
+return candidates(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( SystemAutofillQueryResultView_Locked value)?  locked,TResult? Function( SystemAutofillQueryResultView_Candidates value)?  candidates,}){
+final _that = this;
+switch (_that) {
+case SystemAutofillQueryResultView_Locked() when locked != null:
+return locked(_that);case SystemAutofillQueryResultView_Candidates() when candidates != null:
+return candidates(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( bool hasTargetVault)?  locked,TResult Function( String targetLabel,  bool showAppSearch,  List<SystemAutofillCandidateView> items)?  candidates,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case SystemAutofillQueryResultView_Locked() when locked != null:
+return locked(_that.hasTargetVault);case SystemAutofillQueryResultView_Candidates() when candidates != null:
+return candidates(_that.targetLabel,_that.showAppSearch,_that.items);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( bool hasTargetVault)  locked,required TResult Function( String targetLabel,  bool showAppSearch,  List<SystemAutofillCandidateView> items)  candidates,}) {final _that = this;
+switch (_that) {
+case SystemAutofillQueryResultView_Locked():
+return locked(_that.hasTargetVault);case SystemAutofillQueryResultView_Candidates():
+return candidates(_that.targetLabel,_that.showAppSearch,_that.items);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( bool hasTargetVault)?  locked,TResult? Function( String targetLabel,  bool showAppSearch,  List<SystemAutofillCandidateView> items)?  candidates,}) {final _that = this;
+switch (_that) {
+case SystemAutofillQueryResultView_Locked() when locked != null:
+return locked(_that.hasTargetVault);case SystemAutofillQueryResultView_Candidates() when candidates != null:
+return candidates(_that.targetLabel,_that.showAppSearch,_that.items);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class SystemAutofillQueryResultView_Locked extends SystemAutofillQueryResultView {
+  const SystemAutofillQueryResultView_Locked({required this.hasTargetVault}): super._();
+  
+
+ final  bool hasTargetVault;
+
+/// Create a copy of SystemAutofillQueryResultView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SystemAutofillQueryResultView_LockedCopyWith<SystemAutofillQueryResultView_Locked> get copyWith => _$SystemAutofillQueryResultView_LockedCopyWithImpl<SystemAutofillQueryResultView_Locked>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SystemAutofillQueryResultView_Locked&&(identical(other.hasTargetVault, hasTargetVault) || other.hasTargetVault == hasTargetVault));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,hasTargetVault);
+
+@override
+String toString() {
+  return 'SystemAutofillQueryResultView.locked(hasTargetVault: $hasTargetVault)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SystemAutofillQueryResultView_LockedCopyWith<$Res> implements $SystemAutofillQueryResultViewCopyWith<$Res> {
+  factory $SystemAutofillQueryResultView_LockedCopyWith(SystemAutofillQueryResultView_Locked value, $Res Function(SystemAutofillQueryResultView_Locked) _then) = _$SystemAutofillQueryResultView_LockedCopyWithImpl;
+@useResult
+$Res call({
+ bool hasTargetVault
+});
+
+
+
+
+}
+/// @nodoc
+class _$SystemAutofillQueryResultView_LockedCopyWithImpl<$Res>
+    implements $SystemAutofillQueryResultView_LockedCopyWith<$Res> {
+  _$SystemAutofillQueryResultView_LockedCopyWithImpl(this._self, this._then);
+
+  final SystemAutofillQueryResultView_Locked _self;
+  final $Res Function(SystemAutofillQueryResultView_Locked) _then;
+
+/// Create a copy of SystemAutofillQueryResultView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? hasTargetVault = null,}) {
+  return _then(SystemAutofillQueryResultView_Locked(
+hasTargetVault: null == hasTargetVault ? _self.hasTargetVault : hasTargetVault // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class SystemAutofillQueryResultView_Candidates extends SystemAutofillQueryResultView {
+  const SystemAutofillQueryResultView_Candidates({required this.targetLabel, required this.showAppSearch, required  List<SystemAutofillCandidateView> items}): _items = items,super._();
+  
+
+ final  String targetLabel;
+ final  bool showAppSearch;
+ final  List<SystemAutofillCandidateView> _items;
+ List<SystemAutofillCandidateView> get items {
+  if (_items is EqualUnmodifiableListView) return _items;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_items);
+}
+
+
+/// Create a copy of SystemAutofillQueryResultView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SystemAutofillQueryResultView_CandidatesCopyWith<SystemAutofillQueryResultView_Candidates> get copyWith => _$SystemAutofillQueryResultView_CandidatesCopyWithImpl<SystemAutofillQueryResultView_Candidates>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SystemAutofillQueryResultView_Candidates&&(identical(other.targetLabel, targetLabel) || other.targetLabel == targetLabel)&&(identical(other.showAppSearch, showAppSearch) || other.showAppSearch == showAppSearch)&&const DeepCollectionEquality().equals(other._items, _items));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,targetLabel,showAppSearch,const DeepCollectionEquality().hash(_items));
+
+@override
+String toString() {
+  return 'SystemAutofillQueryResultView.candidates(targetLabel: $targetLabel, showAppSearch: $showAppSearch, items: $items)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SystemAutofillQueryResultView_CandidatesCopyWith<$Res> implements $SystemAutofillQueryResultViewCopyWith<$Res> {
+  factory $SystemAutofillQueryResultView_CandidatesCopyWith(SystemAutofillQueryResultView_Candidates value, $Res Function(SystemAutofillQueryResultView_Candidates) _then) = _$SystemAutofillQueryResultView_CandidatesCopyWithImpl;
+@useResult
+$Res call({
+ String targetLabel, bool showAppSearch, List<SystemAutofillCandidateView> items
+});
+
+
+
+
+}
+/// @nodoc
+class _$SystemAutofillQueryResultView_CandidatesCopyWithImpl<$Res>
+    implements $SystemAutofillQueryResultView_CandidatesCopyWith<$Res> {
+  _$SystemAutofillQueryResultView_CandidatesCopyWithImpl(this._self, this._then);
+
+  final SystemAutofillQueryResultView_Candidates _self;
+  final $Res Function(SystemAutofillQueryResultView_Candidates) _then;
+
+/// Create a copy of SystemAutofillQueryResultView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? targetLabel = null,Object? showAppSearch = null,Object? items = null,}) {
+  return _then(SystemAutofillQueryResultView_Candidates(
+targetLabel: null == targetLabel ? _self.targetLabel : targetLabel // ignore: cast_nullable_to_non_nullable
+as String,showAppSearch: null == showAppSearch ? _self.showAppSearch : showAppSearch // ignore: cast_nullable_to_non_nullable
+as bool,items: null == items ? _self._items : items // ignore: cast_nullable_to_non_nullable
+as List<SystemAutofillCandidateView>,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$WebTotpBindPhaseView {
 
 

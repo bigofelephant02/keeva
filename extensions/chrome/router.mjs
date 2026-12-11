@@ -86,26 +86,7 @@ export function createRouter(browser, broker, channel, readAppearance) {
     if (scans.get(contextKey) === attempt) scans.delete(contextKey);
   }
 
-  async function message(msg, sender) {
-    if (!msg || sender.id !== browser.runtime.id) return cancelled();
-    if (msg.action === 'appearance') return { appearance: await readAppearance() };
-    if (msg.action === 'focus') {
-      const context = await broker.context(sender);
-      if (context) focused.set(context.tabId, context.documentId);
-      return {};
-    }
-    if (msg.action === 'identity' && sender.tab && sender.frameId === 0)
-      return { origin: sender.origin, documentId: sender.documentId };
-    if (msg.action === 'field') return broker.handle(sender, msg);
-    if (
-      msg.action !== 'popup' ||
-      sender.tab ||
-      sender.url !== browser.runtime.getURL('popup.html') ||
-      typeof msg.contextKey !== 'string' ||
-      !msg.contextKey ||
-      msg.contextKey.length > 128
-    )
-      return cancelled();
+  async function handlePopup(msg) {
     if (msg.op === 'cancelPairing') return cancelPairing(channel, msg.pairingId);
     if (msg.op === 'webTotpCancel') {
       abortScan(msg.contextKey);
@@ -113,8 +94,15 @@ export function createRouter(browser, broker, channel, readAppearance) {
     }
     if (msg.op === 'webTotpUnlock') return broker.unlockWebTotp(msg.contextKey);
     if (msg.op === 'webTotpBegin') return scanTotp(undefined, msg.contextKey);
-    const tabId = await activeTab();
     const key = msg.contextKey;
+    if (msg.op === 'open') {
+      const activeWebTotp = broker.activeWebTotpView?.(key);
+      if (activeWebTotp) {
+        popups.delete(key);
+        return { ...activeWebTotp, appearance: await readAppearance() };
+      }
+    }
+    const tabId = await activeTab();
     let target = popups.get(key);
     const pair = msg.op === 'open' || (msg.op === 'retry' && msg.pair === true);
     const opening = msg.op === 'open' || (!target && msg.op === 'retry');
@@ -146,6 +134,34 @@ export function createRouter(browser, broker, channel, readAppearance) {
       entryToken: msg.entryToken,
       confirmationToken: msg.confirmationToken,
     });
+  }
+
+  async function message(msg, sender) {
+    if (!msg || sender.id !== browser.runtime.id) return cancelled();
+    if (msg.action === 'appearance') return { appearance: await readAppearance() };
+    if (msg.action === 'focus') {
+      const context = await broker.context(sender);
+      if (context) focused.set(context.tabId, context.documentId);
+      return {};
+    }
+    if (msg.action === 'identity' && sender.tab)
+      return {
+        origin: sender.origin,
+        url: sender.url,
+        documentId: sender.documentId,
+        frameId: sender.frameId,
+      };
+    if (msg.action === 'field') return broker.handle(sender, msg);
+    if (
+      msg.action !== 'popup' ||
+      sender.tab ||
+      sender.url !== browser.runtime.getURL('popup.html') ||
+      typeof msg.contextKey !== 'string' ||
+      !msg.contextKey ||
+      msg.contextKey.length > 128
+    )
+      return cancelled();
+    return handlePopup(msg);
   }
 
   function navigate(tabId, frameId, url) {

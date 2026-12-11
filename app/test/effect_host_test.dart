@@ -1,13 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, debugDefaultTargetPlatformOverride;
+    show TargetPlatform, debugDefaultTargetPlatformOverride, debugPrint;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
+import 'package:keelune/pages/shared/core_labels.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 
 import 'support/access_fixture.dart';
@@ -100,12 +101,18 @@ class _Platform extends PlatformChannel {
     this.system = const Stream.empty(),
     this.drops = const Stream.empty(),
     this.local = const Stream.empty(),
+    this.useChannelPick = false,
+    this.onAtomicReplace,
+    this.onWriteNewFile,
   });
   final Stream<LocalIpcEvent> local;
   final Stream<DroppedFile> drops;
   final Stream<void> peer;
   final VoidCallback? send;
   final Stream<String> system;
+  final bool useChannelPick;
+  final Future<FileIdentity?> Function()? onAtomicReplace;
+  final Future<PlatformCreatedFile> Function()? onWriteNewFile;
   final picked = Completer<PickedFile?>();
   final calls = <String>[];
 
@@ -125,6 +132,7 @@ class _Platform extends PlatformChannel {
 
   @override
   Future<PickedFile?> pickOpenFile(List<String> extensions) {
+    if (useChannelPick) return super.pickOpenFile(extensions);
     calls.add(extensions.join(','));
     return picked.future;
   }
@@ -134,6 +142,18 @@ class _Platform extends PlatformChannel {
     calls.add(url);
     return false;
   }
+
+  @override
+  Future<FileIdentity?> atomicReplace(String reference, Uint8List bytes) =>
+      onAtomicReplace != null
+      ? onAtomicReplace!()
+      : super.atomicReplace(reference, bytes);
+
+  @override
+  Future<PlatformCreatedFile> writeNewFile(String grant, Uint8List bytes) =>
+      onWriteNewFile != null
+      ? onWriteNewFile!()
+      : super.writeNewFile(grant, bytes);
 }
 
 class _DropHost extends EffectHost {
@@ -178,6 +198,7 @@ void main() {
     api.httpTasks.clear();
     api.nextHttpTask = null;
     api.systemReports.clear();
+    api.intents.clear();
     api.next = null;
     api.contextualDrops.clear();
     api.dropReply = null;
@@ -623,7 +644,7 @@ void main() {
     ]);
   });
 
-  test('撤销发送时清空缓冲并交回原操作号', () async {
+  test('撤销发送时不触发系统调用，清空缓冲且不伪造回执', () async {
     final calls = <String>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
@@ -637,12 +658,7 @@ void main() {
     );
     expect(calls, isEmpty);
     expect(frame, Uint8List(2));
-    expect(api.outcomes, [
-      OutcomeInput.localIpcSent(
-        token: token,
-        error: FileErrorView.invalidReference,
-      ),
-    ]);
+    expect(api.outcomes, isEmpty);
   });
 
   testWidgets('子窗口请求监听，主窗口按到达次序转发连接和消息', (t) async {
@@ -745,12 +761,10 @@ void main() {
     pick.complete(null);
     await main.drain();
     expect(
-      api.outcomes.last,
-      OutcomeInput.localIpcSent(
-        token: revoked,
-        error: FileErrorView.invalidReference,
-      ),
+      api.outcomes.whereType<OutcomeInput_LocalIpcSent>().map((o) => o.token),
+      [BigInt.from(6), BigInt.from(9)],
     );
+    expect(api.outcomes.last, OutcomeInput.openFilePicked(token: token));
     expect(sent, [6, 9]);
     main.dispose();
     sink.success({'event': 'localIpcDisconnected', 'connectionId': 'c2'});
@@ -1138,6 +1152,91 @@ void main() {
     );
   });
 
+  test('连续只读指令经 Future.wait 并发执行，变更指令保持原串行顺序', () async {
+    final read1 = Completer<Map<Object?, Object?>>();
+    final read2 = Completer<Map<Object?, Object?>>();
+    final log = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      final args = call.arguments as Map<Object?, Object?>;
+      if (call.method == 'readFile') {
+        final ref = args['reference'] as String;
+        log.add('read:$ref');
+        return ref == 'r1' ? read1.future : read2.future;
+      }
+      if (call.method == 'atomicReplace') {
+        log.add('replace:${args['reference']}');
+        return null;
+      }
+      return null;
+    });
+
+    final t1 = BigInt.from(1);
+    final t2 = BigInt.from(2);
+    final t3 = BigInt.from(3);
+    api.available.add(t3);
+    final running = host().run(
+      reply([
+        EffectView.readFile(token: t1, reference: 'r1', maxBytes: BigInt.one),
+        EffectView.readFile(token: t2, reference: 'r2', maxBytes: BigInt.one),
+        EffectView.atomicReplace(
+          token: t3,
+          reference: 'w3',
+          bytes: Uint8List.fromList([1]),
+        ),
+      ]),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(log, ['read:r1', 'read:r2']);
+    read2.complete({
+      'bytes': Uint8List.fromList([2]),
+    });
+    await Future<void>.delayed(Duration.zero);
+    expect(log, ['read:r1', 'read:r2']);
+    read1.complete({
+      'bytes': Uint8List.fromList([1]),
+    });
+    await running;
+    expect(log, ['read:r1', 'read:r2', 'replace:w3']);
+    expect(api.claims, [t3]);
+  });
+
+  test('pickSaveFile 透传可选 destinationIdentity，缺失时保持 null', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'pickSaveFile');
+      return {
+        'token': 'grant-1',
+        'displayName': 'Vault.kdbx',
+        'directory': '/synthetic',
+        'destinationIdentity': {'scope': 'volume', 'value': 'dev-7'},
+      };
+    });
+    final instance = host();
+    await instance.run(
+      reply([
+        EffectView.pickSaveFile(
+          token: token,
+          suggestedName: 'Vault.kdbx',
+          extensions: ['kdbx'],
+        ),
+      ]),
+    );
+    expect(
+      api.outcomes.single,
+      OutcomeInput.saveFilePicked(
+        token: token,
+        grant: const SaveGrantView(
+          token: 'grant-1',
+          displayName: 'Vault.kdbx',
+          directory: '/synthetic',
+          destinationIdentity: FileIdentityView(
+            scope: 'volume',
+            value: 'dev-7',
+          ),
+        ),
+      ),
+    );
+  });
+
   test('回执发出的后续指令加入 FIFO 队尾', () async {
     final calls = <String>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
@@ -1179,7 +1278,8 @@ void main() {
         },
         null,
       ),
-      ('通道丢失', 'connectionLost', FileErrorView.outcomeUncertain),
+      ('通道丢失', 'connectionLost', FileErrorView.unexpected),
+      ('未预期错误', 'unexpected', FileErrorView.unexpected),
       ('损坏回执', {'identity': 3}, FileErrorView.outcomeUncertain),
       ('未知写入结果', 'outcomeUncertain', FileErrorView.outcomeUncertain),
       ('拒绝权限', 'permissionDenied', FileErrorView.permissionDenied),
@@ -1259,7 +1359,7 @@ void main() {
     (
       'keychainGet',
       Uint8List.fromList([7]),
-      EffectView.keychainGet(token: token, account: 'test', prompt: 'test'),
+      EffectView.keychainGet(token: token, account: 'test', interactive: true),
       OutcomeInput.keychainRead(token: token, bytes: Uint8List.fromList([7])),
     ),
     (
@@ -1281,7 +1381,11 @@ void main() {
       () async {
         const codec = StandardMethodCodec();
         messenger.setMockMessageHandler(channel.name, (message) async {
-          expect(codec.decodeMethodCall(message).method, method);
+          final call = codec.decodeMethodCall(message);
+          if (call.method == 'stateChanged') {
+            return codec.encodeSuccessEnvelope(null).asUnmodifiableView();
+          }
+          expect(call.method, method);
           return codec.encodeSuccessEnvelope(native).asUnmodifiableView();
         });
         const event = EventView.clipboardCleared();
@@ -1409,7 +1513,7 @@ void main() {
     );
     expect(
       api.outcomes.single,
-      OutcomeInput.fileRead(token: token, error: FileErrorView.io),
+      OutcomeInput.fileRead(token: token, error: FileErrorView.unexpected),
     );
   });
 
@@ -1422,6 +1526,7 @@ void main() {
           'account': 'synthetic',
           'policy': 'biometryCurrentSet',
           'bytes': [9],
+          'prompt': kEnableBiometricKeychainPrompt,
         });
         return null;
       }
@@ -1453,14 +1558,13 @@ void main() {
     ]);
   });
 
-  test('剪贴板清除回执区分已清除和内容已更换', () async {
-    var cleared = true;
+  test('剪贴板清除回执区分已清除、内容已更换与失败', () async {
+    var wire = 'cleared';
+    var expectedToken = 'owner';
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'clipboardClearIfToken');
-      expect(call.arguments, {
-        'clipboardToken': cleared ? 'owner' : 'old-owner',
-      });
-      return cleared;
+      expect(call.arguments, {'clipboardToken': expectedToken});
+      return wire;
     });
     final instance = host();
     await instance.run(
@@ -1468,12 +1572,23 @@ void main() {
         EffectView.clipboardClearIfToken(token: token, clipboardToken: 'owner'),
       ]),
     );
-    cleared = false;
+    wire = 'ownerChanged';
+    expectedToken = 'old-owner';
     await instance.run(
       reply([
         EffectView.clipboardClearIfToken(
           token: BigInt.two,
           clipboardToken: 'old-owner',
+        ),
+      ]),
+    );
+    wire = 'failed';
+    expectedToken = 'error-owner';
+    await instance.run(
+      reply([
+        EffectView.clipboardClearIfToken(
+          token: BigInt.from(3),
+          clipboardToken: 'error-owner',
         ),
       ]),
     );
@@ -1485,6 +1600,10 @@ void main() {
       OutcomeInput.clipboardCleared(
         token: BigInt.two,
         result: ClipboardClearResultView.ownerChanged,
+      ),
+      OutcomeInput.clipboardCleared(
+        token: BigInt.from(3),
+        result: ClipboardClearResultView.failed,
       ),
     ]);
   });
@@ -1514,9 +1633,9 @@ void main() {
     );
   });
 
-  test('剪贴板清除响应缺失或无效时返回失败', () async {
+  test('剪贴板清除响应缺失、bool 或无效字符串时返回失败', () async {
     final instance = host();
-    for (final response in [null, 'invalid']) {
+    for (final response in [null, true, false, 'invalid']) {
       messenger.setMockMethodCallHandler(channel, (_) async => response);
       await instance.run(
         reply([
@@ -1530,7 +1649,7 @@ void main() {
     expect(
       api.outcomes,
       List.filled(
-        2,
+        4,
         OutcomeInput.clipboardCleared(
           token: token,
           result: ClipboardClearResultView.failed,
@@ -1604,27 +1723,29 @@ void main() {
     });
   }
 
-  testWidgets('同时设置多个唤醒时间时执行最近的截止', (t) async {
-    final instance = host();
-    final now = BigInt.from(DateTime.now().millisecondsSinceEpoch);
+  testWidgets('新 WakeAt 覆盖旧唤醒时间，不保留过期 coalescing', (t) async {
+    var now = BigInt.from(1000);
+    final instance = EffectHost(
+      const PlatformChannel(),
+      observeSystemEvents: false,
+      clock: () => now,
+    );
+    addTearDown(instance.dispose);
     await instance.run(
-      reply([
-        EffectView.wakeAt(atMs: now + BigInt.from(60000)),
-        EffectView.wakeAt(atMs: now + BigInt.from(5000)),
-        EffectView.wakeAt(atMs: now + BigInt.from(40000)),
-      ]),
+      reply([EffectView.wakeAt(atMs: now + BigInt.from(5000))]),
+    );
+    await instance.run(
+      reply([EffectView.wakeAt(atMs: now + BigInt.from(60000))]),
     );
     await t.pump(const Duration(seconds: 6));
+    expect(api.outcomes, isEmpty);
+    now += BigInt.from(60000);
+    await t.pump(const Duration(seconds: 55));
     expect(api.outcomes, [const OutcomeInput.woke()]);
-    await instance.run(
-      reply([EffectView.wakeAt(atMs: now + BigInt.from(10000))]),
-    );
-    await t.pump(const Duration(seconds: 11));
-    expect(api.outcomes, hasLength(2));
   });
 
   for (final event in ['didWake', 'appActivated']) {
-    testWidgets('$event 后按实际时间处理逾期的唤醒', (t) async {
+    testWidgets('$event 原样上报系统事件，不自行触发 Woke', (t) async {
       final stream = StreamController<String>.broadcast();
       var now = BigInt.from(1000);
       final instance = EffectHost(
@@ -1639,32 +1760,98 @@ void main() {
       now += BigInt.from(120000);
       stream.add(event);
       await t.pump();
-      await t.pump(Duration.zero);
-      expect(api.outcomes, [const OutcomeInput.woke()]);
+      expect(api.systemReports, [
+        event == 'didWake'
+            ? SystemEventView.didWake
+            : SystemEventView.appActivated,
+      ]);
+      expect(api.outcomes, isEmpty);
     });
   }
 
-  testWidgets('后台主窗口在设置变化后重取截止时间', (t) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    final peer = StreamController<void>.broadcast();
-    var now = BigInt.zero;
-    final instance = EffectHost(_Platform(peer: peer.stream), clock: () => now);
-    addTearDown(peer.close);
-    addTearDown(instance.dispose);
-    debugDefaultTargetPlatformOverride = null;
-    await instance.run(reply([EffectView.wakeAt(atMs: BigInt.from(60000))]));
-    api.next = (_) => reply([EffectView.wakeAt(atMs: BigInt.from(5000))]);
-    peer.add(null);
-    await t.pump();
-    expect(api.outcomes, [const OutcomeInput.woke()]);
-    api.next = null;
-    now = BigInt.from(5000);
-    await t.pump(const Duration(seconds: 5));
-    expect(api.outcomes, [
-      const OutcomeInput.woke(),
-      const OutcomeInput.woke(),
-    ]);
-  });
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.android]) {
+    testWidgets('$platform 收到 peer stateChanges 只通知 changes，不伪造 Woke', (
+      t,
+    ) async {
+      final peer = StreamController<void>.broadcast();
+      final instance = EffectHost(_Platform(peer: peer.stream));
+      addTearDown(peer.close);
+      addTearDown(instance.dispose);
+      var changes = 0;
+      addTearDown(instance.changes.listen((_) => changes++).cancel);
+      await instance.run(reply([EffectView.wakeAt(atMs: BigInt.from(60000))]));
+      peer.add(null);
+      await t.pump();
+      expect(changes, 1);
+      expect(api.outcomes, isEmpty);
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
+  for (final (domain, expected, code) in [
+    ('android_biometric', SystemErrorDomainView.androidBiometric, 7),
+    ('android_keystore', SystemErrorDomainView.androidKeystore, 2),
+  ]) {
+    test('钥匙串请求回报白名单 $domain 系统错误并丢弃未知域', () async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, anyOf('keychainGet', 'keychainPut'));
+        throw PlatformException(
+          code: 'unavailable',
+          details: {'domain': domain, 'code': code},
+        );
+      });
+      api.available.add(BigInt.two);
+      await host().run(
+        reply([
+          EffectView.keychainGet(
+            token: token,
+            account: 'acct',
+            interactive: true,
+          ),
+          EffectView.keychainPut(
+            token: BigInt.two,
+            account: 'acct',
+            policy: 'biometryCurrentSet',
+            bytes: Uint8List.fromList([1, 2]),
+          ),
+        ]),
+      );
+      expect(api.outcomes, [
+        OutcomeInput.keychainRead(
+          token: token,
+          error: KeychainErrorView.unavailable,
+          systemError: SystemErrorView(domain: expected, code: code),
+        ),
+        OutcomeInput.keychainStored(
+          token: BigInt.two,
+          error: KeychainErrorView.unavailable,
+          systemError: SystemErrorView(domain: expected, code: code),
+        ),
+      ]);
+
+      api.outcomes.clear();
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        throw PlatformException(
+          code: 'failed',
+          details: {'domain': 'untrusted_android_domain', 'code': 99},
+        );
+      });
+      await host().run(
+        reply([
+          EffectView.keychainGet(
+            token: token,
+            account: 'acct',
+            interactive: true,
+          ),
+        ]),
+      );
+      expect(api.outcomes, [
+        OutcomeInput.keychainRead(
+          token: token,
+          error: KeychainErrorView.failed,
+        ),
+      ]);
+    });
+  }
 
   testWidgets('转发系统唤醒，释放宿主时取消计时器', (t) async {
     final stream = StreamController<String>.broadcast();
@@ -1685,5 +1872,367 @@ void main() {
     instance.dispose();
     await t.pump(const Duration(seconds: 1));
     expect(api.outcomes, isEmpty);
+  });
+
+  test('只读 batch 单项执行异常时仍上报同批已收到的回执并逐一清零字节', () async {
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'readFile') {
+        return {
+          'bytes': Uint8List.fromList([7, 19]),
+        };
+      }
+      return null;
+    });
+    final t1 = BigInt.from(11);
+    final t2 = BigInt.from(12);
+    final t3 = BigInt.from(13);
+    const event3 = EventView.clipboardCleared();
+    Uint8List? receiptBytes;
+    api.next = (outcome) {
+      if (outcome case OutcomeInput_FileRead(:final read)) {
+        receiptBytes = read?.bytes;
+      }
+      return unchanged;
+    };
+    api.nextHttpTask = (tok) {
+      if (tok == t1) throw StateError('synthetic http execution failure');
+      return const ReplyView(
+        changed: false,
+        effects: [EffectView.releaseReference(reference: 'cleanup-3')],
+        events: [event3],
+      );
+    };
+    final instance = host();
+    final emitted = <EventView>[];
+    addTearDown(instance.events.listen(emitted.add).cancel);
+    await expectLater(
+      instance.run(
+        reply([
+          EffectView.runHttpTask(token: t1, mutating: false),
+          EffectView.readFile(
+            token: t2,
+            reference: 'r2',
+            maxBytes: BigInt.from(10),
+          ),
+          EffectView.runHttpTask(token: t3, mutating: false),
+        ]),
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(api.outcomes.map((o) => o.mapOrNull(fileRead: (v) => v.token)), [
+      t2,
+    ]);
+    expect(receiptBytes, Uint8List(2));
+    expect(emitted, [event3]);
+    expect(calls, containsAll(['readFile', 'releaseReference']));
+  });
+
+  test('只读 batch 单项上报异常时仍尝试上报其余回执并清零所有字节', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'readFile') {
+        final ref = (call.arguments as Map)['reference'] as String;
+        return {
+          'bytes': Uint8List.fromList(ref == 'r1' ? [11, 22] : [33, 44]),
+        };
+      }
+      if (call.method == 'keychainGet') {
+        return Uint8List.fromList([55, 66]);
+      }
+      return null;
+    });
+    final t1 = BigInt.from(21);
+    final t2 = BigInt.from(22);
+    final t3 = BigInt.from(23);
+    final receiptBuffers = <Uint8List>[];
+    api.next = (outcome) {
+      final bytes = switch (outcome) {
+        OutcomeInput_FileRead(:final read) => read?.bytes,
+        OutcomeInput_KeychainRead(:final bytes) => bytes,
+        _ => null,
+      };
+      if (bytes != null) receiptBuffers.add(bytes);
+      if (outcome case OutcomeInput_FileRead(:final token) when token == t1) {
+        throw StateError('synthetic report failure');
+      }
+      return unchanged;
+    };
+    await expectLater(
+      host().run(
+        reply([
+          EffectView.readFile(
+            token: t1,
+            reference: 'r1',
+            maxBytes: BigInt.from(10),
+          ),
+          EffectView.readFile(
+            token: t2,
+            reference: 'r2',
+            maxBytes: BigInt.from(10),
+          ),
+          EffectView.keychainGet(
+            token: t3,
+            account: 'acct-3',
+            interactive: false,
+          ),
+        ]),
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(api.outcomes, hasLength(3));
+    expect(receiptBuffers, hasLength(3));
+    for (final buf in receiptBuffers) {
+      expect(buf, Uint8List(2));
+    }
+  });
+
+  test('disposed 停止新任务但仍报告在途句柄并执行 Rust 撤销与安全清理', () async {
+    final calls = <String>[];
+    final openPicked = Completer<Map<String, Object?>>();
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'pickOpenFile') return openPicked.future;
+      return null;
+    });
+    final t1 = BigInt.from(31);
+    final t2 = BigInt.from(32);
+    final t3 = BigInt.from(33);
+    final t4 = BigInt.from(34);
+    final t5 = BigInt.from(35);
+    final t6 = BigInt.from(36);
+    api.next = (outcome) {
+      if (outcome is OutcomeInput_OpenFilePicked) {
+        return ReplyView(
+          changed: false,
+          effects: [
+            const EffectView.releaseReference(reference: 'late-ref'),
+            EffectView.pickOpenFile(token: t2, extensions: const ['kdbx']),
+          ],
+          events: const [],
+        );
+      }
+      return unchanged;
+    };
+    final instance = host();
+    final inFlight = instance.run(
+      reply([
+        EffectView.pickOpenFile(token: t1, extensions: const ['kdbx']),
+      ]),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, ['pickOpenFile']);
+
+    instance.dispose();
+
+    // New forward intents after dispose must not hit Rust or platform.
+    await instance.submitAccessIntent(
+      const AccessIntent(kind: AccessIntentKind.openFile),
+    );
+    await instance.activity();
+    expect(api.intents, isEmpty);
+
+    openPicked.complete({'reference': 'late-ref', 'displayName': 'late.kdbx'});
+    await inFlight;
+    expect(api.outcomes, [
+      OutcomeInput.openFilePicked(
+        token: t1,
+        file: const FileSelectionView(
+          reference: 'late-ref',
+          displayName: 'late.kdbx',
+        ),
+      ),
+    ]);
+    // Only releaseReference ran; follow-up pickOpenFile(t2) was stopped.
+    expect(calls, ['pickOpenFile', 'releaseReference']);
+
+    // Queued cleanup / security revocation effects after dispose still run,
+    // while new forward tasks stop and wipe their secret bytes.
+    calls.clear();
+    api.outcomes.clear();
+    final secretBytes = Uint8List.fromList([9, 8, 7]);
+    api.available.add(t6);
+    await instance.run(
+      reply([
+        const EffectView.releaseReference(reference: 'ref-clean'),
+        const EffectView.discardHandle(handle: 'handle-clean'),
+        const EffectView.discardSaveGrant(grant: 'grant-clean'),
+        EffectView.keychainDelete(token: t3, account: 'acct-clean'),
+        EffectView.clipboardClearIfToken(
+          token: t4,
+          clipboardToken: 'clip-clean',
+        ),
+        EffectView.pickOpenFile(token: t5, extensions: const ['kdbx']),
+        EffectView.atomicReplace(
+          token: t6,
+          reference: 'ref-write',
+          bytes: secretBytes,
+        ),
+      ]),
+    );
+    expect(calls, [
+      'releaseReference',
+      'discardHandle',
+      'discardSaveGrant',
+      'keychainDelete',
+      'clipboardClearIfToken',
+    ]);
+    expect(api.claims, isEmpty);
+    expect(secretBytes, Uint8List(3));
+    expect(api.outcomes, [
+      OutcomeInput.keychainDeleted(token: t3),
+      OutcomeInput.clipboardCleared(
+        token: t4,
+        result: ClipboardClearResultView.failed,
+      ),
+    ]);
+  });
+
+  testWidgets('ipc/system/drops 流异常经 onError 处理且后续事件继续生效', (t) async {
+    const events = EventChannel('keelune/platform/events');
+    late MockStreamHandlerEventSink sink;
+    messenger.setMockStreamHandler(
+      events,
+      MockStreamHandler.inline(
+        onListen: (_, eventSink) {
+          sink = eventSink;
+        },
+      ),
+    );
+    final logs = <String>[];
+    final previousPrint = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) {
+      if (message != null) logs.add(message);
+    };
+    addTearDown(() => debugPrint = previousPrint);
+
+    final instance = EffectHost(const PlatformChannel());
+    addTearDown(instance.dispose);
+    await t.pump();
+
+    // Malformed IPC, malformed file drop, and platform stream error.
+    sink.success({'event': 'localIpcConnected', 'connectionId': 123});
+    sink.success({'event': 'fileDropped', 'handle': 123});
+    sink.error(code: 'streamError', message: 'SENSITIVE_STREAM_DETAIL');
+    await t.pump();
+
+    // Subsequent valid events on all three streams must still work.
+    sink.success({'event': 'localIpcDisconnected', 'connectionId': 'c-ok'});
+    sink.success('didWake');
+    sink.success({'event': 'fileDropped', 'handle': 'drop-ok'});
+    await t.pump();
+    await instance.drain();
+
+    expect(api.ipcEvents, ['disconnected/c-ok']);
+    expect(api.systemReports, [SystemEventView.didWake]);
+    expect(api.contextualDrops, [('drop-ok', null)]);
+    expect(logs.join('\n'), isNot(contains('SENSITIVE_STREAM_DETAIL')));
+  });
+
+  test('_execute catch Object 把 unexpected TypeError 转为类型化 failure 且保留 mutating OutcomeUncertain', () async {
+    final tOpen = BigInt.from(41);
+    final tList = BigInt.from(42);
+    final tUrl = BigInt.from(43);
+    final tReplace = BigInt.from(44);
+    final tWrite = BigInt.from(45);
+    final tDelete = BigInt.from(46);
+    api.available.addAll([tUrl, tReplace, tWrite]);
+
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      return switch (call.method) {
+        // PickedFile.fromMap casts value['reference']! as String -> TypeError.
+        'pickOpenFile' => {'reference': 123, 'displayName': 'bad.kdbx'},
+        // invokeListMethod<String> throws TypeError on non-String elements.
+        'keychainList' => [123],
+        // invokeMethod<bool> throws TypeError on non-bool reply.
+        'openURL' => 'not-bool',
+        'keychainDelete' => null,
+        _ => null,
+      };
+    });
+
+    final platform = _Platform(
+      useChannelPick: true,
+      onAtomicReplace: () async => throw (123 as Object?) as String,
+      onWriteNewFile: () async => throw const FormatException('malformed'),
+    );
+    final replaceBytes = Uint8List.fromList([1, 2, 3]);
+    final writeBytes = Uint8List.fromList([4, 5, 6]);
+    await host(platform).run(
+      reply([
+        EffectView.pickOpenFile(token: tOpen, extensions: const ['kdbx']),
+        EffectView.keychainList(token: tList),
+        EffectView.openUrl(token: tUrl, url: 'https://example.invalid'),
+        EffectView.atomicReplace(
+          token: tReplace,
+          reference: 'ref',
+          bytes: replaceBytes,
+        ),
+        EffectView.writeNewFile(
+          token: tWrite,
+          grant: 'grant',
+          bytes: writeBytes,
+        ),
+        EffectView.keychainDelete(token: tDelete, account: 'cleanup-acct'),
+      ]),
+    );
+
+    expect(replaceBytes, Uint8List(3));
+    expect(writeBytes, Uint8List(3));
+    expect(api.claims, [tUrl, tReplace, tWrite]);
+    expect(api.outcomes, [
+      OutcomeInput.openFilePicked(
+        token: tOpen,
+        error: FileErrorView.unexpected,
+      ),
+      OutcomeInput.keychainListed(
+        token: tList,
+        error: KeychainErrorView.failed,
+      ),
+      OutcomeInput.urlOpened(token: tUrl, opened: false),
+      OutcomeInput.fileReplaced(
+        token: tReplace,
+        error: FileErrorView.outcomeUncertain,
+      ),
+      OutcomeInput.newFileWritten(
+        token: tWrite,
+        error: FileErrorView.outcomeUncertain,
+      ),
+      OutcomeInput.keychainDeleted(token: tDelete),
+    ]);
+  });
+
+  test('keychainPut 为 biometryCurrentSet 传启用提示语，其余策略传空字符串', () async {
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    final tBio = BigInt.from(51);
+    final tDevice = BigInt.from(52);
+    api.available.addAll([tBio, tDevice]);
+
+    await host().run(
+      reply([
+        EffectView.keychainPut(
+          token: tBio,
+          account: 'bio-acct',
+          policy: 'biometryCurrentSet',
+          bytes: Uint8List.fromList([1]),
+        ),
+        EffectView.keychainPut(
+          token: tDevice,
+          account: 'dev-acct',
+          policy: 'whenUnlockedThisDeviceOnly',
+          bytes: Uint8List.fromList([2]),
+        ),
+      ]),
+    );
+
+    expect(calls, hasLength(2));
+    expect(calls[0].method, 'keychainPut');
+    expect((calls[0].arguments as Map)['prompt'], '验证身份以启用快速解锁');
+    expect(calls[1].method, 'keychainPut');
+    expect((calls[1].arguments as Map)['prompt'], '');
   });
 }

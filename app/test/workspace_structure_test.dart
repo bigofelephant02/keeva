@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:material_ui/material_ui.dart' show Size, Key, Text, Row;
 
@@ -5,14 +7,29 @@ import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/pages/workspace_structure.dart'
+    show structureConfirmationDetail;
+import 'package:keelune/src/rust/api/vault.dart'
+    show GroupNodeView, RemoveMenuKindView;
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/api/workspace_structure.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart'
     show KBreakpoint, KSpace, KControlMetrics, KControlShared, KPopover;
+import 'package:keelune/ui/glyphs.dart' show Glyph;
 import 'package:keelune/ui/ui.dart'
-    show KButton, KConfirmation, KDialogShell, KGlassSurface, KMenuRow, KUi;
+    show
+        KButton,
+        KButtonKind,
+        KButtonLayout,
+        KConfirmation,
+        KDialogShell,
+        KGlassSurface,
+        KIconAction,
+        KIconActionStyle,
+        KMenuRow,
+        KUi;
 
 import 'support/structure_fixture.dart';
 import 'support/workspace_fixture.dart';
@@ -38,6 +55,67 @@ class _StructureFixture extends WorkspaceStructureFixture {
       session: session,
       reference: reference,
       parent: parent,
+    );
+  }
+
+  @override
+  BrowsePageView crateApiWorkspaceWorkspaceBrowse({
+    required String session,
+    required BrowseScopeView scope,
+    required String query,
+    required BrowseOrderView order,
+    required bool descending,
+    String? selectedId,
+  }) {
+    final page = super.crateApiWorkspaceWorkspaceBrowse(
+      session: session,
+      scope: scope,
+      query: query,
+      order: order,
+      descending: descending,
+      selectedId: selectedId,
+    );
+    if (recycleEnabled) return page;
+    GroupNodeView withPermGroup(GroupNodeView group) => GroupNodeView(
+      id: group.id,
+      name: group.name,
+      children: [for (final child in group.children) withPermGroup(child)],
+      entryCount: group.entryCount,
+      removeMenu: RemoveMenuKindView.deletePermanently,
+    );
+    return BrowsePageView(
+      groups: [for (final group in page.groups) withPermGroup(group)],
+      entries: [
+        for (final entry in page.entries)
+          BrowseEntryView(
+            id: entry.id,
+            title: entry.title,
+            username: entry.username,
+            groupId: entry.groupId,
+            groupName: entry.groupName,
+            favorite: entry.favorite,
+            safeNote: entry.safeNote,
+            template: entry.template,
+            recycled: entry.recycled,
+            iconId: entry.iconId,
+            customIconId: entry.customIconId,
+            createdAt: entry.createdAt,
+            modifiedAt: entry.modifiedAt,
+            titleSection: entry.titleSection,
+            glyph: entry.glyph,
+            toneSlot: entry.toneSlot,
+            removeMenu: RemoveMenuKindView.deletePermanently,
+          ),
+      ],
+      total: page.total,
+      selectedMatches: page.selectedMatches,
+      scopeName: page.scopeName,
+      parentScope: page.parentScope,
+      inRecycle: page.inRecycle,
+      totalEntries: page.totalEntries,
+      favoriteEntries: page.favoriteEntries,
+      showSections: page.showSections,
+      removeMenu: RemoveMenuKindView.deletePermanently,
     );
   }
 
@@ -133,11 +211,11 @@ void main() {
     api.browseReply = (_) => workspacePage(groups: workspaceRoot.children);
     await mountWorkspace(t, api);
     await rightClick(t, 'entry-synthetic');
-    expect(find.text('永久删除…').hitTestable(), findsOneWidget);
+    expect(find.text('永久删除').hitTestable(), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
     await rightClick(t, 'workspace-child-work');
-    expect(find.text('永久删除…').hitTestable(), findsOneWidget);
+    expect(find.text('永久删除').hitTestable(), findsOneWidget);
     expect(api.previews, isEmpty);
     expect(api.committed, isEmpty);
   });
@@ -146,7 +224,7 @@ void main() {
     api.browseReply = (_) => workspacePage(groups: workspaceRoot.children);
     await mountWorkspace(t, api);
     await rightClick(t, 'workspace-child-work');
-    await t.tap(find.text('移动分组'));
+    await t.tap(find.text('移动'));
     await t.pumpAndSettle();
     expect(api.previews.single.object?.kind, StructureObjectKindView.group);
     expect(api.previews.single.object?.id, 'work');
@@ -189,13 +267,13 @@ void main() {
     await mountWorkspace(t, api);
     await rightClick(t, 'entry-retired');
     final remove = t.widget<KMenuRow>(workspaceKey('workspace-entry-remove'));
-    expect(remove.label, '永久删除…');
+    expect(remove.label, '永久删除');
     expect(remove.destructive, isTrue);
     await tapWorkspace(t, 'workspace-entry-remove');
     final confirm = t.widget<KConfirmation>(find.byType(KConfirmation));
     expect(confirm.title, '永久删除？');
     expect(confirm.subject, recycledWorkspaceEntry.title);
-    expect(confirm.detail, contains('此操作无法撤销'));
+    expect(confirm.detail, '将永久删除此项及其历史版本和附件。此操作不可撤销。');
     expect(api.committed, isEmpty);
     await t.tap(find.widgetWithText(KButton, '取消'));
     await t.pumpAndSettle();
@@ -280,13 +358,23 @@ void main() {
     await mountWorkspace(t, api, inputPlatform: TargetPlatform.windows);
     await rightClick(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-entry-remove');
-    await tapWorkspace(t, 'workspace-structure-history');
+    expect(workspaceKey('workspace-structure-history'), findsNothing);
+    final undoButton = t.widget<KIconAction>(
+      workspaceKey('workspace-structure-undo'),
+    );
+    expect(undoButton.style, KIconActionStyle.standard);
+    expect(undoButton.glyph, Glyph.undo);
     await tapWorkspace(t, 'workspace-structure-undo');
     expect(api.undoRequests.single, (
       BigInt.from(84),
       StructureUndoDirectionView.undo,
     ));
-    await tapWorkspace(t, 'workspace-structure-history');
+    expect(workspaceKey('workspace-structure-undo'), findsNothing);
+    final redoButton = t.widget<KIconAction>(
+      workspaceKey('workspace-structure-redo'),
+    );
+    expect(redoButton.style, KIconActionStyle.standard);
+    expect(redoButton.glyph, Glyph.redo);
     await tapWorkspace(t, 'workspace-structure-redo');
     expect(api.undoRequests.last, (
       BigInt.from(84),
@@ -438,10 +526,55 @@ void main() {
     expect(workspaceKey('entry-synthetic'), findsOneWidget);
   });
 
+  testWidgets('保存进行中显示加载指示器，完成后消失', (t) async {
+    await mountWorkspace(t, api, size: const Size(390, 844));
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-entry-actions');
+    api.commitGate = Completer<void>();
+    await t.tap(workspaceKey('workspace-entry-remove'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('正在保存…'), findsOneWidget);
+    expect(
+      find.byKey(const Key('workspace-structure-saving-spinner')),
+      findsOneWidget,
+    );
+    api.commitGate!.complete();
+    await t.pumpAndSettle();
+    expect(
+      find.byKey(const Key('workspace-structure-saving-spinner')),
+      findsNothing,
+    );
+    expect(workspaceKey('entry-synthetic'), findsNothing);
+  });
+
+  testWidgets('撤销和重做进行中显示加载指示器，完成后消失', (t) async {
+    await mountWorkspace(t, api, size: const Size(390, 844));
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-entry-actions');
+    await tapWorkspace(t, 'workspace-entry-remove');
+    api.undoGate = Completer<void>();
+    await t.tap(find.text('撤销'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('正在撤销…'), findsOneWidget);
+    expect(
+      find.byKey(const Key('workspace-undo-saving-spinner')),
+      findsOneWidget,
+    );
+    api.undoGate!.complete();
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-undo-saving')), findsNothing);
+    expect(workspaceKey('entry-synthetic'), findsOneWidget);
+  });
+
   testWidgets('不支持条件发布时，整理和历史删除保持隐藏', (t) async {
+    api.undoAvailable = true;
     api.workspaceWriteRestriction =
         WriteRestrictionView.safePublicationUnavailable;
     await mountWorkspace(t, api);
+    expect(workspaceKey('workspace-structure-undo'), findsNothing);
+    expect(workspaceKey('workspace-structure-redo'), findsNothing);
     await rightClick(t, 'entry-synthetic');
     expect(workspaceKey('workspace-entry-move'), findsNothing);
     await tapWorkspace(t, 'entry-synthetic');
@@ -466,5 +599,147 @@ void main() {
     );
     await tapWorkspace(t, 'workspace-new-group');
     expect(workspaceKey('workspace-structure-name'), findsOneWidget);
+  });
+
+  testWidgets('紧凑顶栏直接显示液态样式的撤销与重做按钮，分组菜单不再包含撤销', (t) async {
+    api.initialWorkspaceScope = const BrowseScopeView(
+      kind: ScopeKindView.group,
+      value: 'work',
+    );
+    addTearDown(
+      () => api.initialWorkspaceScope = const BrowseScopeView(
+        kind: ScopeKindView.all,
+      ),
+    );
+    await mountWorkspace(t, api, size: const Size(390, 844));
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-entry-actions');
+    await tapWorkspace(t, 'workspace-entry-remove');
+    expect(workspaceKey('workspace-structure-history'), findsNothing);
+    final undo = t.widget<KIconAction>(
+      workspaceKey('workspace-structure-undo'),
+    );
+    expect(undo.style, KIconActionStyle.liquidToolbar);
+    expect(
+      t.getRect(workspaceKey('workspace-structure-undo')).right,
+      lessThan(t.getRect(workspaceKey('workspace-group-actions')).left),
+    );
+    await tapWorkspace(t, 'workspace-group-actions');
+    expect(
+      find.descendant(
+        of: find.byType(KGlassSurface),
+        matching: find.byKey(const Key('workspace-structure-undo')),
+      ),
+      findsNothing,
+    );
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    await tapWorkspace(t, 'workspace-structure-undo');
+    final redo = t.widget<KIconAction>(
+      workspaceKey('workspace-structure-redo'),
+    );
+    expect(redo.style, KIconActionStyle.liquidToolbar);
+  });
+
+  testWidgets('回收站胶囊危险按钮触发清空回收站确认', (t) async {
+    api.initialWorkspaceScope = const BrowseScopeView(
+      kind: ScopeKindView.recycle,
+    );
+    api.browseReply = (_) =>
+        workspacePage(entries: [recycledWorkspaceEntry], inRecycle: true);
+    await mountWorkspace(t, api);
+    final emptyButton = t.widget<KButton>(
+      workspaceKey('workspace-empty-recycle'),
+    );
+    expect(emptyButton.kind, KButtonKind.danger);
+    expect(emptyButton.layout, KButtonLayout.compact);
+    expect(emptyButton.capsule, isTrue);
+    await tapWorkspace(t, 'workspace-empty-recycle');
+    expect(api.previews.single.kind, StructureIntentKindView.emptyRecycle);
+  });
+
+  group('structureConfirmationDetail', () {
+    StructurePreviewView preview(
+      StructureActionView action, {
+      int? groups,
+      int? entries,
+    }) => StructurePreviewView(
+      reference: BigInt.one,
+      action: action,
+      impact: groups == null && entries == null
+          ? null
+          : StructureImpactView(
+              groups: BigInt.from(groups ?? 0),
+              entries: BigInt.from(entries ?? 0),
+            ),
+      needsConfirmation: true,
+      destination: StructureDestinationKindView.none,
+    );
+
+    test('covers trash branches without printing zero counts', () {
+      expect(
+        structureConfirmationDetail(preview(StructureActionView.trash)),
+        '可以从回收站恢复。',
+      );
+      expect(
+        structureConfirmationDetail(
+          preview(StructureActionView.trash, groups: 0, entries: 0),
+        ),
+        '可以从回收站恢复。',
+      );
+      expect(
+        structureConfirmationDetail(
+          preview(StructureActionView.trash, groups: 2, entries: 3),
+        ),
+        '将把 2 个分组和 3 个条目 移入回收站，稍后可从回收站恢复。',
+      );
+      final groupsOnly = structureConfirmationDetail(
+        preview(StructureActionView.trash, groups: 2, entries: 0),
+      );
+      expect(groupsOnly, '将把 2 个分组 移入回收站，稍后可从回收站恢复。');
+      expect(groupsOnly, isNot(contains('0 个')));
+
+      final entriesOnly = structureConfirmationDetail(
+        preview(StructureActionView.trash, groups: 0, entries: 5),
+      );
+      expect(entriesOnly, '将把 5 个条目 移入回收站，稍后可从回收站恢复。');
+      expect(entriesOnly, isNot(contains('0 个')));
+    });
+
+    test(
+      'covers permanent delete and empty recycle branches without zero counts',
+      () {
+        for (final action in [
+          StructureActionView.deletePermanently,
+          StructureActionView.emptyRecycle,
+        ]) {
+          expect(
+            structureConfirmationDetail(preview(action)),
+            '将永久删除此项及其历史版本和附件。此操作不可撤销。',
+          );
+          expect(
+            structureConfirmationDetail(preview(action, groups: 0, entries: 0)),
+            '将永久删除此项及其历史版本和附件。此操作不可撤销。',
+          );
+
+          final both = structureConfirmationDetail(
+            preview(action, groups: 1, entries: 2),
+          );
+          expect(both, '将永久删除 1 个分组和 2 个条目（含历史版本和附件）。此操作不可撤销。');
+
+          final entriesOnly = structureConfirmationDetail(
+            preview(action, groups: 0, entries: 4),
+          );
+          expect(entriesOnly, '将永久删除 4 个条目（含历史版本和附件）。此操作不可撤销。');
+          expect(entriesOnly, isNot(contains('0 个')));
+
+          final groupsOnly = structureConfirmationDetail(
+            preview(action, groups: 3, entries: 0),
+          );
+          expect(groupsOnly, '将永久删除 3 个分组。此操作不可撤销。');
+          expect(groupsOnly, isNot(contains('0 个')));
+        }
+      },
+    );
   });
 }

@@ -18,21 +18,132 @@ pub struct Context {
     pub text_actions: Vec<String>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuItemAction {
+    OpenMain,
+    Generator,
+    Lock,
+    AppSettings,
+    Quit,
+    NewVault,
+    OpenVault,
+    CloseWindow,
+    NewEntry,
+    EditEntry,
+    RecycleEntry,
+    Save,
+    VaultSettings,
+    ImportVault,
+    ExportVault,
+    Search,
+    ToggleSidebar,
+    Undo,
+    Redo,
+    Cut,
+    Copy,
+    Paste,
+    Delete,
+    SelectAll,
+}
+
+impl MenuItemAction {
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::OpenMain => "openMain",
+            Self::Generator => "generator",
+            Self::Lock => "lock",
+            Self::AppSettings => "appSettings",
+            Self::Quit => "quit",
+            Self::NewVault => "newVault",
+            Self::OpenVault => "openVault",
+            Self::CloseWindow => "closeWindow",
+            Self::NewEntry => "newEntry",
+            Self::EditEntry => "editEntry",
+            Self::RecycleEntry => "recycleEntry",
+            Self::Save => "save",
+            Self::VaultSettings => "vaultSettings",
+            Self::ImportVault => "importVault",
+            Self::ExportVault => "exportVault",
+            Self::Search => "search",
+            Self::ToggleSidebar => "toggleSidebar",
+            Self::Undo => "undo",
+            Self::Redo => "redo",
+            Self::Cut => "cut",
+            Self::Copy => "copy",
+            Self::Paste => "paste",
+            Self::Delete => "delete",
+            Self::SelectAll => "selectAll",
+        }
+    }
+
+    const fn execution_id(self, focused: bool) -> &'static str {
+        if !focused {
+            return self.id();
+        }
+        match self {
+            Self::Undo => "textUndo",
+            Self::Redo => "textRedo",
+            Self::Cut => "textCut",
+            Self::Copy => "textCopy",
+            Self::Paste => "textPaste",
+            Self::Delete => "textDelete",
+            Self::SelectAll => "textSelectAll",
+            other => other.id(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatusTitleKind {
+    NoVault,
+    Locked,
+    Unlocked,
+    UnlockedReadOnly,
+}
+
+impl StatusTitleKind {
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::NoVault => "noVault",
+            Self::Locked => "locked",
+            Self::Unlocked => "unlocked",
+            Self::UnlockedReadOnly => "unlockedReadOnly",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StatusAction {
+    pub action: MenuItemAction,
+    pub id: &'static str,
+    pub enabled: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatusProjection {
+    pub title_kind: StatusTitleKind,
+    pub vault_name: Option<String>,
+    pub actions: Vec<StatusAction>,
+}
+
 #[derive(Clone)]
 pub struct Item {
     pub id: &'static str,
+    pub action: MenuItemAction,
     pub enabled: bool,
     pub reference: String,
 }
 
 pub struct Snapshot {
     pub items: Vec<Item>,
+    pub status: Option<StatusProjection>,
     pub reply: Reply,
 }
 
 #[derive(Default)]
 pub struct Execution {
     pub action: Option<&'static str>,
+    pub command: Option<MenuItemAction>,
     pub reply: Reply,
 }
 
@@ -44,13 +155,19 @@ pub(super) struct Binding {
     items: Vec<Item>,
 }
 
-type Action = Option<&'static str>;
-const STATUS_ACTIONS: [(&str, &str); 5] = [
-    ("openMain", "打开主窗口"),
-    ("generator", "生成密码"),
-    ("lock", "锁定密码库"),
-    ("appSettings", "设置…"),
-    ("quit", "退出 Keelune"),
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct BoundAction {
+    item: MenuItemAction,
+    enabled: Option<MenuItemAction>,
+    focused_text: bool,
+}
+
+const STATUS_ACTIONS: [MenuItemAction; 5] = [
+    MenuItemAction::OpenMain,
+    MenuItemAction::Generator,
+    MenuItemAction::Lock,
+    MenuItemAction::AppSettings,
+    MenuItemAction::Quit,
 ];
 
 #[derive(Default, PartialEq, Eq)]
@@ -59,7 +176,7 @@ struct Projection {
     target: Option<String>,
     snapshot: Option<Token>,
     revision: Option<draft::Revision>,
-    actions: Vec<(&'static str, Action)>,
+    actions: Vec<BoundAction>,
 }
 
 impl Projection {
@@ -67,7 +184,7 @@ impl Projection {
         let window = ctx.window.as_str();
         let main = window == "main";
         let interactive = !s.access.stopped;
-        let front = interactive && !ctx.modal && s.close_request.is_none();
+        let front = interactive && !ctx.modal && s.close.pending.is_none();
         let ready = front && !ctx.busy && !ctx.unsubmitted;
         // A main-window save can accept a close request and wait for verified readback.
         let lifecycle = front && (main || (!ctx.busy && !ctx.unsubmitted));
@@ -76,40 +193,15 @@ impl Projection {
         let session = vault.filter(|v| Some(&v.workspace) == ctx.session.as_ref());
         let workspace = session.filter(|_| main);
         let draft = vault.and_then(|v| v.drafts.menu_history(&v.workspace));
-        let blocked = s.active_save_block().is_some();
-        let idle = !s.save_in_progress();
-        let browse = ready && workspace.is_some() && draft.is_none();
         let writable = ready
-            && idle
-            && !blocked
+            && !s.save_in_progress()
+            && s.active_save_block().is_none()
             && workspace.is_some_and(|v| workspace::write_restriction(s, v).is_none());
-        let may_switch = ready
-            && main
-            && idle
-            && !blocked
-            && draft.is_none()
-            && matches!(
-                s.phase(),
-                AccessPhase::Welcome | AccessPhase::Locked | AccessPhase::Unlocked
-            )
-            && (vault.is_none() || workspace.is_some());
+        let may_switch = Self::may_switch(s, ready, main, vault, workspace, draft.is_some());
+        let browse = ready && workspace.is_some() && draft.is_none();
         let edit = writable && browse && !ctx.in_recycle;
-        let editable_entry = edit
-            && ctx.focus.is_none()
-            && workspace.is_some_and(|v| {
-                ctx.entry
-                    .as_deref()
-                    .and_then(|e| workspace::entry_ref(v, e).ok())
-                    .is_some_and(|entry| {
-                        draft::editable_group(&v.database, entry.parent().id().uuid())
-                    })
-            });
-        let valid_group = workspace.is_some_and(|v| {
-            ctx.group.as_deref().is_none_or(|id| {
-                uuid::Uuid::parse_str(id)
-                    .is_ok_and(|group| draft::editable_group(&v.database, group))
-            })
-        });
+        let editable_entry = Self::editable_entry(ctx, workspace, edit);
+        let valid_group = Self::valid_group(ctx, workspace);
         let recycle = editable_entry
             && workspace.is_some_and(|v| {
                 v.database.meta.recyclebin_enabled != Some(false)
@@ -124,56 +216,32 @@ impl Projection {
                         v.drafts.save_source(&v.workspace, auth, revision).is_ok()
                     })
             });
-        let (undo, redo) = if !writable {
-            (false, false)
-        } else if let Some((_, undo, redo)) = &draft {
-            (*undo, *redo)
-        } else if let Some(v) = workspace {
-            let history = s.structure_history(v);
-            (history.can_undo, history.can_redo)
-        } else {
-            (false, false)
-        };
-        let mut actions = Vec::new();
-        for (id, enabled) in [
-            ("openMain", ready),
-            ("generator", ready),
-            ("lock", lifecycle && vault.is_some()),
-            ("appSettings", ready),
-            ("quit", may_close),
-            ("newVault", may_switch),
-            ("openVault", may_switch),
-            ("closeWindow", may_close && window != "background"),
-            ("newEntry", edit && valid_group),
-            ("editEntry", editable_entry),
-            ("recycleEntry", recycle),
-            ("save", save),
-            (
-                "vaultSettings",
-                ready && matches!(window, "main" | "settings") && session.is_some(),
-            ),
-            ("search", browse && !ctx.in_recycle),
-            ("toggleSidebar", ready && workspace.is_some()),
-        ] {
-            actions.push((id, enabled.then_some(id)));
-        }
-        for (id, text, history) in [
-            ("undo", "textUndo", undo),
-            ("redo", "textRedo", redo),
-            ("cut", "textCut", false),
-            ("copy", "textCopy", false),
-            ("paste", "textPaste", false),
-            ("delete", "textDelete", false),
-            ("selectAll", "textSelectAll", false),
-        ] {
-            let action = if ctx.focus.is_some() {
-                (interactive && window != "background" && ctx.text_actions.iter().any(|a| a == id))
-                    .then_some(text)
-            } else {
-                history.then_some(id)
-            };
-            actions.push((id, action));
-        }
+        let (undo, redo) = Self::history_flags(s, writable, draft.as_ref(), workspace);
+        let mut actions = Self::command_actions(
+            window,
+            ready,
+            lifecycle,
+            may_close,
+            may_switch,
+            browse && !ctx.in_recycle,
+            edit && valid_group,
+            editable_entry,
+            recycle,
+            save,
+            writable && draft.is_none() && workspace.is_some(),
+            vault.is_some(),
+            session.is_some(),
+            workspace.is_some(),
+            ctx.in_recycle,
+        );
+        Self::push_text_actions(
+            &mut actions,
+            ctx,
+            interactive,
+            window != "background",
+            undo,
+            redo,
+        );
         Self {
             epoch: s.epoch,
             target: s.access.target.as_ref().map(|t| t.id.clone()),
@@ -182,37 +250,209 @@ impl Projection {
             actions,
         }
     }
+
+    fn may_switch(
+        s: &State,
+        ready: bool,
+        main: bool,
+        vault: Option<&super::Unlocked>,
+        workspace: Option<&super::Unlocked>,
+        has_draft: bool,
+    ) -> bool {
+        ready
+            && main
+            && !s.save_in_progress()
+            && s.active_save_block().is_none()
+            && !has_draft
+            && matches!(
+                s.phase(),
+                AccessPhase::Welcome | AccessPhase::Locked | AccessPhase::Unlocked
+            )
+            && (vault.is_none() || workspace.is_some())
+    }
+
+    fn editable_entry(ctx: &Context, workspace: Option<&super::Unlocked>, edit: bool) -> bool {
+        edit && ctx.focus.is_none()
+            && workspace.is_some_and(|v| {
+                ctx.entry
+                    .as_deref()
+                    .and_then(|e| workspace::entry_ref(v, e).ok())
+                    .is_some_and(|entry| {
+                        draft::editable_group(&v.database, entry.parent().id().uuid())
+                    })
+            })
+    }
+
+    fn valid_group(ctx: &Context, workspace: Option<&super::Unlocked>) -> bool {
+        workspace.is_some_and(|v| {
+            ctx.group.as_deref().is_none_or(|id| {
+                uuid::Uuid::parse_str(id)
+                    .is_ok_and(|group| draft::editable_group(&v.database, group))
+            })
+        })
+    }
+
+    fn history_flags(
+        s: &State,
+        writable: bool,
+        draft: Option<&(draft::Revision, bool, bool)>,
+        workspace: Option<&super::Unlocked>,
+    ) -> (bool, bool) {
+        if !writable {
+            (false, false)
+        } else if let Some((_, undo, redo)) = draft {
+            (*undo, *redo)
+        } else if let Some(v) = workspace {
+            let history = s.structure_history(v);
+            (history.can_undo, history.can_redo)
+        } else {
+            (false, false)
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn command_actions(
+        window: &str,
+        ready: bool,
+        lifecycle: bool,
+        may_close: bool,
+        may_switch: bool,
+        can_search: bool,
+        new_entry: bool,
+        edit_entry: bool,
+        recycle: bool,
+        save: bool,
+        import_vault: bool,
+        has_vault: bool,
+        has_session: bool,
+        has_workspace: bool,
+        _in_recycle: bool,
+    ) -> Vec<BoundAction> {
+        [
+            (MenuItemAction::OpenMain, ready),
+            (MenuItemAction::Generator, ready),
+            (MenuItemAction::Lock, lifecycle && has_vault),
+            (MenuItemAction::AppSettings, ready),
+            (MenuItemAction::Quit, may_close),
+            (MenuItemAction::NewVault, may_switch),
+            (MenuItemAction::OpenVault, may_switch),
+            (
+                MenuItemAction::CloseWindow,
+                may_close && window != "background",
+            ),
+            (MenuItemAction::NewEntry, new_entry),
+            (MenuItemAction::EditEntry, edit_entry),
+            (MenuItemAction::RecycleEntry, recycle),
+            (MenuItemAction::Save, save),
+            (
+                MenuItemAction::VaultSettings,
+                ready && matches!(window, "main" | "settings") && has_session,
+            ),
+            (MenuItemAction::ImportVault, import_vault),
+            (MenuItemAction::ExportVault, ready && has_workspace),
+            (MenuItemAction::Search, can_search),
+            (MenuItemAction::ToggleSidebar, ready && has_workspace),
+        ]
+        .into_iter()
+        .map(|(item, enabled)| BoundAction {
+            item,
+            enabled: enabled.then_some(item),
+            focused_text: false,
+        })
+        .collect()
+    }
+
+    fn push_text_actions(
+        actions: &mut Vec<BoundAction>,
+        ctx: &Context,
+        interactive: bool,
+        can_close_window: bool,
+        undo: bool,
+        redo: bool,
+    ) {
+        let focused = ctx.focus.is_some();
+        for (item, history) in [
+            (MenuItemAction::Undo, undo),
+            (MenuItemAction::Redo, redo),
+            (MenuItemAction::Cut, false),
+            (MenuItemAction::Copy, false),
+            (MenuItemAction::Paste, false),
+            (MenuItemAction::Delete, false),
+            (MenuItemAction::SelectAll, false),
+        ] {
+            let enabled = if focused {
+                (interactive && can_close_window && ctx.text_actions.iter().any(|a| a == item.id()))
+                    .then_some(item)
+            } else {
+                history.then_some(item)
+            };
+            actions.push(BoundAction {
+                item,
+                enabled,
+                focused_text: focused,
+            });
+        }
+    }
 }
 
-fn status_item(s: &State, items: &[Item]) -> Option<StatusItem> {
+fn status_projection(s: &State, items: &[Item]) -> Option<StatusProjection> {
     if s.access.stopped {
         return None;
     }
-    let header = s.access.target.as_ref().map_or_else(
-        || "未选择密码库".into(),
-        |target| {
+    let (title_kind, vault_name) = match &s.access.target {
+        None => (StatusTitleKind::NoVault, None),
+        Some(target) => {
             let name = target
                 .display_name
                 .as_deref()
                 .filter(|n| !n.is_empty())
-                .unwrap_or(&target.file_name);
-            let status = match &s.unlocked {
-                None => "已锁定",
-                Some(v) if workspace::write_restriction(s, v).is_some() => "已解锁 · 只读",
-                Some(_) => "已解锁",
+                .or(target.file_name.as_deref().filter(|n| !n.is_empty()))
+                .map(str::to_owned);
+            let kind = match &s.unlocked {
+                None => StatusTitleKind::Locked,
+                Some(v) if workspace::write_restriction(s, v).is_some() => {
+                    StatusTitleKind::UnlockedReadOnly
+                }
+                Some(_) => StatusTitleKind::Unlocked,
             };
-            format!("{name} · {status}")
-        },
-    );
+            (kind, name)
+        }
+    };
     let actions = STATUS_ACTIONS
         .into_iter()
-        .map(|(id, title)| StatusItemAction {
-            id: id.into(),
-            title: title.into(),
-            enabled: items.iter().any(|i| i.id == id && i.enabled),
+        .map(|action| StatusAction {
+            action,
+            id: action.id(),
+            enabled: items.iter().any(|i| i.action == action && i.enabled),
         })
         .collect();
-    Some(StatusItem { header, actions })
+    Some(StatusProjection {
+        title_kind,
+        vault_name,
+        actions,
+    })
+}
+
+fn status_item(status: &StatusProjection) -> StatusItem {
+    let header = match status.title_kind {
+        StatusTitleKind::NoVault => status.title_kind.key().into(),
+        StatusTitleKind::Locked | StatusTitleKind::Unlocked | StatusTitleKind::UnlockedReadOnly => {
+            match status.vault_name.as_deref().filter(|n| !n.is_empty()) {
+                Some(vault_name) => format!("{vault_name} · {}", status.title_kind.key()),
+                None => status.title_kind.key().into(),
+            }
+        }
+    };
+    let actions = status
+        .actions
+        .iter()
+        .map(|action| StatusItemAction {
+            id: action.id.into(),
+            title: action.id.into(),
+            enabled: action.enabled,
+        })
+        .collect();
+    StatusItem { header, actions }
 }
 
 impl Core {
@@ -225,6 +465,7 @@ impl Core {
             ) {
                 return Snapshot {
                     items: Vec::new(),
+                    status: None,
                     reply: Reply::default(),
                 };
             }
@@ -239,9 +480,10 @@ impl Core {
                 refs.items = projection
                     .actions
                     .iter()
-                    .map(|(id, a)| Item {
-                        id,
-                        enabled: a.is_some(),
+                    .map(|bound| Item {
+                        id: bound.item.id(),
+                        action: bound.item,
+                        enabled: bound.enabled.is_some(),
                         reference: String::new(),
                     })
                     .collect();
@@ -254,13 +496,20 @@ impl Core {
                 }
             }
             let items = refs.items.clone();
+            let status = publishes_status
+                .then(|| status_projection(s, &items))
+                .flatten();
             let mut reply = Reply::default();
             if publishes_status {
                 reply.effects.push(Effect::SetStatusItem {
-                    item: status_item(s, &items),
+                    item: status.as_ref().map(status_item),
                 });
             }
-            Snapshot { items, reply }
+            Snapshot {
+                items,
+                status,
+                reply,
+            }
         })
     }
 
@@ -284,24 +533,29 @@ impl Core {
             if &binding.context != context || binding.state != projection {
                 return result;
             }
-            match projection.actions[index].1 {
-                Some("lock") => self.lock_state(s, &mut result.reply, LockReason::Manual),
-                Some("quit") => result
+            let bound = projection.actions[index];
+            let Some(command) = bound.enabled else {
+                return result;
+            };
+            result.command = Some(command);
+            match command {
+                MenuItemAction::Lock => self.lock_state(s, &mut result.reply, LockReason::Manual),
+                MenuItemAction::Quit => result
                     .reply
                     .effects
                     .push(Effect::RequestApplicationTermination),
-                Some("openMain") => result.reply.effects.push(Effect::ActivateWindow),
-                Some("generator") => {
+                MenuItemAction::OpenMain => result.reply.effects.push(Effect::ActivateWindow),
+                MenuItemAction::Generator => {
                     result.reply.effects.push(Effect::ActivateWindow);
-                    result.action = Some("generator");
+                    result.action = Some(command.id());
                 }
-                action @ Some("openVault" | "newVault") => {
+                MenuItemAction::OpenVault | MenuItemAction::NewVault => {
                     if s.unlocked.is_some() {
                         self.lock_state(s, &mut result.reply, LockReason::Switched);
                     }
-                    result.action = action;
+                    result.action = Some(command.id());
                 }
-                action => result.action = action,
+                _ => result.action = Some(command.execution_id(bound.focused_text)),
             }
             result
         });

@@ -26,7 +26,7 @@ void main() {
     final platform = SyntheticPlatform([a])..saveTarget = b;
     final host = EffectHost(platform);
     addTearDown(host.dispose);
-    await host.run(access.startAccess(appDataDir: '${dir.path}/state'));
+    await host.run(access.startAccess(supportDir: '${dir.path}/state'));
     await t.pumpWidget(KeeluneApp(host: host, platform: platform));
     Future<void> press(String key) async {
       final button = find.byKey(Key(key));

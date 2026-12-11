@@ -7,13 +7,20 @@ import android.content.Context
 import android.os.PersistableBundle
 import java.util.UUID
 
+internal enum class ClipboardClearResult {
+    CLEARED,
+    OWNER_CHANGED,
+    FAILED,
+}
+
 internal interface ClipboardPort {
     fun write(text: String, concealed: Boolean): String
-    fun clearIfToken(token: String): Boolean
+    fun clearIfToken(token: String): ClipboardClearResult
 }
 
 internal interface ClipboardDriver {
-    fun setPrimaryClip(text: String, concealed: Boolean)
+    fun setPrimaryClip(text: String, concealed: Boolean): Long?
+    fun currentClipTimestamp(): Long?
     fun clearPrimaryClip()
     fun setOnPrimaryClipChangedListener(listener: () -> Unit)
     fun removeOnPrimaryClipChangedListener() {}
@@ -26,7 +33,7 @@ internal class AndroidClipboardDriver(
         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     private var registeredListener: ClipboardManager.OnPrimaryClipChangedListener? = null
 
-    override fun setPrimaryClip(text: String, concealed: Boolean) {
+    override fun setPrimaryClip(text: String, concealed: Boolean): Long? {
         val clip = ClipData.newPlainText("", text)
         if (concealed) {
             val extras = PersistableBundle().apply {
@@ -35,6 +42,16 @@ internal class AndroidClipboardDriver(
             clip.description.extras = extras
         }
         clipboardManager.setPrimaryClip(clip)
+        return readTimestampSafely()
+    }
+
+    override fun currentClipTimestamp(): Long? =
+        clipboardManager.primaryClipDescription?.timestamp?.takeIf { it > 0L }
+
+    private fun readTimestampSafely(): Long? = try {
+        currentClipTimestamp()
+    } catch (_: RuntimeException) {
+        null
     }
 
     override fun clearPrimaryClip() {
@@ -63,7 +80,8 @@ internal class ClipboardController(
 
     private val lock = Any()
     private var activeToken: String? = null
-    private var pendingOwnWrites = 0
+    private var activeTimestamp: Long? = null
+    private var writingThread: Thread? = null
 
     init {
         driver.setOnPrimaryClipChangedListener {
@@ -73,44 +91,110 @@ internal class ClipboardController(
 
     override fun write(text: String, concealed: Boolean): String {
         val token = UUID.randomUUID().toString()
+        val currentThread = Thread.currentThread()
         synchronized(lock) {
-            pendingOwnWrites += 1
+            writingThread = currentThread
             activeToken = token
+            activeTimestamp = null
         }
-        try {
+        val writtenTimestamp = try {
             driver.setPrimaryClip(text, concealed)
         } catch (t: Throwable) {
             synchronized(lock) {
-                if (pendingOwnWrites > 0) {
-                    pendingOwnWrites -= 1
+                if (writingThread === currentThread) {
+                    writingThread = null
                 }
                 if (activeToken == token) {
                     activeToken = null
+                    activeTimestamp = null
                 }
             }
             throw t
         }
+        val postTimestamp = try {
+            driver.currentClipTimestamp()
+        } catch (_: RuntimeException) {
+            writtenTimestamp
+        }
+        synchronized(lock) {
+            if (writingThread === currentThread) {
+                writingThread = null
+            }
+            if (activeToken == token) {
+                if (writtenTimestamp != null && postTimestamp != null && postTimestamp != writtenTimestamp) {
+                    activeToken = null
+                    activeTimestamp = null
+                } else {
+                    activeTimestamp = writtenTimestamp
+                }
+            }
+        }
         return token
     }
 
-    override fun clearIfToken(token: String): Boolean {
-        if (token.isEmpty()) return false
-        synchronized(lock) {
+    override fun clearIfToken(token: String): ClipboardClearResult {
+        if (token.isEmpty()) return ClipboardClearResult.FAILED
+        val expectedTimestamp = synchronized(lock) {
             if (activeToken != token) {
-                return false
+                return ClipboardClearResult.OWNER_CHANGED
             }
-            activeToken = null
+            activeTimestamp
+        } ?: return ClipboardClearResult.FAILED
+
+        val observedTimestamp = try {
+            driver.currentClipTimestamp()
+        } catch (_: RuntimeException) {
+            return ClipboardClearResult.FAILED
+        } ?: return ClipboardClearResult.FAILED
+
+        if (observedTimestamp != expectedTimestamp) {
+            synchronized(lock) {
+                if (activeToken == token) {
+                    activeToken = null
+                    activeTimestamp = null
+                }
+            }
+            return ClipboardClearResult.OWNER_CHANGED
         }
-        driver.clearPrimaryClip()
-        return true
+
+        val stillOwned = synchronized(lock) {
+            if (activeToken != token) {
+                false
+            } else {
+                activeToken = null
+                activeTimestamp = null
+                true
+            }
+        }
+        if (!stillOwned) {
+            return ClipboardClearResult.OWNER_CHANGED
+        }
+
+        return try {
+            driver.clearPrimaryClip()
+            ClipboardClearResult.CLEARED
+        } catch (_: RuntimeException) {
+            ClipboardClearResult.FAILED
+        }
     }
 
     private fun onPrimaryClipChanged() {
+        val currentThread = Thread.currentThread()
+        if (synchronized(lock) { writingThread === currentThread }) {
+            return
+        }
+        // Verify observed clip timestamp instead of counting own writes so coalesced
+        // notifications cannot leave a stale count that swallows later external writes.
+        val observedTimestamp = try {
+            driver.currentClipTimestamp()
+        } catch (_: RuntimeException) {
+            null
+        }
         synchronized(lock) {
-            if (pendingOwnWrites > 0) {
-                pendingOwnWrites -= 1
-            } else {
+            val expected = activeTimestamp
+            if (observedTimestamp != null && expected != null && observedTimestamp != expected) {
                 activeToken = null
+                activeTimestamp = null
             }
         }
     }
@@ -118,8 +202,37 @@ internal class ClipboardController(
     override fun close() {
         synchronized(lock) {
             activeToken = null
-            pendingOwnWrites = 0
+            activeTimestamp = null
+            writingThread = null
         }
         driver.removeOnPrimaryClipChangedListener()
+    }
+}
+
+internal class SharedClipboardHolder(
+    private val factory: () -> ClipboardController,
+) {
+    @Volatile
+    private var instance: ClipboardController? = null
+
+    fun getOrCreate(): ClipboardController {
+        instance?.let { return it }
+        return synchronized(this) {
+            instance ?: factory().also { instance = it }
+        }
+    }
+
+    companion object {
+        @Volatile
+        private var processShared: ClipboardController? = null
+
+        fun shared(context: Context): ClipboardController {
+            processShared?.let { return it }
+            return synchronized(this) {
+                processShared ?: ClipboardController(context.applicationContext).also {
+                    processShared = it
+                }
+            }
+        }
     }
 }

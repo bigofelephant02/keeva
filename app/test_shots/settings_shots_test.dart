@@ -35,6 +35,8 @@ class _SettingsShotApi extends CredentialsFixture {
         hasLogs: hasLogs,
         clearing: false,
         exportInProgress: false,
+        canExport: hasLogs,
+        canClear: hasLogs,
       );
 }
 
@@ -73,11 +75,9 @@ void main() {
         for (final category in [
           'appearance',
           'security',
-          'clipboard',
           if (!mobile) 'autofill',
-          'diagnostics',
+          'advanced',
           'general',
-          'history',
           'credentials',
         ]) {
           await selectSettingsCategory(tester, category);
@@ -159,11 +159,11 @@ void main() {
       api,
       phase: AccessPhase.welcome,
     );
-    await selectSettingsCategory(tester, 'diagnostics');
+    await selectSettingsCategory(tester, 'advanced');
     await capture(tester, boundary, 'diagnostics-empty', prefix: 'settings-');
     api.hasLogs = true;
     boundary = await mountSettingsShot(tester, api, phase: AccessPhase.locked);
-    await selectSettingsCategory(tester, 'diagnostics');
+    await selectSettingsCategory(tester, 'advanced');
     await tapWorkspace(tester, 'diagnostics-clear');
     await capture(tester, boundary, 'diagnostics-confirm', prefix: 'settings-');
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));

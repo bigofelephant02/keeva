@@ -1,7 +1,7 @@
 //! Vault metadata and retention changes use the same publication as entry saves.
 use std::sync::Arc;
 
-use crate::kdbx::writer::vault_settings::{SettingsEdit, SettingsError, SettingsPlan};
+use crate::kdbx::writer::vault_settings::{self, SettingsEdit, SettingsError, SettingsPlan};
 
 use super::super::Unlocked;
 use super::*;
@@ -14,6 +14,20 @@ pub struct LibrarySettings {
     pub recycle_enabled: bool,
     pub pending_settings_readback: Option<Token>,
     pub pending_credentials_readback: Option<Token>,
+}
+
+impl LibrarySettings {
+    /// Formats an optional history item-count limit for presentation (`""` when unset or `<= 0`).
+    pub fn format_history_count(count: Option<i64>) -> String {
+        count
+            .map(vault_settings::format_history_count)
+            .unwrap_or_default()
+    }
+
+    /// Parses a user-entered history item-count limit, rejecting anything outside `1..=i64::MAX`.
+    pub fn parse_history_count(input: &str) -> Result<i64, Error> {
+        vault_settings::parse_history_count(input).ok_or(Error::SettingsInvalidHistoryLimit)
+    }
 }
 
 pub struct LibrarySettingsEdit {
@@ -104,7 +118,8 @@ impl Core {
         self.with(|state| {
             let vault = workspace::unlocked(state, session).map_err(|_| Error::Stale)?;
             let pending = state
-                .pending_save
+                .save
+                .pending
                 .as_ref()
                 .and_then(|save| save.unresolved_operation(state, session));
             let (pending_settings_readback, pending_credentials_readback) = match pending {
@@ -136,7 +151,7 @@ impl Core {
             workspace::unlocked_mut(state, session)
                 .map_err(|_| Error::Stale)?
                 .settings_preview = None;
-            if state.pending_save.is_some() {
+            if state.save.pending.is_some() {
                 return Err(Error::Busy);
             }
             let original = state.non_draft_source(session)?;

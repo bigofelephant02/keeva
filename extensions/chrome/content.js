@@ -1,14 +1,22 @@
 (() => {
   'use strict';
-  const { inspectForm, initialField, planFor, samePlan } = KeeluneForms;
+  const { initialField, samePlan } = KeeluneForms;
+  const {
+    isOpaqueOrigin,
+    collectFormGroups,
+    forms,
+    plan,
+    webTotpFields,
+    isRelevantMutation,
+    RELEVANT_ATTRS,
+  } = KeeluneContentDom;
   const send = (message) => chrome.runtime.sendMessage(message).catch(() => ({ status: 'offline' }));
   const host = document.createElement('div');
   host.style.cssText =
     'all:initial!important;display:block!important;position:fixed!important;inset:0!important;pointer-events:none!important;z-index:2147483647!important';
   const root = host.attachShadow({ mode: 'closed' });
-  const sheet = document.createElement('link');
-  sheet.rel = 'stylesheet';
-  sheet.href = chrome.runtime.getURL('ui.css');
+  const sheet = document.createElement('style');
+  sheet.textContent = KeeluneAssets.css;
   const surface = document.createElement('div');
   const trigger = document.createElement('button');
   trigger.type = 'button';
@@ -19,7 +27,7 @@
   trigger.style.cssText =
     'position:fixed;pointer-events:auto;box-sizing:border-box;padding:0;margin:0;width:26px;height:26px';
   const mark = document.createElement('img');
-  mark.src = chrome.runtime.getURL('brand.png');
+  mark.src = KeeluneAssets.brandUrl;
   mark.alt = '';
   mark.width = mark.height = 24;
   trigger.append(mark);
@@ -28,39 +36,10 @@
     'position:fixed;pointer-events:auto;width:min(340px, 96vw);max-height:70vh;overflow:auto';
   surface.append(trigger, panel);
   root.append(sheet, surface);
-  let anchor, selection, menu, scheduled, appearance, cancelledTarget;
-
-  function contextText(owner) {
-    const controls = (owner || document).querySelectorAll(
-      'button[type="submit"],button:not([type]),input[type="submit"],legend,h1,h2,[role="heading"]',
-    );
-    const labels = Array.from(controls, (node) => (node.tagName === 'INPUT' ? node.value : node.textContent));
-    if (owner) labels.push(owner.id, owner.name, owner.action, owner.getAttribute('aria-label'));
-    return [location.pathname, ...labels].join(' ');
-  }
-
-  function forms() {
-    const groups = new Map();
-    for (const field of document.querySelectorAll('input')) {
-      const owner = field.form || field.closest('[role="form"],dialog,fieldset,section,main') || null;
-      if (!groups.has(owner)) groups.set(owner, []);
-      groups.get(owner).push(field);
-    }
-    return [...groups].map(([owner, fields]) => inspectForm(fields, contextText(owner)));
-  }
-
-  function webTotpFields() {
-    if (document.hidden) return [];
-    return [...document.querySelectorAll('input')].filter((field) => {
-      const owner = field.form || field.closest('[role="form"],dialog,fieldset,section,main') || null;
-      if (!field.isConnected || inspectForm([field], contextText(owner)).totp !== field) return false;
-      const rect = field.getBoundingClientRect();
-      return rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth;
-    });
-  }
+  let anchor, selection, menu, scheduled, appearance, cancelledTarget, hoverField;
 
   function fillWebTotp(code) {
-    if (typeof code !== 'string' || !/^\d{6,8}$/.test(code)) return { filled: false };
+    if (isOpaqueOrigin() || typeof code !== 'string' || !/^\d{6,8}$/.test(code)) return { filled: false };
     const fields = webTotpFields();
     const target = fields.includes(document.activeElement)
       ? document.activeElement
@@ -72,15 +51,7 @@
     return { filled: true };
   }
 
-  function plan(collection, field) {
-    for (const form of collection) {
-      const result = planFor(form, field);
-      if (result) return result;
-    }
-    return null;
-  }
-
-  function valid(marker, fieldSet) {
+  function valid(marker, fieldSet, collection = forms()) {
     return (
       selection?.marker === marker &&
       selection.plan.fieldSet === fieldSet &&
@@ -88,11 +59,11 @@
       selection.field.form === selection.owner &&
       selection.owner?.action === selection.action &&
       !document.hidden &&
-      samePlan(selection.plan, plan(forms(), selection.field))
+      samePlan(selection.plan, plan(collection, selection.field))
     );
   }
 
-  function close(restore = false) {
+  function close(restore = false, notifyWorker = true) {
     const old = selection;
     selection = null;
     menu?.destroy();
@@ -100,15 +71,22 @@
     panel.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
     if (old) {
-      void send({ action: 'field', op: 'close', marker: old.marker });
+      if (notifyWorker) void send({ action: 'field', op: 'close', marker: old.marker });
       if (restore && old.field.isConnected) old.field.focus({ preventScroll: true });
     }
   }
 
-  function place() {
+  function place(collection = forms()) {
     scheduled = false;
-    const collection = forms();
-    if (selection && !valid(selection.marker, selection.plan.fieldSet)) close();
+    if (selection && !valid(selection.marker, selection.plan.fieldSet, collection)) close();
+    if (hoverField) {
+      const hovered = hoverField;
+      hoverField = null;
+      if (hovered.isConnected) {
+        cancelledTarget = !plan(collection, hovered);
+        if (!cancelledTarget) anchor = hovered;
+      }
+    }
     if (!plan(collection, anchor)) anchor = initialField(collection);
     const rect = anchor?.getBoundingClientRect();
     const visible =
@@ -132,18 +110,20 @@
     panel.style.top = below < 180 && rect.top > below ? 'auto' : `${Math.max(0, rect.bottom + 4)}px`;
     panel.style.bottom = panel.style.top === 'auto' ? `${Math.max(0, innerHeight - rect.top + 4)}px` : 'auto';
   }
+
   function schedule() {
     if (!scheduled) {
       scheduled = true;
-      requestAnimationFrame(place);
+      requestAnimationFrame(() => place());
     }
   }
 
   function begin(contextKey) {
     close();
-    place();
-    const targetPlan = plan(forms(), anchor);
-    if (!targetPlan || trigger.hidden) return false;
+    const collection = forms();
+    place(collection);
+    const targetPlan = plan(collection, anchor);
+    if (!targetPlan || trigger.hidden) return null;
     selection = {
       contextKey,
       marker: [...crypto.getRandomValues(new Uint8Array(16))]
@@ -156,12 +136,12 @@
       href: location.href,
       intent: 'fill',
     };
-    return true;
+    return collection;
   }
 
-  async function operate(op, params = {}) {
+  async function operate(op, params = {}, initialCollection) {
     const current = selection;
-    if (!current || !valid(current.marker, current.plan.fieldSet)) return { status: 'cancelled' };
+    if (!current || !valid(current.marker, current.plan.fieldSet, initialCollection)) return { status: 'cancelled' };
     if (op === 'release' && params.intent !== current.intent) return { status: 'cancelled' };
     if (op === 'query' || op === 'retry') current.intent = params.intent ?? 'fill';
     const view = await send({
@@ -181,7 +161,7 @@
       const group = forms().find((form) => Object.values(form).includes(current.field));
       const next = current.plan.fieldSet !== 'totp' && group?.totp && !group.totp.value ? group.totp : null;
       const inline = Boolean(menu);
-      close();
+      close(false, false);
       if (next) anchor = next;
       if (inline) (next || current.field).focus({ preventScroll: true });
       schedule();
@@ -190,7 +170,8 @@
   }
 
   async function openMenu(pair = false) {
-    if (!begin()) return;
+    const collection = begin();
+    if (!collection) return;
     const current = selection;
     panel.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
@@ -206,7 +187,7 @@
       close: () => close(true),
     });
     menu.show({ status: 'connecting' });
-    const view = await operate('query', { pair });
+    const view = await operate('query', { pair }, collection);
     if (current === selection) menu?.show(view);
   }
 
@@ -231,31 +212,87 @@
     return { valid: true };
   }
 
-  trigger.addEventListener('click', (event) => {
-    if (event.isTrusted) menu ? close(true) : void openMenu(true);
-  });
-  document.addEventListener(
-    'pointerdown',
-    (event) => {
-      if (event.isTrusted && menu && event.target !== host) close();
-    },
-    true,
-  );
   function move(event) {
     if (!event.isTrusted || selection || event.target === host) return;
     const field = event.target;
+    if (event.type === 'pointerover') {
+      if (field instanceof HTMLInputElement && (field !== anchor || cancelledTarget)) {
+        hoverField = field;
+        schedule();
+      }
+      return;
+    }
+    hoverField = null;
     if (field instanceof HTMLInputElement) {
       cancelledTarget = !plan(forms(), field);
       if (!cancelledTarget) {
         anchor = field;
-        if (event.type === 'focusin') void send({ action: 'focus' });
+        void send({ action: 'focus' });
       }
       schedule();
-    } else if (event.type === 'focusin') {
+    } else {
       cancelledTarget = false;
       schedule();
     }
   }
+
+  function theme(value) {
+    appearance = value;
+    KeeluneUI.applyAppearance(surface, value);
+  }
+
+  function handlePopupCommand(msg, respond) {
+    if (msg.command !== 'open' && (!selection || selection.contextKey !== msg.contextKey)) {
+      respond({ status: 'cancelled' });
+      return false;
+    }
+    if (msg.command === 'close') {
+      close();
+      respond({ status: 'cancelled' });
+      return false;
+    }
+    const collection = msg.command === 'open' ? begin(msg.contextKey) : undefined;
+    if (msg.command === 'open' && !collection) {
+      respond({ status: 'unsupported' });
+      return false;
+    }
+    operate(msg.command === 'open' ? 'query' : msg.command, msg, collection).then(respond, () =>
+      respond({ status: 'offline' }),
+    );
+    return true;
+  }
+
+  function handleDocumentMessage(msg, respond) {
+    if (msg.op === 'fillWebTotp') return respond(fillWebTotp(msg.code));
+    if (msg.op === 'attest') {
+      void send({ action: 'identity' }).then(respond);
+      return true;
+    }
+    if (msg.op === 'validate') return respond({ valid: valid(msg.marker, msg.fieldSet) });
+    if (msg.op === 'apply') return respond(apply(msg));
+    if (msg.op === 'shortcut') {
+      void openMenu();
+      return respond({});
+    }
+    if (msg.op === 'describe') {
+      if (isOpaqueOrigin()) return respond({ supported: false, hasTotp: false, focused: false });
+      const groups = collectFormGroups();
+      place(groups.map((group) => group.form));
+      return respond({
+        supported: !trigger.hidden,
+        hasTotp: webTotpFields(groups).length > 0,
+        focused: document.hasFocus() && document.activeElement === anchor,
+      });
+    }
+    if (msg.op === 'popup') return handlePopupCommand(msg, respond);
+  }
+
+  trigger.addEventListener('click', (event) => {
+    if (event.isTrusted) menu ? close(true) : void openMenu(true);
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (event.isTrusted && menu && event.target !== host) close();
+  }, true);
   document.addEventListener('focusin', move, true);
   document.addEventListener('pointerover', move, true);
   root.addEventListener('keydown', (event) => {
@@ -272,94 +309,22 @@
     if (document.hidden) close();
     schedule();
   });
-  new MutationObserver(schedule).observe(document.documentElement, {
+  new MutationObserver((records) => {
+    if (records.some((record) => isRelevantMutation(record, { host, anchor, selectionField: selection?.field }))) {
+      schedule();
+    }
+  }).observe(document.documentElement, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: [
-      'type',
-      'autocomplete',
-      'name',
-      'id',
-      'action',
-      'form',
-      'hidden',
-      'inert',
-      'aria-hidden',
-      'disabled',
-      'readonly',
-      'style',
-      'class',
-    ],
+    attributeFilter: RELEVANT_ATTRS,
   });
-  function theme(value) {
-    appearance = value;
-    KeeluneUI.applyAppearance(surface, value);
-  }
   chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     if (sender.id !== chrome.runtime.id || sender.tab) return;
-    if (msg.action === 'appearanceChanged') {
-      theme(msg.appearance);
-      return;
-    }
-    if (msg.action === 'pairingEnded') {
-      menu?.pairingEnded(msg);
-      return;
-    }
-    if (msg.action === 'invalidate') {
-      close();
-      return;
-    }
-    if (msg.action !== 'document') return;
-    if (msg.op === 'fillWebTotp') {
-      respond(fillWebTotp(msg.code));
-      return;
-    }
-    if (msg.op === 'attest') {
-      void send({ action: 'identity' }).then(respond);
-      return true;
-    }
-    if (msg.op === 'validate') {
-      respond({ valid: valid(msg.marker, msg.fieldSet) });
-      return;
-    }
-    if (msg.op === 'apply') {
-      respond(apply(msg));
-      return;
-    }
-    if (msg.op === 'describe') {
-      place();
-      respond({
-        supported: !trigger.hidden,
-        hasTotp: webTotpFields().length > 0,
-        focused: document.hasFocus() && document.activeElement === anchor,
-      });
-      return;
-    }
-    if (msg.op === 'shortcut') {
-      void openMenu();
-      respond({});
-      return;
-    }
-    if (msg.op === 'popup') {
-      if (msg.command !== 'open' && (!selection || selection.contextKey !== msg.contextKey)) {
-        respond({ status: 'cancelled' });
-        return;
-      }
-      if (msg.command === 'close') {
-        close();
-        respond({ status: 'cancelled' });
-        return;
-      }
-      if (msg.command === 'open' && !begin(msg.contextKey)) {
-        respond({ status: 'unsupported' });
-        return;
-      }
-      operate(msg.command === 'open' ? 'query' : msg.command, msg).then(respond, () =>
-        respond({ status: 'offline' }),
-      );
-      return true;
-    }
+    if (msg.action === 'appearanceChanged') return theme(msg.appearance);
+    if (msg.action === 'pairingEnded') return menu?.pairingEnded(msg);
+    if (msg.action === 'invalidate') return close();
+    if (msg.action === 'document') return handleDocumentMessage(msg, respond);
   });
   theme({});
   void send({ action: 'appearance' }).then((view) => theme(view?.appearance));

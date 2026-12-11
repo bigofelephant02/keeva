@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/close_flow.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/close.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';

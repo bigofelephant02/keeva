@@ -9,8 +9,9 @@ import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/close.dart';
 import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 
 import 'support/access_fixture.dart';
@@ -36,6 +37,23 @@ class _SettingsFixture extends AccessFixture {
       reply: unchanged,
     );
   }
+
+  @override
+  CloseReplyView crateApiCloseRequestClose({
+    required String requestId,
+    required CloseScopeView scope,
+    bool? unsubmitted,
+  }) => unsubmitted == true
+      ? const CloseReplyView.confirm(canSave: false)
+      : const CloseReplyView.allow(reply: unchanged);
+
+  @override
+  CloseReplyView crateApiCloseDecideClose({
+    required String requestId,
+    required CloseDecisionView decision,
+  }) => decision == CloseDecisionView.discard
+      ? const CloseReplyView.allow(reply: unchanged)
+      : const CloseReplyView.cancel();
 
   late Completer<ReplyView> pending;
 
@@ -120,6 +138,7 @@ void main() {
       fileName: 's.kdbx',
       directory: '',
       readOnly: false,
+      canRevealInFileManager: false,
     );
   }
 
@@ -132,9 +151,11 @@ void main() {
   testWidgets('已有设置窗切换到常规，普通打开保留当前分类', (t) async {
     unlockFixture();
     await mount(t);
-    await t.tap(find.byKey(const Key('settings-category-clipboard')));
+    await t.tap(find.byKey(const Key('settings-category-security')));
     await t.pumpAndSettle();
     events.success({'event': 'windowArgument', 'argument': ''});
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('settings-clipboard-time')));
     await t.pumpAndSettle();
     expect(find.text('30 秒后'), findsOneWidget);
     events.success({'event': 'windowArgument', 'argument': 'vault-general'});
@@ -156,7 +177,9 @@ void main() {
     await t.pumpAndSettle();
     expect(closes.length, 1);
     expect(closes.single.arguments, isNull);
-    await t.tap(find.byKey(const Key('settings-category-clipboard')));
+    await t.tap(find.byKey(const Key('settings-category-security')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('settings-clipboard-time')));
     await t.pumpAndSettle();
     await t.tap(find.text('30 秒后'));
     await t.pumpAndSettle();
@@ -175,7 +198,9 @@ void main() {
     final calls = await mount(t);
     expect(api.menuContext.window, 'settings');
     expect(api.menuContext.session, isNotNull);
-    await t.tap(find.byKey(const Key('settings-category-clipboard')));
+    await t.tap(find.byKey(const Key('settings-category-security')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('settings-clipboard-time')));
     await t.pumpAndSettle();
     await t.tap(find.text('30 秒后'));
     events.success({'event': 'menuSelected', 'item': 'menuOpened'});
@@ -198,6 +223,7 @@ void main() {
       fileName: 's.kdbx',
       directory: '',
       readOnly: false,
+      canRevealInFileManager: false,
     );
     final calls = await mount(t);
     await t.tap(find.byKey(const Key('settings-category-security')));

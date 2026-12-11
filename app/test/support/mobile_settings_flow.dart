@@ -34,6 +34,7 @@ Future<void> checkMobileSettingsReturn(
     fileName: 'synthetic.kdbx',
     directory: '/synthetic',
     readOnly: false,
+    canRevealInFileManager: false,
   );
   api
     ..recent = [row]

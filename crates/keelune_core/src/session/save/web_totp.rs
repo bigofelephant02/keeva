@@ -118,7 +118,7 @@ impl Core {
     pub fn retry_web_totp_readback(&self, session: &str, bind_id: &str) -> Result<Reply, Error> {
         self.with(|state| {
             super::save_workspace(state, session)?;
-            let pending = state.pending_save.as_ref().ok_or(Error::Stale)?;
+            let pending = state.save.pending.as_ref().ok_or(Error::Stale)?;
             if !pending.is_unresolved() {
                 return Err(Error::Busy);
             }
@@ -143,8 +143,8 @@ impl Core {
         }
         let original = state.non_draft_source(session)?;
         let reply = self.start_save(state, session, Operation::WebTotpBind(operation), original)?;
-        state.verified_web_totp_save = None;
-        state.failed_web_totp_save = None;
+        state.save.verified_web_totp = None;
+        state.save.failed_web_totp = None;
         Ok(reply)
     }
 }
@@ -260,15 +260,19 @@ mod tests {
             crate::session::Event::Save(super::super::Event::WebTotpSaved { .. })
         )));
         core.with(|state| {
-            assert!(state.verified_web_totp_save.is_none());
-            assert!(state.pending_save.is_none());
+            assert!(state.save.verified_web_totp.is_none());
+            assert!(state.save.pending.is_none());
             assert_eq!(state.unlocked.as_ref().unwrap().snapshot, changed_snapshot);
             assert_eq!(
                 state
-                    .failed_web_totp_save
+                    .save
+                    .failed_web_totp
                     .as_ref()
-                    .map(|(id, reason)| (id.as_str(), *reason)),
-                Some(("synthetic-failure-bind", "saveFailed"))
+                    .map(|(id, reason)| (id.as_str(), reason.clone())),
+                Some((
+                    "synthetic-failure-bind",
+                    crate::WebTotpBindError::SaveFailed
+                ))
             );
         });
     }
@@ -289,7 +293,8 @@ mod tests {
         core.lock();
         core.with(|state| {
             let pending = state
-                .pending_save
+                .save
+                .pending
                 .as_ref()
                 .expect("claimed write must retain receipt tracking");
             let Operation::WebTotpBind(operation) = &pending.operation else {
@@ -299,7 +304,7 @@ mod tests {
                 operation.otp.is_empty(),
                 "lock must scrub the pending bind OTP"
             );
-            assert!(state.verified_web_totp_save.is_none());
+            assert!(state.save.verified_web_totp.is_none());
         });
     }
 
@@ -329,14 +334,18 @@ mod tests {
             crate::session::Event::Save(super::super::Event::WebTotpSaved { .. })
         )));
         core.with(|state| {
-            assert!(state.verified_web_totp_save.is_none());
+            assert!(state.save.verified_web_totp.is_none());
             assert_eq!(state.unlocked.as_ref().unwrap().snapshot, snapshot);
             assert_eq!(
                 state
-                    .failed_web_totp_save
+                    .save
+                    .failed_web_totp
                     .as_ref()
-                    .map(|(id, reason)| (id.as_str(), *reason)),
-                Some(("synthetic-failure-bind", "readbackUncertain"))
+                    .map(|(id, reason)| (id.as_str(), reason.clone())),
+                Some((
+                    "synthetic-failure-bind",
+                    crate::WebTotpBindError::ReadbackUncertain
+                ))
             );
         });
     }
@@ -440,7 +449,7 @@ mod tests {
         let reply = read(&core, reply, &candidate, &identity);
         assert!(reply.events.iter().any(|event| matches!(event, crate::session::Event::Save(super::super::Event::WebTotpSaved { bind_id, .. }) if bind_id == "synthetic-new-bind")));
         core.with(|state| {
-            let receipt = state.verified_web_totp_save.as_ref().unwrap();
+            let receipt = state.save.verified_web_totp.as_ref().unwrap();
             assert_eq!(receipt.entry_id, id);
             assert_eq!(receipt.library, state.access.target.as_ref().unwrap().id);
             assert_eq!(receipt.entry_ref, format!("{session}/{}", id.uuid()));
@@ -508,7 +517,7 @@ mod tests {
             .expect("authenticated candidate must request atomic replacement");
         core.with(|state| {
             assert!(
-                state.verified_web_totp_save.is_none(),
+                state.save.verified_web_totp.is_none(),
                 "candidate is not verified publication"
             );
             assert_eq!(state.unlocked.as_ref().unwrap().snapshot, old_snapshot);
@@ -565,7 +574,8 @@ mod tests {
         let reply = read(&core, reply, &candidate, &published);
         core.with(|state| {
             let receipt = state
-                .verified_web_totp_save
+                .save
+                .verified_web_totp
                 .as_ref()
                 .expect("verified publication must record bind receipt");
             assert_eq!(receipt.bind_id, "synthetic-bind");
@@ -577,7 +587,7 @@ mod tests {
             );
             assert_ne!(receipt.new_snapshot, old_snapshot);
             assert_eq!(receipt.entry_id, id);
-            assert!(state.failed_web_totp_save.is_none());
+            assert!(state.save.failed_web_totp.is_none());
         });
         assert!(reply.events.iter().any(|event| matches!(event, crate::session::Event::Save(super::super::Event::WebTotpSaved { bind_id, .. }) if bind_id == "synthetic-bind")));
     }

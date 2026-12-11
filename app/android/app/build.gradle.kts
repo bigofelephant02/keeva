@@ -13,8 +13,7 @@ if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
-val dotenvValues: Map<String, String> = buildMap {
-    val envFile = rootProject.file("../../.env")
+fun loadDotenv(envFile: File): Map<String, String> = buildMap {
     if (envFile.isFile) {
         envFile.readLines().forEach { rawLine ->
             val line = rawLine.trim()
@@ -33,6 +32,9 @@ val dotenvValues: Map<String, String> = buildMap {
     }
 }
 
+val signingEnvValues: Map<String, String> = loadDotenv(rootProject.file("../../.signing.env"))
+val dotenvValues: Map<String, String> = loadDotenv(rootProject.file("../../.env"))
+
 val signingPlaceholders = setOf(
     "CHANGE_ME",
     "YOUR_KEYSTORE_PATH_HERE",
@@ -42,8 +44,9 @@ val signingPlaceholders = setOf(
 )
 
 fun signingProp(propKey: String, envKey: String): String? =
-    (keystoreProperties.getProperty(propKey)?.trim()?.takeIf { it.isNotEmpty() }
-        ?: System.getenv(envKey)?.trim()?.takeIf { it.isNotEmpty() }
+    (System.getenv(envKey)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: signingEnvValues[envKey]?.trim()?.takeIf { it.isNotEmpty() }
+        ?: keystoreProperties.getProperty(propKey)?.trim()?.takeIf { it.isNotEmpty() }
         ?: dotenvValues[envKey]?.trim()?.takeIf { it.isNotEmpty() })
         ?.takeUnless { it in signingPlaceholders }
 
@@ -79,9 +82,8 @@ gradle.taskGraph.whenReady {
         }
     if (buildingRelease && !hasReleaseSigning) {
         throw GradleException(
-            "Android Release signing is not configured. Run tools/android/setup_signing.sh, " +
-                "set KEELUNE_ANDROID_* in .env, or create app/android/key.properties " +
-                "(see app/android/key.properties.example).",
+            "Android Release signing is not configured. Configure KEELUNE_ANDROID_* in " +
+                ".signing.env (see .signing.env.example), or run tools/android/setup_signing.sh.",
         )
     }
 }
@@ -106,6 +108,8 @@ android {
         ndk {
             abiFilters += "arm64-v8a"
         }
+
+        manifestPlaceholders["webAuthCallbackScheme"] = "keelune"
     }
 
     packaging {
@@ -156,14 +160,15 @@ flutter {
 
 dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
+    implementation("androidx.autofill:autofill:1.1.0")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.browser:browser:1.8.0")
+    implementation("androidx.credentials:credentials:1.5.0")
     implementation("androidx.camera:camera-core:1.4.2")
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.camera:camera-view:1.4.2")
-    implementation("androidx.fragment:fragment-ktx:1.8.5")
-    implementation("com.google.zxing:core:3.5.3")
     implementation("org.rustls:rustls-platform-verifier:0.2.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

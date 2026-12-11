@@ -1,5 +1,7 @@
 //! Epoch-bound Dropbox authorization. No platform adapter owns this state.
+use super::http::Receipt;
 use super::*;
+use crate::http::{HttpError, HttpRequest, HttpResponse};
 use crate::remote::{DropboxSecret, dropbox};
 
 #[derive(Default)]
@@ -30,11 +32,17 @@ impl DropboxAuthState {
             .and_then(|pending| pending.target.as_ref())
             .is_some_and(|record| record.connection_id == connection_id)
     }
-    pub(super) fn revoke(&mut self) {
-        self.pending = None;
+    pub(super) fn revoke(&mut self, tokens: &mut TokenRegistry) {
+        if let Some(pending) = self.pending.take() {
+            tokens.remove(pending.token);
+        }
     }
-    pub(super) fn revoke_disabled(&mut self) -> Option<Token> {
-        self.pending.take().map(|pending| pending.token)
+    pub(super) fn revoke_disabled(&mut self, tokens: &mut TokenRegistry) -> Option<Token> {
+        let token = self.pending.take().map(|pending| pending.token);
+        if let Some(token) = token {
+            tokens.remove(token);
+        }
+        token
     }
 
     pub(super) fn owns(&self, outcome: &Outcome) -> bool {
@@ -44,16 +52,35 @@ impl DropboxAuthState {
                 (Outcome::WebAuthOpened { token, .. }, AuthPhase::Web(_)) => {
                     *token == pending.token
                 }
-                (
-                    Outcome::HttpResponse { token, .. },
-                    AuthPhase::Exchange | AuthPhase::Account { .. },
-                ) => *token == pending.token,
                 _ => false,
             })
+    }
+
+    pub(super) fn owns_http(&self, token: Token) -> bool {
+        self.pending.as_ref().is_some_and(|pending| {
+            matches!(
+                pending.phase,
+                AuthPhase::Exchange | AuthPhase::Account { .. }
+            ) && token == pending.token
+        })
     }
 }
 
 impl Core {
+    pub fn copy_dropbox_redirect_uri(&self) -> Reply {
+        self.with(|state| {
+            if state.access.stopped {
+                return Reply::default();
+            }
+            state.queue_clipboard_write(
+                Zeroizing::new(dropbox::REDIRECT_URI.to_owned()),
+                ClipboardSource::Entry,
+                ClipboardField::Custom("Redirect URI".to_owned()),
+                None,
+            )
+        })
+    }
+
     pub fn begin_dropbox_auth(&self) -> Result<Reply, RemoteError> {
         self.begin_dropbox_auth_for(None)
     }
@@ -75,13 +102,14 @@ impl Core {
         connection_id: Option<&str>,
     ) -> Result<Reply, RemoteError> {
         let client_id = state
+            .connections
             .dropbox_app_key
             .as_deref()
             .ok_or(RemoteError::DropboxNotConfigured)?;
         if !state.access.started || state.access.stopped {
             return Err(RemoteError::NotStarted);
         }
-        if state.dropbox_auth.active() || state.pending_connection.is_some() {
+        if state.connections.dropbox_auth.active() || state.connections.pending.is_some() {
             return Err(RemoteError::Busy);
         }
         if !self
@@ -99,15 +127,15 @@ impl Core {
                 if record.kind != ConnectionKind::Dropbox || record.dropbox_account_id.is_none() {
                     return Err(RemoteError::InvalidConnection);
                 }
-                if state.remote.connection_is_active(id) {
+                if state.connections.remote.connection_is_active(id) {
                     return Err(RemoteError::Busy);
                 }
                 Ok(record)
             })
             .transpose()?;
         let (authorization, auth_url) = dropbox::Authorization::new(client_id)?;
-        let token = state.token();
-        state.dropbox_auth.pending = Some(PendingAuth {
+        let token = state.tokens.issue(TokenOwner::DropboxAuth);
+        state.connections.dropbox_auth.pending = Some(PendingAuth {
             token,
             epoch: state.epoch,
             phase: AuthPhase::Web(authorization),
@@ -119,53 +147,79 @@ impl Core {
                 auth_url,
                 callback_scheme: "keelune".into(),
             }],
-            events: vec![],
+            ..Default::default()
         })
     }
 
     pub(super) fn report_dropbox_auth(&self, outcome: Outcome, now_ms: u64) -> Reply {
-        let token = match &outcome {
-            Outcome::WebAuthOpened { token, .. } | Outcome::HttpResponse { token, .. } => *token,
+        let Ok(receipt) = Receipt::try_from(outcome) else {
+            return Reply::default();
+        };
+        self.report_dropbox_receipt(receipt, now_ms)
+    }
+
+    pub(super) fn report_dropbox_http(
+        &self,
+        token: Token,
+        result: Result<HttpResponse, HttpError>,
+        detail: Option<SystemErrorDetail>,
+        now_ms: u64,
+    ) -> Reply {
+        self.report_dropbox_receipt(
+            Receipt::HttpResponse {
+                token,
+                result,
+                detail,
+            },
+            now_ms,
+        )
+    }
+
+    fn report_dropbox_receipt(&self, receipt: Receipt, now_ms: u64) -> Reply {
+        let token = match &receipt {
+            Receipt::WebAuthOpened { token, .. } | Receipt::HttpResponse { token, .. } => *token,
             _ => return Reply::default(),
         };
         // Bounded parsing and the next phase share one state lock.
         // No network, disk or KDF operation executes in this transition.
         self.with(|state| {
-            if state.active_http_tasks.contains_key(&token) {
+            if state.connections.active_http_tasks.contains_key(&token) {
                 return Reply::default();
             }
             let Some(pending) = state
+                .connections
                 .dropbox_auth
                 .pending
                 .take_if(|pending| pending.token == token)
             else {
                 return Reply::default();
             };
+            state.tokens.remove(token);
             if state.epoch != pending.epoch
                 || state.access.stopped
-                || state.dropbox_app_key.is_none()
+                || state.connections.dropbox_app_key.is_none()
             {
                 return Reply::default();
             }
-            match (pending.phase, outcome) {
-                (AuthPhase::Web(authorization), Outcome::WebAuthOpened { result, .. }) => {
+            match (pending.phase, receipt) {
+                (AuthPhase::Web(authorization), Receipt::WebAuthOpened { result, .. }) => {
                     let callback = match result {
                         Ok(callback) => callback,
                         Err(WebAuthError::Cancelled) => {
                             return Reply {
-                                effects: vec![],
                                 events: vec![Event::DropboxAuthCancelled],
+                                ..Default::default()
                             };
                         }
                         Err(WebAuthError::Unsupported) => {
-                            return Self::dropbox_auth_failure(RemoteError::Unsupported);
+                            return Self::dropbox_auth_failure(RemoteError::Unsupported, None);
                         }
                         Err(WebAuthError::Failed) => {
-                            return Self::dropbox_auth_failure(RemoteError::AuthExpired);
+                            return Self::dropbox_auth_failure(RemoteError::AuthExpired, None);
                         }
                     };
-                    let Some(client_id) = state.dropbox_app_key.as_deref() else {
-                        return Self::dropbox_auth_failure(RemoteError::DropboxNotConfigured);
+                    let Some(client_id) = state.connections.dropbox_app_key.as_deref() else {
+                        return Self::dropbox_auth_failure(RemoteError::DropboxNotConfigured, None);
                     };
                     match authorization.exchange(client_id, &callback) {
                         Ok(request) => Self::queue_dropbox_auth_http(
@@ -175,54 +229,54 @@ impl Core {
                             AuthPhase::Exchange,
                             request,
                         ),
-                        Err(error) => Self::dropbox_auth_failure(error),
+                        Err(error) => Self::dropbox_auth_failure(error, None),
                     }
                 }
-                (AuthPhase::Exchange, Outcome::HttpResponse { result, .. }) => {
-                    match result
-                        .map_err(super::remote::transport_error)
-                        .and_then(|response| dropbox::parse_tokens(response, now_ms, None))
-                    {
-                        Ok((secret, Some(account_id))) => {
-                            if pending.target.as_ref().is_some_and(|record| {
-                                record.dropbox_account_id.as_deref() != Some(account_id.as_str())
-                            }) {
-                                return Self::dropbox_auth_failure(RemoteError::AuthExpired);
-                            }
-                            let request = dropbox::current_account_request(&secret);
-                            Self::queue_dropbox_auth_http(
-                                state,
-                                pending.epoch,
-                                pending.target,
-                                AuthPhase::Account { secret, account_id },
-                                request,
-                            )
+                (AuthPhase::Exchange, Receipt::HttpResponse { result, detail, .. }) => match result
+                    .map_err(super::remote::transport_error)
+                    .and_then(|response| dropbox::parse_tokens(response, now_ms, None))
+                {
+                    Ok((secret, Some(account_id))) => {
+                        if pending.target.as_ref().is_some_and(|record| {
+                            record.dropbox_account_id.as_deref() != Some(account_id.as_str())
+                        }) {
+                            return Self::dropbox_auth_failure(RemoteError::AuthExpired, detail);
                         }
-                        Ok((_, None)) => Self::dropbox_auth_failure(RemoteError::InvalidResponse),
-                        Err(error) => Self::dropbox_auth_failure(error),
+                        let request = dropbox::current_account_request(&secret);
+                        Self::queue_dropbox_auth_http(
+                            state,
+                            pending.epoch,
+                            pending.target,
+                            AuthPhase::Account { secret, account_id },
+                            request,
+                        )
                     }
-                }
+                    Ok((_, None)) => {
+                        Self::dropbox_auth_failure(RemoteError::InvalidResponse, detail)
+                    }
+                    Err(error) => Self::dropbox_auth_failure(error, detail),
+                },
                 (
                     AuthPhase::Account { secret, account_id },
-                    Outcome::HttpResponse { result, .. },
+                    Receipt::HttpResponse { result, detail, .. },
                 ) => {
                     let display_name = match result
                         .map_err(super::remote::transport_error)
                         .and_then(|response| dropbox::parse_current_account(response, &account_id))
                     {
                         Ok(name) => name,
-                        Err(error) => return Self::dropbox_auth_failure(error),
+                        Err(error) => return Self::dropbox_auth_failure(error, detail),
                     };
                     let bytes = match serde_json::to_vec(&secret) {
                         Ok(bytes) => Zeroizing::new(bytes),
-                        Err(_) => return Self::dropbox_auth_failure(RemoteError::Storage),
+                        Err(_) => return Self::dropbox_auth_failure(RemoteError::Storage, detail),
                     };
-                    if state.pending_connection.is_some() {
+                    if state.connections.pending.is_some() {
                         return Reply::default();
                     }
                     let (record, mode) = if let Some(record) = pending.target {
                         if record.dropbox_account_id.as_deref() != Some(account_id.as_str()) {
-                            return Self::dropbox_auth_failure(RemoteError::AuthExpired);
+                            return Self::dropbox_auth_failure(RemoteError::AuthExpired, detail);
                         }
                         (record, PendingConnectionMode::Update)
                     } else {
@@ -241,8 +295,8 @@ impl Core {
                         )
                     };
                     let account = record.keychain_account.clone();
-                    let token = state.token();
-                    state.pending_connection = Some(PendingConnection {
+                    let token = state.tokens.issue(TokenOwner::ConnectionStore);
+                    state.connections.pending = Some(PendingConnection {
                         token,
                         epoch: state.epoch,
                         claimed: false,
@@ -256,7 +310,7 @@ impl Core {
                             bytes,
                             policy: KeychainPolicy::WhenUnlockedThisDeviceOnly,
                         }],
-                        events: vec![],
+                        ..Default::default()
                     }
                 }
                 _ => Reply::default(),
@@ -270,26 +324,29 @@ impl Core {
         phase: AuthPhase,
         request: HttpRequest,
     ) -> Reply {
-        if state.epoch != epoch || state.access.stopped || state.dropbox_app_key.is_none() {
+        if state.epoch != epoch
+            || state.access.stopped
+            || state.connections.dropbox_app_key.is_none()
+        {
             return Reply::default();
         }
-        let token = state.token();
-        state.register_http_task(token, false);
-        state.dropbox_auth.pending = Some(PendingAuth {
+        let token = state.tokens.issue(TokenOwner::DropboxAuth);
+        let spec = state.register_http_task(token, request);
+        state.connections.dropbox_auth.pending = Some(PendingAuth {
             token,
             epoch,
             phase,
             target,
         });
         Reply {
-            effects: vec![Effect::HttpRequest { token, request }],
-            events: vec![],
+            http_tasks: vec![spec],
+            ..Default::default()
         }
     }
-    fn dropbox_auth_failure(error: RemoteError) -> Reply {
+    fn dropbox_auth_failure(error: RemoteError, _detail: Option<SystemErrorDetail>) -> Reply {
         Reply {
-            effects: vec![],
             events: vec![Event::ConnectionFailed(error)],
+            ..Default::default()
         }
     }
 }

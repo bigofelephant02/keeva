@@ -1,12 +1,15 @@
 import 'dart:async';
 
-import 'package:keelune/src/rust/api/remote.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show PlatformInt64, PlatformInt64Util;
 // Synthetic view and replies for page tests. Rust flow tests own file and KDBX behavior.
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/autofill.dart';
+import 'package:keelune/src/rust/api/close.dart';
 import 'package:keelune/src/rust/api/diagnostics.dart';
 import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
@@ -26,13 +29,36 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   );
 
   @override
+  Future<ReplyView> crateApiAutofillAutofillSetEnabled({
+    required bool enabled,
+  }) async => unchanged;
+
+  @override
+  Future<ReplyView> crateApiAutofillAutofillRevokeClient({
+    required String id,
+  }) async => unchanged;
+
+  @override
   DiagnosticStatusView crateApiDiagnosticsDiagnosticStatus() =>
       const DiagnosticStatusView(
         enabled: false,
         hasLogs: false,
         clearing: false,
         exportInProgress: false,
+        canExport: false,
+        canClear: false,
       );
+
+  @override
+  Future<bool> crateApiDiagnosticsSetDiagnosticLoggingEnabled({
+    required bool enabled,
+  }) async => true;
+
+  @override
+  Future<void> crateApiDiagnosticsClearDiagnosticLogs() async {}
+
+  @override
+  ReplyView crateApiDiagnosticsExportDiagnosticLogs() => unchanged;
 
   // Web TOTP bind: tests supply the Rust projection. Phase, gate and match
   // rules stay in Rust. The mock only records the submitted intents.
@@ -56,6 +82,42 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
 
   @override
   WebTotpBindView? crateApiAutofillAutofillWebTotpBindView() => webTotpBind;
+
+  @override
+  bool crateApiAutofillAutofillCanSaveWebTotpBind({
+    required WebTotpBindConfirmInput input,
+  }) {
+    final view = webTotpBind;
+    if (view == null ||
+        view.bindId != input.bindId ||
+        view.phase is! WebTotpBindPhaseView_PendingConfirm ||
+        !view.canSave) {
+      return false;
+    }
+    if (view.validUntilMs case final until?
+        when until.toInt() <= DateTime.now().millisecondsSinceEpoch) {
+      return false;
+    }
+    switch (input.target) {
+      case WebTotpBindTargetInput_Existing(:final entryId):
+        final entry = view.entries
+            .where((e) => e.entryId == entryId)
+            .firstOrNull;
+        if (entry == null) return false;
+        if ((view.crossSiteIframe || entry.requiresCrossSiteConfirm) &&
+            !input.crossSiteConfirmed) {
+          return false;
+        }
+        if (entry.requiresOverwriteConfirm && !input.overwriteConfirmed) {
+          return false;
+        }
+        return true;
+      case WebTotpBindTargetInput_NewLogin(:final title, :final url):
+        if (title.trim().isEmpty || url.trim().isEmpty) return false;
+        if (view.crossSiteIframe && !input.crossSiteConfirmed) return false;
+        return true;
+    }
+  }
 
   @override
   ReplyView crateApiAutofillAutofillConfirmWebTotpBind({
@@ -143,6 +205,7 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   final createDestinations = <CreateDestinationView>[];
   FutureOr<ReplyView> Function(String name, CreateDestinationView destination)?
   remoteCreateReply;
+  CreateValidationErrorView? nextCreateValidationError;
   String? _pendingCreateName;
   SaveBlockKindView? saveBlock;
   final reloaded = <String>[];
@@ -183,6 +246,52 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   StrengthView crateApiVaultPasswordStrength({required String password}) =>
       StrengthView(score: strengthScore, guessesLog10: 0);
 
+  AccessRecoveryView? _buildRecoveryView(VaultSummary vault, bool interactive) {
+    final reason = vault.unavailableReason;
+    if (reason == null) return null;
+    RecoveryActionKindView? mapKind(AccessIntentKind kind) => switch (kind) {
+      AccessIntentKind.retry => const RecoveryActionKindView.retry(),
+      AccessIntentKind.reauthorize => switch (vault.sourceKind) {
+        VaultSourceKindView.local =>
+          const RecoveryActionKindView.pickOriginalFile(),
+        VaultSourceKindView.dropbox =>
+          const RecoveryActionKindView.reauthorizeDropbox(),
+        VaultSourceKindView.webDav => RecoveryActionKindView.reauthorizeWebDav(
+          connectionId: vault.connectionId ?? '',
+        ),
+      },
+      AccessIntentKind.openOfflineCache =>
+        const RecoveryActionKindView.openOfflineCache(),
+      AccessIntentKind.openFile => const RecoveryActionKindView.chooseAnother(),
+      _ => null,
+    };
+    final includeChooseAnother =
+        !(vault.sourceKind == VaultSourceKindView.local &&
+            reason == UnavailableReasonView.permissionDenied) &&
+        !recovery.contains(AccessIntentKind.openFile);
+    final kinds = <(AccessIntentKind, RecoveryActionKindView)>[
+      for (final kind in recovery)
+        if (mapKind(kind) case final mapped?) (kind, mapped),
+      if (includeChooseAnother)
+        (
+          AccessIntentKind.openFile,
+          const RecoveryActionKindView.chooseAnother(),
+        ),
+    ];
+    return AccessRecoveryView(
+      reason: reason,
+      actions: [
+        for (var i = 0; i < kinds.length; i++)
+          RecoveryActionView(
+            kind: kinds[i].$2,
+            id: kinds[i].$1 == AccessIntentKind.openFile ? null : vault.id,
+            enabled: interactive,
+            isPrimary: i == 0,
+          ),
+      ],
+    );
+  }
+
   @override
   AccessView crateApiAccessAccessView() {
     final vault = target;
@@ -193,6 +302,9 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
       phase: phase,
       target: vault,
       recent: recent,
+      recovery: vault != null && unavailable
+          ? _buildRecoveryView(vault, interactive)
+          : null,
       issue: issue,
       biometric: biometric,
       actions: [
@@ -293,6 +405,42 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   }
 
   @override
+  Future<ReplyView> crateApiAccessSetQuickUnlock({
+    required String id,
+    required bool enabled,
+    required BigInt nowMs,
+  }) async {
+    quick = enabled;
+    return changed;
+  }
+
+  @override
+  SettingsProjectionView crateApiVaultSettingsProjection() {
+    final custom = customDropboxAppKey.trim();
+    final enabled =
+        dropboxEnabled || hasBuiltinDropboxAppKey || custom.isNotEmpty;
+    return SettingsProjectionView(
+      colorStyle: settingsStyle,
+      appearanceMode: settingsMode,
+      surfaceMaterial: settingsMaterial,
+      iconPack: settingsPack,
+      idleTimeout: IdleTimeoutView.fiveMinutes,
+      lockOnScreenSleep: true,
+      clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
+      diagnosticLoggingEnabled: false,
+      dropboxEnabled: enabled,
+      hasBuiltinDropboxAppKey: hasBuiltinDropboxAppKey,
+      customDropboxAppKey: custom.isEmpty ? null : custom,
+      canChangeDropboxAppKey: canChangeDropboxAppKey,
+      canResetDropboxAppKey: canChangeDropboxAppKey && custom.isNotEmpty,
+      quickUnlockConfigured: quick,
+      canToggleQuickUnlock:
+          !paused &&
+          (quick || (phase == AccessPhase.unlocked && biometric != null)),
+    );
+  }
+
+  @override
   AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
     colorStyle: settingsStyle,
     appearanceMode: settingsMode,
@@ -311,12 +459,59 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   );
 
   @override
-  ReplyView crateApiVaultSetCustomDropboxAppKey({String? appKey}) {
+  Future<ReplyView> crateApiVaultSetCustomDropboxAppKey({
+    String? appKey,
+  }) async {
     final trimmed = appKey?.trim() ?? '';
     customDropboxAppKey = trimmed;
     dropboxEnabled = hasBuiltinDropboxAppKey || customDropboxAppKey.isNotEmpty;
     return changed;
   }
+
+  @override
+  Future<bool> crateApiVaultSetColorStyle({
+    required ColorStyleView style,
+  }) async {
+    settingsStyle = style;
+    return true;
+  }
+
+  @override
+  Future<bool> crateApiVaultSetAppearanceMode({
+    required AppearanceModeView mode,
+  }) async {
+    settingsMode = mode;
+    return true;
+  }
+
+  @override
+  Future<bool> crateApiVaultSetSurfaceMaterial({
+    required SurfaceMaterialView material,
+  }) async {
+    settingsMaterial = material;
+    return true;
+  }
+
+  @override
+  Future<bool> crateApiVaultSetIconPack({required IconPackView pack}) async {
+    settingsPack = pack;
+    return true;
+  }
+
+  @override
+  Future<bool> crateApiVaultSetIdleTimeout({
+    required IdleTimeoutView timeout,
+  }) async => true;
+
+  @override
+  Future<bool> crateApiVaultSetLockOnScreenSleep({
+    required bool enabled,
+  }) async => true;
+
+  @override
+  Future<bool> crateApiVaultSetClipboardTimeout({
+    required ClipboardTimeoutView timeout,
+  }) async => true;
 
   @override
   List<ConnectionSummaryView> crateApiRemoteListConnections() => const [];
@@ -345,6 +540,40 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
 
   @override
   ReplyView crateApiSessionReportActivity({required BigInt nowMs}) => unchanged;
+
+  final activeCloseRequests = <String>{};
+
+  @override
+  bool crateApiCloseCloseRequestActive({required String requestId}) =>
+      activeCloseRequests.contains(requestId);
+
+  @override
+  CloseReplyView crateApiCloseRequestClose({
+    required String requestId,
+    required CloseScopeView scope,
+    bool? unsubmitted,
+  }) {
+    if (unsubmitted == true) {
+      activeCloseRequests.add(requestId);
+      return const CloseReplyView.confirm(canSave: false);
+    }
+    activeCloseRequests.remove(requestId);
+    return const CloseReplyView.allow(reply: unchanged);
+  }
+
+  @override
+  CloseReplyView crateApiCloseDecideClose({
+    required String requestId,
+    required CloseDecisionView decision,
+  }) {
+    activeCloseRequests.remove(requestId);
+    return switch (decision) {
+      CloseDecisionView.continueEditing => const CloseReplyView.cancel(),
+      CloseDecisionView.discard ||
+      CloseDecisionView.save => const CloseReplyView.allow(reply: unchanged),
+    };
+  }
+
   @override
   LibrarySettingsView crateApiWorkspaceSaveWorkspaceLibrarySettings({
     required String session,
@@ -355,6 +584,12 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
     historyMaxSize: 6 * 1024 * 1024,
     recycleEnabled: true,
   );
+
+  @override
+  void crateApiWorkspaceSaveWorkspaceValidateCredentials({
+    required String session,
+    required CredentialChangeView change,
+  }) {}
 
   @override
   SaveBlockKindView? crateApiWorkspaceSaveSaveBlockKind() => saveBlock;
@@ -369,44 +604,54 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   }
 
   @override
-  Future<ReplyView> crateApiSessionCreateVault({
+  Future<ReplyView> crateApiSessionCreateVaultValidated({
     required String name,
     required String master,
-    required bool generateKeyFile,
-  }) async {
-    createRequests.add((name: name, generateKeyFile: generateKeyFile));
-    _pendingCreateName = name;
-    return ReplyView(
-      changed: false,
-      events: const [],
-      effects: [
-        EffectView.pickSaveFile(
-          token: BigInt.one,
-          suggestedName: '$name.kdbx',
-          extensions: const ['kdbx'],
-        ),
-      ],
-    );
-  }
-
-  @override
-  Future<ReplyView> crateApiSessionCreateVaultAt({
-    required String name,
-    required String master,
+    required String confirmation,
     required bool generateKeyFile,
     required CreateDestinationView destination,
   }) async {
-    createDestinations.add(destination);
-    if (destination is CreateDestinationView_Local) {
-      return crateApiSessionCreateVault(
-        name: name,
-        master: master,
-        generateKeyFile: generateKeyFile,
+    if (nextCreateValidationError case final error?) {
+      nextCreateValidationError = null;
+      throw error;
+    }
+    if (name.trim().isEmpty) {
+      throw CreateValidationErrorView.emptyName;
+    }
+    if (master.isEmpty) {
+      throw CreateValidationErrorView.emptyPassword;
+    }
+    if (master != confirmation) {
+      throw CreateValidationErrorView.passwordConfirmationMismatch;
+    }
+    final normalizedDestination = switch (destination) {
+      CreateDestinationView_Local() => destination,
+      CreateDestinationView_Remote(:final connectionId, :final folderPath) =>
+        CreateDestinationView.remote(
+          connectionId: connectionId,
+          folderPath: folderPath.trim().isEmpty ? '/' : folderPath,
+        ),
+    };
+    final trimmedName = name.trim();
+    createDestinations.add(normalizedDestination);
+    if (normalizedDestination is CreateDestinationView_Local) {
+      createRequests.add((name: trimmedName, generateKeyFile: generateKeyFile));
+      _pendingCreateName = trimmedName;
+      return ReplyView(
+        changed: false,
+        events: const [],
+        effects: [
+          EffectView.pickSaveFile(
+            token: BigInt.one,
+            suggestedName: '$trimmedName.kdbx',
+            extensions: const ['kdbx'],
+          ),
+        ],
       );
     }
-    createRequests.add((name: name, generateKeyFile: generateKeyFile));
+    createRequests.add((name: trimmedName, generateKeyFile: generateKeyFile));
     if (remoteCreateReply != null) {
-      return await remoteCreateReply!(name, destination);
+      return await remoteCreateReply!(trimmedName, normalizedDestination);
     }
     return const ReplyView(
       changed: true,
@@ -439,6 +684,7 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
       fileName: 'New.kdbx',
       directory: '/synthetic',
       readOnly: false,
+      canRevealInFileManager: true,
     );
     recent = [...recent, row];
     startup = row.id;
@@ -455,6 +701,93 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
     required List<int> bytes,
     required BigInt nowMs,
   }) async => unchanged;
+
+  SystemAutofillQueryResultView Function(SystemAutofillQueryView query)?
+  onSystemAutofillQuery;
+  final systemAutofillQueries = <SystemAutofillQueryView>[];
+
+  @override
+  String crateApiVaultDropboxRedirectUri() => 'keelune://auth/dropbox';
+
+  @override
+  ReplyView crateApiVaultCopyDropboxRedirectUri() => unchanged;
+
+  @override
+  String crateApiWorkspaceSaveFormatHistoryCount({PlatformInt64? count}) {
+    if (count == null || count <= 0) return '';
+    return count.toString();
+  }
+
+  @override
+  PlatformInt64 crateApiWorkspaceSaveParseHistoryCount({
+    required String input,
+  }) {
+    final parsed = int.tryParse(input.trim());
+    if (parsed == null || parsed <= 0) {
+      throw DraftSaveIssueView.invalidHistoryLimit;
+    }
+    return PlatformInt64Util.from(parsed);
+  }
+
+  @override
+  String crateApiWorkspaceSaveFormatHistorySizeMib({
+    required PlatformInt64 bytes,
+  }) {
+    final v = BigInt.from(bytes.toInt());
+    if (v <= BigInt.zero) return '';
+    final mib = BigInt.from(1024 * 1024);
+    final whole = v ~/ mib;
+    final rem = v % mib;
+    if (rem == BigInt.zero) return whole.toString();
+    final frac = (rem * BigInt.from(5).pow(20))
+        .toString()
+        .padLeft(20, '0')
+        .replaceFirst(RegExp(r'0+$'), '');
+    return '$whole.$frac';
+  }
+
+  @override
+  PlatformInt64 crateApiWorkspaceSaveParseHistorySizeMib({
+    required String text,
+  }) {
+    final trimmed = text.trim();
+    final match = RegExp(r'^[+]?([0-9]*)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?$')
+        .firstMatch(trimmed);
+    if (match == null) throw DraftSaveIssueView.invalidHistoryLimit;
+    final whole = match[1]!;
+    final frac = match[2] ?? '';
+    if (whole.isEmpty && frac.isEmpty) {
+      throw DraftSaveIssueView.invalidHistoryLimit;
+    }
+    final digits = '$whole$frac'.replaceFirst(RegExp(r'^0+'), '');
+    if (digits.isEmpty) throw DraftSaveIssueView.invalidHistoryLimit;
+    final exp = BigInt.parse(match[3] ?? '0');
+    final pos = BigInt.from(digits.length - frac.length) + exp;
+    if (pos > BigInt.from(13) || pos < BigInt.from(-6)) {
+      throw DraftSaveIssueView.invalidHistoryLimit;
+    }
+    final scale = digits.length - pos.toInt();
+    final bytes = BigInt.parse(digits) * BigInt.from(1024 * 1024);
+    final ten = BigInt.from(10);
+    final rounded = scale > 0
+        ? (bytes + (ten.pow(scale) >> 1)) ~/ ten.pow(scale)
+        : bytes * ten.pow(-scale);
+    final max = (BigInt.one << 63) - BigInt.one;
+    if (rounded < BigInt.one || rounded > max) {
+      throw DraftSaveIssueView.invalidHistoryLimit;
+    }
+    return PlatformInt64Util.from(rounded.toInt());
+  }
+
+  @override
+  SystemAutofillQueryResultView crateApiAutofillSystemAutofillQuery({
+    required SystemAutofillQueryView query,
+    required BigInt nowMs,
+  }) {
+    systemAutofillQueries.add(query);
+    if (onSystemAutofillQuery case final cb?) return cb(query);
+    return const SystemAutofillQueryResultView.locked(hasTargetVault: false);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

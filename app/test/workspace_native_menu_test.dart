@@ -3,16 +3,26 @@ import 'dart:async';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart'
-    show LogicalKeyboardKey, MethodCall, MethodChannel, MissingPluginException;
+    show
+        EventChannel,
+        LogicalKeyboardKey,
+        MethodCall,
+        MethodChannel,
+        MissingPluginException,
+        PlatformException;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/pages/native_menu.dart';
+import 'package:keelune/pages/workspace_view.dart';
+import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_structure.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
@@ -85,13 +95,29 @@ void main() {
 
   testWidgets('菜单原样发布 Rust 引用，设置入口传入当前库分类', (t) async {
     api.menuItems = const [
-      BoundMenuItemView(id: 'appSettings', enabled: true, reference: 'R-41'),
-      BoundMenuItemView(id: 'vaultSettings', enabled: true, reference: 'R-16'),
+      BoundMenuItemView(
+        id: 'appSettings',
+        action: MenuItemActionView.appSettings,
+        enabled: true,
+        reference: 'R-41',
+      ),
+      BoundMenuItemView(
+        id: 'vaultSettings',
+        action: MenuItemActionView.vaultSettings,
+        enabled: true,
+        reference: 'R-16',
+      ),
     ];
-    api.menuResults['R-41'] = () =>
-        const MenuResultView(action: 'appSettings', reply: unchanged);
-    api.menuResults['R-16'] = () =>
-        const MenuResultView(action: 'vaultSettings', reply: unchanged);
+    api.menuResults['R-41'] = () => const MenuResultView(
+      action: 'appSettings',
+      command: MenuItemActionView.appSettings,
+      reply: unchanged,
+    );
+    api.menuResults['R-16'] = () => const MenuResultView(
+      action: 'vaultSettings',
+      command: MenuItemActionView.vaultSettings,
+      reply: unchanged,
+    );
     await setupMenu(t);
     await tapWorkspace(t, 'workspace-settings');
     await select(t, await openItem(t, 'appSettings'));
@@ -101,7 +127,16 @@ void main() {
       {'id': 'vaultSettings', 'enabled': true, 'reference': 'R-16'},
     ]);
     expect(api.menuExecutions.map((e) => e.reference), ['R-41', 'R-16']);
-    const window = {'main': 'settingsMain', 'id': 'settings', 'title': '设置'};
+    final window = {
+      'main': 'settingsMain',
+      'id': 'settings',
+      'title': '设置',
+      'initialWidth': KWindow.settingsWidth,
+      'initialHeight': KWindow.settingsHeight,
+      'minWidth': KWindow.settingsMinWidth,
+      'minHeight': KWindow.settingsMinHeight,
+      'backgroundArgb': KColors.light.surface.toARGB32(),
+    };
     expect(
       calls.where((c) => c.method == 'openWindow').map((c) => c.arguments),
       [
@@ -116,12 +151,16 @@ void main() {
     api.menuItems = const [
       BoundMenuItemView(
         id: 'appSettings',
+        action: MenuItemActionView.appSettings,
         enabled: true,
         reference: 'R-settings',
       ),
     ];
-    api.menuResults['R-settings'] = () =>
-        const MenuResultView(action: 'appSettings', reply: unchanged);
+    api.menuResults['R-settings'] = () => const MenuResultView(
+      action: 'appSettings',
+      command: MenuItemActionView.appSettings,
+      reply: unchanged,
+    );
     await setupMenu(t);
     await tapWorkspace(t, 'workspace-sort');
     await select(t, 'menuOpened');
@@ -135,6 +174,11 @@ void main() {
       'main': 'settingsMain',
       'id': 'settings',
       'title': '设置',
+      'initialWidth': KWindow.settingsWidth,
+      'initialHeight': KWindow.settingsHeight,
+      'minWidth': KWindow.settingsMinWidth,
+      'minHeight': KWindow.settingsMinHeight,
+      'backgroundArgb': KColors.light.surface.toARGB32(),
     });
   });
 
@@ -146,6 +190,11 @@ void main() {
         'main': 'settingsMain',
         'id': 'settings',
         'title': '设置',
+        'initialWidth': KWindow.settingsWidth,
+        'initialHeight': KWindow.settingsHeight,
+        'minWidth': KWindow.settingsMinWidth,
+        'minHeight': KWindow.settingsMinHeight,
+        'backgroundArgb': KColors.light.surface.toARGB32(),
       });
       expect(api.menuContexts, isEmpty);
       expect(reports, isEmpty);
@@ -191,7 +240,12 @@ void main() {
 
   testWidgets('旧条目引用携带新选择，新引用编辑当前条目', (t) async {
     api.menuItems = const [
-      BoundMenuItemView(id: 'editEntry', enabled: true, reference: 'R-17'),
+      BoundMenuItemView(
+        id: 'editEntry',
+        action: MenuItemActionView.editEntry,
+        enabled: true,
+        reference: 'R-17',
+      ),
     ];
     await setupMenu(t);
     await tapWorkspace(t, 'group-work');
@@ -208,10 +262,18 @@ void main() {
     expect(api.menuExecutions.single.context.entry, 'aurora');
     expect(api.began, isEmpty);
     api.menuItems = const [
-      BoundMenuItemView(id: 'editEntry', enabled: true, reference: 'R-74'),
+      BoundMenuItemView(
+        id: 'editEntry',
+        action: MenuItemActionView.editEntry,
+        enabled: true,
+        reference: 'R-74',
+      ),
     ];
-    api.menuResults['R-74'] = () =>
-        const MenuResultView(action: 'editEntry', reply: unchanged);
+    api.menuResults['R-74'] = () => const MenuResultView(
+      action: 'editEntry',
+      command: MenuItemActionView.editEntry,
+      reply: unchanged,
+    );
     await select(t, await openItem(t, 'editEntry'));
     expect(api.began.single.entryId, 'aurora');
     expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
@@ -235,6 +297,18 @@ void main() {
     await setupMenu(t);
     final menu = t.state<NativeMenuHostState>(find.byType(NativeMenuHost));
     reports.clear();
+    // Unchanged items are not published again.
+    menu.queueRefresh();
+    await t.idle();
+    expect(reports, isEmpty);
+    api.menuItems = const [
+      BoundMenuItemView(
+        id: 'generator',
+        action: MenuItemActionView.generator,
+        enabled: true,
+        reference: 'R-coalesce',
+      ),
+    ];
     menu.queueRefresh();
     menu.queueRefresh();
     await t.idle();
@@ -247,10 +321,16 @@ void main() {
     reports.clear();
     api.phase = AccessPhase.locked;
     api.menuItems = const [
-      BoundMenuItemView(id: 'generator', enabled: true, reference: 'R-24'),
+      BoundMenuItemView(
+        id: 'generator',
+        action: MenuItemActionView.generator,
+        enabled: true,
+        reference: 'R-24',
+      ),
     ];
     api.menuResults['R-24'] = () => const MenuResultView(
       action: 'generator',
+      command: MenuItemActionView.generator,
       reply: ReplyView(
         changed: false,
         effects: [EffectView.activateWindow()],
@@ -273,11 +353,24 @@ void main() {
 
   testWidgets('前台生成器阻止后台命令，锁定后释放面板和选择', (t) async {
     api.menuItems = const [
-      BoundMenuItemView(id: 'generator', enabled: true, reference: 'R-34'),
-      BoundMenuItemView(id: 'editEntry', enabled: true, reference: 'R-63'),
+      BoundMenuItemView(
+        id: 'generator',
+        action: MenuItemActionView.generator,
+        enabled: true,
+        reference: 'R-34',
+      ),
+      BoundMenuItemView(
+        id: 'editEntry',
+        action: MenuItemActionView.editEntry,
+        enabled: true,
+        reference: 'R-63',
+      ),
     ];
-    api.menuResults['R-34'] = () =>
-        const MenuResultView(action: 'generator', reply: unchanged);
+    api.menuResults['R-34'] = () => const MenuResultView(
+      action: 'generator',
+      command: MenuItemActionView.generator,
+      reply: unchanged,
+    );
     await setupMenu(t);
     await tapWorkspace(t, 'entry-synthetic');
     final old = await openItem(t, 'editEntry');
@@ -305,12 +398,18 @@ void main() {
 
   testWidgets('新建密码库接收锁定结果，创建后清除工作区和表单', (t) async {
     api.menuItems = const [
-      BoundMenuItemView(id: 'newVault', enabled: true, reference: 'R-65'),
+      BoundMenuItemView(
+        id: 'newVault',
+        action: MenuItemActionView.newVault,
+        enabled: true,
+        reference: 'R-65',
+      ),
     ];
     api.menuResults['R-65'] = () {
       api.phase = AccessPhase.locked;
       return const MenuResultView(
         action: 'newVault',
+        command: MenuItemActionView.newVault,
         reply: ReplyView(
           changed: true,
           effects: [],
@@ -351,10 +450,17 @@ void main() {
 
   testWidgets('安全输入框选区禁止拷贝和剪切', (t) async {
     api.menuItems = const [
-      BoundMenuItemView(id: 'lock', enabled: true, reference: 'R-45'),
+      BoundMenuItemView(
+        id: 'lock',
+        action: MenuItemActionView.lock,
+        enabled: true,
+        reference: 'R-45',
+      ),
     ];
-    api.menuResults['R-45'] = () =>
-        MenuResultView(reply: api.crateApiSessionLock());
+    api.menuResults['R-45'] = () => MenuResultView(
+      command: MenuItemActionView.lock,
+      reply: api.crateApiSessionLock(),
+    );
     await setupMenu(t);
     await select(t, await openItem(t, 'lock'));
     final password = field('password');
@@ -375,13 +481,29 @@ void main() {
   testWidgets('文本撤销和重做只修改当前字段，离开字段后拒绝旧引用', (t) async {
     api.undoAvailable = true;
     api.menuItems = const [
-      BoundMenuItemView(id: 'undo', enabled: true, reference: 'R-31'),
-      BoundMenuItemView(id: 'redo', enabled: true, reference: 'R-88'),
+      BoundMenuItemView(
+        id: 'undo',
+        action: MenuItemActionView.undo,
+        enabled: true,
+        reference: 'R-31',
+      ),
+      BoundMenuItemView(
+        id: 'redo',
+        action: MenuItemActionView.redo,
+        enabled: true,
+        reference: 'R-88',
+      ),
     ];
-    api.menuResults['R-31'] = () =>
-        const MenuResultView(action: 'textUndo', reply: unchanged);
-    api.menuResults['R-88'] = () =>
-        const MenuResultView(action: 'textRedo', reply: unchanged);
+    api.menuResults['R-31'] = () => const MenuResultView(
+      action: 'textUndo',
+      command: MenuItemActionView.undo,
+      reply: unchanged,
+    );
+    api.menuResults['R-88'] = () => const MenuResultView(
+      action: 'textRedo',
+      command: MenuItemActionView.redo,
+      reply: unchanged,
+    );
     await setupMenu(t);
     final search = field('workspace-search');
     await t.enterText(search, 'a');
@@ -396,7 +518,12 @@ void main() {
     await select(t, await openItem(t, 'redo'));
     expect(input.controller.text, 'atlas');
     api.menuItems = const [
-      BoundMenuItemView(id: 'undo', enabled: true, reference: 'R-52'),
+      BoundMenuItemView(
+        id: 'undo',
+        action: MenuItemActionView.undo,
+        enabled: true,
+        reference: 'R-52',
+      ),
     ];
     final old = await openItem(t, 'undo');
     expect(api.menuContexts.last.focus, isNotNull);
@@ -415,14 +542,142 @@ void main() {
     await t.pumpAndSettle();
     expect(api.undoRequests, isEmpty);
     api.menuItems = const [
-      BoundMenuItemView(id: 'undo', enabled: true, reference: 'R-96'),
+      BoundMenuItemView(
+        id: 'undo',
+        action: MenuItemActionView.undo,
+        enabled: true,
+        reference: 'R-96',
+      ),
     ];
-    api.menuResults['R-96'] = () =>
-        const MenuResultView(action: 'undo', reply: unchanged);
+    api.menuResults['R-96'] = () => const MenuResultView(
+      action: 'undo',
+      command: MenuItemActionView.undo,
+      reply: unchanged,
+    );
     await select(t, await openItem(t, 'undo'));
     expect(api.undoRequests.single, (
       BigInt.from(84),
       StructureUndoDirectionView.undo,
     ));
   });
+
+  testWidgets('Workspace 不在 build 内同步触发 onEditMenuChanged，状态变化仍通知菜单', (
+    t,
+  ) async {
+    api.phase = AccessPhase.unlocked;
+    final host = EffectHost(
+      const PlatformChannel(),
+      observeSystemEvents: false,
+    );
+    addTearDown(host.dispose);
+    var editMenuTicks = 0;
+
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setParentState) => Workspace(
+              host: host,
+              onLock: () {},
+              onEditMenuChanged: () => setParentState(() => editMenuTicks++),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(editMenuTicks, greaterThan(0));
+
+    final beforeSelect = editMenuTicks;
+    await tapWorkspace(t, 'entry-synthetic');
+    expect(editMenuTicks, greaterThan(beforeSelect));
+  });
+
+  testWidgets('NativeMenuHost 不在 build 内每帧重复刷新，仅在路由/状态变化时刷新', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockStreamHandler(
+      const EventChannel('keelune/platform/events'),
+      MockStreamHandler.inline(onListen: (_, _) {}),
+    );
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'setMenuItems') {
+        throw PlatformException(code: 'menuError');
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    api.menuItems = const [
+      BoundMenuItemView(
+        id: 'copy',
+        action: MenuItemActionView.copy,
+        enabled: true,
+        reference: 'R-menu',
+      ),
+    ];
+    final host = EffectHost(
+      const PlatformChannel(),
+      observeSystemEvents: false,
+    );
+    addTearDown(host.dispose);
+    final scale = ValueNotifier<double>(1.0);
+    addTearDown(scale.dispose);
+    final navigator = GlobalKey<NavigatorState>();
+
+    final menuTree = NativeMenuHost(
+      host: host,
+      platform: const PlatformChannel(),
+      contextForMenu: () => const NativeMenuContext(window: 'main'),
+      onAction: (_) async {},
+      child: const SizedBox.expand(),
+    );
+
+    await t.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        theme: keeluneTheme(brightness: Brightness.light),
+        builder: (context, child) => ValueListenableBuilder<double>(
+          valueListenable: scale,
+          builder: (context, factor, _) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(factor)),
+            child: child!,
+          ),
+        ),
+        home: Scaffold(body: menuTree),
+      ),
+    );
+    await t.pump();
+    final initialSnapshots = api.menuContexts.length;
+    expect(initialSnapshots, greaterThan(0));
+
+    // Unrelated MediaQuery or widget rebuilds must NOT re-trigger queueRefresh/menuSnapshot.
+    for (final nextScale in [1.1, 1.2, 1.3]) {
+      scale.value = nextScale;
+      t.element(find.byType(NativeMenuHost)).markNeedsBuild();
+      await t.pump();
+    }
+    expect(api.menuContexts.length, initialSnapshots);
+
+    // ModalRoute transition (push & pop) MUST refresh NativeMenuHost.
+    unawaited(
+      showDialog<void>(
+        context: navigator.currentContext!,
+        builder: (_) => const AlertDialog(content: Text('modal')),
+      ),
+    );
+    await t.pumpAndSettle();
+    final afterPush = api.menuContexts.length;
+    expect(afterPush, greaterThan(initialSnapshots));
+    expect(api.menuContexts.last.modal, isTrue);
+
+    navigator.currentState!.pop();
+    await t.pumpAndSettle();
+    expect(api.menuContexts.length, greaterThan(afterPush));
+    expect(api.menuContexts.last.modal, isFalse);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }

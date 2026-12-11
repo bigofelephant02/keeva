@@ -1,16 +1,16 @@
+use std::convert::TryFrom;
+
 use byteorder::{ByteOrder, LittleEndian};
 use hex_literal::hex;
-use hybrid_array::{typenum::U64, Array as GenericArray};
 use thiserror::Error;
-#[cfg(feature = "save_kdbx4")]
-use std::convert::TryFrom;
+use zeroize::Zeroizing;
 
 pub const HMAC_KEY_END: [u8; 1] = hex!("01");
 
 /// Read from a HMAC block stream into a raw buffer
 pub(crate) fn read_hmac_block_stream(
     data: &[u8],
-    key: &GenericArray<u8, U64>,
+    key: &[u8; 64],
 ) -> Result<Vec<u8>, BlockStreamError> {
     // keepassxc src/streams/HmacBlockStream.cpp
 
@@ -20,12 +20,13 @@ pub(crate) fn read_hmac_block_stream(
     let mut block_index: u64 = 0;
 
     while pos < data.len() {
-        let hmac = data.get(pos..(pos + 32)).ok_or(BlockStreamError::Eof)?;
-        let size_bytes = data.get((pos + 32)..(pos + 36)).ok_or(BlockStreamError::Eof)?;
-        let size = LittleEndian::read_u32(size_bytes) as usize;
-        let block = data
-            .get((pos + 36)..(pos + 36 + size))
-            .ok_or(BlockStreamError::Eof)?;
+        let hmac_end = pos.checked_add(32).ok_or(BlockStreamError::Eof)?;
+        let size_end = pos.checked_add(36).ok_or(BlockStreamError::Eof)?;
+        let hmac = data.get(pos..hmac_end).ok_or(BlockStreamError::Eof)?;
+        let size_bytes = data.get(hmac_end..size_end).ok_or(BlockStreamError::Eof)?;
+        let size = usize::try_from(LittleEndian::read_u32(size_bytes)).map_err(|_| BlockStreamError::Eof)?;
+        let block_end = size_end.checked_add(size).ok_or(BlockStreamError::Eof)?;
+        let block = data.get(size_end..block_end).ok_or(BlockStreamError::Eof)?;
 
         // verify block hmac
         let hmac_block_key = get_hmac_block_key(block_index, key);
@@ -34,14 +35,14 @@ pub(crate) fn read_hmac_block_stream(
 
         #[allow(clippy::expect_used)] // Block stream key is always correctly sized, so this can't fail
         if hmac
-            != crate::crypt::calculate_hmac(&[&block_index_buf, size_bytes, block], &hmac_block_key)
+            != crate::crypt::calculate_hmac(&[&block_index_buf, size_bytes, block], &*hmac_block_key)
                 .expect("Block stream key always correctly sized")
                 .as_slice()
         {
             return Err(BlockStreamError::BlockHashMismatch { block_index });
         }
 
-        pos += 36 + size;
+        pos = block_end;
         block_index += 1;
 
         if size == 0 {
@@ -56,7 +57,7 @@ pub(crate) fn read_hmac_block_stream(
 
 #[cfg(feature = "save_kdbx4")]
 /// Write a raw buffer as a HMAC block stream
-pub(crate) fn write_hmac_block_stream(data: &[u8], key: &GenericArray<u8, U64>) -> Vec<u8> {
+pub(crate) fn write_hmac_block_stream(data: &[u8], key: &[u8; 64]) -> Vec<u8> {
     let mut out = Vec::new();
 
     let mut pos = 0;
@@ -77,13 +78,13 @@ pub(crate) fn write_hmac_block_stream(data: &[u8], key: &GenericArray<u8, U64>) 
         LittleEndian::write_u64(&mut block_index_buf, block_index);
 
         #[allow(clippy::expect_used)] // Block stream key is always correctly sized, so this can't fail
-        let hmac = crate::crypt::calculate_hmac(&[&block_index_buf, &size_bytes, block], &hmac_block_key)
+        let hmac = crate::crypt::calculate_hmac(&[&block_index_buf, &size_bytes, block], &*hmac_block_key)
             .expect("Block stream key always correctly sized");
 
         pos += 36 + size;
         block_index += 1;
 
-        out.extend_from_slice(&hmac);
+        out.extend_from_slice(&*hmac);
         out.extend_from_slice(&size_bytes);
         out.extend_from_slice(block);
     }
@@ -96,10 +97,10 @@ pub(crate) fn write_hmac_block_stream(data: &[u8], key: &GenericArray<u8, U64>) 
     let size_bytes = vec![0; 4];
 
     #[allow(clippy::expect_used)] // Block stream key is always correctly sized, so this can't fail
-    let hmac = crate::crypt::calculate_hmac(&[&block_index_buf, &size_bytes, &[]], &hmac_block_key)
+    let hmac = crate::crypt::calculate_hmac(&[&block_index_buf, &size_bytes, &[]], &*hmac_block_key)
         .expect("Block stream key always correctly sized");
 
-    out.extend_from_slice(&hmac);
+    out.extend_from_slice(&*hmac);
     out.extend_from_slice(&size_bytes);
 
     out
@@ -110,13 +111,13 @@ pub(crate) fn write_hmac_block_stream(data: &[u8], key: &GenericArray<u8, U64>) 
 #[cfg(feature = "save_kdbx4")]
 pub(crate) fn write_hmac_block_stream_to(
     data: &[u8],
-    key: &GenericArray<u8, U64>,
+    key: &[u8; 64],
     writer: &mut dyn std::io::Write,
 ) -> std::io::Result<()> {
     fn emit(
         block: &[u8],
         index: u64,
-        key: &GenericArray<u8, U64>,
+        key: &[u8; 64],
         writer: &mut dyn std::io::Write,
     ) -> std::io::Result<()> {
         let size = u32::try_from(block.len())
@@ -125,9 +126,9 @@ pub(crate) fn write_hmac_block_stream_to(
         let index_bytes = index.to_le_bytes();
         let block_key = get_hmac_block_key(index, key);
         #[allow(clippy::expect_used)] // Same fixed-size HMAC key as legacy writer.
-        let hmac = crate::crypt::calculate_hmac(&[&index_bytes, &size, block], &block_key)
+        let hmac = crate::crypt::calculate_hmac(&[&index_bytes, &size, block], &*block_key)
             .expect("Block stream key always correctly sized");
-        writer.write_all(&hmac)?;
+        writer.write_all(&*hmac)?;
         writer.write_all(&size)?;
         // Chunking only bounds writes; it does not change the on-disk block.
         for chunk in block.chunks(64 * 1024) {
@@ -151,7 +152,7 @@ mod keeplune_tests {
 
     #[test]
     fn keeplune_streamed_hmac_matches_legacy_bytes_and_reader_across_write_chunks() {
-        let key = GenericArray::from([7; 64]);
+        let key = [7; 64];
         for length in [0, 1, 15, 16, 65535, 65536, 65537, 2 * 1024 * 1024 + 17] {
             let data: Vec<u8> = (0..length).map(|index| (index % 251) as u8).collect();
             let expected = write_hmac_block_stream(&data, &key);
@@ -200,7 +201,7 @@ mod keeplune_tests {
             }
             fn flush(&mut self) -> io::Result<()> { Ok(()) }
         }
-        let key = GenericArray::from([7; 64]);
+        let key = [7; 64];
         let data = vec![19; 65537];
         let expected = write_hmac_block_stream(&data, &key);
         // Both data/terminal tags and lengths, plus a payload chunk boundary.
@@ -218,7 +219,7 @@ mod keeplune_tests {
     }
 }
 
-pub(crate) fn get_hmac_block_key(block_index: u64, key: &GenericArray<u8, U64>) -> GenericArray<u8, U64> {
+pub(crate) fn get_hmac_block_key(block_index: u64, key: &[u8; 64]) -> Zeroizing<[u8; 64]> {
     let mut buf = [0u8; 8];
     LittleEndian::write_u64(&mut buf, block_index);
     crate::crypt::calculate_sha512(&[&buf, key])

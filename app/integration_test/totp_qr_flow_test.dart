@@ -23,9 +23,8 @@ import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart';
 import 'package:keelune/src/rust/api/access.dart' as access;
 import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/session.dart'
-    as session_api
-    show ReplyView, lock;
+import 'package:keelune/src/rust/api/session.dart' as session_api show lock;
+import 'package:keelune/src/rust/api/session_views.dart' show ReplyView;
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:material_ui/material_ui.dart';
@@ -172,7 +171,7 @@ void main() {
     await file.writeAsBytes(base64Decode(vaultB64));
     platform = SyntheticPlatform([file]);
     host = EffectHost(platform);
-    await host.run(access.startAccess(appDataDir: dir.path));
+    await host.run(access.startAccess(supportDir: dir.path));
     addTearDown(host.dispose);
     await t.pumpWidget(KeeluneApp(host: host, platform: platform));
     await settle(t);
@@ -247,14 +246,8 @@ void main() {
     // I-08: exercise new synchronous codecs and the typed expired-bind result.
     final session = workspaceStart().session;
     expect(autofillWebTotpBindView(), isNull);
-    expect(
-      autofillCancelWebTotpBind(bindId: 'absent'),
-      isA<session_api.ReplyView>(),
-    );
-    expect(
-      autofillDismissWebTotpBind(bindId: 'absent'),
-      isA<session_api.ReplyView>(),
-    );
+    expect(autofillCancelWebTotpBind(bindId: 'absent'), isA<ReplyView>());
+    expect(autofillDismissWebTotpBind(bindId: 'absent'), isA<ReplyView>());
     expect(
       () => workspaceRetryWebTotpReadback(session: session, bindId: 'absent'),
       throwsA(DraftSaveIssueView.expired),

@@ -44,31 +44,43 @@ impl Core {
             return Err(WriteError::ResourceLimit.into());
         }
         let base: [u8; 32] = Sha256::digest(encrypted).into();
-        let (binding, payload, digest, key_file) = self.with(|state| {
-            let unlocked = authorized(state.unlocked.as_ref(), session)?;
-            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
-            let record = unlocked.drafts.current_record(session, auth, revision)?;
-            let key_file = auth.authorized_source_factor(identity, &base)?;
-            if !record.binding.dirty {
-                return Err(CandidateError::NoChanges);
-            }
-            let payload = &record.payload;
-            if payload.form.title_required() {
-                return Err(Error::TitleRequired.into());
-            }
-            Ok((
-                record.binding.clone(),
-                payload.clone(),
-                unlocked.digest.clone(),
-                key_file,
-            ))
-        })?;
+        let (binding, payload, digest, key_file, kdf_key, resident_charge) =
+            self.with(|state| {
+                let unlocked = authorized(state.unlocked.as_ref(), session)?;
+                let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+                let record = unlocked.drafts.current_record(session, auth, revision)?;
+                let key_file = auth.authorized_source_factor(identity, &base)?;
+                if !record.binding.dirty {
+                    return Err(CandidateError::NoChanges);
+                }
+                let payload = &record.payload;
+                if payload.form.title_required() {
+                    return Err(Error::TitleRequired.into());
+                }
+                let resident_charge = unlocked
+                    .database
+                    .heap_allocation_charge()
+                    .ok_or(WriteError::ResourceLimit)?;
+                Ok((
+                    record.binding.clone(),
+                    payload.clone(),
+                    unlocked.digest.clone(),
+                    key_file,
+                    auth.kdf_key().cloned(),
+                    resident_charge,
+                ))
+            })?;
 
         // Preparation may reauthenticate and re-encrypt. Arm no write here, and
         // release the state lock so a system lock can revoke these results.
-        let source =
-            CertifiedSource::open(encrypted, &digest, key_file.as_ref().map(|k| k.as_str()))?;
-        drop((digest, key_file));
+        let source = CertifiedSource::open_cached_with_resident_charge(
+            encrypted,
+            &digest,
+            key_file.as_ref().map(|k| k.as_str()),
+            kdf_key.as_ref(),
+            resident_charge,
+        )?;
+        drop((digest, key_file, kdf_key));
         let additions = self.open_draft_attachments(session, revision, &payload.form)?;
         let candidate =
             source.prepare(|database| apply(database, &binding, &payload, &additions))?;
@@ -151,9 +163,8 @@ fn apply(
         return Err(WriteError::Edit);
     }
 
-    let projected_bytes = encode(&(form, &payload.totp))
-        .map_err(|_| WriteError::ResourceLimit)?
-        .len();
+    let projected_bytes = counted_len(&(form, &payload.totp), MAX_DRAFT_BYTES)
+        .map_err(|_| WriteError::ResourceLimit)?;
     let possible_growth = entry
         .field_edit_allocation_charge(projected_bytes, form.fields.len())
         .ok_or(WriteError::ResourceLimit)?;

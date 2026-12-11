@@ -40,7 +40,7 @@ fn create_with_key_binds_both_new_files_and_unlocks_after_restart() {
     assert_eq!(view.phase, AccessPhase::Locked);
     let target = view.target.unwrap();
     assert_eq!(target.key_file_name.as_deref(), Some("New.keyx"));
-    assert_eq!(target.file_name, "New.kdbx");
+    assert_eq!(target.file_name.as_deref(), Some("New.kdbx"));
     assert_eq!(target.kdbx_minor, Some(1));
     assert_eq!(view.recent.len(), 1);
     assert_eq!(f.platform.references().len(), 2);
@@ -56,6 +56,40 @@ fn create_with_key_binds_both_new_files_and_unlocks_after_restart() {
     );
     f.unlock(&target.id, PASSWORD);
     assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
+}
+
+#[test]
+fn created_local_bytes_open_cold_with_original_factors_and_reject_wrong_ones() {
+    use keepass::{Database, DatabaseKey};
+    for with_key in [false, true] {
+        let mut f = Fixture::new();
+        let first = f.core.create_vault("New", PASSWORD, with_key);
+        let write = if with_key {
+            let vault_picker = pick(&mut f, first, Some(KEY), "keyx");
+            pick(&mut f, vault_picker, Some(VAULT), "kdbx")
+        } else {
+            pick(&mut f, first, Some(VAULT), "kdbx")
+        };
+        let (events, _) = f.run(write);
+        assert!(events.contains(&Event::Created));
+        let bytes = f.platform.file_bytes(VAULT).expect("created vault");
+        let password = || DatabaseKey::new().with_password(PASSWORD);
+        let mut key = password();
+        if with_key {
+            let key_bytes = f.platform.file_bytes(KEY).expect("created key");
+            key = key.with_keyfile(&mut &key_bytes[..]).unwrap();
+            assert!(Database::open(&mut &bytes[..], password()).is_err());
+        }
+        assert!(
+            Database::open(
+                &mut &bytes[..],
+                DatabaseKey::new().with_password("synthetic-wrong-password")
+            )
+            .is_err()
+        );
+        Database::open(&mut &bytes[..], key).expect("cold open with the original factors");
+        assert_eq!(keelune_core::inspect_header(bytes).ok(), Some(1));
+    }
 }
 
 fn selected(f: &mut Fixture) -> Reply {
@@ -96,7 +130,7 @@ fn failed(f: &mut Fixture, reply: Reply, error: OpenError, key_file: Option<Crea
 
 fn saved(name: &str) -> Option<CreatedKeyFileState> {
     Some(CreatedKeyFileState::Saved {
-        display_name: name.into(),
+        display_name: Some(name.into()),
     })
 }
 
@@ -197,6 +231,134 @@ fn same_destination_or_reused_grant_is_rejected_before_either_write() {
 }
 
 #[test]
+fn same_opaque_destination_identity_with_different_names_and_dirs_is_rejected_before_writes() {
+    let mut f = Fixture::new();
+    let start = f.core.create_vault("New", PASSWORD, true);
+    f.platform.next_save = Some("/synthetic/dir-one/Alpha.keyx".into());
+    let Outcome::SaveFilePicked {
+        token,
+        result: Ok(Some(mut key_grant)),
+    } = step(&mut f, start)
+    else {
+        panic!("expected key grant");
+    };
+    let shared_identity = keelune_core::FileIdentity {
+        scope: "synthetic-scope".into(),
+        value: "opaque-target-1".into(),
+    };
+    key_grant.destination_identity = Some(shared_identity.clone());
+    let next = f.core.report(
+        Outcome::SaveFilePicked {
+            token,
+            result: Ok(Some(key_grant)),
+        },
+        0,
+    );
+    let [
+        Effect::PickSaveFile {
+            token: vault_token, ..
+        },
+    ] = next.effects.as_slice()
+    else {
+        panic!("expected vault picker");
+    };
+    f.platform.next_save = Some("/synthetic/dir-two/Beta.kdbx".into());
+    let Ok(Some(mut vault_grant)) = f.platform.pick_save_file("New.kdbx", &["kdbx".into()]) else {
+        panic!("expected vault grant");
+    };
+    vault_grant.destination_identity = Some(shared_identity);
+    let conflict = f.core.report(
+        Outcome::SaveFilePicked {
+            token: *vault_token,
+            result: Ok(Some(vault_grant)),
+        },
+        0,
+    );
+    assert_eq!(conflict.effects.len(), 2);
+    assert!(
+        conflict
+            .effects
+            .iter()
+            .all(|effect| matches!(effect, Effect::DiscardSaveGrant { .. }))
+    );
+    failed(&mut f, conflict, OpenError::AlreadyExists, None);
+    assert!(
+        f.platform
+            .file_bytes("/synthetic/dir-one/Alpha.keyx")
+            .is_none()
+    );
+    assert!(
+        f.platform
+            .file_bytes("/synthetic/dir-two/Beta.kdbx")
+            .is_none()
+    );
+}
+
+#[test]
+fn distinct_opaque_destination_identities_with_matching_labels_complete_creation() {
+    let mut f = Fixture::new();
+    let start = f.core.create_vault("New", PASSWORD, true);
+    f.platform.next_save = Some("/synthetic/shared-one/Vault.keyx".into());
+    let Outcome::SaveFilePicked {
+        token,
+        result: Ok(Some(mut key_grant)),
+    } = step(&mut f, start)
+    else {
+        panic!("expected key grant");
+    };
+    key_grant.display_name = Some("Shared.kdbx".into());
+    key_grant.directory = Some("/synthetic/shared".into());
+    key_grant.destination_identity = Some(keelune_core::FileIdentity {
+        scope: "synthetic-scope".into(),
+        value: "opaque-target-1".into(),
+    });
+    let next = f.core.report(
+        Outcome::SaveFilePicked {
+            token,
+            result: Ok(Some(key_grant)),
+        },
+        0,
+    );
+    let [
+        Effect::PickSaveFile {
+            token: vault_token, ..
+        },
+    ] = next.effects.as_slice()
+    else {
+        panic!("expected vault picker");
+    };
+    f.platform.next_save = Some("/synthetic/shared-two/Vault.kdbx".into());
+    let Ok(Some(mut vault_grant)) = f.platform.pick_save_file("New.kdbx", &["kdbx".into()]) else {
+        panic!("expected vault grant");
+    };
+    vault_grant.display_name = Some("shared.kdbx".into());
+    vault_grant.directory = Some("/synthetic/shared".into());
+    vault_grant.destination_identity = Some(keelune_core::FileIdentity {
+        scope: "synthetic-scope".into(),
+        value: "opaque-target-2".into(),
+    });
+    let write = f.core.report(
+        Outcome::SaveFilePicked {
+            token: *vault_token,
+            result: Ok(Some(vault_grant)),
+        },
+        0,
+    );
+    let (events, _) = f.run(write);
+    assert!(events.contains(&Event::Created));
+    assert!(
+        f.platform
+            .file_bytes("/synthetic/shared-one/Vault.keyx")
+            .is_some()
+    );
+    assert!(
+        f.platform
+            .file_bytes("/synthetic/shared-two/Vault.kdbx")
+            .is_some()
+    );
+}
+
+#[test]
 fn only_uncertain_key_creation_reports_that_the_key_might_exist() {
     let mut f = Fixture::new();
     f.platform.add_file(KEY, b"existing synthetic key", true);
@@ -219,7 +381,7 @@ fn only_uncertain_key_creation_reports_that_the_key_might_exist() {
         uncertain,
         OpenError::OutcomeUncertain,
         Some(CreatedKeyFileState::Uncertain {
-            display_name: "New.keyx".into(),
+            display_name: Some("New.keyx".into()),
         }),
     );
     assert!(f.platform.file_bytes(KEY).is_some());
@@ -245,7 +407,7 @@ fn bad_key_readback_stops_vault_write_and_reports_actual_key_name() {
         else {
             panic!("expected written key");
         };
-        file.display_name = "Actual.keyx".into();
+        file.display_name = Some("Actual.keyx".into());
         let read = f.core.report(outcome, 0);
         assert!(matches!(
             read.effects.as_slice(),
@@ -404,17 +566,17 @@ fn webdav_create_fixture() -> (Fixture, support::FakeHttp, String) {
             Zeroizing::new("synthetic-password".into()),
         )
         .expect("synthetic WebDAV connection must start");
-    let mut root_http = support::FakeHttp::default();
+    let root_http = support::FakeHttp::default();
     root_http.push(Ok(remote_response(207, br#"<d:multistatus xmlns:d="DAV:"><d:response><d:href>/dav/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"#)));
     root_http.drive(&fixture.core, &mut fixture.platform, add, 100);
     let connection = fixture.core.list_connections()[0].id.clone();
     (fixture, support::FakeHttp::default(), connection)
 }
 
-fn remote_response(status: u16, bytes: &[u8]) -> keelune_platform::HttpResponse {
-    keelune_platform::HttpResponse {
+fn remote_response(status: u16, bytes: &[u8]) -> keelune_core::HttpResponse {
+    keelune_core::HttpResponse {
         status,
-        headers: vec![keelune_platform::HttpHeader {
+        headers: vec![keelune_core::HttpHeader {
             name: "ETag".into(),
             value: Zeroizing::new("\"synthetic-created-version\"".into()),
         }],
@@ -424,10 +586,10 @@ fn remote_response(status: u16, bytes: &[u8]) -> keelune_platform::HttpResponse 
 
 #[test]
 fn webdav_remote_create_without_key_skips_local_picker_and_verifies_wire_payload() {
-    use keelune_platform::HttpMethod;
+    use keelune_core::HttpMethod;
     use keepass::{Database, DatabaseKey};
 
-    let (mut fixture, mut http, connection) = webdav_create_fixture();
+    let (mut fixture, http, connection) = webdav_create_fixture();
     let begin = fixture.core.create_vault_at(
         "New",
         PASSWORD,
@@ -438,37 +600,47 @@ fn webdav_remote_create_without_key_skips_local_picker_and_verifies_wire_payload
         },
     );
     assert!(
-        matches!(begin.effects.as_slice(), [Effect::KeychainGet { .. }]),
+        matches!(
+            begin.effects.as_slice(),
+            [Effect::KeychainGet {
+                interactive: false,
+                ..
+            }]
+        ),
         "remote creation without a local key must not request a file picker"
     );
     let upload = advance(&mut fixture, begin);
-    let [Effect::HttpRequest { request, .. }] = upload.effects.as_slice() else {
+    assert!(upload.effects.is_empty());
+    let [task] = upload.http_tasks.as_slice() else {
         panic!("remote creation must upload the encrypted candidate");
     };
     assert!(
-        request.method == HttpMethod::Put && request.mutating,
+        task.mutating,
         "remote creation must register a mutating PUT"
     );
-    assert!(
-        request
-            .headers
-            .iter()
-            .any(|header| header.name.eq_ignore_ascii_case("If-None-Match")
-                && header.value.as_str() == "*"),
+    http.push(Ok(remote_response(201, b"")));
+    let read = http
+        .run_task(&fixture.core, *task, 30)
+        .expect("remote create write must be claimable while locked");
+    let request = http
+        .last_request()
+        .expect("remote create upload request must be recorded");
+    assert_eq!(request.method, HttpMethod::Put);
+    assert_eq!(
+        request.header("If-None-Match"),
+        Some("*"),
         "remote creation must refuse overwriting an existing vault"
     );
-    assert!(request.url.as_str() == "https://synthetic.example/dav/New.kdbx");
-    let bytes = Zeroizing::new(request.body.to_vec());
+    assert_eq!(
+        request.url.as_str(),
+        "https://synthetic.example/dav/New.kdbx"
+    );
+    let bytes = request.body;
     Database::open(
         &mut bytes.as_slice(),
         DatabaseKey::new().with_password(PASSWORD),
     )
     .expect("wire-payload KDBX round-trip must authenticate the synthetic password");
-    http.push(Ok(remote_response(201, b"")));
-    let receipt = http
-        .execute(&fixture.core, upload.effects.into_iter().next().unwrap())
-        .expect("remote create write must be claimable while locked");
-    let read = fixture.core.report(receipt, 30);
     assert!(
         !read.events.contains(&Event::Created),
         "upload alone must not publish creation"
@@ -492,6 +664,58 @@ fn webdav_remote_create_without_key_skips_local_picker_and_verifies_wire_payload
     );
     assert_eq!(http.count(HttpMethod::Put), 1);
     assert_eq!(http.count(HttpMethod::Get), 1);
+}
+
+#[test]
+fn create_vault_validated_normalizes_whitespace_folder_and_rejects_invalid_inputs() {
+    use keelune_core::HttpMethod;
+
+    let (mut fixture, http, connection) = webdav_create_fixture();
+    assert!(
+        fixture
+            .core
+            .create_vault_validated(
+                "   ",
+                PASSWORD,
+                PASSWORD,
+                false,
+                CreateDestination::Remote {
+                    connection_id: connection.clone(),
+                    folder_path: "   ".into(),
+                },
+            )
+            .is_err()
+    );
+    assert!(fixture.core.access_view().recent.is_empty());
+
+    let begin = fixture
+        .core
+        .create_vault_validated(
+            "New",
+            PASSWORD,
+            PASSWORD,
+            false,
+            CreateDestination::Remote {
+                connection_id: connection,
+                folder_path: "   \t ".into(),
+            },
+        )
+        .expect("valid input with whitespace folder must start remote creation");
+    let upload = advance(&mut fixture, begin);
+    let [task] = upload.http_tasks.as_slice() else {
+        panic!("expected upload task");
+    };
+    http.push(Ok(remote_response(201, b"")));
+    let read = http.run_task(&fixture.core, *task, 30).unwrap();
+    let request = http.last_request().unwrap();
+    assert_eq!(request.method, HttpMethod::Put);
+    assert_eq!(
+        request.url.as_str(),
+        "https://synthetic.example/dav/New.kdbx"
+    );
+    http.push(Ok(remote_response(200, &request.body)));
+    let events = http.drive(&fixture.core, &mut fixture.platform, read, 31);
+    assert!(events.contains(&Event::Created));
 }
 
 fn dropbox_create_fixture() -> (Fixture, support::FakeHttp, String) {
@@ -524,7 +748,7 @@ fn dropbox_create_fixture() -> (Fixture, support::FakeHttp, String) {
         },
         100,
     );
-    let mut auth_http = support::FakeHttp::default();
+    let auth_http = support::FakeHttp::default();
     auth_http.push(Ok(remote_response(200, br#"{"access_token":"synthetic-access-token","refresh_token":"synthetic-refresh-token","expires_in":14400,"token_type":"bearer","account_id":"synthetic-account"}"#)));
     auth_http.push(Ok(remote_response(
         200,
@@ -571,21 +795,21 @@ fn prepared_remote_upload(fixture: &mut Fixture, connection: &str, with_key: boo
     } else {
         begin
     };
+    // A live Dropbox credential skips the Keychain read and starts the upload at once.
+    if credential.effects.is_empty() && !credential.http_tasks.is_empty() {
+        return credential;
+    }
     assert!(matches!(
         credential.effects.as_slice(),
-        [Effect::KeychainGet { .. }]
+        [Effect::KeychainGet {
+            interactive: false,
+            ..
+        }]
     ));
     advance(fixture, credential)
 }
 
-fn upload_bytes(reply: &Reply) -> Zeroizing<Vec<u8>> {
-    let [Effect::HttpRequest { request, .. }] = reply.effects.as_slice() else {
-        panic!("prepared remote creation must have exactly one upload request");
-    };
-    Zeroizing::new(request.body.to_vec())
-}
-
-fn created_upload_response(dropbox: bool) -> keelune_platform::HttpResponse {
+fn created_upload_response(dropbox: bool) -> keelune_core::HttpResponse {
     if dropbox {
         remote_response(200, br#"{"id":"id:synthetic-created-file","path_display":"/New.kdbx","rev":"synthetic-created-rev"}"#)
     } else {
@@ -593,10 +817,10 @@ fn created_upload_response(dropbox: bool) -> keelune_platform::HttpResponse {
     }
 }
 
-fn created_download_response(dropbox: bool, bytes: &[u8]) -> keelune_platform::HttpResponse {
+fn created_download_response(dropbox: bool, bytes: &[u8]) -> keelune_core::HttpResponse {
     let mut response = remote_response(200, bytes);
     if dropbox {
-        response.headers = vec![keelune_platform::HttpHeader {
+        response.headers = vec![keelune_core::HttpHeader {
             name: "Dropbox-API-Result".into(),
             value: Zeroizing::new(
                 r#"{"id":"id:synthetic-created-file","rev":"synthetic-created-rev"}"#.into(),
@@ -608,27 +832,37 @@ fn created_download_response(dropbox: bool, bytes: &[u8]) -> keelune_platform::H
 
 fn wrote_remote(
     fixture: &mut Fixture,
-    http: &mut support::FakeHttp,
+    http: &support::FakeHttp,
     upload: Reply,
     dropbox: bool,
 ) -> Reply {
+    assert!(upload.effects.is_empty());
+    let [task] = upload.http_tasks.as_slice() else {
+        panic!("prepared remote creation must have exactly one upload task");
+    };
+    assert!(task.mutating);
     http.push(Ok(created_upload_response(dropbox)));
-    let outcome = http
-        .execute(&fixture.core, upload.effects.into_iter().next().unwrap())
+    let read = http
+        .run_task(&fixture.core, *task, 200)
         .expect("remote creation write must be claimable");
-    let read = fixture.core.report(outcome, 200);
     assert!(!read.events.contains(&Event::Created));
     assert!(fixture.core.access_view().recent.is_empty());
+    // A live Dropbox credential skips the Keychain read and starts the readback at once.
+    if read.effects.is_empty() && !read.http_tasks.is_empty() {
+        return read;
+    }
     assert!(matches!(
         read.effects.as_slice(),
-        [Effect::KeychainGet { .. }]
+        [Effect::KeychainGet {
+            interactive: false,
+            ..
+        }]
     ));
     advance(fixture, read)
 }
 
-fn assert_wire_payload(fixture: &Fixture, upload: &Reply, with_key: bool) {
+fn assert_wire_payload_bytes(fixture: &Fixture, bytes: &[u8], with_key: bool) {
     use keepass::{Database, DatabaseKey};
-    let bytes = upload_bytes(upload);
     let mut key = DatabaseKey::new().with_password(PASSWORD);
     if with_key {
         let key_bytes = fixture
@@ -637,44 +871,49 @@ fn assert_wire_payload(fixture: &Fixture, upload: &Reply, with_key: bool) {
             .expect("created local key must be available");
         key = key.with_keyfile(&mut &key_bytes[..]).unwrap();
         assert!(
-            Database::open(
-                &mut bytes.as_slice(),
-                DatabaseKey::new().with_password(PASSWORD)
-            )
-            .is_err(),
+            Database::open(&mut &*bytes, DatabaseKey::new().with_password(PASSWORD)).is_err(),
             "the actual upload must require the local key"
         );
     }
-    Database::open(&mut bytes.as_slice(), key)
+    assert!(
+        Database::open(
+            &mut &*bytes,
+            DatabaseKey::new().with_password("synthetic-wrong-password")
+        )
+        .is_err(),
+        "the actual upload must reject a wrong password"
+    );
+    Database::open(&mut &*bytes, key)
         .expect("wire-payload KDBX round-trip must authenticate the original synthetic factors");
 }
 
 #[test]
 fn remote_creation_with_and_without_local_key_uploads_only_authenticated_kdbx() {
+    use keelune_core::HttpMethod;
     use keelune_core::VaultSourceKind;
     use keelune_core::remote::cache::RemoteCacheStore;
-    use keelune_platform::HttpMethod;
     for dropbox in [false, true] {
         for with_key in [false, true] {
-            let (mut fixture, mut http, connection) = remote_create_fixture(dropbox);
+            let (mut fixture, http, connection) = remote_create_fixture(dropbox);
             let upload = prepared_remote_upload(&mut fixture, &connection, with_key);
-            assert_wire_payload(&fixture, &upload, with_key);
-            let bytes = upload_bytes(&upload);
-            let [Effect::HttpRequest { request, .. }] = upload.effects.as_slice() else {
+            assert!(upload.effects.is_empty());
+            let [task] = upload.http_tasks.as_slice() else {
                 unreachable!()
             };
-            assert!(request.mutating);
+            assert!(task.mutating);
+            let read = wrote_remote(&mut fixture, &http, upload, dropbox);
+            let request = http
+                .last_request()
+                .expect("remote upload request must be recorded");
+            assert_wire_payload_bytes(&fixture, &request.body, with_key);
+            let bytes = request.body.clone();
             if dropbox {
                 assert!(
                     request.method == HttpMethod::Post
                         && request.url.as_str() == "https://content.dropboxapi.com/2/files/upload"
                 );
-                let args = request
-                    .headers
-                    .iter()
-                    .find(|header| header.name == "Dropbox-API-Arg")
-                    .unwrap();
-                let args: serde_json::Value = serde_json::from_str(&args.value).unwrap();
+                let args = request.header("Dropbox-API-Arg").unwrap();
+                let args: serde_json::Value = serde_json::from_str(args).unwrap();
                 assert!(
                     args["mode"] == "add"
                         && args["autorename"] == false
@@ -687,15 +926,8 @@ fn remote_creation_with_and_without_local_key_uploads_only_authenticated_kdbx() 
                 );
             } else {
                 assert!(request.method == HttpMethod::Put);
-                assert!(
-                    request
-                        .headers
-                        .iter()
-                        .any(|header| header.name.eq_ignore_ascii_case("If-None-Match")
-                            && header.value.as_str() == "*")
-                );
+                assert_eq!(request.header("If-None-Match"), Some("*"));
             }
-            let read = wrote_remote(&mut fixture, &mut http, upload, dropbox);
             http.push(Ok(created_download_response(dropbox, &bytes)));
             let events = http.drive(&fixture.core, &mut fixture.platform, read, 201);
             assert!(events.contains(&Event::Created));
@@ -741,7 +973,7 @@ fn remote_creation_with_and_without_local_key_uploads_only_authenticated_kdbx() 
 #[test]
 fn remote_create_conflict_keeps_the_written_local_key_without_recent_pollution() {
     for dropbox in [false, true] {
-        let (mut fixture, mut http, connection) = remote_create_fixture(dropbox);
+        let (mut fixture, http, connection) = remote_create_fixture(dropbox);
         let upload = prepared_remote_upload(&mut fixture, &connection, true);
         let response = if dropbox {
             remote_response(
@@ -773,13 +1005,16 @@ fn remote_create_conflict_keeps_the_written_local_key_without_recent_pollution()
 
 #[test]
 fn remote_create_uncertain_upload_never_retries_or_publishes_a_recent() {
-    use keelune_platform::HttpError;
+    use keelune_core::http::{HttpError, HttpWireFailure};
     for dropbox in [false, true] {
         for timeout in [false, true] {
-            let (mut fixture, mut http, connection) = remote_create_fixture(dropbox);
+            let (mut fixture, http, connection) = remote_create_fixture(dropbox);
             let upload = prepared_remote_upload(&mut fixture, &connection, true);
             http.push(if timeout {
-                Err(HttpError::Timeout)
+                Err(HttpWireFailure::AfterSend {
+                    kind: HttpError::Timeout,
+                    detail: None,
+                })
             } else {
                 Ok(remote_response(500, b""))
             });
@@ -803,16 +1038,16 @@ fn remote_create_uncertain_upload_never_retries_or_publishes_a_recent() {
 #[test]
 fn remote_create_bad_readback_keeps_local_key_and_does_not_publish() {
     for dropbox in [false, true] {
-        let (mut fixture, mut http, connection) = remote_create_fixture(dropbox);
+        let (mut fixture, http, connection) = remote_create_fixture(dropbox);
         let upload = prepared_remote_upload(&mut fixture, &connection, true);
-        let read = wrote_remote(&mut fixture, &mut http, upload, dropbox);
+        let read = wrote_remote(&mut fixture, &http, upload, dropbox);
         http.push(Ok(created_download_response(
             dropbox,
             b"synthetic-corrupt-ciphertext",
         )));
         let events = http.drive(&fixture.core, &mut fixture.platform, read, 201);
         assert!(events.contains(&Event::CreateFailed {
-            error: OpenError::Read(ReadError::NotKdbx),
+            error: OpenError::OutcomeUncertain,
             key_file: saved("New.keyx")
         }));
         assert!(!events.contains(&Event::Created));
@@ -823,24 +1058,19 @@ fn remote_create_bad_readback_keeps_local_key_and_does_not_publish() {
 
 #[test]
 fn dropbox_create_unauthorized_upload_refreshes_persisted_runtime_key_before_retry() {
-    let (mut fixture, mut http, connection) = dropbox_create_fixture();
+    let (mut fixture, http, connection) = dropbox_create_fixture();
     let upload = prepared_remote_upload(&mut fixture, &connection, true);
-    let bytes = upload_bytes(&upload);
+    let [task] = upload.http_tasks.as_slice() else {
+        unreachable!()
+    };
     http.push(Ok(remote_response(401, b"")));
-    let receipt = http
-        .execute(&fixture.core, upload.effects.into_iter().next().unwrap())
-        .unwrap();
-    let refresh = fixture.core.report(receipt, 200);
-    let [Effect::HttpRequest { request, .. }] = refresh.effects.as_slice() else {
+    let refresh = http.run_task(&fixture.core, *task, 200).unwrap();
+    let bytes = http.requests()[0].body.clone();
+    assert!(refresh.effects.is_empty());
+    let [refresh_task] = refresh.http_tasks.as_slice() else {
         panic!("401 must request a refresh");
     };
-    let form =
-        url::form_urlencoded::parse(&request.body).collect::<std::collections::HashMap<_, _>>();
-    assert!(
-        form.get("client_id")
-            .is_some_and(|key| key == "synthetic-client-id"),
-        "refresh must use the persisted runtime application key"
-    );
+    assert!(!refresh_task.mutating);
     http.push(Ok(remote_response(200, br#"{"access_token":"synthetic-new-token","expires_in":14400,"token_type":"bearer","account_id":"synthetic-account"}"#)));
     http.push(Ok(created_upload_response(true)));
     http.push(Ok(created_download_response(true, &bytes)));
@@ -849,56 +1079,88 @@ fn dropbox_create_unauthorized_upload_refreshes_persisted_runtime_key_before_ret
         events.contains(&Event::Created),
         "only a durable refreshed credential may resume creation"
     );
+    let recorded = http.requests();
     assert_eq!(
-        http.requests().len(),
+        recorded.len(),
         4,
         "401 permits one authenticated retry and one readback"
     );
+    let form =
+        url::form_urlencoded::parse(&recorded[1].body).collect::<std::collections::HashMap<_, _>>();
     assert!(
-        http.requests()[2].body.as_slice() == bytes.as_slice(),
+        form.get("client_id")
+            .is_some_and(|key| key == "synthetic-client-id"),
+        "refresh must use the persisted runtime application key"
+    );
+    assert!(
+        recorded[2].body.as_slice() == bytes.as_slice(),
         "the retry must retain the encrypted candidate"
     );
 }
 
 #[test]
 fn remote_creation_shutdown_or_epoch_change_revokes_unstarted_and_late_uploads() {
+    use std::sync::Mutex;
     for dropbox in [false, true] {
         for shutdown in [false, true] {
             for started in [false, true] {
-                let (mut fixture, mut http, connection) = remote_create_fixture(dropbox);
+                let (mut fixture, http, connection) = remote_create_fixture(dropbox);
                 let upload = prepared_remote_upload(&mut fixture, &connection, true);
-                let [Effect::HttpRequest { token, .. }] = upload.effects.as_slice() else {
+                let [task] = upload.http_tasks.as_slice() else {
                     unreachable!()
                 };
-                let token = *token;
-                let outcome = if started {
-                    http.push(Ok(created_upload_response(dropbox)));
-                    Some(
-                        http.execute(&fixture.core, upload.effects.into_iter().next().unwrap())
-                            .unwrap(),
-                    )
-                } else {
-                    None
-                };
-                let revoke = if shutdown {
-                    fixture.core.shutdown()
-                } else {
-                    fixture.core.lock()
-                };
-                fixture.run(revoke);
-                assert!(!fixture.core.claim_effect(token));
-                assert!(!fixture.core.begin_http_task(token));
-                if let Some(outcome) = outcome {
-                    let late = fixture.core.report(outcome, 201);
+                let task = *task;
+                if started {
+                    assert!(fixture.core.claim_effect(task.token));
+                    assert!(!fixture.core.claim_effect(task.token));
+                    let revoke_reply = Mutex::new(None);
+                    let transport = http.hook(|_| {
+                        *revoke_reply.lock().unwrap() = Some(if shutdown {
+                            fixture.core.shutdown()
+                        } else {
+                            fixture.core.lock()
+                        });
+                        Ok(support::FakeHttp::into_wire(created_upload_response(
+                            dropbox,
+                        )))
+                    });
+                    let late = fixture.core.run_http_task(task.token, &transport, 201);
+                    fixture.run(
+                        revoke_reply
+                            .into_inner()
+                            .unwrap()
+                            .expect("in-flight hook must revoke"),
+                    );
                     assert!(
                         late.events.is_empty(),
                         "a revoked upload receipt cannot publish success"
                     );
                     assert!(
-                        late.effects.is_empty(),
+                        late.effects.is_empty() && late.http_tasks.is_empty(),
                         "a revoked upload receipt cannot start readback"
                     );
+                    assert_eq!(http.requests().len(), 1);
+                } else {
+                    let revoke = if shutdown {
+                        fixture.core.shutdown()
+                    } else {
+                        fixture.core.lock()
+                    };
+                    fixture.run(revoke);
+                    assert!(!fixture.core.claim_effect(task.token));
+                    let unstarted = fixture.core.run_http_task(task.token, &http, 201);
+                    assert!(
+                        unstarted.events.is_empty()
+                            && unstarted.effects.is_empty()
+                            && unstarted.http_tasks.is_empty(),
+                        "a revoked unstarted task must do nothing"
+                    );
+                    assert!(
+                        http.requests().is_empty(),
+                        "a revoked unstarted task must not reach transport"
+                    );
                 }
+                assert!(!fixture.core.claim_effect(task.token));
                 assert!(fixture.core.access_view().recent.is_empty());
                 assert!(fixture.platform.references().is_empty());
                 assert!(fixture.platform.file_bytes(KEY).is_some());
@@ -910,10 +1172,13 @@ fn remote_creation_shutdown_or_epoch_change_revokes_unstarted_and_late_uploads()
 #[test]
 fn remote_create_persistence_failure_cannot_report_created_or_retain_a_recent() {
     for cache_failure in [false, true] {
-        let (mut fixture, mut http, connection) = webdav_create_fixture();
+        let (mut fixture, http, connection) = webdav_create_fixture();
         let upload = prepared_remote_upload(&mut fixture, &connection, true);
-        let bytes = upload_bytes(&upload);
-        let read = wrote_remote(&mut fixture, &mut http, upload, false);
+        let read = wrote_remote(&mut fixture, &http, upload, false);
+        let bytes = http
+            .last_request()
+            .expect("upload request must be recorded")
+            .body;
         let target = fixture.dir.path().join(if cache_failure {
             "remote-cache/remote-cache-v1.json"
         } else {
@@ -938,10 +1203,13 @@ fn remote_create_persistence_failure_cannot_report_created_or_retain_a_recent() 
 #[test]
 fn dropbox_create_readback_requires_the_uploaded_file_identity_and_revision() {
     for wrong_identity in [false, true] {
-        let (mut fixture, mut http, connection) = dropbox_create_fixture();
+        let (mut fixture, http, connection) = dropbox_create_fixture();
         let upload = prepared_remote_upload(&mut fixture, &connection, true);
-        let bytes = upload_bytes(&upload);
-        let read = wrote_remote(&mut fixture, &mut http, upload, true);
+        let read = wrote_remote(&mut fixture, &http, upload, true);
+        let bytes = http
+            .last_request()
+            .expect("upload request must be recorded")
+            .body;
         let mut response = created_download_response(true, &bytes);
         response.headers[0].value = Zeroizing::new(
             if wrong_identity {
@@ -972,7 +1240,7 @@ fn dropbox_create_readback_requires_the_uploaded_file_identity_and_revision() {
 #[test]
 fn disabling_dropbox_revokes_creation_at_local_key_and_remote_http_stages() {
     for stage in 0..4 {
-        let (mut fixture, mut http, connection) = dropbox_create_fixture();
+        let (mut fixture, http, connection) = dropbox_create_fixture();
         let begin = fixture.core.create_vault_at(
             "New",
             PASSWORD,
@@ -991,11 +1259,16 @@ fn disabling_dropbox_revokes_creation_at_local_key_and_remote_http_stages() {
             } else {
                 let key_read = advance(&mut fixture, write);
                 let credential = advance(&mut fixture, key_read);
-                let upload = advance(&mut fixture, credential);
+                // The cached Dropbox credential may already have queued the upload.
+                let upload = if credential.effects.is_empty() && !credential.http_tasks.is_empty() {
+                    credential
+                } else {
+                    advance(&mut fixture, credential)
+                };
                 if stage == 2 {
                     upload
                 } else {
-                    wrote_remote(&mut fixture, &mut http, upload, true)
+                    wrote_remote(&mut fixture, &http, upload, true)
                 }
             }
         };
@@ -1019,18 +1292,18 @@ fn disabling_dropbox_revokes_creation_at_local_key_and_remote_http_stages() {
 
 #[test]
 fn claimed_dropbox_refresh_remains_owned_after_disable_and_lock_until_its_late_store() {
-    let (mut fixture, mut http, connection) = dropbox_create_fixture();
+    let (mut fixture, http, connection) = dropbox_create_fixture();
     let upload = prepared_remote_upload(&mut fixture, &connection, false);
+    let [upload_task] = upload.http_tasks.as_slice() else {
+        unreachable!()
+    };
     http.push(Ok(remote_response(401, b"")));
-    let receipt = http
-        .execute(&fixture.core, upload.effects.into_iter().next().unwrap())
-        .unwrap();
-    let refresh = fixture.core.report(receipt, 200);
+    let refresh = http.run_task(&fixture.core, *upload_task, 200).unwrap();
+    let [refresh_task] = refresh.http_tasks.as_slice() else {
+        unreachable!()
+    };
     http.push(Ok(remote_response(200, br#"{"access_token":"synthetic-new-token","expires_in":14400,"token_type":"bearer","account_id":"synthetic-account"}"#)));
-    let refreshed = http
-        .execute(&fixture.core, refresh.effects.into_iter().next().unwrap())
-        .unwrap();
-    let store = fixture.core.report(refreshed, 201);
+    let store = http.run_task(&fixture.core, *refresh_task, 201).unwrap();
     let [Effect::KeychainPut { token, .. }] = store.effects.as_slice() else {
         panic!("refresh must persist before retrying the upload");
     };
@@ -1057,7 +1330,7 @@ fn claimed_dropbox_refresh_remains_owned_after_disable_and_lock_until_its_late_s
         "cancelled refresh persistence cannot publish or retry"
     );
     assert!(
-        late.effects.is_empty(),
+        late.effects.is_empty() && late.http_tasks.is_empty(),
         "cancelled refresh persistence cannot issue another request"
     );
     let removed = fixture
@@ -1074,29 +1347,43 @@ fn claimed_dropbox_refresh_remains_owned_after_disable_and_lock_until_its_late_s
 
 #[test]
 fn remote_creation_late_readback_after_shutdown_or_epoch_change_never_publishes() {
+    use std::sync::Mutex;
     for dropbox in [false, true] {
         for shutdown in [false, true] {
-            let (mut fixture, mut http, connection) = remote_create_fixture(dropbox);
+            let (mut fixture, http, connection) = remote_create_fixture(dropbox);
             let upload = prepared_remote_upload(&mut fixture, &connection, true);
-            let bytes = upload_bytes(&upload);
-            let read = wrote_remote(&mut fixture, &mut http, upload, dropbox);
-            http.push(Ok(created_download_response(dropbox, &bytes)));
-            let receipt = http
-                .execute(&fixture.core, read.effects.into_iter().next().unwrap())
-                .unwrap();
-            let revoke = if shutdown {
-                fixture.core.shutdown()
-            } else {
-                fixture.core.lock()
+            let read = wrote_remote(&mut fixture, &http, upload, dropbox);
+            let bytes = http
+                .last_request()
+                .expect("upload request must be recorded")
+                .body;
+            let [read_task] = read.http_tasks.as_slice() else {
+                unreachable!()
             };
-            fixture.run(revoke);
-            let late = fixture.core.report(receipt, 202);
+            let revoke_reply = Mutex::new(None);
+            let transport = http.hook(|_| {
+                *revoke_reply.lock().unwrap() = Some(if shutdown {
+                    fixture.core.shutdown()
+                } else {
+                    fixture.core.lock()
+                });
+                Ok(support::FakeHttp::into_wire(created_download_response(
+                    dropbox, &bytes,
+                )))
+            });
+            let late = fixture.core.run_http_task(read_task.token, &transport, 202);
+            fixture.run(
+                revoke_reply
+                    .into_inner()
+                    .unwrap()
+                    .expect("in-flight hook must revoke"),
+            );
             assert!(
                 late.events.is_empty(),
                 "a revoked readback cannot publish a created vault"
             );
             assert!(
-                late.effects.is_empty(),
+                late.effects.is_empty() && late.http_tasks.is_empty(),
                 "a revoked readback cannot start another effect"
             );
             assert!(fixture.core.access_view().recent.is_empty());
@@ -1125,4 +1412,158 @@ fn create_destination_debug_omits_remote_metadata() {
         debug.contains("Remote"),
         "destination debug may retain only its source kind"
     );
+}
+
+#[test]
+fn create_vault_new_file_written_unexpected_promotes_to_outcome_uncertain() {
+    // 1. Key NewFileWritten -> Unexpected promotes to OpenError::OutcomeUncertain + Uncertain key state.
+    let mut f = Fixture::new();
+    let key_picker = f.core.create_vault("New", PASSWORD, true);
+    let vault_picker = pick(&mut f, key_picker, Some(KEY), "keyx");
+    let write_key = pick(&mut f, vault_picker, Some(VAULT), "kdbx");
+    let key_token = match write_key.effects.as_slice() {
+        [Effect::WriteNewFile { token, .. }] => *token,
+        other => panic!("expected WriteNewFile for key, got {} effects", other.len()),
+    };
+    assert!(f.core.claim_effect(key_token));
+    let key_fail = f.core.report(
+        Outcome::NewFileWritten {
+            token: key_token,
+            result: Err(keelune_core::FileError::Unexpected),
+        },
+        1,
+    );
+    assert!(matches!(
+        key_fail.events.as_slice(),
+        [Event::CreateFailed {
+            error: OpenError::OutcomeUncertain,
+            key_file: Some(CreatedKeyFileState::Uncertain { display_name }),
+        }] if display_name.as_deref() == Some("New.keyx")
+    ));
+
+    // 2. Vault NewFileWritten -> Unexpected promotes to OpenError::OutcomeUncertain.
+    let mut f = Fixture::new();
+    let vault_picker = f.core.create_vault("New", PASSWORD, false);
+    let write_vault = pick(&mut f, vault_picker, Some(VAULT), "kdbx");
+    let vault_token = match write_vault.effects.as_slice() {
+        [Effect::WriteNewFile { token, .. }] => *token,
+        other => panic!(
+            "expected WriteNewFile for vault, got {} effects",
+            other.len()
+        ),
+    };
+    assert!(f.core.claim_effect(vault_token));
+    let vault_fail = f.core.report(
+        Outcome::NewFileWritten {
+            token: vault_token,
+            result: Err(keelune_core::FileError::Unexpected),
+        },
+        2,
+    );
+    assert!(matches!(
+        vault_fail.events.as_slice(),
+        [Event::CreateFailed {
+            error: OpenError::OutcomeUncertain,
+            key_file: None,
+        }]
+    ));
+
+    // 3. Post-create ReadVault FileRead -> Unexpected maps to OpenError::Io (read error, not OutcomeUncertain).
+    let mut f = Fixture::new();
+    let vault_picker = f.core.create_vault("New", PASSWORD, false);
+    let write_vault = pick(&mut f, vault_picker, Some(VAULT), "kdbx");
+    let [effect] = write_vault.effects.try_into().unwrap();
+    let (written, _) = run_effect(&f.core, &mut f.platform, effect);
+    let read_back = f.core.report(written.unwrap(), 3);
+    let read_token = match read_back.effects.as_slice() {
+        [Effect::ReadFile { token, .. }] => *token,
+        other => panic!("expected ReadFile readback, got {} effects", other.len()),
+    };
+    let read_fail = f.core.report(
+        Outcome::FileRead {
+            token: read_token,
+            result: Err(keelune_core::FileError::Unexpected),
+        },
+        4,
+    );
+    assert!(matches!(
+        read_fail.events.as_slice(),
+        [Event::CreateFailed {
+            error: OpenError::Io,
+            key_file: None,
+        }]
+    ));
+}
+
+#[test]
+fn create_with_missing_os_display_name_completes_readback_and_preserves_none_on_key_file_failure() {
+    let mut f = Fixture::new();
+    f.platform.omit_display_name = true;
+    f.platform.next_save = Some("/syn/MissingKey.keyx".into());
+    let pick_key = f.core.create_vault("CreatedWithoutMeta", PASSWORD, true);
+    let key_pick_token = match &pick_key.effects[0] {
+        Effect::PickSaveFile { token, .. } => *token,
+        _ => panic!("expected key save picker"),
+    };
+    let key_grant = match step(&mut f, pick_key) {
+        Outcome::SaveFilePicked {
+            result: Ok(Some(grant)),
+            ..
+        } => grant,
+        other => panic!("expected key grant, got {other:?}"),
+    };
+    assert_eq!(key_grant.display_name, None);
+
+    f.platform.next_save = Some("/syn/CreatedWithoutMeta.kdbx".into());
+    let pick_vault = f.core.report(
+        Outcome::SaveFilePicked {
+            token: key_pick_token,
+            result: Ok(Some(key_grant)),
+        },
+        0,
+    );
+    let vault_pick_token = match &pick_vault.effects[0] {
+        Effect::PickSaveFile { token, .. } => *token,
+        _ => panic!("expected vault save picker"),
+    };
+    let vault_grant = match step(&mut f, pick_vault) {
+        Outcome::SaveFilePicked {
+            result: Ok(Some(grant)),
+            ..
+        } => grant,
+        other => panic!("expected vault grant, got {other:?}"),
+    };
+    assert_eq!(vault_grant.display_name, None);
+
+    let write_reply = f.core.report(
+        Outcome::SaveFilePicked {
+            token: vault_pick_token,
+            result: Ok(Some(vault_grant)),
+        },
+        0,
+    );
+    let (events, _) = f.run(write_reply);
+    assert!(events.contains(&Event::Created));
+    let target = f.core.access_view().target.unwrap();
+    assert_eq!(target.display_name.as_deref(), Some("CreatedWithoutMeta"));
+    assert_eq!(target.file_name, None);
+    assert_eq!(target.key_file_name, None);
+
+    f.unlock(&target.id, PASSWORD);
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
+
+    // Key file uncertain failure preserves None display_name without fabricating a localized placeholder.
+    let mut f2 = Fixture::new();
+    f2.platform.omit_display_name = true;
+    f2.platform.next_save = Some("/syn/UncertainKey.keyx".into());
+    let pick1 = f2.core.create_vault("UncertainVault", PASSWORD, true);
+    let picked1 = advance(&mut f2, pick1);
+    f2.platform.next_save = Some("/syn/UncertainVault.kdbx".into());
+    f2.platform.write_uncertain = true;
+    let picked2 = advance(&mut f2, picked1);
+    let (fail_events, _) = f2.run(picked2);
+    assert!(fail_events.contains(&Event::CreateFailed {
+        error: OpenError::OutcomeUncertain,
+        key_file: Some(CreatedKeyFileState::Uncertain { display_name: None }),
+    }));
 }

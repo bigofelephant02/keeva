@@ -8,7 +8,8 @@
 
 - **最低版本与架构**：Android 14（API 34+）。Debug 与 Release APK 仅打包 `arm64-v8a`。原生库启用 16 KB 页对齐（`-Wl,-z,max-page-size=16384`）。
 - **代码复用**：直接复用共享 Rust（`keelune_core`、`keelune_facade`）与 Flutter 移动端界面（`app/lib/`）。平台只实现[能力清单](../architecture.md#能力清单)中的系统操作，不持有业务状态，也不复制产品流程。
-- **不在本轮范围**：Android 系统自动填充服务（`AutofillService` / Credential Manager）、Chrome 本地进程通信、桌面多窗口与系统菜单、屏幕截图采集（`captureScreenImage`）。
+- **不在本轮范围**：Chrome 本地进程通信、桌面多窗口与系统菜单、屏幕截图采集（`captureScreenImage`）、Passkey 写入与创建。
+- **Android 系统自动填充**：已接入 `AutofillService` 与 Android 14+ `CredentialProviderService`（只读填充，不含 Passkey），详细分层与安全设计见[Android 自动填充设计](android-autofill.md)。
 
 ## 2. 已批准的关键决定
 
@@ -43,11 +44,11 @@
 | 系统事件流 | 通过 `EventChannel` 上报 `screenLocked`（`ACTION_SCREEN_OFF` / `KeyguardManager` 锁定广播）、`appActivated`（`onResume` 时发送，并触发 `effect_host.dart` 按墙钟立即重算 Doze 期间过期的 `WakeAt` 自动锁定与剪贴板清除期限）、`appDeactivated`（`onStop`）、`willSleep` 与 `didWake`。桌面 `requestClose` / `applicationWillTerminate` 关闭流程不适用于 Android。 |
 | `pickPhotoImage` | 调用系统相册 `PickVisualMedia` 选取单张图片，仅按有界像素尺寸下采样并编码为有界 PNG 字节数组返回，不解析图片内容。 |
 | `captureCameraImage` | 拉起沉浸式 `CameraCaptureActivity`，使用 CameraX 绑定预览、单帧拍摄与后台预览帧分析。预览帧在内存中检测二维条码出现以自动触发快门，同时提供手动快门回退、点按对焦与手电筒开关。自动或手动触发均只交付单帧完整的有界灰度 PNG 字节数组（不写磁盘临时文件、不输出连续视频流、不裁剪单码区域、不解析条码载荷或筛选候选）。 |
-| `clipboardReadImage` | 从系统剪贴板读取 `image/*` 项的有界 PNG；无图像返回 `empty`，超限返回 `tooLarge`，只读不解码业务内容。 |
+| `clipboardReadImage` | 从系统剪贴板读取 `image/*` 项的有界 PNG；无图像返回 `empty`，超限返回 `tooLarge`，只读不解码业务内容；移动端 TOTP 设置页已接入「读取剪贴板」入口。 |
 
 ### 3.2 移动端二维码采集（复用 `totp::qr`）
 
-- 共享 Rust `totp::qr` 核心已接入 `PickVisualMedia` 相册选图（`pickPhotoImage`）、CameraX 单帧拍摄（`captureCameraImage`）与剪贴板读图（`clipboardReadImage`）整条链路。
+- 共享 Rust `totp::qr` 核心已接入 `PickVisualMedia` 相册选图（`pickPhotoImage`）、CameraX 单帧拍摄（`captureCameraImage`）与剪贴板读图（`clipboardReadImage`）整条链路，移动端 TOTP 设置页已提供「扫描二维码」「从相册选图」「读取剪贴板」与「手动输入」入口。
 - 相机预览可检测 Y 平面中二维条码出现以自动触发快门，并立即丢弃探测所得文本；自动触发与手动快门均编码并交回完整图像帧的有界灰度 PNG（不裁剪单码区域），使条码内容解码、`NotOtpAuth`、`MultipleQrCodes`、`UnsupportedHotp`、参数校验及会话/草稿修订撤销仍由共享 Rust 独占判定。
 - 跨层链路覆盖 `docs/architecture.md`、`crates/keelune_platform`、`crates/keelune_core/src/session/draft/totp_setup.rs`、`crates/keelune_facade`（`make frb`）、`app/lib/platform/platform_channel.dart`、`app/lib/host/effect_host.dart`、`app/lib/pages/workspace_totp_setup.dart`、Android Kotlin 宿主（`MobileImageCapture.kt`、`CameraCaptureActivity.kt`、`QrFrameTrigger.kt`、`BoundedImageCodec.kt`），以及 macOS `app/macos/Runner/MainFlutterWindow.swift`（显式返回 `unsupported`）。
 
@@ -86,9 +87,18 @@
 
 ### 4.3 系统错误域白名单
 
-- 文件描述符与底层 I/O 失败优先映射为 `SystemErrorDomain::Posix`（`posix` + `errno`）。
-- 若后续需要记录 Android 生物识别或 Keystore 数字错误码，必须同步扩展[架构边界](../architecture.md#诊断日志边界)、`keelune_platform::SystemErrorDomain`、`keelune_facade` FRB 类型与 `app/lib/host/effect_host.dart` 枚举映射，并更新合约测试。
-- 禁止把原始异常文本、`content://` URI、文件名或密钥材料写入诊断日志。
+- 文件描述符与底层 I/O 的 `ErrnoException` 优先映射为 `SystemErrorDomain::Posix`（`posix` + `errno`）。
+- Android 生物识别与 Keystore 白名单域已扩展至 `keelune_platform::SystemErrorDomain`、`keelune_facade` FRB 类型与 `app/lib/host/effect_host.dart`：
+  - `android_biometric`：透传 `BiometricPrompt` 回调的原生整数 `errorCode`（禁止传 `errString`）。
+  - `android_keystore`：受控整数分类码（禁止传原始异常类名或文本）：
+    - `1`：`InvalidAlgorithmParameterException`
+    - `2`：`ProviderException`
+    - `3`：`KeyStoreException`
+    - `4`：`KeyPermanentlyInvalidatedException`
+    - `5`：`UserNotAuthenticatedException`
+    - `6`：`KeyMissingException`
+    - `7`：其他 `GeneralSecurityException`（含加解密认证失败等）
+- 禁止把原始异常文本、`errString`、`content://` URI、文件名或密钥材料写入诊断日志。
 
 ## 5. 构建链、桥接与门禁
 

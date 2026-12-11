@@ -1057,8 +1057,8 @@ abstract final class KBrand {
 
 /// 信息浮层几何。
 abstract final class KPopover {
-  static const double infoWidth = 340.0;
-  static const double infoPad = 16.0;
+  static const double infoWidth = 280.0;
+  static const double infoPad = 14.0;
   static const double edgeInset = 12.0;
   static const double anchorGap = 8.0;
   static const double headerIcon = 36.0;
@@ -1258,7 +1258,7 @@ abstract final class KTypeTokens {
   static const pageTitle = KTypeRole(28.0, 34.0, FontWeight.w600);
   static const dialogTitle = KTypeRole(20.0, 26.0, FontWeight.w600);
   static const workspaceVaultTitle = KTypeRole(15.0, 20.0, FontWeight.w500);
-  static const workspaceHeading = KTypeRole(17.0, 24.0, FontWeight.w500);
+  static const workspaceHeading = KTypeRole(17.0, 24.0, FontWeight.w600);
   static const workspaceEntryHeading = KTypeRole(25.0, 32.0, FontWeight.w600);
   static const workspaceListSection = KTypeRole(12.0, 17.0, FontWeight.w500);
   static const entrySubtitle = KTypeRole(14.0, 20.0, FontWeight.w400);
@@ -1268,13 +1268,13 @@ abstract final class KTypeTokens {
   static const settingsCategoryGroup = KTypeRole(12.0, 17.4, FontWeight.w500);
   static const settingsTitle = KTypeRole(21.0, 28.0, FontWeight.w600);
   static const settingsSection = KTypeRole(13.0, 18.0, FontWeight.w500);
-  static const settingsRowTitle = KTypeRole(14.0, 20.3, FontWeight.w500);
+  static const settingsRowTitle = KTypeRole(14.0, 20.3, FontWeight.w400);
   static const settingsRowSubtitle = KTypeRole(12.0, 17.4, FontWeight.w400);
   static const settingsCardTitle = KTypeRole(13.0, 18.85, FontWeight.w400);
   static const infoTitle = KTypeRole(16.0, 21.6, FontWeight.w500);
   static const infoLabel = KTypeRole(12.0, 16.8, FontWeight.w400);
   static const infoValue = KTypeRole(14.0, 19.6, FontWeight.w400);
-  static const protectionLabel = KTypeRole(12.5, 17.5, FontWeight.w500);
+  static const protectionLabel = KTypeRole(12.5, 17.5, FontWeight.w400);
   static const totpCodeSpacing = 1.5;
   static const medium = FontWeight.w500;
   static const semibold = FontWeight.w600;
@@ -1313,10 +1313,10 @@ class KTypeScale {
     body: KTypeRole(15.0, 22.0, FontWeight.w400),
     control: KTypeRole(14.0, 20.0, FontWeight.w400),
     caption: KTypeRole(13.0, 18.0, FontWeight.w400),
-    rowTitle: KTypeRole(15.0, 22.0, FontWeight.w400),
+    rowTitle: KTypeRole(15.0, 22.0, FontWeight.w500),
     rowSubtitle: KTypeRole(13.0, 18.0, FontWeight.w400),
     navigation: KTypeRole(15.0, 22.0, FontWeight.w400),
-    fieldLabel: KTypeRole(13.0, 18.0, FontWeight.w500),
+    fieldLabel: KTypeRole(13.0, 18.0, FontWeight.w400),
     confirmAction: KTypeRole(14.0, 20.0, FontWeight.w500),
   );
   static const touch = KTypeScale._(
@@ -1326,10 +1326,10 @@ class KTypeScale {
     body: KTypeRole(16.0, 24.0, FontWeight.w400),
     control: KTypeRole(15.0, 22.0, FontWeight.w400),
     caption: KTypeRole(14.0, 20.0, FontWeight.w400),
-    rowTitle: KTypeRole(16.0, 22.0, FontWeight.w400),
+    rowTitle: KTypeRole(16.0, 22.0, FontWeight.w500),
     rowSubtitle: KTypeRole(14.0, 20.0, FontWeight.w400),
     navigation: KTypeRole(16.0, 24.0, FontWeight.w400),
-    fieldLabel: KTypeRole(14.0, 20.0, FontWeight.w500),
+    fieldLabel: KTypeRole(14.0, 20.0, FontWeight.w400),
     confirmAction: KTypeRole(16.0, 22.0, FontWeight.w500),
   );
 }

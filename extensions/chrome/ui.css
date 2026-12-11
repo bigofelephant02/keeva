@@ -1,4 +1,5 @@
 /* Palette and glyph sources: design/tokens.json and the autofill review. */
+/* ===== Keelune Chrome palette (GENERATED from design/tokens.json by tools/gen_tokens.py; do not edit) ===== */
 [data-kl-color="ocean"] {
   --kl-light-surface: #ffffff; --kl-dark-surface: #141c2c;
   --kl-light-container: #eef4fc; --kl-dark-container: #0d1320;
@@ -71,6 +72,7 @@
   --kl-light-tint: #ffd9ea; --kl-dark-tint: #80184d;
   --kl-light-on-tint: #6e0c3c; --kl-dark-on-tint: #ffdceb;
 }
+/* ===== End Keelune Chrome palette ===== */
 [data-kl-theme] {
   color-scheme: light;
   --kl-surface: var(--kl-light-surface);
@@ -181,9 +183,21 @@ body.kl-popup { margin: 0; inline-size: 352px; }
 .kl-actions .kl-action { background: var(--kl-container); }
 .kl-copy::before { content: ''; display: inline-block; width: 15px; height: 15px; vertical-align: text-bottom; margin-inline-end: 4px; background: currentColor; -webkit-mask: var(--kl-clipboard) center / contain no-repeat; }
 .kl-destination { display: block; padding: 8px 10px; border-radius: 9px; color: var(--kl-on-tint); background: var(--kl-tint); font-family: ui-monospace, monospace; }
-.kl-panel[aria-busy="true"] .kl-actions { cursor: progress; }
+.kl-loading { display: flex; align-items: center; gap: 7px; margin: 10px 0 0; font-size: 13px; color: var(--kl-muted); }
+.kl-spinner {
+  width: 14px; height: 14px; flex: none; border-radius: 50%;
+  border: 2px solid var(--kl-line); border-top-color: var(--kl-accent);
+  animation: kl-spin .8s linear infinite;
+}
+.kl-panel[aria-busy="true"] button { cursor: progress; }
+.kl-panel[aria-busy="true"] button[aria-disabled="true"] { opacity: .68; }
+@keyframes kl-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .kl-spinner { animation: none; border-right-color: var(--kl-accent); border-bottom-color: var(--kl-accent); }
+}
 @media (pointer: coarse) { .kl-panel :is(button,input) { min-height: 44px; } }
 @media (forced-colors: active) {
   .kl-panel, .kl-panel button, .kl-trigger { border: 1px solid ButtonText; }
   .kl-panel :is(button,input):focus-visible, .kl-trigger:focus-visible { outline-color: Highlight; }
+  .kl-spinner { border-color: CanvasText; border-top-color: Highlight; }
 }

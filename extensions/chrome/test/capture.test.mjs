@@ -105,3 +105,14 @@ test('small captured PNGs also obey the two MiB budget', async t => {
   assert.equal(fixture.canvas, undefined);
   assert.deepEqual(fixture.calls.at(-1), ['close']);
 });
+
+test('capture uses shared protocol constants and codec base64url encoder', async () => {
+  const protocol = await import('../protocol.mjs');
+  const { encodeBase64Url } = await import('../crypto/codec.mjs');
+  const sample = Uint8Array.of(0xfb, 0xff, 0x00, 0x12, 0x34);
+  assert.equal(encodeChunk(sample), encodeBase64Url(sample));
+  assert.equal(protocol.MAX_EDGE_PX, 2048);
+  assert.equal(protocol.MAX_CAPTURE_BYTES, 2 * 1024 * 1024);
+  assert.equal(protocol.CHUNK_BYTES, 32768);
+  assert.equal(protocol.MAX_CHUNKS, 64);
+});

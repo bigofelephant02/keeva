@@ -226,8 +226,10 @@ pub(crate) fn decrypt_kdbx3(
 
     // derive master key from composite key, transform_seed, transform_rounds and master_seed
     let key_elements = db_key.get_key_elements()?;
-    let key_elements: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
-    let composite_key = calculate_sha256(&key_elements);
+    let key_elements_refs: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
+    let composite_key = calculate_sha256(&key_elements_refs);
+    drop(key_elements_refs);
+    drop(key_elements);
 
     // transform the key
     let transformed_key = config
@@ -235,12 +237,12 @@ pub(crate) fn decrypt_kdbx3(
         .get_kdf_seeded(&header.transform_seed)
         .transform_key(&composite_key)?;
 
-    let master_key = calculate_sha256(&[header.master_seed.as_ref(), &transformed_key]);
+    let master_key = calculate_sha256(&[header.master_seed.as_ref(), &*transformed_key]);
 
     // Decrypt payload
     let payload = config
         .outer_cipher_config
-        .get_cipher(&master_key, header.outer_iv.as_ref())?
+        .get_cipher(&*master_key, header.outer_iv.as_ref())?
         .decrypt(payload_encrypted)?;
 
     // Check if we decrypted correctly
@@ -301,9 +303,9 @@ pub(crate) fn decrypt_kdbx3(
         block_index += 1;
     }
 
-    let xml = compression.decompress(&buf)?;
+    let mut xml = compression.decompress(&buf)?;
 
-    Ok((config, inner_decryptor, xml))
+    Ok((config, inner_decryptor, std::mem::take(&mut *xml)))
 }
 
 /// Errors related to opening a KDBX3 database

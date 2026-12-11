@@ -8,7 +8,10 @@ Keelune 是 macOS 优先的 KeePass（KDBX 4.0/4.1）密码库客户端。Rust w
 
 中国网络：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`。
 
-## 先定归属层，再改代码
+Agent 工具安全与编辑后检查见 [.agents/hooks.json](.agents/hooks.json)。Hook 只检查机械规则，不代替第一原则审查。
+架构机械门禁运行 `make check-arch`，已纳入 `make check`。
+
+## 第一原则：先定归属层，再改代码
 
 - Flutter：导航、选择、焦点、忙碌状态、未提交输入。Rust：业务规则、状态机、校验、持久化、epoch/generation 撤销。平台：只做 [能力清单](docs/architecture.md) 里的原子操作。
 - 替换消费者测试：换掉当前 UI 或加一个平台后这段代码仍然需要，它就不属于 UI 或平台，应放进 Rust。

@@ -1,14 +1,65 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show debugPrint, defaultTargetPlatform, mapEquals;
 import 'package:flutter/services.dart'
-    show MissingPluginException, UndoDirection, UndoManager;
+    show MissingPluginException, PlatformException, UndoDirection, UndoManager;
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/menu.dart';
 import '../ui/ui.dart';
+
+String? menuCommandActionId(MenuItemActionView command) => switch (command) {
+  MenuItemActionView.generator => 'generator',
+  MenuItemActionView.appSettings => 'appSettings',
+  MenuItemActionView.newVault => 'newVault',
+  MenuItemActionView.openVault => 'openVault',
+  MenuItemActionView.closeWindow => 'closeWindow',
+  MenuItemActionView.newEntry => 'newEntry',
+  MenuItemActionView.editEntry => 'editEntry',
+  MenuItemActionView.recycleEntry => 'recycleEntry',
+  MenuItemActionView.save => 'save',
+  MenuItemActionView.vaultSettings => 'vaultSettings',
+  MenuItemActionView.importVault => 'importVault',
+  MenuItemActionView.exportVault => 'exportVault',
+  MenuItemActionView.search => 'search',
+  MenuItemActionView.toggleSidebar => 'toggleSidebar',
+  MenuItemActionView.undo => 'undo',
+  MenuItemActionView.redo => 'redo',
+  MenuItemActionView.openMain ||
+  MenuItemActionView.lock ||
+  MenuItemActionView.quit ||
+  MenuItemActionView.cut ||
+  MenuItemActionView.copy ||
+  MenuItemActionView.paste ||
+  MenuItemActionView.delete ||
+  MenuItemActionView.selectAll => null,
+};
+
+MenuItemActionView? menuCommandForActionId(String action) => switch (action) {
+  'openMain' => MenuItemActionView.openMain,
+  'generator' => MenuItemActionView.generator,
+  'lock' => MenuItemActionView.lock,
+  'appSettings' => MenuItemActionView.appSettings,
+  'quit' => MenuItemActionView.quit,
+  'newVault' => MenuItemActionView.newVault,
+  'openVault' => MenuItemActionView.openVault,
+  'closeWindow' => MenuItemActionView.closeWindow,
+  'newEntry' => MenuItemActionView.newEntry,
+  'editEntry' => MenuItemActionView.editEntry,
+  'recycleEntry' => MenuItemActionView.recycleEntry,
+  'save' => MenuItemActionView.save,
+  'vaultSettings' => MenuItemActionView.vaultSettings,
+  'importVault' => MenuItemActionView.importVault,
+  'exportVault' => MenuItemActionView.exportVault,
+  'search' => MenuItemActionView.search,
+  'toggleSidebar' => MenuItemActionView.toggleSidebar,
+  'undo' => MenuItemActionView.undo,
+  'redo' => MenuItemActionView.redo,
+  _ => null,
+};
 
 /// Window, selection and unsubmitted input belong to the foreground UI.
 class NativeMenuContext {
@@ -33,13 +84,15 @@ class NativeMenuHost extends StatefulWidget {
     required this.host,
     required this.platform,
     required this.contextForMenu,
-    required this.onAction,
+    this.onAction,
+    this.onCommand,
     required this.child,
-  });
+  }) : assert(onAction != null || onCommand != null);
   final EffectHost host;
   final PlatformChannel platform;
   final NativeMenuContext Function() contextForMenu;
-  final Future<void> Function(String action) onAction;
+  final Future<void> Function(String action)? onAction;
+  final Future<void> Function(MenuItemActionView command)? onCommand;
   final Widget child;
 
   @override
@@ -52,6 +105,10 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   TextEditingController? _controller;
   var _focusSerial = 0;
   var _queued = false;
+  (bool, bool)? _textKey;
+  Map<String, bool>? _published;
+  Map<String, String>? _publishedReferences;
+  bool? _isCurrentRoute;
   bool get _native => defaultTargetPlatform == TargetPlatform.macOS;
 
   @override
@@ -60,6 +117,28 @@ class NativeMenuHostState extends State<NativeMenuHost> {
     if (!_native) return;
     _commands = widget.platform.menuSelections().listen(_onCommand);
     FocusManager.instance.addListener(queueRefresh);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_native) return;
+    final isCurrent = ModalRoute.isCurrentOf(context) == true;
+    if (_isCurrentRoute != isCurrent) {
+      _isCurrentRoute = isCurrent;
+      queueRefresh();
+    }
+  }
+
+  @override
+  void didUpdateWidget(NativeMenuHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_native) return;
+    if (oldWidget.platform != widget.platform) {
+      _commands?.cancel();
+      _commands = widget.platform.menuSelections().listen(_onCommand);
+    }
+    queueRefresh();
   }
 
   void _readFocus() {
@@ -72,12 +151,21 @@ class NativeMenuHostState extends State<NativeMenuHost> {
       _controller = field?.widget.controller;
       _controller?.addListener(_textChanged);
       _focusSerial++;
+      _textKey = null;
     }
   }
 
   void _textChanged() {
-    // Selection and contents can change while a native menu is open.
-    _focusSerial++;
+    // Only menu-relevant text state republishes the menu.
+    final value = _controller?.value;
+    final key = value == null
+        ? null
+        : (
+            value.selection.isValid && !value.selection.isCollapsed,
+            value.text.isNotEmpty,
+          );
+    if (key == _textKey) return;
+    _textKey = key;
     queueRefresh();
   }
 
@@ -131,18 +219,46 @@ class NativeMenuHostState extends State<NativeMenuHost> {
     });
   }
 
+  void _reportMenuFailure(Type errorType) {
+    debugPrint('NativeMenuHost menu failure: $errorType');
+    if (!mounted) return;
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay != null && overlay.mounted) {
+      KStatusToast.showIn(overlay, '无法更新应用菜单', tone: KToastTone.error);
+    }
+  }
+
   Future<void> _publish() async {
     if (!mounted || !_native) return;
     final snapshot = menuSnapshot(context: _context());
-    final publish = widget.platform.setMenuItems(
-      {for (final item in snapshot.items) item.id: item.enabled},
-      references: {for (final item in snapshot.items) item.id: item.reference},
-    );
+    final enabled = {for (final item in snapshot.items) item.id: item.enabled};
+    final references = {
+      for (final item in snapshot.items) item.id: item.reference,
+    };
+    final unchanged =
+        mapEquals(_published, enabled) &&
+        mapEquals(_publishedReferences, references);
+    _published = enabled;
+    _publishedReferences = references;
+    final publish = unchanged
+        ? Future<void>.value()
+        : widget.platform.setMenuItems(enabled, references: references);
     try {
       await Future.wait([publish, widget.host.run(snapshot.reply)]);
     } on MissingPluginException {
       // A widget test may have no native menu host.
+    } on PlatformException catch (error) {
+      _clearPublished();
+      _reportMenuFailure(error.runtimeType);
+    } on Exception catch (error) {
+      _clearPublished();
+      _reportMenuFailure(error.runtimeType);
     }
+  }
+
+  void _clearPublished() {
+    _published = null;
+    _publishedReferences = null;
   }
 
   Future<void> _onCommand(String reference) async {
@@ -151,22 +267,58 @@ class NativeMenuHostState extends State<NativeMenuHost> {
       await _publish();
       return;
     }
-    final result = menuExecute(reference: reference, context: _context());
-    final action = result.action;
-    final reply = result.reply;
-    if (reply.effects.isNotEmpty || reply.events.isNotEmpty || reply.changed) {
-      await widget.host.run(reply);
+    try {
+      final result = menuExecute(reference: reference, context: _context());
+      final reply = result.reply;
+      if (reply.effects.isNotEmpty ||
+          reply.events.isNotEmpty ||
+          reply.changed) {
+        await widget.host.run(reply);
+      }
+      if (!mounted) return;
+      await _dispatchMenuResult(result);
+    } on MissingPluginException {
+      // A widget test may have no native menu host.
+    } on PlatformException catch (error) {
+      _reportMenuFailure(error.runtimeType);
+    } on Exception catch (error) {
+      _reportMenuFailure(error.runtimeType);
     }
-    if (!mounted) return;
+  }
+
+  Future<void> _dispatchMenuResult(MenuResultView result) async {
+    final action = result.action;
+    if (action != null && action.startsWith('text')) {
+      await _textAction(action);
+      queueRefresh();
+      return;
+    }
+    final command =
+        result.command ??
+        (action == null ? null : menuCommandForActionId(action));
+    if (command != null) {
+      if (command == MenuItemActionView.openMain ||
+          command == MenuItemActionView.lock ||
+          command == MenuItemActionView.quit) {
+        await _publish();
+        return;
+      }
+      if (widget.onCommand case final onCommand?) {
+        await onCommand(command);
+      } else if (menuCommandActionId(command) case final actionId?) {
+        await widget.onAction?.call(actionId);
+      } else {
+        await _publish();
+        return;
+      }
+      queueRefresh();
+      return;
+    }
     if (action == null) {
       await _publish();
       return;
     }
-    if (action.startsWith('text')) {
-      await _textAction(action);
-    } else {
-      await widget.onAction(action);
-    }
+    await widget.onAction?.call(action);
     queueRefresh();
   }
 
@@ -207,8 +359,6 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   @override
   Widget build(BuildContext context) {
     if (!_native) return widget.child;
-    ModalRoute.isCurrentOf(context);
-    queueRefresh();
     return NotificationListener<KTextHistoryChanged>(
       onNotification: (_) {
         queueRefresh();

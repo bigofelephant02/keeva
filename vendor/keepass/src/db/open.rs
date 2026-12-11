@@ -6,7 +6,9 @@ use crate::{
     format::{
         kdb::parse_kdb,
         kdbx3::{decrypt_kdbx3, parse_kdbx3},
-        kdbx4::{decrypt_kdbx4, parse_kdbx4, parse_kdbx4_limited},
+        kdbx4::{
+            decrypt_kdbx4, parse_kdbx4, parse_kdbx4_limited_cached, Kdbx4TransformedKey,
+        },
         DatabaseVersionParseError,
     },
     DatabaseKey,
@@ -30,10 +32,20 @@ impl Database {
         key: DatabaseKey,
         limits: &Kdbx4ReadLimits<'_>,
     ) -> Result<Database, DatabaseOpenError> {
+        Self::parse_kdbx4_limited_cached(data, key, limits, None).map(|(db, _)| db)
+    }
+
+    /// Parse KDBX 4.0/4.1 with opt-in payload limits, reusing a matching KDF output when provided.
+    pub fn parse_kdbx4_limited_cached(
+        data: &[u8],
+        key: DatabaseKey,
+        limits: &Kdbx4ReadLimits<'_>,
+        cached: Option<&Kdbx4TransformedKey>,
+    ) -> Result<(Database, Kdbx4TransformedKey), DatabaseOpenError> {
         if !matches!(DatabaseVersion::parse(data)?, DatabaseVersion::KDB4(0 | 1)) {
             return Err(DatabaseOpenError::UnsupportedVersion);
         }
-        parse_kdbx4_limited(data, &key, limits)
+        parse_kdbx4_limited_cached(data, &key, limits, cached)
     }
     /// Parse a database from a std::io::Read
     pub fn open(source: &mut dyn std::io::Read, key: DatabaseKey) -> Result<Database, DatabaseOpenError> {
@@ -66,7 +78,10 @@ impl Database {
             DatabaseVersion::KDB(_) => return Err(DatabaseOpenError::UnsupportedVersion),
             DatabaseVersion::KDB2(_) => return Err(DatabaseOpenError::UnsupportedVersion),
             DatabaseVersion::KDB3(_) => decrypt_kdbx3(data.as_ref(), &key)?.2,
-            DatabaseVersion::KDB4(_) => decrypt_kdbx4(data.as_ref(), &key)?.3,
+            DatabaseVersion::KDB4(_) => {
+                let mut xml = decrypt_kdbx4(data.as_ref(), &key)?.3;
+                std::mem::take(&mut *xml)
+            }
         };
 
         Ok(data)

@@ -3,6 +3,9 @@ import 'package:keelune/src/rust/api/remote.dart';
 import 'dart:async';
 import 'dart:ui' show CheckedState, Tristate;
 
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show PlatformInt64;
+
 // 应用设置页交互测试（product.md §11、§2.5）。
 // 验证布局变化与焦点，以及 Rust 设置状态在界面中的呈现。
 
@@ -13,15 +16,17 @@ import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/autofill.dart';
+import 'package:keelune/src/rust/api/close.dart';
 import 'package:keelune/src/rust/api/diagnostics.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
+import 'package:keelune/src/rust/api/workspace_transfer.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/ui/settings_section.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,6 +50,7 @@ class _FakeApi implements RustLibApi {
   Completer<ReplyView>? authReply;
   final reauthorizedIds = <String>[];
   final deletedIds = <String>[];
+  final activeCloseRequests = <String>{};
 
   @override
   List<ConnectionSummaryView> crateApiRemoteListConnections() =>
@@ -93,6 +99,41 @@ class _FakeApi implements RustLibApi {
   final saved = <ColorStyleView>[];
 
   @override
+  String crateApiVaultDropboxRedirectUri() => 'keelune://auth/dropbox';
+
+  @override
+  String crateApiWorkspaceSaveFormatHistorySizeMib({
+    required PlatformInt64 bytes,
+  }) => bytes.toInt() <= 0 ? '' : '${bytes.toInt() ~/ (1024 * 1024)}';
+
+  @override
+  SettingsProjectionView crateApiVaultSettingsProjection() =>
+      SettingsProjectionView(
+        colorStyle: style,
+        appearanceMode: mode,
+        surfaceMaterial: material,
+        iconPack: pack,
+        idleTimeout: idle,
+        lockOnScreenSleep: screenLock,
+        clipboardTimeout: clipboard,
+        diagnosticLoggingEnabled: false,
+        dropboxEnabled:
+            dropboxEnabled ||
+            hasBuiltinDropboxAppKey ||
+            customDropboxAppKey.trim().isNotEmpty,
+        hasBuiltinDropboxAppKey: hasBuiltinDropboxAppKey,
+        customDropboxAppKey: customDropboxAppKey.isEmpty
+            ? null
+            : customDropboxAppKey,
+        canChangeDropboxAppKey: canChangeDropboxAppKey,
+        canResetDropboxAppKey:
+            canChangeDropboxAppKey && customDropboxAppKey.trim().isNotEmpty,
+        quickUnlockConfigured: configured,
+        canToggleQuickUnlock:
+            configured || (unlocked == true && biometric != null),
+      );
+
+  @override
   AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
     colorStyle: style,
     appearanceMode: mode,
@@ -111,7 +152,9 @@ class _FakeApi implements RustLibApi {
   );
 
   @override
-  ReplyView crateApiVaultSetCustomDropboxAppKey({String? appKey}) {
+  Future<ReplyView> crateApiVaultSetCustomDropboxAppKey({
+    String? appKey,
+  }) async {
     dropboxCalls.add(appKey);
     if (dropboxError case final error?) throw error;
     final trimmed = appKey?.trim() ?? '';
@@ -121,49 +164,57 @@ class _FakeApi implements RustLibApi {
   }
 
   @override
-  bool crateApiVaultSetColorStyle({required ColorStyleView style}) {
+  Future<bool> crateApiVaultSetColorStyle({
+    required ColorStyleView style,
+  }) async {
     saved.add(style);
     if (writeSucceeds) this.style = style;
     return writeSucceeds;
   }
 
   @override
-  bool crateApiVaultSetAppearanceMode({required AppearanceModeView mode}) {
+  Future<bool> crateApiVaultSetAppearanceMode({
+    required AppearanceModeView mode,
+  }) async {
     if (writeSucceeds) this.mode = mode;
     return writeSucceeds;
   }
 
   @override
-  bool crateApiVaultSetSurfaceMaterial({
+  Future<bool> crateApiVaultSetSurfaceMaterial({
     required SurfaceMaterialView material,
-  }) {
+  }) async {
     if (writeSucceeds) this.material = material;
     return writeSucceeds;
   }
 
   @override
-  bool crateApiVaultSetIconPack({required IconPackView pack}) {
+  Future<bool> crateApiVaultSetIconPack({required IconPackView pack}) async {
     if (writeSucceeds) this.pack = pack;
     return writeSucceeds;
   }
 
   @override
-  bool crateApiVaultSetIdleTimeout({required IdleTimeoutView timeout}) {
+  Future<bool> crateApiVaultSetIdleTimeout({
+    required IdleTimeoutView timeout,
+  }) async {
     if (writeSucceeds) idle = timeout;
     return writeSucceeds;
   }
 
   @override
-  bool crateApiVaultSetLockOnScreenSleep({required bool enabled}) {
+  Future<bool> crateApiVaultSetLockOnScreenSleep({
+    required bool enabled,
+  }) async {
     screenLockWrites++;
     if (writeSucceeds) screenLock = enabled;
     return writeSucceeds;
   }
 
   @override
-  bool crateApiVaultSetClipboardTimeout({
+  Future<bool> crateApiVaultSetClipboardTimeout({
     required ClipboardTimeoutView timeout,
-  }) {
+  }) async {
     if (writeSucceeds) clipboard = timeout;
     return writeSucceeds;
   }
@@ -172,6 +223,10 @@ class _FakeApi implements RustLibApi {
   String session = 'session-a';
   int workspaceReads = 0;
   final settingsReads = <String>[];
+
+  @override
+  String crateApiWorkspaceSaveFormatHistoryCount({PlatformInt64? count}) =>
+      count == null || count <= 0 ? '' : count.toString();
 
   @override
   WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) {
@@ -183,7 +238,9 @@ class _FakeApi implements RustLibApi {
         name: '合成库',
         entryCount: 0,
         children: [],
+        removeMenu: RemoveMenuKindView.moveToRecycle,
       ),
+      recycleGroups: const [],
       tags: const [],
       scope: const BrowseScopeView(kind: ScopeKindView.all),
       totalEntries: 0,
@@ -221,6 +278,7 @@ class _FakeApi implements RustLibApi {
       fileName: 'synthetic.kdbx',
       directory: '',
       readOnly: false,
+      canRevealInFileManager: false,
     );
     return AccessView(
       phase: switch (unlocked) {
@@ -242,14 +300,70 @@ class _FakeApi implements RustLibApi {
     );
   }
 
+  DiagnosticStatusView diagnosticsStatus = const DiagnosticStatusView(
+    enabled: false,
+    hasLogs: false,
+    clearing: false,
+    exportInProgress: false,
+    canExport: false,
+    canClear: false,
+  );
+
   @override
   DiagnosticStatusView crateApiDiagnosticsDiagnosticStatus() =>
-      const DiagnosticStatusView(
-        enabled: false,
-        hasLogs: false,
-        clearing: false,
-        exportInProgress: false,
-      );
+      diagnosticsStatus;
+
+  @override
+  AutofillView crateApiAutofillAutofillView() => const AutofillView(
+    enabled: false,
+    listening: false,
+    busy: false,
+    clientIds: [],
+  );
+
+  @override
+  TransferStatusView crateApiWorkspaceTransferWorkspaceTransferStatus({
+    required String session,
+  }) => const TransferStatusView(
+    importPhase: ImportPhaseView.idle(),
+    exportPhase: ExportPhaseView.idle,
+    canImport: true,
+    canExport: true,
+    exportBusy: false,
+  );
+
+  @override
+  bool crateApiCloseCloseRequestActive({required String requestId}) =>
+      activeCloseRequests.contains(requestId);
+
+  @override
+  CloseReplyView crateApiCloseRequestClose({
+    required String requestId,
+    required CloseScopeView scope,
+    bool? unsubmitted,
+  }) {
+    if (unsubmitted == true) {
+      activeCloseRequests.add(requestId);
+      return const CloseReplyView.confirm(canSave: false);
+    }
+    activeCloseRequests.remove(requestId);
+    return const CloseReplyView.allow(
+      reply: ReplyView(changed: false, effects: [], events: []),
+    );
+  }
+
+  @override
+  CloseReplyView crateApiCloseDecideClose({
+    required String requestId,
+    required CloseDecisionView decision,
+  }) {
+    activeCloseRequests.remove(requestId);
+    return decision == CloseDecisionView.discard
+        ? const CloseReplyView.allow(
+            reply: ReplyView(changed: false, effects: [], events: []),
+          )
+        : const CloseReplyView.cancel();
+  }
 
   @override
   Future<ReplyView> crateApiAccessSetQuickUnlock({
@@ -324,6 +438,7 @@ void main() {
     TargetPlatform platform = TargetPlatform.macOS,
     double textScale = 1,
     WindowInsets insets = WindowInsets.zero,
+    String? initialArgument,
   }) async {
     api.biometric = switch (quickUnlockMethod) {
       'Touch ID' => BiometricMethod.touchId,
@@ -343,7 +458,10 @@ void main() {
     if (onSettingsChanged != null) {
       host.changes.listen((_) => onSettingsChanged());
     }
-    final settings = AppSettingsPage(host: host);
+    final settings = AppSettingsPage(
+      host: host,
+      initialArgument: initialArgument,
+    );
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
@@ -380,7 +498,16 @@ void main() {
       ..configured = false
       ..enableEvent = null
       ..enabled.clear()
-      ..disabled.clear();
+      ..disabled.clear()
+      ..activeCloseRequests.clear()
+      ..diagnosticsStatus = const DiagnosticStatusView(
+        enabled: false,
+        hasLogs: false,
+        clearing: false,
+        exportInProgress: false,
+        canExport: false,
+        canClear: false,
+      );
   });
 
   KSwitchRow row(WidgetTester t) =>
@@ -622,7 +749,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('放弃修改并关闭'));
+    await tester.tap(find.text('放弃并关闭'));
     await tester.pumpAndSettle();
     expect(find.byType(AppSettingsPage), findsNothing);
   });
@@ -741,7 +868,7 @@ void main() {
     expect(keyed('settings-category-sidebar'), findsOneWidget);
     expectHorizontalCategory(tester, 'appearance', '外观', IdentityGlyph.palette);
     expect(
-      tester.getBottomRight(keyed('settings-category-clipboard')).dy,
+      tester.getBottomRight(keyed('settings-category-advanced')).dy,
       lessThanOrEqualTo(size.height),
     );
     await select(tester, 'security');
@@ -749,9 +876,10 @@ void main() {
       tester.getBottomRight(keyed('settings-lock-on-screen-sleep')).dy,
       lessThanOrEqualTo(size.height),
     );
+    expect(keyed('settings-clipboard-time'), findsOneWidget);
   });
 
-  testWidgets('切换外观、安全和剪贴板时，首张卡片顶部对齐', (tester) async {
+  testWidgets('切换外观、安全与剪贴板和高级时，首张卡片顶部对齐', (tester) async {
     api.unlocked = true;
     await pump(tester);
     double firstCardTop(String key) => tester.getTopLeft(keyed(key)).dy;
@@ -760,8 +888,8 @@ void main() {
     await select(tester, 'security');
     expect(firstCardTop('quick-unlock-switch'), appearanceTop);
 
-    await select(tester, 'clipboard');
-    expect(firstCardTop('settings-clipboard-time'), appearanceTop);
+    await select(tester, 'advanced');
+    expect(firstCardTop('diagnostics-enabled'), appearanceTop);
   });
 
   testWidgets('手机横屏仍逐级返回，旋转保留分类', (tester) async {
@@ -797,9 +925,9 @@ void main() {
     );
     expect(keyed('settings-category-sidebar'), findsOneWidget);
     expectHorizontalCategory(tester, 'appearance', '外观', IdentityGlyph.palette);
-    await select(tester, 'clipboard');
-    expect(keyed('settings-detail-clipboard'), findsOneWidget);
-    expect(keyed('settings-category-clipboard'), findsOneWidget);
+    await select(tester, 'security');
+    expect(keyed('settings-detail-security'), findsOneWidget);
+    expect(keyed('settings-category-security'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -887,7 +1015,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.screenLock, isFalse);
 
-    await select(tester, 'clipboard');
+    await tester.ensureVisible(keyed('settings-clipboard-time'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('30 秒后'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('15 秒后'));
@@ -936,7 +1065,9 @@ void main() {
   testWidgets('桌面设置中的 Esc 先关闭下拉菜单，再关闭设置', (tester) async {
     var notified = 0;
     await pump(tester, pushSettings: true, onSettingsChanged: () => notified++);
-    await select(tester, 'clipboard');
+    await select(tester, 'security');
+    await tester.ensureVisible(keyed('settings-clipboard-time'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('30 秒后'));
     await tester.pumpAndSettle();
     final option = find.text('15 秒后');
@@ -1028,9 +1159,20 @@ void main() {
     expect(keyed('settings-category-security'), findsNothing);
     expect(keyed('settings-category-clipboard'), findsNothing);
     expect(keyed('settings-category-history'), findsNothing);
+    expect(keyed('settings-category-remote'), findsNothing);
+    expect(keyed('settings-category-diagnostics'), findsNothing);
     expect(find.text('安全与剪贴板'), findsOneWidget);
     expect(find.text('蔚蓝星海 · 跟随系统'), findsOneWidget);
-    expect(find.text('常规与条目历史'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: keyed('settings-category-general'),
+        matching: find.text('常规'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('常规与条目历史'), findsNothing);
+    expect(find.text('其他'), findsOneWidget);
+    expect(keyed('settings-category-advanced'), findsOneWidget);
     expect(keyed('settings-idle'), findsOneWidget);
     expect(keyed('settings-clipboard-time'), findsOneWidget);
 
@@ -1057,7 +1199,7 @@ void main() {
     expect(api.idle, IdleTimeoutView.fifteenMinutes);
   });
 
-  testWidgets('手机设置二级详情页直接提供关闭按钮，未保存时触发放弃确认', (tester) async {
+  testWidgets('手机设置二级详情页不显示关闭按钮，返回后可在首页退回且未保存触发放弃确认', (tester) async {
     api.unlocked = true;
     await pump(
       tester,
@@ -1065,9 +1207,15 @@ void main() {
       size: const Size(390, 844),
       platform: TargetPlatform.android,
     );
+    expect(keyed('settings-return'), findsOneWidget);
+    expect(
+      tester.widget<KIconAction>(keyed('settings-return')).glyph,
+      Glyph.back,
+    );
     await select(tester, 'credentials');
     expect(keyed('settings-detail-close'), findsNothing);
-    expect(keyed('settings-return'), findsOneWidget);
+    expect(keyed('settings-return'), findsNothing);
+    expect(keyed('settings-back'), findsOneWidget);
 
     await tester.enterText(
       find.descendant(
@@ -1076,15 +1224,19 @@ void main() {
       ),
       'fixture',
     );
+    await tester.tap(keyed('settings-back'));
+    await tester.pumpAndSettle();
+    expect(keyed('settings-return'), findsOneWidget);
+
     await tester.tap(keyed('settings-return'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('继续编辑'));
     await tester.pumpAndSettle();
     expect(find.byType(AppSettingsPage), findsOneWidget);
 
-    await tester.tap(keyed('settings-return'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('放弃修改并关闭'));
+    await tester.tap(find.text('放弃并关闭'));
     await tester.pumpAndSettle();
     expect(find.byType(AppSettingsPage), findsNothing);
   });
@@ -1099,7 +1251,7 @@ void main() {
     );
     await select(tester, 'appearance');
     expect(keyed('settings-back'), findsOneWidget);
-    expect(keyed('settings-return'), findsOneWidget);
+    expect(keyed('settings-return'), findsNothing);
     expect(
       find.descendant(of: keyed('settings-back'), matching: find.text('返回')),
       findsNothing,
@@ -1112,5 +1264,199 @@ void main() {
       ),
     );
     expect(title.textAlign, TextAlign.center);
+  });
+
+  testWidgets('设置页可配置自定义 Dropbox App Key 并支持恢复默认和锁定提示', (tester) async {
+    for (final (compact, size, platform) in [
+      (true, const Size(390, 844), TargetPlatform.android),
+      (false, const Size(900, 600), TargetPlatform.macOS),
+    ]) {
+      api
+        ..dropboxEnabled = false
+        ..hasBuiltinDropboxAppKey = false
+        ..customDropboxAppKey = ''
+        ..canChangeDropboxAppKey = true
+        ..dropboxCalls.clear();
+      await pump(tester, size: size, platform: platform);
+      await select(tester, 'advanced');
+      expect(keyed('settings-detail-advanced'), findsOneWidget);
+      await tester.ensureVisible(keyed('settings-dropbox-app-key-open'));
+      await tester.pumpAndSettle();
+      await tester.tap(keyed('settings-dropbox-app-key-open'));
+      await tester.pumpAndSettle();
+      expect(keyed('dropbox-app-key-dialog'), findsOneWidget);
+      await tester.enterText(
+        keyed('dropbox-app-key-input'),
+        'synthetic-custom-app-key',
+      );
+      await tester.tap(keyed('dropbox-app-key-save'));
+      await tester.pumpAndSettle();
+      expect(api.customDropboxAppKey, 'synthetic-custom-app-key');
+      expect(keyed('dropbox-app-key-dialog'), findsNothing);
+
+      api.hasBuiltinDropboxAppKey = true;
+      await tester.ensureVisible(keyed('settings-dropbox-app-key-open'));
+      await tester.pumpAndSettle();
+      await tester.tap(keyed('settings-dropbox-app-key-open'));
+      await tester.pumpAndSettle();
+      expect(keyed('dropbox-app-key-reset'), findsOneWidget);
+      await tester.tap(keyed('dropbox-app-key-reset'));
+      await tester.pumpAndSettle();
+      expect(api.customDropboxAppKey, isEmpty);
+
+      api.canChangeDropboxAppKey = false;
+      await tester.ensureVisible(keyed('settings-dropbox-app-key-open'));
+      await tester.pumpAndSettle();
+      await tester.tap(keyed('settings-dropbox-app-key-open'));
+      await tester.pumpAndSettle();
+      expect(keyed('dropbox-app-key-locked-notice'), findsOneWidget);
+      expect(
+        tester.widget<KButton>(keyed('dropbox-app-key-save')).onPressed,
+        isNull,
+      );
+      if (compact) {
+        await tester.binding.handlePopRoute();
+      } else {
+        await tester.tap(keyed('dropbox-app-key-close'));
+      }
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('initialArgument 为 vault-general 时打开常规库设置', (tester) async {
+    api.unlocked = true;
+    await pump(tester, initialArgument: 'vault-general');
+    expect(find.byKey(const Key('library-settings-name')), findsOneWidget);
+  });
+
+  testWidgets('跨断点收缩保留常规与条目历史详情并聚焦，卸载后不触发帧后同步', (tester) async {
+    api.unlocked = true;
+    await pump(tester, size: const Size(900, 600));
+    await select(tester, 'general');
+    expect(keyed('settings-detail-general'), findsOneWidget);
+    expect(keyed('library-settings-history-enabled'), findsOneWidget);
+
+    await resize(tester, 560, 400);
+    expect(keyed('settings-detail-general'), findsOneWidget);
+    expect(keyed('settings-back'), findsOneWidget);
+    expect(keyed('library-settings-history-enabled'), findsOneWidget);
+
+    // Resize back across breakpoint and unmount before postframe callback runs.
+    tester.view.physicalSize = const Size(900, 600);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('侧栏精确显示 4 个应用分类与 3 个当前密码库分类，无独立剪贴板/远端/历史/诊断分类', (tester) async {
+    api.unlocked = true;
+    await pump(
+      tester,
+      size: const Size(900, 700),
+      platform: TargetPlatform.macOS,
+    );
+    final sidebar = keyed('settings-category-sidebar');
+    expect(
+      find.descendant(of: sidebar, matching: find.byType(KNavigationItem)),
+      findsNWidgets(7),
+    );
+    for (final id in [
+      'appearance',
+      'security',
+      'autofill',
+      'advanced',
+      'general',
+      'credentials',
+      'transfer',
+    ]) {
+      expect(
+        find.descendant(of: sidebar, matching: keyed('settings-category-$id')),
+        findsOneWidget,
+      );
+    }
+    for (final removed in ['clipboard', 'remote', 'history', 'diagnostics']) {
+      expect(keyed('settings-category-$removed'), findsNothing);
+    }
+  });
+
+  testWidgets('高级分类显示诊断日志与 Dropbox App Key，并在紧凑首页动态显示摘要', (tester) async {
+    await pump(
+      tester,
+      size: const Size(390, 844),
+      platform: TargetPlatform.android,
+    );
+    expect(find.text('日志未开启'), findsOneWidget);
+
+    api
+      ..diagnosticsStatus = const DiagnosticStatusView(
+        enabled: true,
+        hasLogs: false,
+        clearing: false,
+        exportInProgress: false,
+        canExport: false,
+        canClear: false,
+      )
+      ..customDropboxAppKey = 'custom-key-1';
+    final host = tester
+        .widget<AppSettingsPage>(find.byType(AppSettingsPage))
+        .host;
+    await host.notifyChanged();
+    await tester.pumpAndSettle();
+    expect(find.text('日志已开启 · 自定义 Dropbox'), findsOneWidget);
+
+    api.diagnosticsStatus = const DiagnosticStatusView(
+      enabled: true,
+      hasLogs: true,
+      clearing: false,
+      exportInProgress: false,
+      canExport: true,
+      canClear: true,
+    );
+    await host.notifyChanged();
+    await tester.pumpAndSettle();
+    expect(find.text('日志已开启 · 有日志 · 自定义 Dropbox'), findsOneWidget);
+
+    await select(tester, 'advanced');
+    expect(keyed('settings-detail-advanced'), findsOneWidget);
+    expect(keyed('diagnostics-enabled'), findsOneWidget);
+    expect(keyed('settings-dropbox-app-key-open'), findsOneWidget);
+    expect(find.text('当前使用自定义 App Key'), findsOneWidget);
+  });
+
+  testWidgets('紧凑首页保持安全内联，其余分类均进入二级详情页且常规包含条目历史', (tester) async {
+    api.unlocked = true;
+    await pump(
+      tester,
+      size: const Size(390, 844),
+      platform: TargetPlatform.android,
+    );
+    expect(keyed('settings-idle'), findsOneWidget);
+    expect(keyed('settings-clipboard-time'), findsOneWidget);
+
+    for (final (id, title) in [
+      ('appearance', '外观'),
+      ('autofill', '自动填充'),
+      ('advanced', '高级'),
+      ('general', '常规'),
+      ('credentials', '解锁凭据'),
+      ('transfer', '导入与导出'),
+    ]) {
+      await select(tester, id);
+      expect(keyed('settings-detail-$id'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: keyed('settings-detail-$id'),
+          matching: find.text(title),
+        ),
+        findsOneWidget,
+      );
+      if (id == 'general') {
+        expect(keyed('library-settings-name'), findsOneWidget);
+        expect(keyed('library-settings-recycle'), findsOneWidget);
+        expect(keyed('library-settings-history-enabled'), findsOneWidget);
+      }
+      await tester.tap(keyed('settings-back'));
+      await tester.pumpAndSettle();
+    }
   });
 }

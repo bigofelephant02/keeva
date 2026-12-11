@@ -5,6 +5,106 @@ pub use crate::credential_generator::{LIMITS, Limits, Request, Separator};
 use zeroize::Zeroizing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CharacterClass {
+    Uppercase,
+    Lowercase,
+    Digits,
+    Symbols,
+}
+
+impl CharacterClass {
+    pub const ALL: [Self; 4] = [
+        Self::Uppercase,
+        Self::Lowercase,
+        Self::Digits,
+        Self::Symbols,
+    ];
+
+    pub const fn bit(self) -> u8 {
+        match self {
+            Self::Uppercase => 1,
+            Self::Lowercase => 2,
+            Self::Digits => 4,
+            Self::Symbols => 8,
+        }
+    }
+}
+
+/// Authoritative random password character-class selection and toggle validation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CharacterClasses {
+    pub uppercase: bool,
+    pub lowercase: bool,
+    pub digits: bool,
+    pub symbols: bool,
+}
+
+impl Default for CharacterClasses {
+    fn default() -> Self {
+        Self::ALL
+    }
+}
+
+impl CharacterClasses {
+    pub const ALL: Self = Self {
+        uppercase: true,
+        lowercase: true,
+        digits: true,
+        symbols: true,
+    };
+
+    pub fn from_bits(bits: u8) -> Result<Self, Error> {
+        if bits == 0 || (bits & !LIMITS.default_classes) != 0 {
+            return Err(Error::InvalidOptions);
+        }
+        Ok(Self {
+            uppercase: (bits & CharacterClass::Uppercase.bit()) != 0,
+            lowercase: (bits & CharacterClass::Lowercase.bit()) != 0,
+            digits: (bits & CharacterClass::Digits.bit()) != 0,
+            symbols: (bits & CharacterClass::Symbols.bit()) != 0,
+        })
+    }
+
+    pub fn validate(self) -> Result<Self, Error> {
+        if self.uppercase || self.lowercase || self.digits || self.symbols {
+            Ok(self)
+        } else {
+            Err(Error::InvalidOptions)
+        }
+    }
+
+    pub fn bits(self) -> Result<u8, Error> {
+        self.validate()?;
+        let mut out = 0u8;
+        for class in CharacterClass::ALL {
+            if self.contains(class) {
+                out |= class.bit();
+            }
+        }
+        Ok(out)
+    }
+
+    pub const fn contains(self, class: CharacterClass) -> bool {
+        match class {
+            CharacterClass::Uppercase => self.uppercase,
+            CharacterClass::Lowercase => self.lowercase,
+            CharacterClass::Digits => self.digits,
+            CharacterClass::Symbols => self.symbols,
+        }
+    }
+
+    pub fn toggle(mut self, class: CharacterClass, selected: bool) -> Result<Self, Error> {
+        match class {
+            CharacterClass::Uppercase => self.uppercase = selected,
+            CharacterClass::Lowercase => self.lowercase = selected,
+            CharacterClass::Digits => self.digits = selected,
+            CharacterClass::Symbols => self.symbols = selected,
+        }
+        self.validate()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
     InvalidOptions,
     StaleSession,
@@ -58,6 +158,9 @@ impl Core {
                 .and_then(|session| state.unlocked.as_ref()?.drafts.current_revision(session));
             let slot = state.generator_slot(session)?;
             *slot = None;
+            if let Request::Random { classes, .. } = &request {
+                CharacterClasses::from_bits(*classes)?;
+            }
             let (value, entropy_bits) = credential_generator::generate(request)?;
             let candidate = Candidate {
                 revision,
@@ -314,5 +417,26 @@ mod tests {
                 .err(),
             Some(Error::StaleSession)
         );
+    }
+
+    #[test]
+    fn character_classes_centralize_toggle_and_bitmask_validation() {
+        use super::{CharacterClass, CharacterClasses};
+        let classes = CharacterClasses::ALL;
+        assert_eq!(classes.bits(), Ok(15));
+        let reduced = classes.toggle(CharacterClass::Symbols, false).unwrap();
+        assert_eq!(reduced.bits(), Ok(7));
+        let single = reduced
+            .toggle(CharacterClass::Uppercase, false)
+            .unwrap()
+            .toggle(CharacterClass::Digits, false)
+            .unwrap();
+        assert_eq!(single.bits(), Ok(2));
+        assert_eq!(
+            single.toggle(CharacterClass::Lowercase, false),
+            Err(Error::InvalidOptions)
+        );
+        assert_eq!(CharacterClasses::from_bits(0), Err(Error::InvalidOptions));
+        assert_eq!(CharacterClasses::from_bits(31), Err(Error::InvalidOptions));
     }
 }

@@ -1,15 +1,31 @@
-const maxPacket = 65535;
+import { MAX_NOISE_BYTES } from '../protocol.mjs';
+
 const empty = new Uint8Array();
+let modulePromise;
+
+function loadNoiseModule() {
+  if (!modulePromise) {
+    const pending = (async () => {
+      const resource = await fetch(new URL('./noise.wasm', import.meta.url), { redirect: 'error' });
+      if (!resource.ok) throw new Error('Noise module unavailable');
+      return WebAssembly.compile(await resource.arrayBuffer());
+    })().catch((error) => {
+      if (modulePromise === pending) modulePromise = undefined;
+      throw error;
+    });
+    modulePromise = pending;
+  }
+  return modulePromise;
+}
 
 // Each connection owns its Wasm memory, handshake transcript and transport nonces.
 export async function openNoise(privateKey) {
   if (!(privateKey instanceof Uint8Array) || privateKey.length !== 32) {
     throw new TypeError('Noise requires a 32-byte private key');
   }
+  const module = await loadNoiseModule();
   let api;
-  const resource = await fetch(new URL('./noise.wasm', import.meta.url), { redirect: 'error' });
-  if (!resource.ok) throw new Error('Noise module unavailable');
-  const { instance } = await WebAssembly.instantiate(await resource.arrayBuffer(), {
+  const instance = await WebAssembly.instantiate(module, {
     webcrypto: {
       fill_random(address, length) {
         try {
@@ -27,7 +43,7 @@ export async function openNoise(privateKey) {
 
   function call(operation, bytes = empty) {
     if (!api) throw new Error('Noise connection closed');
-    if (!(bytes instanceof Uint8Array) || bytes.length > maxPacket) {
+    if (!(bytes instanceof Uint8Array) || bytes.length > MAX_NOISE_BYTES) {
       throw new RangeError('Invalid Noise packet');
     }
     const memory = api.memory;
@@ -43,7 +59,7 @@ export async function openNoise(privateKey) {
     } finally {
       // The allocator may grow memory during the call. Recreate views after it returns.
       new Uint8Array(memory.buffer, input, bytes.length).fill(0);
-      new Uint8Array(memory.buffer, output, length < 0 ? maxPacket : length).fill(0);
+      new Uint8Array(memory.buffer, output, length < 0 ? MAX_NOISE_BYTES : length).fill(0);
     }
   }
 

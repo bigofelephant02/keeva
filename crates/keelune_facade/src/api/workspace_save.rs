@@ -1,8 +1,8 @@
 //! Workspace save commands and projections. Core owns publication and verification.
-use keelune_core::{FileError, draft::Revision, save};
-use zeroize::Zeroizing;
+use keelune_core::{draft::Revision, save};
 
 use super::session::{ReplyView, core};
+use super::workspace::BrowseScopeView;
 use super::workspace_structure::{
     StructureActionView, StructureDecisionView, StructureUndoDirectionView,
 };
@@ -37,92 +37,16 @@ pub enum DraftSaveIssueView {
     AlreadyExists,
 }
 
-impl From<save::Error> for DraftSaveIssueView {
-    fn from(error: save::Error) -> Self {
-        match error {
-            save::Error::Busy => Self::Busy,
-            save::Error::Unavailable => Self::Unavailable,
-            save::Error::Stale => Self::Expired,
-            save::Error::NoChanges => Self::NoChanges,
-            save::Error::TitleRequired => Self::TitleRequired,
-            save::Error::Conflict => Self::Conflict,
-            save::Error::ExternalModification => Self::ExternalModification,
-            save::Error::Read(FileError::NotFound) | save::Error::Publish(FileError::NotFound) => {
-                Self::NotFound
-            }
-            save::Error::Read(FileError::AlreadyExists)
-            | save::Error::Publish(FileError::AlreadyExists) => Self::AlreadyExists,
-            save::Error::Read(FileError::PermissionDenied)
-            | save::Error::Publish(FileError::PermissionDenied) => Self::PermissionDenied,
-            save::Error::OutcomeUncertain
-            | save::Error::Read(FileError::OutcomeUncertain)
-            | save::Error::Publish(FileError::OutcomeUncertain) => Self::OutcomeUncertain,
-            save::Error::Read(FileError::Unsupported)
-            | save::Error::Publish(FileError::Unsupported) => Self::Unsupported,
-            save::Error::Read(FileError::TooLarge) | save::Error::Publish(FileError::TooLarge) => {
-                Self::Limit
-            }
-            save::Error::Read(_) => Self::ReadFailed,
-            save::Error::Publish(_) => Self::WriteFailed,
-            save::Error::Unsupported => Self::Unsupported,
-            save::Error::Limit => Self::Limit,
-            save::Error::Candidate => Self::Candidate,
-            save::Error::ReadbackUnavailable => Self::ReadbackUnavailable,
-            save::Error::Structure(issue) => {
-                use keelune_core::structure::CommandError;
-                match issue {
-                    CommandError::WriteRestricted(_) => Self::Unavailable,
-                    CommandError::Expired | CommandError::Missing => Self::Expired,
-                    CommandError::NoChanges | CommandError::Empty => Self::NoChanges,
-                    CommandError::Limit => Self::Limit,
-                    _ => Self::Candidate,
-                }
-            }
-            save::Error::HistoryConfirmationRequired => Self::Candidate,
-            save::Error::HistoryUnavailable => Self::Expired,
-            save::Error::SettingsInvalidName => Self::InvalidLibraryName,
-            save::Error::SettingsInvalidHistoryLimit => Self::InvalidHistoryLimit,
-            save::Error::SettingsConfirmationRequired => Self::ConfirmationRequired,
-            save::Error::SettingsExpired => Self::Expired,
-            save::Error::CredentialEmptyPassword => Self::EmptyCredential,
-            save::Error::CredentialPasswordTooLong => Self::CredentialTooLong,
-            save::Error::CredentialConfirmationMismatch => Self::CredentialConfirmationMismatch,
-            save::Error::CredentialCurrentRejected => Self::CurrentCredentialRejected,
-            save::Error::CredentialKeyFile => Self::CredentialKeyFileFailed,
-            save::Error::CredentialSameFile => Self::CredentialSameFile,
-            save::Error::CredentialExpired => Self::Expired,
-        }
-    }
-}
-
-impl DraftSaveIssueView {
-    /// 可以重试保存，或仅重试读回核对。
-    fn retryable(self) -> bool {
-        matches!(
-            self,
-            Self::WriteFailed | Self::ReadFailed | Self::ReadbackUnavailable
-        )
-    }
-
-    /// 重试无意义，保存入口须停用，直到用户处理外部修改或版本冲突。
-    fn blocks_save(self) -> bool {
-        matches!(
-            self,
-            Self::ExternalModification | Self::Conflict | Self::OutcomeUncertain
-        )
-    }
-}
-
 /// 该保存错误是否提供「重试保存」。判定只在 Rust，UI 不按枚举自行推断。
 #[flutter_rust_bridge::frb(sync)]
 pub fn draft_save_issue_retryable(issue: DraftSaveIssueView) -> bool {
-    issue.retryable()
+    save::Error::from(issue).is_retryable()
 }
 
 /// 该保存错误是否阻断继续保存。
 #[flutter_rust_bridge::frb(sync)]
 pub fn draft_save_issue_blocks_save(issue: DraftSaveIssueView) -> bool {
-    issue.blocks_save()
+    save::Error::from(issue).blocks_save()
 }
 
 pub enum SaveBlockKindView {
@@ -155,7 +79,7 @@ pub fn workspace_retry_web_totp_readback(
 
 pub struct CredentialKeyFileSelectionView {
     pub reference: u64,
-    pub display_name: String,
+    pub display_name: Option<String>,
 }
 
 pub enum SaveEventView {
@@ -165,6 +89,11 @@ pub enum SaveEventView {
     Saved {
         entry_id: String,
         group_id: String,
+        newly_created: bool,
+        group_changed: bool,
+        target_scope: BrowseScopeView,
+        clear_search: bool,
+        remember_scope: bool,
     },
     WebTotpSaved {
         bind_id: String,
@@ -187,6 +116,13 @@ pub enum SaveEventView {
     CredentialsSaved {
         reference: u64,
     },
+    ImportSaved {
+        reference: u64,
+        imported_entries: u64,
+        imported_groups: u64,
+        target_group_id: String,
+        target_group_name: String,
+    },
     CredentialKeyFilePicked {
         selection: CredentialKeyFileSelectionView,
     },
@@ -194,58 +130,6 @@ pub enum SaveEventView {
         issue: DraftSaveIssueView,
     },
     RecentSaveFailed,
-}
-
-impl From<save::Event> for SaveEventView {
-    fn from(event: save::Event) -> Self {
-        match event {
-            save::Event::Failed(issue) => Self::Failed {
-                issue: issue.into(),
-            },
-            save::Event::Saved { entry, group } => Self::Saved {
-                entry_id: entry,
-                group_id: group,
-            },
-            save::Event::WebTotpSaved {
-                bind_id,
-                entry,
-                group,
-            } => Self::WebTotpSaved {
-                bind_id,
-                entry_id: entry,
-                group_id: group,
-            },
-            save::Event::StructureSaved {
-                reference,
-                action,
-                entry,
-                group,
-            } => Self::StructureSaved {
-                reference,
-                action: action.into(),
-                entry_id: entry,
-                group_id: group,
-            },
-            save::Event::HistoryDeleted { entry, version } => Self::HistoryDeleted {
-                entry_id: entry,
-                version_id: version,
-            },
-            save::Event::LibrarySettingsSaved { reference } => {
-                Self::LibrarySettingsSaved { reference }
-            }
-            save::Event::CredentialsSaved { reference } => Self::CredentialsSaved { reference },
-            save::Event::CredentialKeyFilePicked(file) => Self::CredentialKeyFilePicked {
-                selection: CredentialKeyFileSelectionView {
-                    reference: file.reference,
-                    display_name: file.display_name,
-                },
-            },
-            save::Event::CredentialKeyFileFailed(issue) => Self::CredentialKeyFileFailed {
-                issue: issue.into(),
-            },
-            save::Event::RecentSaveFailed => Self::RecentSaveFailed,
-        }
-    }
 }
 
 pub fn workspace_save_draft(
@@ -394,31 +278,19 @@ pub struct CredentialSaveRequestView {
     pub reply: ReplyView,
 }
 
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_validate_credentials(
+    session: String,
+    change: CredentialChangeView,
+) -> Result<(), DraftSaveIssueView> {
+    Ok(core().validate_credentials_change(&session, &change.try_into()?)?)
+}
+
 pub fn workspace_change_credentials(
     session: String,
     change: CredentialChangeView,
 ) -> Result<CredentialSaveRequestView, DraftSaveIssueView> {
-    let current_password = Zeroizing::new(change.current_password);
-    let new_password = Zeroizing::new(change.new_password);
-    let confirmation = Zeroizing::new(change.confirmation);
-    let key_file = match change.key_file {
-        CredentialKeyFileChangeView::Keep => save::CredentialKeyFileChange::Keep,
-        CredentialKeyFileChangeView::Remove => save::CredentialKeyFileChange::Remove,
-        CredentialKeyFileChangeView::Replace => save::CredentialKeyFileChange::Replace {
-            reference: change
-                .picked_reference
-                .ok_or(DraftSaveIssueView::CredentialKeyFileFailed)?,
-        },
-    };
-    let request = core().request_credentials_save(
-        &session,
-        save::CredentialChange {
-            current_password,
-            new_password,
-            confirmation,
-            key_file,
-        },
-    )?;
+    let request = core().request_credentials_save(&session, change.try_into()?)?;
     Ok(CredentialSaveRequestView {
         reference: request.reference,
         reply: request.reply.into(),
@@ -446,6 +318,26 @@ pub fn workspace_generate_credential_key_file(
     session: String,
 ) -> Result<ReplyView, DraftSaveIssueView> {
     Ok(core().generate_credential_key_file(&session)?.into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn format_history_count(count: Option<i64>) -> String {
+    save::LibrarySettings::format_history_count(count)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn parse_history_count(input: String) -> Result<i64, DraftSaveIssueView> {
+    save::LibrarySettings::parse_history_count(&input).map_err(Into::into)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn format_history_size_mib(bytes: i64) -> String {
+    keelune_core::format_history_size_mib(bytes)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn parse_history_size_mib(text: String) -> Result<i64, DraftSaveIssueView> {
+    keelune_core::parse_history_size_mib(&text).ok_or(DraftSaveIssueView::InvalidHistoryLimit)
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -531,8 +423,42 @@ mod tests {
         let plain = View::from(Event::Saved {
             entry: "synthetic-entry".into(),
             group: "synthetic-group".into(),
+            newly_created: true,
+            group_changed: false,
+            target_scope: keelune_core::workspace::Scope::Group("synthetic-group".into()),
+            clear_search: true,
+            remember_scope: true,
         });
-        assert!(matches!(plain, View::Saved { .. }));
+        assert!(matches!(
+            plain,
+            View::Saved {
+                entry_id,
+                group_id,
+                newly_created: true,
+                group_changed: false,
+                target_scope,
+                clear_search: true,
+                remember_scope: true,
+            } if entry_id == "synthetic-entry"
+                && group_id == "synthetic-group"
+                && target_scope.kind == super::super::workspace::ScopeKindView::Group
+                && target_scope.value.as_deref() == Some("synthetic-group")
+        ));
+        let key_picked = View::from(Event::CredentialKeyFilePicked(
+            keelune_core::save::CredentialKeyFileSelection {
+                reference: 9,
+                display_name: None,
+            },
+        ));
+        assert!(matches!(
+            key_picked,
+            View::CredentialKeyFilePicked {
+                selection: super::CredentialKeyFileSelectionView {
+                    reference: 9,
+                    display_name: None,
+                }
+            }
+        ));
     }
 
     #[test]
@@ -553,5 +479,126 @@ mod tests {
         }) {
             assert!(!draft_save_issue_blocks_save(*issue));
         }
+    }
+
+    #[test]
+    fn history_count_formatting_and_parsing_delegate_to_core() {
+        assert_eq!(super::format_history_count(None), "");
+        assert_eq!(super::format_history_count(Some(0)), "");
+        assert_eq!(super::format_history_count(Some(10)), "10");
+        assert_eq!(super::parse_history_count(" 15 ".into()).ok(), Some(15));
+        assert!(matches!(
+            super::parse_history_count("0".into()),
+            Err(Issue::InvalidHistoryLimit)
+        ));
+    }
+
+    #[test]
+    fn credential_change_mapping_and_preflight_delegate_to_core() {
+        use super::{
+            CredentialChangeView, CredentialKeyFileChangeView, workspace_validate_credentials,
+        };
+        use keelune_core::save::{CredentialChange, CredentialKeyFileChange};
+
+        let keep = CredentialChange::try_from(CredentialChangeView {
+            current_password: "synthetic-current".into(),
+            new_password: "synthetic-new".into(),
+            confirmation: "synthetic-new".into(),
+            key_file: CredentialKeyFileChangeView::Keep,
+            picked_reference: Some(99),
+        })
+        .unwrap_or_else(|_| panic!("Keep credential change must convert"));
+        assert_eq!(keep.current_password.as_str(), "synthetic-current");
+        assert_eq!(keep.new_password.as_str(), "synthetic-new");
+        assert_eq!(keep.confirmation.as_str(), "synthetic-new");
+        assert!(matches!(keep.key_file, CredentialKeyFileChange::Keep));
+
+        let remove = CredentialChange::try_from(CredentialChangeView {
+            current_password: "synthetic-current".into(),
+            new_password: String::new(),
+            confirmation: String::new(),
+            key_file: CredentialKeyFileChangeView::Remove,
+            picked_reference: None,
+        })
+        .unwrap_or_else(|_| panic!("Remove credential change must convert"));
+        assert!(matches!(remove.key_file, CredentialKeyFileChange::Remove));
+
+        let replace = CredentialChange::try_from(CredentialChangeView {
+            current_password: "synthetic-current".into(),
+            new_password: "synthetic-new".into(),
+            confirmation: "synthetic-new".into(),
+            key_file: CredentialKeyFileChangeView::Replace,
+            picked_reference: Some(42),
+        })
+        .unwrap_or_else(|_| panic!("Replace with reference must convert"));
+        assert!(matches!(
+            replace.key_file,
+            CredentialKeyFileChange::Replace { reference: 42 }
+        ));
+
+        let missing_ref = CredentialChange::try_from(CredentialChangeView {
+            current_password: "synthetic-current".into(),
+            new_password: "synthetic-new".into(),
+            confirmation: "synthetic-new".into(),
+            key_file: CredentialKeyFileChangeView::Replace,
+            picked_reference: None,
+        });
+        assert!(matches!(missing_ref, Err(Issue::CredentialKeyFileFailed)));
+
+        assert!(matches!(
+            workspace_validate_credentials(
+                "missing-session".into(),
+                CredentialChangeView {
+                    current_password: "synthetic-current".into(),
+                    new_password: "synthetic-new".into(),
+                    confirmation: "synthetic-new".into(),
+                    key_file: CredentialKeyFileChangeView::Replace,
+                    picked_reference: None,
+                },
+            ),
+            Err(Issue::CredentialKeyFileFailed)
+        ));
+
+        assert!(matches!(
+            workspace_validate_credentials(
+                "missing-session".into(),
+                CredentialChangeView {
+                    current_password: "synthetic-current".into(),
+                    new_password: "synthetic-a".into(),
+                    confirmation: "synthetic-b".into(),
+                    key_file: CredentialKeyFileChangeView::Keep,
+                    picked_reference: None,
+                },
+            ),
+            Err(Issue::CredentialConfirmationMismatch)
+        ));
+
+        assert!(matches!(
+            workspace_validate_credentials(
+                "missing-session".into(),
+                CredentialChangeView {
+                    current_password: "synthetic-current".into(),
+                    new_password: String::new(),
+                    confirmation: String::new(),
+                    key_file: CredentialKeyFileChangeView::Keep,
+                    picked_reference: None,
+                },
+            ),
+            Err(Issue::EmptyCredential)
+        ));
+
+        assert!(matches!(
+            workspace_validate_credentials(
+                "missing-session".into(),
+                CredentialChangeView {
+                    current_password: "synthetic-current".into(),
+                    new_password: "synthetic-new".into(),
+                    confirmation: "synthetic-new".into(),
+                    key_file: CredentialKeyFileChangeView::Keep,
+                    picked_reference: None,
+                },
+            ),
+            Err(Issue::Expired)
+        ));
     }
 }

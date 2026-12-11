@@ -21,85 +21,6 @@ pub enum WebAuthError {
     Failed,
 }
 
-/// Methods accepted by the shared Rust HTTP transport.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HttpMethod {
-    Get,
-    Post,
-    Put,
-    Propfind,
-}
-
-/// Header names and values remain opaque outside the HTTP transport.
-#[derive(Clone, PartialEq, Eq)]
-pub struct HttpHeader {
-    pub name: String,
-    pub value: Zeroizing<String>,
-}
-
-impl fmt::Debug for HttpHeader {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("HttpHeader").finish_non_exhaustive()
-    }
-}
-
-/// One bounded request for the shared Rust HTTP transport, not an OS capability.
-#[derive(Clone, PartialEq, Eq)]
-pub struct HttpRequest {
-    pub method: HttpMethod,
-    pub url: Zeroizing<String>,
-    pub headers: Vec<HttpHeader>,
-    pub body: Zeroizing<Vec<u8>>,
-    pub max_response_bytes: u64,
-    pub connect_timeout_ms: u64,
-    pub total_timeout_ms: u64,
-    pub mutating: bool,
-}
-
-impl fmt::Debug for HttpRequest {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("HttpRequest")
-            .field("method", &self.method)
-            .field("mutating", &self.mutating)
-            .field("max_response_bytes", &self.max_response_bytes)
-            .field("connect_timeout_ms", &self.connect_timeout_ms)
-            .field("total_timeout_ms", &self.total_timeout_ms)
-            .finish()
-    }
-}
-
-/// Response bytes and headers remain opaque outside the shared Rust transport.
-#[derive(Clone, PartialEq, Eq)]
-pub struct HttpResponse {
-    pub status: u16,
-    pub headers: Vec<HttpHeader>,
-    pub body: Zeroizing<Vec<u8>>,
-}
-
-impl fmt::Debug for HttpResponse {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("HttpResponse")
-            .field("status", &self.status)
-            .field("body_len", &self.body.len())
-            .finish()
-    }
-}
-
-/// Failures reported by the shared Rust HTTP transport.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HttpError {
-    InvalidUrl,
-    PlaintextDisallowed,
-    Tls,
-    Network,
-    Timeout,
-    TooManyRedirects,
-    TooLarge,
-    /// A mutating request may have taken effect. Inspect the remote state before retrying.
-    OutcomeUncertain,
-    Unsupported,
-}
-
 /// Failure of a bounded image read or single-frame screen capture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImageReadError {
@@ -121,7 +42,8 @@ pub struct FileIdentity {
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileSelection {
     pub reference: String,
-    pub display_name: String,
+    #[serde(default)]
+    pub display_name: Option<String>,
     pub directory: Option<String>,
     pub writable: Option<bool>,
 }
@@ -144,14 +66,16 @@ impl fmt::Debug for FileRead {
 #[derive(Clone, PartialEq, Eq)]
 pub struct SaveGrant {
     pub token: String,
-    pub display_name: String,
+    pub display_name: Option<String>,
     pub directory: Option<String>,
+    /// Optional opaque OS target identity used to detect duplicate destinations.
+    pub destination_identity: Option<FileIdentity>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct CreatedFile {
     pub reference: String,
-    pub display_name: String,
+    pub display_name: Option<String>,
     pub directory: Option<String>,
     pub identity: Option<FileIdentity>,
 }
@@ -182,6 +106,8 @@ pub enum SystemErrorDomain {
     Posix,
     LocalAuthentication,
     OsStatus,
+    AndroidBiometric,
+    AndroidKeystore,
     Http,
     Tls,
 }
@@ -198,6 +124,12 @@ impl SystemErrorDomain {
             | "LocalAuthentication"
             | "LAErrorDomain" => Some(Self::LocalAuthentication),
             "os_status" | "osStatus" | "OsStatus" | "NSOSStatusErrorDomain" => Some(Self::OsStatus),
+            "android_biometric" | "androidBiometric" | "AndroidBiometric" => {
+                Some(Self::AndroidBiometric)
+            }
+            "android_keystore" | "androidKeystore" | "AndroidKeystore" => {
+                Some(Self::AndroidKeystore)
+            }
             "http" | "Http" => Some(Self::Http),
             "tls" | "Tls" => Some(Self::Tls),
             _ => None,
@@ -210,6 +142,8 @@ impl SystemErrorDomain {
             Self::Posix => "posix",
             Self::LocalAuthentication => "local_authentication",
             Self::OsStatus => "os_status",
+            Self::AndroidBiometric => "android_biometric",
+            Self::AndroidKeystore => "android_keystore",
             Self::Http => "http",
             Self::Tls => "tls",
         }
@@ -236,8 +170,13 @@ impl SystemErrorDetail {
     }
 }
 
-/// For writes, errors other than `OutcomeUncertain` mean the operation did not
-/// modify the destination.
+/// Structured file operation error reported across the platform boundary.
+///
+/// Classified non-commit errors (`NotFound`, `PermissionDenied`, `AlreadyExists`,
+/// `TooLarge`, `InvalidReference`, `Unsupported`, and known `Io`) retain their
+/// existing semantics. For writes, `OutcomeUncertain` and `Unexpected` carry
+/// unknown write facts decided by Core and must not be assumed to leave the
+/// destination unmodified.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileError {
     NotFound,
@@ -249,32 +188,8 @@ pub enum FileError {
     Io,
     /// The write may have taken effect. Check the destination before retrying.
     OutcomeUncertain,
-}
-
-/// File operation failure paired with an optional whitelisted OS error detail.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FileFailure {
-    pub kind: FileError,
-    pub system: Option<SystemErrorDetail>,
-}
-
-impl FileFailure {
-    pub const fn new(kind: FileError) -> Self {
-        Self { kind, system: None }
-    }
-
-    pub fn with_whitelisted(kind: FileError, domain: &str, code: i32) -> Self {
-        Self {
-            kind,
-            system: SystemErrorDetail::from_whitelisted(domain, code),
-        }
-    }
-}
-
-impl From<FileError> for FileFailure {
-    fn from(kind: FileError) -> Self {
-        Self::new(kind)
-    }
+    /// Unclassified host failure without raw error text; write facts are unknown.
+    Unexpected,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -298,32 +213,6 @@ pub enum KeychainError {
     NotFound,
     Unavailable,
     Failed,
-}
-
-/// Keychain operation failure paired with an optional whitelisted OS error detail.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct KeychainFailure {
-    pub kind: KeychainError,
-    pub system: Option<SystemErrorDetail>,
-}
-
-impl KeychainFailure {
-    pub const fn new(kind: KeychainError) -> Self {
-        Self { kind, system: None }
-    }
-
-    pub fn with_whitelisted(kind: KeychainError, domain: &str, code: i32) -> Self {
-        Self {
-            kind,
-            system: SystemErrorDetail::from_whitelisted(domain, code),
-        }
-    }
-}
-
-impl From<KeychainError> for KeychainFailure {
-    fn from(kind: KeychainError) -> Self {
-        Self::new(kind)
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -380,12 +269,7 @@ pub enum SystemEvent {
 pub enum CloseScope {
     Window,
     Process,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MenuItemState {
-    pub id: String,
-    pub enabled: bool,
+    SecondaryWindow,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -399,4 +283,37 @@ pub struct StatusItemAction {
 pub struct StatusItem {
     pub header: String,
     pub actions: Vec<StatusItemAction>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FileIdentity, SaveGrant};
+
+    #[test]
+    fn save_grant_destination_identity_is_preserved_and_debug_is_redacted() {
+        let identity = FileIdentity {
+            scope: "synthetic-scope-sentinel".to_owned(),
+            value: "synthetic-value-sentinel".to_owned(),
+        };
+        let grant = SaveGrant {
+            token: "synthetic-grant-token-sentinel".to_owned(),
+            display_name: Some("synthetic-display-sentinel".to_owned()),
+            directory: Some("/synthetic/dir/sentinel".to_owned()),
+            destination_identity: Some(identity.clone()),
+        };
+        assert_eq!(grant.destination_identity.as_ref(), Some(&identity));
+
+        for rendered in [format!("{grant:?}"), format!("{grant:#?}")] {
+            assert_eq!(rendered, "SaveGrant { .. }");
+            for secret in [
+                "synthetic-grant-token-sentinel",
+                "synthetic-display-sentinel",
+                "synthetic/dir/sentinel",
+                "synthetic-scope-sentinel",
+                "synthetic-value-sentinel",
+            ] {
+                assert!(!rendered.contains(secret));
+            }
+        }
+    }
 }

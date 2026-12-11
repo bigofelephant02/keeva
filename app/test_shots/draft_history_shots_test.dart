@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,7 +35,9 @@ void main() {
               DraftRemovedFieldView(
                 index: 2,
                 name: 'Password',
+                role: FieldRoleView.password,
                 fixedName: true,
+                templateFieldKind: TemplateFieldKindView.password,
               ),
             ],
             available: const [DraftStandardFieldView.password],

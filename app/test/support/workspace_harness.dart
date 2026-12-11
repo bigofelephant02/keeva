@@ -1,10 +1,10 @@
-import 'package:keelune/src/rust/api/remote.dart';
 import 'package:flutter/services.dart' show EventChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/remote.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +19,7 @@ Future<GlobalKey> mountWorkspace(
   TargetPlatform? inputPlatform,
   double textScale = 1,
   bool readOnly = false,
+  bool canRevealInFileManager = true,
   ValueChanged<MockStreamHandlerEventSink>? onNativeEvents,
 }) async {
   tester.view
@@ -33,6 +34,7 @@ Future<GlobalKey> mountWorkspace(
     directory: '/synthetic',
     kdbxMinor: 1,
     readOnly: readOnly,
+    canRevealInFileManager: canRevealInFileManager,
   );
   api
     ..recent = [row]

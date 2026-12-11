@@ -55,7 +55,7 @@ extension SaveEventViewPatterns on SaveEventView {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( SaveEventView_Failed value)?  failed,TResult Function( SaveEventView_Saved value)?  saved,TResult Function( SaveEventView_WebTotpSaved value)?  webTotpSaved,TResult Function( SaveEventView_StructureSaved value)?  structureSaved,TResult Function( SaveEventView_HistoryDeleted value)?  historyDeleted,TResult Function( SaveEventView_LibrarySettingsSaved value)?  librarySettingsSaved,TResult Function( SaveEventView_CredentialsSaved value)?  credentialsSaved,TResult Function( SaveEventView_CredentialKeyFilePicked value)?  credentialKeyFilePicked,TResult Function( SaveEventView_CredentialKeyFileFailed value)?  credentialKeyFileFailed,TResult Function( SaveEventView_RecentSaveFailed value)?  recentSaveFailed,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( SaveEventView_Failed value)?  failed,TResult Function( SaveEventView_Saved value)?  saved,TResult Function( SaveEventView_WebTotpSaved value)?  webTotpSaved,TResult Function( SaveEventView_StructureSaved value)?  structureSaved,TResult Function( SaveEventView_HistoryDeleted value)?  historyDeleted,TResult Function( SaveEventView_LibrarySettingsSaved value)?  librarySettingsSaved,TResult Function( SaveEventView_CredentialsSaved value)?  credentialsSaved,TResult Function( SaveEventView_ImportSaved value)?  importSaved,TResult Function( SaveEventView_CredentialKeyFilePicked value)?  credentialKeyFilePicked,TResult Function( SaveEventView_CredentialKeyFileFailed value)?  credentialKeyFileFailed,TResult Function( SaveEventView_RecentSaveFailed value)?  recentSaveFailed,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case SaveEventView_Failed() when failed != null:
@@ -65,7 +65,8 @@ return webTotpSaved(_that);case SaveEventView_StructureSaved() when structureSav
 return structureSaved(_that);case SaveEventView_HistoryDeleted() when historyDeleted != null:
 return historyDeleted(_that);case SaveEventView_LibrarySettingsSaved() when librarySettingsSaved != null:
 return librarySettingsSaved(_that);case SaveEventView_CredentialsSaved() when credentialsSaved != null:
-return credentialsSaved(_that);case SaveEventView_CredentialKeyFilePicked() when credentialKeyFilePicked != null:
+return credentialsSaved(_that);case SaveEventView_ImportSaved() when importSaved != null:
+return importSaved(_that);case SaveEventView_CredentialKeyFilePicked() when credentialKeyFilePicked != null:
 return credentialKeyFilePicked(_that);case SaveEventView_CredentialKeyFileFailed() when credentialKeyFileFailed != null:
 return credentialKeyFileFailed(_that);case SaveEventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed(_that);case _:
@@ -86,7 +87,7 @@ return recentSaveFailed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( SaveEventView_Failed value)  failed,required TResult Function( SaveEventView_Saved value)  saved,required TResult Function( SaveEventView_WebTotpSaved value)  webTotpSaved,required TResult Function( SaveEventView_StructureSaved value)  structureSaved,required TResult Function( SaveEventView_HistoryDeleted value)  historyDeleted,required TResult Function( SaveEventView_LibrarySettingsSaved value)  librarySettingsSaved,required TResult Function( SaveEventView_CredentialsSaved value)  credentialsSaved,required TResult Function( SaveEventView_CredentialKeyFilePicked value)  credentialKeyFilePicked,required TResult Function( SaveEventView_CredentialKeyFileFailed value)  credentialKeyFileFailed,required TResult Function( SaveEventView_RecentSaveFailed value)  recentSaveFailed,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( SaveEventView_Failed value)  failed,required TResult Function( SaveEventView_Saved value)  saved,required TResult Function( SaveEventView_WebTotpSaved value)  webTotpSaved,required TResult Function( SaveEventView_StructureSaved value)  structureSaved,required TResult Function( SaveEventView_HistoryDeleted value)  historyDeleted,required TResult Function( SaveEventView_LibrarySettingsSaved value)  librarySettingsSaved,required TResult Function( SaveEventView_CredentialsSaved value)  credentialsSaved,required TResult Function( SaveEventView_ImportSaved value)  importSaved,required TResult Function( SaveEventView_CredentialKeyFilePicked value)  credentialKeyFilePicked,required TResult Function( SaveEventView_CredentialKeyFileFailed value)  credentialKeyFileFailed,required TResult Function( SaveEventView_RecentSaveFailed value)  recentSaveFailed,}){
 final _that = this;
 switch (_that) {
 case SaveEventView_Failed():
@@ -96,7 +97,8 @@ return webTotpSaved(_that);case SaveEventView_StructureSaved():
 return structureSaved(_that);case SaveEventView_HistoryDeleted():
 return historyDeleted(_that);case SaveEventView_LibrarySettingsSaved():
 return librarySettingsSaved(_that);case SaveEventView_CredentialsSaved():
-return credentialsSaved(_that);case SaveEventView_CredentialKeyFilePicked():
+return credentialsSaved(_that);case SaveEventView_ImportSaved():
+return importSaved(_that);case SaveEventView_CredentialKeyFilePicked():
 return credentialKeyFilePicked(_that);case SaveEventView_CredentialKeyFileFailed():
 return credentialKeyFileFailed(_that);case SaveEventView_RecentSaveFailed():
 return recentSaveFailed(_that);}
@@ -113,7 +115,7 @@ return recentSaveFailed(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( SaveEventView_Failed value)?  failed,TResult? Function( SaveEventView_Saved value)?  saved,TResult? Function( SaveEventView_WebTotpSaved value)?  webTotpSaved,TResult? Function( SaveEventView_StructureSaved value)?  structureSaved,TResult? Function( SaveEventView_HistoryDeleted value)?  historyDeleted,TResult? Function( SaveEventView_LibrarySettingsSaved value)?  librarySettingsSaved,TResult? Function( SaveEventView_CredentialsSaved value)?  credentialsSaved,TResult? Function( SaveEventView_CredentialKeyFilePicked value)?  credentialKeyFilePicked,TResult? Function( SaveEventView_CredentialKeyFileFailed value)?  credentialKeyFileFailed,TResult? Function( SaveEventView_RecentSaveFailed value)?  recentSaveFailed,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( SaveEventView_Failed value)?  failed,TResult? Function( SaveEventView_Saved value)?  saved,TResult? Function( SaveEventView_WebTotpSaved value)?  webTotpSaved,TResult? Function( SaveEventView_StructureSaved value)?  structureSaved,TResult? Function( SaveEventView_HistoryDeleted value)?  historyDeleted,TResult? Function( SaveEventView_LibrarySettingsSaved value)?  librarySettingsSaved,TResult? Function( SaveEventView_CredentialsSaved value)?  credentialsSaved,TResult? Function( SaveEventView_ImportSaved value)?  importSaved,TResult? Function( SaveEventView_CredentialKeyFilePicked value)?  credentialKeyFilePicked,TResult? Function( SaveEventView_CredentialKeyFileFailed value)?  credentialKeyFileFailed,TResult? Function( SaveEventView_RecentSaveFailed value)?  recentSaveFailed,}){
 final _that = this;
 switch (_that) {
 case SaveEventView_Failed() when failed != null:
@@ -123,7 +125,8 @@ return webTotpSaved(_that);case SaveEventView_StructureSaved() when structureSav
 return structureSaved(_that);case SaveEventView_HistoryDeleted() when historyDeleted != null:
 return historyDeleted(_that);case SaveEventView_LibrarySettingsSaved() when librarySettingsSaved != null:
 return librarySettingsSaved(_that);case SaveEventView_CredentialsSaved() when credentialsSaved != null:
-return credentialsSaved(_that);case SaveEventView_CredentialKeyFilePicked() when credentialKeyFilePicked != null:
+return credentialsSaved(_that);case SaveEventView_ImportSaved() when importSaved != null:
+return importSaved(_that);case SaveEventView_CredentialKeyFilePicked() when credentialKeyFilePicked != null:
 return credentialKeyFilePicked(_that);case SaveEventView_CredentialKeyFileFailed() when credentialKeyFileFailed != null:
 return credentialKeyFileFailed(_that);case SaveEventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed(_that);case _:
@@ -143,16 +146,17 @@ return recentSaveFailed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( DraftSaveIssueView issue)?  failed,TResult Function( String entryId,  String groupId)?  saved,TResult Function( String bindId,  String entryId,  String groupId)?  webTotpSaved,TResult Function( BigInt reference,  StructureActionView action,  String? entryId,  String? groupId)?  structureSaved,TResult Function( String entryId,  String versionId)?  historyDeleted,TResult Function( BigInt reference)?  librarySettingsSaved,TResult Function( BigInt reference)?  credentialsSaved,TResult Function( CredentialKeyFileSelectionView selection)?  credentialKeyFilePicked,TResult Function( DraftSaveIssueView issue)?  credentialKeyFileFailed,TResult Function()?  recentSaveFailed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( DraftSaveIssueView issue)?  failed,TResult Function( String entryId,  String groupId,  bool newlyCreated,  bool groupChanged,  BrowseScopeView targetScope,  bool clearSearch,  bool rememberScope)?  saved,TResult Function( String bindId,  String entryId,  String groupId)?  webTotpSaved,TResult Function( BigInt reference,  StructureActionView action,  String? entryId,  String? groupId)?  structureSaved,TResult Function( String entryId,  String versionId)?  historyDeleted,TResult Function( BigInt reference)?  librarySettingsSaved,TResult Function( BigInt reference)?  credentialsSaved,TResult Function( BigInt reference,  BigInt importedEntries,  BigInt importedGroups,  String targetGroupId,  String targetGroupName)?  importSaved,TResult Function( CredentialKeyFileSelectionView selection)?  credentialKeyFilePicked,TResult Function( DraftSaveIssueView issue)?  credentialKeyFileFailed,TResult Function()?  recentSaveFailed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case SaveEventView_Failed() when failed != null:
 return failed(_that.issue);case SaveEventView_Saved() when saved != null:
-return saved(_that.entryId,_that.groupId);case SaveEventView_WebTotpSaved() when webTotpSaved != null:
+return saved(_that.entryId,_that.groupId,_that.newlyCreated,_that.groupChanged,_that.targetScope,_that.clearSearch,_that.rememberScope);case SaveEventView_WebTotpSaved() when webTotpSaved != null:
 return webTotpSaved(_that.bindId,_that.entryId,_that.groupId);case SaveEventView_StructureSaved() when structureSaved != null:
 return structureSaved(_that.reference,_that.action,_that.entryId,_that.groupId);case SaveEventView_HistoryDeleted() when historyDeleted != null:
 return historyDeleted(_that.entryId,_that.versionId);case SaveEventView_LibrarySettingsSaved() when librarySettingsSaved != null:
 return librarySettingsSaved(_that.reference);case SaveEventView_CredentialsSaved() when credentialsSaved != null:
-return credentialsSaved(_that.reference);case SaveEventView_CredentialKeyFilePicked() when credentialKeyFilePicked != null:
+return credentialsSaved(_that.reference);case SaveEventView_ImportSaved() when importSaved != null:
+return importSaved(_that.reference,_that.importedEntries,_that.importedGroups,_that.targetGroupId,_that.targetGroupName);case SaveEventView_CredentialKeyFilePicked() when credentialKeyFilePicked != null:
 return credentialKeyFilePicked(_that.selection);case SaveEventView_CredentialKeyFileFailed() when credentialKeyFileFailed != null:
 return credentialKeyFileFailed(_that.issue);case SaveEventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed();case _:
@@ -173,16 +177,17 @@ return recentSaveFailed();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( DraftSaveIssueView issue)  failed,required TResult Function( String entryId,  String groupId)  saved,required TResult Function( String bindId,  String entryId,  String groupId)  webTotpSaved,required TResult Function( BigInt reference,  StructureActionView action,  String? entryId,  String? groupId)  structureSaved,required TResult Function( String entryId,  String versionId)  historyDeleted,required TResult Function( BigInt reference)  librarySettingsSaved,required TResult Function( BigInt reference)  credentialsSaved,required TResult Function( CredentialKeyFileSelectionView selection)  credentialKeyFilePicked,required TResult Function( DraftSaveIssueView issue)  credentialKeyFileFailed,required TResult Function()  recentSaveFailed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( DraftSaveIssueView issue)  failed,required TResult Function( String entryId,  String groupId,  bool newlyCreated,  bool groupChanged,  BrowseScopeView targetScope,  bool clearSearch,  bool rememberScope)  saved,required TResult Function( String bindId,  String entryId,  String groupId)  webTotpSaved,required TResult Function( BigInt reference,  StructureActionView action,  String? entryId,  String? groupId)  structureSaved,required TResult Function( String entryId,  String versionId)  historyDeleted,required TResult Function( BigInt reference)  librarySettingsSaved,required TResult Function( BigInt reference)  credentialsSaved,required TResult Function( BigInt reference,  BigInt importedEntries,  BigInt importedGroups,  String targetGroupId,  String targetGroupName)  importSaved,required TResult Function( CredentialKeyFileSelectionView selection)  credentialKeyFilePicked,required TResult Function( DraftSaveIssueView issue)  credentialKeyFileFailed,required TResult Function()  recentSaveFailed,}) {final _that = this;
 switch (_that) {
 case SaveEventView_Failed():
 return failed(_that.issue);case SaveEventView_Saved():
-return saved(_that.entryId,_that.groupId);case SaveEventView_WebTotpSaved():
+return saved(_that.entryId,_that.groupId,_that.newlyCreated,_that.groupChanged,_that.targetScope,_that.clearSearch,_that.rememberScope);case SaveEventView_WebTotpSaved():
 return webTotpSaved(_that.bindId,_that.entryId,_that.groupId);case SaveEventView_StructureSaved():
 return structureSaved(_that.reference,_that.action,_that.entryId,_that.groupId);case SaveEventView_HistoryDeleted():
 return historyDeleted(_that.entryId,_that.versionId);case SaveEventView_LibrarySettingsSaved():
 return librarySettingsSaved(_that.reference);case SaveEventView_CredentialsSaved():
-return credentialsSaved(_that.reference);case SaveEventView_CredentialKeyFilePicked():
+return credentialsSaved(_that.reference);case SaveEventView_ImportSaved():
+return importSaved(_that.reference,_that.importedEntries,_that.importedGroups,_that.targetGroupId,_that.targetGroupName);case SaveEventView_CredentialKeyFilePicked():
 return credentialKeyFilePicked(_that.selection);case SaveEventView_CredentialKeyFileFailed():
 return credentialKeyFileFailed(_that.issue);case SaveEventView_RecentSaveFailed():
 return recentSaveFailed();}
@@ -199,16 +204,17 @@ return recentSaveFailed();}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( DraftSaveIssueView issue)?  failed,TResult? Function( String entryId,  String groupId)?  saved,TResult? Function( String bindId,  String entryId,  String groupId)?  webTotpSaved,TResult? Function( BigInt reference,  StructureActionView action,  String? entryId,  String? groupId)?  structureSaved,TResult? Function( String entryId,  String versionId)?  historyDeleted,TResult? Function( BigInt reference)?  librarySettingsSaved,TResult? Function( BigInt reference)?  credentialsSaved,TResult? Function( CredentialKeyFileSelectionView selection)?  credentialKeyFilePicked,TResult? Function( DraftSaveIssueView issue)?  credentialKeyFileFailed,TResult? Function()?  recentSaveFailed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( DraftSaveIssueView issue)?  failed,TResult? Function( String entryId,  String groupId,  bool newlyCreated,  bool groupChanged,  BrowseScopeView targetScope,  bool clearSearch,  bool rememberScope)?  saved,TResult? Function( String bindId,  String entryId,  String groupId)?  webTotpSaved,TResult? Function( BigInt reference,  StructureActionView action,  String? entryId,  String? groupId)?  structureSaved,TResult? Function( String entryId,  String versionId)?  historyDeleted,TResult? Function( BigInt reference)?  librarySettingsSaved,TResult? Function( BigInt reference)?  credentialsSaved,TResult? Function( BigInt reference,  BigInt importedEntries,  BigInt importedGroups,  String targetGroupId,  String targetGroupName)?  importSaved,TResult? Function( CredentialKeyFileSelectionView selection)?  credentialKeyFilePicked,TResult? Function( DraftSaveIssueView issue)?  credentialKeyFileFailed,TResult? Function()?  recentSaveFailed,}) {final _that = this;
 switch (_that) {
 case SaveEventView_Failed() when failed != null:
 return failed(_that.issue);case SaveEventView_Saved() when saved != null:
-return saved(_that.entryId,_that.groupId);case SaveEventView_WebTotpSaved() when webTotpSaved != null:
+return saved(_that.entryId,_that.groupId,_that.newlyCreated,_that.groupChanged,_that.targetScope,_that.clearSearch,_that.rememberScope);case SaveEventView_WebTotpSaved() when webTotpSaved != null:
 return webTotpSaved(_that.bindId,_that.entryId,_that.groupId);case SaveEventView_StructureSaved() when structureSaved != null:
 return structureSaved(_that.reference,_that.action,_that.entryId,_that.groupId);case SaveEventView_HistoryDeleted() when historyDeleted != null:
 return historyDeleted(_that.entryId,_that.versionId);case SaveEventView_LibrarySettingsSaved() when librarySettingsSaved != null:
 return librarySettingsSaved(_that.reference);case SaveEventView_CredentialsSaved() when credentialsSaved != null:
-return credentialsSaved(_that.reference);case SaveEventView_CredentialKeyFilePicked() when credentialKeyFilePicked != null:
+return credentialsSaved(_that.reference);case SaveEventView_ImportSaved() when importSaved != null:
+return importSaved(_that.reference,_that.importedEntries,_that.importedGroups,_that.targetGroupId,_that.targetGroupName);case SaveEventView_CredentialKeyFilePicked() when credentialKeyFilePicked != null:
 return credentialKeyFilePicked(_that.selection);case SaveEventView_CredentialKeyFileFailed() when credentialKeyFileFailed != null:
 return credentialKeyFileFailed(_that.issue);case SaveEventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed();case _:
@@ -289,11 +295,16 @@ as DraftSaveIssueView,
 
 
 class SaveEventView_Saved extends SaveEventView {
-  const SaveEventView_Saved({required this.entryId, required this.groupId}): super._();
+  const SaveEventView_Saved({required this.entryId, required this.groupId, required this.newlyCreated, required this.groupChanged, required this.targetScope, required this.clearSearch, required this.rememberScope}): super._();
   
 
  final  String entryId;
  final  String groupId;
+ final  bool newlyCreated;
+ final  bool groupChanged;
+ final  BrowseScopeView targetScope;
+ final  bool clearSearch;
+ final  bool rememberScope;
 
 /// Create a copy of SaveEventView
 /// with the given fields replaced by the non-null parameter values.
@@ -305,16 +316,16 @@ $SaveEventView_SavedCopyWith<SaveEventView_Saved> get copyWith => _$SaveEventVie
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SaveEventView_Saved&&(identical(other.entryId, entryId) || other.entryId == entryId)&&(identical(other.groupId, groupId) || other.groupId == groupId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SaveEventView_Saved&&(identical(other.entryId, entryId) || other.entryId == entryId)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.newlyCreated, newlyCreated) || other.newlyCreated == newlyCreated)&&(identical(other.groupChanged, groupChanged) || other.groupChanged == groupChanged)&&(identical(other.targetScope, targetScope) || other.targetScope == targetScope)&&(identical(other.clearSearch, clearSearch) || other.clearSearch == clearSearch)&&(identical(other.rememberScope, rememberScope) || other.rememberScope == rememberScope));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,entryId,groupId);
+int get hashCode => Object.hash(runtimeType,entryId,groupId,newlyCreated,groupChanged,targetScope,clearSearch,rememberScope);
 
 @override
 String toString() {
-  return 'SaveEventView.saved(entryId: $entryId, groupId: $groupId)';
+  return 'SaveEventView.saved(entryId: $entryId, groupId: $groupId, newlyCreated: $newlyCreated, groupChanged: $groupChanged, targetScope: $targetScope, clearSearch: $clearSearch, rememberScope: $rememberScope)';
 }
 
 
@@ -325,7 +336,7 @@ abstract mixin class $SaveEventView_SavedCopyWith<$Res> implements $SaveEventVie
   factory $SaveEventView_SavedCopyWith(SaveEventView_Saved value, $Res Function(SaveEventView_Saved) _then) = _$SaveEventView_SavedCopyWithImpl;
 @useResult
 $Res call({
- String entryId, String groupId
+ String entryId, String groupId, bool newlyCreated, bool groupChanged, BrowseScopeView targetScope, bool clearSearch, bool rememberScope
 });
 
 
@@ -342,11 +353,16 @@ class _$SaveEventView_SavedCopyWithImpl<$Res>
 
 /// Create a copy of SaveEventView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? entryId = null,Object? groupId = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? entryId = null,Object? groupId = null,Object? newlyCreated = null,Object? groupChanged = null,Object? targetScope = null,Object? clearSearch = null,Object? rememberScope = null,}) {
   return _then(SaveEventView_Saved(
 entryId: null == entryId ? _self.entryId : entryId // ignore: cast_nullable_to_non_nullable
 as String,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
-as String,
+as String,newlyCreated: null == newlyCreated ? _self.newlyCreated : newlyCreated // ignore: cast_nullable_to_non_nullable
+as bool,groupChanged: null == groupChanged ? _self.groupChanged : groupChanged // ignore: cast_nullable_to_non_nullable
+as bool,targetScope: null == targetScope ? _self.targetScope : targetScope // ignore: cast_nullable_to_non_nullable
+as BrowseScopeView,clearSearch: null == clearSearch ? _self.clearSearch : clearSearch // ignore: cast_nullable_to_non_nullable
+as bool,rememberScope: null == rememberScope ? _self.rememberScope : rememberScope // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -689,6 +705,80 @@ class _$SaveEventView_CredentialsSavedCopyWithImpl<$Res>
   return _then(SaveEventView_CredentialsSaved(
 reference: null == reference ? _self.reference : reference // ignore: cast_nullable_to_non_nullable
 as BigInt,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class SaveEventView_ImportSaved extends SaveEventView {
+  const SaveEventView_ImportSaved({required this.reference, required this.importedEntries, required this.importedGroups, required this.targetGroupId, required this.targetGroupName}): super._();
+  
+
+ final  BigInt reference;
+ final  BigInt importedEntries;
+ final  BigInt importedGroups;
+ final  String targetGroupId;
+ final  String targetGroupName;
+
+/// Create a copy of SaveEventView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SaveEventView_ImportSavedCopyWith<SaveEventView_ImportSaved> get copyWith => _$SaveEventView_ImportSavedCopyWithImpl<SaveEventView_ImportSaved>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SaveEventView_ImportSaved&&(identical(other.reference, reference) || other.reference == reference)&&(identical(other.importedEntries, importedEntries) || other.importedEntries == importedEntries)&&(identical(other.importedGroups, importedGroups) || other.importedGroups == importedGroups)&&(identical(other.targetGroupId, targetGroupId) || other.targetGroupId == targetGroupId)&&(identical(other.targetGroupName, targetGroupName) || other.targetGroupName == targetGroupName));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,reference,importedEntries,importedGroups,targetGroupId,targetGroupName);
+
+@override
+String toString() {
+  return 'SaveEventView.importSaved(reference: $reference, importedEntries: $importedEntries, importedGroups: $importedGroups, targetGroupId: $targetGroupId, targetGroupName: $targetGroupName)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SaveEventView_ImportSavedCopyWith<$Res> implements $SaveEventViewCopyWith<$Res> {
+  factory $SaveEventView_ImportSavedCopyWith(SaveEventView_ImportSaved value, $Res Function(SaveEventView_ImportSaved) _then) = _$SaveEventView_ImportSavedCopyWithImpl;
+@useResult
+$Res call({
+ BigInt reference, BigInt importedEntries, BigInt importedGroups, String targetGroupId, String targetGroupName
+});
+
+
+
+
+}
+/// @nodoc
+class _$SaveEventView_ImportSavedCopyWithImpl<$Res>
+    implements $SaveEventView_ImportSavedCopyWith<$Res> {
+  _$SaveEventView_ImportSavedCopyWithImpl(this._self, this._then);
+
+  final SaveEventView_ImportSaved _self;
+  final $Res Function(SaveEventView_ImportSaved) _then;
+
+/// Create a copy of SaveEventView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? reference = null,Object? importedEntries = null,Object? importedGroups = null,Object? targetGroupId = null,Object? targetGroupName = null,}) {
+  return _then(SaveEventView_ImportSaved(
+reference: null == reference ? _self.reference : reference // ignore: cast_nullable_to_non_nullable
+as BigInt,importedEntries: null == importedEntries ? _self.importedEntries : importedEntries // ignore: cast_nullable_to_non_nullable
+as BigInt,importedGroups: null == importedGroups ? _self.importedGroups : importedGroups // ignore: cast_nullable_to_non_nullable
+as BigInt,targetGroupId: null == targetGroupId ? _self.targetGroupId : targetGroupId // ignore: cast_nullable_to_non_nullable
+as String,targetGroupName: null == targetGroupName ? _self.targetGroupName : targetGroupName // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

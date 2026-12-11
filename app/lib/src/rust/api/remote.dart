@@ -4,15 +4,23 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'access.dart';
+import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
-import 'session.dart';
+import 'session_views.dart';
+import 'vault.dart';
+import 'workspace.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
+import 'workspace_transfer.dart';
+part 'remote.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `begin_dropbox_connect_with`, `remote_events_from_views`, `resolve_remote_submit_with`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 List<ConnectionSummaryView> listConnections() =>
     RustLib.instance.api.crateApiRemoteListConnections();
@@ -49,6 +57,23 @@ Future<ReplyView> reauthorizeDropboxConnection({
 Future<ReplyView> beginDropboxAuth() =>
     RustLib.instance.api.crateApiRemoteBeginDropboxAuth();
 
+Future<ReplyView> beginDropboxConnect() =>
+    RustLib.instance.api.crateApiRemoteBeginDropboxConnect();
+
+RemoteSubmitOutcomeView resolveRemoteSubmit({
+  required RemoteSubmitKindView kind,
+  required List<EventView> events,
+}) => RustLib.instance.api.crateApiRemoteResolveRemoteSubmit(
+  kind: kind,
+  events: events,
+);
+
+RemoteErrorView remoteErrorForUnavailable({
+  required UnavailableReasonView reason,
+}) => RustLib.instance.api.crateApiRemoteRemoteErrorForUnavailable(
+  reason: reason,
+);
+
 Future<ReplyView> deleteConnection({required String connectionId}) => RustLib
     .instance
     .api
@@ -74,14 +99,6 @@ Future<ReplyView> openRemoteVault({
   connectionId: connectionId,
   path: path,
   fileId: fileId,
-  nowMs: nowMs,
-);
-
-Future<ReplyView> openOfflineCache({
-  required String vaultId,
-  required BigInt nowMs,
-}) => RustLib.instance.api.crateApiRemoteOpenOfflineCache(
-  vaultId: vaultId,
   nowMs: nowMs,
 );
 
@@ -183,6 +200,107 @@ enum RemoteErrorView {
   dropboxNotConfigured,
   authExpired,
   networkUnavailable,
+}
+
+@freezed
+sealed class RemoteSubmitErrorView
+    with _$RemoteSubmitErrorView
+    implements FrbException {
+  const RemoteSubmitErrorView._();
+
+  const factory RemoteSubmitErrorView.remote({required RemoteErrorView error}) =
+      RemoteSubmitErrorView_Remote;
+  const factory RemoteSubmitErrorView.accessIssue({
+    required AccessIssue issue,
+    UnavailableReasonView? unavailableReason,
+  }) = RemoteSubmitErrorView_AccessIssue;
+  const factory RemoteSubmitErrorView.dropboxDisabled() =
+      RemoteSubmitErrorView_DropboxDisabled;
+}
+
+@freezed
+sealed class RemoteSubmitKindView with _$RemoteSubmitKindView {
+  const RemoteSubmitKindView._();
+
+  const factory RemoteSubmitKindView.addWebDav() =
+      RemoteSubmitKindView_AddWebDav;
+  const factory RemoteSubmitKindView.reauthorizeWebDav({
+    required String connectionId,
+    required bool fromBrowser,
+    required String browseFolder,
+    required bool modalReauthorize,
+  }) = RemoteSubmitKindView_ReauthorizeWebDav;
+  const factory RemoteSubmitKindView.connectDropbox() =
+      RemoteSubmitKindView_ConnectDropbox;
+  const factory RemoteSubmitKindView.reauthorizeDropbox({
+    required String connectionId,
+    required bool fromBrowser,
+    required String browseFolder,
+  }) = RemoteSubmitKindView_ReauthorizeDropbox;
+  const factory RemoteSubmitKindView.browseFolder({
+    required String connectionId,
+    required String folderPath,
+  }) = RemoteSubmitKindView_BrowseFolder;
+  const factory RemoteSubmitKindView.openVault() =
+      RemoteSubmitKindView_OpenVault;
+  const factory RemoteSubmitKindView.recoverAccess({
+    required AccessIntentKind action,
+  }) = RemoteSubmitKindView_RecoverAccess;
+}
+
+@freezed
+sealed class RemoteSubmitNavigationView with _$RemoteSubmitNavigationView {
+  const RemoteSubmitNavigationView._();
+
+  const factory RemoteSubmitNavigationView.unchanged() =
+      RemoteSubmitNavigationView_Unchanged;
+  const factory RemoteSubmitNavigationView.connections() =
+      RemoteSubmitNavigationView_Connections;
+  const factory RemoteSubmitNavigationView.browser({
+    required String connectionId,
+    required String browseFolder,
+  }) = RemoteSubmitNavigationView_Browser;
+  const factory RemoteSubmitNavigationView.close() =
+      RemoteSubmitNavigationView_Close;
+}
+
+class RemoteSubmitOutcomeView {
+  final RemoteSubmitNavigationView navigation;
+  final RemoteSubmitErrorView? error;
+  final bool clearCredentials;
+  final bool connectionsChanged;
+  final bool needsAccessRefresh;
+  final bool cancelled;
+
+  const RemoteSubmitOutcomeView({
+    required this.navigation,
+    this.error,
+    required this.clearCredentials,
+    required this.connectionsChanged,
+    required this.needsAccessRefresh,
+    required this.cancelled,
+  });
+
+  @override
+  int get hashCode =>
+      navigation.hashCode ^
+      error.hashCode ^
+      clearCredentials.hashCode ^
+      connectionsChanged.hashCode ^
+      needsAccessRefresh.hashCode ^
+      cancelled.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RemoteSubmitOutcomeView &&
+          runtimeType == other.runtimeType &&
+          navigation == other.navigation &&
+          error == other.error &&
+          clearCredentials == other.clearCredentials &&
+          connectionsChanged == other.connectionsChanged &&
+          needsAccessRefresh == other.needsAccessRefresh &&
+          cancelled == other.cancelled;
 }
 
 enum VaultSourceKindView { local, webDav, dropbox }

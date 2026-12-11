@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/generator.dart';
 import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:keelune/theme/theme.dart';
@@ -202,7 +203,7 @@ void main() {
     await t.pumpAndSettle();
     expect(feedback.hitTestable(at: const Alignment(0, -.8)), findsOneWidget);
     expect(feedback.hitTestable(at: const Alignment(0, .8)), findsOneWidget);
-    expect(workspaceKey('generator-close').hitTestable(), findsOneWidget);
+    expect(workspaceKey('generator-close'), findsNothing);
     expect(workspaceKey('generator-regenerate').hitTestable(), findsOneWidget);
 
     api.refuseOptions = false;
@@ -264,7 +265,9 @@ void main() {
     await t.tap(find.text('圆点 .'));
     await t.pumpAndSettle();
     expect(api.phrases.last.separator, GeneratorSeparatorView.dot);
-    await tapWorkspace(t, 'generator-close');
+    expect(workspaceKey('generator-close'), findsNothing);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
     expect(workspaceKey('password-generator'), findsNothing);
     final input = find.descendant(
       of: workspaceKey('workspace-search'),

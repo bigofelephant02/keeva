@@ -592,6 +592,7 @@ impl Core {
         })
     }
 
+    #[cfg(test)]
     pub fn validate_structure_command(
         &self,
         session: &str,

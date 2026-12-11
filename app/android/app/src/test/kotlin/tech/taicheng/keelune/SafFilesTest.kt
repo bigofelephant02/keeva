@@ -18,39 +18,61 @@ import java.util.concurrent.Executor
 class SafFilesTest {
 
     @Test
-    fun mimeTypesForOpenMapsStandardAndFallsBackForCustomOrEmpty() {
-        assertArrayEquals(arrayOf("*/*"), mimeTypesForOpen(emptyList()))
-        assertArrayEquals(arrayOf("*/*"), mimeTypesForOpen(listOf("kdbx")))
-        assertArrayEquals(arrayOf("*/*"), mimeTypesForOpen(listOf("keyx")))
-        assertArrayEquals(arrayOf("*/*"), mimeTypesForOpen(listOf("png", "kdbx")))
-        assertArrayEquals(arrayOf("*/*"), mimeTypesForOpen(listOf("unknown")))
+    fun mimeTypesForOpenMapsViaMimeTypeLookupAndFallsBackForCustomOrEmpty() {
+        val androidMimeMap: (String) -> String? = { ext ->
+            when (ext) {
+                "png" -> "image/png"
+                "jpg", "jpeg" -> "image/jpeg"
+                "webp" -> "image/webp"
+                "txt" -> "text/plain"
+                "json" -> "application/json"
+                "xml" -> "application/xml"
+                else -> null
+            }
+        }
+        assertArrayEquals(arrayOf("*/*"), mimeTypesForOpen(emptyList(), androidMimeMap))
+        assertArrayEquals(arrayOf("*/*"), mimeTypesForOpen(listOf("kdbx"), androidMimeMap))
+        assertArrayEquals(arrayOf("*/*"), mimeTypesForOpen(listOf("keyx"), androidMimeMap))
+        assertArrayEquals(arrayOf("*/*"), mimeTypesForOpen(listOf("png", "kdbx"), androidMimeMap))
+        assertArrayEquals(arrayOf("*/*"), mimeTypesForOpen(listOf("unknown"), androidMimeMap))
 
-        assertArrayEquals(arrayOf("image/png"), mimeTypesForOpen(listOf("png")))
-        assertArrayEquals(arrayOf("image/png"), mimeTypesForOpen(listOf(".PNG")))
+        assertArrayEquals(arrayOf("image/png"), mimeTypesForOpen(listOf("png"), androidMimeMap))
+        assertArrayEquals(arrayOf("image/png"), mimeTypesForOpen(listOf(".PNG"), androidMimeMap))
         assertArrayEquals(
             arrayOf("image/jpeg", "image/png", "image/webp"),
-            mimeTypesForOpen(listOf("jpg", "jpeg", "png", "webp")),
+            mimeTypesForOpen(listOf("jpg", "jpeg", "png", "webp"), androidMimeMap),
         )
         assertArrayEquals(
             arrayOf("text/plain", "application/json", "application/xml"),
-            mimeTypesForOpen(listOf("txt", "json", "xml")),
+            mimeTypesForOpen(listOf("txt", "json", "xml"), androidMimeMap),
         )
     }
 
     @Test
-    fun mimeTypeForSaveMapsStandardAndFallsBackForCustomOrEmpty() {
-        assertEquals("application/octet-stream", mimeTypeForSave(emptyList()))
-        assertEquals("application/octet-stream", mimeTypeForSave(listOf("kdbx")))
-        assertEquals("application/octet-stream", mimeTypeForSave(listOf("keyx")))
-        assertEquals("application/octet-stream", mimeTypeForSave(listOf("json", "kdbx")))
+    fun mimeTypeForSaveMapsViaMimeTypeLookupAndFallsBackForCustomOrEmpty() {
+        val androidMimeMap: (String) -> String? = { ext ->
+            when (ext) {
+                "png" -> "image/png"
+                "jpg", "jpeg" -> "image/jpeg"
+                "webp" -> "image/webp"
+                "txt" -> "text/plain"
+                "json" -> "application/json"
+                "xml" -> "application/xml"
+                else -> null
+            }
+        }
+        assertEquals("application/octet-stream", mimeTypeForSave(emptyList(), androidMimeMap))
+        assertEquals("application/octet-stream", mimeTypeForSave(listOf("kdbx"), androidMimeMap))
+        assertEquals("application/octet-stream", mimeTypeForSave(listOf("keyx"), androidMimeMap))
+        assertEquals("application/octet-stream", mimeTypeForSave(listOf("json", "kdbx"), androidMimeMap))
 
-        assertEquals("image/png", mimeTypeForSave(listOf("png")))
-        assertEquals("image/jpeg", mimeTypeForSave(listOf("jpg")))
-        assertEquals("image/jpeg", mimeTypeForSave(listOf(".JPEG")))
-        assertEquals("image/webp", mimeTypeForSave(listOf("webp")))
-        assertEquals("text/plain", mimeTypeForSave(listOf("txt")))
-        assertEquals("application/json", mimeTypeForSave(listOf("json")))
-        assertEquals("application/xml", mimeTypeForSave(listOf("xml")))
+        assertEquals("image/png", mimeTypeForSave(listOf("png"), androidMimeMap))
+        assertEquals("image/jpeg", mimeTypeForSave(listOf("jpg"), androidMimeMap))
+        assertEquals("image/jpeg", mimeTypeForSave(listOf(".JPEG"), androidMimeMap))
+        assertEquals("image/webp", mimeTypeForSave(listOf("webp"), androidMimeMap))
+        assertEquals("text/plain", mimeTypeForSave(listOf("txt"), androidMimeMap))
+        assertEquals("application/json", mimeTypeForSave(listOf("json"), androidMimeMap))
+        assertEquals("application/xml", mimeTypeForSave(listOf("xml"), androidMimeMap))
     }
 
     @Test
@@ -135,6 +157,78 @@ class SafFilesTest {
     }
 
     @Test
+    fun boundedFileReaderUsesSizeHintToRejectEarlyAndPreSizeOneBuffer() {
+        // Oversize hint: rejected before reading a single byte.
+        val neverRead = object : InputStream() {
+            override fun read(): Int = error("must not read")
+            override fun read(b: ByteArray, off: Int, len: Int): Int = error("must not read")
+        }
+        assertEquals("tooLarge", assertThrowsFileOp { BoundedFileReader.read(neverRead, 10L, 11L) }.code)
+
+        val payload = ByteArray(200_000) { (it % 241).toByte() }
+        assertArrayEquals(payload, BoundedFileReader.read(ByteArrayInputStream(payload), 300_000L, 200_000L))
+        // Hint smaller than the stream: buffer grows, limit still enforced.
+        assertArrayEquals(payload, BoundedFileReader.read(ByteArrayInputStream(payload), 300_000L, 10L))
+        assertEquals(
+            "tooLarge",
+            assertThrowsFileOp { BoundedFileReader.read(ByteArrayInputStream(payload), 100L, 10L) }.code,
+        )
+        // Hint larger than the stream: result is trimmed to the actual length.
+        assertArrayEquals(
+            byteArrayOf(1, 2, 3),
+            BoundedFileReader.read(ByteArrayInputStream(byteArrayOf(1, 2, 3)), 10L, 9L),
+        )
+    }
+
+    @Test
+    fun boundedFileReaderAllocatesExactSizeHintWithoutPlusOneCopyAndStillProbesPastMax() {
+        val exactLen = 200_000
+        val payload = ByteArray(exactLen) { (it % 239).toByte() }
+        val observedBufSizes = mutableListOf<Int>()
+
+        fun trackingStream(data: ByteArray): InputStream {
+            val delegate = ByteArrayInputStream(data)
+            return object : InputStream() {
+                override fun read(): Int = delegate.read()
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    observedBufSizes += b.size
+                    return delegate.read(b, off, len)
+                }
+            }
+        }
+
+        // Exact sizeHint <= maxBytes must pre-allocate exact sizeHint (not hint + 1) and return directly.
+        val exactRead = BoundedFileReader.read(trackingStream(payload), 300_000L, exactLen.toLong())
+        assertArrayEquals(payload, exactRead)
+        assertEquals(listOf(exactLen), observedBufSizes.distinct())
+
+        // Exact sizeHint == maxBytes with exact payload succeeds without extra buffer.
+        observedBufSizes.clear()
+        val exactAtLimit = BoundedFileReader.read(trackingStream(payload), exactLen.toLong(), exactLen.toLong())
+        assertArrayEquals(payload, exactAtLimit)
+        assertEquals(listOf(exactLen), observedBufSizes.distinct())
+
+        // Untrusted sizeHint == maxBytes when actual stream has 1 byte past max must still probe and fail tooLarge.
+        val oneOver = ByteArray(exactLen + 1) { 7 }
+        assertEquals(
+            "tooLarge",
+            assertThrowsFileOp { BoundedFileReader.read(ByteArrayInputStream(oneOver), exactLen.toLong(), exactLen.toLong()) }.code,
+        )
+
+        // sizeHint == 0 edge cases (empty, within max, over max, maxBytes == 0).
+        assertArrayEquals(ByteArray(0), BoundedFileReader.read(ByteArrayInputStream(ByteArray(0)), 10L, 0L))
+        assertArrayEquals(byteArrayOf(4, 5), BoundedFileReader.read(ByteArrayInputStream(byteArrayOf(4, 5)), 10L, 0L))
+        assertEquals(
+            "tooLarge",
+            assertThrowsFileOp { BoundedFileReader.read(ByteArrayInputStream(ByteArray(11)), 10L, 0L) }.code,
+        )
+        assertEquals(
+            "tooLarge",
+            assertThrowsFileOp { BoundedFileReader.read(ByteArrayInputStream(byteArrayOf(1)), 0L, 0L) }.code,
+        )
+    }
+
+    @Test
     fun boundedFileReaderRejectsOverLimitAndNegativeLimit() {
         val negativeError = assertThrowsFileOp {
             BoundedFileReader.read(ByteArrayInputStream(byteArrayOf(1)), -1L)
@@ -159,7 +253,7 @@ class SafFilesTest {
     }
 
     @Test
-    fun saveGrantStoreDeduplicatesUrisAndIsSingleUse() {
+    fun saveGrantStoreAllowsDuplicateUrisForRustValidationAndIsSingleUse() {
         val store = SaveGrantStore()
 
         val blankErr = assertThrowsFileOp { store.register("  ") }
@@ -167,18 +261,15 @@ class SafFilesTest {
 
         val uri = "content://com.android.externalstorage.documents/document/primary%3Anew.kdbx"
         val grant1 = store.register(uri)
+        val grant2 = store.register(uri)
         assertTrue(grant1.isNotBlank())
-
-        val dupErr = assertThrowsFileOp { store.register(uri) }
-        assertEquals("alreadyExists", dupErr.code)
+        assertTrue(grant2.isNotBlank())
+        assertNotEquals(grant1, grant2)
 
         assertEquals(uri, store.take(grant1))
         val secondTakeErr = assertThrowsFileOp { store.take(grant1) }
         assertEquals("notFound", secondTakeErr.code)
 
-        // URI can be registered again after prior grant was consumed or discarded.
-        val grant2 = store.register(uri)
-        assertNotEquals(grant1, grant2)
         assertEquals(uri, store.discard(grant2))
         assertNull(store.discard(grant2))
 
@@ -363,15 +454,24 @@ class SafFilesTest {
         service.pickSaveFile("existing.kdbx", listOf("kdbx")) { nonEmptyPick = it }
         assertEquals("alreadyExists", (nonEmptyPick?.exceptionOrNull() as? FileOpException)?.code)
 
-        // Valid 0-byte target issues grant; picking same URI again while active fails with alreadyExists.
+        // Valid 0-byte target issues grant with destinationIdentity; duplicate pick issues distinct grant for Rust.
         nextUri = newUri
         var savePick1: Result<Map<String, Any?>?>? = null
         service.pickSaveFile("new.kdbx", listOf("kdbx")) { savePick1 = it }
-        val grant1 = savePick1!!.getOrThrow()!!["token"] as String
+        val saveMap1 = savePick1!!.getOrThrow()!!
+        val grant1 = saveMap1["token"] as String
+        assertEquals(
+            mapOf("scope" to "com.android.externalstorage.documents", "value" to "primary:new.kdbx:3:4"),
+            saveMap1["destinationIdentity"],
+        )
 
         var duplicatePick: Result<Map<String, Any?>?>? = null
         service.pickSaveFile("new.kdbx", listOf("kdbx")) { duplicatePick = it }
-        assertEquals("alreadyExists", (duplicatePick?.exceptionOrNull() as? FileOpException)?.code)
+        val saveMap2 = duplicatePick!!.getOrThrow()!!
+        val grant2SameUri = saveMap2["token"] as String
+        assertNotEquals(grant1, grant2SameUri)
+        assertEquals(saveMap1["destinationIdentity"], saveMap2["destinationIdentity"])
+        service.discardSaveGrant(grant2SameUri) {}
 
         // Discard deletes the 0-byte placeholder and releases URI for reuse.
         var discardResult: Result<Unit>? = null
@@ -545,6 +645,149 @@ class SafFilesTest {
         }
     }
 
+    @Test
+    fun missingDisplayNameReturnsNullAcrossPickOpenPickSaveAndWriteNewWithoutFabricating() {
+        val transport = FakeSafTransport()
+        val missingNameOpenUri = "content://com.android.externalstorage.documents/document/primary%3Aunnamed-open.kdbx"
+        val missingNameSaveUri = "content://com.android.externalstorage.documents/document/primary%3Aunnamed-save.kdbx"
+        transport.putFile(
+            uri = missingNameOpenUri,
+            displayName = null,
+            bytes = byteArrayOf(1, 2),
+            writable = true,
+            identity = FileIdentityValue("com.android.externalstorage.documents", "primary:unnamed-open.kdbx"),
+        )
+        transport.putFile(
+            uri = missingNameSaveUri,
+            displayName = null,
+            bytes = ByteArray(0),
+            writable = true,
+            identity = FileIdentityValue("com.android.externalstorage.documents", "primary:unnamed-save.kdbx"),
+        )
+
+        var pickedUri = missingNameOpenUri
+        val unnamedService = createService(transport) { _, onResult -> onResult(pickedUri) }
+        var unnamedOpenRes: Result<Map<String, Any?>?>? = null
+        unnamedService.pickOpenFile(listOf("kdbx")) { unnamedOpenRes = it }
+        val openMap = requireNotNull(unnamedOpenRes).getOrThrow()!!
+        assertEquals(missingNameOpenUri, openMap["reference"])
+        assertTrue("displayName key must be present", openMap.containsKey("displayName"))
+        assertNull("OS missing displayName must remain null, not parsed from URI", openMap["displayName"])
+        assertFalse(transport.releasedUris.contains(missingNameOpenUri))
+
+        pickedUri = missingNameSaveUri
+        var unnamedSaveRes: Result<Map<String, Any?>?>? = null
+        unnamedService.pickSaveFile("fallback.kdbx", listOf("kdbx")) { unnamedSaveRes = it }
+        val saveMap = requireNotNull(unnamedSaveRes).getOrThrow()!!
+        val grant = saveMap["token"] as String
+        assertTrue(grant.isNotEmpty())
+        assertTrue("displayName key must be present", saveMap.containsKey("displayName"))
+        assertNull("OS missing displayName must remain null, not fallback suggestedName or URI", saveMap["displayName"])
+        assertFalse(transport.deletedUris.contains(missingNameSaveUri))
+
+        var writeRes: Result<Map<String, Any?>>? = null
+        unnamedService.writeNewFile(grant, "payload".encodeToByteArray()) { writeRes = it }
+        val createdMap = requireNotNull(writeRes).getOrThrow()
+        assertEquals(missingNameSaveUri, createdMap["reference"])
+        assertTrue("displayName key must be present", createdMap.containsKey("displayName"))
+        assertNull(createdMap["displayName"])
+    }
+
+    @Test
+    fun readOnlyOperationsRunConcurrentlyWhileMutatingOperationsSerializeOnSharedPool() {
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(3)
+        val readBarrier = java.util.concurrent.CyclicBarrier(2)
+        val writeEntered = java.util.concurrent.CountDownLatch(1)
+        val releaseWrite = java.util.concurrent.CountDownLatch(1)
+        val activeMutations = java.util.concurrent.atomic.AtomicInteger(0)
+        val maxConcurrentMutations = java.util.concurrent.atomic.AtomicInteger(0)
+        val mutationOrder = java.util.Collections.synchronizedList(mutableListOf<String>())
+
+        val base = FakeSafTransport()
+        val uri1 = "content://com.android.externalstorage.documents/document/primary%3Ar1.kdbx"
+        val uri2 = "content://com.android.externalstorage.documents/document/primary%3Ar2.kdbx"
+        base.putFile(uri1, "r1.kdbx", "one".encodeToByteArray(), true, null)
+        base.putFile(uri2, "r2.kdbx", "two".encodeToByteArray(), true, null)
+
+        val concurrentTransport = object : SafTransport by base {
+            override fun readBounded(uriString: String, maxBytes: Long): Map<String, Any?> {
+                if (uriString == uri1 || uriString == uri2) {
+                    readBarrier.await(2, java.util.concurrent.TimeUnit.SECONDS)
+                }
+                return base.readBounded(uriString, maxBytes)
+            }
+
+            override fun openReplaceHandle(uriString: String): SafWriteHandle {
+                val delegate = base.openReplaceHandle(uriString)
+                return object : SafWriteHandle {
+                    override fun writeAndSync(bytes: ByteArray) {
+                        val active = activeMutations.incrementAndGet()
+                        maxConcurrentMutations.updateAndGet { maxOf(it, active) }
+                        try {
+                            val label = bytes.decodeToString()
+                            mutationOrder += label
+                            if (label == "mut-1") {
+                                writeEntered.countDown()
+                                assertTrue(releaseWrite.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                            }
+                            delegate.writeAndSync(bytes)
+                        } finally {
+                            activeMutations.decrementAndGet()
+                        }
+                    }
+
+                    override fun readIdentity(): FileIdentityValue? = delegate.readIdentity()
+                    override fun close() = delegate.close()
+                }
+            }
+        }
+
+        val service = SafFileService(
+            transport = concurrentTransport,
+            executor = pool,
+            mainPoster = { r -> r.run() },
+            pickerGateway = SafPickerGateway { _, onResult -> onResult(null) },
+        )
+        try {
+            // 1. Two readFile calls execute concurrently (barrier passes).
+            val r1 = java.util.concurrent.CountDownLatch(1)
+            val r2 = java.util.concurrent.CountDownLatch(1)
+            var res1: Result<Map<String, Any?>>? = null
+            var res2: Result<Map<String, Any?>>? = null
+            service.readFile(uri1, 1024L) { res1 = it; r1.countDown() }
+            service.readFile(uri2, 1024L) { res2 = it; r2.countDown() }
+            assertTrue(r1.await(3, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(r2.await(3, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(requireNotNull(res1).isSuccess)
+            assertTrue(requireNotNull(res2).isSuccess)
+
+            // 2. While mut-1 is blocked, mut-2 waits serially AND readFile still completes concurrently.
+            val m1 = java.util.concurrent.CountDownLatch(1)
+            val m2 = java.util.concurrent.CountDownLatch(1)
+            service.atomicReplace(uri1, "mut-1".encodeToByteArray()) { m1.countDown() }
+            assertTrue(writeEntered.await(3, java.util.concurrent.TimeUnit.SECONDS))
+            service.atomicReplace(uri2, "mut-2".encodeToByteArray()) { m2.countDown() }
+
+            // Non-barrier read on another URI must not be blocked behind mut-1.
+            val otherUri = "content://com.android.externalstorage.documents/document/primary%3Ar3.kdbx"
+            base.putFile(otherUri, "r3.kdbx", "three".encodeToByteArray(), true, null)
+            val r3 = java.util.concurrent.CountDownLatch(1)
+            service.readFile(otherUri, 1024L) { r3.countDown() }
+            assertTrue("readFile must not block behind mutating operation", r3.await(2, java.util.concurrent.TimeUnit.SECONDS))
+
+            // mut-2 must not have started while mut-1 is still in flight.
+            assertEquals(listOf("mut-1"), mutationOrder.toList())
+            releaseWrite.countDown()
+            assertTrue(m1.await(3, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(m2.await(3, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals(1, maxConcurrentMutations.get())
+            assertEquals(listOf("mut-1", "mut-2"), mutationOrder.toList())
+        } finally {
+            releaseWrite.countDown()
+            pool.shutdownNow()
+        }
+    }
+
     private class TestPosixException(val errnoCode: Int) : RuntimeException()
 
     private fun createService(
@@ -588,7 +831,7 @@ class SafFilesTest {
 
     private class FakeSafTransport : SafTransport {
         private data class FakeDocumentRecord(
-            var displayName: String,
+            var displayName: String?,
             var bytes: ByteArray,
             var writable: Boolean?,
             var identity: FileIdentityValue?,
@@ -603,7 +846,7 @@ class SafFilesTest {
 
         fun putFile(
             uri: String,
-            displayName: String,
+            displayName: String?,
             bytes: ByteArray,
             writable: Boolean?,
             identity: FileIdentityValue?,
@@ -625,7 +868,7 @@ class SafFilesTest {
             releasedUris.add(uriString)
         }
 
-        override fun queryMeta(uriString: String, fallbackName: String): SafDocumentMeta {
+        override fun queryMeta(uriString: String): SafDocumentMeta {
             val file = files[uriString] ?: throw FileNotFoundException(uriString)
             return SafDocumentMeta(
                 displayName = file.displayName,
@@ -685,7 +928,6 @@ class SafFilesTest {
 
         override fun readIdentityAndMeta(
             uriString: String,
-            fallbackName: String,
         ): Pair<FileIdentityValue?, SafDocumentMeta> {
             val file = files[uriString] ?: throw FileNotFoundException(uriString)
             return file.identity to SafDocumentMeta(

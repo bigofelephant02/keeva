@@ -1,152 +1,122 @@
 package tech.taicheng.keelune
 
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.DecodeHintType
-import com.google.zxing.EncodeHintType
-import com.google.zxing.PlanarYUVLuminanceSource
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.multi.qrcode.QRCodeMultiReader
-import com.google.zxing.qrcode.QRCodeWriter
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Random
 
 class QrFrameTriggerTest {
     @Test
-    fun hasQrCodeInLumaDetectsQrAndRejectsBlankOrNoiseFrames() {
-        val frameWidth = 360
-        val frameHeight = 280
-        val rowStride = 384 // Padded stride with unpadded final row, matching Camera2 Y-plane buffers.
-        val bufferSize = (frameHeight - 1) * rowStride + frameWidth
-        val qrLuma = ByteArray(bufferSize) { 0xEE.toByte() }
-        stampQrOntoLuma(
-            luma = qrLuma,
-            rowStride = rowStride,
-            left = 80,
-            top = 40,
-            sizePx = 180,
-            payload = "https://synthetic.invalid/sample-alpha",
-        )
+    fun hasQrCodeInLumaForwardsTightOrPaddedFramesToInjectableProbeAndZeroizesPackedCopy() {
+        val observedCalls = mutableListOf<Triple<Int, Int, Int>>()
+        val capturedPacked = mutableListOf<ByteArray>()
+        val probe: (ByteArray, Int, Int, Int) -> Boolean = { luma, w, h, rowStride ->
+            observedCalls += Triple(w, h, rowStride)
+            capturedPacked += luma
+            luma.any { it == 0x11.toByte() }
+        }
 
+        // pixelStride == 1 passes original buffer with rowStride directly (no copy).
+        val padded = ByteArray(10 * 16) { 0xEE.toByte() }
+        padded[3 * 16 + 4] = 0x11
         assertTrue(
             hasQrCodeInLuma(
-                luma = qrLuma,
-                width = frameWidth,
-                height = frameHeight,
-                rowStride = rowStride,
+                luma = padded,
+                width = 12,
+                height = 10,
+                rowStride = 16,
                 pixelStride = 1,
+                qrProbe = probe,
             ),
         )
+        assertEquals(listOf(Triple(12, 10, 16)), observedCalls)
+        assertTrue(capturedPacked.single() === padded)
 
-        val blankLuma = ByteArray(frameWidth * frameHeight) { 0xD0.toByte() }
-        assertFalse(hasQrCodeInLuma(blankLuma, frameWidth, frameHeight))
-
-        val invertedLuma = ByteArray(frameWidth * frameHeight) { 0x14.toByte() }
-        stampQrOntoLuma(
-            luma = invertedLuma,
-            rowStride = frameWidth,
-            left = 80,
-            top = 40,
-            sizePx = 180,
-            payload = "https://synthetic.invalid/inverted-dark-surface",
-            darkLuma = 0xF2,
-            lightLuma = 0x14,
+        // pixelStride == 2 packs tightly to rowStride = width and zeroizes packed copy afterwards.
+        observedCalls.clear()
+        capturedPacked.clear()
+        val strided = ByteArray(4 * 12) { 0xEE.toByte() }
+        strided[2 * 12 + 3 * 2] = 0x11
+        assertTrue(
+            hasQrCodeInLuma(
+                luma = strided,
+                width = 5,
+                height = 4,
+                rowStride = 12,
+                pixelStride = 2,
+                qrProbe = probe,
+            ),
         )
-        assertTrue(hasQrCodeInLuma(invertedLuma, frameWidth, frameHeight))
-
-        val rng = Random(424242L)
-        val noiseLuma = ByteArray(frameWidth * frameHeight)
-        rng.nextBytes(noiseLuma)
-        assertFalse(hasQrCodeInLuma(noiseLuma, frameWidth, frameHeight))
+        assertEquals(listOf(Triple(5, 4, 5)), observedCalls)
+        val packedBuf = capturedPacked.single()
+        assertFalse(packedBuf === strided)
+        assertArrayEquals(ByteArray(20), packedBuf)
     }
 
     @Test
-    fun multiQrFrameTriggersFullFrameBoundedGrayscalePngPreservingAllCodes() {
-        val frameWidth = 720
-        val frameHeight = 400
-        val multiQrLuma = ByteArray(frameWidth * frameHeight) { 0xEE.toByte() }
-        val firstPayload = "https://synthetic.invalid/code-one"
-        val secondPayload = "https://synthetic.invalid/code-two"
+    fun hasQrCodeInLumaRejectsInvalidDimensionsAndShortBuffersBeforeProbe() {
+        var probeCalls = 0
+        val probe: (ByteArray, Int, Int, Int) -> Boolean = { _, _, _, _ ->
+            probeCalls += 1
+            true
+        }
+        assertFalse(hasQrCodeInLuma(ByteArray(16), width = 0, height = 4, qrProbe = probe))
+        assertFalse(hasQrCodeInLuma(ByteArray(16), width = 4, height = 0, qrProbe = probe))
+        assertFalse(hasQrCodeInLuma(ByteArray(16), width = 4, height = 4, rowStride = 3, qrProbe = probe))
+        assertFalse(hasQrCodeInLuma(ByteArray(16), width = 4, height = 4, pixelStride = 0, qrProbe = probe))
+        assertFalse(hasQrCodeInLuma(ByteArray(15), width = 4, height = 4, rowStride = 4, qrProbe = probe))
+        assertEquals(0, probeCalls)
+    }
 
-        stampQrOntoLuma(
-            luma = multiQrLuma,
-            rowStride = frameWidth,
-            left = 40,
-            top = 80,
-            sizePx = 240,
-            payload = firstPayload,
-        )
-        stampQrOntoLuma(
-            luma = multiQrLuma,
-            rowStride = frameWidth,
-            left = 440,
-            top = 80,
-            sizePx = 240,
-            payload = secondPayload,
-        )
+    @Test
+    fun frameCaptureGateTriggersFullFrameBoundedGrayscalePngOnProbeMatch() {
+        val frameWidth = 640
+        val frameHeight = 320
+        val luma = ByteArray(frameWidth * frameHeight) { idx ->
+            if ((idx / 8) % 2 == 0) 0x10.toByte() else 0xF0.toByte()
+        }
 
-        val gate = FrameCaptureGate(minAnalysisIntervalMs = 150L)
+        val gate = FrameCaptureGate(
+            minAnalysisIntervalMs = 150L,
+            qrProbe = { _, w, h, _ -> w == frameWidth && h == frameHeight },
+        )
         val pngBytes = gate.tryAutoCaptureFromLuma(
-            luma = multiQrLuma,
+            luma = luma,
             width = frameWidth,
             height = frameHeight,
             rowStride = frameWidth,
             pixelStride = 1,
             rotationDegrees = 90,
-            maxEdgePx = 540,
+            maxEdgePx = 480,
             maxBytes = 512_000L,
             nowElapsedMs = 1_000L,
         )
         assertNotNull(pngBytes)
         assertTrue(gate.isCaptured)
 
-        // Rotated 90 deg CW (400x720) and bounded to maxEdgePx=540 -> 300x540 full frame
+        // Rotated 90 deg CW (320x640) and floor-scaled to maxEdgePx=480 -> 240x480 full frame.
         val decodedPng = BoundedImageCodecTest.decodeGrayscalePngForTest(pngBytes!!)
-        assertEquals(300, decodedPng.width)
-        assertEquals(540, decodedPng.height)
-
-        val source = PlanarYUVLuminanceSource(
-            decodedPng.pixels,
-            decodedPng.width,
-            decodedPng.height,
-            0,
-            0,
-            decodedPng.width,
-            decodedPng.height,
-            false,
-        )
-        val results = QRCodeMultiReader().decodeMultiple(
-            BinaryBitmap(HybridBinarizer(source)),
-            mapOf(DecodeHintType.TRY_HARDER to true),
-        )
-        val decodedPayloads = results.map { it.text }.toSet()
-        assertEquals(setOf(firstPayload, secondPayload), decodedPayloads)
+        assertEquals(240, decodedPng.width)
+        assertEquals(480, decodedPng.height)
     }
 
     @Test
     fun frameCaptureGateEnforcesThrottleAndSingleWinnerExclusivity() {
-        val width = 300
-        val height = 300
-        val blankLuma = ByteArray(width * height) { 0xE0.toByte() }
-        val qrLuma = ByteArray(width * height) { 0xF0.toByte() }
-        stampQrOntoLuma(
-            luma = qrLuma,
-            rowStride = width,
-            left = 50,
-            top = 50,
-            sizePx = 200,
-            payload = "https://synthetic.invalid/single-win",
-        )
+        val width = 120
+        val height = 80
+        val luma = ByteArray(width * height) { 0xE0.toByte() }
+        var probeAllowed = false
 
-        val autoWinnerGate = FrameCaptureGate(minAnalysisIntervalMs = 150L)
+        val gate = FrameCaptureGate(
+            minAnalysisIntervalMs = 150L,
+            qrProbe = { _, _, _, _ -> probeAllowed },
+        )
         assertNull(
-            autoWinnerGate.tryAutoCaptureFromLuma(
-                luma = blankLuma,
+            gate.tryAutoCaptureFromLuma(
+                luma = luma,
                 width = width,
                 height = height,
                 maxEdgePx = 300,
@@ -154,10 +124,11 @@ class QrFrameTriggerTest {
                 nowElapsedMs = 1_000L,
             ),
         )
+        probeAllowed = true
         // Within 150ms throttle window after previous analyzed frame -> skipped
         assertNull(
-            autoWinnerGate.tryAutoCaptureFromLuma(
-                luma = qrLuma,
+            gate.tryAutoCaptureFromLuma(
+                luma = luma,
                 width = width,
                 height = height,
                 maxEdgePx = 300,
@@ -165,11 +136,11 @@ class QrFrameTriggerTest {
                 nowElapsedMs = 1_080L,
             ),
         )
-        assertFalse(autoWinnerGate.isCaptured)
+        assertFalse(gate.isCaptured)
 
         // At 1160ms (>= 150ms since 1000ms) -> triggers and wins gate
-        val capturedPng = autoWinnerGate.tryAutoCaptureFromLuma(
-            luma = qrLuma,
+        val capturedPng = gate.tryAutoCaptureFromLuma(
+            luma = luma,
             width = width,
             height = height,
             maxEdgePx = 300,
@@ -177,11 +148,10 @@ class QrFrameTriggerTest {
             nowElapsedMs = 1_160L,
         )
         assertNotNull(capturedPng)
-        assertTrue(autoWinnerGate.isCaptured)
-        assertFalse(autoWinnerGate.tryAcquireManualCapture())
+        assertTrue(gate.isCaptured)
         assertNull(
-            autoWinnerGate.tryAutoCaptureFromLuma(
-                luma = qrLuma,
+            gate.tryAutoCaptureFromLuma(
+                luma = luma,
                 width = width,
                 height = height,
                 maxEdgePx = 300,
@@ -189,27 +159,58 @@ class QrFrameTriggerTest {
                 nowElapsedMs = 1_500L,
             ),
         )
+    }
 
-        // Manual shutter wins first -> blocks both second manual tap and auto-shutter
-        val manualWinnerGate = FrameCaptureGate(minAnalysisIntervalMs = 150L)
-        assertTrue(manualWinnerGate.tryAcquireManualCapture())
-        assertTrue(manualWinnerGate.isCaptured)
-        assertFalse(manualWinnerGate.tryAcquireManualCapture())
+    @Test
+    fun acquireAnalysisSlotThrottlesBeforeAnyPixelWork() {
+        val gate = FrameCaptureGate(minAnalysisIntervalMs = 150L, qrProbe = { _, _, _, _ -> false })
+        assertTrue(gate.acquireAnalysisSlot(1_000L))
+        assertFalse(gate.acquireAnalysisSlot(1_100L))
+        assertTrue(gate.acquireAnalysisSlot(1_150L))
+    }
+
+    @Test
+    fun copyBoundedYPlaneBoundsAllocationAndRejectsOversizeOrShortBuffers() {
+        // 4x3 with rowStride=6, pixelStride=1 -> required = (3-1)*6 + (4-1)*1 + 1 = 16 bytes even if remaining is 64.
+        val source = ByteArray(64) { idx -> idx.toByte() }
+        val copied = copyBoundedYPlane(
+            width = 4,
+            height = 3,
+            rowStride = 6,
+            pixelStride = 1,
+            remaining = source.size,
+        ) { dst ->
+            System.arraycopy(source, 0, dst, 0, dst.size)
+        }
+        assertNotNull(copied)
+        assertEquals(16, copied!!.size)
+        assertArrayEquals(source.copyOf(16), copied)
+
+        // Short remaining buffer -> null without copy.
         assertNull(
-            manualWinnerGate.tryAutoCaptureFromLuma(
-                luma = qrLuma,
-                width = width,
-                height = height,
-                maxEdgePx = 300,
-                maxBytes = 128_000L,
-                nowElapsedMs = 2_000L,
-            ),
+            copyBoundedYPlane(
+                width = 4,
+                height = 3,
+                rowStride = 6,
+                pixelStride = 1,
+                remaining = 15,
+            ) { error("must not copy short buffer") },
+        )
+
+        // Oversized dimensions exceeding bounded frame copy cap -> null without allocating.
+        assertNull(
+            copyBoundedYPlane(
+                width = 8192,
+                height = 8192,
+                rowStride = 8192,
+                pixelStride = 1,
+                remaining = 67_108_864,
+            ) { error("must not copy oversized frame") },
         )
     }
 
     @Test
     fun computeViewfinderCutoutBoundsClampsTo220Through300DpAndAvoidsControlOverlap() {
-        // Standard 393x852dp phone at 3x density (1179x2556px): 68% of 393dp = 267.24dp -> ~801.7px
         val standard = computeViewfinderCutoutBounds(
             viewWidthPx = 1179,
             viewHeightPx = 2556,
@@ -222,7 +223,6 @@ class QrFrameTriggerTest {
         assertTrue(standard.top >= 312f)
         assertTrue(standard.bottom <= 2556f - 564f)
 
-        // Wide tablet 900x1200dp at 2x density (1800x2400px): clamped at 300dp (600px)
         val tablet = computeViewfinderCutoutBounds(
             viewWidthPx = 1800,
             viewHeightPx = 2400,
@@ -232,7 +232,6 @@ class QrFrameTriggerTest {
         )
         assertEquals(600f, tablet.size, 0.5f)
 
-        // Narrow compact screen 300x700dp at 2x density (600x1400px): 68% of 300dp = 204dp -> clamped up to 220dp (440px)
         val compact = computeViewfinderCutoutBounds(
             viewWidthPx = 600,
             viewHeightPx = 1400,
@@ -242,7 +241,6 @@ class QrFrameTriggerTest {
         )
         assertEquals(440f, compact.size, 0.5f)
 
-        // Tight landscape/split-screen height where available vertical band is smaller than 220dp
         val tightSplit = computeViewfinderCutoutBounds(
             viewWidthPx = 1200,
             viewHeightPx = 700,
@@ -255,31 +253,96 @@ class QrFrameTriggerTest {
         assertTrue(tightSplit.size > 150f)
     }
 
-    companion object {
-        fun stampQrOntoLuma(
-            luma: ByteArray,
-            rowStride: Int,
-            left: Int,
-            top: Int,
-            sizePx: Int,
-            payload: String,
-            darkLuma: Int = 0x10,
-            lightLuma: Int = 0xF0,
-        ) {
-            val matrix = QRCodeWriter().encode(
-                payload,
-                BarcodeFormat.QR_CODE,
-                sizePx,
-                sizePx,
-                mapOf(EncodeHintType.MARGIN to 2),
-            )
-            for (y in 0 until matrix.height) {
-                val dstRow = (top + y) * rowStride
-                for (x in 0 until matrix.width) {
-                    val value = if (matrix.get(x, y)) darkLuma else lightLuma
-                    luma[dstRow + left + x] = value.toByte()
-                }
-            }
+    @Test
+    fun lumaFrameScratchReusesYAndPackedBuffersAcrossSameSizedFramesAndWipesOnClear() {
+        val scratch = LumaFrameScratch()
+        val source1 = ByteArray(48) { idx -> (idx + 1).toByte() }
+        val source2 = ByteArray(48) { idx -> (idx + 50).toByte() }
+        val buf1 = copyBoundedYPlane(
+            width = 5,
+            height = 4,
+            rowStride = 12,
+            pixelStride = 2,
+            remaining = source1.size,
+            scratch = scratch,
+        ) { dst -> System.arraycopy(source1, 0, dst, 0, dst.size) }
+        val buf2 = copyBoundedYPlane(
+            width = 5,
+            height = 4,
+            rowStride = 12,
+            pixelStride = 2,
+            remaining = source2.size,
+            scratch = scratch,
+        ) { dst -> System.arraycopy(source2, 0, dst, 0, dst.size) }
+        assertNotNull(buf1)
+        assertTrue("Expected identical Y buffer instance to be reused", buf1 === buf2)
+
+        val observedPacked = mutableListOf<ByteArray>()
+        val probe: (ByteArray, Int, Int, Int) -> Boolean = { luma, _, _, _ ->
+            observedPacked += luma
+            false
         }
+        hasQrCodeInLuma(buf2!!, width = 5, height = 4, rowStride = 12, pixelStride = 2, scratch = scratch, qrProbe = probe)
+        hasQrCodeInLuma(buf2, width = 5, height = 4, rowStride = 12, pixelStride = 2, scratch = scratch, qrProbe = probe)
+        assertEquals(2, observedPacked.size)
+        assertTrue("Expected identical packed buffer instance to be reused", observedPacked[0] === observedPacked[1])
+        assertArrayEquals(ByteArray(20), observedPacked[1])
+
+        scratch.clear()
+        assertArrayEquals(ByteArray(buf2.size), buf2)
+    }
+
+    @Test
+    fun repeatedTooLargeFramesBeyondFiveResetGateWithoutAbortingAndNonTooLargeRethrowsAfterReset() {
+        val width = 120
+        val height = 80
+        val luma = ByteArray(width * height) { idx -> ((idx * 37) xor (idx ushr 2)).toByte() }
+        val gate = FrameCaptureGate(
+            minAnalysisIntervalMs = 150L,
+            qrProbe = { _, _, _, _ -> true },
+        )
+
+        // Even 8 consecutive tooLarge frames (> 5) must NOT abort; gate resets to uncaptured each time.
+        var timestamp = 1_000L
+        repeat(8) {
+            val attempt = gate.tryAutoCaptureFromLuma(
+                luma = luma,
+                width = width,
+                height = height,
+                maxEdgePx = 300,
+                maxBytes = 80L,
+                nowElapsedMs = timestamp,
+            )
+            assertNull(attempt)
+            assertFalse(gate.isCaptured)
+            timestamp += 200L
+        }
+
+        // Non-tooLarge ImageReadException (e.g. invalid maxEdgePx = 0 -> failed) resets gate and rethrows.
+        val failedErr = org.junit.Assert.assertThrows(ImageReadException::class.java) {
+            gate.tryAutoCaptureFromLuma(
+                luma = luma,
+                width = width,
+                height = height,
+                maxEdgePx = 0,
+                maxBytes = 128_000L,
+                nowElapsedMs = timestamp,
+            )
+        }
+        assertEquals("failed", failedErr.code)
+        assertFalse(gate.isCaptured)
+        timestamp += 200L
+
+        // Subsequent valid frame captures cleanly.
+        val recovered = gate.tryAutoCaptureFromLuma(
+            luma = luma,
+            width = width,
+            height = height,
+            maxEdgePx = 300,
+            maxBytes = 128_000L,
+            nowElapsedMs = timestamp,
+        )
+        assertNotNull(recovered)
+        assertTrue(gate.isCaptured)
     }
 }

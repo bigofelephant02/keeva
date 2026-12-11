@@ -3,23 +3,37 @@
 mod tests {
     use super::*;
     use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    #[derive(Default)]
+    struct FakeClock(AtomicU64);
+
+    impl crate::Clock for FakeClock {
+        fn wall_ms(&self) -> u64 {
+            self.0.load(Ordering::SeqCst)
+        }
+        fn monotonic_ms(&self) -> u64 {
+            self.0.load(Ordering::SeqCst)
+        }
+    }
 
     #[test]
     fn u_web_02_upload_enforces_declared_bounds_and_strict_encoding() {
+        let clock = Arc::new(FakeClock::default());
         for (total, chunks, mime, expected) in [
-            (0, 1, "image/png", "invalidUpload"),
-            (1, 0, "image/png", "invalidUpload"),
-            (1, 65, "image/png", "invalidUpload"),
-            (2_097_153, 64, "image/png", "tooLarge"),
-            (1, 1, "image/gif", "unsupportedFormat"),
-            (32_769, 1, "image/png", "invalidUpload"),
+            (0, 1, "image/png", WebTotpBindError::InvalidUpload),
+            (1, 0, "image/png", WebTotpBindError::InvalidUpload),
+            (1, 65, "image/png", WebTotpBindError::InvalidUpload),
+            (2_097_153, 64, "image/png", WebTotpBindError::TooLarge),
+            (1, 1, "image/gif", WebTotpBindError::UnsupportedFormat),
+            (32_769, 1, "image/png", WebTotpBindError::InvalidUpload),
         ] {
             assert!(
-                Upload::begin(total, chunks, mime, 10).err() == Some(expected),
+                Upload::begin(total, chunks, mime, 10, clock.clone()).err() == Some(expected),
                 "invalid declaration is rejected"
             );
         }
-        let mut largest = Upload::begin(MAX_UPLOAD_BYTES, 64, "image/jpeg", 10)
+        let mut largest = Upload::begin(MAX_UPLOAD_BYTES, 64, "image/jpeg", 10, clock.clone())
             .expect("maximum valid declaration");
         let data = URL_SAFE_NO_PAD.encode([7; 32_768]);
         for index in 0..64 {
@@ -32,7 +46,8 @@ mod tests {
             );
         }
         for data in ["", "AA==", "AB", "a+", "a/", "AA\n"] {
-            let mut upload = Upload::begin(1, 1, "image/png", 10).expect("valid declaration");
+            let mut upload =
+                Upload::begin(1, 1, "image/png", 10, clock.clone()).expect("valid declaration");
             assert!(
                 upload.chunk(0, data, 11).is_err(),
                 "noncanonical chunk is rejected"
@@ -46,13 +61,15 @@ mod tests {
 
     #[test]
     fn u_web_03_upload_rejects_duplicate_missing_bytes_and_timeout() {
+        let clock = Arc::new(FakeClock::default());
         for (index, data, now, expected) in [
-            (1, "AQ", 11, "invalidUpload"),
-            (0, "AQI", 11, "invalidUpload"),
-            (0, "AQ", 15_010, "timeout"),
-            (0, "AQ", 9, "timeout"),
+            (1, "AQ", 11, WebTotpBindError::InvalidUpload),
+            (0, "AQI", 11, WebTotpBindError::InvalidUpload),
+            (0, "AQ", 15_010, WebTotpBindError::Timeout),
+            (0, "AQ", 9, WebTotpBindError::Timeout),
         ] {
-            let mut upload = Upload::begin(1, 1, "image/png", 10).expect("valid declaration");
+            let mut upload =
+                Upload::begin(1, 1, "image/png", 10, clock.clone()).expect("valid declaration");
             assert!(
                 upload.chunk(index, data, now).err() == Some(expected),
                 "sequence and lifetime are enforced"
@@ -62,13 +79,15 @@ mod tests {
                 "terminal failure releases all image bytes"
             );
         }
-        let mut upload = Upload::begin(3, 2, "image/png", 10).expect("valid declaration");
+        let mut upload =
+            Upload::begin(3, 2, "image/png", 10, clock.clone()).expect("valid declaration");
         assert!(upload.chunk(0, "AQ", 11).is_ok());
         assert!(
             upload.chunk(0, "Ag", 12).is_err(),
             "duplicate chunk terminates upload"
         );
-        let mut short = Upload::begin(3, 2, "image/png", 10).expect("valid declaration");
+        let mut short =
+            Upload::begin(3, 2, "image/png", 10, clock.clone()).expect("valid declaration");
         assert!(short.chunk(0, "AQ", 11).is_ok());
         assert!(
             short.chunk(1, "Ag", 12).is_err(),
@@ -78,7 +97,8 @@ mod tests {
 
     #[test]
     fn u_web_01_upload_preserves_budget_and_sequence() {
-        let mut upload = Upload::begin(3, 2, "image/png", 100).expect("valid declaration");
+        let clock = Arc::new(FakeClock::default());
+        let mut upload = Upload::begin(3, 2, "image/png", 100, clock).expect("valid declaration");
         assert!(matches!(
             upload.chunk(0, &URL_SAFE_NO_PAD.encode([1]), 101),
             Ok(None)
@@ -93,15 +113,72 @@ mod tests {
             "completed upload cannot repeat"
         );
     }
+
+    #[test]
+    fn u_web_04_upload_expires_on_injected_monotonic_clock_without_wall_advance() {
+        let clock = Arc::new(FakeClock(AtomicU64::new(500)));
+        let mut upload =
+            Upload::begin(3, 2, "image/png", 100, clock.clone()).expect("valid declaration");
+        clock.0.fetch_add(UPLOAD_TIMEOUT_MS - 1, Ordering::SeqCst);
+        assert!(matches!(upload.chunk(0, "AQ", 101), Ok(None)));
+        clock.0.fetch_add(1, Ordering::SeqCst);
+        assert_eq!(
+            upload.chunk(1, "AgM", 102).err(),
+            Some(WebTotpBindError::Timeout)
+        );
+        assert!(upload.bytes.is_empty() && upload.finished);
+    }
+
+    #[test]
+    fn u_web_05_parse_and_upload_errors_map_typed_variants_to_exact_wire_codes() {
+        let valid_id = URL_SAFE_NO_PAD.encode([7u8; 16]);
+        let invalid_json = serde_json::to_vec(&serde_json::json!({
+            "type": "webTotpBegin",
+            "requestId": valid_id,
+            "unexpected": true
+        }))
+        .unwrap();
+        assert!(matches!(
+            parse(&invalid_json, None),
+            Some(Err((ref id, WebTotpBindError::InvalidUpload))) if id == &valid_id
+        ));
+        let bad_id_json = serde_json::to_vec(&serde_json::json!({
+            "type": "webTotpBegin",
+            "requestId": "not-valid-id"
+        }))
+        .unwrap();
+        assert!(matches!(
+            parse(&bad_id_json, None),
+            Some(Err((ref id, WebTotpBindError::Denied))) if id.is_empty()
+        ));
+        let unowned_cancel = serde_json::to_vec(&serde_json::json!({
+            "type": "cancel",
+            "requestId": valid_id
+        }))
+        .unwrap();
+        assert!(parse(&unowned_cancel, None).is_none());
+
+        for (error, code) in [
+            (WebTotpBindError::InvalidUpload, "invalidUpload"),
+            (WebTotpBindError::TooLarge, "tooLarge"),
+            (WebTotpBindError::UnsupportedFormat, "unsupportedFormat"),
+            (WebTotpBindError::Unavailable, "unavailable"),
+            (WebTotpBindError::Timeout, "timeout"),
+            (WebTotpBindError::Denied, "denied"),
+        ] {
+            assert_eq!(error.code(), code);
+        }
+    }
 }
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use std::sync::Arc;
 use zeroize::Zeroizing;
 
-pub(crate) const UPLOAD_TIMEOUT_MS: u64 = 15_000;
-pub(crate) const MAX_UPLOAD_BYTES: usize = 2 * 1024 * 1024;
-const MAX_CHUNKS: u32 = 64;
-const CHUNK_BYTES: usize = 32_768;
+pub(crate) const UPLOAD_TIMEOUT_MS: u64 = super::protocol_constants::UPLOAD_TIMEOUT_MS;
+pub(crate) const MAX_UPLOAD_BYTES: usize = super::protocol_constants::MAX_CAPTURE_BYTES;
+const MAX_CHUNKS: u32 = super::protocol_constants::MAX_CHUNKS;
+const CHUNK_BYTES: usize = super::protocol_constants::CHUNK_BYTES;
 
 pub(crate) struct Upload {
     bytes: Zeroizing<Vec<u8>>,
@@ -109,7 +186,8 @@ pub(crate) struct Upload {
     chunks: u32,
     next: u32,
     started: u64,
-    monotonic: std::time::Instant,
+    monotonic_start: u64,
+    clock: Arc<dyn crate::Clock>,
     finished: bool,
 }
 
@@ -119,30 +197,35 @@ impl Upload {
         chunks: u32,
         mime: &str,
         now: u64,
-    ) -> Result<Self, &'static str> {
+        clock: Arc<dyn crate::Clock>,
+    ) -> Result<Self, WebTotpBindError> {
         if total == 0 || chunks == 0 || chunks > MAX_CHUNKS {
-            return Err("invalidUpload");
+            return Err(WebTotpBindError::InvalidUpload);
         }
         if total > MAX_UPLOAD_BYTES {
-            return Err("tooLarge");
+            return Err(WebTotpBindError::TooLarge);
         }
         if !matches!(mime, "image/png" | "image/jpeg") {
-            return Err("unsupportedFormat");
+            return Err(WebTotpBindError::UnsupportedFormat);
         }
         if total > chunks as usize * CHUNK_BYTES || total < chunks as usize {
-            return Err("invalidUpload");
+            return Err(WebTotpBindError::InvalidUpload);
         }
         // The only image allocation has the declared final capacity. No secret
         // image bytes survive a reallocation or an abandoned upload.
         let mut bytes = Zeroizing::new(Vec::new());
-        bytes.try_reserve_exact(total).map_err(|_| "unavailable")?;
+        bytes
+            .try_reserve_exact(total)
+            .map_err(|_| WebTotpBindError::Unavailable)?;
+        let monotonic_start = clock.monotonic_ms();
         Ok(Self {
             bytes,
             total,
             chunks,
             next: 0,
             started: now,
-            monotonic: std::time::Instant::now(),
+            monotonic_start,
+            clock,
             finished: false,
         })
     }
@@ -152,8 +235,9 @@ impl Upload {
     }
 
     pub(crate) fn expired(&self, now: u64) -> bool {
+        let monotonic_end = self.monotonic_start.saturating_add(UPLOAD_TIMEOUT_MS);
         !(self.started..self.deadline()).contains(&now)
-            || self.monotonic.elapsed().as_millis() >= u128::from(UPLOAD_TIMEOUT_MS)
+            || !(self.monotonic_start..monotonic_end).contains(&self.clock.monotonic_ms())
     }
 
     pub(crate) fn chunk(
@@ -161,7 +245,7 @@ impl Upload {
         index: u32,
         data: &str,
         now: u64,
-    ) -> Result<Option<Zeroizing<Vec<u8>>>, &'static str> {
+    ) -> Result<Option<Zeroizing<Vec<u8>>>, WebTotpBindError> {
         let result = self.append(index, data, now);
         if result.is_err() {
             self.finished = true;
@@ -175,9 +259,9 @@ impl Upload {
         index: u32,
         data: &str,
         now: u64,
-    ) -> Result<Option<Zeroizing<Vec<u8>>>, &'static str> {
+    ) -> Result<Option<Zeroizing<Vec<u8>>>, WebTotpBindError> {
         if self.expired(now) {
-            return Err("timeout");
+            return Err(WebTotpBindError::Timeout);
         }
         if self.finished
             || index != self.next
@@ -186,22 +270,22 @@ impl Upload {
             || data.len() > CHUNK_BYTES.div_ceil(3) * 4
             || data.contains('=')
         {
-            return Err("invalidUpload");
+            return Err(WebTotpBindError::InvalidUpload);
         }
         // Decode to a fixed bounded scratch buffer; strict decoder rejects
         // padding, alternate alphabets and noncanonical trailing bits.
         let mut raw = Zeroizing::new([0u8; CHUNK_BYTES]);
         let count = URL_SAFE_NO_PAD
             .decode_slice(data, &mut *raw)
-            .map_err(|_| "invalidUpload")?;
+            .map_err(|_| WebTotpBindError::InvalidUpload)?;
         if count == 0 || count > self.total.saturating_sub(self.bytes.len()) {
-            return Err("invalidUpload");
+            return Err(WebTotpBindError::InvalidUpload);
         }
         self.bytes.extend_from_slice(&raw[..count]);
         self.next += 1;
         if self.next == self.chunks {
             if self.bytes.len() != self.total {
-                return Err("invalidUpload");
+                return Err(WebTotpBindError::InvalidUpload);
             }
             self.finished = true;
             Ok(Some(std::mem::replace(
@@ -210,7 +294,7 @@ impl Upload {
             )))
         } else {
             if self.bytes.len() >= self.total {
-                return Err("invalidUpload");
+                return Err(WebTotpBindError::InvalidUpload);
             }
             Ok(None)
         }
@@ -342,6 +426,7 @@ pub struct WebTotpBindView {
     pub prefill_url: String,
     pub entries: Vec<WebTotpBindEntry>,
     pub phase: WebTotpBindPhase,
+    pub can_save: bool,
 }
 impl std::fmt::Debug for WebTotpBindView {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -369,7 +454,6 @@ pub struct WebTotpBindConfirm {
 
 use super::requests::{Context, Lifetime, UnlockLease, valid_id};
 use serde::Deserialize;
-use std::sync::Arc;
 
 #[derive(Deserialize)]
 #[serde(
@@ -470,7 +554,7 @@ impl Capture {
         )
     }
     pub(crate) fn web_target(context: &Context, page_url: &str) -> Option<super::matching::Target> {
-        if page_url.len() > 2048 || page_url.chars().any(char::is_control) {
+        if !super::protocol_constants::is_valid_page_url(page_url) {
             return None;
         }
         let address = crate::url::website_address(page_url).ok()?;
@@ -487,15 +571,17 @@ impl Capture {
         {
             return None;
         }
-        super::matching::Target::new(&context.top_origin, &context.top_origin)?;
-        super::matching::Target::new(&context.frame_origin, &context.frame_origin)
+        if context.top_origin != context.frame_origin {
+            super::matching::Target::parse_single_origin(&context.top_origin)?;
+        }
+        Some(super::matching::Target::from_origin_url(address))
     }
 }
 
 pub(crate) fn parse(
     input: &[u8],
     owned: Option<&str>,
-) -> Option<Result<Input, (String, &'static str)>> {
+) -> Option<Result<Input, (String, WebTotpBindError)>> {
     #[derive(Deserialize)]
     struct Header {
         #[serde(rename = "type")]
@@ -514,9 +600,12 @@ pub(crate) fn parse(
         return None;
     }
     if !valid_id(&header.id) {
-        return Some(Err((String::new(), "denied")));
+        return Some(Err((String::new(), WebTotpBindError::Denied)));
     }
-    Some(serde_json::from_slice::<Input>(input).map_err(|_| (header.id, "invalidUpload")))
+    Some(
+        serde_json::from_slice::<Input>(input)
+            .map_err(|_| (header.id, WebTotpBindError::InvalidUpload)),
+    )
 }
 
 pub(crate) fn decode_error(error: crate::totp::qr::DecodeError) -> WebTotpBindError {

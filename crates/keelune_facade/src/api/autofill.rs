@@ -1,20 +1,11 @@
 //! Autofill settings, pairing decisions, and local transport events.
 
 use super::session::{ReplyView, core};
-use keelune_core::{LocalIpcEvent, Zeroizing, autofill::AutofillIssue};
+use keelune_core::{LocalIpcEvent, Zeroizing};
 
 pub enum AutofillIssueView {
     SecureStore,
     Connection,
-}
-
-impl From<AutofillIssue> for AutofillIssueView {
-    fn from(issue: AutofillIssue) -> Self {
-        match issue {
-            AutofillIssue::SecureStore => Self::SecureStore,
-            AutofillIssue::Connection => Self::Connection,
-        }
-    }
 }
 
 pub struct AutofillPairingView {
@@ -45,7 +36,6 @@ pub fn autofill_view() -> AutofillView {
     }
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn autofill_set_enabled(enabled: bool) -> ReplyView {
     core().autofill_set_enabled(enabled).into()
 }
@@ -55,7 +45,6 @@ pub fn autofill_decide_pairing(id: String, approved: bool) -> ReplyView {
     core().autofill_decide_pairing(&id, approved).into()
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn autofill_revoke_client(id: String) -> ReplyView {
     core().autofill_revoke_client(&id).into()
 }
@@ -106,16 +95,6 @@ pub enum WebTotpMatchLevelView {
     Manual,
 }
 
-impl From<keelune_core::WebTotpMatchLevel> for WebTotpMatchLevelView {
-    fn from(level: keelune_core::WebTotpMatchLevel) -> Self {
-        match level {
-            keelune_core::WebTotpMatchLevel::Host => Self::Host,
-            keelune_core::WebTotpMatchLevel::Site => Self::Site,
-            keelune_core::WebTotpMatchLevel::Manual => Self::Manual,
-        }
-    }
-}
-
 #[derive(Clone, Copy)]
 pub enum WebTotpBindErrorView {
     Unsupported,
@@ -138,34 +117,6 @@ pub enum WebTotpBindErrorView {
     InvalidConfig,
     SaveFailed,
     ReadbackUncertain,
-}
-
-impl From<keelune_core::WebTotpBindError> for WebTotpBindErrorView {
-    fn from(error: keelune_core::WebTotpBindError) -> Self {
-        use keelune_core::WebTotpBindError as E;
-        match error {
-            E::Unsupported => Self::Unsupported,
-            E::Unavailable => Self::Unavailable,
-            E::Busy => Self::Busy,
-            E::Denied => Self::Denied,
-            E::Cancelled => Self::Cancelled,
-            E::Timeout => Self::Timeout,
-            E::ReadOnly => Self::ReadOnly,
-            E::DraftActive => Self::DraftActive,
-            E::SaveBlocked => Self::SaveBlocked,
-            E::InvalidUpload => Self::InvalidUpload,
-            E::TooLarge => Self::TooLarge,
-            E::UnsupportedFormat => Self::UnsupportedFormat,
-            E::InvalidImage => Self::InvalidImage,
-            E::NoQrFound => Self::NoQrFound,
-            E::NotOtpAuth => Self::NotOtpAuth,
-            E::UnsupportedHotp => Self::UnsupportedHotp,
-            E::MultipleQrCodes => Self::MultipleQrCodes,
-            E::InvalidConfig => Self::InvalidConfig,
-            E::SaveFailed => Self::SaveFailed,
-            E::ReadbackUncertain => Self::ReadbackUncertain,
-        }
-    }
 }
 
 pub struct WebTotpBindEntryView {
@@ -192,29 +143,6 @@ pub enum WebTotpBindPhaseView {
     },
 }
 
-impl From<keelune_core::WebTotpBindPhase> for WebTotpBindPhaseView {
-    fn from(phase: keelune_core::WebTotpBindPhase) -> Self {
-        use keelune_core::WebTotpBindPhase as P;
-        match phase {
-            P::PendingConfirm => Self::PendingConfirm,
-            P::Saving => Self::Saving,
-            P::ReadbackUncertain => Self::ReadbackUncertain,
-            P::Completed {
-                entry,
-                group,
-                filled,
-            } => Self::Completed {
-                entry_id: entry,
-                group_id: group,
-                filled,
-            },
-            P::Failed { error } => Self::Failed {
-                error: error.into(),
-            },
-        }
-    }
-}
-
 /// Safe projection of one web TOTP bind. The otpauth secret never crosses.
 pub struct WebTotpBindView {
     pub bind_id: String,
@@ -235,43 +163,7 @@ pub struct WebTotpBindView {
     pub prefill_url: String,
     pub entries: Vec<WebTotpBindEntryView>,
     pub phase: WebTotpBindPhaseView,
-}
-
-impl From<keelune_core::WebTotpBindView> for WebTotpBindView {
-    fn from(view: keelune_core::WebTotpBindView) -> Self {
-        Self {
-            bind_id: view.bind_id,
-            request_id: view.request_id,
-            session: view.session,
-            page_url: view.page_url,
-            top_origin: view.top_origin,
-            frame_origin: view.frame_origin,
-            cross_site_iframe: view.cross_site_iframe,
-            issuer: view.issuer,
-            account: view.account,
-            digits: view.digits,
-            period: view.period,
-            current_code: view.current_code.map(|code| code.as_str().to_owned()),
-            valid_until_ms: view.valid_until_ms,
-            prefill_title: view.prefill_title,
-            prefill_username: view.prefill_username,
-            prefill_url: view.prefill_url,
-            entries: view
-                .entries
-                .into_iter()
-                .map(|entry| WebTotpBindEntryView {
-                    entry_id: entry.entry,
-                    group_id: entry.group,
-                    title: entry.title,
-                    username: entry.username,
-                    match_level: entry.match_level.into(),
-                    requires_overwrite_confirm: entry.requires_overwrite_confirm,
-                    requires_cross_site_confirm: entry.requires_cross_site_confirm,
-                })
-                .collect(),
-            phase: view.phase.into(),
-        }
-    }
+    pub can_save: bool,
 }
 
 pub enum WebTotpBindTargetInput {
@@ -285,23 +177,6 @@ pub enum WebTotpBindTargetInput {
     },
 }
 
-impl From<WebTotpBindTargetInput> for keelune_core::WebTotpBindTarget {
-    fn from(target: WebTotpBindTargetInput) -> Self {
-        match target {
-            WebTotpBindTargetInput::Existing { entry_id } => Self::Existing { entry: entry_id },
-            WebTotpBindTargetInput::NewLogin {
-                title,
-                username,
-                url,
-            } => Self::NewLogin {
-                title,
-                username,
-                url,
-            },
-        }
-    }
-}
-
 pub struct WebTotpBindConfirmInput {
     pub bind_id: String,
     pub target: WebTotpBindTargetInput,
@@ -309,22 +184,15 @@ pub struct WebTotpBindConfirmInput {
     pub cross_site_confirmed: bool,
 }
 
-impl From<WebTotpBindConfirmInput> for keelune_core::WebTotpBindConfirm {
-    fn from(input: WebTotpBindConfirmInput) -> Self {
-        Self {
-            bind_id: input.bind_id,
-            target: input.target.into(),
-            overwrite_confirmed: input.overwrite_confirmed,
-            cross_site_confirmed: input.cross_site_confirmed,
-        }
-    }
-}
-
 #[flutter_rust_bridge::frb(sync)]
 pub fn autofill_web_totp_bind_view()
 -> Result<Option<WebTotpBindView>, super::session::OpenErrorView> {
-    let now_ms = super::session::now_ms_i64()?;
-    Ok(core().web_totp_bind_view(now_ms).map(Into::into))
+    Ok(core().web_totp_bind_view_now()?.map(Into::into))
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn autofill_can_save_web_totp_bind(input: WebTotpBindConfirmInput) -> bool {
+    core().can_save_web_totp_bind(input.into())
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -342,10 +210,283 @@ pub fn autofill_dismiss_web_totp_bind(bind_id: String) -> ReplyView {
     core().dismiss_web_totp_bind(&bind_id).into()
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SystemAutofillFieldSetView {
+    Username,
+    Password,
+    UsernamePassword,
+    Totp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SystemAutofillTargetView {
+    pub app_id: Option<String>,
+    pub web_domain: Option<String>,
+    pub web_scheme: Option<String>,
+    pub web_origin_verified_by_os: bool,
+    pub raw_verified_origin: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SystemAutofillQueryView {
+    pub target: SystemAutofillTargetView,
+    pub field_set: SystemAutofillFieldSetView,
+    pub search: Option<String>,
+    pub require_username_and_password: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SystemAutofillMatchLevelView {
+    App,
+    Host,
+    Site,
+    Manual,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct SystemAutofillCandidateView {
+    pub entry_token: String,
+    pub title: String,
+    pub username: String,
+    pub primary_display: Option<String>,
+    pub secondary_display: Option<String>,
+    pub has_totp: bool,
+    pub match_level: SystemAutofillMatchLevelView,
+    pub requires_confirmation: bool,
+}
+
+impl std::fmt::Debug for SystemAutofillCandidateView {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SystemAutofillCandidateView")
+            .field("has_title", &(!self.title.is_empty()))
+            .field("has_username", &(!self.username.is_empty()))
+            .field("has_primary_display", &self.primary_display.is_some())
+            .field("has_secondary_display", &self.secondary_display.is_some())
+            .field("has_totp", &self.has_totp)
+            .field("match_level", &self.match_level)
+            .field("requires_confirmation", &self.requires_confirmation)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub enum SystemAutofillQueryResultView {
+    Locked {
+        has_target_vault: bool,
+    },
+    Candidates {
+        target_label: String,
+        show_app_search: bool,
+        items: Vec<SystemAutofillCandidateView>,
+    },
+}
+
+impl std::fmt::Debug for SystemAutofillQueryResultView {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Locked { has_target_vault } => f
+                .debug_struct("Locked")
+                .field("has_target_vault", has_target_vault)
+                .finish(),
+            Self::Candidates {
+                target_label,
+                show_app_search,
+                items,
+            } => f
+                .debug_struct("Candidates")
+                .field("has_target_label", &(!target_label.is_empty()))
+                .field("show_app_search", show_app_search)
+                .field("item_count", &items.len())
+                .finish_non_exhaustive(),
+        }
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn system_autofill_query(
+    query: SystemAutofillQueryView,
+    now_ms: u64,
+) -> SystemAutofillQueryResultView {
+    let query: keelune_core::SystemFillQuery = query.into();
+    core().system_autofill_query(&query, now_ms).into()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{WebTotpBindConfirmInput, WebTotpBindPhaseView, WebTotpBindTargetInput};
-    use keelune_core::{WebTotpBindConfirm, WebTotpBindPhase, WebTotpBindTarget};
+    use super::{
+        SystemAutofillCandidateView, SystemAutofillFieldSetView, SystemAutofillMatchLevelView,
+        SystemAutofillQueryResultView, SystemAutofillQueryView, SystemAutofillTargetView,
+        WebTotpBindConfirmInput, WebTotpBindPhaseView, WebTotpBindTargetInput, WebTotpBindView,
+        autofill_can_save_web_totp_bind, system_autofill_query,
+    };
+    use keelune_core::{
+        SystemFillCandidate, SystemFillMatchLevel, SystemFillQueryResult, WebTotpBindConfirm,
+        WebTotpBindPhase, WebTotpBindTarget, Zeroizing,
+    };
+
+    #[test]
+    fn raw_verified_origin_delegates_to_core_and_untrusted_flag_is_ignored() {
+        let verified: keelune_core::SystemFillTarget = SystemAutofillTargetView {
+            app_id: Some("com.android.chrome".into()),
+            web_domain: Some("spoofed.invalid".into()),
+            web_scheme: Some("http".into()),
+            web_origin_verified_by_os: false,
+            raw_verified_origin: Some("https://Login.Example.Invalid:8443".into()),
+        }
+        .into();
+        assert_eq!(verified.app_id.as_deref(), Some("com.android.chrome"));
+        assert_eq!(
+            verified.web_domain.as_deref(),
+            Some("login.example.invalid:8443")
+        );
+        assert_eq!(verified.web_scheme.as_deref(), Some("https"));
+        assert!(verified.web_origin_verified_by_os);
+
+        let invalid_raw: keelune_core::SystemFillTarget = SystemAutofillTargetView {
+            app_id: Some("com.android.chrome".into()),
+            web_domain: Some("spoofed.invalid".into()),
+            web_scheme: Some("https".into()),
+            web_origin_verified_by_os: true,
+            raw_verified_origin: Some("https://login.example.invalid/path".into()),
+        }
+        .into();
+        assert!(!invalid_raw.web_origin_verified_by_os);
+        assert!(invalid_raw.web_domain.is_none());
+        assert!(invalid_raw.web_scheme.is_none());
+
+        let autofill_service: keelune_core::SystemFillTarget = SystemAutofillTargetView {
+            app_id: Some("com.android.chrome".into()),
+            web_domain: Some("login.example.invalid".into()),
+            web_scheme: Some("https".into()),
+            web_origin_verified_by_os: true,
+            raw_verified_origin: None,
+        }
+        .into();
+        assert_eq!(
+            autofill_service.web_domain.as_deref(),
+            Some("login.example.invalid")
+        );
+        assert_eq!(autofill_service.web_scheme.as_deref(), Some("https"));
+        assert!(!autofill_service.web_origin_verified_by_os);
+
+        let reply = system_autofill_query(
+            SystemAutofillQueryView {
+                target: SystemAutofillTargetView {
+                    app_id: Some("com.android.chrome".into()),
+                    web_domain: None,
+                    web_scheme: None,
+                    web_origin_verified_by_os: false,
+                    raw_verified_origin: Some("https://login.example.invalid".into()),
+                },
+                field_set: SystemAutofillFieldSetView::UsernamePassword,
+                search: None,
+                require_username_and_password: true,
+            },
+            1_000,
+        );
+        assert!(matches!(
+            reply,
+            super::SystemAutofillQueryResultView::Locked { .. }
+        ));
+    }
+
+    #[test]
+    fn system_autofill_candidate_and_result_preserve_display_flags_and_redact_debug() {
+        let candidate = SystemAutofillCandidateView::from(SystemFillCandidate {
+            entry_token: "synthetic-entry-token-sentinel".into(),
+            title: "Synthetic Title Sentinel".into(),
+            username: "synthetic-user-sentinel".into(),
+            primary_display: Some("Synthetic Primary Sentinel".into()),
+            secondary_display: Some("Synthetic Secondary Sentinel".into()),
+            has_totp: true,
+            match_level: SystemFillMatchLevel::Host,
+            requires_confirmation: false,
+        });
+        assert_eq!(
+            candidate.primary_display.as_deref(),
+            Some("Synthetic Primary Sentinel")
+        );
+        assert_eq!(
+            candidate.secondary_display.as_deref(),
+            Some("Synthetic Secondary Sentinel")
+        );
+        assert_eq!(candidate.match_level, SystemAutofillMatchLevelView::Host);
+
+        let result = SystemAutofillQueryResultView::from(SystemFillQueryResult::Candidates {
+            target_label: "https://target.example.invalid".into(),
+            show_app_search: true,
+            items: vec![SystemFillCandidate {
+                entry_token: "synthetic-entry-token-sentinel".into(),
+                title: "Synthetic Title Sentinel".into(),
+                username: "synthetic-user-sentinel".into(),
+                primary_display: Some("Synthetic Primary Sentinel".into()),
+                secondary_display: Some("Synthetic Secondary Sentinel".into()),
+                has_totp: true,
+                match_level: SystemFillMatchLevel::Host,
+                requires_confirmation: false,
+            }],
+        });
+        assert!(matches!(
+            result,
+            SystemAutofillQueryResultView::Candidates {
+                show_app_search: true,
+                ref items,
+                ..
+            } if items.len() == 1
+        ));
+
+        for rendered in [
+            format!("{candidate:?}"),
+            format!("{candidate:#?}"),
+            format!("{result:?}"),
+            format!("{result:#?}"),
+        ] {
+            for secret in [
+                "synthetic-entry-token-sentinel",
+                "Synthetic Title Sentinel",
+                "synthetic-user-sentinel",
+                "Synthetic Primary Sentinel",
+                "Synthetic Secondary Sentinel",
+                "target.example.invalid",
+            ] {
+                assert!(!rendered.contains(secret));
+            }
+        }
+    }
+
+    #[test]
+    fn web_totp_bind_view_projects_can_save_and_preflight_delegates_to_core() {
+        let view = WebTotpBindView::from(keelune_core::WebTotpBindView {
+            bind_id: "bind-1".into(),
+            request_id: "req-1".into(),
+            session: "sess-1".into(),
+            page_url: "https://example.invalid/totp".into(),
+            top_origin: "https://example.invalid".into(),
+            frame_origin: "https://example.invalid".into(),
+            cross_site_iframe: false,
+            issuer: None,
+            account: "alice".into(),
+            digits: 6,
+            period: 30,
+            current_code: Some(Zeroizing::new("123456".into())),
+            valid_until_ms: Some(30_000),
+            prefill_title: "Example".into(),
+            prefill_username: "alice".into(),
+            prefill_url: "https://example.invalid/totp".into(),
+            entries: Vec::new(),
+            phase: WebTotpBindPhase::PendingConfirm,
+            can_save: true,
+        });
+        assert!(view.can_save);
+        assert!(!autofill_can_save_web_totp_bind(WebTotpBindConfirmInput {
+            bind_id: "missing-bind".into(),
+            target: WebTotpBindTargetInput::Existing {
+                entry_id: "missing-entry".into(),
+            },
+            overwrite_confirmed: false,
+            cross_site_confirmed: false,
+        }));
+    }
 
     #[test]
     fn confirm_input_keeps_target_and_both_confirmations() {

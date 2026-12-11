@@ -8,8 +8,9 @@ import { setImmediate as settle } from 'node:timers/promises';
 function documentPort() {
   const fields = [],
     sent = [],
-    targets = [];
-  let worker, host, options, stage, nextFrame;
+    targets = [],
+    getUrlCalls = [];
+  let worker, host, options, stage, nextFrame, mutationCallback, scanCount = 0;
   class Element {
     constructor(tagName) {
       this.tagName = tagName.toUpperCase();
@@ -18,6 +19,7 @@ function documentPort() {
       this.listeners = {};
       this.events = [];
       this.isConnected = true;
+      this.nodeType = 1;
     }
     append(...items) {
       this.children.push(...items);
@@ -40,6 +42,12 @@ function documentPort() {
     }
     closest() {
       return null;
+    }
+    querySelector() {
+      return null;
+    }
+    contains() {
+      return false;
     }
     checkVisibility() {
       return true;
@@ -80,7 +88,13 @@ function documentPort() {
   };
   doc.hasFocus = () => true;
   doc.createElement = (tag) => new Element(tag);
-  doc.querySelectorAll = (selector) => (selector === 'input' ? fields : []);
+  doc.querySelectorAll = (selector) => {
+    if (selector === 'input') {
+      scanCount++;
+      return fields;
+    }
+    return [];
+  };
   const user = new Input('username', 'text'),
     password = new Input('current-password', 'password'),
     otp = new Input('one-time-code', 'text');
@@ -93,9 +107,13 @@ function documentPort() {
     Event,
     crypto,
     location: new URL('https://site.fixture.test/login'),
+    origin: 'https://site.fixture.test',
     innerWidth: 600,
     innerHeight: 700,
     MutationObserver: class {
+      constructor(cb) {
+        mutationCallback = cb;
+      }
       observe() {}
     },
     requestAnimationFrame: (fn) => {
@@ -104,7 +122,10 @@ function documentPort() {
     chrome: {
       runtime: {
         id: 'fixture',
-        getURL: (p) => `chrome-extension://fixture/${p}`,
+        getURL: (p) => {
+          getUrlCalls.push(p);
+          return `chrome-extension://fixture/${p}`;
+        },
         onMessage: {
           addListener: (cb) => {
             worker = cb;
@@ -117,6 +138,7 @@ function documentPort() {
             targets.push(m.marker);
             return { status: 'ready', candidates: [] };
           }
+          if (m.op === 'release') return { status: 'filled' };
           return { status: 'cancelled' };
         },
       },
@@ -134,7 +156,7 @@ function documentPort() {
       },
     },
   });
-  for (const path of ['../forms.js', '../content.js'])
+  for (const path of ['../ui_assets.g.js', '../forms.js', '../content_dom.js', '../content.js'])
     vm.runInContext(readFileSync(new URL(path, import.meta.url), 'utf8'), ctx);
   function documentMessage(message) {
     return new Promise((resolve) => worker({ action: 'document', ...message }, { id: 'fixture' }, resolve));
@@ -144,9 +166,14 @@ function documentPort() {
     password,
     otp,
     doc,
+    win: window,
+    host,
+    ctx,
+    Element,
     fields,
     sent,
     targets,
+    getUrlCalls,
     trigger: host.shadow.children[1].children[0],
     get options() {
       return options;
@@ -154,8 +181,22 @@ function documentPort() {
     get stage() {
       return stage;
     },
+    get scanCount() {
+      return scanCount;
+    },
+    resetScans() {
+      scanCount = 0;
+    },
+    hasPendingFrame() {
+      return Boolean(nextFrame);
+    },
+    mutate(records) {
+      mutationCallback(records);
+    },
     refresh() {
-      nextFrame?.();
+      const fn = nextFrame;
+      nextFrame = undefined;
+      fn?.();
     },
     documentMessage,
     deliver(message, sender = { id: 'fixture' }) {
@@ -339,4 +380,165 @@ test('only extension worker messages can fill a web OTP', () => {
     assert.equal(page.otp.value, '');
   }
   assert.equal(page.sent.some(message => message.action === 'capture' || message.action === 'webTotpBegin'), false);
+});
+
+test('describe and web OTP fill reject opaque origins on location or globalThis', () => {
+  for (const makeOpaque of [
+    ctx => { ctx.location = { origin: 'null', href: 'https://site.fixture.test/login', pathname: '/login' }; },
+    ctx => { ctx.origin = 'null'; },
+  ]) {
+    const fields = [];
+    let worker;
+    class Element {
+      constructor(tag) {
+        this.tagName = tag.toUpperCase();
+        this.style = {};
+        this.children = [];
+        this.listeners = {};
+        this.events = [];
+        this.isConnected = true;
+      }
+      append(...items) { this.children.push(...items); }
+      setAttribute() {}
+      getAttribute() { return null; }
+      attachShadow() { this.shadow = new Element('shadow'); return this.shadow; }
+      getBoundingClientRect() { return { left: 20, right: 160, top: 20, bottom: 48, width: 140, height: 28 }; }
+      matches() { return false; }
+      closest() { return null; }
+      checkVisibility() { return true; }
+      addEventListener(type, listener) { this.listeners[type] = listener; }
+      dispatchEvent(event) { this.events.push(event); }
+    }
+    class Input extends Element {
+      constructor(role, type) {
+        super('input');
+        this.autocomplete = role;
+        this.type = type;
+        this.form = null;
+        this.stored = '';
+      }
+      get value() { return this.stored; }
+      set value(v) { this.stored = v; }
+    }
+    const doc = new Element('document');
+    doc.documentElement = new Element('html');
+    doc.hasFocus = () => true;
+    doc.createElement = tag => new Element(tag);
+    doc.querySelectorAll = selector => (selector === 'input' ? fields : []);
+    const otp = new Input('one-time-code', 'text');
+    fields.push(otp);
+    const ctx = vm.createContext({
+      document: doc,
+      window: new Element('window'),
+      HTMLInputElement: Input,
+      Event,
+      crypto,
+      location: new URL('https://site.fixture.test/login'),
+      origin: 'https://site.fixture.test',
+      innerWidth: 600,
+      innerHeight: 700,
+      MutationObserver: class { observe() {} },
+      requestAnimationFrame: () => {},
+      chrome: {
+        runtime: {
+          id: 'fixture',
+          getURL: p => `chrome-extension://fixture/${p}`,
+          onMessage: { addListener: cb => { worker = cb; } },
+          sendMessage: async () => ({ appearance: {} }),
+        },
+      },
+      KeeluneUI: { applyAppearance() {}, mount() { return { show() {}, destroy() {} }; } },
+    });
+    makeOpaque(ctx);
+    for (const path of ['../ui_assets.g.js', '../forms.js', '../content_dom.js', '../content.js'])
+      vm.runInContext(readFileSync(new URL(path, import.meta.url), 'utf8'), ctx);
+    let described, filled;
+    worker({ action: 'document', op: 'describe' }, { id: 'fixture' }, v => { described = v; });
+    worker({ action: 'document', op: 'fillWebTotp', code: '482619' }, { id: 'fixture' }, v => { filled = v; });
+    assert.deepEqual({ ...described }, { supported: false, hasTotp: false, focused: false });
+    assert.deepEqual({ ...filled }, { filled: false });
+    assert.equal(otp.value, '');
+    assert.equal(otp.events.length, 0);
+  }
+});
+
+test('content inlines KeeluneAssets css and brand data URI without runtime.getURL', () => {
+  const page = documentPort();
+  const sheet = page.host.shadow.children[0];
+  const mark = page.trigger.children[0];
+  assert.equal(sheet.tagName, 'STYLE');
+  assert.equal(sheet.textContent, page.ctx.KeeluneAssets.css);
+  assert.equal(mark.src, page.ctx.KeeluneAssets.brandUrl);
+  assert.deepEqual(page.getUrlCalls, []);
+});
+
+test('pointerover never scans synchronously and place/begin/describe/valid reuse single collection', async () => {
+  const page = documentPort();
+  page.resetScans();
+  page.doc.emit('pointerover', { target: page.otp });
+  assert.equal(page.scanCount, 0, 'pointerover must not perform synchronous forms scan');
+  page.refresh();
+  page.resetScans();
+  assert.equal(page.deliver({ op: 'describe' }).hasTotp, true);
+  assert.equal(page.scanCount, 1, 'describe must reuse a single scan');
+  page.resetScans();
+  page.trigger.emit('click');
+  await settle();
+  assert.equal(page.scanCount, 1, 'begin + initial query validation must reuse a single scan');
+  page.resetScans();
+  page.win.emit('scroll');
+  page.refresh();
+  assert.equal(page.scanCount, 1, 'place with active selection must pass single collection to valid');
+});
+
+test('MutationObserver filters irrelevant DOM mutations while keeping heading, form, visibility and field updates', () => {
+  const page = documentPort();
+  page.refresh();
+  const unrelated = new page.Element('span');
+  page.mutate([
+    { type: 'childList', target: page.doc.documentElement, addedNodes: [unrelated], removedNodes: [] },
+    { type: 'attributes', target: unrelated, attributeName: 'style' },
+    { type: 'attributes', target: unrelated, attributeName: 'class' },
+    { type: 'childList', target: page.doc.documentElement, addedNodes: [page.host], removedNodes: [] },
+  ]);
+  assert.equal(page.hasPendingFrame(), false, 'irrelevant DOM mutations must not schedule place()');
+
+  const heading = new page.Element('h2');
+  heading.matches = sel => sel.includes('h2');
+  heading.closest = sel => (sel.includes('h2') ? heading : null);
+  const form = new page.Element('form');
+  form.matches = sel => sel.includes('form');
+  const modal = new page.Element('div');
+  modal.querySelector = sel => (sel.includes('input') ? page.user : null);
+
+  for (const record of [
+    { type: 'childList', target: heading, addedNodes: [{ nodeType: 3 }], removedNodes: [] },
+    { type: 'attributes', target: form, attributeName: 'action' },
+    { type: 'attributes', target: modal, attributeName: 'hidden' },
+    { type: 'attributes', target: page.password, attributeName: 'readonly' },
+  ]) {
+    page.mutate([record]);
+    assert.equal(page.hasPendingFrame(), true, `relevant mutation (${record.type}/${record.attributeName || 'text'}) must schedule`);
+    page.refresh();
+  }
+});
+
+test('successful fill closes menu with notifyWorker=false without redundant close IPC', async () => {
+  const page = documentPort();
+  page.trigger.emit('click');
+  await settle();
+  await page.options.release({ entryToken: 'pick', intent: 'fill' });
+  assert.equal(
+    page.sent.some(m => m.action === 'field' && m.op === 'close'),
+    false,
+    'filled outcome must not emit redundant close IPC',
+  );
+  page.trigger.emit('click');
+  await settle();
+  page.options.close();
+  assert.equal(
+    page.sent.some(m => m.action === 'field' && m.op === 'close'),
+    true,
+    'explicit cancel/close must still emit close IPC',
+  );
 });

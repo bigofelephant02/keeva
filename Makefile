@@ -1,25 +1,33 @@
 # 门禁入口。
 # 提交前手动运行 make quick；功能完成运行 make check && make test。
+CARGO_ARGS ?= $(or $(KEELUNE_CARGO_ARGS),$(KEEPLUNE_CARGO_ARGS))
+
 ifeq ($(origin KEELUNE_DROPBOX_CLIENT_ID),undefined)
-KEELUNE_DROPBOX_CLIENT_ID := $(shell python3 -c 'from pathlib import Path; p = Path(".env"); vals = [l.split("=", 1)[1].strip().strip("\x27\"") for l in (p.read_text().splitlines() if p.is_file() else []) if l.strip() and not l.lstrip().startswith(chr(35)) and l.lstrip().startswith("KEELUNE_DROPBOX_CLIENT_ID=")]; v = vals[-1] if vals else ""; print("" if v in ("", "YOUR_DROPBOX_APP_KEY_HERE") else v)')
-endif
-ifeq ($(filter-out YOUR_DROPBOX_APP_KEY_HERE,$(strip $(KEELUNE_DROPBOX_CLIENT_ID))),)
-unexport KEELUNE_DROPBOX_CLIENT_ID
+_DROPBOX_DOTENV = $(shell python3 -c 'from pathlib import Path; p = Path(".env"); vals = [l.split("=", 1)[1].strip().strip("\x27\"") for l in (p.read_text(encoding="utf-8").splitlines() if p.is_file() else []) if l.strip() and not l.lstrip().startswith(chr(35)) and l.lstrip().startswith("KEELUNE_DROPBOX_CLIENT_ID=")]; v = vals[-1] if vals else ""; print("" if v in ("", "YOUR_DROPBOX_APP_KEY_HERE") else v)')
+define _ensure_dropbox_client_id
+$(eval KEELUNE_DROPBOX_CLIENT_ID := $$(_DROPBOX_DOTENV))
+$(if $(KEELUNE_DROPBOX_CLIENT_ID),$(eval export KEELUNE_DROPBOX_CLIENT_ID),$(eval unexport KEELUNE_DROPBOX_CLIENT_ID))
+$(eval _ensure_dropbox_client_id :=)
+endef
 else
-export KEELUNE_DROPBOX_CLIENT_ID := $(strip $(KEELUNE_DROPBOX_CLIENT_ID))
+define _ensure_dropbox_client_id
+$(if $(filter-out YOUR_DROPBOX_APP_KEY_HERE,$(strip $(KEELUNE_DROPBOX_CLIENT_ID))),$(eval override KEELUNE_DROPBOX_CLIENT_ID := $$(strip $$(KEELUNE_DROPBOX_CLIENT_ID)))$(eval export KEELUNE_DROPBOX_CLIENT_ID),$(eval unexport KEELUNE_DROPBOX_CLIENT_ID))
+$(eval _ensure_dropbox_client_id :=)
+endef
 endif
-CARGO_ARGS ?= $(KEEPLUNE_CARGO_ARGS)
+
+_EXTENSION_CARGO_ARGS = $(if $(strip $(CARGO_ARGS)),$(shell CARGO_ARGS_IN='$(subst ','\'',$(CARGO_ARGS))' python3 -c 'import os, shlex; cur = os.getcwd(); toks = shlex.split(os.environ.get("CARGO_ARGS_IN", "")); res = lambda t: os.path.abspath(os.path.join(cur, t)) if not os.path.isabs(t) and os.path.exists(os.path.join(cur, t)) else t; print(" ".join("--config=" + res(t[9:]) if t.startswith("--config=") else res(t) if i > 0 and toks[i - 1] == "--config" else t for i, t in enumerate(toks)))'))
 FLUTTER ?= fenv exec flutter
 DART ?= fenv exec dart
 DESKTOP := app
 MACOS_TARGET ?= 15.0
 
-.PHONY: quick check check-rust check-desktop check-tokens check-ui test test-rust test-desktop test-swift build-rust build-macos build-rust-android build-android build-android-release test-android test-ui shots tokens frb
+.PHONY: quick check check-arch check-rust check-desktop check-tokens check-ui test test-rust test-desktop test-swift sync-macos-signing build-rust build-macos build-macos-release build-rust-android build-android build-android-release test-android test-ui shots tokens frb
 
 # 迭代：与 check 相同，范围很小，全量检查即可。
 quick: check
 
-check: check-tokens check-ui check-rust check-desktop
+check: check-tokens check-ui check-arch check-rust check-desktop
 
 check-tokens:
 	fenv exec python3 tools/gen_tokens.py --check
@@ -27,7 +35,12 @@ check-tokens:
 check-ui:
 	fenv exec python3 tools/check_ui.py
 
+check-arch:
+	fenv exec python3 tools/check_arch.py
+	fenv exec python3 -m unittest discover -s tools -p 'test_check_arch_and_hooks.py'
+
 check-rust:
+	$(_ensure_dropbox_client_id)
 	cargo fmt --all -- --check
 	cargo clippy $(CARGO_ARGS) --workspace --all-targets --locked -- -D warnings
 
@@ -38,6 +51,7 @@ check-desktop:
 test: test-rust test-desktop
 
 test-rust:
+	$(_ensure_dropbox_client_id)
 	cargo test $(CARGO_ARGS) --workspace --locked
 
 test-desktop:
@@ -46,6 +60,10 @@ test-desktop:
 SWIFT_TEST_DIR ?= $(CURDIR)/target/native-tests
 SWIFT_TEST_RESULT ?= $(SWIFT_TEST_DIR)/$(shell uuidgen).xcresult
 
+sync-macos-signing:
+	@python3 tools/macos/sync_signing.py
+
+test-swift: sync-macos-signing
 test-swift: result_path := $(SWIFT_TEST_RESULT)
 test-swift:
 	@mkdir -p "$(SWIFT_TEST_DIR)"
@@ -59,10 +77,12 @@ test-swift:
 
 # Chrome 加载 extensions/chrome 中的清单和本机构建的 WASM。
 build-extension:
-	./extensions/chrome/crypto/build.sh
+	$(_ensure_dropbox_client_id)
+	CARGO_ARGS="$(_EXTENSION_CARGO_ARGS)" ./extensions/chrome/crypto/build.sh
 
 test-extension: build-extension
-	cd extensions/chrome && node --test test/*.test.mjs
+	$(_ensure_dropbox_client_id)
+	cd extensions/chrome && CARGO_ARGS="$(_EXTENSION_CARGO_ARGS)" node --test test/*.test.mjs
 	cargo test $(CARGO_ARGS) --locked --manifest-path extensions/chrome/test/interop/Cargo.toml --target-dir target --test chrome_core
 
 # 由设计稿重新生成 Flutter 颜色 token。
@@ -77,11 +97,16 @@ frb:
 
 # 应用链接的 Rust 静态库。strip 关闭见 Cargo.toml（rust-lang/rust#157750）。
 build-rust:
+	$(_ensure_dropbox_client_id)
 	MACOSX_DEPLOYMENT_TARGET=$(MACOS_TARGET) cargo build $(CARGO_ARGS) --locked -p keelune_facade --release
 
 # 改了 Swift/Xcode 工程或要交付构建时运行。
-build-macos: build-rust
+build-macos: sync-macos-signing build-rust
 	cd $(DESKTOP) && $(FLUTTER) build macos --debug
+
+# 构建 macOS Release 应用（本地自签名需先在 .signing.env 配置 KEELUNE_MACOS_SIGN_IDENTITY 或运行 tools/macos/setup_signing.sh）。
+build-macos-release: sync-macos-signing build-rust
+	cd $(DESKTOP) && $(FLUTTER) build macos --release
 
 ANDROID_API ?= 34
 ANDROID_NDK_VERSION ?= 28.2.13676358
@@ -92,6 +117,7 @@ ANDROID_JNILIBS := $(DESKTOP)/android/app/src/main/jniLibs
 
 # 交叉编译 Android Rust 动态库（仅 arm64-v8a），并校验 16 KB 页对齐。
 build-rust-android:
+	$(_ensure_dropbox_client_id)
 	@test -d "$(ANDROID_NDK_BIN)" || { echo "未找到 Android NDK 工具链：$(ANDROID_NDK)"; exit 1; }
 	rm -rf "$(ANDROID_JNILIBS)/x86_64"
 	mkdir -p "$(ANDROID_JNILIBS)/arm64-v8a"
@@ -137,16 +163,17 @@ SYNTHETIC_VAULT ?= $(CURDIR)/target/test-ui/synthetic.kdbx
 
 COMPOUND_FIXTURE ?= $(dir $(SYNTHETIC_VAULT))with-key.kdbx
 
-test-ui: build-rust
+test-ui: sync-macos-signing build-rust
+	$(_ensure_dropbox_client_id)
 	mkdir -p $(dir $(SYNTHETIC_VAULT))
 	cargo run $(CARGO_ARGS) --locked -q -p keelune_platform --example synthetic_vault -- "$(SYNTHETIC_VAULT)" "$(COMPOUND_FIXTURE)"
 	cd $(DESKTOP) && $(FLUTTER) test integration_test -d macos --dart-define=SYNTHETIC_VAULT_B64=$$(base64 -i "$(SYNTHETIC_VAULT)" | tr -d "\n") --dart-define=COMPOUND_FIXTURE_B64=$$(base64 -i "$(COMPOUND_FIXTURE)" | tr -d "\n")
 
 # 打包现有签名应用。INSTALLER_IDENTITY 指定 Developer ID Installer 证书。
 # NOTARY_PROFILE 指定 notarytool 钥匙串配置。两者均留空时仅供本地验包。
-APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Release/Keelune Next.app
+APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Release/Keelune.app
 PKG_OUTPUT ?= $(CURDIR)/target/package/Keelune.pkg
-DEV_APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Debug/Keelune Next.app
+DEV_APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Debug/Keelune.app
 export INSTALLER_IDENTITY NOTARY_PROFILE
 
 .PHONY: package-macos test-package-macos register-chrome-dev unregister-chrome-dev uninstall-macos

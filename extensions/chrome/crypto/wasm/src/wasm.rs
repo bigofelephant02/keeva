@@ -1,11 +1,11 @@
 //! One initiator and two message buffers per single-threaded WebAssembly instance.
 
+use super::protocol_constants::{self, EXTENSION_ORIGIN, MAX_NOISE_BYTES};
 use snow::{HandshakeState, TransportState};
 use std::cell::RefCell;
 
 const PROTOCOL: &str = "Noise_XX_25519_AESGCM_SHA256";
-const PROLOGUE: &[u8] = b"Keelune/Chrome/v1\nchrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/";
-const MAX_PACKET: usize = u16::MAX as usize;
+const MAX_PACKET: usize = MAX_NOISE_BYTES;
 const ERROR: i32 = -1;
 
 enum Session {
@@ -53,11 +53,12 @@ pub extern "C" fn noise_open(len: usize) -> i32 {
         return ERROR;
     }
     let handshake = INPUT.with_borrow(|buf| {
+        let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
         snow::Builder::with_resolver(
             PROTOCOL.parse()?,
             Box::new(super::provider::ContributoryResolver),
         )
-        .prologue(PROLOGUE)?
+        .prologue(prologue.as_bytes())?
         .local_private_key(&buf[..len])?
         .build_initiator()
     });
@@ -140,4 +141,60 @@ pub extern "C" fn noise_finish() -> i32 {
         }
         Err(_) => ERROR,
     }
+}
+
+fn read_str_field<'a>(cursor: &mut &'a [u8]) -> Option<&'a str> {
+    let (len_bytes, rest) = cursor.split_at_checked(2)?;
+    let field_len = usize::from(u16::from_le_bytes([len_bytes[0], len_bytes[1]]));
+    let (raw, tail) = rest.split_at_checked(field_len)?;
+    *cursor = tail;
+    std::str::from_utf8(raw).ok()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn protocol_config() -> i32 {
+    let bytes = protocol_constants::protocol_config_json().as_bytes();
+    if bytes.len() > MAX_PACKET {
+        return ERROR;
+    }
+    OUTPUT.with_borrow_mut(|out| out[..bytes.len()].copy_from_slice(bytes));
+    bytes.len() as i32
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn classify_field_role(len: usize) -> i32 {
+    if len > MAX_PACKET {
+        return ERROR;
+    }
+    INPUT.with_borrow(|input| {
+        let mut cursor = &input[..len];
+        let Some(field_type) = read_str_field(&mut cursor) else {
+            return ERROR;
+        };
+        let Some(autocomplete) = read_str_field(&mut cursor) else {
+            return ERROR;
+        };
+        let Some(name_or_id) = read_str_field(&mut cursor) else {
+            return ERROR;
+        };
+        let Some(description) = read_str_field(&mut cursor) else {
+            return ERROR;
+        };
+        if !cursor.is_empty() {
+            return ERROR;
+        }
+        match protocol_constants::classify_field_role(
+            field_type,
+            autocomplete,
+            name_or_id,
+            description,
+        ) {
+            None => 0,
+            Some(role) => {
+                let bytes = role.as_str().as_bytes();
+                OUTPUT.with_borrow_mut(|out| out[..bytes.len()].copy_from_slice(bytes));
+                bytes.len() as i32
+            }
+        }
+    })
 }

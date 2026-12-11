@@ -2,9 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use keelune_platform::{
-    BiometricMethod, ClipboardClearResult, CreatedFile, FileError, FileFailure, FileIdentity,
-    FileRead, FileSelection, ImageReadError, KeychainError, KeychainFailure, KeychainPolicy,
-    MenuItemState, Platform, SaveGrant, StatusItem, SystemErrorDetail, WebAuthError,
+    BiometricMethod, ClipboardClearResult, CreatedFile, FileError, FileIdentity, FileRead,
+    FileSelection, ImageReadError, KeychainError, KeychainPolicy, Platform, SaveGrant, StatusItem,
+    SystemErrorDetail, WebAuthError,
 };
 use zeroize::Zeroizing;
 
@@ -18,6 +18,58 @@ struct Clipboard {
     token: String,
     text: Zeroizing<String>,
     concealed: bool,
+}
+
+/// Test-only file failure paired with an optional whitelisted OS error detail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileFailure {
+    pub kind: FileError,
+    pub system: Option<SystemErrorDetail>,
+}
+
+impl FileFailure {
+    pub const fn new(kind: FileError) -> Self {
+        Self { kind, system: None }
+    }
+
+    pub fn with_whitelisted(kind: FileError, domain: &str, code: i32) -> Self {
+        Self {
+            kind,
+            system: SystemErrorDetail::from_whitelisted(domain, code),
+        }
+    }
+}
+
+impl From<FileError> for FileFailure {
+    fn from(kind: FileError) -> Self {
+        Self::new(kind)
+    }
+}
+
+/// Test-only keychain failure paired with an optional whitelisted OS error detail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeychainFailure {
+    pub kind: KeychainError,
+    pub system: Option<SystemErrorDetail>,
+}
+
+impl KeychainFailure {
+    pub const fn new(kind: KeychainError) -> Self {
+        Self { kind, system: None }
+    }
+
+    pub fn with_whitelisted(kind: KeychainError, domain: &str, code: i32) -> Self {
+        Self {
+            kind,
+            system: SystemErrorDetail::from_whitelisted(domain, code),
+        }
+    }
+}
+
+impl From<KeychainError> for KeychainFailure {
+    fn from(kind: KeychainError) -> Self {
+        Self::new(kind)
+    }
 }
 
 #[derive(Default)]
@@ -36,10 +88,11 @@ pub struct FakePlatform {
     next_id: u64,
     pub next_open: Option<String>,
     pub next_save: Option<String>,
+    /// When true, `FakePlatform` omits system display names on open, drop, and create receipts.
+    pub omit_display_name: bool,
     /// The next write that modifies a file reports an uncertain outcome.
     pub write_uncertain: bool,
-    pub last_prompt: Option<String>,
-    pub menu_items: Vec<MenuItemState>,
+    pub last_interactive: Option<bool>,
     pub status_item: Option<StatusItem>,
     pub window_visible: bool,
     pub termination_requested: bool,
@@ -212,9 +265,21 @@ impl FakePlatform {
         reference
     }
 
+    fn labels_for(&self, path: &str) -> (Option<String>, Option<String>) {
+        let (display_name, directory) = file_labels(path);
+        (
+            if self.omit_display_name {
+                None
+            } else {
+                display_name
+            },
+            directory,
+        )
+    }
+
     fn select_file(&mut self, path: String) -> Result<FileSelection, FileError> {
         let writable = self.file_at(&path)?.writable;
-        let (display_name, directory) = file_labels(&path);
+        let (display_name, directory) = self.labels_for(&path);
         Ok(FileSelection {
             reference: self.new_reference(path),
             display_name,
@@ -232,13 +297,13 @@ impl FakePlatform {
     }
 }
 
-fn file_labels(path: &str) -> (String, Option<String>) {
+fn file_labels(path: &str) -> (Option<String>, Option<String>) {
     let path = Path::new(path);
     let display_name = path
         .file_name()
         .and_then(|name| name.to_str())
-        .unwrap_or_default()
-        .to_owned();
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned);
     let directory = path
         .parent()
         .and_then(Path::to_str)
@@ -339,13 +404,14 @@ impl Platform for FakePlatform {
             if !matches_extension(&path, extensions) {
                 return Ok(None);
             }
-            let (display_name, directory) = file_labels(&path);
+            let (display_name, directory) = self.labels_for(&path);
             let token = self.id("save-grant");
             self.save_grants.insert(token.clone(), path);
             Ok(Some(SaveGrant {
                 token,
                 display_name,
                 directory,
+                destination_identity: None,
             }))
         })();
         self.finish_file(result)
@@ -421,7 +487,7 @@ impl Platform for FakePlatform {
             }
             let identity = self.insert_file(path.clone(), bytes, true);
             self.write_result()?;
-            let (display_name, directory) = file_labels(&path);
+            let (display_name, directory) = self.labels_for(&path);
             Ok(CreatedFile {
                 reference: self.new_reference(path),
                 display_name,
@@ -462,9 +528,9 @@ impl Platform for FakePlatform {
     fn keychain_get(
         &mut self,
         account: &str,
-        prompt: &str,
+        interactive: bool,
     ) -> Result<Zeroizing<Vec<u8>>, KeychainError> {
-        self.last_prompt = Some(prompt.to_owned());
+        self.last_interactive = Some(interactive);
         let result = (|| {
             self.take_injected_keychain_failure()?;
             self.keychain
@@ -577,10 +643,6 @@ impl Platform for FakePlatform {
             .take()
             .unwrap_or(Err(ImageReadError::Unavailable));
         self.finish_image(result)
-    }
-
-    fn set_menu_items(&mut self, items: &[MenuItemState]) {
-        self.menu_items = items.to_vec();
     }
 
     fn set_status_item(&mut self, item: Option<&StatusItem>) {

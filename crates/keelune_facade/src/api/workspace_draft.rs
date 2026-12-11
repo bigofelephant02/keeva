@@ -1,14 +1,13 @@
 //! Workspace editing interfaces. Draft revisions retain their issuing session.
 use keelune_core::{
     Zeroizing,
-    draft::{
-        self, AttachmentPickerStatus, Change, Error, Revision, StandardField, Target, Template,
-    },
+    draft::{Error, Revision, Template},
 };
 
 use super::session::{FileErrorView, ReplyView, core};
+use super::vault::{EntryGlyphKindView, FieldRoleView};
 
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DraftTemplateView {
     Login,
     SecureNote,
@@ -17,35 +16,50 @@ pub enum DraftTemplateView {
     Server,
 }
 
-impl From<Template> for DraftTemplateView {
-    fn from(template: Template) -> Self {
-        match template {
-            Template::Login => Self::Login,
-            Template::SecureNote => Self::SecureNote,
-            Template::BankCard => Self::BankCard,
-            Template::Identity => Self::Identity,
-            Template::Server => Self::Server,
-        }
-    }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TemplateFieldKindView {
+    Title,
+    Username,
+    Password,
+    Url,
+    Notes,
+    Cardholder,
+    CardNumber,
+    ExpiryDate,
+    SecurityCode,
+    FullName,
+    IdNumber,
+    BirthDate,
+    Host,
+    Port,
+    PrivateKey,
 }
 
-impl From<DraftTemplateView> for Template {
-    fn from(template: DraftTemplateView) -> Self {
-        match template {
-            DraftTemplateView::Login => Self::Login,
-            DraftTemplateView::SecureNote => Self::SecureNote,
-            DraftTemplateView::BankCard => Self::BankCard,
-            DraftTemplateView::Identity => Self::Identity,
-            DraftTemplateView::Server => Self::Server,
-        }
-    }
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TemplateFieldSpecView {
+    pub kind: TemplateFieldKindView,
+    pub storage_key: String,
+    pub protected: bool,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_template_field_specs(template: DraftTemplateView) -> Vec<TemplateFieldSpecView> {
+    Template::from(template)
+        .field_specs()
+        .iter()
+        .copied()
+        .map(Into::into)
+        .collect()
 }
 
 pub struct DraftFieldView {
     pub name: String,
+    pub role: FieldRoleView,
     pub value: String,
     pub is_protected: bool,
+    pub is_secret: bool,
     pub fixed_name: bool,
+    pub template_field_kind: Option<TemplateFieldKindView>,
 }
 
 #[derive(Clone, Copy)]
@@ -56,32 +70,25 @@ pub enum DraftStandardFieldView {
     Notes,
 }
 
-impl From<StandardField> for DraftStandardFieldView {
-    fn from(field: StandardField) -> Self {
-        match field {
-            StandardField::Username => Self::Username,
-            StandardField::Password => Self::Password,
-            StandardField::Url => Self::Url,
-            StandardField::Notes => Self::Notes,
-        }
-    }
-}
-
-impl From<DraftStandardFieldView> for StandardField {
-    fn from(field: DraftStandardFieldView) -> Self {
-        match field {
-            DraftStandardFieldView::Username => Self::Username,
-            DraftStandardFieldView::Password => Self::Password,
-            DraftStandardFieldView::Url => Self::Url,
-            DraftStandardFieldView::Notes => Self::Notes,
-        }
-    }
-}
-
 pub struct DraftRemovedFieldView {
     pub name: String,
+    pub role: FieldRoleView,
     pub fixed_name: bool,
     pub index: u32,
+    pub template_field_kind: Option<TemplateFieldKindView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DraftOrderedFieldView {
+    pub name: String,
+    pub role: FieldRoleView,
+    pub is_removed: bool,
+    pub value: Option<String>,
+    pub is_protected: bool,
+    pub is_secret: bool,
+    pub fixed_name: bool,
+    pub removed_index: Option<u32>,
+    pub template_field_kind: Option<TemplateFieldKindView>,
 }
 
 #[derive(Clone, Copy)]
@@ -95,6 +102,7 @@ pub struct DraftAttachmentView {
     pub name: String,
     pub size: u64,
     pub state: DraftAttachmentStateView,
+    pub slow_save_warning: bool,
 }
 
 pub struct DraftView {
@@ -103,73 +111,20 @@ pub struct DraftView {
     pub entry_id: Option<String>,
     pub group_id: String,
     pub template: Option<DraftTemplateView>,
+    pub glyph: EntryGlyphKindView,
+    pub tone_slot: u8,
     pub fields: Vec<DraftFieldView>,
+    pub ordered_fields: Vec<DraftOrderedFieldView>,
     pub tags: Vec<String>,
     pub has_totp: bool,
+    pub supports_totp: bool,
     pub attachments: Vec<DraftAttachmentView>,
     pub dirty: bool,
     pub can_undo: bool,
     pub can_redo: bool,
     pub available_standard_fields: Vec<DraftStandardFieldView>,
     pub removed_fields: Vec<DraftRemovedFieldView>,
-}
-
-impl DraftView {
-    fn project(session: &str, value: draft::View) -> Self {
-        let form = value.form;
-        let has_totp = form.has_totp();
-        Self {
-            draft_id: value.revision.draft_id().to_string(),
-            revision: value.revision.reference(),
-            entry_id: value.entry.map(|entry| format!("{session}/{entry}")),
-            group_id: form.group.to_string(),
-            template: form.template.map(Into::into),
-            fields: form
-                .fields
-                .into_iter()
-                .map(|field| DraftFieldView {
-                    name: field.name.to_string(),
-                    value: field.value.to_string(),
-                    is_protected: field.protected,
-                    fixed_name: field.fixed_name,
-                })
-                .collect(),
-            tags: form.tags.into_iter().map(|tag| tag.to_string()).collect(),
-            has_totp,
-            attachments: form
-                .attachments
-                .into_iter()
-                .map(|attachment| DraftAttachmentView {
-                    name: attachment.name.to_string(),
-                    size: attachment.size as u64,
-                    state: match attachment.state {
-                        draft::AttachmentState::Saved => DraftAttachmentStateView::Saved,
-                        draft::AttachmentState::Added => DraftAttachmentStateView::Added,
-                        draft::AttachmentState::Replacement => {
-                            DraftAttachmentStateView::Replacement
-                        }
-                    },
-                })
-                .collect(),
-            dirty: value.dirty,
-            can_undo: value.can_undo,
-            can_redo: value.can_redo,
-            available_standard_fields: value
-                .available_standard_fields
-                .into_iter()
-                .map(Into::into)
-                .collect(),
-            removed_fields: value
-                .removed_fields
-                .into_iter()
-                .map(|removed| DraftRemovedFieldView {
-                    name: removed.name.to_string(),
-                    fixed_name: removed.fixed_name,
-                    index: removed.index as u32,
-                })
-                .collect(),
-        }
-    }
+    pub last_added_field: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -202,70 +157,6 @@ pub struct DraftChangeView {
     pub standard_field: Option<DraftStandardFieldView>,
 }
 
-impl TryFrom<DraftChangeView> for Change {
-    type Error = Error;
-
-    fn try_from(input: DraftChangeView) -> Result<Self, Error> {
-        use DraftChangeKindView as Kind;
-        let name = || input.field.ok_or(Error::InvalidFieldName);
-        let text =
-            |value: Option<String>| value.map(Zeroizing::new).ok_or(Error::InvalidFieldValue);
-        let flag = || input.flag.ok_or(Error::InvalidFieldValue);
-        Ok(match input.kind {
-            Kind::SetValue => Self::SetValue {
-                field: name()?,
-                value: text(input.text)?,
-                edit_group: input.edit_group,
-            },
-            Kind::SetProtection => Self::SetProtection {
-                field: name()?,
-                protected: flag()?,
-            },
-            Kind::AddField => Self::AddField {
-                name: Zeroizing::new(name()?),
-                value: input.text.map(Zeroizing::new).unwrap_or_default(),
-                protected: input.flag.unwrap_or(false),
-            },
-            Kind::RenameField => Self::RenameField {
-                field: name()?,
-                name: text(input.text)?,
-                edit_group: input.edit_group,
-            },
-            Kind::RemoveField => Self::RemoveField { field: name()? },
-            Kind::SetGroup => Self::SetGroup(
-                input
-                    .text
-                    .ok_or(Error::InvalidGroup)?
-                    .parse()
-                    .map_err(|_| Error::InvalidGroup)?,
-            ),
-            Kind::SetTags => Self::SetTags(
-                input
-                    .tags
-                    .ok_or(Error::InvalidTag)?
-                    .into_iter()
-                    .map(Zeroizing::new)
-                    .collect(),
-            ),
-            Kind::SetTemplate => Self::SetTemplate {
-                template: input.template.ok_or(Error::TemplateForExisting)?.into(),
-                confirmed: input.flag.unwrap_or(false),
-            },
-            Kind::SetTotp => Self::SetTotp(text(input.text)?),
-            Kind::RemoveTotp => Self::RemoveTotp,
-            Kind::RemoveAttachment => {
-                Self::RemoveAttachment(input.text.ok_or(Error::NoSuchAttachment)?)
-            }
-            Kind::Undo => Self::Undo,
-            Kind::Redo => Self::Redo,
-            Kind::AddStandardField => Self::AddStandardField {
-                field: input.standard_field.ok_or(Error::NoSuchField)?.into(),
-            },
-            Kind::RestoreField => Self::RestoreField { field: name()? },
-        })
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DraftIssueKindView {
     Stale,
@@ -290,48 +181,15 @@ pub struct DraftIssueView {
     pub fields: Vec<String>,
 }
 
-impl From<Error> for DraftIssueView {
-    fn from(error: Error) -> Self {
-        use DraftIssueKindView as Kind;
-        let mut fields = Vec::new();
-        let kind = match error {
-            Error::Busy => Kind::Busy,
-            Error::StaleSession
-            | Error::StaleRevision
-            | Error::ConflictingRetry
-            | Error::BaseChanged
-            | Error::HistoryUnavailable
-            | Error::NoDraft
-            | Error::NoSuchEntry
-            | Error::GeneratorCandidateExpired
-            | Error::TotpCandidateExpired => Kind::Stale,
-            Error::Unavailable => Kind::Unavailable,
-            Error::AlreadyOpen => Kind::AlreadyOpen,
-            Error::NoSuchField
-            | Error::FixedFieldName
-            | Error::InvalidFieldName
-            | Error::InvalidFieldValue
-            | Error::TemplateForExisting => Kind::InvalidField,
-            Error::DuplicateField => Kind::DuplicateField,
-            Error::InvalidGroup => Kind::InvalidGroup,
-            Error::InvalidTag => Kind::InvalidTag,
-            Error::InvalidTotp | Error::UnrecognizedTotp => Kind::InvalidTotp,
-            Error::AttachmentReplacementRequired => Kind::ReplaceAttachment,
-            Error::NoSuchAttachment
-            | Error::AttachmentExpired
-            | Error::InvalidAttachmentName
-            | Error::AttachmentUploadActive
-            | Error::InvalidAttachmentChunk => Kind::AttachmentExpired,
-            Error::TitleRequired => Kind::TitleRequired,
-            Error::TemplateWouldRemoveFields(names) => {
-                fields = names.into_iter().map(|name| name.to_string()).collect();
-                Kind::TemplateWouldRemoveFields
-            }
-            Error::Limit => Kind::Limit,
-            Error::ProtectionFailed => Kind::ProtectionFailed,
-        };
-        Self { kind, fields }
-    }
+pub(crate) fn workspace_begin_draft_with(
+    target: &keelune_core::Core,
+    session: String,
+    entry_id: Option<String>,
+    group_id: Option<String>,
+) -> Result<DraftView, DraftIssueView> {
+    Ok(target
+        .begin_draft_for(&session, entry_id.as_deref(), group_id.as_deref())?
+        .into())
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -340,27 +198,12 @@ pub fn workspace_begin_draft(
     entry_id: Option<String>,
     group_id: Option<String>,
 ) -> Result<DraftView, DraftIssueView> {
-    let target = match (entry_id, group_id) {
-        (Some(id), None) => Target::Existing(id),
-        (None, group) => Target::New {
-            template: Template::Login,
-            group: group
-                .map(|id| id.parse().map_err(|_| Error::InvalidGroup))
-                .transpose()?,
-        },
-        (Some(_), Some(_)) => return Err(Error::InvalidGroup.into()),
-    };
-    Ok(DraftView::project(
-        &session,
-        core().begin_draft(&session, target)?,
-    ))
+    workspace_begin_draft_with(core(), session, entry_id, group_id)
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_resume_draft(session: String) -> Result<Option<DraftView>, DraftIssueView> {
-    Ok(core()
-        .resume_draft(&session)?
-        .map(|draft| DraftView::project(&session, draft)))
+    Ok(core().resume_draft(&session)?.map(Into::into))
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -372,7 +215,7 @@ pub fn workspace_update_draft(
 ) -> Result<DraftView, DraftIssueView> {
     let revision = Revision::from_reference(&revision).ok_or(Error::StaleRevision)?;
     let value = core().update_draft(&session, &revision, operation, change.try_into()?)?;
-    Ok(DraftView::project(&session, value))
+    Ok(value.into())
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -390,39 +233,14 @@ pub fn workspace_fill_draft_password(
 ) -> Result<DraftView, DraftIssueView> {
     let revision = Revision::from_reference(&revision).ok_or(Error::StaleRevision)?;
     let value = core().fill_draft_password(&session, &revision, operation, candidate_id)?;
-    Ok(DraftView::project(&session, value))
+    Ok(value.into())
 }
 
 pub enum DraftAttachmentStatusView {
-    Accepted { draft: DraftView },
+    Accepted { draft: Box<DraftView> },
     ConfirmReplacement { token: u64, name: String },
     Rejected { issue: DraftIssueView },
     ReadFailed { error: FileErrorView },
-}
-
-impl From<AttachmentPickerStatus> for DraftAttachmentStatusView {
-    fn from(status: AttachmentPickerStatus) -> Self {
-        match status {
-            AttachmentPickerStatus::Accepted(draft) => {
-                let session = draft.revision.session().to_owned();
-                Self::Accepted {
-                    draft: DraftView::project(&session, *draft),
-                }
-            }
-            AttachmentPickerStatus::ConfirmReplacement { token, name } => {
-                Self::ConfirmReplacement {
-                    token,
-                    name: name.to_string(),
-                }
-            }
-            AttachmentPickerStatus::Rejected(issue) => Self::Rejected {
-                issue: issue.into(),
-            },
-            AttachmentPickerStatus::ReadFailed(error) => Self::ReadFailed {
-                error: error.into(),
-            },
-        }
-    }
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -453,20 +271,6 @@ pub enum TotpSetupSourceView {
     CameraImage,
 }
 
-impl From<draft::TotpSetupSource> for TotpSetupSourceView {
-    fn from(source: draft::TotpSetupSource) -> Self {
-        match source {
-            draft::TotpSetupSource::Manual => Self::Manual,
-            draft::TotpSetupSource::PickImage => Self::PickImage,
-            draft::TotpSetupSource::DropImage => Self::DropImage,
-            draft::TotpSetupSource::ClipboardImage => Self::ClipboardImage,
-            draft::TotpSetupSource::ScreenCapture => Self::ScreenCapture,
-            draft::TotpSetupSource::PhotoImage => Self::PhotoImage,
-            draft::TotpSetupSource::CameraImage => Self::CameraImage,
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TotpSetupErrorView {
     StaleSession,
@@ -491,33 +295,6 @@ pub enum TotpSetupErrorView {
     InvalidConfig,
 }
 
-impl From<draft::TotpSetupError> for TotpSetupErrorView {
-    fn from(error: draft::TotpSetupError) -> Self {
-        match error {
-            draft::TotpSetupError::StaleSession => Self::StaleSession,
-            draft::TotpSetupError::StaleRevision => Self::StaleRevision,
-            draft::TotpSetupError::NoDraft => Self::NoDraft,
-            draft::TotpSetupError::ReadOnly => Self::ReadOnly,
-            draft::TotpSetupError::Busy => Self::Busy,
-            draft::TotpSetupError::SaveBlocked => Self::SaveBlocked,
-            draft::TotpSetupError::UnrecognizedTotp => Self::UnrecognizedTotp,
-            draft::TotpSetupError::ClipboardEmpty => Self::ClipboardEmpty,
-            draft::TotpSetupError::ScreenPermissionDenied => Self::ScreenPermissionDenied,
-            draft::TotpSetupError::ScreenUnavailable => Self::ScreenUnavailable,
-            draft::TotpSetupError::UnsupportedPlatform => Self::UnsupportedPlatform,
-            draft::TotpSetupError::FileReadFailed => Self::FileReadFailed,
-            draft::TotpSetupError::TooLarge => Self::TooLarge,
-            draft::TotpSetupError::UnsupportedFormat => Self::UnsupportedFormat,
-            draft::TotpSetupError::InvalidImage => Self::InvalidImage,
-            draft::TotpSetupError::NoQrFound => Self::NoQrFound,
-            draft::TotpSetupError::NotOtpAuth => Self::NotOtpAuth,
-            draft::TotpSetupError::UnsupportedHotp => Self::UnsupportedHotp,
-            draft::TotpSetupError::MultipleQrCodes => Self::MultipleQrCodes,
-            draft::TotpSetupError::InvalidConfig => Self::InvalidConfig,
-        }
-    }
-}
-
 /// This projection contains a live code, never the configuration URI or seed.
 pub struct TotpPreviewView {
     pub candidate: u64,
@@ -531,22 +308,6 @@ pub struct TotpPreviewView {
     pub replaces_existing: bool,
 }
 
-impl From<draft::TotpPreview> for TotpPreviewView {
-    fn from(preview: draft::TotpPreview) -> Self {
-        Self {
-            candidate: preview.candidate,
-            source: preview.source.into(),
-            issuer: preview.issuer,
-            account: preview.account,
-            digits: preview.digits,
-            period: preview.period,
-            code: preview.code.to_string(),
-            valid_until_ms: preview.valid_until_ms,
-            replaces_existing: preview.replaces_existing,
-        }
-    }
-}
-
 pub enum TotpSetupStatusView {
     Preview {
         preview: TotpPreviewView,
@@ -556,21 +317,6 @@ pub enum TotpSetupStatusView {
         source: TotpSetupSourceView,
         error: TotpSetupErrorView,
     },
-}
-
-impl From<draft::TotpSetupStatus> for TotpSetupStatusView {
-    fn from(status: draft::TotpSetupStatus) -> Self {
-        match status {
-            draft::TotpSetupStatus::Preview(preview) => Self::Preview {
-                preview: preview.into(),
-            },
-            draft::TotpSetupStatus::Cancelled => Self::Cancelled,
-            draft::TotpSetupStatus::Failed { source, error } => Self::Failed {
-                source: source.into(),
-                error: error.into(),
-            },
-        }
-    }
 }
 
 fn totp_revision(reference: &str) -> Result<Revision, TotpSetupErrorView> {
@@ -636,9 +382,8 @@ pub fn workspace_preview_draft_totp_manual(
 ) -> Result<TotpPreviewView, TotpSetupErrorView> {
     let input = Zeroizing::new(input);
     let revision = totp_revision(&revision)?;
-    let now_ms = super::session::now_ms_i64().map_err(|_| TotpSetupErrorView::InvalidConfig)?;
     Ok(core()
-        .preview_draft_totp_manual(&session, &revision, input, now_ms)?
+        .preview_draft_totp_manual_now(&session, &revision, input)?
         .into())
 }
 
@@ -649,9 +394,8 @@ pub fn workspace_refresh_draft_totp_preview(
     candidate: u64,
 ) -> Result<TotpPreviewView, TotpSetupErrorView> {
     let revision = totp_revision(&revision)?;
-    let now_ms = super::session::now_ms_i64().map_err(|_| TotpSetupErrorView::InvalidConfig)?;
     Ok(core()
-        .refresh_draft_totp_preview(&session, &revision, candidate, now_ms)?
+        .refresh_draft_totp_preview_now(&session, &revision, candidate)?
         .into())
 }
 
@@ -664,7 +408,7 @@ pub fn workspace_confirm_draft_totp_candidate(
 ) -> Result<DraftView, DraftIssueView> {
     let revision = Revision::from_reference(&revision).ok_or(Error::StaleRevision)?;
     let draft = core().confirm_draft_totp_candidate(&session, &revision, operation, candidate)?;
-    Ok(DraftView::project(&session, draft))
+    Ok(draft.into())
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -675,6 +419,7 @@ pub fn workspace_cancel_draft_totp_setup(session: String) -> ReplyView {
 #[cfg(test)]
 mod totp_view_tests {
     use super::*;
+    use keelune_core::draft::{self, Change, Target};
 
     #[test]
     fn totp_setup_views_preserve_safe_preview_and_typed_errors() {
@@ -782,5 +527,267 @@ mod totp_view_tests {
             assert!(matches!(view, TotpSetupStatusView::Failed { source, error }
                 if source == TotpSetupSourceView::ScreenCapture && error == expected));
         }
+    }
+
+    #[test]
+    fn draft_view_projects_ordered_and_removed_fields_glyph_tone_and_attachment_warning() {
+        use keelune_core::{
+            AccessIntent, Core, Effect, FileIdentity, FileRead, FileSelection, Outcome,
+        };
+        use keepass::{
+            Database, DatabaseKey,
+            config::{DatabaseVersion, KdfConfig},
+            db::{Value, fields},
+        };
+
+        let mut db = Database::new();
+        db.config.version = DatabaseVersion::KDB4(0);
+        db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+        let existing_entry_uuid = {
+            let mut root = db.root_mut();
+            let mut entry = root.add_entry();
+            entry.set_unprotected(fields::TITLE, "With Attachments");
+            entry.add_attachment(
+                "under.bin",
+                Value::unprotected(vec![0u8; 10 * 1024 * 1024 - 1]),
+            );
+            entry.add_attachment(
+                "at_threshold.bin",
+                Value::unprotected(vec![0u8; 10 * 1024 * 1024]),
+            );
+            entry.id().uuid()
+        };
+        let mut bytes = Vec::new();
+        db.save(&mut bytes, DatabaseKey::new().with_password("synthetic-pw"))
+            .unwrap();
+
+        let dir = tempfile::tempdir().unwrap();
+        let test_core = Core::new();
+        test_core.start(dir.path().to_owned());
+
+        let pick_reply = test_core.submit_access_at(AccessIntent::OpenFile, 1);
+        let pick_token = match pick_reply.effects.as_slice() {
+            [Effect::PickOpenFile { token, .. }] => *token,
+            other => panic!("unexpected pick effects: {other:?}"),
+        };
+        let picked = test_core.report(
+            Outcome::OpenFilePicked {
+                token: pick_token,
+                result: Ok(Some(FileSelection {
+                    reference: "ref-1".into(),
+                    display_name: Some("vault.kdbx".into()),
+                    directory: None,
+                    writable: Some(true),
+                })),
+            },
+            2,
+        );
+        let inspect_token = match picked.effects.as_slice() {
+            [Effect::ReadFile { token, .. }] => *token,
+            _ => panic!("file selection must request inspection before publishing the target"),
+        };
+        test_core.report(
+            Outcome::FileRead {
+                token: inspect_token,
+                result: Ok(FileRead {
+                    bytes: Zeroizing::new(bytes.clone()),
+                    identity: Some(FileIdentity {
+                        scope: "dev".into(),
+                        value: "ino-1".into(),
+                    }),
+                    writable: Some(true),
+                }),
+            },
+            2,
+        );
+        let id = test_core.access_view().target.unwrap().id;
+        let unlock_reply = test_core.submit_access_at(
+            AccessIntent::UnlockWithPassword {
+                id,
+                secret: Zeroizing::new("synthetic-pw".into()),
+            },
+            3,
+        );
+        let read_token = match unlock_reply.effects.as_slice() {
+            [Effect::ReadFile { token, .. }] => *token,
+            other => panic!("unexpected read effects: {other:?}"),
+        };
+        let _ = test_core.report(
+            Outcome::FileRead {
+                token: read_token,
+                result: Ok(FileRead {
+                    bytes: Zeroizing::new(bytes),
+                    identity: Some(FileIdentity {
+                        scope: "dev".into(),
+                        value: "ino-1".into(),
+                    }),
+                    writable: Some(true),
+                }),
+            },
+            4,
+        );
+
+        let start = test_core.workspace_start(1).unwrap();
+        let initial = test_core
+            .begin_draft(
+                &start.session,
+                Target::New {
+                    template: Template::BankCard,
+                    group: None,
+                },
+            )
+            .unwrap();
+        let updated = test_core
+            .update_draft(
+                &start.session,
+                &initial.revision,
+                1,
+                Change::RemoveField {
+                    field: "持卡人".into(),
+                },
+            )
+            .unwrap();
+        let rev = updated.revision.clone();
+        let expected_glyph = EntryGlyphKindView::from(updated.entry_glyph());
+        let expected_tone = updated.tone_slot();
+        let expected_supports_totp = updated.supports_totp;
+        let expected_entry_id = updated.entry_id();
+        let view = DraftView::from(updated);
+
+        assert_eq!(view.entry_id, expected_entry_id);
+        assert_eq!(view.supports_totp, expected_supports_totp);
+        assert!(!view.supports_totp);
+        assert_eq!(view.last_added_field, None);
+        assert_eq!(view.glyph, expected_glyph);
+        assert_eq!(view.tone_slot, expected_tone);
+        assert!(!view.ordered_fields.is_empty());
+        assert!(view.ordered_fields.iter().any(|item| {
+            item.name == "持卡人"
+                && item.is_removed
+                && item.value.is_none()
+                && item.removed_index.is_some()
+                && item.role == FieldRoleView::Custom
+                && item.template_field_kind == Some(TemplateFieldKindView::Cardholder)
+                && !item.is_secret
+        }));
+        assert!(view.ordered_fields.iter().any(|item| {
+            item.name == "Title"
+                && !item.is_removed
+                && item.value.is_some()
+                && item.role == FieldRoleView::Title
+                && item.template_field_kind == Some(TemplateFieldKindView::Title)
+                && !item.is_secret
+        }));
+        assert!(view.fields.iter().any(|f| {
+            f.name == "卡号"
+                && f.is_secret
+                && f.template_field_kind == Some(TemplateFieldKindView::CardNumber)
+        }));
+        assert_eq!(view.fields[0].role, FieldRoleView::Title);
+        assert_eq!(view.removed_fields[0].role, FieldRoleView::Custom);
+        assert_eq!(
+            view.removed_fields[0].template_field_kind,
+            Some(TemplateFieldKindView::Cardholder)
+        );
+        assert!(
+            view.ordered_fields.last().map(|f| f.role) == Some(FieldRoleView::Notes),
+            "Notes must sort last in ordered_fields"
+        );
+
+        let specs = workspace_template_field_specs(DraftTemplateView::BankCard);
+        assert_eq!(specs[1].kind, TemplateFieldKindView::Cardholder);
+        assert_eq!(specs[2].kind, TemplateFieldKindView::CardNumber);
+        assert!(specs[2].protected);
+
+        test_core.discard_draft(&start.session, &rev).unwrap();
+
+        assert!(matches!(
+            workspace_begin_draft_with(
+                &test_core,
+                start.session.clone(),
+                Some("s/e".into()),
+                Some("not-allowed".into()),
+            ),
+            Err(DraftIssueView {
+                kind: DraftIssueKindView::InvalidGroup,
+                ..
+            })
+        ));
+        let login_draft = workspace_begin_draft_with(&test_core, start.session.clone(), None, None)
+            .unwrap_or_else(|e| panic!("unexpected draft issue: {:?}", e.kind));
+        assert!(login_draft.supports_totp);
+        assert_eq!(login_draft.last_added_field, None);
+        let added = DraftView::from(
+            test_core
+                .update_draft(
+                    &start.session,
+                    &Revision::from_reference(&login_draft.revision).unwrap(),
+                    1,
+                    Change::AddField {
+                        name: Zeroizing::new("ApiKey".into()),
+                        value: Zeroizing::new("synthetic-api-key".into()),
+                        protected: true,
+                    },
+                )
+                .unwrap(),
+        );
+        assert_eq!(added.last_added_field.as_deref(), Some("ApiKey"));
+        let unprotected_pw = DraftView::from(
+            test_core
+                .update_draft(
+                    &start.session,
+                    &Revision::from_reference(&added.revision).unwrap(),
+                    2,
+                    Change::SetProtection {
+                        field: fields::PASSWORD.into(),
+                        protected: false,
+                    },
+                )
+                .unwrap(),
+        );
+        assert_eq!(unprotected_pw.last_added_field, None);
+        assert!(
+            unprotected_pw
+                .fields
+                .iter()
+                .find(|f| f.role == FieldRoleView::Password)
+                .is_some_and(|f| !f.is_protected && f.is_secret)
+        );
+        test_core
+            .discard_draft(
+                &start.session,
+                &Revision::from_reference(&unprotected_pw.revision).unwrap(),
+            )
+            .unwrap();
+
+        let existing_id = format!("{}/{}", start.session, existing_entry_uuid);
+        let existing_draft = workspace_begin_draft_with(
+            &test_core,
+            start.session.clone(),
+            Some(existing_id.clone()),
+            None,
+        )
+        .unwrap_or_else(|e| panic!("unexpected draft issue: {:?}", e.kind));
+        assert_eq!(
+            existing_draft.entry_id.as_deref(),
+            Some(existing_id.as_str())
+        );
+        let existing_view = existing_draft;
+        assert!(
+            !existing_view
+                .attachments
+                .iter()
+                .find(|a| a.name == "under.bin")
+                .unwrap()
+                .slow_save_warning
+        );
+        assert!(
+            existing_view
+                .attachments
+                .iter()
+                .find(|a| a.name == "at_threshold.bin")
+                .unwrap()
+                .slow_save_warning
+        );
     }
 }

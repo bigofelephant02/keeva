@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/close_flow.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/close.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
+import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
@@ -13,9 +15,11 @@ import 'package:material_ui/material_ui.dart';
 import 'support/access_fixture.dart';
 
 class _Platform extends PlatformChannel {
-  final cancelled = StreamController<String>.broadcast();
+  final changes = StreamController<void>.broadcast();
   @override
-  Stream<String> closeRequestCancellations() => cancelled.stream;
+  Stream<void> stateChanges() => changes.stream;
+  @override
+  Future<void> notifyStateChanged() async {}
 }
 
 void main() {
@@ -37,7 +41,7 @@ void main() {
     navigator = GlobalKey<NavigatorState>();
     addTearDown(() {
       host.dispose();
-      unawaited(platform.cancelled.close());
+      unawaited(platform.changes.close());
     });
     await t.pumpWidget(
       MaterialApp(
@@ -127,14 +131,17 @@ void main() {
     await buildApp(t);
     final pending = request(scope: CloseScopeView.process);
     await t.pumpAndSettle();
-    platform.cancelled.add('other-id');
+    api.activeRequests.add('other-id');
+    api.activeRequests.remove('other-id');
+    platform.changes.add(null);
     await t.pumpAndSettle();
     expect(find.text('保存并退出'), findsOneWidget);
     expect(api.decisions, isEmpty);
-    platform.cancelled.add('close-id');
+    api.activeRequests.remove('close-id');
+    platform.changes.add(null);
     await t.pumpAndSettle();
     expect(await pending, isFalse);
-    expect(api.decisions, [('close-id', CloseDecisionView.continueEditing)]);
+    expect(api.decisions, isEmpty);
     expect(find.text('保存并退出'), findsNothing);
     expect(find.text('原窗口'), findsOneWidget);
   });
@@ -146,7 +153,15 @@ void main() {
         effects: [],
         events: [
           EventView.save(
-            event: SaveEventView.saved(entryId: 'entry', groupId: 'group'),
+            event: SaveEventView.saved(
+              entryId: 'entry',
+              groupId: 'group',
+              newlyCreated: false,
+              groupChanged: false,
+              targetScope: BrowseScopeView(kind: ScopeKindView.all),
+              clearSearch: false,
+              rememberScope: false,
+            ),
           ),
         ],
       ),
@@ -175,12 +190,76 @@ void main() {
     expect(await pending, isTrue);
     expect(api.decisions, [('close-id', CloseDecisionView.discard)]);
   });
+
+  testWidgets('保存并关闭进行中显示加载弹窗，完成后消失', (t) async {
+    api.status = const CloseReplyView.waitForSave();
+    api.afterSave = const CloseReplyView.allow(reply: unchanged);
+    await buildApp(t);
+    final pendingSave = Completer<ReplyView>();
+    final done = host.runSave(pendingSave.future);
+    final closing = request(scope: CloseScopeView.window);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('close-flow-saving')), findsOneWidget);
+    expect(find.byKey(const Key('close-flow-saving-spinner')), findsOneWidget);
+    api.status = const CloseReplyView.allow(reply: unchanged);
+    pendingSave.complete(
+      const ReplyView(
+        changed: true,
+        effects: [],
+        events: [EventView.closeSaveSettled(requestId: 'close-id')],
+      ),
+    );
+    await done;
+    await t.pumpAndSettle();
+    expect(await closing, isTrue);
+    expect(find.byKey(const Key('close-flow-saving')), findsNothing);
+  });
+
+  testWidgets('WaitForSave 在保存失败或会话失效时遵循 Core Cancel，不自行推断成功', (t) async {
+    api.status = const CloseReplyView.waitForSave();
+    await buildApp(t);
+    final pendingSave = Completer<ReplyView>();
+    final done = host.runSave(pendingSave.future);
+    final closing = request(scope: CloseScopeView.window);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('close-flow-saving')), findsOneWidget);
+
+    // Unrelated event id does not settle or abort.
+    await host.run(
+      const ReplyView(
+        changed: false,
+        effects: [],
+        events: [EventView.closeSaveSettled(requestId: 'other-close')],
+      ),
+    );
+    await t.pump();
+    expect(api.requests, ['close-id']);
+
+    // Real terminal CloseSaveSettled with Core returning Cancel -> returns false.
+    api.status = const CloseReplyView.cancel();
+    pendingSave.complete(
+      const ReplyView(
+        changed: true,
+        effects: [],
+        events: [EventView.closeSaveSettled(requestId: 'close-id')],
+      ),
+    );
+    await done;
+    await t.pumpAndSettle();
+    expect(await closing, isFalse);
+    expect(find.byKey(const Key('close-flow-saving')), findsNothing);
+    expect(api.requests, ['close-id', 'close-id']);
+    expect(api.decisions, isEmpty);
+  });
 }
 
 class _CloseFixture extends AccessFixture {
   var status = const CloseReplyView.confirm(canSave: true);
   var save = const CloseReplyView.cancel();
   var afterSave = const CloseReplyView.cancel();
+  final activeRequests = <String>{};
   final requests = <String>[];
   final unsubmittedInputs = <bool?>[];
   final decisions = <(String, CloseDecisionView)>[];
@@ -189,10 +268,15 @@ class _CloseFixture extends AccessFixture {
     status = const CloseReplyView.confirm(canSave: true);
     save = const CloseReplyView.cancel();
     afterSave = const CloseReplyView.cancel();
+    activeRequests.clear();
     requests.clear();
     unsubmittedInputs.clear();
     decisions.clear();
   }
+
+  @override
+  bool crateApiCloseCloseRequestActive({required String requestId}) =>
+      activeRequests.contains(requestId);
 
   @override
   bool crateApiWorkspaceSaveDraftSaveIssueBlocksSave({
@@ -200,23 +284,31 @@ class _CloseFixture extends AccessFixture {
   }) => false;
 
   @override
-  CloseReplyView crateApiSessionRequestClose({
+  CloseReplyView crateApiCloseRequestClose({
     required String requestId,
     required CloseScopeView scope,
     bool? unsubmitted,
   }) {
     unsubmittedInputs.add(unsubmitted);
     requests.add(requestId);
+    switch (status) {
+      case CloseReplyView_Allow() || CloseReplyView_Cancel():
+        activeRequests.remove(requestId);
+      case CloseReplyView_Confirm() ||
+          CloseReplyView_StartSave() ||
+          CloseReplyView_WaitForSave():
+        activeRequests.add(requestId);
+    }
     return status;
   }
 
   @override
-  CloseReplyView crateApiSessionDecideClose({
+  CloseReplyView crateApiCloseDecideClose({
     required String requestId,
     required CloseDecisionView decision,
   }) {
     decisions.add((requestId, decision));
-    return switch (decision) {
+    final reply = switch (decision) {
       CloseDecisionView.continueEditing => const CloseReplyView.cancel(),
       CloseDecisionView.discard => const CloseReplyView.allow(reply: unchanged),
       CloseDecisionView.save => () {
@@ -224,5 +316,14 @@ class _CloseFixture extends AccessFixture {
         return save;
       }(),
     };
+    switch (reply) {
+      case CloseReplyView_Allow() || CloseReplyView_Cancel():
+        activeRequests.remove(requestId);
+      case CloseReplyView_Confirm() ||
+          CloseReplyView_StartSave() ||
+          CloseReplyView_WaitForSave():
+        activeRequests.add(requestId);
+    }
+    return reply;
   }
 }

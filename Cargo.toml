@@ -5,7 +5,7 @@ members = [
   "crates/keelune_facade",
   "crates/keelune_platform",
 ]
-exclude = ["legacy", "vendor/keepass"]
+exclude = ["vendor/keepass"]
 
 [workspace.package]
 version = "0.1.0"
@@ -31,7 +31,7 @@ zxcvbn = { version = "3.1", default-features = false }
 image = { version = "=0.25.9", default-features = false, features = ["png", "jpeg"] }
 rqrr = { version = "=0.9.3", default-features = false, features = ["img"] }
 # Shared HTTPS transport. Select ring and the operating-system certificate verifier.
-ureq = { version = "=3.6.0", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+ureq = { version = "=3.6.0", default-features = false, features = ["rustls-no-provider", "platform-verifier", "socks-proxy"] }
 rustls = { version = "=0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = { version = "=0.7.1", default-features = false }
 jni = { version = "=0.22.4", default-features = false }

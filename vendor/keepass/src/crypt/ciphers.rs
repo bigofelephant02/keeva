@@ -9,13 +9,14 @@ use salsa20::{
     cipher::{KeyIvInit, StreamCipher},
     Salsa20,
 };
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::crypt::{calculate_sha256, CryptographyError};
 
 pub(crate) trait Cipher {
     #[cfg(feature = "save_kdbx4")]
-    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CryptographyError>;
-    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CryptographyError>;
+    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError>;
+    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError>;
 
     #[cfg(feature = "save_kdbx4")]
     /// The number of bytes expected by the cipher as an initialization vector.
@@ -33,36 +34,39 @@ pub(crate) trait Cipher {
 #[cfg(feature = "save_kdbx4")]
 type Aes256CbcEncryptor = cbc::Encryptor<Aes256>;
 type Aes256CbcDecryptor = cbc::Decryptor<Aes256>;
+#[derive(Zeroize, ZeroizeOnDrop)]
 pub(crate) struct AES256Cipher {
-    key: Vec<u8>,
-    iv: Vec<u8>,
+    key: Zeroizing<Vec<u8>>,
+    iv: Zeroizing<Vec<u8>>,
 }
 
 impl AES256Cipher {
     pub(crate) fn new(key: &[u8], iv: &[u8]) -> Result<Self, CryptographyError> {
         Ok(AES256Cipher {
-            key: Vec::from(key),
-            iv: Vec::from(iv),
+            key: Zeroizing::new(Vec::from(key)),
+            iv: Zeroizing::new(Vec::from(iv)),
         })
     }
 }
 
 impl Cipher for AES256Cipher {
     #[cfg(feature = "save_kdbx4")]
-    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
+    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
         let cipher = Aes256CbcEncryptor::new_from_slices(&self.key, &self.iv)?;
 
         let ciphertext = cipher.encrypt_padded_vec::<Pkcs7>(plaintext);
 
-        Ok(ciphertext)
+        Ok(Zeroizing::new(ciphertext))
     }
-    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
-        let mut out = vec![0; ciphertext.len()];
+    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
+        let mut out = Zeroizing::new(vec![0; ciphertext.len()]);
 
         let cipher = Aes256CbcDecryptor::new_from_slices(&self.key[..], &self.iv[..])?;
 
         let len = cipher.decrypt_padded_b2b::<Pkcs7>(ciphertext, &mut out)?.len();
-
+        if let Some(tail) = out.get_mut(len..) {
+            tail.zeroize();
+        }
         out.truncate(len);
 
         Ok(out)
@@ -82,36 +86,44 @@ impl Cipher for AES256Cipher {
 #[cfg(feature = "save_kdbx4")]
 type TwofishCbcEncryptor = cbc::Encryptor<twofish::Twofish>;
 type TwofishCbcDecryptor = cbc::Decryptor<twofish::Twofish>;
+#[derive(Zeroize, ZeroizeOnDrop)]
 pub(crate) struct TwofishCipher {
-    key: Vec<u8>,
-    iv: Vec<u8>,
+    key: Zeroizing<Vec<u8>>,
+    iv: Zeroizing<Vec<u8>>,
 }
 
 impl TwofishCipher {
     pub(crate) fn new(key: &[u8], iv: &[u8]) -> Result<Self, CryptographyError> {
         Ok(TwofishCipher {
-            key: Vec::from(key),
-            iv: Vec::from(iv),
+            key: Zeroizing::new(Vec::from(key)),
+            iv: Zeroizing::new(Vec::from(iv)),
         })
     }
 }
 
 impl Cipher for TwofishCipher {
     #[cfg(feature = "save_kdbx4")]
-    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
+    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
         let cipher = TwofishCbcEncryptor::new_from_slices(&self.key, &self.iv)?;
 
         let ciphertext = cipher.encrypt_padded_vec::<twofish::cipher::block_padding::Pkcs7>(plaintext);
 
-        Ok(ciphertext)
+        Ok(Zeroizing::new(ciphertext))
     }
 
-    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
+    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
+        let mut out = Zeroizing::new(vec![0; ciphertext.len()]);
         let cipher = TwofishCbcDecryptor::new_from_slices(&self.key, &self.iv)?;
 
-        let mut buf = ciphertext.to_vec();
-        cipher.decrypt_padded::<twofish::cipher::block_padding::Pkcs7>(&mut buf)?;
-        Ok(buf)
+        let len = cipher
+            .decrypt_padded_b2b::<twofish::cipher::block_padding::Pkcs7>(ciphertext, &mut out)?
+            .len();
+        if let Some(tail) = out.get_mut(len..) {
+            tail.zeroize();
+        }
+        out.truncate(len);
+
+        Ok(out)
     }
 
     #[cfg(feature = "save_kdbx4")]
@@ -135,20 +147,20 @@ impl Salsa20Cipher {
         let iv = GenericArray::from([0xE8, 0x30, 0x09, 0x4B, 0x97, 0x20, 0x5D, 0x2A]);
 
         Ok(Salsa20Cipher {
-            cipher: Salsa20::new(&key, &iv),
+            cipher: Salsa20::new((&*key).into(), &iv),
         })
     }
 }
 
 impl Cipher for Salsa20Cipher {
     #[cfg(feature = "save_kdbx4")]
-    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
-        let mut buffer = Vec::from(plaintext);
+    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
+        let mut buffer = Zeroizing::new(Vec::from(plaintext));
         self.cipher.apply_keystream(&mut buffer);
         Ok(buffer)
     }
-    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
-        let mut buffer = Vec::from(ciphertext);
+    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
+        let mut buffer = Zeroizing::new(Vec::from(ciphertext));
         self.cipher.apply_keystream(&mut buffer);
         Ok(buffer)
     }
@@ -175,15 +187,19 @@ impl ChaCha20Cipher {
     pub(crate) fn new(key: &[u8]) -> Result<Self, CryptographyError> {
         let iv = crate::crypt::calculate_sha512(&[key]);
 
-        let key = iv[0..32]
-            .try_into()
-            .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))?;
-        let nonce = iv[32..44]
-            .try_into()
-            .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))?;
+        let key: Zeroizing<[u8; 32]> = Zeroizing::new(
+            iv[0..32]
+                .try_into()
+                .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))?,
+        );
+        let nonce: Zeroizing<[u8; 12]> = Zeroizing::new(
+            iv[32..44]
+                .try_into()
+                .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))?,
+        );
 
         Ok(ChaCha20Cipher {
-            cipher: chacha20::ChaCha20::new(&key, &nonce),
+            cipher: chacha20::ChaCha20::new((&*key).into(), (&*nonce).into()),
         })
     }
 
@@ -197,13 +213,13 @@ impl ChaCha20Cipher {
 
 impl Cipher for ChaCha20Cipher {
     #[cfg(feature = "save_kdbx4")]
-    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
-        let mut buffer = Vec::from(plaintext);
+    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
+        let mut buffer = Zeroizing::new(Vec::from(plaintext));
         self.cipher.apply_keystream(&mut buffer);
         Ok(buffer)
     }
-    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
-        let mut buffer = Vec::from(ciphertext);
+    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
+        let mut buffer = Zeroizing::new(Vec::from(ciphertext));
         self.cipher.apply_keystream(&mut buffer);
         Ok(buffer)
     }
@@ -227,11 +243,11 @@ impl PlainCipher {
 }
 impl Cipher for PlainCipher {
     #[cfg(feature = "save_kdbx4")]
-    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
-        Ok(Vec::from(plaintext))
+    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
+        Ok(Zeroizing::new(Vec::from(plaintext)))
     }
-    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
-        Ok(Vec::from(ciphertext))
+    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
+        Ok(Zeroizing::new(Vec::from(ciphertext)))
     }
 
     #[cfg(feature = "save_kdbx4")]
@@ -242,5 +258,48 @@ impl Cipher for PlainCipher {
     #[cfg(feature = "save_kdbx4")]
     fn key_size() -> usize {
         1
+    }
+}
+
+#[cfg(all(test, feature = "save_kdbx4"))]
+mod zeroize_tests {
+    use super::*;
+    use zeroize::{ZeroizeOnDrop, Zeroizing};
+
+    fn assert_zeroize_on_drop<T: ZeroizeOnDrop>(_value: &T) {}
+
+    #[test]
+    fn aes_and_twofish_hold_zeroized_keys_and_return_zeroizing_plaintext() {
+        let key = [0x11_u8; 32];
+        let iv = [0x22_u8; 16];
+
+        let mut aes = AES256Cipher::new(&key, &iv).unwrap_or_else(|_| unreachable!());
+        assert_zeroize_on_drop(&aes);
+        let mut twofish = TwofishCipher::new(&key, &iv).unwrap_or_else(|_| unreachable!());
+        assert_zeroize_on_drop(&twofish);
+
+        for len in [0_usize, 1, 15, 16, 17, 31, 32, 33] {
+            let input: Vec<u8> = (0..len).map(|i| (i as u8).wrapping_mul(7)).collect();
+            let ct_aes: Zeroizing<Vec<u8>> = aes.encrypt(&input).unwrap_or_else(|_| unreachable!());
+            let pt_aes: Zeroizing<Vec<u8>> = aes.decrypt(&ct_aes).unwrap_or_else(|_| unreachable!());
+            assert_eq!(&*pt_aes, &input);
+
+            let ct_tf: Zeroizing<Vec<u8>> = twofish.encrypt(&input).unwrap_or_else(|_| unreachable!());
+            let pt_tf: Zeroizing<Vec<u8>> = twofish.decrypt(&ct_tf).unwrap_or_else(|_| unreachable!());
+            assert_eq!(&*pt_tf, &input);
+        }
+
+        // Corrupted padding must return Err without panicking.
+        let mut bad_aes = aes.encrypt(b"synthetic-secret-pad").unwrap_or_else(|_| unreachable!());
+        if let Some(last) = bad_aes.last_mut() {
+            *last ^= 0xff;
+        }
+        assert!(matches!(aes.decrypt(&bad_aes), Err(CryptographyError::InvalidPadding(_))));
+
+        let mut bad_tf = twofish.encrypt(b"synthetic-secret-pad").unwrap_or_else(|_| unreachable!());
+        if let Some(last) = bad_tf.last_mut() {
+            *last ^= 0xff;
+        }
+        assert!(matches!(twofish.decrypt(&bad_tf), Err(CryptographyError::InvalidPadding(_))));
     }
 }

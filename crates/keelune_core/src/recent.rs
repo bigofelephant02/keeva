@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde::{Deserialize, Serialize};
 
@@ -64,7 +64,7 @@ pub struct RecentVault {
     pub remote_version: Option<RemoteVersion>,
     /// 库名；缺少时 UI 显示 `file_name`。
     pub display_name: Option<String>,
-    pub file_name: String,
+    pub file_name: Option<String>,
     pub directory: String,
     pub kdbx_minor: Option<u16>,
     pub kdf: Option<crate::KdfKind>,
@@ -89,7 +89,8 @@ struct RecentVaultDto {
     #[serde(default)]
     remote_version: Option<RemoteVersion>,
     display_name: Option<String>,
-    file_name: String,
+    #[serde(default)]
+    file_name: Option<String>,
     directory: String,
     kdbx_minor: Option<u16>,
     #[serde(default)]
@@ -220,13 +221,14 @@ pub(crate) struct RemovedConnectionVaults {
 /// 线程安全的最近列表和设备登记。
 pub struct RecentVaults {
     dir: PathBuf,
+    clock: Arc<dyn crate::Clock>,
     state: Mutex<State>,
 }
 
 impl RecentVaults {
     /// 加载当前格式。文件不存在时返回空列表；
     /// 文件损坏时返回空列表，并让第二个值为 true。
-    pub fn load(dir: PathBuf) -> (Self, bool) {
+    pub fn load_with_clock(dir: PathBuf, clock: Arc<dyn crate::Clock>) -> (Self, bool) {
         let empty = |complete| Stored {
             vaults: Vec::new(),
             registrations: Vec::new(),
@@ -258,6 +260,7 @@ impl RecentVaults {
         (
             Self {
                 dir,
+                clock,
                 state: Mutex::new(state),
             },
             corrupted,
@@ -289,7 +292,14 @@ impl RecentVaults {
         Ok(result)
     }
 
-    pub(crate) fn store_entry(&self, entry: RecentVault, promote: bool) -> io::Result<Vec<String>> {
+    pub(crate) fn store_entry(
+        &self,
+        mut entry: RecentVault,
+        promote: bool,
+    ) -> io::Result<Vec<String>> {
+        if promote && entry.last_opened_ms.is_none() {
+            entry.last_opened_ms = Some(self.clock.wall_ms());
+        }
         self.update(|state| {
             let previous: Vec<_> = state.references().map(str::to_owned).collect();
             if let Some(index) = state.vaults.iter().position(|v| v.id == entry.id) {
@@ -466,16 +476,17 @@ pub(crate) mod tests {
     use crate::{ReadError, inspect_header};
     use std::sync::atomic::{AtomicU32, Ordering};
 
+    fn load_recent(dir: PathBuf) -> (RecentVaults, bool) {
+        RecentVaults::load_with_clock(dir, Arc::new(crate::SystemClock::default()))
+    }
+
     pub(crate) fn temp_dir() -> PathBuf {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
         let dir = std::env::temp_dir().join(format!(
-            "keelune-recent-{}-{}-{nanos}",
+            "keelune-recent-{}-{}-{}",
             std::process::id(),
-            COUNTER.fetch_add(1, Ordering::Relaxed)
+            COUNTER.fetch_add(1, Ordering::Relaxed),
+            uuid::Uuid::new_v4(),
         ));
         fs::create_dir_all(&dir).unwrap();
         dir
@@ -491,7 +502,7 @@ pub(crate) mod tests {
             },
             remote_version: None,
             display_name: Some(format!("Synthetic {reference}")),
-            file_name: format!("{reference}.kdbx"),
+            file_name: Some(format!("{reference}.kdbx")),
             directory: "/synthetic".into(),
             kdbx_minor: Some(1),
             kdf: None,
@@ -513,16 +524,16 @@ pub(crate) mod tests {
     #[test]
     fn startup_selection_persists_and_incomplete_catalog_fails_closed() {
         let dir = temp_dir();
-        let (recent, _) = RecentVaults::load(dir.clone());
+        let (recent, _) = load_recent(dir.clone());
         assert_eq!(recent.startup_selection(), None);
         recent.store_entry(vault("a"), true).unwrap();
         assert_eq!(recent.startup_selection().unwrap().id, "a");
-        let (reloaded, corrupted) = RecentVaults::load(dir.clone());
+        let (reloaded, corrupted) = load_recent(dir.clone());
         assert!(!corrupted);
         assert_eq!(reloaded.startup_selection().unwrap().id, "a");
         // A missing registration table must not authorize a secure-storage sweep.
         fs::write(dir.join(FILE_NAME), br#"{"vaults":[]}"#).unwrap();
-        let (_, corrupted) = RecentVaults::load(dir.clone());
+        let (_, corrupted) = load_recent(dir.clone());
         assert!(corrupted);
         fs::remove_dir_all(dir).unwrap();
     }
@@ -532,7 +543,7 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let old = br#"{"registrations_complete":true,"vaults":[{"id":"synthetic-id","reference":"synthetic-grant","display_name":null,"file_name":"synthetic.kdbx","directory":"/synthetic","kdbx_minor":1}],"registrations":[]}"#;
         fs::write(dir.path().join(FILE_NAME), old).unwrap();
-        let (recent, corrupted) = RecentVaults::load(dir.path().to_owned());
+        let (recent, corrupted) = load_recent(dir.path().to_owned());
         assert!(!corrupted);
         assert!(recent.startup_selection().is_some());
         let persisted: serde_json::Value =
@@ -564,7 +575,7 @@ pub(crate) mod tests {
             }]
         }"#;
         fs::write(dir.path().join(FILE_NAME), old).unwrap();
-        let (recent, corrupted) = RecentVaults::load(dir.path().to_owned());
+        let (recent, corrupted) = load_recent(dir.path().to_owned());
         assert!(!corrupted, "valid legacy catalog must migrate");
         assert!(
             recent.registrations_complete(),
@@ -591,7 +602,7 @@ pub(crate) mod tests {
             selected.key_file
                 == Some(crate::FileSelection {
                     reference: "synthetic-local-key".into(),
-                    display_name: "synthetic.keyx".into(),
+                    display_name: Some("synthetic.keyx".into()),
                     directory: Some("/synthetic".into()),
                     writable: Some(false)
                 }),
@@ -642,7 +653,7 @@ pub(crate) mod tests {
                 }),
             "migration must retain independent quick credentials and version"
         );
-        let (reloaded, corrupted) = RecentVaults::load(dir.path().to_owned());
+        let (reloaded, corrupted) = load_recent(dir.path().to_owned());
         assert!(!corrupted, "migrated catalog must reload");
         assert!(
             reloaded.all_entries() == recent.all_entries(),
@@ -666,7 +677,7 @@ pub(crate) mod tests {
             serde_json::to_vec(&stored(record.clone())).unwrap(),
         )
         .unwrap();
-        let (recent, corrupted) = RecentVaults::load(dir.path().to_owned());
+        let (recent, corrupted) = load_recent(dir.path().to_owned());
         assert!(!corrupted);
         assert!(matches!(
             recent.startup_selection().unwrap().source,
@@ -683,7 +694,7 @@ pub(crate) mod tests {
                 serde_json::to_vec(&stored(record.clone())).unwrap(),
             )
             .unwrap();
-            let (recent, corrupted) = RecentVaults::load(dir.path().to_owned());
+            let (recent, corrupted) = load_recent(dir.path().to_owned());
             assert!(corrupted);
             assert!(recent.startup_selection().is_none());
             assert!(!recent.registrations_complete());
@@ -695,7 +706,7 @@ pub(crate) mod tests {
             serde_json::to_vec(&stored(record)).unwrap(),
         )
         .unwrap();
-        let (recent, corrupted) = RecentVaults::load(dir.path().to_owned());
+        let (recent, corrupted) = load_recent(dir.path().to_owned());
         assert!(corrupted);
         assert!(recent.list().is_empty());
     }
@@ -709,7 +720,7 @@ pub(crate) mod tests {
         fs::write(dir.path().join(FILE_NAME), old).unwrap();
         let permissions = fs::metadata(dir.path()).unwrap().permissions();
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o500)).unwrap();
-        let (recent, corrupted) = RecentVaults::load(dir.path().to_owned());
+        let (recent, corrupted) = load_recent(dir.path().to_owned());
         fs::set_permissions(dir.path(), permissions).unwrap();
         assert!(corrupted);
         assert!(recent.startup_selection().is_none());
@@ -720,7 +731,7 @@ pub(crate) mod tests {
     #[test]
     fn removing_connection_retires_only_unretained_local_key_grants() {
         let dir = tempfile::tempdir().unwrap();
-        let (recent, _) = RecentVaults::load(dir.path().to_owned());
+        let (recent, _) = load_recent(dir.path().to_owned());
         let mut remote = vault("synthetic-remote-registered");
         remote.source = VaultSource::WebDav {
             connection_id: "synthetic-connection".into(),
@@ -728,7 +739,7 @@ pub(crate) mod tests {
         };
         remote.key_file = Some(crate::FileSelection {
             reference: "synthetic-shared-key".into(),
-            display_name: "synthetic.keyx".into(),
+            display_name: Some("synthetic.keyx".into()),
             directory: None,
             writable: None,
         });
@@ -755,7 +766,7 @@ pub(crate) mod tests {
             removed.retired_refs.len() == 1 && removed.retired_refs[0] == "synthetic-exclusive-key"
         );
         assert!(removed.quick_unlock_accounts == ["synthetic-quick"]);
-        let (reloaded, corrupted) = RecentVaults::load(dir.path().to_owned());
+        let (reloaded, corrupted) = load_recent(dir.path().to_owned());
         assert!(!corrupted);
         assert!(reloaded.all_entries().len() == 1);
         assert!(reloaded.startup_selection().unwrap() == local);
@@ -764,7 +775,7 @@ pub(crate) mod tests {
     #[test]
     fn missing_file_loads_empty_without_corruption() {
         let dir = temp_dir();
-        let (recent, corrupted) = RecentVaults::load(dir.clone());
+        let (recent, corrupted) = load_recent(dir.clone());
         assert!(recent.list().is_empty());
         assert!(!corrupted);
         fs::remove_dir_all(dir).unwrap();
@@ -773,7 +784,7 @@ pub(crate) mod tests {
     #[test]
     fn record_deduplicates_by_id_and_moves_to_front() {
         let dir = temp_dir();
-        let (recent, _) = RecentVaults::load(dir.clone());
+        let (recent, _) = load_recent(dir.clone());
         recent.store_entry(vault("a"), true).unwrap();
         recent.store_entry(vault("b"), true).unwrap();
         assert!(recent.store_entry(vault("a"), true).unwrap().is_empty());
@@ -783,7 +794,7 @@ pub(crate) mod tests {
 
     #[test]
     fn unrelated_grants_at_the_same_path_do_not_share_identity() {
-        let (r, _) = RecentVaults::load(temp_dir());
+        let (r, _) = load_recent(temp_dir());
         r.store_entry(vault("a"), true).unwrap();
         r.store_entry(vault("b"), true).unwrap();
         let mut again = vault("a");
@@ -803,7 +814,7 @@ pub(crate) mod tests {
     #[test]
     fn record_keeps_five_and_returns_evicted_reference() {
         let dir = temp_dir();
-        let (recent, _) = RecentVaults::load(dir.clone());
+        let (recent, _) = load_recent(dir.clone());
         for r in ["1", "2", "3", "4", "5"] {
             assert!(recent.store_entry(vault(r), true).unwrap().is_empty());
         }
@@ -815,11 +826,11 @@ pub(crate) mod tests {
     #[test]
     fn evicted_registration_retains_its_database_and_key_file_references() {
         let dir = tempfile::tempdir().unwrap();
-        let (recent, _) = RecentVaults::load(dir.path().to_owned());
+        let (recent, _) = load_recent(dir.path().to_owned());
         let mut registered = vault("registered");
         registered.key_file = Some(crate::FileSelection {
             reference: "synthetic-key-grant".into(),
-            display_name: "synthetic.keyx".into(),
+            display_name: Some("synthetic.keyx".into()),
             directory: None,
             writable: None,
         });
@@ -837,7 +848,7 @@ pub(crate) mod tests {
                     .is_empty()
             );
         }
-        let (reloaded, corrupt) = RecentVaults::load(dir.path().to_owned());
+        let (reloaded, corrupt) = load_recent(dir.path().to_owned());
         assert!(!corrupt);
         assert!(!reloaded.list().contains(&registered));
         assert!(reloaded.all_entries().contains(&registered));
@@ -846,11 +857,11 @@ pub(crate) mod tests {
     #[test]
     fn removing_an_evicted_registration_returns_only_unretained_references() {
         let dir = tempfile::tempdir().unwrap();
-        let (recent, _) = RecentVaults::load(dir.path().to_owned());
+        let (recent, _) = load_recent(dir.path().to_owned());
         let mut registered = vault("registered");
         registered.key_file = Some(crate::FileSelection {
             reference: "shared-key-grant".into(),
-            display_name: "synthetic.keyx".into(),
+            display_name: Some("synthetic.keyx".into()),
             directory: None,
             writable: None,
         });
@@ -870,7 +881,7 @@ pub(crate) mod tests {
             recent.store_entry(registered, false).unwrap(),
             ["registered"]
         );
-        let (reloaded, corrupt) = RecentVaults::load(dir.path().to_owned());
+        let (reloaded, corrupt) = load_recent(dir.path().to_owned());
         assert!(!corrupt);
         assert!(reloaded.registrations_complete());
         assert_eq!(reloaded.all_entries().len(), 1);
@@ -879,13 +890,13 @@ pub(crate) mod tests {
     #[test]
     fn forget_removes_entry_and_persists() {
         let dir = temp_dir();
-        let (recent, _) = RecentVaults::load(dir.clone());
+        let (recent, _) = load_recent(dir.clone());
         recent.store_entry(vault("a"), true).unwrap();
         recent.store_entry(vault("b"), true).unwrap();
         assert!(recent.forget_id("a").unwrap());
         assert!(!recent.forget_id("a").unwrap());
         assert_eq!(references(&recent), ["b"]);
-        let (reloaded, _) = RecentVaults::load(dir.clone());
+        let (reloaded, _) = load_recent(dir.clone());
         assert_eq!(references(&reloaded), ["b"]);
         fs::remove_dir_all(dir).unwrap();
     }
@@ -893,12 +904,12 @@ pub(crate) mod tests {
     #[test]
     fn mark_unavailable_persists_and_keeps_record() {
         let dir = temp_dir();
-        let (recent, _) = RecentVaults::load(dir.clone());
+        let (recent, _) = load_recent(dir.clone());
         recent.store_entry(vault("a"), true).unwrap();
         recent
             .mark_unavailable("a", Some(UnavailableReason::PermissionDenied))
             .unwrap();
-        let (reloaded, _) = RecentVaults::load(dir.clone());
+        let (reloaded, _) = load_recent(dir.clone());
         assert_eq!(
             reloaded.list()[0].unavailable_reason,
             Some(UnavailableReason::PermissionDenied)
@@ -907,7 +918,7 @@ pub(crate) mod tests {
             .mark_unavailable("a", Some(UnavailableReason::NotFound))
             .unwrap();
         assert_eq!(
-            RecentVaults::load(dir.clone()).0.list()[0].unavailable_reason,
+            load_recent(dir.clone()).0.list()[0].unavailable_reason,
             Some(UnavailableReason::NotFound)
         );
         reloaded.mark_unavailable("a", None).unwrap();
@@ -934,7 +945,7 @@ pub(crate) mod tests {
         let dir = temp_dir();
         let old = br#"{"vaults":[{"reference":"a","display_name":null,"file_name":"a.kdbx","directory":"/synthetic","kdbx_minor":1,"unavailable":true}],"registrations":[],"restore_last":true}"#;
         fs::write(dir.join(FILE_NAME), old).unwrap();
-        let (recent, corrupted) = RecentVaults::load(dir.clone());
+        let (recent, corrupted) = load_recent(dir.clone());
         assert!(corrupted);
         assert!(recent.list().is_empty());
         fs::remove_dir_all(dir).unwrap();
@@ -944,7 +955,7 @@ pub(crate) mod tests {
     fn corrupted_file_loads_empty_and_reports_corruption() {
         let dir = temp_dir();
         fs::write(dir.join(FILE_NAME), b"{ not json").unwrap();
-        let (recent, corrupted) = RecentVaults::load(dir.clone());
+        let (recent, corrupted) = load_recent(dir.clone());
         assert!(recent.list().is_empty());
         assert!(corrupted);
         fs::remove_dir_all(dir).unwrap();
@@ -953,11 +964,11 @@ pub(crate) mod tests {
     #[test]
     fn reload_keeps_order_and_leaves_no_temp_file() {
         let dir = temp_dir();
-        let (recent, _) = RecentVaults::load(dir.clone());
+        let (recent, _) = load_recent(dir.clone());
         for r in ["a", "b", "c"] {
             recent.store_entry(vault(r), true).unwrap();
         }
-        let (reloaded, corrupted) = RecentVaults::load(dir.clone());
+        let (reloaded, corrupted) = load_recent(dir.clone());
         assert!(!corrupted);
         assert_eq!(reloaded.list(), recent.list());
         assert_eq!(references(&reloaded), ["c", "b", "a"]);
@@ -968,7 +979,7 @@ pub(crate) mod tests {
     #[test]
     fn concurrent_records_stay_within_limit() {
         let dir = temp_dir();
-        let (recent, _) = RecentVaults::load(dir.clone());
+        let (recent, _) = load_recent(dir.clone());
         let recent = std::sync::Arc::new(recent);
         let handles: Vec<_> = (0..8)
             .map(|i| {
@@ -1012,6 +1023,101 @@ pub(crate) mod tests {
         assert_eq!(
             inspect_header(b"this is plainly not a keepass file"),
             Err(ReadError::NotKdbx)
+        );
+    }
+
+    #[test]
+    fn store_entry_uses_injected_clock_fallback_only_when_promoted_without_timestamp() {
+        use std::sync::atomic::AtomicU64;
+
+        struct FakeClock(AtomicU64);
+        impl crate::Clock for FakeClock {
+            fn wall_ms(&self) -> u64 {
+                self.0.load(Ordering::SeqCst)
+            }
+            fn monotonic_ms(&self) -> u64 {
+                self.0.load(Ordering::SeqCst)
+            }
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let clock = Arc::new(FakeClock(AtomicU64::new(1_700_000_123_000)));
+        let (recent, corrupted) =
+            RecentVaults::load_with_clock(dir.path().to_owned(), clock.clone());
+        assert!(!corrupted);
+
+        let mut missing = vault("missing-ts");
+        missing.last_opened_ms = None;
+        recent.store_entry(missing, true).unwrap();
+        assert_eq!(recent.list()[0].last_opened_ms, Some(1_700_000_123_000));
+
+        clock.0.store(1_700_000_999_000, Ordering::SeqCst);
+        let mut explicit = vault("explicit-ts");
+        explicit.last_opened_ms = Some(42);
+        recent.store_entry(explicit, true).unwrap();
+        assert_eq!(recent.list()[0].last_opened_ms, Some(42));
+
+        let mut unpromoted = vault("unpromoted");
+        unpromoted.last_opened_ms = None;
+        recent.store_entry(unpromoted.clone(), true).unwrap();
+        assert_eq!(recent.list()[0].last_opened_ms, Some(1_700_000_999_000));
+        recent.store_entry(unpromoted, false).unwrap();
+        assert_eq!(recent.list()[0].last_opened_ms, None);
+    }
+
+    #[test]
+    fn legacy_records_with_string_file_name_and_key_file_display_name_load_as_some_while_missing_names_persist_none()
+     {
+        let dir = tempfile::tempdir().unwrap();
+        let legacy = br#"{
+            "registrations_complete":true,
+            "vaults":[{
+                "id":"legacy-1",
+                "source":{"kind":"local","reference":"ref-1"},
+                "key_file":{"reference":"key-1","display_name":"legacy.keyx","directory":"/syn","writable":false},
+                "display_name":null,
+                "file_name":"legacy.kdbx",
+                "directory":"/syn",
+                "kdbx_minor":1
+            }],
+            "registrations":[]
+        }"#;
+        fs::write(dir.path().join(FILE_NAME), legacy).unwrap();
+        let (recent, corrupted) = load_recent(dir.path().to_owned());
+        assert!(!corrupted);
+        let first = recent.startup_selection().unwrap();
+        assert_eq!(first.file_name.as_deref(), Some("legacy.kdbx"));
+        assert_eq!(
+            first
+                .key_file
+                .as_ref()
+                .and_then(|k| k.display_name.as_deref()),
+            Some("legacy.keyx")
+        );
+
+        let mut missing = vault("missing-names");
+        missing.display_name = None;
+        missing.file_name = None;
+        missing.key_file = Some(crate::FileSelection {
+            reference: "key-missing".into(),
+            display_name: None,
+            directory: None,
+            writable: Some(true),
+        });
+        recent.store_entry(missing, true).unwrap();
+
+        let (reloaded, corrupted) = load_recent(dir.path().to_owned());
+        assert!(!corrupted);
+        let loaded = reloaded.startup_selection().unwrap();
+        assert_eq!(loaded.id, "missing-names");
+        assert_eq!(loaded.display_name, None);
+        assert_eq!(loaded.file_name, None);
+        assert_eq!(
+            loaded
+                .key_file
+                .as_ref()
+                .and_then(|k| k.display_name.as_deref()),
+            None
         );
     }
 }

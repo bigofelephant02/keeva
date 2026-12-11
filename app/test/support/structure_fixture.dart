@@ -1,5 +1,7 @@
-import 'package:keelune/src/rust/api/session.dart';
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/workspace_media.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/api/workspace_structure.dart';
@@ -22,8 +24,14 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
   BigInt? pendingCredentialsReadback;
   StructureDestinationChoiceView? restoreDestination;
   bool undoAvailable = false;
+  Completer<void>? commitGate;
+  Completer<void>? undoGate;
+  Completer<void>? librarySettingsSaveGate;
 
   void resetStructure() {
+    commitGate = null;
+    undoGate = null;
+    librarySettingsSaveGate = null;
     resetDraft();
     previews.clear();
     destinationRequests.clear();
@@ -81,6 +89,7 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
     required bool confirmed,
   }) async {
     settingsCommits.add((reference, confirmed));
+    await librarySettingsSaveGate?.future;
     final issue = nextSettingsIssue;
     pendingSettingsReadback = issue == DraftSaveIssueView.readbackUnavailable
         ? reference
@@ -207,6 +216,7 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
     required StructureDecisionView decision,
   }) async {
     committed.add((reference: reference, decision: decision));
+    await commitGate?.future;
     undoAvailable = previews.last.kind == StructureIntentKindView.remove;
     if (undoAvailable) _simulateTrash();
     return ReplyView(
@@ -247,6 +257,7 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
     required StructureUndoDirectionView direction,
   }) async {
     undoRequests.add((reference, direction));
+    await undoGate?.future;
     undoAvailable = direction == StructureUndoDirectionView.redo;
     if (undoAvailable) {
       _simulateTrash();

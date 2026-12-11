@@ -1,7 +1,10 @@
 //! Attachment export shares the exclusive save-grant flow and checks the active snapshot.
 use super::{
-    Core, Effect, Event, OpenError, Outcome, Reply, State, SystemErrorDetail, Token, Unlocked,
-    workspace::unlocked, workspace_media::resolve_attachment,
+    Core, Effect, Event, FileError, OpenError, Outcome, Reply, State, SystemErrorDetail, Token,
+    TokenOwner, Unlocked,
+    export_tx::{ExportTx, PickedOutcome, WriteOutcome},
+    workspace::unlocked,
+    workspace_media::resolve_attachment,
 };
 use crate::diagnostics::{
     DiagnosticEvent, DiagnosticLevel, DiagnosticOp, DiagnosticOutcome, DiagnosticStage,
@@ -10,44 +13,20 @@ use crate::diagnostics::{
 use zeroize::Zeroizing;
 
 pub(super) struct PendingExport {
-    token: Token,
-    op_id: u64,
-    vault_id: Option<String>,
+    tx: ExportTx,
     session: String,
     entry: String,
     version: Option<String>,
     attachment: String,
-    phase: Phase,
-}
-
-enum Phase {
-    Choosing,
-    Writing { grant: String, claimed: bool },
 }
 
 impl PendingExport {
-    pub(super) fn receipt_token(&self) -> Token {
-        self.token
-    }
-
     pub(super) fn uses_grant(&self, grant: &str) -> bool {
-        matches!(&self.phase, Phase::Writing { grant: live, .. } if live == grant)
+        self.tx.uses_grant(grant)
     }
 
     pub(super) fn revoke(self, state: &mut State, reply: &mut Reply) {
-        state.receipt_diagnostics.remember(
-            self.token,
-            DiagnosticOp::AttachmentExport,
-            self.op_id,
-            self.vault_id,
-        );
-        if let Phase::Writing { grant, claimed } = self.phase {
-            if claimed {
-                state.retired_new_writes.insert(self.token, grant);
-            } else {
-                reply.effects.push(Effect::DiscardSaveGrant { grant });
-            }
-        }
+        self.tx.revoke(state, reply);
     }
 
     fn bytes<'a>(&self, vault: &'a Unlocked) -> Result<&'a [u8], OpenError> {
@@ -64,7 +43,7 @@ impl PendingExport {
     }
 }
 
-fn suggested_name(name: &str) -> String {
+pub(super) fn suggested_name(name: &str) -> Option<String> {
     let leaf = name.rsplit(['/', '\\']).next().unwrap_or("").trim();
     let mut budget = 200;
     let text: String = leaf
@@ -79,9 +58,9 @@ fn suggested_name(name: &str) -> String {
         })
         .collect();
     if text.is_empty() || text == "." || text == ".." {
-        "附件".into()
+        None
     } else {
-        text
+        Some(text)
     }
 }
 
@@ -93,20 +72,13 @@ impl State {
         let Some(export) = vault.pending_export.as_ref() else {
             return false;
         };
-        if export.token != token || export.bytes(vault).is_err() {
+        if export.tx.token != token || export.bytes(vault).is_err() {
             return false;
         }
-        match vault
+        vault
             .pending_export
             .as_mut()
-            .map(|export| &mut export.phase)
-        {
-            Some(Phase::Writing { claimed, .. }) if !*claimed => {
-                *claimed = true;
-                true
-            }
-            _ => false,
-        }
+            .is_some_and(|export| export.tx.claim(token))
     }
 }
 
@@ -124,8 +96,8 @@ impl Core {
             if vault.pending_export.is_some() {
                 return Err(OpenError::Busy);
             }
-            let suggested_name = suggested_name(&source.name);
-            let token = state.token();
+            // B3b/B4 integration: migrate Effect::PickSaveFile.suggested_name to Option<String>.
+            let suggested_name = suggested_name(&source.name).unwrap_or_default();
             let op_id = self.diagnostics.next_op_id();
             let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
             self.diagnostics.record(
@@ -138,23 +110,26 @@ impl Core {
                 )
                 .vault(vault_id.clone()),
             );
-            let vault = state.unlocked.as_mut().ok_or(OpenError::StaleSession)?;
-            vault.pending_export = Some(PendingExport {
-                token,
+            let (tx, effect) = ExportTx::begin(
+                state,
+                TokenOwner::AttachmentExport,
+                DiagnosticOp::AttachmentExport,
                 op_id,
                 vault_id,
+                suggested_name,
+                vec![],
+            );
+            let vault = state.unlocked.as_mut().ok_or(OpenError::StaleSession)?;
+            vault.pending_export = Some(PendingExport {
+                tx,
                 session: session.into(),
                 entry: entry.into(),
                 version: version.map(str::to_owned),
                 attachment: attachment.into(),
-                phase: Phase::Choosing,
             });
             Ok(Reply {
-                effects: vec![Effect::PickSaveFile {
-                    token,
-                    suggested_name,
-                    extensions: vec![],
-                }],
+                http_tasks: Vec::new(),
+                effects: vec![effect],
                 events: vec![],
             })
         })
@@ -167,185 +142,157 @@ impl Core {
     ) -> Reply {
         let mut reply = Reply::default();
         self.with(|state| {
-            let token = match &outcome {
-                Outcome::SaveFilePicked { token, .. } | Outcome::NewFileWritten { token, .. } => {
-                    *token
-                }
-                _ => return,
+            let Some(token) = ExportTx::outcome_token(&outcome) else {
+                return;
             };
             let pending = state.unlocked.as_mut().and_then(|vault| {
-                vault.pending_export.take_if(|export| {
-                    export.token == token
-                        && matches!(
-                            (&export.phase, &outcome),
-                            (Phase::Choosing, Outcome::SaveFilePicked { .. })
-                                | (
-                                    Phase::Writing { claimed: true, .. },
-                                    Outcome::NewFileWritten { .. }
-                                )
-                        )
-                })
+                vault
+                    .pending_export
+                    .take_if(|export| export.tx.accepts(token, &outcome))
             });
-            let Some(mut export) = pending else {
+            let Some(export) = pending else {
                 self.release_late_file_receipt(state, token, outcome, system_error, &mut reply);
                 return;
             };
-            let op_id = export.op_id;
-            let vault_id = export.vault_id.clone();
             match outcome {
-                Outcome::SaveFilePicked { result, .. } => {
-                    let vault = state.unlocked.as_ref().expect("active export");
-                    match result {
-                        Ok(Some(grant)) => match export.bytes(vault) {
-                            Ok(bytes) => {
-                                self.diagnostics.record(
-                                    DiagnosticEvent::new(
-                                        DiagnosticLevel::INFO,
-                                        DiagnosticOp::AttachmentExport,
-                                        DiagnosticStage::OsOutcome,
-                                        DiagnosticOutcome::Succeeded,
-                                        op_id,
-                                    )
-                                    .vault(vault_id.clone()),
-                                );
-                                self.diagnostics.record(
-                                    DiagnosticEvent::new(
-                                        DiagnosticLevel::INFO,
-                                        DiagnosticOp::AttachmentExport,
-                                        DiagnosticStage::RustDecision,
-                                        DiagnosticOutcome::Started,
-                                        op_id,
-                                    )
-                                    .vault(vault_id),
-                                );
-                                let payload = Zeroizing::new(bytes.to_vec());
-                                let next = state.token();
-                                let vault = state.unlocked.as_mut().expect("active vault");
-                                export.token = next;
-                                export.phase = Phase::Writing {
-                                    grant: grant.token.clone(),
-                                    claimed: false,
-                                };
-                                vault.pending_export = Some(export);
-                                reply.effects.push(Effect::WriteNewFile {
-                                    token: next,
-                                    grant: grant.token,
-                                    bytes: payload,
-                                });
-                            }
-                            Err(err) => {
-                                self.diagnostics.record(
-                                    DiagnosticEvent::new(
-                                        DiagnosticLevel::WARN,
-                                        DiagnosticOp::AttachmentExport,
-                                        DiagnosticStage::RustDecision,
-                                        DiagnosticOutcome::Failed,
-                                        op_id,
-                                    )
-                                    .vault(vault_id)
-                                    .reason(Some(reason_from_open_error(err))),
-                                );
-                                reply
-                                    .effects
-                                    .push(Effect::DiscardSaveGrant { grant: grant.token });
-                            }
-                        },
-                        Ok(None) => {
-                            self.diagnostics.record(
-                                DiagnosticEvent::new(
-                                    DiagnosticLevel::INFO,
-                                    DiagnosticOp::AttachmentExport,
-                                    DiagnosticStage::OsOutcome,
-                                    DiagnosticOutcome::Cancelled,
-                                    op_id,
-                                )
-                                .vault(vault_id),
-                            );
-                        }
-                        Err(error) => {
-                            self.diagnostics.record(
-                                DiagnosticEvent::new(
-                                    DiagnosticLevel::ERROR,
-                                    DiagnosticOp::AttachmentExport,
-                                    DiagnosticStage::OsOutcome,
-                                    DiagnosticOutcome::Failed,
-                                    op_id,
-                                )
-                                .vault(vault_id)
-                                .reason(Some(reason_from_file_error(error)))
-                                .system_error(system_error),
-                            );
-                            reply.events.push(Event::AttachmentExportFailed(error));
-                        }
-                    }
+                Outcome::SaveFilePicked { .. } => {
+                    self.handle_export_pick(state, export, outcome, system_error, &mut reply);
                 }
-                Outcome::NewFileWritten { result, .. } => match result {
-                    Ok(created) => {
-                        reply.effects.push(Effect::ReleaseReference {
-                            reference: created.reference,
-                        });
-                        self.diagnostics.record(
-                            DiagnosticEvent::new(
-                                DiagnosticLevel::INFO,
-                                DiagnosticOp::AttachmentExport,
-                                DiagnosticStage::OsOutcome,
-                                DiagnosticOutcome::Succeeded,
-                                op_id,
-                            )
-                            .vault(vault_id.clone()),
-                        );
-                        self.diagnostics.record(
-                            DiagnosticEvent::new(
-                                DiagnosticLevel::INFO,
-                                DiagnosticOp::AttachmentExport,
-                                DiagnosticStage::RustDecision,
-                                DiagnosticOutcome::Succeeded,
-                                op_id,
-                            )
-                            .vault(vault_id),
-                        );
-                        reply.events.push(Event::AttachmentExported);
-                    }
-                    Err(error) => {
-                        let level = if error == crate::FileError::OutcomeUncertain {
-                            DiagnosticLevel::WARN
-                        } else {
-                            DiagnosticLevel::ERROR
-                        };
-                        let outcome_kind = if error == crate::FileError::OutcomeUncertain {
-                            DiagnosticOutcome::Uncertain
-                        } else {
-                            DiagnosticOutcome::Failed
-                        };
-                        self.diagnostics.record(
-                            DiagnosticEvent::new(
-                                level,
-                                DiagnosticOp::AttachmentExport,
-                                DiagnosticStage::OsOutcome,
-                                outcome_kind,
-                                op_id,
-                            )
-                            .vault(vault_id.clone())
-                            .reason(Some(reason_from_file_error(error)))
-                            .system_error(system_error),
-                        );
-                        self.diagnostics.record(
-                            DiagnosticEvent::new(
-                                level,
-                                DiagnosticOp::AttachmentExport,
-                                DiagnosticStage::RustDecision,
-                                DiagnosticOutcome::Failed,
-                                op_id,
-                            )
-                            .vault(vault_id)
-                            .reason(Some(reason_from_file_error(error))),
-                        );
-                        reply.events.push(Event::AttachmentExportFailed(error));
-                    }
-                },
+                Outcome::NewFileWritten { .. } => {
+                    self.handle_export_write(state, export, outcome, system_error, &mut reply);
+                }
                 _ => {}
             }
         });
         reply
+    }
+
+    fn handle_export_pick(
+        &self,
+        state: &mut State,
+        mut export: PendingExport,
+        outcome: Outcome,
+        system_error: Option<SystemErrorDetail>,
+        reply: &mut Reply,
+    ) {
+        match export.tx.settle_pick(
+            self,
+            state,
+            DiagnosticStage::OsOutcome,
+            outcome,
+            system_error,
+        ) {
+            PickedOutcome::Picked(grant) => {
+                let vault = state.unlocked.as_ref().expect("active export");
+                match export.bytes(vault) {
+                    Ok(bytes) => {
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::INFO,
+                                DiagnosticOp::AttachmentExport,
+                                DiagnosticStage::RustDecision,
+                                DiagnosticOutcome::Started,
+                                export.tx.op_id,
+                            )
+                            .vault(export.tx.vault_id.clone()),
+                        );
+                        let payload = Zeroizing::new(bytes.to_vec());
+                        let next =
+                            export
+                                .tx
+                                .start_write(state, TokenOwner::AttachmentExport, &grant);
+                        let vault = state.unlocked.as_mut().expect("active vault");
+                        vault.pending_export = Some(export);
+                        reply.effects.push(Effect::WriteNewFile {
+                            token: next,
+                            grant: grant.token,
+                            bytes: payload,
+                        });
+                    }
+                    Err(err) => {
+                        export.tx.abort_before_write(
+                            self,
+                            state,
+                            grant.token,
+                            reason_from_open_error(err),
+                            reply,
+                        );
+                    }
+                }
+            }
+            PickedOutcome::Cancelled => {}
+            PickedOutcome::Failed(error) => {
+                reply.events.push(Event::AttachmentExportFailed(error));
+            }
+        }
+    }
+
+    fn handle_export_write(
+        &self,
+        state: &mut State,
+        export: PendingExport,
+        outcome: Outcome,
+        system_error: Option<SystemErrorDetail>,
+        reply: &mut Reply,
+    ) {
+        let op_id = export.tx.op_id;
+        let vault_id = export.tx.vault_id.clone();
+        match export.tx.settle_write(
+            self,
+            state,
+            DiagnosticStage::OsOutcome,
+            outcome,
+            system_error,
+            reply,
+        ) {
+            WriteOutcome::Succeeded => {
+                reply.events.push(Event::AttachmentExported);
+            }
+            WriteOutcome::OutcomeUncertain(raw_error) => {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::WARN,
+                        DiagnosticOp::AttachmentExport,
+                        DiagnosticStage::RustDecision,
+                        DiagnosticOutcome::Failed,
+                        op_id,
+                    )
+                    .vault(vault_id)
+                    .reason(Some(reason_from_file_error(raw_error))),
+                );
+                reply
+                    .events
+                    .push(Event::AttachmentExportFailed(FileError::OutcomeUncertain));
+            }
+            WriteOutcome::Failed(error) => {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::ERROR,
+                        DiagnosticOp::AttachmentExport,
+                        DiagnosticStage::RustDecision,
+                        DiagnosticOutcome::Failed,
+                        op_id,
+                    )
+                    .vault(vault_id)
+                    .reason(Some(reason_from_file_error(error))),
+                );
+                reply.events.push(Event::AttachmentExportFailed(error));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn suggested_name_returns_none_instead_of_hardcoded_chinese_fallback() {
+        assert_eq!(suggested_name(""), None);
+        assert_eq!(suggested_name("."), None);
+        assert_eq!(suggested_name(".."), None);
+        assert_eq!(suggested_name("/dir/.."), None);
+        assert_eq!(suggested_name("   "), None);
+        assert_eq!(suggested_name("/tmp/report.txt"), Some("report.txt".into()));
     }
 }

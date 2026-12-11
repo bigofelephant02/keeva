@@ -67,6 +67,8 @@ pub struct DiagnosticStatusView {
     pub has_logs: Option<bool>,
     pub clearing: bool,
     pub export_in_progress: bool,
+    pub can_export: bool,
+    pub can_clear: bool,
     pub last_export: Option<DiagnosticExportOutcomeView>,
 }
 
@@ -77,6 +79,8 @@ impl From<DiagnosticStatus> for DiagnosticStatusView {
             has_logs: value.has_logs,
             clearing: value.clearing,
             export_in_progress: value.export_in_progress,
+            can_export: value.can_export,
+            can_clear: value.can_clear,
             last_export: value.last_export.map(Into::into),
         }
     }
@@ -87,7 +91,6 @@ pub fn diagnostic_status() -> DiagnosticStatusView {
     core().diagnostic_status().into()
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn set_diagnostic_logging_enabled(enabled: bool) -> bool {
     core().set_diagnostic_logging_enabled(enabled)
 }
@@ -100,7 +103,6 @@ pub fn export_diagnostic_logs() -> Result<ReplyView, DiagnosticExportErrorView> 
         .map_err(Into::into)
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn clear_diagnostic_logs() -> Result<(), DiagnosticClearErrorView> {
     core().clear_diagnostic_logs().map_err(Into::into)
 }
@@ -121,6 +123,8 @@ mod tests {
         assert_eq!(initial.has_logs, Some(false));
         assert!(!initial.clearing);
         assert!(!initial.export_in_progress);
+        assert!(!initial.can_export);
+        assert!(!initial.can_clear);
         assert_eq!(initial.last_export, None);
         assert_eq!(
             core.export_diagnostic_logs().err().map(Into::into),
@@ -131,6 +135,8 @@ mod tests {
         let enabled_status: DiagnosticStatusView = core.diagnostic_status().into();
         assert!(enabled_status.enabled);
         assert_eq!(enabled_status.has_logs, Some(true));
+        assert!(enabled_status.can_export);
+        assert!(enabled_status.can_clear);
 
         let reply = core.export_diagnostic_logs().unwrap();
         let token = match reply.effects.as_slice() {
@@ -142,8 +148,9 @@ mod tests {
                 token,
                 result: Ok(Some(SaveGrant {
                     token: "grant-1".into(),
-                    display_name: "diag.jsonl".into(),
+                    display_name: Some("diag.jsonl".into()),
                     directory: None,
+                    destination_identity: None,
                 })),
             },
             10,
@@ -176,6 +183,8 @@ mod tests {
         let after_clear: DiagnosticStatusView = core.diagnostic_status().into();
         assert!(after_clear.enabled);
         assert_eq!(after_clear.has_logs, Some(false));
+        assert!(!after_clear.can_export);
+        assert!(!after_clear.can_clear);
     }
 
     #[cfg(unix)]

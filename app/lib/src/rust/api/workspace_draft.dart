@@ -4,18 +4,28 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
-import 'session.dart';
+import 'session_views.dart';
+import 'vault.dart';
+import 'workspace.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
+import 'workspace_transfer.dart';
 part 'workspace_draft.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `project`, `totp_revision`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
+// These functions are ignored because they are not marked as `pub`: `totp_revision`, `workspace_begin_draft_with`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+
+List<TemplateFieldSpecView> workspaceTemplateFieldSpecs({
+  required DraftTemplateView template,
+}) => RustLib.instance.api.crateApiWorkspaceDraftWorkspaceTemplateFieldSpecs(
+  template: template,
+);
 
 DraftView workspaceBeginDraft({
   required String session,
@@ -193,15 +203,18 @@ class DraftAttachmentView {
   final String name;
   final BigInt size;
   final DraftAttachmentStateView state;
+  final bool slowSaveWarning;
 
   const DraftAttachmentView({
     required this.name,
     required this.size,
     required this.state,
+    required this.slowSaveWarning,
   });
 
   @override
-  int get hashCode => name.hashCode ^ size.hashCode ^ state.hashCode;
+  int get hashCode =>
+      name.hashCode ^ size.hashCode ^ state.hashCode ^ slowSaveWarning.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -210,7 +223,8 @@ class DraftAttachmentView {
           runtimeType == other.runtimeType &&
           name == other.name &&
           size == other.size &&
-          state == other.state;
+          state == other.state &&
+          slowSaveWarning == other.slowSaveWarning;
 }
 
 enum DraftChangeKindView {
@@ -280,23 +294,32 @@ class DraftChangeView {
 
 class DraftFieldView {
   final String name;
+  final FieldRoleView role;
   final String value;
   final bool isProtected;
+  final bool isSecret;
   final bool fixedName;
+  final TemplateFieldKindView? templateFieldKind;
 
   const DraftFieldView({
     required this.name,
+    required this.role,
     required this.value,
     required this.isProtected,
+    required this.isSecret,
     required this.fixedName,
+    this.templateFieldKind,
   });
 
   @override
   int get hashCode =>
       name.hashCode ^
+      role.hashCode ^
       value.hashCode ^
       isProtected.hashCode ^
-      fixedName.hashCode;
+      isSecret.hashCode ^
+      fixedName.hashCode ^
+      templateFieldKind.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -304,9 +327,12 @@ class DraftFieldView {
       other is DraftFieldView &&
           runtimeType == other.runtimeType &&
           name == other.name &&
+          role == other.role &&
           value == other.value &&
           isProtected == other.isProtected &&
-          fixedName == other.fixedName;
+          isSecret == other.isSecret &&
+          fixedName == other.fixedName &&
+          templateFieldKind == other.templateFieldKind;
 }
 
 enum DraftIssueKindView {
@@ -345,19 +371,79 @@ class DraftIssueView {
           fields == other.fields;
 }
 
-class DraftRemovedFieldView {
+class DraftOrderedFieldView {
   final String name;
+  final FieldRoleView role;
+  final bool isRemoved;
+  final String? value;
+  final bool isProtected;
+  final bool isSecret;
   final bool fixedName;
-  final int index;
+  final int? removedIndex;
+  final TemplateFieldKindView? templateFieldKind;
 
-  const DraftRemovedFieldView({
+  const DraftOrderedFieldView({
     required this.name,
+    required this.role,
+    required this.isRemoved,
+    this.value,
+    required this.isProtected,
+    required this.isSecret,
     required this.fixedName,
-    required this.index,
+    this.removedIndex,
+    this.templateFieldKind,
   });
 
   @override
-  int get hashCode => name.hashCode ^ fixedName.hashCode ^ index.hashCode;
+  int get hashCode =>
+      name.hashCode ^
+      role.hashCode ^
+      isRemoved.hashCode ^
+      value.hashCode ^
+      isProtected.hashCode ^
+      isSecret.hashCode ^
+      fixedName.hashCode ^
+      removedIndex.hashCode ^
+      templateFieldKind.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DraftOrderedFieldView &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          role == other.role &&
+          isRemoved == other.isRemoved &&
+          value == other.value &&
+          isProtected == other.isProtected &&
+          isSecret == other.isSecret &&
+          fixedName == other.fixedName &&
+          removedIndex == other.removedIndex &&
+          templateFieldKind == other.templateFieldKind;
+}
+
+class DraftRemovedFieldView {
+  final String name;
+  final FieldRoleView role;
+  final bool fixedName;
+  final int index;
+  final TemplateFieldKindView? templateFieldKind;
+
+  const DraftRemovedFieldView({
+    required this.name,
+    required this.role,
+    required this.fixedName,
+    required this.index,
+    this.templateFieldKind,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      role.hashCode ^
+      fixedName.hashCode ^
+      index.hashCode ^
+      templateFieldKind.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -365,8 +451,10 @@ class DraftRemovedFieldView {
       other is DraftRemovedFieldView &&
           runtimeType == other.runtimeType &&
           name == other.name &&
+          role == other.role &&
           fixedName == other.fixedName &&
-          index == other.index;
+          index == other.index &&
+          templateFieldKind == other.templateFieldKind;
 }
 
 enum DraftStandardFieldView { username, password, url, notes }
@@ -379,15 +467,20 @@ class DraftView {
   final String? entryId;
   final String groupId;
   final DraftTemplateView? template;
+  final EntryGlyphKindView glyph;
+  final int toneSlot;
   final List<DraftFieldView> fields;
+  final List<DraftOrderedFieldView> orderedFields;
   final List<String> tags;
   final bool hasTotp;
+  final bool supportsTotp;
   final List<DraftAttachmentView> attachments;
   final bool dirty;
   final bool canUndo;
   final bool canRedo;
   final List<DraftStandardFieldView> availableStandardFields;
   final List<DraftRemovedFieldView> removedFields;
+  final String? lastAddedField;
 
   const DraftView({
     required this.draftId,
@@ -395,15 +488,20 @@ class DraftView {
     this.entryId,
     required this.groupId,
     this.template,
+    required this.glyph,
+    required this.toneSlot,
     required this.fields,
+    required this.orderedFields,
     required this.tags,
     required this.hasTotp,
+    required this.supportsTotp,
     required this.attachments,
     required this.dirty,
     required this.canUndo,
     required this.canRedo,
     required this.availableStandardFields,
     required this.removedFields,
+    this.lastAddedField,
   });
 
   @override
@@ -413,15 +511,20 @@ class DraftView {
       entryId.hashCode ^
       groupId.hashCode ^
       template.hashCode ^
+      glyph.hashCode ^
+      toneSlot.hashCode ^
       fields.hashCode ^
+      orderedFields.hashCode ^
       tags.hashCode ^
       hasTotp.hashCode ^
+      supportsTotp.hashCode ^
       attachments.hashCode ^
       dirty.hashCode ^
       canUndo.hashCode ^
       canRedo.hashCode ^
       availableStandardFields.hashCode ^
-      removedFields.hashCode;
+      removedFields.hashCode ^
+      lastAddedField.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -433,15 +536,62 @@ class DraftView {
           entryId == other.entryId &&
           groupId == other.groupId &&
           template == other.template &&
+          glyph == other.glyph &&
+          toneSlot == other.toneSlot &&
           fields == other.fields &&
+          orderedFields == other.orderedFields &&
           tags == other.tags &&
           hasTotp == other.hasTotp &&
+          supportsTotp == other.supportsTotp &&
           attachments == other.attachments &&
           dirty == other.dirty &&
           canUndo == other.canUndo &&
           canRedo == other.canRedo &&
           availableStandardFields == other.availableStandardFields &&
-          removedFields == other.removedFields;
+          removedFields == other.removedFields &&
+          lastAddedField == other.lastAddedField;
+}
+
+enum TemplateFieldKindView {
+  title,
+  username,
+  password,
+  url,
+  notes,
+  cardholder,
+  cardNumber,
+  expiryDate,
+  securityCode,
+  fullName,
+  idNumber,
+  birthDate,
+  host,
+  port,
+  privateKey,
+}
+
+class TemplateFieldSpecView {
+  final TemplateFieldKindView kind;
+  final String storageKey;
+  final bool protected;
+
+  const TemplateFieldSpecView({
+    required this.kind,
+    required this.storageKey,
+    required this.protected,
+  });
+
+  @override
+  int get hashCode => kind.hashCode ^ storageKey.hashCode ^ protected.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TemplateFieldSpecView &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          storageKey == other.storageKey &&
+          protected == other.protected;
 }
 
 /// This projection contains a live code, never the configuration URI or seed.

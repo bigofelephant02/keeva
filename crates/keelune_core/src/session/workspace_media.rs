@@ -37,6 +37,7 @@ pub struct AttachmentView {
     pub name: String,
     pub size: u64,
     pub previewable: bool,
+    pub slow_save_warning: bool,
 }
 
 fn version_scope(vault: &Unlocked, entry_id: &str) -> String {
@@ -234,6 +235,9 @@ impl Core {
                         previewable: version_id.is_none()
                             && (text_preview(name, bytes).is_some()
                                 || image_preview::supported(name, bytes)),
+                        slow_save_warning: super::draft::slow_save_warning_for_bytes(
+                            bytes.len() as u64
+                        ),
                     }
                 })
                 .collect();
@@ -563,8 +567,9 @@ mod tests {
                 token: *token,
                 result: Ok(Some(SaveGrant {
                     token: "temporary".into(),
-                    display_name: "same.TXT".into(),
+                    display_name: None,
                     directory: None,
+                    destination_identity: None,
                 })),
             },
             0,
@@ -613,8 +618,9 @@ mod tests {
                 token: *token,
                 result: Ok(Some(SaveGrant {
                     token: "temporary".into(),
-                    display_name: "note.txt".into(),
+                    display_name: Some("note.txt".into()),
                     directory: None,
+                    destination_identity: None,
                 })),
             },
             0,
@@ -634,7 +640,7 @@ mod tests {
                 token: *token,
                 result: Ok(CreatedFile {
                     reference: "late-ref".into(),
-                    display_name: "note.txt".into(),
+                    display_name: Some("note.txt".into()),
                     directory: None,
                     identity: None,
                 }),
@@ -657,5 +663,42 @@ mod tests {
         assert!(text_preview("preview.txt.zip", b"synthetic").is_none());
         assert!(text_preview("preview.txt", &[0xFF]).is_none());
         assert!(text_preview("preview.txt", b"synthetic\0").is_none());
+    }
+
+    #[test]
+    fn attachment_view_slow_save_warning_reuses_10_mib_threshold() {
+        const TEN_MIB: usize = 10 * 1024 * 1024;
+        let mut db = Database::new();
+        db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+        let entry_id = {
+            let mut root = db.root_mut();
+            let mut entry = root.add_entry();
+            entry.add_attachment("below.bin", Value::unprotected(vec![0u8; TEN_MIB - 1]));
+            entry.add_attachment("at.bin", Value::unprotected(vec![0u8; TEN_MIB]));
+            entry.id()
+        };
+        let mut bytes = Vec::new();
+        db.save(&mut bytes, DatabaseKey::new().with_password(PASSWORD))
+            .unwrap();
+        let core = Core::new();
+        let dir = crate::recent::tests::temp_dir();
+        core.start(dir.clone());
+        unlock_fixture(&core, &dir, &bytes, PASSWORD, 0);
+        std::fs::remove_dir_all(dir).unwrap();
+        let session = core.workspace_start(0).unwrap().session;
+        let entry_ref = format!("{session}/{}", entry_id.uuid());
+        let attachments = core
+            .workspace_attachments(&session, &entry_ref, None)
+            .unwrap();
+        let below = attachments
+            .iter()
+            .find(|item| item.name == "below.bin")
+            .unwrap();
+        let at = attachments
+            .iter()
+            .find(|item| item.name == "at.bin")
+            .unwrap();
+        assert!(!below.slow_save_warning);
+        assert!(at.slow_save_warning);
     }
 }

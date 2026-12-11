@@ -1,0 +1,324 @@
+// View builders and DOM shell shared by KeeluneUI across the popup and content shadow root.
+(() => {
+  'use strict';
+  const fieldNames = { username: '用户名', password: '密码', usernamePassword: '用户名和密码', totp: '验证码' };
+  const matchLabels = { host: '匹配主机名', site: '同一注册域名', manual: '手动搜索结果' };
+  const webTotpErrors = {
+    unsupported: '当前页面不支持绑定验证码。',
+    unavailable: '验证码服务暂不可用。',
+    busy: '正在处理，请稍后重试。',
+    denied: '没有权限绑定验证码。',
+    cancelled: '已取消绑定。',
+    timeout: '请求已超时，请重新发起绑定。',
+    readOnly: '密码库为只读，无法保存。',
+    draftActive: '有未保存的编辑草稿，请先处理。',
+    saveBlocked: '上次保存尚未恢复，请先处理。',
+    invalidUpload: '无法读取此二维码图片。',
+    tooLarge: '图片过大，请缩小后重试。',
+    unsupportedFormat: '无法读取此二维码图片。',
+    invalidImage: '无法读取此二维码图片。',
+    noQrFound: '未识别到二维码。',
+    notOtpAuth: '不是验证码二维码。',
+    unsupportedHotp: '不支持 HOTP 验证码。',
+    multipleQrCodes: '不支持多个二维码。',
+    invalidConfig: '验证码配置无效。',
+    saveFailed: '保存失败，修改尚未保存。',
+    readbackUncertain: '无法确认保存结果，未填入验证码。',
+  };
+  const webTotpErrorGroups = [
+    { codes: new Set(['readbackUncertain']), title: '保存结果待确认', retry: false },
+    { codes: new Set(['readOnly', 'draftActive', 'saveBlocked']), title: '无法保存验证码', retry: false },
+    { codes: new Set(['saveFailed']), title: '无法保存验证码', retry: true },
+    { codes: new Set(['busy']), title: 'Keelune 正忙', retry: true },
+    { codes: new Set(['denied', 'unsupported']), title: '无法绑定验证码', retry: false },
+    { codes: new Set(['timeout', 'unavailable']), title: '无法绑定验证码', retry: true },
+    {
+      codes: new Set([
+        'noQrFound', 'notOtpAuth', 'invalidConfig', 'tooLarge',
+        'unsupportedFormat', 'invalidImage', 'invalidUpload', 'unsupportedHotp', 'multipleQrCodes',
+      ]),
+      title: '无法识别二维码',
+      retry: true,
+    },
+  ];
+  const webTotpSpecs = {
+    webTotpUploading: { title: '正在识别二维码…', busy: true, buttons: [['取消识别', 'cancelWebTotp']] },
+    webTotpUnlocking: { title: '正在等待 Keelune 解锁…', busy: true, buttons: [['取消', 'cancelWebTotp']] },
+    webTotpPending: { title: '请在 Keelune 主窗口确认保存', buttons: [['取消', 'cancelWebTotp']] },
+    webTotpLocked: {
+      title: '密码库已锁定',
+      buttons: [['打开 Keelune', 'unlockWebTotp', 'kl-primary'], ['取消', 'cancelWebTotp']],
+    },
+  };
+  const statusSpecs = {
+    connecting: { title: '正在连接 Keelune…' },
+    unpaired: {
+      title: 'Chrome 扩展尚未连接',
+      text: '发起请求后，请在 Keelune 中允许连接。',
+      button: ['连接 Keelune', 'retry', { pair: true }, 'kl-primary'],
+    },
+    paired: { title: 'Chrome 扩展已连接', button: ['查看账号', 'retry', undefined, 'kl-primary'] },
+    locked: { title: '密码库已锁定', button: ['打开 Keelune', 'unlock', undefined, 'kl-primary'] },
+    revoked: {
+      title: '连接授权已撤销',
+      text: '发起新请求后，请在 Keelune 中允许连接。',
+      button: ['重新连接', 'retry', { pair: true }, 'kl-primary'],
+    },
+    unsupported: { title: '此页面不支持填充' },
+    busy: { title: 'Keelune 正忙', button: ['重试', 'retry'] },
+    denied: { title: '已阻止填充', text: 'Keelune 未授权此次操作。' },
+    cancelled: { title: '本次请求已取消', text: '请重新打开菜单。' },
+    copied: { title: '已复制验证码' },
+    filled: { title: '已填写' },
+  };
+  const fallbackStatusSpec = { title: '自动填充未就绪', text: '请在 Keelune 设置中检查浏览器连接。' };
+
+  function createNode(doc, tag, className, text) {
+    const el = doc.createElement(tag);
+    el.className = className;
+    if (typeof text === 'string') el.textContent = text;
+    return el;
+  }
+
+  function focusElement(el) {
+    el?.focus({ preventScroll: true });
+  }
+
+  function appendNotice(doc, body, title, text) {
+    const box = createNode(doc, 'div', 'kl-notice');
+    box.setAttribute('role', 'status');
+    box.append(createNode(doc, 'strong', 'kl-state-title', title));
+    if (text) box.append(createNode(doc, 'p', 'kl-description', text));
+    body.append(box);
+  }
+
+  function appendActions(doc, body, ...items) {
+    const row = createNode(doc, 'div', 'kl-actions');
+    row.append(...items);
+    body.append(row);
+    return row;
+  }
+
+  function resolveWaitingText(op, status, params) {
+    if (op === 'unlock') return '正在等待 Keelune 解锁…';
+    if (params?.pair) return '正在连接 Keelune…';
+    if (status === 'paired') return '正在获取账号…';
+    return '正在重试…';
+  }
+
+  function appendWaiting(doc, body, text, trailingEl) {
+    const row = createNode(doc, 'div', 'kl-loading');
+    row.setAttribute('role', 'status');
+    const spinner = createNode(doc, 'span', 'kl-spinner');
+    spinner.setAttribute('aria-hidden', 'true');
+    row.append(spinner, createNode(doc, 'span', 'kl-loading-text', text));
+    trailingEl?.remove();
+    body.append(row);
+    if (trailingEl) body.append(trailingEl);
+    return row;
+  }
+
+  function handlePanelKeydown(event, panel, onClose) {
+    if (!event.isTrusted) return;
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onClose();
+    } else if (event.key === 'Tab') {
+      const controls = [...panel.querySelectorAll('button:not(:disabled), input:not(:disabled)')];
+      const active = panel.getRootNode().activeElement;
+      if (active === (event.shiftKey ? controls[0] : controls.at(-1))) {
+        event.preventDefault();
+        focusElement(event.shiftKey ? controls.at(-1) : controls[0]);
+      }
+    }
+  }
+
+  function buildPanelShell(doc, container, options, handlers) {
+    const panel = createNode(doc, 'section', 'kl-panel');
+    const theme = container.closest?.('[data-kl-theme]') || panel;
+    if (options.appearance || theme === panel) handlers.applyAppearance(theme, options.appearance);
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'Keelune 自动填充');
+    const heading = createNode(doc, 'strong', 'kl-heading');
+    const source = createNode(doc, 'bdi', 'kl-origin');
+    source.dir = 'ltr';
+    const brand = createNode(doc, 'img', 'kl-brand');
+    brand.src = globalThis.KeeluneAssets?.brandUrl || globalThis.chrome?.runtime?.getURL('brand.png') || 'brand.png';
+    brand.alt = '';
+    const labels = createNode(doc, 'div', 'kl-labels');
+    labels.append(heading, source);
+    const close = createNode(doc, 'button', 'kl-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', '关闭菜单');
+    close.addEventListener('click', (event) => { if (event.isTrusted) handlers.onClose(); });
+    const header = createNode(doc, 'header', 'kl-header');
+    header.append(brand, labels, close);
+    const body = createNode(doc, 'div', 'kl-body');
+    panel.append(header, body);
+    container.append(panel);
+    panel.addEventListener('keydown', (event) => {
+      if (!handlers.isDisposed()) handlePanelKeydown(event, panel, handlers.onClose);
+    });
+    const input = createNode(doc, 'input', 'kl-search');
+    input.type = 'search';
+    input.placeholder = '搜索标题或用户名';
+    input.setAttribute('aria-label', input.placeholder);
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.addEventListener('input', handlers.onSearch);
+    input.addEventListener('compositionend', handlers.onSearch);
+    const results = createNode(doc, 'div', 'kl-results');
+    results.setAttribute('aria-live', 'polite');
+    return { panel, theme, heading, source, close, body, input, results };
+  }
+
+  function buildCandidateRow(doc, entry, buttonEl) {
+    const avatar = createNode(doc, 'span', 'kl-avatar', Array.from(entry.title || '')[0] || 'K');
+    avatar.setAttribute('aria-hidden', 'true');
+    const summary = createNode(doc, 'span', 'kl-summary');
+    summary.append(
+      createNode(doc, 'strong', 'kl-title', entry.title),
+      createNode(doc, 'small', 'kl-username', entry.username),
+    );
+    buttonEl.append(avatar, summary);
+    return buttonEl;
+  }
+
+  function resolveHeading(intent, fieldSet) {
+    if (intent === 'copyTotp') return '选择账号以复制验证码';
+    return fieldNames[fieldSet] ? `填写${fieldNames[fieldSet]}` : 'Keelune';
+  }
+
+  function resolveWebTotpSpec(view, canRetry) {
+    if (webTotpSpecs[view.status]) return webTotpSpecs[view.status];
+    if (view.status === 'webTotpSaved') {
+      return {
+        title: view.filled ? '已保存并填入验证码' : '已保存到密码库',
+        text: view.filled ? undefined : '可在条目详情中查看或复制验证码。',
+        buttons: [['完成', 'close', 'kl-primary']],
+      };
+    }
+    if (view.status !== 'webTotpError') return null;
+    if (view.code === 'cancelled') return { title: '已取消绑定', buttons: [['关闭', 'close', 'kl-primary']] };
+    const group = webTotpErrorGroups.find((item) => item.codes.has(view.code));
+    const buttons = [['取消', 'cancelWebTotp']];
+    if (group?.retry && canRetry) buttons.push(['重新识别', 'webTotp', 'kl-primary']);
+    return {
+      title: group?.title || '无法绑定验证码',
+      text: webTotpErrors[view.code],
+      buttons,
+    };
+  }
+
+  function resolveStatusSpec(view, pendingPairingId) {
+    if (view?.status === 'pairing') {
+      return {
+        title: '请在 Keelune 中允许连接',
+        button: pendingPairingId ? ['取消连接请求', 'cancelPairing', { pairingId: view.pairingId }] : undefined,
+      };
+    }
+    if (view?.status === 'offline') {
+      return {
+        title: view.pairingId ? '连接未获允许或已断开' : '无法连接到 Keelune',
+        text: view.pairingId ? undefined : '请打开 Keelune 后重试。',
+        button: ['重试连接', 'retry', { pair: true }],
+      };
+    }
+    return statusSpecs[view?.status] || fallbackStatusSpec;
+  }
+
+  function renderCardView(host, entry, view) {
+    appendNotice(host.doc, host.dom.body, `${entry.title} · 验证码`, entry.username);
+    const fill = host.button('填写验证码', () => host.request('release', { entryToken: entry.entryToken, intent: 'fill' }), 'kl-primary');
+    const copy = host.button('复制验证码', () => host.query('copyTotp'), 'kl-action kl-copy');
+    appendActions(host.doc, host.dom.body, fill, copy, host.button('切换账号', () => host.render(view)));
+    return fill;
+  }
+
+  function renderReadyView(host, view, state) {
+    const { body, input, results, close } = host.dom;
+    if (!state.keepSearch) {
+      input.value = state.search;
+      body.append(input, results);
+    }
+    results.replaceChildren();
+    const candidates = Array.isArray(view.candidates) ? view.candidates : [];
+    if (state.relayCard && state.fieldSet === 'totp' && state.intent === 'fill' && view.relayEntryToken) {
+      const entry = candidates.find((item) => item.hasTotp && item.entryToken === view.relayEntryToken);
+      if (entry) { host.showCard(entry, view); return null; }
+    }
+    let first = close;
+    let lastGroup;
+    for (const entry of candidates) {
+      if (state.fieldSet === 'totp' && !entry.hasTotp) continue;
+      const row = buildCandidateRow(host.doc, entry, host.button('', () => {
+        if (state.fieldSet === 'totp' && state.intent === 'fill') host.showCard(entry, view);
+        else host.request('release', { entryToken: entry.entryToken, intent: state.intent });
+      }, 'kl-candidate'));
+      const group = entry.entryToken === view.relayEntryToken ? '刚选账号' : matchLabels[entry.matchLevel];
+      if (group && group !== lastGroup) results.append(createNode(host.doc, 'small', 'kl-group', group));
+      lastGroup = group;
+      results.append(row);
+      if (first === close) first = row;
+    }
+    if (first === close) {
+      results.append(createNode(host.doc, 'p', 'kl-description', state.search ? '没有搜索结果' : '没有匹配的账号'));
+      return input;
+    }
+    return first;
+  }
+
+  function renderConfirmationView(host, view) {
+    const { body } = host.dom;
+    appendNotice(host.doc, body, '核对接收信息的网站');
+    if (view.topOrigin && view.topOrigin !== view.targetOrigin) {
+      body.append(createNode(host.doc, 'small', 'kl-group', '顶层来源'), createNode(host.doc, 'bdi', 'kl-destination', view.topOrigin));
+    }
+    body.append(createNode(host.doc, 'small', 'kl-group', '目标来源'));
+    const destination = createNode(host.doc, 'bdi', 'kl-destination', view.targetOrigin);
+    destination.dir = 'ltr';
+    body.append(destination);
+    const cancel = host.button('取消', () => host.closeMenu());
+    const verb = view.intent === 'copyTotp' ? '复制' : '填写';
+    const confirm = host.button(`确认${verb}`, () => host.request('release', {
+      entryToken: view.entryToken, intent: view.intent, confirmationToken: view.confirmationToken,
+    }), 'kl-primary');
+    appendActions(host.doc, body, cancel, confirm);
+    return cancel;
+  }
+
+  function renderWebTotpView(host, spec) {
+    appendNotice(host.doc, host.dom.body, spec.title, spec.text);
+    if (spec.busy) host.dom.panel.setAttribute('aria-busy', 'true');
+    const buttons = spec.buttons.map(([label, op, className]) =>
+      host.button(label, () => (op === 'close' ? host.closeMenu() : host.request(op)), className));
+    appendActions(host.doc, host.dom.body, ...buttons);
+    return buttons[0];
+  }
+
+  function renderStatusView(host, view, pendingPairingId) {
+    const spec = resolveStatusSpec(view, pendingPairingId);
+    appendNotice(host.doc, host.dom.body, spec.title, spec.text);
+    if (!spec.button) return host.dom.close;
+    const [label, op, params, className] = spec.button;
+    const first = host.button(label, () => host.request(op, params), className);
+    appendActions(host.doc, host.dom.body, first);
+    return first;
+  }
+
+  globalThis.KeeluneUIViews = Object.freeze({
+    focusElement,
+    appendActions,
+    appendWaiting,
+    buildPanelShell,
+    resolveHeading,
+    resolveWaitingText,
+    resolveWebTotpSpec,
+    renderCardView,
+    renderReadyView,
+    renderConfirmationView,
+    renderWebTotpView,
+    renderStatusView,
+  });
+})();

@@ -16,7 +16,11 @@
 
 ## 1. 通信路径
 
-macOS 上的 Chrome 扩展采用清单版本 3（MV3）。Chrome 通过原生消息通道启动桥接进程。桥接进程连接 App Group 本地套接字。`Release.entitlements` 保留 macOS 应用沙箱。
+macOS 上的 Chrome 扩展采用清单版本 3（MV3）。`content_scripts` 匹配 `http://*/*` 与 `https://*/*` 页面（`all_frames: true`）。`permissions` 包含 `activeTab`、`webNavigation`、`storage` 与 `nativeMessaging`，不申请 `<all_urls>`。
+
+当前清单不声明 `host_permissions` 与 `web_accessible_resources`。页面脚本通过生成产物 `ui_assets.g.js` 内联样式 CSS（`<style>`）与品牌图标 Data URI，不再向网页暴露 `ui.css` 与 `brand.png`。
+
+Chrome 通过原生消息通道启动桥接进程。桥接进程连接 App Group 本地套接字。`Release.entitlements` 保留 macOS 应用沙箱。真实 Chrome 实机验收尚未执行。
 
 ## 2. 层级边界
 
@@ -269,4 +273,5 @@ macOS 安装包将 `tech.taicheng.keelune.json` 登记在 `/Library/Google/Chrom
 
 假平台通过同一宿主接口传入本地消息。
 假平台测试不需要 macOS 或 Chrome。
+真实 Chrome 实机验收（含权限收口、页面注入与原生通信）尚未执行。
 本设计不表示任何验收项目已通过。

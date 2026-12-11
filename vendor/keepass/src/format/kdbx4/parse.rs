@@ -2,8 +2,8 @@
 
 use std::convert::{TryFrom, TryInto};
 
-use byteorder::{ByteOrder, LittleEndian};
 use thiserror::Error;
+use zeroize::Zeroizing;
 
 use crate::{
     config::{CompressionConfig, DatabaseConfig, InnerCipherConfig, KdfConfig, OuterCipherConfig},
@@ -26,14 +26,16 @@ use crate::{
 use super::KDBX4InnerHeader;
 use crate::db::Kdbx4ReadLimits;
 
-pub(crate) fn parse_kdbx4_limited(
+pub(crate) fn parse_kdbx4_limited_cached(
     data: &[u8],
     db_key: &DatabaseKey,
     limits: &Kdbx4ReadLimits<'_>,
-) -> Result<Database, DatabaseOpenError> {
-    let (config, attachments, mut decryptor, xml) = decrypt_kdbx4_impl(data, db_key, Some(limits))?;
+    cached: Option<&super::Kdbx4TransformedKey>,
+) -> Result<(Database, super::Kdbx4TransformedKey), DatabaseOpenError> {
+    let (config, attachments, mut decryptor, xml, kdf_key) =
+        decrypt_kdbx4_impl(data, db_key, Some(limits), cached)?;
     let mut db = crate::format::xml_db::parse_xml_limited(
-        &xml, &attachments, &mut *decryptor, Some(limits.binary_bytes),
+        &xml, attachments, &mut *decryptor, Some(limits.binary_bytes),
     ).map_err(|error| {
         use crate::format::xml_db::{ParseXmlError, entry::UnprotectError};
         if matches!(&error, ParseXmlError::Unprotect(UnprotectError::Io(io)) if io.kind() == std::io::ErrorKind::FileTooLarge) {
@@ -43,14 +45,14 @@ pub(crate) fn parse_kdbx4_limited(
         }
     })?;
     db.config = config;
-    Ok(db)
+    Ok((db, kdf_key))
 }
 
 /// Open, decrypt and parse a KeePass database from a source and key elements
 pub(crate) fn parse_kdbx4(data: &[u8], db_key: &DatabaseKey) -> Result<Database, DatabaseOpenError> {
     let (config, header_attachments, mut inner_decryptor, xml) = decrypt_kdbx4(data, db_key)?;
 
-    let mut db = crate::format::xml_db::parse_xml(&xml, &header_attachments, &mut *inner_decryptor)
+    let mut db = crate::format::xml_db::parse_xml_limited(&xml, header_attachments, &mut *inner_decryptor, None)
         .map_err(|e| DatabaseOpenError::Format(DatabaseFormatError::Kdbx4(Kdbx4OpenError::Xml(e))))?;
 
     db.config = config;
@@ -63,8 +65,9 @@ pub(crate) fn parse_kdbx4(data: &[u8], db_key: &DatabaseKey) -> Result<Database,
 pub(crate) fn decrypt_kdbx4(
     data: &[u8],
     db_key: &DatabaseKey,
-) -> Result<(DatabaseConfig, Vec<Value<Vec<u8>>>, Box<dyn Cipher>, Vec<u8>), DatabaseOpenError> {
-    decrypt_kdbx4_impl(data, db_key, None)
+) -> Result<(DatabaseConfig, Vec<Value<Vec<u8>>>, Box<dyn Cipher>, Zeroizing<Vec<u8>>), DatabaseOpenError> {
+    let (config, attachments, decryptor, xml, _) = decrypt_kdbx4_impl(data, db_key, None, None)?;
+    Ok((config, attachments, decryptor, xml))
 }
 
 #[allow(clippy::type_complexity)]
@@ -72,7 +75,17 @@ fn decrypt_kdbx4_impl(
     data: &[u8],
     db_key: &DatabaseKey,
     limits: Option<&Kdbx4ReadLimits<'_>>,
-) -> Result<(DatabaseConfig, Vec<Value<Vec<u8>>>, Box<dyn Cipher>, Vec<u8>), DatabaseOpenError> {
+    cached: Option<&super::Kdbx4TransformedKey>,
+) -> Result<
+    (
+        DatabaseConfig,
+        Vec<Value<Vec<u8>>>,
+        Box<dyn Cipher>,
+        Zeroizing<Vec<u8>>,
+        super::Kdbx4TransformedKey,
+    ),
+    DatabaseOpenError,
+> {
     let version = DatabaseVersion::parse(data)?;
 
     // parse header
@@ -84,19 +97,27 @@ fn decrypt_kdbx4_impl(
     //      header_sha256       - A Sha256 hash of header_data (for verification of header integrity)
     //      header_hmac         - A HMAC of the header_data (for verification of the key_elements)
     //      hmac_block_stream   - A HMAC-verified block stream of encrypted and compressed blocks
-    #[allow(clippy::indexing_slicing)] // inner_header_start is provided by parse_outer_header
-    let header_data = &data[0..inner_header_start];
+    let header_data = data
+        .get(0..inner_header_start)
+        .ok_or(DatabaseOpenError::UnexpectedEof)?;
+
+    let sha_end = inner_header_start
+        .checked_add(32)
+        .ok_or(DatabaseOpenError::UnexpectedEof)?;
+    let hmac_end = inner_header_start
+        .checked_add(64)
+        .ok_or(DatabaseOpenError::UnexpectedEof)?;
 
     let header_sha256 = data
-        .get(inner_header_start..(inner_header_start + 32))
+        .get(inner_header_start..sha_end)
         .ok_or(DatabaseOpenError::UnexpectedEof)?;
 
     let header_hmac = data
-        .get((inner_header_start + 32)..(inner_header_start + 64))
+        .get(sha_end..hmac_end)
         .ok_or(DatabaseOpenError::UnexpectedEof)?;
 
     let hmac_block_stream = data
-        .get((inner_header_start + 64)..)
+        .get(hmac_end..)
         .ok_or(DatabaseOpenError::UnexpectedEof)?;
 
     // verify header
@@ -111,25 +132,32 @@ fn decrypt_kdbx4_impl(
 
     // derive master key from composite key, transform_seed, transform_rounds and master_seed
     let key_elements = db_key.get_key_elements()?;
-    let key_elements: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
-    let composite_key = crypt::calculate_sha256(&key_elements);
-    let transformed_key = outer_header
-        .kdf_config
-        .get_kdf_seeded(&outer_header.kdf_seed)
-        .transform_key(&composite_key)?;
-    let master_key = crypt::calculate_sha256(&[outer_header.master_seed.as_ref(), &transformed_key]);
+    let key_elements_refs: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
+    let composite_key = crypt::calculate_sha256(&key_elements_refs);
+    drop(key_elements_refs);
+    drop(key_elements);
+    let transformed_key = match cached.filter(|entry| {
+        entry.matches(&outer_header.kdf_config, &outer_header.kdf_seed, &composite_key)
+    }) {
+        Some(entry) => entry.transformed_key_bytes(),
+        None => outer_header
+            .kdf_config
+            .get_kdf_seeded(&outer_header.kdf_seed)
+            .transform_key(&composite_key)?,
+    };
+    let master_key = crypt::calculate_sha256(&[outer_header.master_seed.as_ref(), &*transformed_key]);
 
     // verify credentials
     let hmac_key = crypt::calculate_sha512(&[
         &outer_header.master_seed,
-        &transformed_key,
+        &*transformed_key,
         &hmac_block_stream::HMAC_KEY_END,
     ]);
     let header_hmac_key = hmac_block_stream::get_hmac_block_key(u64::MAX, &hmac_key);
 
     #[allow(clippy::expect_used)] // HMAC block key is always correctly sized, so this can't fail
     if header_hmac
-        != crypt::calculate_hmac(&[header_data], &header_hmac_key)
+        != crypt::calculate_hmac(&[header_data], &*header_hmac_key)
             .expect("HMAC block key always correctly sized")
             .as_slice()
     {
@@ -143,17 +171,21 @@ fn decrypt_kdbx4_impl(
     // Decrypt and decompress encrypted payload
     let payload_compressed = outer_header
         .outer_cipher_config
-        .get_cipher(&master_key, &outer_header.outer_iv)?
+        .get_cipher(&*master_key, &outer_header.outer_iv)?
         .decrypt(&payload_encrypted)?;
     drop(payload_encrypted);
 
     let compression = outer_header.compression_config.get_compression();
     let payload = if let Some(limits) = limits {
-        let payload = compression.decompress_limited(&payload_compressed, limits.payload_bytes)
-            .map_err(|error| if error.kind() == std::io::ErrorKind::FileTooLarge {
-                DatabaseOpenError::ResourceLimit
-            } else { DatabaseOpenError::Io(error) })?;
-        payload
+        compression
+            .decompress_limited(&payload_compressed, limits.payload_bytes)
+            .map_err(|error| {
+                if error.kind() == std::io::ErrorKind::FileTooLarge {
+                    DatabaseOpenError::ResourceLimit
+                } else {
+                    DatabaseOpenError::Io(error)
+                }
+            })?
     } else {
         compression.decompress(&payload_compressed)?
     };
@@ -167,25 +199,35 @@ fn decrypt_kdbx4_impl(
         .map_err(|e| DatabaseOpenError::Format(DatabaseFormatError::Kdbx4(Kdbx4OpenError::InnerHeader(e))))?;
 
     // after inner header is one XML document
-    let xml = payload
-        .get(body_start..)
-        .ok_or(DatabaseOpenError::UnexpectedEof)?;
+    let xml = Zeroizing::new(
+        payload
+            .get(body_start..)
+            .ok_or(DatabaseOpenError::UnexpectedEof)?
+            .to_vec(),
+    );
+    drop(payload);
 
     // initialize the inner decryptor
     let inner_decryptor = inner_header
         .inner_random_stream
         .get_cipher(&inner_header.inner_random_stream_key)?;
 
+    let kdf_key = super::Kdbx4TransformedKey::new(
+        outer_header.kdf_config.clone(),
+        outer_header.kdf_seed.clone(),
+        *composite_key,
+        *transformed_key,
+    );
     let config = DatabaseConfig {
         version,
         outer_cipher_config: outer_header.outer_cipher_config,
         compression_config: outer_header.compression_config,
-        inner_cipher_config: inner_header.inner_random_stream,
+        inner_cipher_config: inner_header.inner_random_stream.clone(),
         kdf_config: outer_header.kdf_config,
         public_custom_data: outer_header.public_custom_data,
     };
 
-    Ok((config, header_attachments, inner_decryptor, xml.to_vec()))
+    Ok((config, header_attachments, inner_decryptor, xml, kdf_key))
 }
 
 fn parse_outer_header(data: &[u8]) -> Result<(KDBX4OuterHeader, usize), Kdbx4OuterHeaderError> {
@@ -213,17 +255,24 @@ fn parse_outer_header(data: &[u8]) -> Result<(KDBX4OuterHeader, usize), Kdbx4Out
         // )
 
         let entry_type = data.get(pos).ok_or(Kdbx4OuterHeaderError::UnexpectedEof)?;
-        let entry_length = data
-            .get(pos + 1..(pos + 5))
+        let len_start = pos.checked_add(1).ok_or(Kdbx4OuterHeaderError::UnexpectedEof)?;
+        let len_end = pos.checked_add(5).ok_or(Kdbx4OuterHeaderError::UnexpectedEof)?;
+        let entry_length: [u8; 4] = data
+            .get(len_start..len_end)
+            .and_then(|slice| slice.try_into().ok())
             .ok_or(Kdbx4OuterHeaderError::UnexpectedEof)?;
 
-        let entry_length: usize = LittleEndian::read_u32(entry_length) as usize;
+        let entry_length = usize::try_from(u32::from_le_bytes(entry_length))
+            .map_err(|_| Kdbx4OuterHeaderError::UnexpectedEof)?;
+        let entry_end = len_end
+            .checked_add(entry_length)
+            .ok_or(Kdbx4OuterHeaderError::UnexpectedEof)?;
 
         let entry_buffer = data
-            .get((pos + 5)..(pos + 5 + entry_length))
+            .get(len_end..entry_end)
             .ok_or(Kdbx4OuterHeaderError::UnexpectedEof)?;
 
-        pos += 5 + entry_length;
+        pos = entry_end;
 
         match *entry_type {
             HEADER_END => {
@@ -237,7 +286,14 @@ fn parse_outer_header(data: &[u8]) -> Result<(KDBX4OuterHeader, usize), Kdbx4Out
             }
 
             HEADER_COMPRESSION_ID => {
-                compression_config = Some(CompressionConfig::try_from(LittleEndian::read_u32(entry_buffer))?);
+                let bytes: [u8; 4] = entry_buffer.try_into().map_err(|_| {
+                    Kdbx4OuterHeaderError::InvalidEntryLength {
+                        entry_type: *entry_type,
+                        expected: 4,
+                        actual: entry_buffer.len(),
+                    }
+                })?;
+                compression_config = Some(CompressionConfig::try_from(u32::from_le_bytes(bytes))?);
             }
 
             HEADER_MASTER_SEED => master_seed = Some(entry_buffer.to_vec()),
@@ -324,6 +380,17 @@ pub enum Kdbx4OuterHeaderError {
     #[error("Invalid outer header entry: {0}")]
     InvalidEntry(u8),
 
+    /// An outer header entry had an invalid byte length
+    #[error("Invalid outer header entry {entry_type} length: {actual} (expected {expected})")]
+    InvalidEntryLength {
+        /// The entry type identifier
+        entry_type: u8,
+        /// The expected byte length
+        expected: usize,
+        /// The actual byte length
+        actual: usize,
+    },
+
     /// The outer header is missing a required field
     #[error("Outer header incomplete - missing {0}")]
     Incomplete(&'static str),
@@ -342,36 +409,49 @@ fn parse_inner_header(
     loop {
         let entry_type = *data.get(pos).ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
 
-        let entry_length = data
-            .get(pos + 1..(pos + 5))
+        let len_start = pos.checked_add(1).ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
+        let len_end = pos.checked_add(5).ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
+        let entry_length: [u8; 4] = data
+            .get(len_start..len_end)
+            .and_then(|slice| slice.try_into().ok())
             .ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
-        let entry_length: usize = LittleEndian::read_u32(entry_length) as usize;
+        let entry_length = usize::try_from(u32::from_le_bytes(entry_length))
+            .map_err(|_| Kdbx4InnerHeaderError::UnexpectedEof)?;
+        let entry_end = len_end
+            .checked_add(entry_length)
+            .ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
 
         let entry_buffer = data
-            .get((pos + 5)..(pos + 5 + entry_length))
+            .get(len_end..entry_end)
             .ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
 
-        pos += 5 + entry_length;
+        pos = entry_end;
 
         match entry_type {
             INNER_HEADER_END => break,
 
             INNER_HEADER_RANDOM_STREAM_ID => {
-                inner_random_stream = Some(InnerCipherConfig::try_from(LittleEndian::read_u32(entry_buffer))?);
+                let bytes: [u8; 4] = entry_buffer.try_into().map_err(|_| {
+                    Kdbx4InnerHeaderError::InvalidEntryLength {
+                        entry_type,
+                        expected: 4,
+                        actual: entry_buffer.len(),
+                    }
+                })?;
+                inner_random_stream = Some(InnerCipherConfig::try_from(u32::from_le_bytes(bytes))?);
             }
 
-            INNER_HEADER_RANDOM_STREAM_KEY => inner_random_stream_key = Some(entry_buffer.to_vec()),
+            INNER_HEADER_RANDOM_STREAM_KEY => {
+                inner_random_stream_key = Some(Zeroizing::new(entry_buffer.to_vec()))
+            }
 
-            #[allow(clippy::indexing_slicing)] // we check entry buffer length at the beginning of the block
             INNER_HEADER_BINARY_ATTACHMENTS => {
-                if entry_buffer.is_empty() {
-                    return Err(Kdbx4InnerHeaderError::UnexpectedEof);
-                }
+                let (flags, rest) = entry_buffer
+                    .split_first()
+                    .ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
+                let data = rest.to_vec();
 
-                let flags = entry_buffer[0];
-                let data = entry_buffer[1..].to_vec();
-
-                let protected = flags & 0x01 != 0;
+                let protected = *flags & 0x01 != 0;
 
                 let data = if protected {
                     Value::protected(data)
@@ -415,6 +495,17 @@ pub enum Kdbx4InnerHeaderError {
     #[error("Invalid inner header entry: {0}")]
     InvalidEntry(u8),
 
+    /// An inner header entry had an invalid byte length
+    #[error("Invalid inner header entry {entry_type} length: {actual} (expected {expected})")]
+    InvalidEntryLength {
+        /// The entry type identifier
+        entry_type: u8,
+        /// The expected byte length
+        expected: usize,
+        /// The actual byte length
+        actual: usize,
+    },
+
     /// The inner header is missing a required field
     #[error("Inner header incomplete - missing {0}")]
     Incomplete(&'static str),
@@ -448,4 +539,115 @@ pub enum Kdbx4OpenError {
     /// Errors related to the HMAC-verified block stream of the KDBX4 file
     #[error(transparent)]
     BlockStream(#[from] hmac_block_stream::BlockStreamError),
+}
+
+#[allow(clippy::indexing_slicing, clippy::unwrap_used)]
+#[cfg(test)]
+mod parse_guard_tests {
+    use super::*;
+
+    fn push_tlv(out: &mut Vec<u8>, kind: u8, value: &[u8]) {
+        out.push(kind);
+        out.extend_from_slice(&(value.len() as u32).to_le_bytes());
+        out.extend_from_slice(value);
+    }
+
+    fn minimal_outer_header_bytes(compression_bytes: &[u8]) -> Vec<u8> {
+        let mut out = vec![0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5, 0x01, 0x00, 0x04, 0x00];
+        let aes256_uuid = [
+            0x31, 0xc1, 0xf2, 0xe6, 0xbf, 0x71, 0x43, 0x50, 0xbe, 0x58, 0x05, 0x21, 0x6a, 0xfc, 0x5a, 0xff,
+        ];
+        push_tlv(&mut out, HEADER_OUTER_ENCRYPTION_ID, &aes256_uuid);
+        push_tlv(&mut out, HEADER_COMPRESSION_ID, compression_bytes);
+        push_tlv(&mut out, HEADER_MASTER_SEED, &[1_u8; 32]);
+        push_tlv(&mut out, HEADER_ENCRYPTION_IV, &[2_u8; 16]);
+        let mut kdf_vd = vec![0x00, 0x01];
+        let kdf_aes_uuid = [
+            0xc9, 0xd9, 0xf3, 0x9a, 0x62, 0x8a, 0x44, 0x60, 0xbf, 0x74, 0x0d, 0x08, 0xc1, 0x8a, 0x4f, 0xea,
+        ];
+        kdf_vd.push(0x42);
+        kdf_vd.extend_from_slice(&5_u32.to_le_bytes());
+        kdf_vd.extend_from_slice(b"$UUID");
+        kdf_vd.extend_from_slice(&(kdf_aes_uuid.len() as u32).to_le_bytes());
+        kdf_vd.extend_from_slice(&kdf_aes_uuid);
+        kdf_vd.push(0x05);
+        kdf_vd.extend_from_slice(&1_u32.to_le_bytes());
+        kdf_vd.extend_from_slice(b"R");
+        kdf_vd.extend_from_slice(&8_u32.to_le_bytes());
+        kdf_vd.extend_from_slice(&10_u64.to_le_bytes());
+        kdf_vd.push(0x42);
+        kdf_vd.extend_from_slice(&1_u32.to_le_bytes());
+        kdf_vd.extend_from_slice(b"S");
+        kdf_vd.extend_from_slice(&32_u32.to_le_bytes());
+        kdf_vd.extend_from_slice(&[3_u8; 32]);
+        kdf_vd.push(0x00);
+        push_tlv(&mut out, HEADER_KDF_PARAMS, &kdf_vd);
+        push_tlv(&mut out, HEADER_END, &[]);
+        out
+    }
+
+    fn minimal_inner_header_bytes(stream_id_bytes: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_tlv(&mut out, INNER_HEADER_RANDOM_STREAM_ID, stream_id_bytes);
+        push_tlv(&mut out, INNER_HEADER_RANDOM_STREAM_KEY, &[4_u8; 32]);
+        push_tlv(&mut out, INNER_HEADER_END, &[]);
+        out
+    }
+
+    #[test]
+    fn outer_and_inner_header_integer_slice_and_truncation_guards() {
+        let valid_outer = minimal_outer_header_bytes(&1_u32.to_le_bytes());
+        assert!(parse_outer_header(&valid_outer).is_ok());
+        for len in 12..valid_outer.len() {
+            assert!(
+                parse_outer_header(&valid_outer[..len]).is_err(),
+                "truncated outer header at prefix len {} must return Err",
+                len
+            );
+        }
+        for len in [0_usize, 1, 2, 3, 5, 8] {
+            let malformed = minimal_outer_header_bytes(&vec![1_u8; len]);
+            assert!(
+                parse_outer_header(&malformed).is_err(),
+                "outer compression ID with len {} must return Err",
+                len
+            );
+            let mut full = malformed;
+            full.extend_from_slice(&[0_u8; 64]);
+            assert!(
+                parse_kdbx4(&full, &DatabaseKey::new().with_password("synthetic")).is_err(),
+                "parse_kdbx4 must return Err for compression ID len {}",
+                len
+            );
+        }
+
+        let mut outer_overflow = vec![0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5, 0x01, 0x00, 0x04, 0x00];
+        outer_overflow.push(HEADER_COMPRESSION_ID);
+        outer_overflow.extend_from_slice(&u32::MAX.to_le_bytes());
+        outer_overflow.extend_from_slice(&[0_u8; 4]);
+        assert!(parse_outer_header(&outer_overflow).is_err());
+
+        let valid_inner = minimal_inner_header_bytes(&3_u32.to_le_bytes());
+        assert!(parse_inner_header(&valid_inner).is_ok());
+        for len in 0..valid_inner.len() {
+            assert!(
+                parse_inner_header(&valid_inner[..len]).is_err(),
+                "truncated inner header at prefix len {} must return Err",
+                len
+            );
+        }
+        for len in [0_usize, 1, 2, 3, 5, 8] {
+            let malformed = minimal_inner_header_bytes(&vec![3_u8; len]);
+            assert!(
+                parse_inner_header(&malformed).is_err(),
+                "inner stream ID with len {} must return Err",
+                len
+            );
+        }
+
+        let mut inner_overflow = vec![INNER_HEADER_RANDOM_STREAM_ID];
+        inner_overflow.extend_from_slice(&u32::MAX.to_le_bytes());
+        inner_overflow.extend_from_slice(&[0_u8; 4]);
+        assert!(parse_inner_header(&inner_overflow).is_err());
+    }
 }

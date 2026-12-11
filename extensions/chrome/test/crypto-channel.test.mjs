@@ -364,3 +364,358 @@ test('a terminal capture response remains available after the response deadline 
     assert.throws(() => connection.awaitWebTotp(id), /expired/);
   } finally { connection.close(); }
 });
+
+test('NativeChannel enforces 15s connect timeout and 90s enrollment timeout', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const {NativeChannel} = await import('../crypto/channel.mjs');
+  const origChrome = globalThis.chrome;
+  const origIndexedDB = globalThis.indexedDB;
+  t.after(() => {
+    if (origChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = origChrome;
+    if (origIndexedDB === undefined) delete globalThis.indexedDB;
+    else globalThis.indexedDB = origIndexedDB;
+  });
+
+  let onMessage;
+  globalThis.chrome = {
+    runtime: {
+      id: 'ilbggiplepcnckedpafmnenhdgjobpab',
+      getURL: () => 'chrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/',
+      connectNative: () => ({
+        postMessage() {},
+        disconnect() {},
+        onDisconnect: {addListener() {}},
+        onMessage: {addListener(fn) { onMessage = fn; }},
+      }),
+    },
+    storage: {local: {async setAccessLevel() {}}},
+  };
+  const stallingChannel = new NativeChannel();
+  const stalledConnect = stallingChannel.connect({pair: true});
+  t.mock.timers.tick(14999);
+  let settled = false;
+  void stalledConnect.then(() => { settled = true; });
+  await Promise.resolve();
+  assert.equal(settled, false);
+  t.mock.timers.tick(1);
+  assert.deepEqual(await stalledConnect, {status: 'unavailable'});
+  assert.equal(onMessage, undefined);
+});
+
+test('NativeChannel enrollment pairing expires at 90s rather than 120s', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const nodeCrypto = await import('node:crypto');
+  const {NativeChannel} = await import('../crypto/channel.mjs');
+  const {readFile} = await import('node:fs/promises');
+  const wasmUrl = new URL('../crypto/noise.wasm', import.meta.url);
+  const wasmBytes = await readFile(wasmUrl);
+  const origChrome = globalThis.chrome;
+  const origIndexedDB = globalThis.indexedDB;
+  const origLocation = globalThis.location;
+  t.after(() => {
+    if (origChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = origChrome;
+    if (origIndexedDB === undefined) delete globalThis.indexedDB;
+    else globalThis.indexedDB = origIndexedDB;
+    if (origLocation === undefined) delete globalThis.location;
+    else globalThis.location = origLocation;
+  });
+  t.mock.method(globalThis, 'fetch', async () => new Response(wasmBytes, {
+    headers: {'Content-Type': 'application/wasm'},
+  }));
+
+  // Minimal Noise_XX_25519_AESGCM_SHA256 responder using Node crypto to drive NativeChannel into pairing.
+  const sha256 = data => nodeCrypto.createHash('sha256').update(data).digest();
+  const hmacSha256 = (key, data) => nodeCrypto.createHmac('sha256', key).update(data).digest();
+  const hkdf2 = (ck, ikm) => {
+    const temp = hmacSha256(ck, ikm);
+    const out1 = hmacSha256(temp, Buffer.from([1]));
+    const out2 = hmacSha256(temp, Buffer.concat([out1, Buffer.from([2])]));
+    return [out1, out2];
+  };
+  const aead = (encrypt, key, nonceNum, ad, data) => {
+    const iv = Buffer.alloc(12);
+    iv.writeUInt32BE(nonceNum, 8);
+    if (encrypt) {
+      const cipher = nodeCrypto.createCipheriv('aes-256-gcm', key, iv);
+      cipher.setAAD(ad);
+      return Buffer.concat([cipher.update(data), cipher.final(), cipher.getAuthTag()]);
+    }
+    const decipher = nodeCrypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAAD(ad);
+    decipher.setAuthTag(data.subarray(-16));
+    return Buffer.concat([decipher.update(data.subarray(0, -16)), decipher.final()]);
+  };
+  const rawX25519 = keyObj => keyObj.export({type: 'spki', format: 'der'}).subarray(-32);
+  const pubKeyObj = raw => nodeCrypto.createPublicKey({
+    key: Buffer.concat([Buffer.from('302a300506032b656e032100', 'hex'), raw]),
+    format: 'der',
+    type: 'spki',
+  });
+  const dh = (priv, pubRaw) => nodeCrypto.diffieHellman({privateKey: priv, publicKey: pubKeyObj(pubRaw)});
+
+  const origin = 'chrome-extension://ilbggiplepcnckedpafmnenhdgjobpab';
+  const hostStatic = nodeCrypto.generateKeyPairSync('x25519');
+  const hostEphemeral = nodeCrypto.generateKeyPairSync('x25519');
+  const protocolName = Buffer.from('Noise_XX_25519_AESGCM_SHA256');
+  let ck = Buffer.alloc(32);
+  protocolName.copy(ck);
+  let h = sha256(Buffer.concat([ck, Buffer.from(`Keelune/Chrome/v1\n${origin}/`)]));
+  let step = 0;
+  let k;
+  let clientSendKey;
+  let hostSendKey;
+  let onMessage;
+
+  let storedRecord;
+  Object.defineProperty(globalThis, 'location', {
+    configurable: true,
+    value: {protocol: 'chrome-extension:', origin},
+  });
+  globalThis.indexedDB = {
+    open() {
+      const req = {};
+      queueMicrotask(() => {
+        const db = {
+          close() {},
+          createObjectStore() {
+            return {put(val) { storedRecord = val; }};
+          },
+          transaction() {
+            const tx = {
+              objectStore() {
+                return {
+                  get() {
+                    const getReq = {};
+                    queueMicrotask(() => {
+                      getReq.result = storedRecord;
+                      getReq.onsuccess?.();
+                      tx.oncomplete?.();
+                    });
+                    return getReq;
+                  },
+                };
+              },
+            };
+            return tx;
+          },
+        };
+        req.result = db;
+        req.onupgradeneeded?.({oldVersion: 0});
+        req.onsuccess?.();
+      });
+      return req;
+    },
+  };
+  globalThis.chrome = {
+    runtime: {
+      id: 'ilbggiplepcnckedpafmnenhdgjobpab',
+      getURL: () => `${origin}/`,
+      connectNative: () => ({
+        postMessage(pkt) {
+          const msg = Buffer.from(pkt.body, 'base64url');
+          if (step === 0) {
+            step = 1;
+            const eClient = msg.subarray(0, 32);
+            const payload = msg.subarray(32);
+            h = sha256(Buffer.concat([h, eClient]));
+            h = sha256(Buffer.concat([h, payload]));
+            const eHost = rawX25519(hostEphemeral.publicKey);
+            h = sha256(Buffer.concat([h, eHost]));
+            [ck, k] = hkdf2(ck, dh(hostEphemeral.privateKey, eClient));
+            const encS = aead(true, k, 0, h, rawX25519(hostStatic.publicKey));
+            h = sha256(Buffer.concat([h, encS]));
+            [ck, k] = hkdf2(ck, dh(hostStatic.privateKey, eClient));
+            const encCap = aead(true, k, 0, h, Buffer.from([0, 0, 0, 31]));
+            h = sha256(Buffer.concat([h, encCap]));
+            queueMicrotask(() => onMessage(frame('handshake', Buffer.concat([eHost, encS, encCap]))));
+          } else if (step === 1) {
+            step = 2;
+            const sClient = aead(false, k, 1, h, msg.subarray(0, 48));
+            h = sha256(Buffer.concat([h, msg.subarray(0, 48)]));
+            [ck, k] = hkdf2(ck, dh(hostEphemeral.privateKey, sClient));
+            aead(false, k, 0, h, msg.subarray(48));
+            h = sha256(Buffer.concat([h, msg.subarray(48)]));
+            [clientSendKey, hostSendKey] = hkdf2(ck, Buffer.alloc(0));
+          } else if (step === 2) {
+            step = 3;
+            const req = JSON.parse(aead(false, clientSendKey, 0, Buffer.alloc(0), msg).toString('utf8'));
+            assert.deepEqual(req, {type: 'auth', pinned: false});
+            const reply = aead(true, hostSendKey, 0, Buffer.alloc(0), Buffer.from('{"type":"auth","pinned":false}'));
+            queueMicrotask(() => onMessage(frame('transport', reply)));
+          }
+        },
+        disconnect() {},
+        onDisconnect: {addListener() {}},
+        onMessage: {addListener(fn) { onMessage = fn; }},
+      }),
+    },
+    storage: {local: {async setAccessLevel() {}}},
+  };
+
+  const states = [];
+  const channel = new NativeChannel({onState: s => states.push(s)});
+  const connecting = channel.connect({pair: true});
+  for (let i = 0; i < 40 && states.at(-1)?.status !== 'pairing'; i++) {
+    await new Promise(r => queueMicrotask(r));
+  }
+  const result = await connecting;
+  assert.equal(result.status, 'pairing');
+  assert.match(result.pairingId, /^[A-Za-z0-9_-]{22}$/);
+
+  t.mock.timers.tick(89999);
+  assert.equal(channel.state.status, 'pairing');
+  t.mock.timers.tick(1);
+  assert.deepEqual(channel.state, {status: 'unavailable'});
+});
+
+test('connection request() times out at 60s rather than 90s', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const {connection, sent} = await pinnedConnection();
+  try {
+    const pending = connection.request({type: 'query', requestId: id});
+    let rejectedError;
+    pending.catch(err => { rejectedError = err; });
+    t.mock.timers.tick(59999);
+    await Promise.resolve();
+    assert.equal(rejectedError, undefined);
+    t.mock.timers.tick(1);
+    await Promise.resolve();
+    assert.match(rejectedError?.message ?? '', /Cancelled/);
+    assert.deepEqual(payloadOf(sent.at(-1)), {type: 'cancel', requestId: id});
+  } finally { connection.close(); }
+});
+
+test('interactive webTotp pending and locked stages are never killed by upload or request timeouts', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const {connection, sent} = await pinnedConnection(31);
+  try {
+    const begin = connection.webTotpBegin(beginCapture());
+    await connection.receive(control({type: 'locked', requestId: id}));
+    assert.equal((await begin).type, 'locked');
+
+    const sentBeforeLockedWait = sent.length;
+    t.mock.timers.tick(120000);
+    assert.equal(sent.length, sentBeforeLockedWait, 'locked stage must not auto-cancel');
+
+    const unlock = connection.webTotpUnlock({requestId: id, context: beginCapture().context});
+    await connection.receive(control({type: 'webTotpReady', requestId: id}));
+    assert.equal((await unlock).type, 'webTotpReady');
+
+    const chunk = connection.webTotpChunk({requestId: id, index: 0, data: 'iVBORw'});
+    await connection.receive(control({type: 'webTotpPending', requestId: id}));
+    assert.equal((await chunk).type, 'webTotpPending');
+
+    const awaiting = connection.awaitWebTotp(id);
+    let awaitingError;
+    awaiting.catch(err => { awaitingError = err; });
+    const sentBeforePendingWait = sent.length;
+    t.mock.timers.tick(120000);
+    await Promise.resolve();
+    assert.equal(awaitingError, undefined, 'interactive pending stage must not reject');
+    assert.equal(sent.length, sentBeforePendingWait, 'interactive pending stage must not auto-cancel');
+
+    await connection.receive(control({type: 'webTotpReleased', requestId: id, fields: {totp: '123456'}}));
+    assert.deepEqual(await awaiting, {type: 'webTotpReleased', requestId: id, fields: {totp: '123456'}});
+    connection.webTotpFillResult({requestId: id, filled: true});
+  } finally { connection.close(); }
+});
+
+test('webTotp upload timeout is 15s and re-arms on unlock and upload', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  {
+    const {connection, sent} = await pinnedConnection(31);
+    try {
+      const begin = connection.webTotpBegin(beginCapture(id, 32769));
+      await connection.receive(control({type: 'webTotpAck', requestId: id, nextIndex: 0}));
+      await begin;
+      const chunk = connection.webTotpChunk({requestId: id, index: 0, data: Buffer.alloc(32768).toString('base64url')});
+      await connection.receive(control({type: 'webTotpAck', requestId: id, nextIndex: 1}));
+      await chunk;
+      const waiter = connection.awaitWebTotp(id);
+      let waiterError;
+      waiter.catch(err => { waiterError = err; });
+      t.mock.timers.tick(14999);
+      await Promise.resolve();
+      assert.equal(waiterError, undefined);
+      assert.notEqual(payloadOf(sent.at(-1)).type, 'cancel');
+      t.mock.timers.tick(1);
+      await Promise.resolve();
+      assert.match(waiterError?.message ?? '', /Cancelled/);
+      assert.deepEqual(payloadOf(sent.at(-1)), {type: 'cancel', requestId: id});
+    } finally { connection.close(); }
+  }
+  {
+    const {connection, sent} = await pinnedConnection(31);
+    try {
+      const begin = connection.webTotpBegin(beginCapture());
+      await connection.receive(control({type: 'locked', requestId: id}));
+      await begin;
+      t.mock.timers.tick(120000);
+      const unlock = connection.webTotpUnlock({requestId: id, context: beginCapture().context});
+      await connection.receive(control({type: 'webTotpReady', requestId: id}));
+      await unlock;
+      const waiter = connection.awaitWebTotp(id);
+      let waiterError;
+      waiter.catch(err => { waiterError = err; });
+      t.mock.timers.tick(14999);
+      await Promise.resolve();
+      assert.equal(waiterError, undefined);
+      assert.notEqual(payloadOf(sent.at(-1)).type, 'cancel');
+      t.mock.timers.tick(1);
+      await Promise.resolve();
+      assert.match(waiterError?.message ?? '', /Cancelled/);
+      assert.deepEqual(payloadOf(sent.at(-1)), {type: 'cancel', requestId: id});
+    } finally { connection.close(); }
+  }
+});
+
+test('repeated terminal webTotp errors and unacknowledged releases do not wedge pending capacity at 64', async () => {
+  const {connection} = await pinnedConnection(31);
+  try {
+    for (let i = 0; i < 65; i++) {
+      const reqId = Buffer.alloc(16, i + 1).toString('base64url');
+      const begin = connection.webTotpBegin(beginCapture(reqId));
+      await connection.receive(control({type: 'error', requestId: reqId, code: 'invalidUpload'}));
+      assert.equal((await begin).code, 'invalidUpload');
+    }
+    for (let i = 0; i < 65; i++) {
+      const reqId = Buffer.alloc(16, i + 100).toString('base64url');
+      const begin = connection.webTotpBegin(beginCapture(reqId));
+      await connection.receive(control({type: 'webTotpAck', requestId: reqId, nextIndex: 0}));
+      await begin;
+      const chunk = connection.webTotpChunk({requestId: reqId, index: 0, data: 'iVBORw'});
+      await connection.receive(control({type: 'webTotpPending', requestId: reqId}));
+      await chunk;
+      await connection.receive(control({type: 'webTotpReleased', requestId: reqId, fields: {totp: '123456'}}));
+    }
+    const followUp = connection.request({type: 'query', requestId: id});
+    await connection.receive(control({type: 'candidates', requestId: id, items: []}));
+    assert.equal((await followUp).type, 'candidates');
+    const active = Array.from({length: 64}, (_, idx) => {
+      const reqId = Buffer.alloc(16, idx + 170).toString('base64url');
+      return connection.request({type: 'query', requestId: reqId});
+    });
+    const busyId = Buffer.alloc(16, 250).toString('base64url');
+    assert.throws(() => connection.request({type: 'query', requestId: busyId}), /Native channel busy/);
+    connection.close();
+    await Promise.allSettled(active);
+  } finally { connection.close(); }
+});
+
+test('connection rejects noncanonical base64url (mod 1, non-zero trailing bits) and invalid packet shapes', async () => {
+  for (const packet of [
+    {v: 1, kind: 'transport', body: 'A'},
+    {v: 1, kind: 'transport', body: 'AAAAA'},
+    {v: 1, kind: 'transport', body: 'AB'},
+    {v: 1, kind: 'transport', body: 'AQJ'},
+    {v: 1, kind: 'transport', body: 'AQ', extra: true},
+    {v: 1, kind: 'transport', body: 12345},
+    ['v', 'kind', 'body'],
+  ]) {
+    const {connection} = await pinnedConnection();
+    const pending = connection.request({type: 'query', requestId: id});
+    await Promise.all([assert.rejects(connection.receive(packet)), assert.rejects(pending)]);
+  }
+});

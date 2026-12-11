@@ -1403,9 +1403,10 @@ dependencies = [
  "rcgen",
  "rustls",
  "rustls-platform-verifier",
+ "serde",
+ "serde_json",
  "tempfile",
  "ureq",
- "url",
  "zeroize",
 ]
 

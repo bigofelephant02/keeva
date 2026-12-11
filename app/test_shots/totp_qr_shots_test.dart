@@ -39,6 +39,7 @@ const _entries = [
 WebTotpBindView _bind(
   WebTotpBindPhaseView phase, {
   bool crossSite = false,
+  bool? canSave,
   List<WebTotpBindEntryView> entries = _entries,
 }) => WebTotpBindView(
   bindId: 'bind-shot',
@@ -63,6 +64,7 @@ WebTotpBindView _bind(
   prefillUrl: 'https://accounts.beacon.example',
   entries: entries,
   phase: phase,
+  canSave: canSave ?? phase is WebTotpBindPhaseView_PendingConfirm,
 );
 
 void main() {

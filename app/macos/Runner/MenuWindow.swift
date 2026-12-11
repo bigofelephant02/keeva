@@ -61,10 +61,6 @@ class MenuWindow: NSWindow {
     return image
   }
 
-  static func permitsStatusAction(_ id: String, in windows: [MenuWindow]) -> Bool {
-    windows.allSatisfy { !$0.isVisible || $0.menuReferences[id] != nil }
-  }
-
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     guard attachedSheet == nil, event.modifierFlags.contains(.command), let menu = NSApp.mainMenu else {
       return super.performKeyEquivalent(with: event)
@@ -87,5 +83,54 @@ class MenuWindow: NSWindow {
     if key != key.lowercased() { modifiers.insert(.shift) }
     let eventKey = characters == "\u{7f}" ? "\u{8}" : characters.lowercased()
     return eventKey == key.lowercased() && flags.intersection([.command, .option, .shift, .control]) == modifiers
+  }
+}
+
+struct StatusItemPresentation: Equatable {
+  struct Action: Equatable {
+    let id: String
+    let title: String
+    let enabled: Bool
+  }
+
+  let header: String
+  let actions: [Action]
+
+  init?(arguments: Any?) {
+    guard let fields = arguments as? [String: Any],
+          let header = fields["header"] as? String,
+          let input = fields["actions"] as? [[String: Any]] else { return nil }
+    var parsed: [Action] = []
+    for entry in input {
+      guard let id = entry["id"] as? String,
+            let title = entry["title"] as? String,
+            let enabled = entry["enabled"] as? Bool else { return nil }
+      parsed.append(Action(id: id, title: title, enabled: enabled))
+    }
+    self.header = header
+    self.actions = parsed
+  }
+
+  func isActionEnabled(_ id: String) -> Bool {
+    actions.first(where: { $0.id == id })?.enabled == true
+  }
+}
+
+enum MenuCommandRouting {
+  static func target<Channel>(
+    itemId: String,
+    isStatusMenu: Bool,
+    isRunning: Bool,
+    hasNativeModal: Bool,
+    statusPresentation: StatusItemPresentation?,
+    mainChannel: Channel?,
+    foregroundChannel: Channel?
+  ) -> Channel? {
+    guard isRunning, !hasNativeModal else { return nil }
+    if isStatusMenu {
+      guard statusPresentation?.isActionEnabled(itemId) == true else { return nil }
+      return mainChannel
+    }
+    return foregroundChannel
   }
 }

@@ -80,7 +80,7 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="file-write-sep"/>
-                            <menuItem identifier="newVault" title="新建密码库…" id="newVault-item" keyEquivalent="N">
+                            <menuItem identifier="newVault" title="新建密码库" id="newVault-item" keyEquivalent="N">
                                 <connections>
                                     <action selector="selectCommand:" target="Voe-Tx-rLC" id="newVault-action"/>
                                 </connections>
@@ -93,6 +93,16 @@
                             <menuItem identifier="vaultSettings" title="当前密码库设置…" id="vaultSettings-item">
                                 <connections>
                                     <action selector="selectCommand:" target="Voe-Tx-rLC" id="vaultSettings-action"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem identifier="importVault" title="导入…" id="importVault-item">
+                                <connections>
+                                    <action selector="selectCommand:" target="Voe-Tx-rLC" id="importVault-action"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem identifier="exportVault" title="导出…" id="exportVault-item">
+                                <connections>
+                                    <action selector="selectCommand:" target="Voe-Tx-rLC" id="exportVault-action"/>
                                 </connections>
                             </menuItem>
                             <menuItem identifier="lock" title="锁定密码库" id="lock-item" keyEquivalent="l">
@@ -161,7 +171,7 @@
                                     <action selector="selectCommand:" target="Voe-Tx-rLC" id="recycleEntry-action"/>
                                 </connections>
                             </menuItem>
-                            <menuItem identifier="search" title="搜索密码库…" id="search-item" keyEquivalent="f">
+                            <menuItem identifier="search" title="搜索密码库" id="search-item" keyEquivalent="f">
                                 <connections>
                                     <action selector="selectCommand:" target="Voe-Tx-rLC" id="search-action"/>
                                 </connections>

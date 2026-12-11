@@ -9,11 +9,10 @@ fn contract_uses_bounded_reads_instead_of_transferring_descriptors() {
 #[path = "support/fake.rs"]
 mod fake;
 
-use fake::FakePlatform;
+use fake::{FakePlatform, FileFailure, KeychainFailure};
 use keelune_platform::{
-    BANNED_WORDS, ClipboardClearResult, Effect, FileError, FileFailure, FileRead, HttpError,
-    HttpHeader, HttpMethod, HttpRequest, HttpResponse, ImageReadError, KeychainError,
-    KeychainFailure, KeychainPolicy, Outcome, Platform, SystemErrorDetail, SystemErrorDomain,
+    BANNED_WORDS, ClipboardClearResult, CloseScope, Effect, FileError, FileRead, ImageReadError,
+    KeychainError, KeychainPolicy, Outcome, Platform, SystemErrorDetail, SystemErrorDomain,
     WebAuthError, drive_effects, execute_effect,
 };
 use std::collections::BTreeSet;
@@ -92,98 +91,24 @@ fn web_auth_preserves_each_failure_kind_token_and_whitelisted_detail() {
     assert!(matches!(result, Err(WebAuthError::Unsupported)));
 }
 
-fn synthetic_http_request() -> HttpRequest {
-    let sentinel = "synthetic-http-sensitive-sentinel";
-    HttpRequest {
-        method: HttpMethod::Propfind,
-        url: Zeroizing::new(format!("https://synthetic.invalid/{sentinel}")),
-        headers: vec![HttpHeader {
-            name: sentinel.into(),
-            value: Zeroizing::new(sentinel.into()),
-        }],
-        body: Zeroizing::new(sentinel.as_bytes().to_vec()),
-        max_response_bytes: 4096,
-        connect_timeout_ms: 1500,
-        total_timeout_ms: 4500,
-        mutating: false,
-    }
-}
-
 #[test]
-fn http_effect_has_no_platform_capability_and_does_not_call_the_platform() {
-    let mut platform = FakePlatform::default();
-    platform.inject_raw_system_error("Posix", 13);
-    assert!(platform.open_web_auth("synthetic", "synthetic").is_err());
-    platform.next_web_auth = Some(Err(WebAuthError::Cancelled));
-    let effect = Effect::HttpRequest {
-        token: u64::MAX,
-        request: synthetic_http_request(),
-    };
-    assert_eq!(effect.capability_name(), None);
-    assert!(!CAPABILITIES.contains(&"httpRequest"));
-    assert!(!CAPABILITIES.contains(&"HttpRequest"));
-    let (outcome, wake) = execute_effect(&mut platform, effect);
-    assert_eq!(outcome, None);
-    assert_eq!(wake, None);
-    assert_eq!(platform.next_web_auth, Some(Err(WebAuthError::Cancelled)));
-    assert_eq!(platform.web_auth_requests.len(), 1);
-    assert!(platform.opened_url.is_none());
-    assert_eq!(
-        platform.take_system_error(),
-        Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 13))
-    );
-}
-
-#[test]
-fn web_auth_and_http_debug_omit_sensitive_payloads_in_both_formats() {
-    let sentinel = "synthetic-http-sensitive-sentinel";
-    let byte_numbers = format!("{:?}", sentinel.as_bytes());
-    let request = synthetic_http_request();
-    let response = HttpResponse {
-        status: 207,
-        headers: request.headers.clone(),
-        body: request.body.clone(),
-    };
-    let effects = [
-        (
-            Effect::OpenWebAuth {
-                token: 991122,
-                auth_url: Zeroizing::new(sentinel.into()),
-                callback_scheme: sentinel.into(),
-            },
-            "Effect(\"openWebAuth\")",
-        ),
-        (
-            Effect::HttpRequest {
-                token: 991122,
-                request: request.clone(),
-            },
-            "Effect(\"HttpRequest\")",
-        ),
-    ];
-    let outcomes = [
-        (
-            Outcome::WebAuthOpened {
-                token: 991122,
-                result: Ok(Zeroizing::new(sentinel.into())),
-            },
-            "WebAuthOpened",
-        ),
-        (
-            Outcome::HttpResponse {
-                token: 991122,
-                result: Ok(response.clone()),
-            },
-            "HttpResponse",
-        ),
-        (
-            Outcome::HttpResponse {
-                token: 991122,
-                result: Err(HttpError::OutcomeUncertain),
-            },
-            "HttpResponse",
-        ),
-    ];
+fn web_auth_debug_omits_sensitive_payloads_in_both_formats() {
+    let sentinel = "synthetic-web-auth-sensitive-sentinel";
+    let effects = [(
+        Effect::OpenWebAuth {
+            token: 991122,
+            auth_url: Zeroizing::new(sentinel.into()),
+            callback_scheme: sentinel.into(),
+        },
+        "Effect(\"openWebAuth\")",
+    )];
+    let outcomes = [(
+        Outcome::WebAuthOpened {
+            token: 991122,
+            result: Ok(Zeroizing::new(sentinel.into())),
+        },
+        "WebAuthOpened",
+    )];
     for (effect, expected) in effects {
         assert!(format!("{effect:?}") == expected);
         assert!(
@@ -202,22 +127,6 @@ fn web_auth_and_http_debug_omit_sensitive_payloads_in_both_formats() {
         assert!(format!("{with_detail:?}") == expected);
         assert!(format!("{with_detail:#?}") == expected);
     }
-    for text in [
-        format!("{:?}", request.headers[0]),
-        format!("{:#?}", request.headers[0]),
-        format!("{request:?}"),
-        format!("{request:#?}"),
-        format!("{response:?}"),
-        format!("{response:#?}"),
-    ] {
-        assert!(!text.contains(sentinel));
-        assert!(!text.contains(&byte_numbers));
-    }
-    assert!(
-        format!("{request:?}")
-            == "HttpRequest { method: Propfind, mutating: false, max_response_bytes: 4096, connect_timeout_ms: 1500, total_timeout_ms: 4500 }"
-    );
-    assert!(format!("{response:?}") == "HttpResponse { status: 207, body_len: 33 }");
 }
 
 #[test]
@@ -318,7 +227,7 @@ fn capability_inventory_matches_effects() {
         KeychainGet {
             token,
             account: account.clone(),
-            prompt: String::new(),
+            interactive: false,
         },
         KeychainDelete { token, account },
         KeychainList { token },
@@ -364,7 +273,6 @@ fn capability_inventory_matches_effects() {
             callback_scheme: String::new(),
         },
         RevealInFileManager { reference },
-        SetMenuItems { items: vec![] },
         SetStatusItem { item: None },
         ActivateWindow,
         HideWindow,
@@ -391,18 +299,178 @@ fn capability_inventory_matches_effects() {
     assert_eq!(WakeAt { at_ms: 0 }.capability_name(), None);
 }
 
-#[test]
-fn native_and_flutter_channel_methods_match_the_capability_inventory() {
-    let swift = include_str!("../../../app/macos/Runner/MainFlutterWindow.swift");
-    let dart = include_str!("../../../app/lib/platform/platform_channel.dart");
-    let (_, handler) = swift.split_once("switch call.method {").unwrap();
-    let (handler, _) = handler.split_once("default:").unwrap();
-    let native_calls: BTreeSet<_> = handler
-        .lines()
-        .filter_map(|line| line.trim_start().strip_prefix("case \""))
-        .map(|line| line.split_once('"').unwrap().0)
-        .collect();
-    let flutter_calls: BTreeSet<_> = [".invokeMethod", ".invokeMapMethod", ".invokeListMethod"]
+/// Iterates characters outside double-quoted string literals.
+fn for_each_unquoted_char<T>(
+    text: &str,
+    mut on_char: impl FnMut(usize, char) -> std::ops::ControlFlow<T>,
+) -> Option<T> {
+    let mut in_string = false;
+    let mut escaped = false;
+    for (idx, ch) in text.char_indices() {
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        if ch == '"' {
+            in_string = true;
+            continue;
+        }
+        if let std::ops::ControlFlow::Break(found) = on_char(idx, ch) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+/// Strips trailing `//` comments outside string literals.
+fn strip_line_comment(line: &str) -> &str {
+    for_each_unquoted_char(line, |idx, ch| {
+        if ch == '/' && line[idx..].starts_with("//") {
+            std::ops::ControlFlow::Break(idx)
+        } else {
+            std::ops::ControlFlow::Continue(())
+        }
+    })
+    .map_or(line, |end| &line[..end])
+}
+
+/// Updates `brace_depth` for `{` and `}` outside string literals.
+fn update_brace_depth(code: &str, brace_depth: &mut usize) {
+    for_each_unquoted_char::<()>(code, |_, ch| {
+        match ch {
+            '{' => *brace_depth += 1,
+            '}' => *brace_depth = brace_depth.saturating_sub(1),
+            _ => {}
+        }
+        std::ops::ControlFlow::Continue(())
+    });
+}
+
+/// Splits at the first `:` outside double-quoted string literals.
+fn split_unquoted_colon(text: &str) -> Option<(&str, &str)> {
+    for_each_unquoted_char(text, |idx, ch| {
+        if ch == ':' {
+            std::ops::ControlFlow::Break((&text[..idx], &text[idx + 1..]))
+        } else {
+            std::ops::ControlFlow::Continue(())
+        }
+    })
+}
+
+/// Extracts all double-quoted string literals from a case/when branch head.
+fn extract_quoted_literals(head: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut rest = head;
+    while let Some((_, after_open)) = rest.split_once('"') {
+        let (literal, after_close) = after_open.split_once('"').expect("closed string literal");
+        out.push(literal);
+        rest = after_close;
+    }
+    out
+}
+
+/// Parses each Swift `switch method {` block independently and forbids cross-file duplicates.
+fn extract_swift_switch_methods<'a>(sources: &[(&str, &'a str)]) -> BTreeSet<&'a str> {
+    let mut all_calls = BTreeSet::new();
+    for &(path, source) in sources {
+        let (_, after_switch) = source
+            .split_once("switch method {")
+            .unwrap_or_else(|| panic!("{path} missing `switch method {{` dispatch"));
+        let mut brace_depth = 1usize;
+        let mut in_case_header = false;
+        let mut file_count = 0usize;
+        for raw_line in after_switch.lines() {
+            let code = strip_line_comment(raw_line);
+            if brace_depth == 1 {
+                let trimmed = code.trim();
+                if !in_case_header && trimmed.starts_with("default:") {
+                    break;
+                }
+                let header_slice = if in_case_header {
+                    Some(trimmed)
+                } else {
+                    trimmed
+                        .strip_prefix("case ")
+                        .or_else(|| trimmed.strip_prefix("case\t"))
+                        .inspect(|_| in_case_header = true)
+                };
+                if let Some(slice) = header_slice {
+                    let part = match split_unquoted_colon(slice) {
+                        Some((before, _)) => {
+                            in_case_header = false;
+                            before
+                        }
+                        None => slice,
+                    };
+                    for method_name in extract_quoted_literals(part) {
+                        assert!(
+                            all_calls.insert(method_name),
+                            "duplicate macOS channel method {method_name} in {path}"
+                        );
+                        file_count += 1;
+                    }
+                }
+            }
+            update_brace_depth(code, &mut brace_depth);
+            if brace_depth == 0 {
+                break;
+            }
+        }
+        assert!(
+            file_count > 0,
+            "{path} yielded no methods in `switch method`"
+        );
+    }
+    all_calls
+}
+
+/// Parses each Kotlin `when (method) {` block independently and forbids cross-file duplicates.
+fn extract_kotlin_when_methods<'a>(sources: &[(&str, &'a str)]) -> BTreeSet<&'a str> {
+    let mut all_calls = BTreeSet::new();
+    for &(path, source) in sources {
+        let (_, after_when) = source
+            .split_once("when (method) {")
+            .unwrap_or_else(|| panic!("{path} missing `when (method) {{` dispatch"));
+        let mut brace_depth = 1usize;
+        let mut file_count = 0usize;
+        for raw_line in after_when.lines() {
+            let code = strip_line_comment(raw_line);
+            if brace_depth == 1 {
+                let trimmed = code.trim();
+                if trimmed.starts_with("else ->") {
+                    break;
+                }
+                let head = trimmed.split_once("->").map_or(trimmed, |(h, _)| h);
+                for method_name in extract_quoted_literals(head) {
+                    assert!(
+                        all_calls.insert(method_name),
+                        "duplicate Android channel method {method_name} in {path}"
+                    );
+                    file_count += 1;
+                }
+            }
+            update_brace_depth(code, &mut brace_depth);
+            if brace_depth == 0 {
+                break;
+            }
+        }
+        assert!(
+            file_count > 0,
+            "{path} yielded no methods in `when (method)`"
+        );
+    }
+    all_calls
+}
+
+/// Extracts literal single-quoted method names invoked on a Flutter MethodChannel.
+fn extract_dart_channel_methods(dart: &str) -> BTreeSet<&str> {
+    [".invokeMethod", ".invokeMapMethod", ".invokeListMethod"]
         .into_iter()
         .flat_map(|name| dart.match_indices(name))
         .map(|(index, _)| {
@@ -419,7 +487,73 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
             );
             name
         })
-        .collect();
+        .collect()
+}
+
+/// Verifies `effect_host.dart` handles every native system event name.
+fn assert_effect_host_handles_system_events(events: &BTreeSet<&str>) {
+    let effect_host = include_str!("../../../app/lib/host/effect_host.dart");
+    let (_, switch_body) = effect_host
+        .split_once("void _onSystemEvent(String name)")
+        .unwrap();
+    for event in events {
+        assert!(
+            switch_body.contains(&format!("'{event}' =>")),
+            "effect_host.dart missing system event handler for {event}"
+        );
+    }
+}
+
+#[test]
+fn native_and_flutter_channel_methods_match_the_capability_inventory() {
+    let platform_swift = include_str!("../../../app/macos/Runner/PlatformChannel.swift");
+    let swift_dispatch_sources = [
+        (
+            "FileChannelHandler.swift",
+            include_str!("../../../app/macos/Runner/FileChannelHandler.swift"),
+        ),
+        (
+            "ClipboardChannelHandler.swift",
+            include_str!("../../../app/macos/Runner/ClipboardChannelHandler.swift"),
+        ),
+        (
+            "ImageCaptureChannelHandler.swift",
+            include_str!("../../../app/macos/Runner/ImageCaptureChannelHandler.swift"),
+        ),
+        (
+            "SecureStoreChannelHandler.swift",
+            include_str!("../../../app/macos/Runner/SecureStoreChannelHandler.swift"),
+        ),
+        (
+            "ExternalAuthChannelHandler.swift",
+            include_str!("../../../app/macos/Runner/ExternalAuthChannelHandler.swift"),
+        ),
+        (
+            "LocalIPCChannelHandler.swift",
+            include_str!("../../../app/macos/Runner/LocalIPCChannelHandler.swift"),
+        ),
+        (
+            "WindowChannelHandler.swift",
+            include_str!("../../../app/macos/Runner/WindowChannelHandler.swift"),
+        ),
+    ];
+    for handler in [
+        "FileChannelHandler",
+        "ClipboardChannelHandler",
+        "ImageCaptureChannelHandler",
+        "SecureStoreChannelHandler",
+        "ExternalAuthChannelHandler",
+        "LocalIPCChannelHandler",
+        "WindowChannelHandler",
+    ] {
+        assert!(
+            platform_swift.contains(handler),
+            "PlatformChannel.swift missing handler wiring for {handler}"
+        );
+    }
+    let dart = include_str!("../../../app/lib/platform/platform_channel.dart");
+    let native_calls = extract_swift_switch_methods(&swift_dispatch_sources);
+    let flutter_calls = extract_dart_channel_methods(dart);
     // UI-only window ports accompany the Rust effect inventory.
     let expected: BTreeSet<_> = CAPABILITIES
         .iter()
@@ -432,6 +566,12 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
             "startWindowDrag",
             "performTitlebarDoubleClick",
             "setSecureInputActive",
+            "setMenuItems",
+            "setWindowPresentation",
+            "promptWindowClose",
+            "hideSecondaryWindow",
+            "restoreSecondaryWindows",
+            "completeTermination",
         ])
         .collect();
     assert_eq!(native_calls, expected);
@@ -440,6 +580,7 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
         "requestClose",
         "windowWillClose",
         "applicationWillTerminate",
+        "coordinateTermination",
     ] {
         assert!(!flutter_calls.contains(callback));
     }
@@ -447,56 +588,72 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
 
 #[test]
 fn android_kotlin_channel_methods_and_events_match_the_capability_inventory() {
-    let kotlin = include_str!(
+    let platform_handler = include_str!(
         "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/PlatformChannelHandler.kt"
     );
-    let effect_host = include_str!("../../../app/lib/host/effect_host.dart");
-
-    let (_, after_when) = kotlin.split_once("when (method) {").unwrap();
-    let mut brace_depth = 1usize;
-    let mut kotlin_calls = BTreeSet::new();
-    for raw_line in after_when.lines() {
-        let code = raw_line.split_once("//").map_or(raw_line, |(c, _)| c);
-        if brace_depth == 1 {
-            let trimmed = code.trim();
-            if trimmed.starts_with("else ->") {
-                break;
-            }
-            let head = trimmed.split_once("->").map_or(trimmed, |(h, _)| h);
-            let mut rest = head;
-            while let Some((_, after_open)) = rest.split_once('"') {
-                let (method_name, after_close) = after_open.split_once('"').unwrap();
-                assert!(kotlin_calls.insert(method_name), "duplicate {method_name}");
-                rest = after_close;
-            }
-        }
-        for ch in code.chars() {
-            match ch {
-                '{' => brace_depth += 1,
-                '}' => {
-                    brace_depth -= 1;
-                    if brace_depth == 0 {
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        if brace_depth == 0 {
-            break;
-        }
+    let kotlin_dispatch_sources = [
+        ("PlatformChannelHandler.kt", platform_handler),
+        (
+            "FileChannelDispatch.kt",
+            include_str!(
+                "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/FileChannelDispatch.kt"
+            ),
+        ),
+        (
+            "SecureStoreChannelDispatch.kt",
+            include_str!(
+                "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/SecureStoreChannelDispatch.kt"
+            ),
+        ),
+        (
+            "ClipboardChannelDispatch.kt",
+            include_str!(
+                "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/ClipboardChannelDispatch.kt"
+            ),
+        ),
+        (
+            "ImageCaptureChannelDispatch.kt",
+            include_str!(
+                "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/ImageCaptureChannelDispatch.kt"
+            ),
+        ),
+        (
+            "ExternalNavigationChannelDispatch.kt",
+            include_str!(
+                "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/ExternalNavigationChannelDispatch.kt"
+            ),
+        ),
+    ];
+    for delegate in [
+        "FileChannelDispatch(",
+        "SecureStoreChannelDispatch(",
+        "ClipboardChannelDispatch(",
+        "ImageCaptureChannelDispatch(",
+        "ExternalNavigationChannelDispatch(",
+    ] {
+        assert!(
+            platform_handler.contains(delegate),
+            "PlatformChannelHandler.kt missing delegate wiring for {delegate}"
+        );
     }
 
-    let expected_calls: BTreeSet<_> = CAPABILITIES.iter().copied().collect();
+    let kotlin_calls = extract_kotlin_when_methods(&kotlin_dispatch_sources);
+
+    // `stateChanged` is a UI-only port (see the macOS check); Android fans it out in-process.
+    let expected_calls: BTreeSet<_> = CAPABILITIES
+        .iter()
+        .copied()
+        .chain(["stateChanged"])
+        .collect();
     assert_eq!(kotlin_calls, expected_calls);
 
-    let (_, after_events) = kotlin
+    let (_, after_events) = platform_handler
         .split_once("val SYSTEM_EVENTS: List<String> = listOf(")
         .unwrap();
     let (events_block, _) = after_events.split_once(')').unwrap();
     let mut kotlin_events = BTreeSet::new();
     for line in events_block.lines() {
-        let code = line.split_once("//").map_or(line, |(c, _)| c);
+        let code = strip_line_comment(line);
         if let Some((_, after_open)) = code.split_once('"') {
             let (event_name, _) = after_open.split_once('"').unwrap();
             kotlin_events.insert(event_name);
@@ -512,29 +669,85 @@ fn android_kotlin_channel_methods_and_events_match_the_capability_inventory() {
     .into_iter()
     .collect();
     assert_eq!(kotlin_events, expected_events);
+    assert_effect_host_handles_system_events(&kotlin_events);
+}
 
-    let (_, switch_body) = effect_host
-        .split_once("void _onSystemEvent(String name)")
+#[test]
+fn android_system_fill_channel_methods_match_bidirectionally() {
+    let kotlin = include_str!(
+        "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/SystemFillBridge.kt"
+    );
+    let dart = include_str!("../../../app/lib/platform/android_fill_bridge.dart");
+
+    assert!(kotlin.contains("const val CHANNEL = \"keelune/system_fill\""));
+    assert!(dart.contains("MethodChannel('keelune/system_fill')"));
+
+    let kotlin_calls = extract_kotlin_when_methods(&[("SystemFillBridge.kt", kotlin)]);
+    let flutter_calls = extract_dart_channel_methods(dart);
+
+    let expected: BTreeSet<_> = [
+        "getSystemFillStatus",
+        "openSystemFillSettings",
+        "getPendingFillRequest",
+        "completeFill",
+        "cancelFill",
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(kotlin_calls, expected);
+    assert_eq!(flutter_calls, expected);
+
+    // Dart sends no credential fields; the host releases credentials through JNI.
+    let (_, complete_fill) = dart
+        .split_once("Future<SystemFillCompletion> completeFill(")
         .unwrap();
-    for event in &kotlin_events {
+    let (complete_fill, _) = complete_fill
+        .split_once("Future<void> cancelFill()")
+        .unwrap();
+    for field in ["'password'", "'totp'"] {
         assert!(
-            switch_body.contains(&format!("'{event}' =>")),
-            "effect_host.dart missing system event handler for {event}"
+            !complete_fill.contains(field),
+            "completeFill must not send {field}"
         );
     }
 }
 
 #[test]
 fn native_and_flutter_channel_events_match_bidirectionally() {
-    let swift = include_str!("../../../app/macos/Runner/MainFlutterWindow.swift");
+    let platform_swift = include_str!("../../../app/macos/Runner/PlatformChannel.swift");
+    let swift_event_sources = [
+        (
+            "FileChannelHandler.swift",
+            include_str!("../../../app/macos/Runner/FileChannelHandler.swift"),
+        ),
+        (
+            "LocalIPCChannelHandler.swift",
+            include_str!("../../../app/macos/Runner/LocalIPCChannelHandler.swift"),
+        ),
+        (
+            "WindowChannelHandler.swift",
+            include_str!("../../../app/macos/Runner/WindowChannelHandler.swift"),
+        ),
+    ];
+    assert!(
+        !platform_swift.contains("\"event\": \""),
+        "PlatformChannel.swift must not emit obsolete channel event maps"
+    );
     let dart = include_str!("../../../app/lib/platform/platform_channel.dart");
-    let native_events: BTreeSet<_> = swift
-        .match_indices("\"event\": \"")
-        .map(|(index, prefix)| {
-            let rest = &swift[index + prefix.len()..];
-            rest.split_once('"').unwrap().0
-        })
-        .collect();
+    let mut native_events = BTreeSet::new();
+    for &(path, source) in &swift_event_sources {
+        let mut file_count = 0usize;
+        for (index, prefix) in source.match_indices("\"event\": \"") {
+            let rest = &source[index + prefix.len()..];
+            let event_name = rest.split_once('"').unwrap().0;
+            assert!(
+                native_events.insert(event_name),
+                "duplicate macOS event {event_name} in {path}"
+            );
+            file_count += 1;
+        }
+        assert!(file_count > 0, "{path} yielded no channel events");
+    }
     let flutter_events: BTreeSet<_> = dart
         .match_indices("e['event'] == '")
         .map(|(index, prefix)| {
@@ -557,7 +770,6 @@ fn native_and_flutter_channel_events_match_bidirectionally() {
         },
     ];
     let expected: BTreeSet<_> = [
-        "closeRequestCancelled",
         "fileDropped",
         "menuSelected",
         "stateChanged",
@@ -569,6 +781,29 @@ fn native_and_flutter_channel_events_match_bidirectionally() {
     .collect();
     assert_eq!(native_events, expected);
     assert_eq!(flutter_events, expected);
+
+    let swift_system_events: BTreeSet<_> = platform_swift
+        .lines()
+        .filter_map(|raw_line| {
+            let trimmed = strip_line_comment(raw_line).trim();
+            if trimmed.starts_with("observe(") {
+                extract_quoted_literals(trimmed).last().copied()
+            } else {
+                None
+            }
+        })
+        .collect();
+    let expected_system_events: BTreeSet<_> = [
+        "screenLocked",
+        "willSleep",
+        "didWake",
+        "appActivated",
+        "appDeactivated",
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(swift_system_events, expected_system_events);
+    assert_effect_host_handles_system_events(&swift_system_events);
 }
 
 fn run_platform_contract(platform: &mut impl Platform) {
@@ -600,15 +835,12 @@ fn run_platform_contract(platform: &mut impl Platform) {
         .unwrap();
     assert_eq!(platform.keychain_list().unwrap(), ["fixture"]);
     assert_eq!(
-        platform
-            .keychain_get("fixture", "Synthetic prompt")
-            .unwrap()
-            .as_slice(),
+        platform.keychain_get("fixture", true).unwrap().as_slice(),
         b"test"
     );
     platform.keychain_delete("fixture").unwrap();
     assert_eq!(
-        platform.keychain_get("fixture", "Synthetic prompt"),
+        platform.keychain_get("fixture", true),
         Err(KeychainError::NotFound)
     );
 
@@ -1118,20 +1350,17 @@ fn biometric_change_invalidates_material_and_allows_reenrollment() {
     platform.keychain_put("fixture", b"old", policy).unwrap();
     platform.change_biometry();
     assert_eq!(
-        platform.keychain_get("device", "").unwrap().as_slice(),
+        platform.keychain_get("device", false).unwrap().as_slice(),
         b"two"
     );
     assert_eq!(
-        platform.keychain_get("fixture", "Synthetic prompt"),
+        platform.keychain_get("fixture", true),
         Err(KeychainError::NotFound)
     );
-    assert_eq!(platform.last_prompt.as_deref(), Some("Synthetic prompt"));
+    assert_eq!(platform.last_interactive, Some(true));
     platform.keychain_put("fixture", b"new", policy).unwrap();
     assert_eq!(
-        platform
-            .keychain_get("fixture", "Synthetic prompt")
-            .unwrap()
-            .as_slice(),
+        platform.keychain_get("fixture", true).unwrap().as_slice(),
         b"new"
     );
 }
@@ -1258,27 +1487,75 @@ fn transport_error_domains_accept_only_the_registered_spellings() {
 
 #[test]
 fn system_error_whitelist_accepts_known_domains_and_discards_unknown() {
-    for (raw, expected) in [
-        ("cocoa", SystemErrorDomain::Cocoa),
-        ("NSCocoaErrorDomain", SystemErrorDomain::Cocoa),
-        ("posix", SystemErrorDomain::Posix),
-        ("NSPOSIXErrorDomain", SystemErrorDomain::Posix),
+    for (raw, expected, canonical) in [
+        ("cocoa", SystemErrorDomain::Cocoa, "cocoa"),
+        ("NSCocoaErrorDomain", SystemErrorDomain::Cocoa, "cocoa"),
+        ("posix", SystemErrorDomain::Posix, "posix"),
+        ("NSPOSIXErrorDomain", SystemErrorDomain::Posix, "posix"),
         (
             "local_authentication",
             SystemErrorDomain::LocalAuthentication,
+            "local_authentication",
         ),
-        ("LAErrorDomain", SystemErrorDomain::LocalAuthentication),
-        ("os_status", SystemErrorDomain::OsStatus),
-        ("NSOSStatusErrorDomain", SystemErrorDomain::OsStatus),
+        (
+            "LAErrorDomain",
+            SystemErrorDomain::LocalAuthentication,
+            "local_authentication",
+        ),
+        ("os_status", SystemErrorDomain::OsStatus, "os_status"),
+        (
+            "NSOSStatusErrorDomain",
+            SystemErrorDomain::OsStatus,
+            "os_status",
+        ),
+        (
+            "android_biometric",
+            SystemErrorDomain::AndroidBiometric,
+            "android_biometric",
+        ),
+        (
+            "androidBiometric",
+            SystemErrorDomain::AndroidBiometric,
+            "android_biometric",
+        ),
+        (
+            "AndroidBiometric",
+            SystemErrorDomain::AndroidBiometric,
+            "android_biometric",
+        ),
+        (
+            "android_keystore",
+            SystemErrorDomain::AndroidKeystore,
+            "android_keystore",
+        ),
+        (
+            "androidKeystore",
+            SystemErrorDomain::AndroidKeystore,
+            "android_keystore",
+        ),
+        (
+            "AndroidKeystore",
+            SystemErrorDomain::AndroidKeystore,
+            "android_keystore",
+        ),
     ] {
         assert_eq!(SystemErrorDomain::parse(raw), Some(expected));
+        assert_eq!(expected.as_str(), canonical);
         assert_eq!(
             SystemErrorDetail::from_whitelisted(raw, -25300),
             Some(SystemErrorDetail::new(expected, -25300))
         );
     }
 
-    for unknown in ["", "CustomDomain", "CFErrorDomainMach", "sqlite", "cocoa "] {
+    for unknown in [
+        "",
+        "CustomDomain",
+        "CFErrorDomainMach",
+        "sqlite",
+        "cocoa ",
+        "ANDROID_BIOMETRIC",
+        "android_keystore ",
+    ] {
         assert_eq!(SystemErrorDomain::parse(unknown), None);
         assert_eq!(SystemErrorDetail::from_whitelisted(unknown, 998877), None);
     }
@@ -1356,21 +1633,152 @@ fn execute_effect_attaches_only_whitelisted_system_error_on_failure() {
         Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 22))
     );
 
-    platform.inject_keychain_failure(KeychainError::Failed, "LAErrorDomain", -2);
-    let (receipt, _) = execute_effect(
+    for (raw_domain, expected_domain, code) in [
+        ("LAErrorDomain", SystemErrorDomain::LocalAuthentication, -2),
+        ("android_biometric", SystemErrorDomain::AndroidBiometric, 7),
+        ("android_keystore", SystemErrorDomain::AndroidKeystore, 4),
+    ] {
+        platform.inject_keychain_failure(KeychainError::Failed, raw_domain, code);
+        let (receipt, _) = execute_effect(
+            &mut platform,
+            Effect::KeychainGet {
+                token: 13,
+                account: "fixture".into(),
+                interactive: true,
+            },
+        );
+        let receipt = receipt.unwrap();
+        assert_eq!(
+            receipt.system_error(),
+            Some(SystemErrorDetail::new(expected_domain, code))
+        );
+    }
+}
+
+#[test]
+fn file_error_unexpected_has_variant_only_debug_and_forwards_whitelisted_detail() {
+    assert_ne!(FileError::Unexpected, FileError::Io);
+    assert_ne!(FileError::Unexpected, FileError::OutcomeUncertain);
+    assert_eq!(format!("{:?}", FileError::Unexpected), "Unexpected");
+    assert_eq!(format!("{:#?}", FileError::Unexpected), "Unexpected");
+
+    let mut platform = FakePlatform::default();
+    platform.add_file("/case/write", b"old", true);
+    let handle = platform.drop_handle("/case/write");
+    let reference = platform.create_reference(&handle).unwrap().reference;
+
+    platform.inject_file_failure(FileError::Unexpected, "NSPOSIXErrorDomain", 5);
+    let (receipt, wake) = execute_effect(
         &mut platform,
-        Effect::KeychainGet {
-            token: 13,
-            account: "fixture".into(),
-            prompt: "Synthetic".into(),
+        Effect::AtomicReplace {
+            token: 41,
+            reference: reference.clone(),
+            bytes: Zeroizing::new(b"new".to_vec()),
         },
     );
+    assert_eq!(wake, None);
     let receipt = receipt.unwrap();
+    assert_eq!(format!("{receipt:?}"), "FileReplaced");
+    assert_eq!(format!("{receipt:#?}"), "FileReplaced");
+    let (inner, detail) = receipt.into_parts();
     assert_eq!(
-        receipt.system_error(),
-        Some(SystemErrorDetail::new(
-            SystemErrorDomain::LocalAuthentication,
-            -2
-        ))
+        inner,
+        Outcome::FileReplaced {
+            token: 41,
+            result: Err(FileError::Unexpected),
+        }
+    );
+    assert_eq!(
+        detail,
+        Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 5))
+    );
+
+    platform.inject_file_failure(FileError::Unexpected, "UntrustedDomain", 77777);
+    let (receipt, wake) = execute_effect(
+        &mut platform,
+        Effect::AtomicReplace {
+            token: 42,
+            reference,
+            bytes: Zeroizing::new(b"new".to_vec()),
+        },
+    );
+    assert_eq!(wake, None);
+    assert_eq!(
+        receipt,
+        Some(Outcome::FileReplaced {
+            token: 42,
+            result: Err(FileError::Unexpected),
+        })
+    );
+}
+
+#[test]
+fn close_scope_distinguishes_window_process_and_secondary_window() {
+    let scopes = [
+        (CloseScope::Window, "Window"),
+        (CloseScope::Process, "Process"),
+        (CloseScope::SecondaryWindow, "SecondaryWindow"),
+    ];
+    let distinct: BTreeSet<_> = scopes.iter().map(|(_, name)| *name).collect();
+    assert_eq!(distinct.len(), scopes.len());
+    for (idx, (scope, expected_debug)) in scopes.iter().enumerate() {
+        assert_eq!(format!("{scope:?}"), *expected_debug);
+        assert_eq!(format!("{scope:#?}"), *expected_debug);
+        for (other_idx, (other, _)) in scopes.iter().enumerate() {
+            assert_eq!(scope == other, idx == other_idx);
+        }
+    }
+}
+
+#[test]
+fn file_metadata_accepts_missing_display_name_and_preserves_none() {
+    use keelune_platform::{CreatedFile, FileSelection, SaveGrant};
+
+    let missing_selection = FileSelection {
+        reference: "synthetic-ref".into(),
+        display_name: None,
+        directory: None,
+        writable: Some(true),
+    };
+    let missing_grant = SaveGrant {
+        token: "synthetic-grant".into(),
+        display_name: None,
+        directory: None,
+        destination_identity: None,
+    };
+    let missing_created = CreatedFile {
+        reference: "synthetic-created".into(),
+        display_name: None,
+        directory: None,
+        identity: None,
+    };
+    assert_eq!(missing_selection.display_name, None);
+    assert_eq!(missing_grant.display_name, None);
+    assert_eq!(missing_created.display_name, None);
+
+    let mut platform = FakePlatform::default();
+    platform.omit_display_name = true;
+    platform.add_file("/case/existing", b"old", true);
+    platform.next_open = Some("/case/existing".into());
+    let opened = platform.pick_open_file(&[]).unwrap().unwrap();
+    assert_eq!(opened.display_name, None);
+    assert_eq!(opened.directory.as_deref(), Some("/case"));
+
+    let handle = platform.drop_handle("/case/existing");
+    let dropped = platform.create_reference(&handle).unwrap();
+    assert_eq!(dropped.display_name, None);
+
+    platform.next_save = Some("/case/created".into());
+    let grant = platform.pick_save_file("suggested", &[]).unwrap().unwrap();
+    assert_eq!(grant.display_name, None);
+    let created = platform.write_new_file(&grant.token, b"new").unwrap();
+    assert_eq!(created.display_name, None);
+    assert_eq!(
+        platform
+            .read_file(&created.reference, 3)
+            .unwrap()
+            .bytes
+            .as_slice(),
+        b"new"
     );
 }

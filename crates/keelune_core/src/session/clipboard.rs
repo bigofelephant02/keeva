@@ -26,9 +26,9 @@ impl State {
         field: ClipboardField,
         vault_id: Option<String>,
     ) -> Reply {
-        let token = self.token();
+        let token = self.tokens.issue(super::TokenOwner::Clipboard);
         let mut effects = vec![];
-        self.pending_timeout_notice = None;
+        self.timers.pending_timeout_notice = None;
         self.retire_clip(DiagnosticReason::Superseded, &mut effects);
         let op_id = self.diagnostics.next_op_id();
         self.diagnostics.record(
@@ -41,7 +41,7 @@ impl State {
             )
             .vault(vault_id.clone()),
         );
-        self.clip = Some(Clip {
+        self.timers.clip = Some(Clip {
             token,
             op_id,
             vault_id,
@@ -57,6 +57,7 @@ impl State {
             concealed: true,
         });
         Reply {
+            http_tasks: Vec::new(),
             effects,
             events: vec![],
         }
@@ -65,10 +66,12 @@ impl State {
     /// Drop live clipboard state on lock, replacement, or expiry. A claimed write
     /// can still complete. Retain only correlation metadata until its receipt.
     pub(super) fn retire_clip(&mut self, reason: DiagnosticReason, effects: &mut Vec<Effect>) {
-        let Some(clip) = self.clip.take() else { return };
+        let Some(clip) = self.timers.clip.take() else {
+            return;
+        };
         if let Some(owner) = clip.owner {
             if reason == DiagnosticReason::ClipboardTimeout {
-                self.pending_timeout_notice = Some(clip.token);
+                self.timers.pending_timeout_notice = Some(clip.token);
             }
             self.request_clipboard_clear(
                 clip.token,
@@ -79,12 +82,14 @@ impl State {
                 effects,
             );
         } else if clip.claimed && clip.pending_feedback.is_some() {
-            self.receipt_diagnostics.remember(
+            self.files.receipt_diagnostics.remember(
                 clip.token,
                 DiagnosticOp::ClipboardWrite,
                 clip.op_id,
                 clip.vault_id,
             );
+        } else {
+            self.tokens.remove(clip.token);
         }
     }
 
@@ -108,8 +113,12 @@ impl State {
             .vault(vault_id.clone())
             .reason(reason),
         );
-        self.receipt_diagnostics
-            .remember(token, DiagnosticOp::ClipboardClear, op_id, vault_id);
+        self.files.receipt_diagnostics.remember(
+            token,
+            DiagnosticOp::ClipboardClear,
+            op_id,
+            vault_id,
+        );
         effects.push(Effect::ClipboardClearIfToken {
             token,
             clipboard_token,
@@ -124,6 +133,7 @@ impl State {
         reply: &mut Reply,
     ) {
         if let Some(clip) = self
+            .timers
             .clip
             .as_mut()
             .filter(|clip| clip.token == token && clip.claimed)
@@ -153,12 +163,17 @@ impl State {
                     .reason(reason),
                 );
             }
+            let has_owner = owner.is_some();
             reply
                 .events
-                .extend(clip.finish_write(owner, now_ms, self.clipboard_ms));
+                .extend(clip.finish_write(owner, now_ms, self.timers.clipboard_ms));
+            if !has_owner {
+                self.tokens.remove(token);
+            }
             return;
         }
         if let Some((op_id, vault_id)) = self
+            .files
             .receipt_diagnostics
             .take(token, DiagnosticOp::ClipboardWrite)
         {
@@ -181,9 +196,11 @@ impl State {
                     None,
                     &mut reply.effects,
                 );
+            } else {
+                self.tokens.remove(token);
             }
         } else if let Some(clipboard_token) = owner
-            && self.receipt_diagnostics.operation(token) != Some(DiagnosticOp::ClipboardClear)
+            && self.files.receipt_diagnostics.operation(token) != Some(DiagnosticOp::ClipboardClear)
         {
             // A very late write still needs cleanup. Give that cleanup its own
             // token so a duplicate receipt cannot complete another pending clear.
@@ -191,6 +208,8 @@ impl State {
                 token: self.token(),
                 clipboard_token,
             });
+        } else {
+            self.tokens.remove(token);
         }
     }
 
@@ -201,7 +220,9 @@ impl State {
         system_error: Option<SystemErrorDetail>,
         reply: &mut Reply,
     ) {
+        self.tokens.remove(token);
         if self
+            .timers
             .pending_timeout_notice
             .take_if(|pending| *pending == token)
             .is_some()
@@ -210,6 +231,7 @@ impl State {
             reply.events.push(Event::ClipboardCleared);
         }
         if let Some((op_id, vault_id)) = self
+            .files
             .receipt_diagnostics
             .take(token, DiagnosticOp::ClipboardClear)
         {

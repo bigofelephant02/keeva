@@ -1,10 +1,35 @@
 use super::Runtime;
 use crate::autofill::{EXTENSION_ORIGIN, Identity, PairingPrompt};
-use crate::{Core, Effect, KeychainError, Outcome, Reply, Token, Zeroizing};
+use crate::{Core, CoreConfig, Effect, KeychainError, Outcome, Reply, Token, Zeroizing};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use keelune_platform::LocalIpcEvent;
 use serde_json::{Value, json};
 use snow::{Builder, HandshakeState, TransportState};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
+};
+
+#[derive(Default)]
+struct FakeClock(AtomicU64);
+
+impl FakeClock {
+    fn new(ms: u64) -> Self {
+        Self(AtomicU64::new(ms))
+    }
+    fn advance(&self, delta_ms: u64) {
+        self.0.fetch_add(delta_ms, Ordering::SeqCst);
+    }
+}
+
+impl crate::Clock for FakeClock {
+    fn wall_ms(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
+    }
+    fn monotonic_ms(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
+    }
+}
 
 const CONNECTION: &str = "synthetic-helper-1";
 
@@ -37,6 +62,22 @@ impl Host {
 
     fn load(record: Zeroizing<Vec<u8>>) -> Self {
         let mut host = Self::default();
+        let token = host.activate();
+        host.read(token, Ok(record));
+        host
+    }
+
+    fn with_clock(clock: Arc<dyn crate::Clock>) -> Self {
+        Self {
+            runtime: Runtime::default(),
+            core: Core::with_config_and_clock(CoreConfig::default(), clock),
+            reply: Reply::default(),
+            now: 0,
+        }
+    }
+
+    fn load_with_clock(record: Zeroizing<Vec<u8>>, clock: Arc<dyn crate::Clock>) -> Self {
+        let mut host = Self::with_clock(clock);
         let token = host.activate();
         host.read(token, Ok(record));
         host
@@ -394,7 +435,7 @@ fn unlock_resumes_query_copy_waits_for_receipt_and_lock_cancels_pending_release(
         entry.set_unprotected(fields::URL, "https://example.com/login");
         entry.set_protected(fields::PASSWORD, "synthetic-entry-secret");
         entry.set_protected(
-            "otp",
+            crate::autofill::OTP_FIELD,
             "otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
         );
     }
@@ -416,7 +457,7 @@ fn unlock_resumes_query_copy_waits_for_receipt_and_lock_cancels_pending_release(
     drive(
         &host.core,
         &mut platform,
-        host.core.submit_access(AccessIntent::OpenFile),
+        host.core.submit_access_at(AccessIntent::OpenFile, 0),
         host.now,
     );
     let target = host.core.access_view().target.unwrap();
@@ -448,10 +489,13 @@ fn unlock_resumes_query_copy_waits_for_receipt_and_lock_cancels_pending_release(
     drive(
         &host.core,
         &mut platform,
-        host.core.submit_access(AccessIntent::UnlockWithPassword {
-            id: target.id,
-            secret: Zeroizing::new(password.into()),
-        }),
+        host.core.submit_access_at(
+            AccessIntent::UnlockWithPassword {
+                id: target.id,
+                secret: Zeroizing::new(password.into()),
+            },
+            0,
+        ),
         host.now,
     );
     host.runtime.resume(&host.core, host.now, &mut host.reply);
@@ -619,4 +663,105 @@ fn denied_reads_and_damaged_records_close_waiting_connections_without_replacing_
         assert!(host.has("localIpcClose"));
         assert!(!host.has("keychainPut") && !host.has("localIpcSend"));
     }
+}
+
+#[test]
+fn monotonic_clock_expires_unpaired_link_and_pending_grants_without_wall_advance() {
+    use crate::AccessIntent;
+    use keepass::{Database, DatabaseKey, config::KdfConfig, db::fields};
+
+    // 1. Pre-identity pending link expires when monotonic clock reaches ENROLLMENT_MS.
+    let clock = Arc::new(FakeClock::new(500));
+    let mut pre_identity = Host::with_clock(clock.clone());
+    pre_identity.now = 1_000;
+    let read_token = pre_identity.activate();
+    pre_identity.connect(CONNECTION);
+    clock.advance(super::ENROLLMENT_MS);
+    pre_identity.read(read_token, Ok(Identity::generate().unwrap().encode()));
+    assert!(pre_identity.has("localIpcClose"));
+    assert!(pre_identity.runtime.clients().is_empty());
+
+    // 2. Pending enrollment KeychainPut claim rejects after monotonic ENROLLMENT_MS.
+    let clock = Arc::new(FakeClock::new(1_000));
+    let mut host = Host::load_with_clock(Identity::generate().unwrap().encode(), clock.clone());
+    host.now = 5_000;
+    let mut client = Client::connect(&mut host, CONNECTION, 7);
+    let prompt = client.prompt(&mut host);
+    host.decide(&prompt, true);
+    assert_eq!(client.receive(&mut host)["type"], "paired");
+    client.send(&mut host, json!({"type":"pairAck"}));
+    let Effect::KeychainPut { token, .. } = host.take_effect("keychainPut") else {
+        unreachable!()
+    };
+    clock.advance(super::ENROLLMENT_MS);
+    assert_ne!(host.runtime.claim_write(token, host.now), Some(true));
+    assert!(host.runtime.clients().is_empty());
+
+    // 3. Copy grant expires on monotonic clock even when caller `now` stays fixed.
+    let mut db = Database::new();
+    db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    {
+        let mut root = db.root_mut();
+        let mut entry = root.add_entry();
+        entry.set_unprotected(fields::URL, "https://example.com/login");
+        entry.set_protected(fields::PASSWORD, "synthetic-entry-secret");
+        entry.set_protected(
+            crate::autofill::OTP_FIELD,
+            "otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+        );
+    }
+    let mut bytes = vec![];
+    let password = "synthetic-vault-secret";
+    db.save(&mut bytes, DatabaseKey::new().with_password(password))
+        .unwrap();
+    let clock = Arc::new(FakeClock::new(2_000));
+    let mut platform = fake::FakePlatform::default();
+    platform.add_file("/syn/runtime-mono.kdbx", &bytes, true);
+    platform.next_open = Some("/syn/runtime-mono.kdbx".into());
+    let mut host = Host::load_with_clock(Identity::generate().unwrap().encode(), clock.clone());
+    host.now = 10_000;
+    let dir = tempfile::tempdir().unwrap();
+    drive(
+        &host.core,
+        &mut platform,
+        host.core.start(dir.path().into()),
+        host.now,
+    );
+    drive(
+        &host.core,
+        &mut platform,
+        host.core.submit_access_at(AccessIntent::OpenFile, 0),
+        host.now,
+    );
+    let target = host.core.access_view().target.unwrap();
+    drive(
+        &host.core,
+        &mut platform,
+        host.core.submit_access_at(
+            AccessIntent::UnlockWithPassword {
+                id: target.id,
+                secret: Zeroizing::new(password.into()),
+            },
+            0,
+        ),
+        host.now,
+    );
+    let mut client = Client::connect(&mut host, CONNECTION, 8);
+    let (write, _) = client.approve(&mut host);
+    host.stored(write, Ok(()));
+    assert_eq!(client.receive(&mut host)["type"], "ready");
+    assert_eq!(client.receive(&mut host)["type"], "appearance");
+    client.send(&mut host, request("query", 1, "totp", "copyTotp"));
+    let candidates = client.receive(&mut host);
+    let mut copy = request("release", 1, "totp", "copyTotp");
+    copy["entryToken"] = candidates["items"][0]["entryToken"].clone();
+    client.send(&mut host, copy);
+    let Effect::ClipboardWrite { token, .. } = host.take_effect("clipboardWrite") else {
+        unreachable!()
+    };
+    clock.advance(60_000);
+    assert_eq!(
+        host.runtime.claim_copy(&host.core, token, host.now),
+        Some(false)
+    );
 }

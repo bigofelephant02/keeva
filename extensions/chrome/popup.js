@@ -57,7 +57,7 @@
       webFlow = message.view?.status?.startsWith('webTotp') === true;
       menu.show(message.view);
     } else if (message?.action === 'popupChanged') {
-      if (webFlow) return;
+      if (webFlow || (opening && message.preserveRequestId)) return;
       opening = false;
       menu.show(message.view);
     } else if (message?.action === 'pairingEnded') {
@@ -69,5 +69,11 @@
   chrome.runtime.onMessage.addListener(changed);
   window.addEventListener('pagehide', event => { if (event.isTrusted) dismiss(); }, { once: true });
   menu.show({ status: 'connecting' });
-  void send('open').then(view => { if (opening) { opening = false; menu.show(view); } });
+  void send('open').then(view => {
+    if (!opening) return;
+    opening = false;
+    webFlow = view?.status?.startsWith('webTotp') === true;
+    if (webFlow) webView = view;
+    menu.show(view);
+  });
 })();

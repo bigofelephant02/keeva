@@ -1,11 +1,32 @@
 //! 工作区、新建库和应用偏好接口。只暴露 facade 自有的视图类型。
 
-use keelune_core::{
-    AppearanceMode, ClipboardTimeout, ColorStyle, EntryDetail, GroupNode, IconPack, IdleTimeout,
-    SurfaceMaterial, UnavailableReason,
-};
-
 use super::session::{ReplyView, core};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RemoveMenuKindView {
+    MoveToRecycle,
+    DeletePermanently,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntryGlyphKindView {
+    Key,
+    Note,
+    Card,
+    Identity,
+    Terminal,
+    Wifi,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldRoleView {
+    Title,
+    Username,
+    Password,
+    Url,
+    Notes,
+    Custom,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupNodeView {
@@ -13,23 +34,14 @@ pub struct GroupNodeView {
     pub name: String,
     pub children: Vec<GroupNodeView>,
     pub entry_count: u32,
-}
-
-impl From<GroupNode> for GroupNodeView {
-    fn from(g: GroupNode) -> Self {
-        Self {
-            id: g.id,
-            name: g.name,
-            children: g.children.into_iter().map(Into::into).collect(),
-            entry_count: g.entry_count,
-        }
-    }
+    pub remove_menu: RemoveMenuKindView,
 }
 
 /// 受保护字段的 value 为 None；需要时调用 reveal_field。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldViewDto {
     pub key: String,
+    pub role: FieldRoleView,
     pub protected: bool,
     pub value: Option<String>,
 }
@@ -44,27 +56,6 @@ pub struct EntryDetailView {
     pub modified_at: Option<i64>,
 }
 
-impl From<EntryDetail> for EntryDetailView {
-    fn from(d: EntryDetail) -> Self {
-        Self {
-            id: d.id,
-            fields: d
-                .fields
-                .into_iter()
-                .map(|f| FieldViewDto {
-                    key: f.key,
-                    protected: f.protected,
-                    value: f.value,
-                })
-                .collect(),
-            tags: d.tags,
-            notes: d.notes,
-            created_at: d.created_at,
-            modified_at: d.modified_at,
-        }
-    }
-}
-
 // ---- 启动与最近列表 ----
 
 /// 最近条目不可用的原因。
@@ -75,18 +66,6 @@ pub enum UnavailableReasonView {
     Unreadable,
     AuthExpired,
     NetworkUnavailable,
-}
-
-impl From<UnavailableReason> for UnavailableReasonView {
-    fn from(r: UnavailableReason) -> Self {
-        match r {
-            UnavailableReason::NotFound => Self::NotFound,
-            UnavailableReason::PermissionDenied => Self::PermissionDenied,
-            UnavailableReason::Unreadable => Self::Unreadable,
-            UnavailableReason::AuthExpired => Self::AuthExpired,
-            UnavailableReason::NetworkUnavailable => Self::NetworkUnavailable,
-        }
-    }
 }
 
 /// 主密码强度：score 0（极弱）到 4（很强）。
@@ -115,19 +94,8 @@ pub enum KdfKindView {
     Argon2id,
 }
 
-/// 最近列表中某个库已知的 KDF 类型（解锁中提示用）。未知或不在列表中为 None。
-impl From<keelune_core::KdfKind> for KdfKindView {
-    fn from(value: keelune_core::KdfKind) -> Self {
-        use keelune_core::KdfKind as K;
-        match value {
-            K::AesKdf => Self::AesKdf,
-            K::Argon2d => Self::Argon2d,
-            K::Argon2id => Self::Argon2id,
-        }
-    }
-}
-
 /// 配色风格（product.md §11 外观）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColorStyleView {
     Ocean,
     Violet,
@@ -137,49 +105,20 @@ pub enum ColorStyleView {
     Berry,
 }
 
-impl From<ColorStyle> for ColorStyleView {
-    fn from(s: ColorStyle) -> Self {
-        match s {
-            ColorStyle::Ocean => Self::Ocean,
-            ColorStyle::Violet => Self::Violet,
-            ColorStyle::Emerald => Self::Emerald,
-            ColorStyle::Terracotta => Self::Terracotta,
-            ColorStyle::Amber => Self::Amber,
-            ColorStyle::Berry => Self::Berry,
-        }
-    }
-}
-
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppearanceModeView {
     System,
     Light,
     Dark,
 }
 
-impl From<AppearanceMode> for AppearanceModeView {
-    fn from(mode: AppearanceMode) -> Self {
-        match mode {
-            AppearanceMode::System => Self::System,
-            AppearanceMode::Light => Self::Light,
-            AppearanceMode::Dark => Self::Dark,
-        }
-    }
-}
-
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SurfaceMaterialView {
     Liquid,
     Standard,
 }
 
-impl From<SurfaceMaterial> for SurfaceMaterialView {
-    fn from(material: SurfaceMaterial) -> Self {
-        match material {
-            SurfaceMaterial::Liquid => Self::Liquid,
-            SurfaceMaterial::Standard => Self::Standard,
-        }
-    }
-}
-
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IconPackView {
     Mingcute,
     Solar,
@@ -187,17 +126,7 @@ pub enum IconPackView {
     Hugeicons,
 }
 
-impl From<IconPack> for IconPackView {
-    fn from(pack: IconPack) -> Self {
-        match pack {
-            IconPack::Mingcute => Self::Mingcute,
-            IconPack::Solar => Self::Solar,
-            IconPack::Phosphor => Self::Phosphor,
-            IconPack::Hugeicons => Self::Hugeicons,
-        }
-    }
-}
-
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IdleTimeoutView {
     OneMinute,
     FiveMinutes,
@@ -205,30 +134,63 @@ pub enum IdleTimeoutView {
     ThirtyMinutes,
 }
 
-impl From<IdleTimeout> for IdleTimeoutView {
-    fn from(timeout: IdleTimeout) -> Self {
-        match timeout {
-            IdleTimeout::OneMinute => Self::OneMinute,
-            IdleTimeout::FiveMinutes => Self::FiveMinutes,
-            IdleTimeout::FifteenMinutes => Self::FifteenMinutes,
-            IdleTimeout::ThirtyMinutes => Self::ThirtyMinutes,
-        }
-    }
-}
-
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClipboardTimeoutView {
     FifteenSeconds,
     ThirtySeconds,
     OneMinute,
 }
 
-impl From<ClipboardTimeout> for ClipboardTimeoutView {
-    fn from(timeout: ClipboardTimeout) -> Self {
-        match timeout {
-            ClipboardTimeout::FifteenSeconds => Self::FifteenSeconds,
-            ClipboardTimeout::ThirtySeconds => Self::ThirtySeconds,
-            ClipboardTimeout::OneMinute => Self::OneMinute,
-        }
+#[derive(Clone, PartialEq, Eq)]
+pub struct SettingsProjectionView {
+    pub color_style: ColorStyleView,
+    pub appearance_mode: AppearanceModeView,
+    pub surface_material: SurfaceMaterialView,
+    pub icon_pack: IconPackView,
+    pub idle_timeout: IdleTimeoutView,
+    pub lock_on_screen_sleep: bool,
+    pub clipboard_timeout: ClipboardTimeoutView,
+    pub diagnostic_logging_enabled: bool,
+    pub dropbox_enabled: bool,
+    pub has_builtin_dropbox_app_key: bool,
+    pub custom_dropbox_app_key: Option<String>,
+    pub can_change_dropbox_app_key: bool,
+    pub can_reset_dropbox_app_key: bool,
+    pub quick_unlock_configured: bool,
+    pub can_toggle_quick_unlock: bool,
+}
+
+impl std::fmt::Debug for SettingsProjectionView {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SettingsProjectionView")
+            .field("color_style", &self.color_style)
+            .field("appearance_mode", &self.appearance_mode)
+            .field("surface_material", &self.surface_material)
+            .field("icon_pack", &self.icon_pack)
+            .field("idle_timeout", &self.idle_timeout)
+            .field("lock_on_screen_sleep", &self.lock_on_screen_sleep)
+            .field("clipboard_timeout", &self.clipboard_timeout)
+            .field(
+                "diagnostic_logging_enabled",
+                &self.diagnostic_logging_enabled,
+            )
+            .field("dropbox_enabled", &self.dropbox_enabled)
+            .field(
+                "has_builtin_dropbox_app_key",
+                &self.has_builtin_dropbox_app_key,
+            )
+            .field(
+                "has_custom_dropbox_app_key",
+                &self.custom_dropbox_app_key.is_some(),
+            )
+            .field(
+                "can_change_dropbox_app_key",
+                &self.can_change_dropbox_app_key,
+            )
+            .field("can_reset_dropbox_app_key", &self.can_reset_dropbox_app_key)
+            .field("quick_unlock_configured", &self.quick_unlock_configured)
+            .field("can_toggle_quick_unlock", &self.can_toggle_quick_unlock)
+            .finish_non_exhaustive()
     }
 }
 
@@ -246,39 +208,24 @@ pub struct AppSettingsView {
     pub can_change_dropbox_app_key: bool,
 }
 
-fn project_app_settings(
-    settings: keelune_core::SettingsSnapshot,
-    dropbox_enabled: bool,
-    has_builtin_dropbox_app_key: bool,
-    can_change_dropbox_app_key: bool,
-) -> AppSettingsView {
-    let custom_dropbox_app_key = settings
-        .custom_dropbox_app_key()
-        .unwrap_or_default()
-        .to_owned();
-    AppSettingsView {
-        color_style: settings.color_style.into(),
-        appearance_mode: settings.appearance_mode.into(),
-        surface_material: settings.surface_material.into(),
-        icon_pack: settings.icon_pack.into(),
-        idle_timeout: settings.idle_timeout.into(),
-        lock_on_screen_sleep: settings.lock_on_screen_sleep,
-        clipboard_timeout: settings.clipboard_timeout.into(),
-        dropbox_enabled,
-        has_builtin_dropbox_app_key,
-        custom_dropbox_app_key,
-        can_change_dropbox_app_key,
-    }
+#[flutter_rust_bridge::frb(sync)]
+pub fn dropbox_redirect_uri() -> String {
+    keelune_core::DROPBOX_REDIRECT_URI.to_owned()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn copy_dropbox_redirect_uri() -> ReplyView {
+    core().copy_dropbox_redirect_uri().into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn settings_projection() -> SettingsProjectionView {
+    core().settings_projection().into()
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn app_settings() -> AppSettingsView {
-    project_app_settings(
-        core().settings(),
-        core().is_dropbox_enabled(),
-        core().has_builtin_dropbox_app_key(),
-        !core().has_unlocked_dropbox_vault(),
-    )
+    core().settings_projection().into()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -288,17 +235,6 @@ pub enum DropboxSupportErrorView {
     Storage,
 }
 
-impl From<keelune_core::DropboxSupportError> for DropboxSupportErrorView {
-    fn from(error: keelune_core::DropboxSupportError) -> Self {
-        match error {
-            keelune_core::DropboxSupportError::InvalidAppKey => Self::InvalidAppKey,
-            keelune_core::DropboxSupportError::ActiveDropboxVault => Self::ActiveDropboxVault,
-            keelune_core::DropboxSupportError::Storage => Self::Storage,
-        }
-    }
-}
-
-#[flutter_rust_bridge::frb(sync)]
 pub fn set_custom_dropbox_app_key(
     app_key: Option<String>,
 ) -> Result<ReplyView, DropboxSupportErrorView> {
@@ -309,68 +245,33 @@ pub fn set_custom_dropbox_app_key(
 }
 
 /// 修改配色风格并保存。未初始化或保存失败时返回 false，保留原配色。
-#[flutter_rust_bridge::frb(sync)]
 pub fn set_color_style(style: ColorStyleView) -> bool {
-    core().set_color_style(match style {
-        ColorStyleView::Ocean => ColorStyle::Ocean,
-        ColorStyleView::Violet => ColorStyle::Violet,
-        ColorStyleView::Emerald => ColorStyle::Emerald,
-        ColorStyleView::Terracotta => ColorStyle::Terracotta,
-        ColorStyleView::Amber => ColorStyle::Amber,
-        ColorStyleView::Berry => ColorStyle::Berry,
-    })
+    core().set_color_style(style.into())
 }
 
 /// 保存亮度偏好；保存失败时本次运行仍生效。
-#[flutter_rust_bridge::frb(sync)]
 pub fn set_appearance_mode(mode: AppearanceModeView) -> bool {
-    core().set_appearance_mode(match mode {
-        AppearanceModeView::System => AppearanceMode::System,
-        AppearanceModeView::Light => AppearanceMode::Light,
-        AppearanceModeView::Dark => AppearanceMode::Dark,
-    })
+    core().set_appearance_mode(mode.into())
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn set_surface_material(material: SurfaceMaterialView) -> bool {
-    core().set_surface_material(match material {
-        SurfaceMaterialView::Liquid => SurfaceMaterial::Liquid,
-        SurfaceMaterialView::Standard => SurfaceMaterial::Standard,
-    })
+    core().set_surface_material(material.into())
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn set_icon_pack(pack: IconPackView) -> bool {
-    core().set_icon_pack(match pack {
-        IconPackView::Mingcute => IconPack::Mingcute,
-        IconPackView::Solar => IconPack::Solar,
-        IconPackView::Phosphor => IconPack::Phosphor,
-        IconPackView::Hugeicons => IconPack::Hugeicons,
-    })
+    core().set_icon_pack(pack.into())
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn set_idle_timeout(timeout: IdleTimeoutView) -> bool {
-    core().set_idle_timeout(match timeout {
-        IdleTimeoutView::OneMinute => IdleTimeout::OneMinute,
-        IdleTimeoutView::FiveMinutes => IdleTimeout::FiveMinutes,
-        IdleTimeoutView::FifteenMinutes => IdleTimeout::FifteenMinutes,
-        IdleTimeoutView::ThirtyMinutes => IdleTimeout::ThirtyMinutes,
-    })
+    core().set_idle_timeout(timeout.into())
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn set_lock_on_screen_sleep(enabled: bool) -> bool {
     core().set_lock_on_screen_sleep(enabled)
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn set_clipboard_timeout(timeout: ClipboardTimeoutView) -> bool {
-    core().set_clipboard_timeout(match timeout {
-        ClipboardTimeoutView::FifteenSeconds => ClipboardTimeout::FifteenSeconds,
-        ClipboardTimeoutView::ThirtySeconds => ClipboardTimeout::ThirtySeconds,
-        ClipboardTimeoutView::OneMinute => ClipboardTimeout::OneMinute,
-    })
+    core().set_clipboard_timeout(timeout.into())
 }
 
 /// 返回超时设置变更后的最早唤醒效果，由活动会话的宿主执行。
@@ -382,25 +283,55 @@ pub fn reschedule_settings_timers() -> ReplyView {
 #[cfg(test)]
 mod remote_projection_tests {
     use super::*;
+    use keelune_core::{
+        AppearanceMode, ClipboardTimeout, ColorStyle, EntryDetail, GroupNode, IconPack,
+        IdleTimeout, SettingsProjection, SurfaceMaterial, UnavailableReason,
+        workspace::{EntryGlyphKind, FieldRole, RemoveMenuKind},
+    };
+
+    fn sample_projection(
+        dropbox_enabled: bool,
+        has_builtin_dropbox_app_key: bool,
+        custom_dropbox_app_key: Option<String>,
+        can_change_dropbox_app_key: bool,
+    ) -> SettingsProjection {
+        SettingsProjection {
+            color_style: ColorStyle::Ocean,
+            appearance_mode: AppearanceMode::System,
+            surface_material: SurfaceMaterial::Liquid,
+            icon_pack: IconPack::Mingcute,
+            idle_timeout: IdleTimeout::FiveMinutes,
+            lock_on_screen_sleep: true,
+            clipboard_timeout: ClipboardTimeout::ThirtySeconds,
+            diagnostic_logging_enabled: false,
+            dropbox_enabled,
+            has_builtin_dropbox_app_key,
+            can_reset_dropbox_app_key: can_change_dropbox_app_key
+                && custom_dropbox_app_key.is_some(),
+            custom_dropbox_app_key,
+            can_change_dropbox_app_key,
+            quick_unlock_configured: false,
+            can_toggle_quick_unlock: false,
+        }
+    }
 
     #[test]
     fn dropbox_settings_projection_preserves_builtin_custom_and_domain_availability() {
-        let unconfigured = project_app_settings(
-            keelune_core::SettingsSnapshot::default(),
-            false,
-            false,
-            true,
-        );
+        let unconfigured_core = sample_projection(false, false, None, true);
+        let unconfigured_view = SettingsProjectionView::from(unconfigured_core.clone());
+        let unconfigured = AppSettingsView::from(unconfigured_core);
         assert!(
             !unconfigured.dropbox_enabled
                 && !unconfigured.has_builtin_dropbox_app_key
                 && unconfigured.custom_dropbox_app_key.is_empty()
-                && unconfigured.can_change_dropbox_app_key,
+                && unconfigured.can_change_dropbox_app_key
+                && !unconfigured_view.can_reset_dropbox_app_key
+                && unconfigured_view.custom_dropbox_app_key.is_none(),
             "unconfigured projection must report no built-in key and no custom override"
         );
 
-        let builtin_only =
-            project_app_settings(keelune_core::SettingsSnapshot::default(), true, true, true);
+        let builtin_core = sample_projection(true, true, None, true);
+        let builtin_only = AppSettingsView::from(builtin_core);
         assert!(
             builtin_only.dropbox_enabled
                 && builtin_only.has_builtin_dropbox_app_key
@@ -409,22 +340,82 @@ mod remote_projection_tests {
             "built-in Dropbox key must enable Dropbox while keeping custom override empty"
         );
 
-        let custom_override = project_app_settings(
-            keelune_core::SettingsSnapshot {
-                dropbox_app_key: Some("  synthetic-custom-key  ".into()),
-                ..keelune_core::SettingsSnapshot::default()
-            },
-            true,
-            true,
-            false,
-        );
+        let custom_core = sample_projection(true, true, Some("synthetic-custom-key".into()), false);
+        let custom_view = SettingsProjectionView::from(custom_core.clone());
+        let custom_debug = format!("{custom_view:?}");
+        let custom_alt_debug = format!("{custom_view:#?}");
+        assert!(!custom_debug.contains("synthetic-custom-key"));
+        assert!(!custom_alt_debug.contains("synthetic-custom-key"));
+        assert!(custom_debug.contains("has_custom_dropbox_app_key: true"));
+        let custom_override = AppSettingsView::from(custom_core);
         assert!(
             custom_override.dropbox_enabled
                 && custom_override.has_builtin_dropbox_app_key
                 && custom_override.custom_dropbox_app_key == "synthetic-custom-key"
-                && !custom_override.can_change_dropbox_app_key,
-            "the facade must project sanitized custom override and unlocked-vault lock state"
+                && !custom_override.can_change_dropbox_app_key
+                && custom_view.custom_dropbox_app_key.as_deref() == Some("synthetic-custom-key")
+                && !custom_view.can_reset_dropbox_app_key,
+            "the facade must project custom override and unlocked-vault lock state"
         );
+    }
+
+    #[test]
+    fn settings_projection_preserves_redirect_copy_and_role_glyph_remove_enums() {
+        let reply = copy_dropbox_redirect_uri();
+        assert!(reply.effects.is_empty() || !reply.changed);
+        assert_eq!(
+            FieldRoleView::from(FieldRole::Password),
+            FieldRoleView::Password
+        );
+        assert_eq!(
+            EntryGlyphKindView::from(EntryGlyphKind::Terminal),
+            EntryGlyphKindView::Terminal
+        );
+        assert_eq!(
+            RemoveMenuKindView::from(RemoveMenuKind::MoveToRecycle),
+            RemoveMenuKindView::MoveToRecycle
+        );
+        assert_eq!(
+            RemoveMenuKindView::from(RemoveMenuKind::DeletePermanently),
+            RemoveMenuKindView::DeletePermanently
+        );
+
+        let group = GroupNodeView::from(GroupNode {
+            id: "g-1".into(),
+            name: "Group".into(),
+            children: Vec::new(),
+            entry_count: 2,
+            remove_menu: RemoveMenuKind::MoveToRecycle,
+        });
+        assert_eq!(group.remove_menu, RemoveMenuKindView::MoveToRecycle);
+
+        let detail = EntryDetailView::from(EntryDetail {
+            id: "e-1".into(),
+            fields: vec![
+                keelune_core::FieldView {
+                    key: "Title".into(),
+                    protected: false,
+                    value: Some("Example".into()),
+                },
+                keelune_core::FieldView {
+                    key: "Password".into(),
+                    protected: true,
+                    value: None,
+                },
+                keelune_core::FieldView {
+                    key: "CustomKey".into(),
+                    protected: false,
+                    value: Some("Val".into()),
+                },
+            ],
+            tags: Vec::new(),
+            notes: None,
+            created_at: None,
+            modified_at: None,
+        });
+        assert_eq!(detail.fields[0].role, FieldRoleView::Title);
+        assert_eq!(detail.fields[1].role, FieldRoleView::Password);
+        assert_eq!(detail.fields[2].role, FieldRoleView::Custom);
     }
 
     #[test]

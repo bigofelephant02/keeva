@@ -1,0 +1,261 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../src/rust/api/session_views.dart';
+import '../src/rust/api/workspace.dart';
+import '../theme/theme.dart';
+import '../ui/glyphs.dart';
+import '../ui/ui.dart';
+
+class DraftTagPicker extends StatefulWidget {
+  const DraftTagPicker({
+    super.key,
+    required this.initial,
+    required this.available,
+    required this.compact,
+    required this.onClose,
+    required this.onSelect,
+  });
+
+  final List<String> initial, available;
+  final bool compact;
+  final VoidCallback onClose;
+  final List<String>? Function(List<String>) onSelect;
+
+  @override
+  State<DraftTagPicker> createState() => _DraftTagPickerState();
+}
+
+class _DraftTagPickerState extends State<DraftTagPicker> {
+  late var _selected = widget.initial;
+  final _tag = TextEditingController();
+  final _createFocus = FocusNode();
+  final _inputFocus = FocusNode();
+  bool _creating = false;
+  bool _error = false;
+
+  void _select(List<String> tags) {
+    final accepted = widget.onSelect(tags);
+    setState(() {
+      _error = accepted == null;
+      if (accepted != null) _selected = accepted;
+    });
+  }
+
+  void _add() {
+    if (_tag.text.trim().isEmpty) return;
+    _select([..._selected, _tag.text]);
+    if (!_error) {
+      _tag.clear();
+      setState(() => _creating = false);
+      _createFocus.requestFocus();
+    }
+  }
+
+  @override
+  void dispose() {
+    _createFocus.dispose();
+    _inputFocus.dispose();
+    _tag.dispose();
+    super.dispose();
+  }
+
+  Widget _buildCreateRow() {
+    if (_creating) {
+      return KField(
+        label: '新建标签',
+        controller: _tag,
+        focusNode: _inputFocus,
+        error: _error ? '标签名称无效' : null,
+        reserveValidationSpace: false,
+        onSubmitted: (_) => _add(),
+        onChanged: (_) => setState(() => _error = false),
+        besideInput: KButton(
+          '添加',
+          capsule: true,
+          kind: KButtonKind.tonal,
+          onPressed: _tag.text.trim().isEmpty ? null : _add,
+        ),
+      );
+    }
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: KButton(
+        '新建标签',
+        glyph: Glyph.plus,
+        kind: KButtonKind.quiet,
+        focusNode: _createFocus,
+        onPressed: () {
+          setState(() => _creating = true);
+          _inputFocus.requestFocus();
+        },
+      ),
+    );
+  }
+
+  Widget _buildOptions(Set<String> options) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: KSpace.xs,
+    children: [
+      for (final tag in options)
+        KCheckChoice(
+          label: tag,
+          key: Key('draft-tag-$tag'),
+          cardRow: true,
+          trailing: true,
+          value: _selected.contains(tag),
+          onChanged: (selected) => _select(
+            selected
+                ? [..._selected, tag]
+                : _selected.where((other) => other != tag).toList(),
+          ),
+        ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final options = {...widget.available, ..._selected};
+    return KDialogShell(
+      title: '标签',
+      showClose: false,
+      compact: widget.compact,
+      onClose: widget.onClose,
+      trailing: KButton(
+        '完成',
+        capsule: true,
+        autofocus: true,
+        kind: KButtonKind.tonal,
+        onPressed: widget.onClose,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildCreateRow(),
+          if (options.isNotEmpty) ...[
+            const SizedBox(height: KSpace.sm),
+            _buildOptions(options),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class DraftGroupPicker extends StatefulWidget {
+  const DraftGroupPicker({
+    super.key,
+    required this.session,
+    required this.groupId,
+    required this.compact,
+    required this.onClose,
+    required this.onSelect,
+  });
+
+  final String session;
+  final String groupId;
+  final bool compact;
+  final VoidCallback onClose;
+  final void Function(String id, String name) onSelect;
+
+  @override
+  State<DraftGroupPicker> createState() => _DraftGroupPickerState();
+}
+
+class _DraftGroupPickerState extends State<DraftGroupPicker> {
+  List<DraftGroupView>? _groups;
+  late String _selectedId = widget.groupId;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    try {
+      _groups = workspaceDraftGroups(session: widget.session);
+    } on OpenErrorView {
+      _groups = null;
+    }
+  }
+
+  String _labelFor(DraftGroupView group) {
+    final trimmed = group.name.trim();
+    if (trimmed.isNotEmpty) return trimmed;
+    return group.isRoot ? '密码库根目录' : '';
+  }
+
+  DraftGroupView? get _selectedGroup {
+    final groups = _groups;
+    if (groups == null) return null;
+    for (final group in groups) {
+      if (group.id == _selectedId) return group;
+    }
+    return null;
+  }
+
+  Widget _buildFooter(KButton select) => widget.compact
+      ? select
+      : Wrap(
+          alignment: WrapAlignment.end,
+          spacing: KSpace.sm,
+          runSpacing: KSpace.sm,
+          children: [
+            KButton('取消', capsule: true, onPressed: widget.onClose),
+            select,
+          ],
+        );
+
+  Widget _buildGroupRow(KUi ui, DraftGroupView group) => Padding(
+    padding: EdgeInsetsDirectional.only(start: group.depth * KSpace.md),
+    child: KMenuRow(
+      key: Key('draft-group-${group.id}'),
+      label: _labelFor(group),
+      selected: group.id == _selectedId,
+      settingsRow: true,
+      leading: IdentityGlyphIcon(
+        IdentityGlyph.folder,
+        color: group.id == _selectedId
+            ? ui.colors.onPrimaryContainer
+            : ui.colors.primary,
+      ),
+      onPressed: () => setState(() => _selectedId = group.id),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final groups = _groups;
+    final selected = _selectedGroup;
+    final select = KButton(
+      '选定此分组',
+      capsule: true,
+      kind: KButtonKind.primary,
+      onPressed: selected == null
+          ? null
+          : () => widget.onSelect(selected.id, _labelFor(selected)),
+    );
+    return KDialogShell(
+      title: '所属分组',
+      focusClose: true,
+      compact: widget.compact,
+      onClose: widget.onClose,
+      footer: _buildFooter(select),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: KSpace.xs,
+        children: [
+          if (groups == null) ...[
+            Text(
+              '无法读取分组列表',
+              style: ui.style(ui.type.caption, color: ui.colors.error),
+            ),
+            KButton('重试', onPressed: () => setState(_load)),
+          ] else
+            for (final group in groups) _buildGroupRow(ui, group),
+        ],
+      ),
+    );
+  }
+}

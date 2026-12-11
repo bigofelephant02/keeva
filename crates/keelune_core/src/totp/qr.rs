@@ -121,6 +121,51 @@ pub fn decode(image_bytes: &[u8], limits: &Limits) -> Result<DecodedTotp, Decode
     })
 }
 
+/// Probe a raw 8-bit luminance buffer for QR grid presence without decoding payloads
+/// or retaining frame data.
+pub fn probe_luma_qr_presence(luma: &[u8], width: u32, height: u32, row_stride: usize) -> bool {
+    let limits = Limits::default();
+    if width == 0 || height == 0 || width > limits.max_edge_px || height > limits.max_edge_px {
+        return false;
+    }
+    let Some(pixels) = u64::from(width).checked_mul(u64::from(height)) else {
+        return false;
+    };
+    if pixels == 0 || pixels > limits.max_pixels {
+        return false;
+    }
+    let (Ok(width_usize), Ok(height_usize), Ok(pixel_count)) = (
+        usize::try_from(width),
+        usize::try_from(height),
+        usize::try_from(pixels),
+    ) else {
+        return false;
+    };
+    if row_stride < width_usize {
+        return false;
+    }
+    let Some(needed) = (height_usize - 1)
+        .checked_mul(row_stride)
+        .and_then(|prefix| prefix.checked_add(width_usize))
+    else {
+        return false;
+    };
+    if luma.len() < needed {
+        return false;
+    }
+
+    let mut tight = Vec::with_capacity(pixel_count);
+    for row in 0..height_usize {
+        let start = row * row_stride;
+        tight.extend_from_slice(&luma[start..start + width_usize]);
+    }
+    let Some(image) = image::GrayImage::from_raw(width, height, tight) else {
+        return false;
+    };
+    let mut prepared = rqrr::PreparedImage::prepare(image);
+    !prepared.detect_grids().is_empty()
+}
+
 fn to_luma8_on_white(image: image::DynamicImage) -> image::GrayImage {
     if !image.color().has_alpha() {
         return image.into_luma8();
@@ -567,5 +612,78 @@ mod tests {
             assert!(code.code.as_str() == "94287082", "U-QR-01 RFC6238 vector");
             assert!(code.valid_until_ms == 60_000, "U-QR-01 RFC validity");
         }
+    }
+
+    #[test]
+    fn probe_luma_qr_presence_detects_qr_and_rejects_blank_noise_invalid_truncated_oversize() {
+        let qr = qr_image("otpauth://totp/Synthetic:probe?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+        let width = qr.width();
+        let height = qr.height();
+        let width_usize = width as usize;
+        let height_usize = height as usize;
+
+        // 1. Tight QR frame.
+        assert!(probe_luma_qr_presence(
+            qr.as_raw(),
+            width,
+            height,
+            width_usize
+        ));
+
+        // 2. Padded-stride QR frame with unpadded final row (Camera2 Y-plane layout).
+        let row_stride = width_usize + 24;
+        let needed = (height_usize - 1) * row_stride + width_usize;
+        let mut padded = vec![0xAAu8; needed];
+        for row in 0..height_usize {
+            let src = &qr.as_raw()[row * width_usize..(row + 1) * width_usize];
+            let dst_start = row * row_stride;
+            padded[dst_start..dst_start + width_usize].copy_from_slice(src);
+        }
+        assert!(probe_luma_qr_presence(&padded, width, height, row_stride));
+
+        // 3. Blank frame.
+        let blank = vec![0xFFu8; width_usize * height_usize];
+        assert!(!probe_luma_qr_presence(&blank, width, height, width_usize));
+
+        // 4. Deterministic pseudo-random noise frame.
+        let mut seed = 0x1234_5678_9ABC_DEF0u64;
+        let noise: Vec<u8> = (0..width_usize * height_usize)
+            .map(|_| {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                (seed >> 56) as u8
+            })
+            .collect();
+        assert!(!probe_luma_qr_presence(&noise, width, height, width_usize));
+
+        // 5. Invalid positive dimensions, stride < width, and stride arithmetic overflow.
+        assert!(!probe_luma_qr_presence(&blank, 0, height, width_usize));
+        assert!(!probe_luma_qr_presence(&blank, width, 0, width_usize));
+        assert!(!probe_luma_qr_presence(
+            &blank,
+            width,
+            height,
+            width_usize - 1
+        ));
+        assert!(!probe_luma_qr_presence(&blank, width, height, usize::MAX));
+
+        // 6. Truncated tight and padded buffers.
+        assert!(!probe_luma_qr_presence(
+            &qr.as_raw()[..qr.as_raw().len() - 1],
+            width,
+            height,
+            width_usize
+        ));
+        assert!(!probe_luma_qr_presence(
+            &padded[..needed - 1],
+            width,
+            height,
+            row_stride
+        ));
+        assert!(!probe_luma_qr_presence(&[], 1, 1, 1));
+
+        // 7. Oversized dimensions (> 4096 edge or > 16_777_216 pixels).
+        let row_4097 = vec![0xFFu8; 4097];
+        assert!(!probe_luma_qr_presence(&row_4097, 4097, 1, 4097));
+        assert!(!probe_luma_qr_presence(&row_4097, 1, 4097, 1));
     }
 }

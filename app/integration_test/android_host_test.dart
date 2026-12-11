@@ -84,9 +84,18 @@ void main() {
         concealed: true,
       );
       expect(token, isNotEmpty);
-      expect(await channel.clipboardClearIfToken('wrong-token'), isFalse);
-      expect(await channel.clipboardClearIfToken(token), isTrue);
-      expect(await channel.clipboardClearIfToken(token), isFalse);
+      expect(
+        await channel.clipboardClearIfToken('wrong-token'),
+        ClipboardClearResult.ownerChanged,
+      );
+      expect(
+        await channel.clipboardClearIfToken(token),
+        ClipboardClearResult.cleared,
+      );
+      expect(
+        await channel.clipboardClearIfToken(token),
+        ClipboardClearResult.ownerChanged,
+      );
 
       await expectLater(
         channel.clipboardReadImage(maxEdgePx: 4096, maxBytes: 1024 * 1024),
@@ -137,7 +146,7 @@ void main() {
       final host = EffectHost(platform);
       addTearDown(host.dispose);
 
-      await host.run(access.startAccess(appDataDir: '${dir.path}/state'));
+      await host.run(access.startAccess(supportDir: '${dir.path}/state'));
       await t.pumpWidget(KeeluneApp(host: host, platform: platform));
       await settle(t);
 
@@ -227,8 +236,14 @@ void main() {
         find.byKey(const Key('workspace-totp-mobile-scan')),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('workspace-totp-paste')), findsNothing);
+      expect(find.byKey(const Key('workspace-totp-paste')), findsOneWidget);
       expect(find.byKey(const Key('workspace-totp-screen')), findsNothing);
+
+      platform.clipboardImage = singleQr;
+      await press('workspace-totp-paste');
+      expect(platform.clipboardImageReads, 1);
+      expect(find.byKey(const Key('workspace-totp-preview')), findsOneWidget);
+      await press('workspace-totp-reselect');
 
       platform.photoImage = singleQr;
       await press('workspace-totp-mobile-album');

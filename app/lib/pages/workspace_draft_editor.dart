@@ -1,38 +1,27 @@
-part of 'app_shell.dart';
+import 'dart:async';
 
-const _draftTemplates = {
-  DraftTemplateView.login: '登录账号',
-  DraftTemplateView.secureNote: '安全笔记',
-  DraftTemplateView.bankCard: '银行卡',
-  DraftTemplateView.identity: '身份信息',
-  DraftTemplateView.server: '服务器 / SSH',
-};
+import 'package:material_ui/material_ui.dart';
 
-String _draftIssueText(DraftIssueKindView issue) => switch (issue) {
-  DraftIssueKindView.stale => '草稿已失效',
-  DraftIssueKindView.busy => '正在保存草稿',
-  DraftIssueKindView.unavailable => '当前密码库无法编辑',
-  DraftIssueKindView.alreadyOpen => '已有打开的草稿',
-  DraftIssueKindView.invalidField => '字段内容无效',
-  DraftIssueKindView.duplicateField => '字段名称已存在',
-  DraftIssueKindView.invalidGroup => '此分组不可用',
-  DraftIssueKindView.invalidTag => '标签名称无效',
-  DraftIssueKindView.invalidTotp => '验证码配置无效',
-  DraftIssueKindView.replaceAttachment => '已存在同名附件',
-  DraftIssueKindView.attachmentExpired => '附件选择已失效',
-  DraftIssueKindView.titleRequired => '请输入条目标题',
-  DraftIssueKindView.templateWouldRemoveFields => '更换模板会移除已填写的字段',
-  DraftIssueKindView.limit => '草稿超出大小限制',
-  DraftIssueKindView.protectionFailed => '无法保护本次修改',
-};
+import '../host/effect_host.dart';
+import '../src/rust/api/session_views.dart';
+import '../src/rust/api/workspace.dart';
+import '../src/rust/api/workspace_draft.dart';
+import '../src/rust/api/workspace_save.dart';
+import '../ui/ui.dart';
+import 'access_feedback.dart';
+import 'draft_editor_controller.dart';
+import 'draft_save_feedback.dart';
+import 'workspace_draft_fields.dart';
+import 'workspace_draft_layout.dart';
+import 'workspace_draft_panels.dart';
+import 'workspace_totp_setup.dart';
 
-class _WorkspaceDraftEditor extends StatefulWidget {
-  const _WorkspaceDraftEditor({
+class WorkspaceDraftEditor extends StatefulWidget {
+  const WorkspaceDraftEditor({
     super.key,
     required this.session,
     required this.host,
     required this.draft,
-    required this.root,
     required this.tags,
     required this.compact,
     required this.single,
@@ -48,7 +37,6 @@ class _WorkspaceDraftEditor extends StatefulWidget {
   final String session;
   final EffectHost host;
   final DraftView draft;
-  final GroupNodeView root;
   final List<String> tags;
   final BrowseEntryView? entry;
   final bool compact, single;
@@ -60,48 +48,37 @@ class _WorkspaceDraftEditor extends StatefulWidget {
   final VoidCallback? onHistoryChanged;
 
   @override
-  State<_WorkspaceDraftEditor> createState() => _WorkspaceDraftEditorState();
+  State<WorkspaceDraftEditor> createState() => WorkspaceDraftEditorState();
 }
 
-class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
+class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     with WidgetsBindingObserver {
-  late DraftView _draft = widget.draft;
-  final _titleFocus = FocusNode();
-  final _formFocus = FocusScopeNode();
-  final _generatorFocus = FocusNode();
-  final _attachmentFocus = FocusNode();
-  final _addFieldFocus = FocusNode();
-  final _restoreFocus = FocusNode();
-  final _groupFocus = FocusNode();
-  final _tagFocus = FocusNode();
-  final _totpFocus = FocusNode();
-  final _templateFocus = FocusNode();
-  final _identities = <String, GlobalKey>{};
-  final _unaccepted = <Object>{};
-  final _groupNames = <String, String>{};
-  BigInt _operation = BigInt.zero;
-  BigInt _editGroup = BigInt.zero;
-  String? _visibleField, _lastRemovedField;
+  late DraftEditorController _controller = DraftEditorController(
+    session: widget.session,
+    initialDraft: widget.draft,
+  );
+  final _focus = DraftEditorFocus();
   Widget Function(VoidCallback)? _prompt;
   FocusNode? _promptOrigin;
-  String? _issue, _titleIssue;
-  bool _saving = false;
-  bool _addingAttachment = false;
-  DraftAttachmentStatusView_ConfirmReplacement? _attachmentDecision;
-  bool get _busy => _saving || _addingAttachment;
-  bool _retrySave = false;
-  bool _saveBlocked = false;
-  bool _customField = false;
+  bool _historyNotifyQueued = false;
 
-  bool get _historyReady =>
-      !_busy && _prompt == null && !_customField && _unaccepted.isEmpty;
+  bool get hasUnsubmittedInput => _controller.hasUnsubmittedInput;
+  bool get hasDirtyOrUnaccepted => _controller.hasDirtyOrUnaccepted;
+  bool get isBusy => _controller.isBusy;
+  bool get hasModalPrompt =>
+      _prompt != null ||
+      _controller.customField ||
+      _controller.attachmentDecision != null;
+  ({VoidCallback? undo, VoidCallback? redo}) get historyActions => _history;
+  Future<void> saveDraft() => _save();
 
   ({VoidCallback? undo, VoidCallback? redo}) get _history {
+    final modal = _prompt != null || _controller.customField;
     return (
-      undo: _historyReady && _draft.canUndo
+      undo: _controller.canStepHistory(redo: false, hasModalPrompt: modal)
           ? () => _stepHistory(redo: false)
           : null,
-      redo: _historyReady && _draft.canRedo
+      redo: _controller.canStepHistory(redo: true, hasModalPrompt: modal)
           ? () => _stepHistory(redo: true)
           : null,
     );
@@ -111,167 +88,133 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _controller.addListener(_onControllerChanged);
+    _notifyHistoryChanged();
+  }
+
+  @override
+  void didUpdateWidget(WorkspaceDraftEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != widget.session ||
+        oldWidget.draft.draftId != widget.draft.draftId) {
+      _controller.removeListener(_onControllerChanged);
+      _controller.dispose();
+      _controller = DraftEditorController(
+        session: widget.session,
+        initialDraft: widget.draft,
+      )..addListener(_onControllerChanged);
+      _prompt = null;
+      _promptOrigin = null;
+      _notifyHistoryChanged();
+    } else if (oldWidget.draft != widget.draft ||
+        oldWidget.saveBlock != widget.saveBlock ||
+        (oldWidget.onHistoryChanged == null) !=
+            (widget.onHistoryChanged == null)) {
+      _notifyHistoryChanged();
+    }
+  }
+
+  void _notifyHistoryChanged() {
+    if (!mounted || widget.onHistoryChanged == null || _historyNotifyQueued) {
+      return;
+    }
+    _historyNotifyQueued = true;
+    scheduleMicrotask(() {
+      _historyNotifyQueued = false;
+      if (mounted) widget.onHistoryChanged?.call();
+    });
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _notifyHistoryChanged();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && _visibleField != null) {
-      setState(() => _visibleField = null);
-    }
+    if (state != AppLifecycleState.resumed) _controller.hideRevealed();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _titleFocus.dispose();
-    _formFocus.dispose();
-    _generatorFocus.dispose();
-    _attachmentFocus.dispose();
-    _addFieldFocus.dispose();
-    _restoreFocus.dispose();
-    _groupFocus.dispose();
-    _tagFocus.dispose();
-    _totpFocus.dispose();
-    _templateFocus.dispose();
+    _controller.removeListener(_onControllerChanged);
+    _controller.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
-  BigInt _nextOperation() => _operation += BigInt.one;
-  BigInt _nextEditGroup() => _editGroup += BigInt.one;
+  bool _isCurrent(DraftEditorController controller) =>
+      mounted && identical(_controller, controller);
 
-  void _stepHistory({required bool redo}) {
-    if (!_historyReady || !(redo ? _draft.canRedo : _draft.canUndo)) return;
-    if (_apply(
-      DraftChangeView(
-        kind: redo ? DraftChangeKindView.redo : DraftChangeKindView.undo,
-      ),
-    )) {
-      setState(() {
-        _visibleField = null;
-        _titleIssue = null;
-      });
-    }
+  void _focusAfterFrame(FocusNode? node, {bool ensureVisible = false}) {
+    final controller = _controller;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_isCurrent(controller) || node?.context == null) return;
+      node!.requestFocus();
+      if (ensureVisible) {
+        Scrollable.ensureVisible(
+          node.context!,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        );
+      }
+    });
   }
 
-  void _localInput(Object identity, bool blocked) {
-    final changed = blocked
-        ? _unaccepted.add(identity)
-        : _unaccepted.remove(identity);
-    if (changed) setState(() {});
+  void _stepHistory({required bool redo}) {
+    final modal = _prompt != null || _controller.customField;
+    if (!_controller.canStepHistory(redo: redo, hasModalPrompt: modal)) return;
+    final kind = redo ? DraftChangeKindView.redo : DraftChangeKindView.undo;
+    if (_apply(DraftChangeView(kind: kind))) {
+      _controller.clearHistoryViewState();
+    }
   }
 
   bool _apply(
     DraftChangeView change, {
     FocusNode? templateOrigin,
     ValueChanged<String>? onIssue,
-  }) {
-    if (_busy) return false;
-    try {
-      final reply = workspaceUpdateDraft(
-        session: widget.session,
-        revision: _draft.revision,
-        operation: _nextOperation(),
-        change: change,
-      );
-      setState(() {
-        if (change.kind == DraftChangeKindView.renameField) {
-          final identity = _identities.remove(change.field);
-          if (identity != null) _identities[change.text!] = identity;
-        }
-        if (change.kind == DraftChangeKindView.setValue &&
-            change.field == 'Title') {
-          _titleIssue = null;
-        }
-        _accept(reply);
-      });
-      return true;
-    } on DraftIssueView catch (error) {
-      if (templateOrigin != null &&
-          error.kind == DraftIssueKindView.templateWouldRemoveFields) {
-        _confirmTemplate(change.template!, error.fields, templateOrigin);
-      } else if (onIssue != null) {
-        onIssue(_draftIssueText(error.kind));
-      } else {
-        setState(() => _issue = _draftIssueText(error.kind));
-      }
-      return false;
-    }
-  }
-
-  void _acceptDraft(DraftView reply) => setState(() => _accept(reply));
-
-  void _accept(DraftView reply) {
-    _draft = reply;
-    final names = reply.fields.map((field) => field.name).toSet();
-    if (!names.contains(_visibleField)) _visibleField = null;
-    _identities.removeWhere((name, identity) {
-      if (names.contains(name)) return false;
-      _unaccepted.remove((identity, true));
-      _unaccepted.remove((identity, false));
-      return true;
-    });
-    _issue = null;
-  }
-
-  void _openCustomField() => setState(() => _customField = true);
+  }) => _controller.applyChange(
+    change,
+    onTemplateConfirm: templateOrigin == null
+        ? null
+        : (choice, names) => _confirmTemplate(choice, names, templateOrigin),
+    onIssue: onIssue,
+  );
 
   void _closeCustomField() {
-    setState(() => _customField = false);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _addFieldFocus.requestFocus();
-        if (_addFieldFocus.context case final context?) {
-          Scrollable.ensureVisible(
-            context,
-            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-          );
-        }
-      }
-    });
+    _controller.closeCustomField();
+    _focusAfterFrame(_focus.addField, ensureVisible: true);
   }
 
-  String? _submitCustomField(String name, bool protect) {
-    final existing = _draft.fields.map((field) => field.name).toSet();
-    String? issue;
-    if (!_apply(
-      DraftChangeView(
-        kind: DraftChangeKindView.addField,
-        field: name,
-        flag: protect,
-      ),
-      onIssue: (message) => issue = message,
-    )) {
-      return issue ?? '无法添加字段';
-    }
-    setState(() => _customField = false);
-    for (final field in _draft.fields) {
-      if (!existing.contains(field.name)) {
-        _focusField(field.name);
-        break;
-      }
-    }
-    return null;
-  }
+  String? _submitCustomField(String name, bool protect) =>
+      _controller.submitCustomField(name, protect, onAdded: _focusField);
 
   Future<void> _pickAttachment() async {
-    if (_busy) return;
-    setState(() => _addingAttachment = true);
+    final controller = _controller;
+    if (controller.isBusy) return;
+    controller.beginAttachmentPick();
     await _runAttachment(
+      controller,
       () => workspacePickDraftAttachment(
         session: widget.session,
-        revision: _draft.revision,
-        operation: _nextOperation(),
+        revision: controller.draft.revision,
+        operation: controller.nextOperation(),
       ),
     );
   }
 
   Future<void> _decideAttachment(
+    DraftEditorController controller,
     DraftAttachmentStatusView_ConfirmReplacement decision, {
     required bool replace,
   }) async {
-    setState(() => _attachmentDecision = null);
+    if (!_isCurrent(controller)) return;
+    controller.setAttachmentDecision(null);
     _closePrompt();
     await _runAttachment(
+      controller,
       () => workspaceDecideDraftAttachment(
         token: decision.token,
         replace: replace,
@@ -279,233 +222,157 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     );
   }
 
-  Future<void> _runAttachment(ReplyView Function() request) async {
+  Future<void> _runAttachment(
+    DraftEditorController controller,
+    ReplyView Function() request,
+  ) async {
     try {
       final events = await widget.host.run(request());
-      if (!mounted) return;
-      final status = events
-          .whereType<EventView_AttachmentPicker>()
-          .lastOrNull
-          ?.status;
-      if (status
-          case final DraftAttachmentStatusView_ConfirmReplacement decision) {
-        setState(() => _attachmentDecision = decision);
+      if (!_isCurrent(controller)) return;
+      final res = controller.resolveAttachmentEvents(events);
+      if (res.decision case final decision?) {
         _openPrompt(
-          (_) => KConfirmation(
-            title: '替换同名附件？',
-            detail: '${decision.name}\n保存条目后替换原附件。',
-            cancel: '取消',
-            action: '替换',
-            onCancel: () => _decideAttachment(decision, replace: false),
-            onAction: () => _decideAttachment(decision, replace: true),
+          (_) => buildAttachmentReplaceDialog(
+            decision,
+            onCancel: () =>
+                _decideAttachment(controller, decision, replace: false),
+            onReplace: () =>
+                _decideAttachment(controller, decision, replace: true),
           ),
         );
         return;
       }
-      final error = switch (status) {
-        DraftAttachmentStatusView_Rejected(:final issue) => _draftIssueText(
-          issue.kind,
-        ),
-        DraftAttachmentStatusView_ReadFailed(:final error) => switch (error) {
-          FileErrorView.notFound => '选中的文件已不存在',
-          FileErrorView.permissionDenied => '没有读取附件的权限',
-          FileErrorView.tooLarge => '附件超出大小限制',
-          _ => '无法读取附件，请重新选择',
-        },
-        _ => null,
-      };
-      _finishAttachment(
-        draft: switch (status) {
-          DraftAttachmentStatusView_Accepted(:final draft) => draft,
-          _ => null,
-        },
-        error: error,
-      );
+      _finishAttachment(controller, draft: res.draft, error: res.error);
     } on DraftIssueView catch (error) {
-      if (mounted) _finishAttachment(error: _draftIssueText(error.kind));
-    } on Exception {
-      if (mounted) _finishAttachment(error: '无法读取附件，请重新选择');
-    }
-  }
-
-  void _finishAttachment({DraftView? draft, String? error}) {
-    setState(() {
-      if (draft != null) _accept(draft);
-      _addingAttachment = false;
-    });
-    if (error != null) showToast(context, error, tone: KToastTone.error);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _attachmentFocus.context != null) {
-        _attachmentFocus.requestFocus();
+      if (_isCurrent(controller)) {
+        _finishAttachment(controller, error: draftIssueText(error.kind));
       }
-    });
-  }
-
-  bool fillPassword(BigInt candidate) {
-    if (_busy) return false;
-    try {
-      final reply = workspaceFillDraftPassword(
-        session: widget.session,
-        revision: _draft.revision,
-        operation: _nextOperation(),
-        candidateId: candidate,
-      );
-      setState(() {
-        _accept(reply);
-        final identity = _identities['Password'];
-        _unaccepted.remove((identity, false));
-        _visibleField = null;
-      });
-      return true;
-    } on DraftIssueView catch (error) {
-      showToast(context, _draftIssueText(error.kind), tone: KToastTone.error);
-      return false;
+    } on Exception {
+      if (_isCurrent(controller)) {
+        _finishAttachment(controller, error: '无法读取附件，请重新选择');
+      }
     }
   }
+
+  void _finishAttachment(
+    DraftEditorController controller, {
+    DraftView? draft,
+    String? error,
+  }) {
+    if (!_isCurrent(controller)) return;
+    controller.finishAttachment(draft: draft);
+    if (error != null) showToast(context, error, tone: KToastTone.error);
+    _focusAfterFrame(_focus.attachment);
+  }
+
+  bool fillPassword(BigInt candidate) => _controller.fillPassword(
+    candidate,
+    onError: (message) => showToast(context, message, tone: KToastTone.error),
+  );
 
   void _openPrompt(Widget Function(VoidCallback) builder, {FocusNode? origin}) {
-    if (_prompt != null || (_busy && _attachmentDecision == null)) return;
+    if (_prompt != null ||
+        (_controller.isBusy && _controller.attachmentDecision == null)) {
+      return;
+    }
     _promptOrigin = origin ?? FocusManager.instance.primaryFocus;
-    setState(() {
-      _visibleField = null;
-      _prompt = builder;
-    });
+    _controller.hideRevealed();
+    setState(() => _prompt = builder);
+    _notifyHistoryChanged();
   }
 
   void _closePrompt() {
     final origin = _promptOrigin;
     _promptOrigin = null;
     setState(() => _prompt = null);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && origin?.context != null) origin?.requestFocus();
-    });
+    _notifyHistoryChanged();
+    _focusAfterFrame(origin);
   }
 
   Future<void> cancel() async {
-    if (_saving) return;
-    if (_attachmentDecision case final decision?) {
-      await _decideAttachment(decision, replace: false);
+    final controller = _controller;
+    if (controller.isSaving) return;
+    if (controller.attachmentDecision case final decision?) {
+      await _decideAttachment(controller, decision, replace: false);
       return;
     }
-    if (_addingAttachment) return;
+    if (_controller.isAddingAttachment) return;
     if (_prompt != null) {
       _closePrompt();
       return;
     }
-    if (_customField) {
+    if (_controller.customField) {
       _closeCustomField();
       return;
     }
-    if (!_draft.dirty && _unaccepted.isEmpty) {
+    if (!_controller.hasDirtyOrUnaccepted) {
       _discard();
       return;
     }
     _openPrompt(
-      (close) => KConfirmation(
-        title: '放弃修改？',
-        detail: '未保存的修改将丢失。',
-        cancel: '继续编辑',
-        action: '放弃修改',
-        danger: true,
-        onCancel: close,
-        onAction: _discard,
-      ),
+      (close) => buildDraftDiscardDialog(onCancel: close, onDiscard: _discard),
     );
   }
 
   Future<bool> confirmLeave() async {
-    if (_saving ||
-        _addingAttachment ||
-        _attachmentDecision != null ||
+    final controller = _controller;
+    if (controller.isBusy ||
+        controller.attachmentDecision != null ||
         _prompt != null) {
       return false;
     }
-    if (_customField) _closeCustomField();
-    if (!_draft.dirty && _unaccepted.isEmpty) {
-      return _discard(restoreFocus: false);
-    }
+    if (controller.customField) _closeCustomField();
+    if (!controller.hasDirtyOrUnaccepted) return _discard(restoreFocus: false);
     final previousFocus = FocusManager.instance.primaryFocus;
     final confirmed =
         await Navigator.of(context).push(
           confirmationRoute<bool>(
             context,
             cancelled: false,
-            builder: (close) => KConfirmation(
-              title: '放弃修改？',
-              detail: '未保存的修改将丢失。',
-              cancel: '继续编辑',
-              action: '放弃修改',
-              danger: true,
+            builder: (close) => buildDraftDiscardDialog(
               onCancel: () => close(false),
-              onAction: () => close(true),
+              onDiscard: () => close(true),
             ),
           ),
         ) ??
         false;
-    if (!mounted) return false;
+    if (!_isCurrent(controller)) return false;
     if (confirmed) return _discard(restoreFocus: false);
     if (previousFocus?.context != null) previousFocus!.requestFocus();
     return false;
   }
 
   bool _discard({bool restoreFocus = true}) {
-    try {
-      workspaceDiscardDraft(session: widget.session, revision: _draft.revision);
-      widget.onClose(_draft, restoreFocus: restoreFocus);
+    final discarded = _controller.discard();
+    if (discarded) {
+      widget.onClose(_controller.draft, restoreFocus: restoreFocus);
       return true;
-    } on DraftIssueView catch (error) {
-      if (_prompt != null) _closePrompt();
-      setState(() => _issue = _draftIssueText(error.kind));
-      return false;
     }
+    if (_prompt != null) _closePrompt();
+    return false;
   }
 
   Future<void> _save() async {
-    if (_busy ||
-        _saveBlocked ||
-        widget.saveBlock != null ||
-        !_draft.dirty ||
-        _customField ||
-        _unaccepted.isNotEmpty) {
-      return;
-    }
-    final origin = _formFocus.focusedChild;
-    setState(() {
-      _saving = true;
-      _visibleField = null;
-      _issue = null;
-      _titleIssue = null;
-    });
+    final controller = _controller;
+    if (!controller.canSave(widget.saveBlock)) return;
+    final origin = _focus.form.focusedChild;
+    controller.beginSave();
     try {
-      await widget.onSave(_draft);
-    } on DraftSaveIssueView catch (error) {
-      if (mounted) {
-        final external = _isSaveBlock(error);
-        final titleRequired = error == DraftSaveIssueView.titleRequired;
-        setState(() {
-          if (titleRequired) _titleIssue = draftSaveIssueText(error);
-          _saveBlocked = draftSaveIssueBlocksSave(issue: error);
-          _retrySave = draftSaveIssueRetryable(issue: error);
-        });
-        if (titleRequired) {
-          _titleFocus.requestFocus();
-        } else {
-          if (!external) showToast(context, draftSaveIssueText(error));
-          if (origin?.context != null) origin?.requestFocus();
+      await widget.onSave(controller.draft);
+    } on Object catch (error) {
+      if (!mounted || !identical(_controller, controller)) return;
+      if (error is! DraftSaveIssueView && error is! DraftIssueView) rethrow;
+      final outcome = controller.handleSaveFailure(error);
+      if (outcome.focusTitle) {
+        _focus.title.requestFocus();
+      } else {
+        if (outcome.toast case final message?) {
+          showToast(context, message, tone: KToastTone.error);
         }
-      }
-    } on DraftIssueView catch (error) {
-      if (mounted) {
-        final message = _draftIssueText(error.kind);
-        if (error.kind == DraftIssueKindView.titleRequired) {
-          setState(() => _titleIssue = message);
-          _titleFocus.requestFocus();
-        } else {
-          setState(() => _issue = message);
-        }
+        if (origin?.context != null) origin?.requestFocus();
       }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (_isCurrent(controller)) controller.endSave();
     }
   }
 
@@ -513,420 +380,118 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     DraftTemplateView choice,
     List<String> names,
     FocusNode origin,
-  ) {
-    _openPrompt(
-      origin: origin,
-      (close) => KConfirmation(
-        title: '更换模板？',
-        detail:
-            '更换为${_draftTemplates[choice]}会移除已填字段：'
-            '${names.map(_fieldLabel).join('、')}。',
-        cancel: '取消',
-        action: '更换',
-        onCancel: close,
-        onAction: () {
-          final ok = _apply(
-            DraftChangeView(
-              kind: DraftChangeKindView.setTemplate,
-              template: choice,
-              flag: true,
-            ),
-          );
-          if (ok) close();
-        },
-      ),
-    );
-  }
-
-  Widget _saveButton() => KButton(
-    _retrySave ? '重试保存' : '保存',
-    key: const Key('workspace-draft-save'),
-    kind: KButtonKind.primary,
-    capsule: true,
-    layout: widget.compact
-        ? KButtonLayout.standard
-        : KButtonLayout.editorFooter,
-    reserveLabel: widget.compact ? null : '重试保存',
-    busy: _saving,
-    onPressed:
-        !_busy &&
-            !_saveBlocked &&
-            widget.saveBlock == null &&
-            _draft.dirty &&
-            !_customField &&
-            _unaccepted.isEmpty
-        ? _save
-        : null,
+  ) => _openPrompt(
+    origin: origin,
+    draftTemplateConfirmPrompt(
+      controller: _controller,
+      choice: choice,
+      names: names,
+      isCurrent: _isCurrent,
+      onApply: _apply,
+    ),
   );
 
-  Widget _identity(KUi ui) {
-    final title = _draft.fields.firstWhere((field) => field.name == 'Title');
-    final entry = widget.entry;
-    return _WorkspaceEntryIdentity(
-      badge: _EntryBadge(
-        entry: entry,
-        draft: _draft,
-        visibleTitle: title.isProtected ? null : title.value,
-        session: widget.session,
-        large: true,
-        compact: MediaQuery.sizeOf(context).width < KBreakpoint.medium,
-      ),
-      title: _DraftText(
-        key: const Key('workspace-draft-title'),
-        identity: _titleFocus,
-        accepted: title.value,
-        readOnly: _busy,
-        label: '条目标题',
-        showHint: true,
-        focus: _titleFocus,
-        sensitive: title.isProtected,
-        obscure: title.isProtected,
-        grow: !title.isProtected,
-        invalid: _titleIssue != null,
-        title: true,
-        unaccepted: _localInput,
-        nextEditGroup: _nextEditGroup,
-        onInput: (value, group) => _apply(
-          DraftChangeView(
-            kind: DraftChangeKindView.setValue,
-            field: title.name,
-            text: value,
-            editGroup: group,
-          ),
-        ),
-      ),
-      issue: switch (_titleIssue) {
-        final issue? => Semantics(
-          liveRegion: true,
-          child: Text(
-            issue,
-            style: ui.style(ui.type.caption, color: ui.colors.error),
-          ),
-        ),
-        _ => null,
-      },
-      metadata: _metadata(),
-    );
-  }
-
-  String get _currentGroupName =>
-      _nonEmpty(_groupNames[_draft.groupId]) ??
-      _nonEmpty(_groupName(widget.root, _draft.groupId)) ??
-      (widget.entry?.groupId == _draft.groupId
-          ? _nonEmpty(widget.entry?.groupName)
-          : null) ??
-      _nonEmpty(widget.root.name) ??
-      '根目录';
-
-  Widget _metadata() {
-    final ui = KUi.of(context);
-    final ink = ui.colors.onSurfaceVariant;
-    return Wrap(
-      spacing: KSpace.sm,
-      runSpacing: KSpace.xs,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        KListAction(
-          key: const Key('workspace-draft-group'),
-          label: '所属分组，$_currentGroupName',
-          focusNode: _groupFocus,
-          onPressed: _pickGroup,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: KSpace.iconLabel,
-            children: [
-              GlyphIcon(Glyph.folder, color: ink, size: KIconSize.sm),
-              Flexible(
-                child: Text(
-                  _currentGroupName,
-                  style: ui.style(ui.type.caption, color: ink),
-                ),
-              ),
-              GlyphIcon(Glyph.chevron, color: ink, size: KIconSize.sm),
-            ],
-          ),
-        ),
-        if (_draft.template case final template? when _draft.entryId == null)
-          KOptionMenu<DraftTemplateView>(
-            focusNode: _templateFocus,
-            value: template,
-            options: _draftTemplates,
-            openOnArrow: true,
-            sheetTitle: '选择条目类型',
-            onChanged: (choice) => _apply(
-              DraftChangeView(
-                kind: DraftChangeKindView.setTemplate,
-                template: choice,
-              ),
-              templateOrigin: _templateFocus,
-            ),
-            builder: (_, menu, focus) => KButton(
-              _draftTemplates[template]!,
-              key: const Key('workspace-draft-template'),
-              focusNode: focus,
-              textRole: ui.type.caption,
-              kind: KButtonKind.quiet,
-              trailingGlyph: Glyph.chevron,
-              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _fields() {
-    final fields = <(String, Widget)>[
-      for (final field in _draft.fields)
-        if (field.name != 'Title') (field.name, _buildField(field)),
-      for (final field in _draft.removedFields)
-        (field.name, _removedField(field)),
-    ]..sort((a, b) => _compareWorkspaceFields(a.$1, b.$1));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: KSpace.sm,
-      children: [
-        _WorkspaceFieldsHeading(trailing: _addFieldButton()),
-        if (fields.isNotEmpty)
-          _WorkspaceFieldCard(rows: [for (final (_, child) in fields) child]),
-        if (_customField)
-          _DraftCustomField(
-            key: const Key('workspace-draft-custom-field'),
-            onCancel: _closeCustomField,
-            onSubmit: _submitCustomField,
-          ),
-      ],
-    );
-  }
-
-  Widget _buildField(DraftFieldView field) {
-    final identity = _identities.putIfAbsent(field.name, GlobalKey.new);
-    return _DraftFieldRow(
-      key: Key('draft-field-${field.name}'),
-      field: field,
-      identity: identity,
+  void _pickGroup() => _openPrompt(
+    origin: _focus.group,
+    draftGroupPickerPrompt(
+      session: widget.session,
+      controller: _controller,
+      compact: widget.compact,
+      isCurrent: _isCurrent,
       onApply: _apply,
-      nextEditGroup: _nextEditGroup,
-      onLocalInput: _localInput,
-      onShow: () => setState(() {
-        _visibleField = _visibleField == field.name ? null : field.name;
-      }),
-      onGenerate: field.name != 'Password'
-          ? null
-          : () {
-              setState(() => _visibleField = null);
-              widget.onOpenGenerator(_generatorFocus);
-            },
-      generatorFocus: field.name == 'Password' ? _generatorFocus : null,
-      onRemove: () => _removeField(field.name),
-      revealed: _visibleField == field.name,
-      readOnly: _busy,
+    ),
+  );
+
+  void _pickTags() => _openPrompt(
+    origin: _focus.tag,
+    draftTagPickerPrompt(
+      controller: _controller,
+      available: widget.tags,
+      compact: widget.compact,
+      isCurrent: _isCurrent,
+      onApply: _apply,
+    ),
+  );
+
+  void _setTotp() {
+    final controller = _controller;
+    final key = UniqueKey();
+    _openPrompt(
+      origin: _focus.totp,
+      (close) => TotpSetupDialog(
+        key: key,
+        session: widget.session,
+        revision: controller.draft.revision,
+        host: widget.host,
+        hasTotp: controller.draft.hasTotp,
+        nextOperation: controller.nextOperation,
+        onApplied: (reply) {
+          if (_isCurrent(controller)) controller.acceptDraft(reply);
+        },
+        onClose: close,
+      ),
     );
   }
 
-  Widget _issueMessage(KUi ui) => Padding(
-    padding: EdgeInsets.symmetric(
-      horizontal: ui.metrics.pageInset,
-      vertical: KSpace.xs,
-    ),
-    child: Semantics(
-      liveRegion: true,
-      child: Text(
-        _issue!,
-        style: ui.style(ui.type.caption, color: ui.colors.error),
-      ),
-    ),
+  void _removeField(String name) {
+    if (_controller.markRemovedField(name)) _focusAfterFrame(_focus.restore);
+  }
+
+  void _focusField(String name) {
+    final controller = _controller;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_isCurrent(controller)) return;
+      final identity = controller.existingIdentityForField(name);
+      if (identity != null) {
+        GlobalObjectKey<DraftTextState>(identity).currentState?.focusInput();
+      }
+    });
+  }
+
+  late final _fieldCallbacks = DraftFieldCallbacks(
+    onApply: _apply,
+    onLocalInput: (identity, blocked) =>
+        _controller.setLocalInput(identity, blocked),
+    nextEditGroup: () => _controller.nextEditGroup(),
+    onToggleReveal: (name) => _controller.toggleReveal(name),
+    onRemove: _removeField,
+    onGeneratePassword: () {
+      _controller.hideRevealed();
+      widget.onOpenGenerator(_focus.generator);
+    },
   );
 
   @override
-  Widget build(BuildContext context) {
-    widget.onHistoryChanged?.call();
-    final ui = KUi.of(context);
-    final c = ui.colors;
-    final prompt = _prompt;
-    final singleCompact = widget.single && widget.compact;
-    final scrollBody = Padding(
-      padding: EdgeInsets.only(
-        bottom: widget.compact ? KWindowChrome.paddingOf(context).bottom : 0,
-      ),
-      child: FocusScope(
-        node: _formFocus,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
-            child: ListView(
-              key: PageStorageKey('draft-${_draft.draftId}'),
-              padding: _workspaceEntryPadding(
-                context,
-                ui,
-                hasToolbar: singleCompact,
-                hasBottomBar: true,
-              ),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              children: [
-                if (widget.saveBlock case final kind?) ...[
-                  _SaveBlockBanner(
-                    kind: kind,
-                    onReload: widget.onReloadLatest,
-                    onDiscard: _discard,
-                    busy: _busy,
-                  ),
-                  const SizedBox(height: KSpace.lg),
-                ],
-                _identity(ui),
-                const SizedBox(height: KSpace.fieldGap),
-                _fields(),
-                const SizedBox(height: KSpace.lg),
-                _details(ui),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    return Stack(
-      fit: StackFit.expand,
-      key: const Key('workspace-draft-editor'),
-      children: [
-        ExcludeFocus(
-          excluding: prompt != null,
-          child: ExcludeSemantics(
-            excluding: prompt != null,
-            child: CallbackShortcuts(
-              bindings: {
-                if (defaultTargetPlatform != TargetPlatform.macOS)
-                  const SingleActivator(LogicalKeyboardKey.keyS, meta: true):
-                      _save,
-                const SingleActivator(LogicalKeyboardKey.keyS, control: true):
-                    _save,
-              },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (singleCompact)
-                    Expanded(
-                      child: KScrollUnderBar(
-                        header: _WorkspaceEntryToolbar(
-                          children: [
-                            KIconAction(
-                              key: const Key('workspace-draft-cancel'),
-                              label: '取消',
-                              glyph: Glyph.back,
-                              style: KIconActionStyle.liquidToolbar,
-                              onPressed: _busy ? null : cancel,
-                            ),
-                            Expanded(
-                              child: Align(
-                                alignment: AlignmentDirectional.centerEnd,
-                                child: _saveButton(),
-                              ),
-                            ),
-                          ],
-                        ),
-                        body: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (_issue != null) _issueMessage(ui),
-                            Expanded(child: scrollBody),
-                          ],
-                        ),
-                      ),
-                    )
-                  else ...[
-                    if (widget.compact && _issue != null) _issueMessage(ui),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (KWindowChrome.paddingOf(context).top > 0)
-                            SizedBox(
-                              height: KWindowChrome.paddingOf(context).top,
-                              child: const KWindowDragArea(),
-                            ),
-                          Expanded(child: scrollBody),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (!widget.compact) ...[
-                    if (_issue != null) _issueMessage(ui),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: ui.liquid
-                            ? c.surface.withValues(
-                                alpha: ui.liquidTone.workspaceCard,
-                              )
-                            : c.surface,
-                        border: Border(
-                          top: BorderSide(
-                            color: ui.liquid ? ui.workspaceRim : c.outline,
-                          ),
-                        ),
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: KLayout.editorMax,
-                          ),
-                          child: Padding(
-                            padding: EdgeInsetsDirectional.fromSTEB(
-                              _workspaceEntryInset(context),
-                              KSpace.entryRowCompact,
-                              _workspaceEntryInset(context) +
-                                  KWindowChrome.directionalPaddingOf(context)
-                                      .end,
-                              KSpace.entryRowCompact +
-                                  KWindowChrome.paddingOf(context).bottom,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              spacing: KSpace.sm,
-                              children: [
-                                KButton(
-                                  '取消',
-                                  key: const Key('workspace-draft-cancel'),
-                                  capsule: true,
-                                  layout: KButtonLayout.editorFooter,
-                                  kind: KButtonKind.secondary,
-                                  onPressed: _busy ? null : cancel,
-                                ),
-                                _saveButton(),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (prompt != null) ...[
-          const KModalScrim(dismissible: false),
-          CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape): cancel,
-            },
-            child: FocusScope(child: prompt(_closePrompt)),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-String? _nonEmpty(String? value) {
-  final trimmed = value?.trim();
-  return trimmed == null || trimmed.isEmpty ? null : trimmed;
-}
-
-String? _groupName(GroupNodeView group, String id) {
-  if (group.id == id) return group.name;
-  for (final child in group.children) {
-    final result = _groupName(child, id);
-    if (result != null) return result;
-  }
-  return null;
+  Widget build(BuildContext context) => WorkspaceDraftShell(
+    session: widget.session,
+    controller: _controller,
+    focus: _focus,
+    entry: widget.entry,
+    compact: widget.compact,
+    single: widget.single,
+    saveBlock: widget.saveBlock,
+    history: _history,
+    prompt: _prompt,
+    fieldCallbacks: _fieldCallbacks,
+    onClosePrompt: _closePrompt,
+    onCancel: cancel,
+    onSave: _save,
+    onDiscard: _discard,
+    onReloadLatest: widget.onReloadLatest,
+    onApply: _apply,
+    onPickGroup: _pickGroup,
+    onSelectTemplate: (choice) => _apply(
+      DraftChangeView(kind: DraftChangeKindView.setTemplate, template: choice),
+      templateOrigin: _focus.template,
+    ),
+    onOpenCustomField: _controller.openCustomField,
+    onCloseCustomField: _closeCustomField,
+    onSubmitCustomField: _submitCustomField,
+    onAddStandardField: (f) =>
+        _controller.addStandardField(f, onAdded: _focusField),
+    onRestoreField: (n) => _controller.restoreField(n, onRestored: _focusField),
+    onPickTags: _pickTags,
+    onSetupTotp: _setTotp,
+    onPickAttachment: _pickAttachment,
+  );
 }

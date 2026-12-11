@@ -4,8 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/ui/glyphs.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -81,7 +83,7 @@ void main() {
     testWidgets('$layout附件名称、规格和移除按钮同排', (t) async {
       const name = '合成交接清单合成交接清单_v2.txt';
       api.initialAttachments = [
-        DraftAttachmentView(
+        draftAttachment(
           name: name,
           size: BigInt.from(148),
           state: DraftAttachmentStateView.saved,
@@ -124,15 +126,23 @@ void main() {
         t.getRect(shell),
       );
       final close = inside(find.byType(KIconAction));
-      final minimumTarget = KUi.of(t.element(close)).metrics.target;
-      expect(t.getSize(close), Size.square(minimumTarget));
+      final minimumTarget = KUi.of(t.element(shell)).metrics.target;
       if (!phone) {
+        expect(t.getSize(close), Size.square(minimumTarget));
         final cancel = inside(find.widgetWithText(KButton, '取消'));
         expect(
           t.getSize(cancel).shortestSide,
           greaterThanOrEqualTo(minimumTarget),
         );
       } else {
+        expect(
+          inside(
+            find.byWidgetPredicate(
+              (w) => w is KIconAction && w.glyph == Glyph.close,
+            ),
+          ),
+          findsNothing,
+        );
         expect(inside(find.widgetWithText(KButton, '取消')), findsNothing);
       }
       await tapWorkspace(t, 'workspace-totp-manual');
@@ -185,7 +195,7 @@ void main() {
         ],
         status: DraftAttachmentStatusView.accepted(
           draft: api.attachmentView(
-            DraftAttachmentView(
+            draftAttachment(
               name: '合成交接清单_v2.txt',
               size: BigInt.from(148),
               state: DraftAttachmentStateView.added,
@@ -216,7 +226,7 @@ void main() {
 
   testWidgets('同名对话框只交回继续替换或取消，更新后显示待替换', (t) async {
     api.initialAttachments = [
-      DraftAttachmentView(
+      draftAttachment(
         name: '合成交接清单_v2.txt',
         size: BigInt.from(148),
         state: DraftAttachmentStateView.saved,
@@ -234,7 +244,7 @@ void main() {
       status: replace
           ? DraftAttachmentStatusView.accepted(
               draft: api.attachmentView(
-                DraftAttachmentView(
+                draftAttachment(
                   name: '合成交接清单_v2.txt',
                   size: BigInt.from(168),
                   state: DraftAttachmentStateView.replacement,

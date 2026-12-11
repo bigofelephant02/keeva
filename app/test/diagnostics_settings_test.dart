@@ -9,7 +9,7 @@ import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/diagnostics.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
@@ -22,6 +22,8 @@ import 'support/workspace_harness.dart';
 class _Api extends AccessFixture {
   bool enabled = false, persist = true;
   bool? hasLogs = false;
+  bool? canExport;
+  bool? canClear;
   int clears = 0, exports = 0;
   DiagnosticClearErrorView? clearError;
   DiagnosticExportErrorView? exportError;
@@ -35,18 +37,22 @@ class _Api extends AccessFixture {
         hasLogs: hasLogs,
         clearing: false,
         exportInProgress: false,
+        canExport: canExport ?? (hasLogs != false),
+        canClear: canClear ?? (hasLogs != false),
         lastExport: exportOutcome,
       );
 
   @override
-  bool crateApiDiagnosticsSetDiagnosticLoggingEnabled({required bool enabled}) {
+  Future<bool> crateApiDiagnosticsSetDiagnosticLoggingEnabled({
+    required bool enabled,
+  }) async {
     toggles.add(enabled);
     if (persist) this.enabled = enabled;
     return persist;
   }
 
   @override
-  void crateApiDiagnosticsClearDiagnosticLogs() {
+  Future<void> crateApiDiagnosticsClearDiagnosticLogs() async {
     clears++;
     if (clearError case final failure?) throw failure;
     hasLogs = false;
@@ -99,6 +105,8 @@ void main() {
     api
       ..enabled = false
       ..hasLogs = false
+      ..canExport = null
+      ..canClear = null
       ..persist = true
       ..clearError = null
       ..exportError = null
@@ -118,6 +126,7 @@ void main() {
             fileName: 'synthetic.kdbx',
             directory: '',
             readOnly: false,
+            canRevealInFileManager: false,
           );
     api.phase = phase;
     platform = _Picker();
@@ -129,7 +138,7 @@ void main() {
         home: AppSettingsPage(host: host),
       ),
     );
-    await tapSettings(tester, 'settings-category-diagnostics');
+    await tapSettings(tester, 'settings-category-advanced');
   }
 
   KSwitchRow toggle(WidgetTester tester) =>
@@ -205,19 +214,41 @@ void main() {
     await tapSettings(tester, 'diagnostics-enabled');
     expect(api.toggles, [false]);
     expectLogActions(tester, enabled: true);
-    await tapSettings(tester, 'diagnostics-export');
+    await tester.ensureVisible(settingsKey('diagnostics-export'));
+    await tester.pumpAndSettle();
+    await tester.tap(settingsKey('diagnostics-export'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(KSpinner), findsOneWidget);
     expect(api.exports, 1);
     expectLogActions(tester, enabled: false);
     final settings = tester.state<AppSettingsPageState>(
       find.byType(AppSettingsPage),
     );
-    expect(await settings.canLeave(), isFalse);
+    expect(settings.canRequestClose, isFalse);
     platform.result.complete(null);
     await tester.pumpAndSettle();
-    expect(await settings.canLeave(), isTrue);
+    expect(settings.canRequestClose, isTrue);
     expectLogActions(tester, enabled: true);
     expect(toggle(tester).value, isFalse);
     expect(find.textContaining('已取消'), findsNothing);
+  });
+
+  testWidgets('导出与清除按钮直接服从 Core canExport/canClear 投影', (tester) async {
+    api
+      ..enabled = true
+      ..hasLogs = true
+      ..canExport = false
+      ..canClear = true;
+    await open(tester, AccessPhase.locked);
+    expect(
+      tester.widget<KButton>(settingsKey('diagnostics-export')).onPressed,
+      isNull,
+    );
+    expect(
+      tester.widget<KButton>(settingsKey('diagnostics-clear')).onPressed,
+      isNotNull,
+    );
   });
 
   for (final (outcome, feedback) in [
@@ -241,7 +272,12 @@ void main() {
     ) async {
       api.hasLogs = true;
       await open(tester, AccessPhase.welcome);
-      await tapSettings(tester, 'diagnostics-export');
+      await tester.ensureVisible(settingsKey('diagnostics-export'));
+      await tester.pumpAndSettle();
+      await tester.tap(settingsKey('diagnostics-export'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(KSpinner), findsOneWidget);
       api.exportOutcome = outcome;
       platform.result.complete(
         const SaveGrant('synthetic-grant', 'synthetic.jsonl'),
@@ -249,7 +285,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.exports, 1);
       expectLogActions(tester, enabled: true);
-      expect(find.textContaining(feedback), findsOneWidget);
+      final feedbackWidget = tester.widget<Text>(find.textContaining(feedback));
+      final colors = KUi.of(tester.element(find.textContaining(feedback)))
+          .colors;
+      final expectError = outcome is! DiagnosticExportOutcomeView_Succeeded;
+      expect(
+        feedbackWidget.style?.color,
+        expectError ? colors.error : colors.onSurfaceVariant,
+      );
     });
   }
 
@@ -276,7 +319,7 @@ void main() {
       await mountWorkspace(tester, api, size: const Size(390, 844));
       await tapWorkspace(tester, 'workspace-drawer');
       await tapWorkspace(tester, 'workspace-settings');
-      await tapSettings(tester, 'settings-category-diagnostics');
+      await tapSettings(tester, 'settings-category-advanced');
       await tapSettings(tester, 'diagnostics-clear');
       final host = tester
           .widget<AppSettingsPage>(
@@ -289,7 +332,7 @@ void main() {
       expect(find.byType(KConfirmation), findsNothing);
       expect(api.clears, 0);
       await tapSettings(tester, 'app-settings');
-      await tapSettings(tester, 'settings-category-diagnostics');
+      await tapSettings(tester, 'settings-category-advanced');
       expectLogActions(tester, enabled: true);
     },
   );
@@ -325,4 +368,48 @@ void main() {
       },
     );
   }
+
+  testWidgets('诊断日志合并为单一诊断日志分组并使用 SettingsActionRow 与错误反馈色', (tester) async {
+    api.hasLogs = true;
+    await open(tester, AccessPhase.locked);
+    expect(find.text('诊断日志'), findsOneWidget);
+    expect(find.text('本地记录'), findsNothing);
+    expect(find.text('已保留的日志'), findsNothing);
+    expect(find.text('仅存于本机，不含密码与路径。'), findsOneWidget);
+    expect(find.byType(SettingsActionRow), findsAtLeastNWidgets(2));
+
+    final exportBtn = tester.widget<KButton>(settingsKey('diagnostics-export'));
+    final clearBtn = tester.widget<KButton>(settingsKey('diagnostics-clear'));
+    expect(exportBtn.label, '导出…');
+    expect(exportBtn.kind, KButtonKind.neutral);
+    expect(exportBtn.capsule, isTrue);
+    expect(clearBtn.label, '清除');
+    expect(clearBtn.kind, KButtonKind.neutral);
+    expect(clearBtn.capsule, isTrue);
+
+    api.persist = false;
+    await tapSettings(tester, 'diagnostics-enabled');
+    final toggleError = find.textContaining('未能保存');
+    expect(toggleError, findsOneWidget);
+    expect(
+      tester.widget<Text>(toggleError).style?.color,
+      KUi.of(tester.element(toggleError)).colors.error,
+    );
+
+    api.clearError = DiagnosticClearErrorView.io;
+    await tapSettings(tester, 'diagnostics-clear');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(KConfirmation),
+        matching: find.text('清除日志'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final clearError = find.textContaining('未能清除');
+    expect(clearError, findsOneWidget);
+    expect(
+      tester.widget<Text>(clearError).style?.color,
+      KUi.of(tester.element(clearError)).colors.error,
+    );
+  });
 }

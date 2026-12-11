@@ -3,24 +3,14 @@ import FlutterMacOS
 
 @main
 class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
-  private enum Termination { case running, checking, draining, ready }
+  private enum Termination { case running, draining, ready }
   private var termination = Termination.running
-  private var closeRequests = AppCloseRequests()
+  private var isMainWindowHiddenInTray = false
   // FlutterAppDelegate exposes a weak nib outlet. Keep the resident engine while its window is hidden.
   private var residentWindow: MainFlutterWindow?
   private var statusItem: NSStatusItem?
-  private var statusPresentation: StatusPresentation?
+  private var statusPresentation: StatusItemPresentation?
   private weak var trackingMenu: NSMenu?
-
-  private struct StatusPresentation: Equatable {
-    struct Action: Equatable {
-      let id: String
-      let title: String
-      let enabled: Bool
-    }
-    let header: String
-    let actions: [Action]
-  }
 
   private final class Selection {
     weak var platform: PlatformChannel?
@@ -67,60 +57,109 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
 
   func activateMainWindow() -> Bool {
     guard let window = residentWindow ?? mainFlutterWindow else { return false }
+    isMainWindowHiddenInTray = false
     window.activate()
+    return true
+  }
+
+  func hideMainWindow() -> Bool {
+    guard let main = residentWindow ?? (mainFlutterWindow as? MainFlutterWindow) else {
+      return false
+    }
+    main.platform?.cancelWindowOperations()
+    isMainWindowHiddenInTray = true
+    main.orderOut(nil)
     return true
   }
 
   override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     if termination == .ready { return .terminateNow }
-    guard termination == .running, closeRequests.requestTermination(), !hasNativeModal else { return .terminateCancel }
+    guard termination != .draining, !hasNativeModal else { return .terminateCancel }
     guard let channel = mainPlatform else { return .terminateNow }
-    termination = .checking
+    let secondaryIds = ChildWindows.orderedOpenIds()
     DispatchQueue.main.async {
-      ChildWindows.approveTermination { approved in
-        guard approved else { return self.cancelTermination() }
-        if let main = self.residentWindow, main.isVisible || main.isMiniaturized { main.activate() }
-        channel.requestClose(id: UUID().uuidString, scope: "process") { approved in
-          if approved { self.drainAndTerminate(sender, channel) } else { self.cancelTermination() }
-        }
-      }
+      channel.coordinateTermination(kind: "termination", secondaryWindowIds: secondaryIds)
     }
     return .terminateCancel
   }
 
-  private func cancelTermination() {
-    ChildWindows.cancelTermination()
-    termination = .running
-  }
-
   func requestWindowClose(_ window: MainFlutterWindow) {
-    guard termination == .running, !hasNativeModal, let channel = window.platform,
-          let request = closeRequests.begin() else { return }
+    guard termination == .running, !hasNativeModal, let channel = window.platform else { return }
     DispatchQueue.main.async {
-      channel.requestClose(id: request.uuidString, scope: "window") { approved in
-        guard let terminate = self.closeRequests.finish(request) else { return }
-        // An approved request already applied the Rust hideWindow effect.
-        if approved && terminate { self.requestApplicationTermination(NSApp) }
-      }
+      channel.coordinateTermination(kind: "window", secondaryWindowIds: [])
     }
   }
 
   func requestApplicationTermination(_ sender: NSApplication) {
-    guard termination == .running, closeRequests.requestTermination() else { return }
+    guard termination == .running else { return }
     sender.terminate(nil)
   }
 
-  private func drainAndTerminate(_ sender: NSApplication, _ channel: PlatformChannel) {
+  func promptWindowClose(
+    requestId: String,
+    windowId: String,
+    scope: String,
+    reply: @escaping PlatformReply
+  ) {
+    guard termination == .running else {
+      reply(.failure(.failed))
+      return
+    }
+    if windowId == "main" {
+      guard let main = residentWindow, let channel = main.platform else {
+        reply(.failure(.notFound))
+        return
+      }
+      if main.isVisible || main.isMiniaturized || (NSApp.isHidden && !isMainWindowHiddenInTray) {
+        isMainWindowHiddenInTray = false
+        main.activate()
+      }
+      channel.requestClose(id: requestId, scope: scope) { outcome in
+        reply(outcome.map { $0 as Any? })
+      }
+      return
+    }
+    guard let window = ChildWindows.window(for: windowId), let channel = window.platform else {
+      reply(.failure(.notFound))
+      return
+    }
+    ChildWindows.beginPrompt(requestId: requestId, id: windowId, window: window)
+    channel.requestClose(id: requestId, scope: scope) { outcome in
+      let approved = (try? outcome.get()) == true
+      ChildWindows.finishPrompt(requestId: requestId, id: windowId, approved: approved)
+      reply(outcome.map { $0 as Any? })
+    }
+  }
+
+  func hideSecondaryWindow(_ windowId: String) -> PlatformChannelError? {
+    guard termination == .running else { return .failed }
+    return ChildWindows.hideSecondaryWindow(id: windowId) ? nil : .notFound
+  }
+
+  func restoreSecondaryWindows(_ windowIds: [String]) {
+    guard termination == .running else { return }
+    ChildWindows.restoreSecondaryWindows(ids: windowIds)
+  }
+
+  func completeTermination(closeWindowIds: [String], reply: @escaping PlatformReply) {
+    guard termination == .running else {
+      reply(.failure(.failed))
+      return
+    }
     termination = .draining
+    ChildWindows.beginTerminationDraining()
     let draining = DispatchGroup()
+    if let channel = mainPlatform {
+      draining.enter()
+      channel.prepareToClose(windowOnly: false) { draining.leave() }
+    }
     draining.enter()
-    channel.prepareToClose(windowOnly: false) { draining.leave() }
-    draining.enter()
-    ChildWindows.closeAll { draining.leave() }
+    ChildWindows.closeWindows(ids: closeWindowIds) { draining.leave() }
     draining.notify(queue: .main) {
       self.removeStatusItem()
       self.termination = .ready
-      sender.terminate(nil)
+      reply(.success(nil))
+      DispatchQueue.main.async { NSApp.terminate(nil) }
     }
   }
 
@@ -139,15 +178,16 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   private static let nativeTextActions = ["undo", "redo", "cut", "copy", "paste", "delete", "selectAll"]
 
   private func platform(for item: NSMenuItem) -> PlatformChannel? {
-    guard termination == .running, !hasNativeModal, let id = item.identifier?.rawValue else { return nil }
-    if item.menu === statusItem?.menu {
-      let children = NSApp.windows.compactMap { $0 as? SettingsWindow }
-      guard MenuWindow.permitsStatusAction(id, in: children),
-            statusPresentation?.actions.first(where: { $0.id == id })?.enabled == true else { return nil }
-      return mainPlatform
-    }
-    if id == "appSettings", NSApp.keyWindow == nil { return mainPlatform }
-    return foregroundPlatform
+    guard let id = item.identifier?.rawValue else { return nil }
+    return MenuCommandRouting.target(
+      itemId: id,
+      isStatusMenu: item.menu === statusItem?.menu,
+      isRunning: termination == .running,
+      hasNativeModal: hasNativeModal,
+      statusPresentation: statusPresentation,
+      mainChannel: mainPlatform,
+      foregroundChannel: foregroundPlatform
+    )
   }
 
   private func bind(_ menu: NSMenu) {
@@ -225,15 +265,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
 
   func setStatusItem(_ arguments: Any?) -> Bool {
     guard let arguments, !(arguments is NSNull) else { removeStatusItem(); return true }
-    guard let fields = arguments as? [String: Any], let header = fields["header"] as? String,
-          let input = fields["actions"] as? [[String: Any]] else { return false }
-    var actions: [StatusPresentation.Action] = []
-    for fields in input {
-      guard let id = fields["id"] as? String, let title = fields["title"] as? String,
-            let enabled = fields["enabled"] as? Bool else { return false }
-      actions.append(.init(id: id, title: title, enabled: enabled))
-    }
-    let presentation = StatusPresentation(header: header, actions: actions)
+    guard let presentation = StatusItemPresentation(arguments: arguments) else { return false }
     guard presentation != statusPresentation else { return true }
     statusPresentation = presentation
     if statusItem == nil {

@@ -4,18 +4,21 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
-import 'session.dart';
+import 'session_views.dart';
+import 'vault.dart';
+import 'workspace.dart';
 import 'workspace_draft.dart';
 import 'workspace_structure.dart';
+import 'workspace_transfer.dart';
 part 'workspace_save.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `blocks_save`, `retryable`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`
 
 /// 该保存错误是否提供「重试保存」。判定只在 Rust，UI 不按枚举自行推断。
 bool draftSaveIssueRetryable({required DraftSaveIssueView issue}) => RustLib
@@ -118,6 +121,14 @@ Future<ReplyView> workspaceSaveLibrarySettings({
   confirmed: confirmed,
 );
 
+void workspaceValidateCredentials({
+  required String session,
+  required CredentialChangeView change,
+}) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceValidateCredentials(
+  session: session,
+  change: change,
+);
+
 Future<CredentialSaveRequestView> workspaceChangeCredentials({
   required String session,
   required CredentialChangeView change,
@@ -145,6 +156,20 @@ ReplyView workspaceGenerateCredentialKeyFile({required String session}) =>
         .crateApiWorkspaceSaveWorkspaceGenerateCredentialKeyFile(
           session: session,
         );
+
+String formatHistoryCount({PlatformInt64? count}) =>
+    RustLib.instance.api.crateApiWorkspaceSaveFormatHistoryCount(count: count);
+
+PlatformInt64 parseHistoryCount({required String input}) =>
+    RustLib.instance.api.crateApiWorkspaceSaveParseHistoryCount(input: input);
+
+String formatHistorySizeMib({required PlatformInt64 bytes}) => RustLib
+    .instance
+    .api
+    .crateApiWorkspaceSaveFormatHistorySizeMib(bytes: bytes);
+
+PlatformInt64 parseHistorySizeMib({required String text}) =>
+    RustLib.instance.api.crateApiWorkspaceSaveParseHistorySizeMib(text: text);
 
 ReplyView workspaceClearCredentialKeyFile({
   required String session,
@@ -193,11 +218,11 @@ enum CredentialKeyFileChangeView { keep, remove, replace }
 
 class CredentialKeyFileSelectionView {
   final BigInt reference;
-  final String displayName;
+  final String? displayName;
 
   const CredentialKeyFileSelectionView({
     required this.reference,
-    required this.displayName,
+    this.displayName,
   });
 
   @override
@@ -376,6 +401,11 @@ sealed class SaveEventView with _$SaveEventView {
   const factory SaveEventView.saved({
     required String entryId,
     required String groupId,
+    required bool newlyCreated,
+    required bool groupChanged,
+    required BrowseScopeView targetScope,
+    required bool clearSearch,
+    required bool rememberScope,
   }) = SaveEventView_Saved;
   const factory SaveEventView.webTotpSaved({
     required String bindId,
@@ -397,6 +427,13 @@ sealed class SaveEventView with _$SaveEventView {
   }) = SaveEventView_LibrarySettingsSaved;
   const factory SaveEventView.credentialsSaved({required BigInt reference}) =
       SaveEventView_CredentialsSaved;
+  const factory SaveEventView.importSaved({
+    required BigInt reference,
+    required BigInt importedEntries,
+    required BigInt importedGroups,
+    required String targetGroupId,
+    required String targetGroupName,
+  }) = SaveEventView_ImportSaved;
   const factory SaveEventView.credentialKeyFilePicked({
     required CredentialKeyFileSelectionView selection,
   }) = SaveEventView_CredentialKeyFilePicked;

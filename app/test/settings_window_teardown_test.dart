@@ -8,7 +8,7 @@ import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/ui/ui.dart';
@@ -39,6 +39,9 @@ class _PendingReleasePlatform extends PlatformChannel {
   Stream<String> windowArguments() => const Stream.empty();
 
   @override
+  Stream<void> stateChanges() => const Stream.empty();
+
+  @override
   Future<void> releaseReference(String reference) {
     releases.add(reference);
     return receipt.future;
@@ -60,6 +63,7 @@ void main() {
       fileName: 's.kdbx',
       directory: '',
       readOnly: false,
+      canRevealInFileManager: false,
     );
     api.phase = AccessPhase.unlocked;
     api.workspaceWriteRestriction = null;

@@ -10,6 +10,9 @@ pub struct Strength {
     pub guesses_log10: f64,
 }
 
+/// 参与评估的最大字符数；更长的输入只评估前缀。
+const MAX_EVALUATED_CHARS: usize = 128;
+
 /// 评估主密码强度。空密码为 0 分。
 pub fn password_strength(password: &str) -> Strength {
     if password.is_empty() {
@@ -18,7 +21,13 @@ pub fn password_strength(password: &str) -> Strength {
             guesses_log10: 0.0,
         };
     }
-    let e = zxcvbn::zxcvbn(password, &[]);
+    // zxcvbn cost grows steeply with length and the score saturates far below
+    // this bound, so evaluating a bounded prefix keeps long input fast.
+    let end = password
+        .char_indices()
+        .nth(MAX_EVALUATED_CHARS)
+        .map_or(password.len(), |(index, _)| index);
+    let e = zxcvbn::zxcvbn(&password[..end], &[]);
     Strength {
         score: u8::from(e.score()),
         guesses_log10: e.guesses_log10(),
@@ -45,5 +54,18 @@ mod tests {
         let s = password_strength("synthetic correct horse battery staple fixture");
         assert_eq!(s.score, 4);
         assert!(s.guesses_log10 > 10.0);
+    }
+
+    #[test]
+    fn very_long_password_is_evaluated_on_bounded_prefix() {
+        let long: String = (0..4096u32)
+            .map(|i| char::from(b'a' + (i.wrapping_mul(7919) % 26) as u8))
+            .collect();
+        let started = std::time::Instant::now();
+        let full = password_strength(&long);
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+        let prefix: String = long.chars().take(MAX_EVALUATED_CHARS).collect();
+        assert_eq!(full, password_strength(&prefix));
+        assert_eq!(full.score, 4);
     }
 }

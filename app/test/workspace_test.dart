@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/ui/glyphs.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
@@ -70,6 +70,7 @@ void main() {
       fileName: previous.fileName,
       directory: previous.directory,
       readOnly: previous.readOnly,
+      canRevealInFileManager: previous.canRevealInFileManager,
     );
     await host.notifyChanged();
     await t.pumpAndSettle();
@@ -158,7 +159,7 @@ void main() {
     expect(structureApi.cancelled, [BigInt.from(27)]);
   });
 
-  testWidgets('侧栏到第三层，内容区可下钻和返回真实上级', (t) async {
+  testWidgets('侧栏是可折叠的完整树，内容区下钻后侧栏展开祖先', (t) async {
     final production =
         workspaceRoot.children.first.children.first.children.first;
     final east = production.children.single;
@@ -168,17 +169,24 @@ void main() {
       _ => workspacePage(),
     };
     await mountWorkspace(t, api);
+    expect(workspaceKey('group-ops'), findsOneWidget);
+    expect(workspaceKey('group-prod'), findsNothing);
+    expect(workspaceKey('workspace-back'), findsNothing);
+    await tapWorkspace(t, 'group-toggle-ops');
+    expect(workspaceKey('group-prod'), findsOneWidget);
     expect(workspaceKey('group-east'), findsNothing);
+    expect(api.workspaceQueries.last.scope.kind, ScopeKindView.all);
     await tapWorkspace(t, 'group-prod');
     final child = workspaceKey('workspace-child-east');
     expect(
       t.getTopLeft(child).dy,
       lessThan(t.getTopLeft(workspaceKey('entry-brief')).dy),
     );
+    expect(workspaceKey('group-east'), findsNothing);
     await tapWorkspace(t, 'workspace-child-east');
     expect(api.workspaceQueries.last.scope.value, 'east');
-    await tapWorkspace(t, 'workspace-back');
-    expect(api.workspaceQueries.last.scope.value, 'prod');
+    expect(workspaceKey('group-east'), findsOneWidget);
+    expect(workspaceKey('workspace-back'), findsNothing);
   });
 
   testWidgets('手机进入详情后返回原查询，抽屉选择范围后收起', (t) async {
@@ -321,7 +329,8 @@ void main() {
     await tapWorkspace(t, 'workspace-library-info');
     expect(panel, findsOneWidget);
     expect(api.menuContexts.last.modal, isTrue);
-    await tapWorkspace(t, 'vault-info-close');
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
     expect(panel, findsNothing);
     expect(api.menuContexts.last.modal, isFalse);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
@@ -539,6 +548,7 @@ void main() {
         workspacePage(entries: [recycledWorkspaceEntry], inRecycle: true);
     await mountWorkspace(t, api, size: const Size(390, 844));
     expect(workspaceKey('workspace-search'), findsNothing);
+    expect(workspaceKey('workspace-sort'), findsNothing);
     await tapWorkspace(t, 'entry-retired');
     await tapWorkspace(t, 'copy-Password');
     expect(api.copiedFields, [('retired', 'Password')]);

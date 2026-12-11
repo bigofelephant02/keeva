@@ -1,38 +1,218 @@
-part of 'app_shell.dart';
+import 'package:material_ui/material_ui.dart';
 
-class _WorkspaceRelatedFields extends StatefulWidget {
-  const _WorkspaceRelatedFields({
+import '../host/effect_host.dart';
+import '../src/rust/api/session_views.dart';
+import '../src/rust/api/totp.dart';
+import '../theme/theme.dart';
+import '../ui/glyphs.dart';
+import '../ui/ui.dart';
+import 'shared/entry_visuals.dart';
+import 'shared/totp_preview_card.dart';
+import 'workspace_reader_fields.dart';
+
+/// Standalone TOTP display row with countdown tick and Core-controlled copy.
+class TotpRow extends StatefulWidget {
+  const TotpRow({
+    super.key,
+    required this.code,
+    required this.onCopy,
+    this.onRefresh,
+    this.nowMs,
+    this.clock,
+  });
+
+  final TotpCodeView code;
+  final Future<List<EventView>> Function() onCopy;
+  final VoidCallback? onRefresh;
+  final int Function()? nowMs;
+  final DateTime Function()? clock;
+
+  @override
+  State<TotpRow> createState() => _TotpRowState();
+}
+
+class _TotpRowState extends State<TotpRow> with WidgetsBindingObserver {
+  late final TotpCountdownController _countdown;
+
+  DateTime _now() =>
+      widget.clock?.call() ??
+      (widget.nowMs != null
+          ? DateTime.fromMillisecondsSinceEpoch(widget.nowMs!())
+          : DateTime.now());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _countdown = TotpCountdownController(
+      now: _now,
+      onExpired: () {
+        if (mounted) widget.onRefresh?.call();
+      },
+    );
+    _countdown.update(widget.code.validUntilMs.toInt(), notify: false);
+  }
+
+  @override
+  void didUpdateWidget(covariant TotpRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.code.validUntilMs != widget.code.validUntilMs) {
+      _countdown.update(widget.code.validUntilMs.toInt(), notify: false);
+    } else if (oldWidget.clock != widget.clock ||
+        oldWidget.nowMs != widget.nowMs) {
+      _countdown.restart(widget.code.validUntilMs.toInt(), notify: false);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _countdown.handleLifecycleState(state);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _countdown.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final colors = ui.colors;
+    const tabular = [FontFeature.tabularFigures()];
+    final labelStyle = ui.style(
+      ui.type.fieldLabel,
+      color: colors.onSurfaceVariant,
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: workspaceFieldRowInset(context)),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: KSpace.sm,
+        runSpacing: KSpace.xs,
+        children: [
+          _buildCodeSection(context, ui, labelStyle, tabular),
+          _buildCountdownSection(labelStyle.copyWith(fontFeatures: tabular)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCodeSection(
+    BuildContext context,
+    KUi ui,
+    TextStyle labelStyle,
+    List<FontFeature> tabular,
+  ) {
+    final colors = ui.colors;
+    final codeStyle = ui
+        .style(KTypeTokens.totpCode)
+        .copyWith(
+          fontFeatures: tabular,
+          letterSpacing: KTypeTokens.totpCodeSpacing,
+        );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: KSpace.sm,
+      children: [
+        workspaceFieldBadge(
+          context,
+          const IdentityGlyphIcon(IdentityGlyph.timer),
+          colors.tealC,
+          colors.onTealC,
+        ),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('验证码', style: labelStyle),
+              ValueListenableBuilder<int>(
+                valueListenable: _countdown,
+                builder: (_, _, _) => Text(
+                  formatTotpCode(
+                    widget.code.code,
+                    remainingMs: _countdown.remainingMs,
+                  ),
+                  style: codeStyle,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCountdownSection(TextStyle timerStyle) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: KSpace.sm,
+    children: [
+      Flexible(
+        child: Stack(
+          alignment: AlignmentDirectional.centerEnd,
+          children: [
+            ExcludeSemantics(
+              child: Opacity(
+                opacity: 0,
+                child: Text('剩 000 秒', style: timerStyle),
+              ),
+            ),
+            ValueListenableBuilder<int>(
+              valueListenable: _countdown,
+              builder: (_, _, _) =>
+                  Text('剩 ${_countdown.remainingSeconds} 秒', style: timerStyle),
+            ),
+          ],
+        ),
+      ),
+      ReaderCopyAction(
+        actionKey: const Key('workspace-copy-totp'),
+        label: '复制验证码',
+        onCopy: widget.onCopy,
+      ),
+    ],
+  );
+}
+
+/// Shared card grouping an entry's live TOTP row and attachment rows.
+class WorkspaceRelatedCard extends StatefulWidget {
+  const WorkspaceRelatedCard({
     super.key,
     required this.session,
     required this.entryId,
     required this.host,
     required this.attachments,
+    this.clock,
   });
 
   final String session;
   final String entryId;
   final EffectHost host;
   final List<Widget> attachments;
+  final DateTime Function()? clock;
 
   @override
-  State<_WorkspaceRelatedFields> createState() =>
-      _WorkspaceRelatedFieldsState();
+  State<WorkspaceRelatedCard> createState() => _WorkspaceRelatedCardState();
 }
 
-class _WorkspaceRelatedFieldsState extends State<_WorkspaceRelatedFields>
-    with WidgetsBindingObserver {
+class _WorkspaceRelatedCardState extends State<WorkspaceRelatedCard> {
   TotpCodeView? _value;
-  Timer? _timer;
-
-  int get _remainingMs =>
-      (_value?.validUntilMs.toInt() ?? 0) -
-      DateTime.now().millisecondsSinceEpoch;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _read();
+  }
+
+  @override
+  void didUpdateWidget(covariant WorkspaceRelatedCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != widget.session ||
+        oldWidget.entryId != widget.entryId) {
+      _read();
+    }
   }
 
   void _read() {
@@ -41,34 +221,10 @@ class _WorkspaceRelatedFieldsState extends State<_WorkspaceRelatedFields>
     } on OpenErrorView {
       _value = null;
     }
-    _scheduleTick();
-  }
-
-  void _scheduleTick() {
-    _timer?.cancel();
-    if (_value == null) return;
-    final remaining = _remainingMs;
-    final milliseconds = remaining <= 0 ? 1000 : (remaining - 1) % 1000 + 1;
-    _timer = Timer(Duration(milliseconds: milliseconds), () {
-      if (!mounted) return;
-      if (_remainingMs <= 0) {
-        setState(_read);
-      } else {
-        setState(() {});
-        _scheduleTick();
-      }
-    });
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) setState(_read);
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _timer?.cancel();
     _value = null;
     super.dispose();
   }
@@ -83,95 +239,20 @@ class _WorkspaceRelatedFieldsState extends State<_WorkspaceRelatedFields>
     return Padding(
       key: const Key('workspace-related-card'),
       padding: const EdgeInsets.only(bottom: KSpace.md),
-      child: _workspaceGlassRows(ui, [
-        if (value != null) _codeRow(ui, value),
+      child: workspaceGlassRows(ui, [
+        if (value != null)
+          TotpRow(
+            code: value,
+            clock: widget.clock,
+            onRefresh: () {
+              if (mounted) setState(_read);
+            },
+            onCopy: () => widget.host.run(
+              workspaceCopyTotp(session: widget.session, id: widget.entryId),
+            ),
+          ),
         ...widget.attachments,
       ]),
-    );
-  }
-
-  Widget _codeRow(KUi ui, TotpCodeView value) {
-    final colors = ui.colors;
-    final remaining = _remainingMs;
-    final amount = remaining > 0 ? (remaining + 999) ~/ 1000 : 0;
-    final half = value.code.length ~/ 2;
-    final display = remaining > 0
-        ? '${value.code.substring(0, half)} ${value.code.substring(half)}'
-        : '—';
-    const tabular = [FontFeature.tabularFigures()];
-    final labelStyle = ui.style(
-      ui.type.fieldLabel,
-      color: colors.onSurfaceVariant,
-    );
-    final timerStyle = labelStyle.copyWith(fontFeatures: tabular);
-    final codeStyle = ui
-        .style(KTypeTokens.totpCode)
-        .copyWith(
-          fontFeatures: tabular,
-          letterSpacing: KTypeTokens.totpCodeSpacing,
-        );
-
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: _workspaceFieldRowInset(context)),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: KSpace.sm,
-        runSpacing: KSpace.xs,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: KSpace.sm,
-            children: [
-              _workspaceFieldBadge(
-                context,
-                const IdentityGlyphIcon(IdentityGlyph.timer),
-                colors.tealC,
-                colors.onTealC,
-              ),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('一次性验证码', style: labelStyle),
-                    Text(display, style: codeStyle),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: KSpace.sm,
-            children: [
-              Flexible(
-                child: Stack(
-                  alignment: AlignmentDirectional.centerEnd,
-                  children: [
-                    ExcludeSemantics(
-                      child: Opacity(
-                        opacity: 0,
-                        child: Text('剩 000 秒', style: timerStyle),
-                      ),
-                    ),
-                    Text('剩 $amount 秒', style: timerStyle),
-                  ],
-                ),
-              ),
-              _ReaderCopyAction(
-                actionKey: const Key('workspace-copy-totp'),
-                label: '复制验证码',
-                onCopy: () => widget.host.run(
-                  workspaceCopyTotp(
-                    session: widget.session,
-                    id: widget.entryId,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

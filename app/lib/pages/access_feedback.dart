@@ -1,10 +1,13 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/access.dart';
-import '../src/rust/api/session.dart';
 import '../src/rust/api/remote.dart';
+import '../src/rust/api/session_views.dart';
 import '../src/rust/api/vault.dart';
 import '../ui/ui.dart';
+import 'shared/core_labels.dart';
 
 /// 共享浮动 Toast：限宽悬浮、替换上一条，不遮挡侧栏底部的锁定。
 void showToast(
@@ -60,9 +63,9 @@ String createFailureText(
 ) {
   final detail = switch (keyFile) {
     CreatedKeyFileStateView_Saved(:final displayName) =>
-      '密钥文件「$displayName」已保存。应用未自动删除此文件。',
+      '密钥文件「${fallbackFileName(displayName)}」已保存。应用未自动删除此文件。',
     CreatedKeyFileStateView_Uncertain(:final displayName) =>
-      '密钥文件「$displayName」可能存在。请检查所选目录。',
+      '密钥文件「${fallbackFileName(displayName)}」可能存在。请检查所选目录。',
     null => null,
   };
   return detail == null ? errorText(error) : '${errorText(error)}\n$detail';
@@ -97,7 +100,7 @@ String? lockReasonText(LockReasonView? r) => switch (r) {
     description: '请检查网络连接后重试。',
   ),
   UnavailableReasonView.unreadable ||
-  null => (heading: '无法读取密码库', description: '请检查磁盘或同步状态。'),
+  null => (heading: '无法读取密码库', description: '请检查文件位置或连接状态。'),
 };
 
 bool _hasAsciiLetter(String value) => RegExp(r'[A-Za-z]').hasMatch(value);
@@ -130,37 +133,58 @@ String? accessToastText(
   AccessIssueKind.password || AccessIssueKind.keyFile => null,
 };
 
-String? biometricName(BiometricMethod? method) => switch (method) {
-  BiometricMethod.touchId => 'Touch ID',
-  BiometricMethod.faceId => 'Face ID',
-  BiometricMethod.windowsHello => 'Windows Hello',
-  BiometricMethod.fingerprint => '指纹',
-  BiometricMethod.device => '设备验证',
-  null => null,
-};
+String? biometricName(BiometricMethod? method, {TargetPlatform? platform}) =>
+    switch (method) {
+      BiometricMethod.touchId => 'Touch ID',
+      BiometricMethod.faceId =>
+        (platform ?? defaultTargetPlatform) == TargetPlatform.android
+            ? '人脸识别'
+            : 'Face ID',
+      BiometricMethod.windowsHello => 'Windows Hello',
+      BiometricMethod.fingerprint => '指纹',
+      BiometricMethod.device => '设备验证',
+      null => null,
+    };
 
-String quickUnlockActionLabel(BiometricMethod? method) {
-  final name = biometricName(method) ?? '设备验证';
+String quickUnlockActionLabel(
+  BiometricMethod? method, {
+  TargetPlatform? platform,
+}) {
+  final name = biometricName(method, platform: platform) ?? '设备验证';
   return _hasAsciiLetter(name) ? '使用 $name 解锁' : '使用$name解锁';
 }
 
-String quickUnlockSwitchTitle(BiometricMethod? method) {
-  final name = biometricName(method);
+String quickUnlockSwitchTitle(
+  BiometricMethod? method, {
+  TargetPlatform? platform,
+}) {
+  final name = biometricName(method, platform: platform);
   return name == null ? '快速解锁' : '使用${_spacedNamePrefix(name)}';
 }
 
-String quickUnlockUnavailableNotice(BiometricMethod? method) {
-  final name = biometricName(method);
+String quickUnlockUnavailableNotice(
+  BiometricMethod? method, {
+  TargetPlatform? platform,
+}) {
+  final name = biometricName(method, platform: platform);
   return name == null ? '此设备不能使用快速解锁。' : '此设备不能使用${_spacedNamePrefix(name)}。';
 }
 
+/// Maps quick-unlock enrollment errors to localized user notices; returns null on cancel.
+String? quickUnlockEnableNotice(
+  QuickUnlockErrorView error,
+  BiometricMethod? method,
+) => switch (error) {
+  QuickUnlockErrorView.cancelled => null,
+  QuickUnlockErrorView.unavailable => quickUnlockUnavailableNotice(method),
+  QuickUnlockErrorView.notAvailable => '请先用主密码解锁。',
+  QuickUnlockErrorView.busy => '正在更新快速解锁，请稍候。',
+  QuickUnlockErrorView.invalidated => '快速解锁已失效，请重新开启。',
+  QuickUnlockErrorView.failed => '未能开启快速解锁。',
+};
+
 extension VaultLabel on VaultSummary {
-  String get label {
-    final name = displayName;
-    if (name != null && name.trim().isNotEmpty) return name;
-    final extension = fileName.lastIndexOf('.');
-    return extension > 0 ? fileName.substring(0, extension) : fileName;
-  }
+  String get label => fallbackVaultName(displayName, fileName);
 }
 
 /// Remote operation errors use Core's reason, never inferred network state.

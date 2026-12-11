@@ -5,7 +5,7 @@ use challenge_response::{
 use cipher::InvalidLength;
 use hex::FromHexError;
 use thiserror::Error;
-use zeroize::{Zeroize, ZeroizeOnDrop};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::key::KeyElement;
 
@@ -31,8 +31,8 @@ impl ChallengeResponseKey {
     pub(crate) fn perform_challenge(&self, challenge: &[u8]) -> Result<KeyElement, ChallengeResponseKeyError> {
         match self {
             ChallengeResponseKey::LocalChallenge(secret) => {
-                let secret_bytes = hex::decode(secret)?;
-                let response = crate::crypt::calculate_hmac_sha1(&[challenge], &secret_bytes)?.to_vec();
+                let secret_bytes = Zeroizing::new(hex::decode(secret)?);
+                let response = Zeroizing::new(crate::crypt::calculate_hmac_sha1(&[challenge], &secret_bytes)?.to_vec());
                 Ok(response)
             }
             ChallengeResponseKey::YubikeyChallenge(yubikey, slot_number) => {
@@ -47,9 +47,11 @@ impl ChallengeResponseKey {
                 config = config.set_mode(Mode::Sha1);
                 config = config.set_slot(slot);
 
-                let key_element = challenge_response_client
-                    .challenge_response_hmac(challenge, config)?
-                    .to_vec();
+                let key_element = Zeroizing::new(
+                    challenge_response_client
+                        .challenge_response_hmac(challenge, config)?
+                        .to_vec(),
+                );
 
                 Ok(key_element)
             }

@@ -4,23 +4,27 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
-import 'session.dart';
+import 'session_views.dart';
+import 'vault.dart';
+import 'workspace.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
+import 'workspace_transfer.dart';
 part 'autofill.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 AutofillView autofillView() =>
     RustLib.instance.api.crateApiAutofillAutofillView();
 
-ReplyView autofillSetEnabled({required bool enabled}) =>
+Future<ReplyView> autofillSetEnabled({required bool enabled}) =>
     RustLib.instance.api.crateApiAutofillAutofillSetEnabled(enabled: enabled);
 
 ReplyView autofillDecidePairing({required String id, required bool approved}) =>
@@ -29,7 +33,7 @@ ReplyView autofillDecidePairing({required String id, required bool approved}) =>
       approved: approved,
     );
 
-ReplyView autofillRevokeClient({required String id}) =>
+Future<ReplyView> autofillRevokeClient({required String id}) =>
     RustLib.instance.api.crateApiAutofillAutofillRevokeClient(id: id);
 
 ReplyView autofillSyncAppearance() =>
@@ -66,6 +70,11 @@ ReplyView autofillLocalDisconnected({
 WebTotpBindView? autofillWebTotpBindView() =>
     RustLib.instance.api.crateApiAutofillAutofillWebTotpBindView();
 
+bool autofillCanSaveWebTotpBind({required WebTotpBindConfirmInput input}) =>
+    RustLib.instance.api.crateApiAutofillAutofillCanSaveWebTotpBind(
+      input: input,
+    );
+
 ReplyView autofillConfirmWebTotpBind({
   required WebTotpBindConfirmInput input,
 }) => RustLib.instance.api.crateApiAutofillAutofillConfirmWebTotpBind(
@@ -81,6 +90,14 @@ ReplyView autofillDismissWebTotpBind({required String bindId}) => RustLib
     .instance
     .api
     .crateApiAutofillAutofillDismissWebTotpBind(bindId: bindId);
+
+SystemAutofillQueryResultView systemAutofillQuery({
+  required SystemAutofillQueryView query,
+  required BigInt nowMs,
+}) => RustLib.instance.api.crateApiAutofillSystemAutofillQuery(
+  query: query,
+  nowMs: nowMs,
+);
 
 enum AutofillIssueView { secureStore, connection }
 
@@ -137,6 +154,138 @@ class AutofillView {
           issue == other.issue &&
           pairing == other.pairing &&
           clientIds == other.clientIds;
+}
+
+class SystemAutofillCandidateView {
+  final String entryToken;
+  final String title;
+  final String username;
+  final String? primaryDisplay;
+  final String? secondaryDisplay;
+  final bool hasTotp;
+  final SystemAutofillMatchLevelView matchLevel;
+  final bool requiresConfirmation;
+
+  const SystemAutofillCandidateView({
+    required this.entryToken,
+    required this.title,
+    required this.username,
+    this.primaryDisplay,
+    this.secondaryDisplay,
+    required this.hasTotp,
+    required this.matchLevel,
+    required this.requiresConfirmation,
+  });
+
+  @override
+  int get hashCode =>
+      entryToken.hashCode ^
+      title.hashCode ^
+      username.hashCode ^
+      primaryDisplay.hashCode ^
+      secondaryDisplay.hashCode ^
+      hasTotp.hashCode ^
+      matchLevel.hashCode ^
+      requiresConfirmation.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SystemAutofillCandidateView &&
+          runtimeType == other.runtimeType &&
+          entryToken == other.entryToken &&
+          title == other.title &&
+          username == other.username &&
+          primaryDisplay == other.primaryDisplay &&
+          secondaryDisplay == other.secondaryDisplay &&
+          hasTotp == other.hasTotp &&
+          matchLevel == other.matchLevel &&
+          requiresConfirmation == other.requiresConfirmation;
+}
+
+enum SystemAutofillFieldSetView { username, password, usernamePassword, totp }
+
+enum SystemAutofillMatchLevelView { app, host, site, manual }
+
+@freezed
+sealed class SystemAutofillQueryResultView
+    with _$SystemAutofillQueryResultView {
+  const SystemAutofillQueryResultView._();
+
+  const factory SystemAutofillQueryResultView.locked({
+    required bool hasTargetVault,
+  }) = SystemAutofillQueryResultView_Locked;
+  const factory SystemAutofillQueryResultView.candidates({
+    required String targetLabel,
+    required bool showAppSearch,
+    required List<SystemAutofillCandidateView> items,
+  }) = SystemAutofillQueryResultView_Candidates;
+}
+
+class SystemAutofillQueryView {
+  final SystemAutofillTargetView target;
+  final SystemAutofillFieldSetView fieldSet;
+  final String? search;
+  final bool requireUsernameAndPassword;
+
+  const SystemAutofillQueryView({
+    required this.target,
+    required this.fieldSet,
+    this.search,
+    required this.requireUsernameAndPassword,
+  });
+
+  @override
+  int get hashCode =>
+      target.hashCode ^
+      fieldSet.hashCode ^
+      search.hashCode ^
+      requireUsernameAndPassword.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SystemAutofillQueryView &&
+          runtimeType == other.runtimeType &&
+          target == other.target &&
+          fieldSet == other.fieldSet &&
+          search == other.search &&
+          requireUsernameAndPassword == other.requireUsernameAndPassword;
+}
+
+class SystemAutofillTargetView {
+  final String? appId;
+  final String? webDomain;
+  final String? webScheme;
+  final bool webOriginVerifiedByOs;
+  final String? rawVerifiedOrigin;
+
+  const SystemAutofillTargetView({
+    this.appId,
+    this.webDomain,
+    this.webScheme,
+    required this.webOriginVerifiedByOs,
+    this.rawVerifiedOrigin,
+  });
+
+  @override
+  int get hashCode =>
+      appId.hashCode ^
+      webDomain.hashCode ^
+      webScheme.hashCode ^
+      webOriginVerifiedByOs.hashCode ^
+      rawVerifiedOrigin.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SystemAutofillTargetView &&
+          runtimeType == other.runtimeType &&
+          appId == other.appId &&
+          webDomain == other.webDomain &&
+          webScheme == other.webScheme &&
+          webOriginVerifiedByOs == other.webOriginVerifiedByOs &&
+          rawVerifiedOrigin == other.rawVerifiedOrigin;
 }
 
 class WebTotpBindConfirmInput {
@@ -288,6 +437,7 @@ class WebTotpBindView {
   final String prefillUrl;
   final List<WebTotpBindEntryView> entries;
   final WebTotpBindPhaseView phase;
+  final bool canSave;
 
   const WebTotpBindView({
     required this.bindId,
@@ -308,6 +458,7 @@ class WebTotpBindView {
     required this.prefillUrl,
     required this.entries,
     required this.phase,
+    required this.canSave,
   });
 
   @override
@@ -329,7 +480,8 @@ class WebTotpBindView {
       prefillUsername.hashCode ^
       prefillUrl.hashCode ^
       entries.hashCode ^
-      phase.hashCode;
+      phase.hashCode ^
+      canSave.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -353,7 +505,8 @@ class WebTotpBindView {
           prefillUsername == other.prefillUsername &&
           prefillUrl == other.prefillUrl &&
           entries == other.entries &&
-          phase == other.phase;
+          phase == other.phase &&
+          canSave == other.canSave;
 }
 
 enum WebTotpMatchLevelView { host, site, manual }

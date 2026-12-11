@@ -521,3 +521,78 @@ fn size_prefixed(data: &[u8]) -> (&[u8], &[u8]) {
     let length = u32::from_le_bytes(data[..4].try_into().unwrap()) as usize;
     data[4..].split_at(length)
 }
+
+#[test]
+fn candidate_does_not_retain_cloned_verified_database() {
+    let mut source = Database::new();
+    source.config.version = DatabaseVersion::KDB4(1);
+    source.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    source.meta.database_name = Some("synthetic source".to_owned());
+    let encrypted = save(&source, DatabaseKey::new().with_password(PASSWORD));
+
+    let certified = CertifiedSource::open(&encrypted, &digest(), None).unwrap();
+    let candidate = certified
+        .prepare(|database| {
+            database.meta.database_description = Some("synthetic edit".to_owned());
+            Ok(())
+        })
+        .unwrap();
+    let read_back = super::super::read(candidate.encrypted_bytes(), PASSWORD).unwrap();
+    assert_eq!(
+        read_back.meta.database_description.as_deref(),
+        Some("synthetic edit")
+    );
+}
+
+#[test]
+fn resident_unlocked_charge_is_counted_against_max_parse_bytes_on_open_and_prepare() {
+    let mut source = Database::new();
+    source.config.version = DatabaseVersion::KDB4(1);
+    source.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    source.meta.database_name = Some("synthetic budget source".to_owned());
+    let encrypted = save(&source, DatabaseKey::new().with_password(PASSWORD));
+
+    // Exhausting MAX_PARSE_BYTES with a resident unlocked model rejects before parsing.
+    assert_eq!(
+        CertifiedSource::open_with_resident_charge(&encrypted, &digest(), None, MAX_PARSE_BYTES)
+            .err(),
+        Some(WriteError::ResourceLimit)
+    );
+    assert_eq!(
+        CertifiedSource::open_with_resident_charge(
+            &encrypted,
+            &digest(),
+            None,
+            MAX_PARSE_BYTES - 1024,
+        )
+        .err(),
+        Some(WriteError::ResourceLimit)
+    );
+
+    // Fits at open, but after editing, resident + source leaves insufficient budget for encode/verify.
+    let small_headroom = MAX_PARSE_BYTES - 256 * 1024;
+    let certified =
+        CertifiedSource::open_with_resident_charge(&encrypted, &digest(), None, small_headroom)
+            .expect("small synthetic database must fit remaining parse headroom");
+    let rejected = certified.prepare(|database| {
+        database.meta.database_description = Some("x".repeat(200 * 1024));
+        Ok(())
+    });
+    assert_eq!(rejected.err(), Some(WriteError::ResourceLimit));
+
+    // With sufficient remaining parse budget, the exact same edit succeeds and round-trips.
+    let ample_headroom = MAX_PARSE_BYTES - 4 * 1024 * 1024;
+    let candidate =
+        CertifiedSource::open_with_resident_charge(&encrypted, &digest(), None, ample_headroom)
+            .unwrap()
+            .prepare(|database| {
+                database.meta.database_description = Some("x".repeat(200 * 1024));
+                Ok(())
+            })
+            .unwrap();
+    let read_back = super::super::read(candidate.encrypted_bytes(), PASSWORD).unwrap();
+    assert_eq!(
+        read_back.meta.database_description.as_deref().map(str::len),
+        Some(200 * 1024)
+    );
+}

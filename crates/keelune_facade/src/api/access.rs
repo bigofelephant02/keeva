@@ -48,7 +48,7 @@ pub struct VaultSummary {
     pub source_label: Option<String>,
     pub connection_id: Option<String>,
     pub display_name: Option<String>,
-    pub file_name: String,
+    pub file_name: Option<String>,
     pub directory: String,
     pub kdbx_minor: Option<u16>,
     pub kdf: Option<KdfKindView>,
@@ -56,6 +56,7 @@ pub struct VaultSummary {
     pub read_only: bool,
     pub unavailable_reason: Option<UnavailableReasonView>,
     pub key_file_name: Option<String>,
+    pub can_reveal_in_file_manager: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,12 +71,37 @@ pub enum AccessIssueKind {
     Unavailable,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccessIssue {
     pub serial: u64,
     pub id: Option<String>,
     pub kind: AccessIssueKind,
     pub open_error: Option<OpenErrorView>,
     pub quick_error: Option<QuickUnlockErrorView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RecoveryActionKindView {
+    PickOriginalFile,
+    ReauthorizeDropbox,
+    ReauthorizeWebDav { connection_id: String },
+    Retry,
+    OpenOfflineCache,
+    ChooseAnother,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecoveryActionView {
+    pub kind: RecoveryActionKindView,
+    pub id: Option<String>,
+    pub enabled: bool,
+    pub is_primary: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AccessRecoveryView {
+    pub reason: UnavailableReasonView,
+    pub actions: Vec<RecoveryActionView>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,6 +119,7 @@ pub struct AccessView {
     pub target: Option<VaultSummary>,
     pub recent: Vec<VaultSummary>,
     pub actions: Vec<AccessAction>,
+    pub recovery: Option<AccessRecoveryView>,
     pub issue: Option<AccessIssue>,
 }
 
@@ -112,6 +139,7 @@ impl From<domain::VaultSummary> for VaultSummary {
             read_only: row.read_only,
             unavailable_reason: row.unavailable_reason.map(Into::into),
             key_file_name: row.key_file_name,
+            can_reveal_in_file_manager: row.can_reveal_in_file_manager,
         }
     }
 }
@@ -155,7 +183,43 @@ impl From<domain::AccessView> for AccessView {
                     enabled: action.enabled,
                 })
                 .collect(),
+            recovery: view.recovery.map(Into::into),
             issue: view.issue.map(Into::into),
+        }
+    }
+}
+
+impl From<domain::RecoveryActionKind> for RecoveryActionKindView {
+    fn from(value: domain::RecoveryActionKind) -> Self {
+        match value {
+            domain::RecoveryActionKind::PickOriginalFile => Self::PickOriginalFile,
+            domain::RecoveryActionKind::ReauthorizeDropbox => Self::ReauthorizeDropbox,
+            domain::RecoveryActionKind::ReauthorizeWebDav { connection_id } => {
+                Self::ReauthorizeWebDav { connection_id }
+            }
+            domain::RecoveryActionKind::Retry => Self::Retry,
+            domain::RecoveryActionKind::OpenOfflineCache => Self::OpenOfflineCache,
+            domain::RecoveryActionKind::ChooseAnother => Self::ChooseAnother,
+        }
+    }
+}
+
+impl From<domain::RecoveryAction> for RecoveryActionView {
+    fn from(value: domain::RecoveryAction) -> Self {
+        Self {
+            kind: value.kind.into(),
+            id: value.id,
+            enabled: value.enabled,
+            is_primary: value.is_primary,
+        }
+    }
+}
+
+impl From<domain::AccessRecovery> for AccessRecoveryView {
+    fn from(value: domain::AccessRecovery) -> Self {
+        Self {
+            reason: value.reason.into(),
+            actions: value.actions.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -166,8 +230,7 @@ impl TryFrom<AccessIntent> for domain::AccessIntent {
         let secret = intent.secret.map(domain::Zeroizing::new);
         let id = || intent.id.ok_or(OpenErrorView::NoSuchItem);
         Ok(match intent.kind {
-            // Offline recovery has its own Core entry point, not a substitute access intent.
-            AccessIntentKind::OpenOfflineCache => return Err(OpenErrorView::Unsupported),
+            AccessIntentKind::OpenOfflineCache => Self::OpenOfflineCache(id()?),
             AccessIntentKind::OpenFile => Self::OpenFile,
             AccessIntentKind::SelectRecent => Self::SelectRecent(id()?),
             AccessIntentKind::Retry => Self::Retry(id()?),
@@ -190,36 +253,17 @@ pub fn access_view() -> AccessView {
     core().access_view().into()
 }
 
-pub fn submit_access(intent: AccessIntent) -> Result<ReplyView, OpenErrorView> {
-    Ok(core().submit_access(intent.try_into()?).into())
-}
-
 /// The host supplies the clock. Rust alone selects and revokes the access operation.
 pub fn submit_access_at(intent: AccessIntent, now_ms: u64) -> Result<ReplyView, OpenErrorView> {
-    if intent.kind == AccessIntentKind::OpenOfflineCache {
-        // A secret is never needed for cache selection. Clear unexpected transient input.
-        let _secret = intent.secret.map(domain::Zeroizing::new);
-        let id = intent.id.ok_or(OpenErrorView::NoSuchItem)?;
-        return core()
-            .open_offline_cache(&id, now_ms)
-            .map(Into::into)
-            .map_err(|error| match error {
-                domain::RemoteError::NotFound => OpenErrorView::NotFound,
-                domain::RemoteError::NotStarted => OpenErrorView::StaleSession,
-                domain::RemoteError::Busy => OpenErrorView::Busy,
-                domain::RemoteError::AuthExpired => OpenErrorView::PermissionDenied,
-                domain::RemoteError::TooLarge => OpenErrorView::TooLarge,
-                domain::RemoteError::Unsupported | domain::RemoteError::DropboxNotConfigured => {
-                    OpenErrorView::Unsupported
-                }
-                _ => OpenErrorView::Io,
-            });
-    }
-    Ok(core().submit_access_at(intent.try_into()?, now_ms).into())
+    Ok(core()
+        .submit_access_intent_at(intent.try_into()?, now_ms)?
+        .into())
 }
 
-pub fn start_access(app_data_dir: String) -> ReplyView {
-    core().start(app_data_dir.into()).into()
+pub fn start_access(support_dir: String) -> ReplyView {
+    core()
+        .start_access_in_support_dir(support_dir.into())
+        .into()
 }
 pub fn shutdown() -> ReplyView {
     core().shutdown().into()
@@ -272,6 +316,24 @@ impl From<domain::AccessActionKind> for AccessIntentKind {
     }
 }
 
+impl From<AccessIntentKind> for domain::AccessActionKind {
+    fn from(value: AccessIntentKind) -> Self {
+        match value {
+            AccessIntentKind::OpenOfflineCache => Self::OpenOfflineCache,
+            AccessIntentKind::OpenFile => Self::OpenFile,
+            AccessIntentKind::SelectRecent => Self::SelectRecent,
+            AccessIntentKind::Retry => Self::Retry,
+            AccessIntentKind::Reauthorize => Self::Reauthorize,
+            AccessIntentKind::ChooseKeyFile => Self::ChooseKeyFile,
+            AccessIntentKind::ClearKeyFile => Self::ClearKeyFile,
+            AccessIntentKind::UnlockWithPassword => Self::UnlockWithPassword,
+            AccessIntentKind::QuickUnlock => Self::QuickUnlock,
+            AccessIntentKind::ForgetRecent => Self::ForgetRecent,
+            AccessIntentKind::RevealRecent => Self::RevealRecent,
+        }
+    }
+}
+
 pub fn set_quick_unlock(id: String, enabled: bool, now_ms: u64) -> ReplyView {
     core().set_quick_unlock(&id, enabled, now_ms).into()
 }
@@ -320,9 +382,35 @@ mod drop_context_tests {
                 id: Some("synthetic-vault".into()),
                 enabled: true,
             }],
+            recovery: Some(domain::AccessRecovery {
+                reason: domain::UnavailableReason::AuthExpired,
+                actions: vec![
+                    domain::RecoveryAction {
+                        kind: domain::RecoveryActionKind::ReauthorizeWebDav {
+                            connection_id: "conn-webdav".into(),
+                        },
+                        id: Some("synthetic-vault".into()),
+                        enabled: true,
+                        is_primary: true,
+                    },
+                    domain::RecoveryAction {
+                        kind: domain::RecoveryActionKind::OpenOfflineCache,
+                        id: Some("synthetic-vault".into()),
+                        enabled: true,
+                        is_primary: false,
+                    },
+                    domain::RecoveryAction {
+                        kind: domain::RecoveryActionKind::ChooseAnother,
+                        id: None,
+                        enabled: true,
+                        is_primary: false,
+                    },
+                ],
+            }),
             issue: None,
         };
-        let actions = AccessView::from(view).actions;
+        let mapped = AccessView::from(view);
+        let actions = mapped.actions;
         assert_eq!(
             actions.len(),
             1,
@@ -331,6 +419,27 @@ mod drop_context_tests {
         assert_eq!(actions[0].id.as_deref(), Some("synthetic-vault"));
         assert!(actions[0].enabled);
         assert_eq!(actions[0].kind, AccessIntentKind::OpenOfflineCache);
+
+        let recovery = mapped.recovery.expect("access recovery must project");
+        assert_eq!(recovery.reason, UnavailableReasonView::AuthExpired);
+        assert_eq!(recovery.actions.len(), 3);
+        assert_eq!(
+            recovery.actions[0].kind,
+            RecoveryActionKindView::ReauthorizeWebDav {
+                connection_id: "conn-webdav".into(),
+            }
+        );
+        assert!(recovery.actions[0].is_primary);
+        assert_eq!(
+            recovery.actions[1].kind,
+            RecoveryActionKindView::OpenOfflineCache
+        );
+        assert!(!recovery.actions[1].is_primary);
+        assert_eq!(
+            recovery.actions[2].kind,
+            RecoveryActionKindView::ChooseAnother
+        );
+        assert_eq!(recovery.actions[2].id, None);
     }
 
     #[test]
@@ -364,7 +473,7 @@ mod drop_context_tests {
         };
         assert!(matches!(
             domain::AccessIntent::try_from(intent),
-            Err(OpenErrorView::Unsupported)
+            Ok(domain::AccessIntent::OpenOfflineCache(id)) if id == "synthetic-vault"
         ));
     }
 
@@ -376,7 +485,7 @@ mod drop_context_tests {
             source_label: Some("Synthetic source".into()),
             connection_id: Some("synthetic-connection".into()),
             display_name: None,
-            file_name: "synthetic.kdbx".into(),
+            file_name: Some("synthetic.kdbx".into()),
             directory: "/synthetic".into(),
             kdbx_minor: None,
             kdf: None,
@@ -384,6 +493,7 @@ mod drop_context_tests {
             read_only: true,
             unavailable_reason: Some(domain::UnavailableReason::AuthExpired),
             key_file_name: None,
+            can_reveal_in_file_manager: false,
         });
         assert_eq!(summary.source_kind, VaultSourceKindView::Dropbox);
         assert_eq!(summary.source_label.as_deref(), Some("Synthetic source"));
@@ -391,6 +501,43 @@ mod drop_context_tests {
             summary.unavailable_reason,
             Some(UnavailableReasonView::AuthExpired)
         );
+        assert!(!summary.can_reveal_in_file_manager);
+        let local = VaultSummary::from(domain::VaultSummary {
+            id: "synthetic-local".into(),
+            source_kind: domain::VaultSourceKind::Local,
+            source_label: None,
+            connection_id: None,
+            display_name: None,
+            file_name: Some("local.kdbx".into()),
+            directory: "/synthetic".into(),
+            kdbx_minor: None,
+            kdf: None,
+            last_opened_ms: None,
+            read_only: false,
+            unavailable_reason: None,
+            key_file_name: None,
+            can_reveal_in_file_manager: true,
+        });
+        assert!(local.can_reveal_in_file_manager);
+        assert_eq!(local.file_name.as_deref(), Some("local.kdbx"));
+
+        let missing_name = VaultSummary::from(domain::VaultSummary {
+            id: "synthetic-missing".into(),
+            source_kind: domain::VaultSourceKind::Local,
+            source_label: None,
+            connection_id: None,
+            display_name: None,
+            file_name: None,
+            directory: String::new(),
+            kdbx_minor: None,
+            kdf: None,
+            last_opened_ms: None,
+            read_only: false,
+            unavailable_reason: None,
+            key_file_name: None,
+            can_reveal_in_file_manager: false,
+        });
+        assert_eq!(missing_name.file_name, None);
     }
 
     #[test]

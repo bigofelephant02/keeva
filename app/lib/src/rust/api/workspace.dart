@@ -4,17 +4,19 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'remote.dart';
-import 'session.dart';
+import 'session_views.dart';
 import 'vault.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
+import 'workspace_transfer.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `try_from`
 
 WorkspaceStartView workspaceStart({int? navigationDepth}) => RustLib
     .instance
@@ -37,7 +39,12 @@ BrowsePageView workspaceBrowse({
   selectedId: selectedId,
 );
 
-void workspaceRemember({
+List<DraftGroupView> workspaceDraftGroups({required String session}) => RustLib
+    .instance
+    .api
+    .crateApiWorkspaceWorkspaceDraftGroups(session: session);
+
+Future<void> workspaceRemember({
   required String session,
   required BrowseScopeView scope,
 }) => RustLib.instance.api.crateApiWorkspaceWorkspaceRemember(
@@ -45,7 +52,7 @@ void workspaceRemember({
   scope: scope,
 );
 
-void workspaceFavorite({
+Future<void> workspaceFavorite({
   required String session,
   required String id,
   required bool favorite,
@@ -108,6 +115,9 @@ class BrowseEntryView {
   final PlatformInt64? createdAt;
   final PlatformInt64? modifiedAt;
   final String titleSection;
+  final EntryGlyphKindView glyph;
+  final int toneSlot;
+  final RemoveMenuKindView removeMenu;
 
   const BrowseEntryView({
     required this.id,
@@ -124,6 +134,9 @@ class BrowseEntryView {
     this.createdAt,
     this.modifiedAt,
     required this.titleSection,
+    required this.glyph,
+    required this.toneSlot,
+    required this.removeMenu,
   });
 
   @override
@@ -141,7 +154,10 @@ class BrowseEntryView {
       customIconId.hashCode ^
       createdAt.hashCode ^
       modifiedAt.hashCode ^
-      titleSection.hashCode;
+      titleSection.hashCode ^
+      glyph.hashCode ^
+      toneSlot.hashCode ^
+      removeMenu.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -161,7 +177,10 @@ class BrowseEntryView {
           customIconId == other.customIconId &&
           createdAt == other.createdAt &&
           modifiedAt == other.modifiedAt &&
-          titleSection == other.titleSection;
+          titleSection == other.titleSection &&
+          glyph == other.glyph &&
+          toneSlot == other.toneSlot &&
+          removeMenu == other.removeMenu;
 }
 
 enum BrowseOrderView { title, created, modified }
@@ -176,6 +195,8 @@ class BrowsePageView {
   final bool inRecycle;
   final int totalEntries;
   final int favoriteEntries;
+  final bool showSections;
+  final RemoveMenuKindView removeMenu;
 
   const BrowsePageView({
     required this.groups,
@@ -187,6 +208,8 @@ class BrowsePageView {
     required this.inRecycle,
     required this.totalEntries,
     required this.favoriteEntries,
+    required this.showSections,
+    required this.removeMenu,
   });
 
   @override
@@ -199,7 +222,9 @@ class BrowsePageView {
       parentScope.hashCode ^
       inRecycle.hashCode ^
       totalEntries.hashCode ^
-      favoriteEntries.hashCode;
+      favoriteEntries.hashCode ^
+      showSections.hashCode ^
+      removeMenu.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -214,7 +239,9 @@ class BrowsePageView {
           parentScope == other.parentScope &&
           inRecycle == other.inRecycle &&
           totalEntries == other.totalEntries &&
-          favoriteEntries == other.favoriteEntries;
+          favoriteEntries == other.favoriteEntries &&
+          showSections == other.showSections &&
+          removeMenu == other.removeMenu;
 }
 
 class BrowseScopeView {
@@ -233,6 +260,34 @@ class BrowseScopeView {
           runtimeType == other.runtimeType &&
           kind == other.kind &&
           value == other.value;
+}
+
+class DraftGroupView {
+  final String id;
+  final String name;
+  final int depth;
+  final bool isRoot;
+
+  const DraftGroupView({
+    required this.id,
+    required this.name,
+    required this.depth,
+    required this.isRoot,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ name.hashCode ^ depth.hashCode ^ isRoot.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DraftGroupView &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          depth == other.depth &&
+          isRoot == other.isRoot;
 }
 
 class RevealedFieldView {
@@ -258,6 +313,7 @@ enum ScopeKindView { all, favorites, group, tag, recycle }
 class WorkspaceStartView {
   final String session;
   final GroupNodeView groups;
+  final List<GroupNodeView> recycleGroups;
   final List<String> tags;
   final BrowseScopeView scope;
   final WriteRestrictionView? writeRestriction;
@@ -267,6 +323,7 @@ class WorkspaceStartView {
   const WorkspaceStartView({
     required this.session,
     required this.groups,
+    required this.recycleGroups,
     required this.tags,
     required this.scope,
     this.writeRestriction,
@@ -278,6 +335,7 @@ class WorkspaceStartView {
   int get hashCode =>
       session.hashCode ^
       groups.hashCode ^
+      recycleGroups.hashCode ^
       tags.hashCode ^
       scope.hashCode ^
       writeRestriction.hashCode ^
@@ -291,6 +349,7 @@ class WorkspaceStartView {
           runtimeType == other.runtimeType &&
           session == other.session &&
           groups == other.groups &&
+          recycleGroups == other.recycleGroups &&
           tags == other.tags &&
           scope == other.scope &&
           writeRestriction == other.writeRestriction &&

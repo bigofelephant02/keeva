@@ -5,12 +5,21 @@ mod model;
 pub(super) mod totp_setup;
 pub(super) mod write;
 
+pub use crate::view::{EntryGlyphKind, FieldRole};
 pub use attachment_picker::AttachmentPickerStatus;
-pub use attachments::{Attachment, AttachmentState, CHUNK_BYTES, Upload};
-pub use model::{Change, Field, Form, RemovedField, StandardField, Template};
+pub(in crate::session::draft) use attachments::CHUNK_BYTES;
+pub use attachments::{Attachment, AttachmentState, slow_save_warning_for_bytes};
+pub use model::{
+    Change, Field, Form, RemovedField, StandardField, Template, TemplateFieldKind,
+    TemplateFieldSpec,
+};
 pub use totp_setup::{DropContext, TotpPreview, TotpSetupError, TotpSetupSource, TotpSetupStatus};
 
-use std::collections::{HashSet, VecDeque};
+use std::{
+    collections::{HashSet, VecDeque},
+    ops::Deref,
+    sync::Arc,
+};
 
 use keepass::{
     Database,
@@ -76,6 +85,65 @@ pub enum Target {
     },
 }
 
+impl Target {
+    /// Resolves raw optional entry/group parameters into a validated draft target.
+    pub fn resolve(entry_id: Option<&str>, group_id: Option<&str>) -> Result<Self, Error> {
+        match (entry_id, group_id) {
+            (Some(id), None) => Ok(Self::Existing(id.to_owned())),
+            (None, group) => Ok(Self::New {
+                template: Template::Login,
+                group: group
+                    .map(|id| id.parse().map_err(|_| Error::InvalidGroup))
+                    .transpose()?,
+            }),
+            (Some(_), Some(_)) => Err(Error::InvalidGroup),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SaveOutcome {
+    pub entry: String,
+    pub group: String,
+    pub newly_created: bool,
+    pub group_changed: bool,
+    pub target_scope: super::workspace::Scope,
+    pub clear_search: bool,
+    pub remember_scope: bool,
+}
+
+impl SaveOutcome {
+    /// Computes the post-save workspace navigation scope without UI-side routing rules.
+    pub fn resolve(
+        entry: String,
+        group: String,
+        newly_created: bool,
+        initial_group: Option<Uuid>,
+        current_scope: &super::workspace::Scope,
+        entry_visible_in_current: bool,
+    ) -> Self {
+        let group_changed =
+            !newly_created && initial_group.is_some_and(|prior| prior.to_string() != group);
+        let open_destination = newly_created || group_changed || !entry_visible_in_current;
+        let (target_scope, clear_search, remember_scope) = if open_destination {
+            let next = super::workspace::Scope::Group(group.clone());
+            let changed = *current_scope != next;
+            (next, true, changed)
+        } else {
+            (current_scope.clone(), false, false)
+        };
+        Self {
+            entry,
+            group,
+            newly_created,
+            group_changed,
+            target_scope,
+            clear_search,
+            remember_scope,
+        }
+    }
+}
+
 /// Only the current authenticated workspace can use a returned revision.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Revision {
@@ -109,18 +177,98 @@ impl Revision {
     }
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Eq, PartialEq)]
 pub struct View {
     pub revision: Revision,
     pub entry: Option<Uuid>,
     pub dirty: bool,
     pub form: Form,
+    pub supports_totp: bool,
     pub can_undo: bool,
     pub can_redo: bool,
     pub available_standard_fields: Vec<StandardField>,
     pub removed_fields: Vec<RemovedField>,
+    pub last_added_field: Option<Zeroizing<String>>,
     // A staged blob may be reachable only through undo or redo.
     retained_attachments: HashSet<Uuid>,
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub enum ViewFieldItem<'a> {
+    Active(&'a Field),
+    Removed(&'a RemovedField),
+}
+
+impl<'a> ViewFieldItem<'a> {
+    pub fn name(&self) -> &'a str {
+        match self {
+            Self::Active(field) => field.name.as_str(),
+            Self::Removed(field) => field.name.as_str(),
+        }
+    }
+
+    pub fn role(&self) -> FieldRole {
+        FieldRole::from_name(self.name())
+    }
+
+    pub fn is_removed(&self) -> bool {
+        matches!(self, Self::Removed(_))
+    }
+
+    pub fn is_protected(&self) -> bool {
+        match self {
+            Self::Active(field) => field.protected,
+            Self::Removed(_) => false,
+        }
+    }
+
+    pub fn is_secret(&self) -> bool {
+        match self {
+            Self::Active(field) => field.is_secret(),
+            Self::Removed(_) => false,
+        }
+    }
+
+    pub fn template_field_kind(&self, template: Option<Template>) -> Option<TemplateFieldKind> {
+        match self {
+            Self::Active(field) => field.template_field_kind(template),
+            Self::Removed(removed) => removed.template_field_kind(template),
+        }
+    }
+}
+
+impl View {
+    /// Returns the session-scoped canonical entry identifier owned by Core.
+    pub fn entry_id(&self) -> Option<String> {
+        self.entry
+            .map(|entry| format!("{}/{entry}", self.revision.session()))
+    }
+
+    /// Active and removed fields merged in canonical display order (`Title`..`Url`, `Custom` A-Z, `Notes`).
+    pub fn ordered_fields(&self) -> Vec<ViewFieldItem<'_>> {
+        let mut items: Vec<_> = self
+            .form
+            .fields
+            .iter()
+            .map(ViewFieldItem::Active)
+            .chain(self.removed_fields.iter().map(ViewFieldItem::Removed))
+            .collect();
+        items.sort_by(|a, b| crate::view::compare_field_names(a.name(), b.name()));
+        items
+    }
+
+    pub fn compare_field_names(a: &str, b: &str) -> std::cmp::Ordering {
+        crate::view::compare_field_names(a, b)
+    }
+
+    pub fn entry_glyph(&self) -> EntryGlyphKind {
+        crate::view::entry_glyph(self.form.template, false, None)
+    }
+
+    pub fn tone_slot(&self) -> u8 {
+        let id = self.entry.unwrap_or(self.revision.draft).to_string();
+        crate::view::entry_tone_slot(&id)
+    }
 }
 
 /// The file identity comes from the same descriptor as the authenticated bytes.
@@ -130,6 +278,8 @@ pub(super) struct Authenticated {
     remote_version: Option<RemoteVersion>,
     base: [u8; 32],
     key_file: Option<Zeroizing<String>>,
+    /// Matched only by exact KDF parameters and composite key. A stale value is a cache miss.
+    kdf_key: Option<crate::kdbx::Kdbx4TransformedKey>,
 }
 
 impl Authenticated {
@@ -151,7 +301,20 @@ impl Authenticated {
             remote_version,
             base: Sha256::digest(encrypted).into(),
             key_file: key_file.map(|factor| Zeroizing::new(factor.to_owned())),
+            kdf_key: None,
         })
+    }
+
+    pub(super) fn with_kdf_key(
+        mut self,
+        kdf_key: Option<crate::kdbx::Kdbx4TransformedKey>,
+    ) -> Self {
+        self.kdf_key = kdf_key;
+        self
+    }
+
+    pub(super) fn kdf_key(&self) -> Option<&crate::kdbx::Kdbx4TransformedKey> {
+        self.kdf_key.as_ref()
     }
 
     pub(super) fn authenticated_source(&self) -> super::save::FileVersion {
@@ -184,6 +347,7 @@ struct Binding {
     remote_version: Option<RemoteVersion>,
     base: [u8; 32],
     entry: Option<Uuid>,
+    initial_group: Uuid,
     draft: Uuid,
     version: u64,
     dirty: bool,
@@ -204,6 +368,8 @@ struct Accepted {
     previous_version: u64,
     operation: u64,
     fingerprint: [u8; 32],
+    #[serde(skip)]
+    last_added_field: Option<Zeroizing<String>>,
 }
 
 #[derive(Clone, Serialize)]
@@ -213,42 +379,56 @@ struct Payload {
     totp: TotpEdit,
     history: History,
     accepted: Option<Accepted>,
+    /// Encoded bytes of `form` plus `totp`; cached, never serialized.
+    #[serde(skip)]
+    pair_bytes: usize,
 }
 
 impl Payload {
     fn new(form: Form) -> Result<Self, Error> {
         let totp = TotpEdit::Unchanged;
-        encode(&(&form, &totp))?;
+        let pair_bytes = pair_len(&form, &totp)?;
         Ok(Self {
             initial_form: form.fingerprint(&totp)?,
             form,
             totp,
             history: History::default(),
             accepted: None,
+            pair_bytes,
         })
     }
 
-    fn view(&self, binding: &Binding, session: &str) -> View {
+    fn view(&self, binding: &Binding, session: &str, include_last_added: bool) -> View {
         let retained_attachments = std::iter::once(&self.form)
             .chain(
                 self.history
                     .undo
                     .iter()
                     .chain(&self.history.redo)
-                    .map(|step| &step.form),
+                    .map(|step| &*step.form),
             )
             .flat_map(|form| form.attachments.iter().filter_map(|item| item.blob))
             .collect();
         let mut form = self.form.clone();
+        let supports_totp = form.supports_totp();
         let removed_fields = form.take_removed_fields();
+        let last_added_field = include_last_added
+            .then(|| {
+                self.accepted
+                    .as_ref()
+                    .and_then(|accepted| accepted.last_added_field.clone())
+            })
+            .flatten();
         View {
             revision: binding.revision(session),
             entry: binding.entry,
             dirty: binding.dirty,
+            supports_totp,
             can_undo: !self.history.undo.is_empty(),
             can_redo: !self.history.redo.is_empty(),
             available_standard_fields: form.available_standard_fields(),
             removed_fields,
+            last_added_field,
             form,
             retained_attachments,
         }
@@ -256,8 +436,9 @@ impl Payload {
 
     fn snapshot(&self) -> Snapshot {
         Snapshot {
-            form: self.form.clone(),
-            totp: self.totp.clone(),
+            form: Shared::new(self.form.clone()),
+            totp: Shared::new(self.totp.clone()),
+            pair_bytes: self.pair_bytes,
         }
     }
 
@@ -278,14 +459,14 @@ impl Payload {
                         && previous.field == input.field
                 })
         });
-        let changed = before.form != self.form || before.totp != self.totp;
+        let changed = *before.form != self.form || *before.totp != self.totp;
         let mut remember_input = changed || grouped;
         if changed {
-            encode(&(&self.form, &self.totp))?;
+            self.pair_bytes = pair_len(&self.form, &self.totp)?;
             if !grouped {
                 self.history.undo.push_back(before);
             } else if self.history.undo.back().is_some_and(|checkpoint| {
-                checkpoint.form == self.form && checkpoint.totp == self.totp
+                *checkpoint.form == self.form && *checkpoint.totp == self.totp
             }) {
                 self.history.undo.pop_back();
                 remember_input = false;
@@ -312,8 +493,9 @@ impl Payload {
         };
         let snapshot = from.pop_back().ok_or(Error::HistoryUnavailable)?;
         to.push_back(Snapshot {
-            form: std::mem::replace(&mut self.form, snapshot.form),
-            totp: std::mem::replace(&mut self.totp, snapshot.totp),
+            form: Shared::new(std::mem::replace(&mut self.form, snapshot.form.take())),
+            totp: Shared::new(std::mem::replace(&mut self.totp, snapshot.totp.take())),
+            pair_bytes: std::mem::replace(&mut self.pair_bytes, snapshot.pair_bytes),
         });
         self.history.previous_input = None;
         Ok(())
@@ -324,11 +506,52 @@ impl Payload {
     }
 }
 
+/// Cheaply clonable history entry; clones of a payload share snapshots.
+struct Shared<T>(Arc<T>);
+
+impl<T> Shared<T> {
+    fn new(value: T) -> Self {
+        Self(Arc::new(value))
+    }
+}
+
+impl<T: Clone> Shared<T> {
+    fn take(self) -> T {
+        Arc::try_unwrap(self.0).unwrap_or_else(|shared| (*shared).clone())
+    }
+}
+
+impl<T> Clone for Shared<T> {
+    fn clone(&self) -> Self {
+        Self(Arc::clone(&self.0))
+    }
+}
+
+impl<T> Deref for Shared<T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T: Serialize> Serialize for Shared<T> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
+    }
+}
+
 #[derive(Clone, Serialize)]
 struct Snapshot {
-    form: Form,
-    totp: TotpEdit,
+    form: Shared<Form>,
+    totp: Shared<TotpEdit>,
+    /// Encoded bytes of `form` plus `totp`; cached, never serialized.
+    #[serde(skip)]
+    pair_bytes: usize,
 }
+
+/// Bytes of the JSON object wrapping a snapshot: `{"form":` `,"totp":` `}`.
+const SNAPSHOT_FRAME_BYTES: usize = 17;
 
 #[derive(Clone, Default, Serialize)]
 struct History {
@@ -447,6 +670,74 @@ fn encode_bounded(value: &impl Serialize, limit: usize) -> Result<Zeroizing<Vec<
     Ok(buffer.bytes)
 }
 
+/// Encoded size without allocating; same limit and errors as `encode_bounded`.
+pub(super) fn counted_len(value: &impl Serialize, limit: usize) -> Result<usize, Error> {
+    struct Counter {
+        length: usize,
+        overflow: bool,
+        limit: usize,
+    }
+    impl std::io::Write for Counter {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            if bytes.len() > self.limit.saturating_sub(self.length) {
+                self.overflow = true;
+                return Err(std::io::ErrorKind::FileTooLarge.into());
+            }
+            self.length += bytes.len();
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut counter = Counter {
+        length: 0,
+        overflow: false,
+        limit,
+    };
+    serde_json::to_writer(&mut counter, value).map_err(|_| {
+        if counter.overflow {
+            Error::Limit
+        } else {
+            Error::ProtectionFailed
+        }
+    })?;
+    Ok(counter.length)
+}
+
+/// Encoded bytes of the form and TOTP edit; bounded like a `(form, totp)` pair.
+fn pair_len(form: &Form, totp: &TotpEdit) -> Result<usize, Error> {
+    let form_bytes = counted_len(form, MAX_DRAFT_BYTES)?;
+    let totp_bytes = counted_len(totp, MAX_DRAFT_BYTES)?;
+    // A JSON pair adds `[`, `,` and `]`.
+    if form_bytes + totp_bytes + 3 > MAX_DRAFT_BYTES {
+        return Err(Error::Limit);
+    }
+    Ok(form_bytes + totp_bytes)
+}
+
+impl Payload {
+    /// Exact `encode_bounded` size, from cached history sizes.
+    fn encoded_len(&mut self, limit: usize) -> Result<usize, Error> {
+        let undo = std::mem::take(&mut self.history.undo);
+        let redo = std::mem::take(&mut self.history.redo);
+        let base = counted_len(&*self, limit);
+        self.history.undo = undo;
+        self.history.redo = redo;
+        let mut total = base?;
+        for steps in [&self.history.undo, &self.history.redo] {
+            let bytes = steps
+                .iter()
+                .map(|step| step.pair_bytes + SNAPSHOT_FRAME_BYTES)
+                .sum::<usize>();
+            // Elements are comma separated; empty lists are already counted.
+            total += bytes + steps.len().saturating_sub(1);
+        }
+        Ok(total)
+    }
+}
+
 fn digest(value: &impl Serialize) -> Result<[u8; 32], Error> {
     Ok(Sha256::digest(&*encode(value)?).into())
 }
@@ -498,6 +789,13 @@ impl Store {
         revision: &Revision,
     ) -> bool {
         self.current_record(session, auth, revision).is_ok()
+    }
+
+    #[allow(dead_code)]
+    pub(super) fn save_origin(&self) -> Option<(bool, Uuid)> {
+        self.record
+            .as_ref()
+            .map(|record| (record.binding.entry.is_none(), record.binding.initial_group))
     }
 
     pub(super) fn save_source(
@@ -571,17 +869,19 @@ impl Store {
                 )
             }
         };
+        let initial_group = form.group;
         let payload = Payload::new(form)?;
         let binding = Binding {
             identity: auth.identity.clone(),
             remote_version: auth.remote_version.clone(),
             base: auth.base,
             entry,
+            initial_group,
             draft: Uuid::new_v4(),
             version: 0,
             dirty: false,
         };
-        let view = payload.view(&binding, &unlocked.workspace);
+        let view = payload.view(&binding, &unlocked.workspace, false);
         unlocked.drafts.record = Some(Record { binding, payload });
         Ok(view)
     }
@@ -593,9 +893,11 @@ impl Store {
         let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
         let revision = record.binding.revision(&unlocked.workspace);
         let record = self.current_record(&unlocked.workspace, auth, &revision)?;
-        Ok(Some(
-            record.payload.view(&record.binding, &unlocked.workspace),
-        ))
+        Ok(Some(record.payload.view(
+            &record.binding,
+            &unlocked.workspace,
+            false,
+        )))
     }
 
     fn update(
@@ -604,6 +906,13 @@ impl Store {
         operation: u64,
         change: Change,
     ) -> Result<View, Error> {
+        let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+        unlocked.drafts.check(&unlocked.workspace, auth, revision)?;
+        let known_tags: Vec<String> = if matches!(change, Change::SetTags(_)) {
+            super::workspace::known_tags(unlocked).into_iter().collect()
+        } else {
+            Vec::new()
+        };
         let session = &unlocked.workspace;
         let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
         let database = &unlocked.database;
@@ -622,7 +931,7 @@ impl Store {
                     &mut payload.totp,
                     is_new,
                     |group| editable_group(database, group),
-                    || super::workspace::tags(database).into_iter().collect(),
+                    || known_tags,
                 )
             },
         )?;
@@ -639,7 +948,7 @@ impl Store {
         operation: u64,
         fingerprint: [u8; 32],
         transition: Transition,
-        apply: impl FnOnce(&mut Payload, bool) -> Result<(), Error>,
+        apply: impl FnOnce(&mut Payload, bool) -> Result<Option<Zeroizing<String>>, Error>,
     ) -> Result<View, Error> {
         let record = self.check(session, auth, revision)?;
 
@@ -655,23 +964,31 @@ impl Store {
             if last.fingerprint != fingerprint {
                 return Err(Error::ConflictingRetry);
             }
-            return Ok(record.payload.view(&record.binding, session));
+            return Ok(record.payload.view(&record.binding, session, true));
         }
 
         let mut payload = record.payload.clone();
-        match transition {
-            Transition::Undo => payload.step_history(true)?,
-            Transition::Redo => payload.step_history(false)?,
+        let last_added_field = match transition {
+            Transition::Undo => {
+                payload.step_history(true)?;
+                None
+            }
+            Transition::Redo => {
+                payload.step_history(false)?;
+                None
+            }
             Transition::Edit(input) => {
                 let before = payload.snapshot();
-                apply(&mut payload, record.binding.entry.is_none())?;
+                let added = apply(&mut payload, record.binding.entry.is_none())?;
                 payload.record_edit(before, input, session)?;
+                added
             }
-        }
+        };
         payload.accepted = Some(Accepted {
             previous_version: revision.version,
             operation,
             fingerprint,
+            last_added_field,
         });
         let version = record.binding.version.checked_add(1).ok_or(Error::Limit)?;
         let binding = Binding {
@@ -680,15 +997,14 @@ impl Store {
             ..record.binding.clone()
         };
         loop {
-            match encode_bounded(&payload, MAX_PAYLOAD_BYTES) {
-                Err(Error::Limit) if payload.trim_history() => continue,
-                result => {
-                    result?;
-                    break;
-                }
+            match payload.encoded_len(MAX_PAYLOAD_BYTES) {
+                Ok(length) if length <= MAX_PAYLOAD_BYTES => break,
+                Ok(_) | Err(Error::Limit) if payload.trim_history() => continue,
+                Ok(_) => return Err(Error::Limit),
+                Err(error) => return Err(error),
             }
         }
-        let view = payload.view(&binding, session);
+        let view = payload.view(&binding, session, true);
         self.record = Some(Record { binding, payload });
         Ok(view)
     }
@@ -781,6 +1097,17 @@ impl Core {
         })
     }
 
+    /// Formal entry point sinking facade's default template and entry/group validation into Core.
+    pub fn begin_draft_for(
+        &self,
+        session: &str,
+        entry_id: Option<&str>,
+        group_id: Option<&str>,
+    ) -> Result<View, Error> {
+        let target = Target::resolve(entry_id, group_id)?;
+        self.begin_draft(session, target)
+    }
+
     pub fn resume_draft(&self, session: &str) -> Result<Option<View>, Error> {
         self.with(|s| {
             let unlocked = authorized(s.unlocked.as_ref(), session)?;
@@ -809,15 +1136,25 @@ impl Core {
     pub fn discard_draft(&self, session: &str, revision: &Revision) -> Result<(), Error> {
         self.with(|s| {
             s.ensure_draft_idle(session)?;
-            let unlocked = authorized_mut(s.unlocked.as_mut(), session)?;
-            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
-            unlocked.drafts.discard(session, auth, revision)?;
-            let holds_read = unlocked
-                .totp_setup
-                .as_ref()
-                .is_some_and(totp_setup::PendingTotpSetup::has_reading_reference);
-            if !holds_read {
-                unlocked.totp_setup = None;
+            let cleared_totp = {
+                let unlocked = authorized_mut(s.unlocked.as_mut(), session)?;
+                let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+                unlocked.drafts.discard(session, auth, revision)?;
+                let holds_read = unlocked
+                    .totp_setup
+                    .as_ref()
+                    .is_some_and(totp_setup::PendingTotpSetup::has_reading_reference);
+                if !holds_read {
+                    unlocked
+                        .totp_setup
+                        .take()
+                        .and_then(|setup| setup.receipt_token())
+                } else {
+                    None
+                }
+            };
+            if let Some(token) = cleared_totp {
+                s.tokens.remove(token);
             }
             Ok(())
         })
@@ -849,7 +1186,8 @@ impl Core {
                 Transition::Edit(None),
                 |payload, _| {
                     let value = value.ok_or(Error::GeneratorCandidateExpired)?;
-                    payload.form.set_value(fields::PASSWORD, value)
+                    payload.form.set_value(fields::PASSWORD, value)?;
+                    Ok(None)
                 },
             )?;
             if current.is_some() {
@@ -868,7 +1206,8 @@ impl super::State {
             .as_ref()
             .is_some_and(|vault| vault.workspace == session)
             && self
-                .pending_save
+                .save
+                .pending
                 .as_ref()
                 .is_some_and(|save| save.blocks_changes_to(self, session))
         {
@@ -881,6 +1220,31 @@ impl super::State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cached_payload_size_matches_the_encoded_payload_through_undo_and_redo() {
+        let mut payload = Payload::new(Form::new(Template::Login, Uuid::nil())).unwrap();
+        let check = |payload: &mut Payload| {
+            let exact = encode_bounded(&*payload, MAX_PAYLOAD_BYTES).unwrap().len();
+            assert_eq!(payload.encoded_len(MAX_PAYLOAD_BYTES).unwrap(), exact);
+        };
+        check(&mut payload);
+        for i in 1..=5 {
+            let before = payload.snapshot();
+            payload
+                .form
+                .set_value(fields::TITLE, Zeroizing::new("é".repeat(i * 3)))
+                .unwrap();
+            payload.record_edit(before, None, "synthetic").unwrap();
+            check(&mut payload);
+        }
+        for _ in 0..3 {
+            payload.step_history(true).unwrap();
+            check(&mut payload);
+        }
+        payload.step_history(false).unwrap();
+        check(&mut payload);
+    }
 
     #[test]
     fn accepting_more_than_the_history_limit_drops_only_the_oldest_steps() {
@@ -915,12 +1279,14 @@ mod tests {
             remote_version: None,
             base: [7; 32],
             key_file: None,
+            kdf_key: None,
         };
         let binding = Binding {
             identity: auth.identity.clone(),
             remote_version: auth.remote_version.clone(),
             base: auth.base,
             entry: None,
+            initial_group: Uuid::nil(),
             draft: Uuid::new_v4(),
             version: 0,
             dirty: false,
@@ -942,7 +1308,7 @@ mod tests {
             Transition::Edit(None),
             |payload, _| {
                 payload.form.fields[0].value = Zeroizing::new("x".repeat(MAX_DRAFT_BYTES));
-                Ok(())
+                Ok(None)
             },
         );
         assert_eq!(result.err(), Some(Error::Limit));
@@ -962,12 +1328,14 @@ mod tests {
             remote_version: None,
             base: [7; 32],
             key_file: None,
+            kdf_key: None,
         };
         let binding = Binding {
             identity: auth.identity.clone(),
             remote_version: auth.remote_version.clone(),
             base: auth.base,
             entry: None,
+            initial_group: Uuid::nil(),
             draft: Uuid::new_v4(),
             version: 1,
             dirty: true,
@@ -996,5 +1364,23 @@ mod tests {
             store.current_record("session", &auth, &revision).err(),
             Some(Error::BaseChanged)
         );
+    }
+
+    #[test]
+    fn attachment_slow_save_warning_uses_10_mib_threshold() {
+        let just_under = Attachment {
+            name: Zeroizing::new("under.bin".into()),
+            size: attachments::SLOW_SAVE_ATTACHMENT_BYTES - 1,
+            state: AttachmentState::Saved,
+            blob: None,
+        };
+        let at_threshold = Attachment {
+            name: Zeroizing::new("large.bin".into()),
+            size: attachments::SLOW_SAVE_ATTACHMENT_BYTES,
+            state: AttachmentState::Added,
+            blob: None,
+        };
+        assert!(!just_under.slow_save_warning());
+        assert!(at_threshold.slow_save_warning());
     }
 }

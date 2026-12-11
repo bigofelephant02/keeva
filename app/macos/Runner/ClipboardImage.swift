@@ -15,16 +15,39 @@ struct ClipboardImageReader {
   }
 
   func readPNG(maxEdgePx: Int, maxBytes: Int) -> Result<Data, PlatformImageError> {
-    guard maxEdgePx > 0, maxBytes > 0 else { return .failure(.tooLarge) }
+    guard maxEdgePx > 0, maxBytes > 0 else { return .failure(.failed) }
+    switch readPasteboardBytes(maxBytes: maxBytes) {
+    case .failure(let error):
+      return .failure(error)
+    case .success(let raw):
+      return Self.processPasteboardBytes(raw, maxEdgePx: maxEdgePx, maxBytes: maxBytes)
+    }
+  }
+
+  func readPasteboardBytes(maxBytes: Int) -> Result<(png: Data?, tiff: Data?), PlatformImageError> {
+    guard maxBytes > 0 else { return .failure(.failed) }
+    if let png = pasteboard.data(forType: .png) {
+      guard png.count <= maxBytes else { return .failure(.tooLarge) }
+      guard png.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) else { return .failure(.failed) }
+      return .success((png: png, tiff: nil))
+    }
+    guard let tiff = pasteboard.data(forType: .tiff) else { return .failure(.empty) }
+    guard tiff.count <= maxBytes else { return .failure(.tooLarge) }
+    return .success((png: nil, tiff: tiff))
+  }
+
+  static func processPasteboardBytes(
+    _ raw: (png: Data?, tiff: Data?),
+    maxEdgePx: Int,
+    maxBytes: Int
+  ) -> Result<Data, PlatformImageError> {
+    guard maxEdgePx > 0, maxBytes > 0 else { return .failure(.failed) }
     do {
-      if let png = pasteboard.data(forType: .png) {
-        guard png.count <= maxBytes else { return .failure(.tooLarge) }
-        guard png.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) else { return .failure(.failed) }
+      if let png = raw.png {
         _ = try boundedSource(png, maxEdgePx: maxEdgePx)
         return .success(png)
       }
-      guard let tiff = pasteboard.data(forType: .tiff) else { return .failure(.empty) }
-      guard tiff.count <= maxBytes else { return .failure(.tooLarge) }
+      guard let tiff = raw.tiff else { return .failure(.empty) }
       let source = try boundedSource(tiff, maxEdgePx: maxEdgePx)
       let options = [kCGImageSourceShouldCache: false] as CFDictionary
       guard let image = CGImageSourceCreateImageAtIndex(source, 0, options) else { return .failure(.failed) }
@@ -44,7 +67,7 @@ struct ClipboardImageReader {
   }
 
   /// ImageIO reads metadata with caching disabled before any pixel allocation.
-  private func boundedSource(_ data: Data, maxEdgePx: Int) throws -> CGImageSource {
+  private static func boundedSource(_ data: Data, maxEdgePx: Int) throws -> CGImageSource {
     let options = [kCGImageSourceShouldCache: false] as CFDictionary
     guard let source = CGImageSourceCreateWithData(data as CFData, options),
           let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any],
