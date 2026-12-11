@@ -831,10 +831,13 @@ fn c_23_locked_request_continues_only_after_native_unlock() {
         f.platform.window_visible && f.platform.sent_frames.is_empty(),
         "C-23 browser unlock only activates the native window"
     );
-    let unlock = f.core.submit_access(AccessIntent::UnlockWithPassword {
-        id: vault,
-        secret: Zeroizing::new(PASSWORD.to_owned()),
-    });
+    let unlock = f.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: vault,
+            secret: Zeroizing::new(PASSWORD.to_owned()),
+        },
+        client.now,
+    );
     drive(&f.core, &mut f.platform, unlock, client.now);
     let ready = client.read(&mut f.platform);
     assert!(

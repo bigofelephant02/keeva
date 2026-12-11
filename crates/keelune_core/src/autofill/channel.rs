@@ -3,18 +3,21 @@ mod identity;
 pub use identity::Identity;
 
 use super::EXTENSION_ORIGIN;
+use super::protocol_constants;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use curve25519_dalek::montgomery::MontgomeryPoint;
 use serde::{Deserialize, Serialize};
 use snow::{Builder, HandshakeState, TransportState};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
 use zeroize::Zeroizing;
 
 const PROTOCOL: &str = "Noise_XX_25519_AESGCM_SHA256";
-pub(super) const MAX_FRAME_BYTES: usize = 96 * 1024;
-const MAX_NOISE: usize = 65535;
-const CAPABILITIES: u32 = 31;
-pub(super) const ENROLLMENT_TIMEOUT: Duration = Duration::from_secs(90);
+pub(super) const MAX_FRAME_BYTES: usize = protocol_constants::MAX_IPC_BYTES;
+const MAX_NOISE: usize = protocol_constants::MAX_NOISE_BYTES;
+const MAX_NOISE_PLAINTEXT: usize = protocol_constants::MAX_NOISE_PLAINTEXT_BYTES;
+const MAX_BODY_BASE64URL: usize = protocol_constants::MAX_NOISE_BASE64URL_BYTES;
+const CAPABILITIES: u32 = protocol_constants::CAPABILITY_MASK;
+pub(super) const ENROLLMENT_TIMEOUT_MS: u64 = protocol_constants::ENROLLMENT_TIMEOUT_MS;
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub struct ChannelError;
@@ -117,26 +120,36 @@ pub struct Channel {
     capabilities: u32,
     revision: u64,
     host_public: [u8; 32],
-    deadline: Instant,
+    started_ms: u64,
+    deadline_ms: u64,
+    clock: Arc<dyn crate::Clock>,
 }
 
 impl Channel {
-    pub fn new(identity: &Identity) -> Result<Self, ChannelError> {
+    pub fn new(identity: &Identity, clock: Arc<dyn crate::Clock>) -> Result<Self, ChannelError> {
         let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
         let handshake = Builder::new(PROTOCOL.parse()?)
             .local_private_key(identity.private.as_slice())?
             .prologue(prologue.as_bytes())?
             .build_responder()?;
-        Ok(Self::start(handshake, identity, CAPABILITIES))
+        Ok(Self::start(handshake, identity, CAPABILITIES, clock))
     }
 
-    fn start(handshake: HandshakeState, identity: &Identity, capabilities: u32) -> Self {
+    fn start(
+        handshake: HandshakeState,
+        identity: &Identity,
+        capabilities: u32,
+        clock: Arc<dyn crate::Clock>,
+    ) -> Self {
+        let started_ms = clock.monotonic_ms();
         Self {
             phase: Phase::Handshake(Box::new(handshake)),
             capabilities,
             revision: identity.revision,
             host_public: identity.public,
-            deadline: Instant::now() + ENROLLMENT_TIMEOUT,
+            started_ms,
+            deadline_ms: started_ms.saturating_add(ENROLLMENT_TIMEOUT_MS),
+            clock,
         }
     }
 
@@ -148,7 +161,7 @@ impl Channel {
         match &self.phase {
             Phase::Closed => true,
             Phase::Encrypted(ch) if matches!(ch.auth, Auth::Ready(_)) => false,
-            _ => Instant::now() >= self.deadline,
+            _ => !(self.started_ms..self.deadline_ms).contains(&self.clock.monotonic_ms()),
         }
     }
 
@@ -184,7 +197,7 @@ impl Channel {
             return Err(ChannelError);
         }
         let packet: Packet<'_> = serde_json::from_slice(bytes).map_err(|_| ChannelError)?;
-        if packet.v != 1 || packet.body.len() > 87_380 {
+        if packet.v != 1 || packet.body.len() > MAX_BODY_BASE64URL {
             return Err(ChannelError);
         }
         let cipher = URL_SAFE_NO_PAD
@@ -319,7 +332,7 @@ impl Channel {
 
 impl Encrypted {
     fn encrypt(&mut self, plain: &[u8]) -> Result<Vec<u8>, ChannelError> {
-        if plain.len() > MAX_NOISE - 16 {
+        if plain.len() > MAX_NOISE_PLAINTEXT {
             return Err(ChannelError);
         }
         let mut cipher = vec![0; plain.len() + 16];

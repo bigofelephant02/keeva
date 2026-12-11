@@ -65,6 +65,9 @@ impl Fixture {
                 last_positive_history_size: None,
                 pending_url: None,
                 pending_export: None,
+                pending_import: None,
+                pending_vault_export: None,
+                browse_index: None,
                 draft_auth: Some(authenticated),
                 source_mode: crate::remote::SourceMode::Online,
                 snapshot: 1,
@@ -72,6 +75,7 @@ impl Fixture {
                 last_activity_ms: 0,
                 lock_at_ms: 100,
                 digest,
+                key_file: Some(self.key_file.clone()),
             });
         });
     }
@@ -571,4 +575,220 @@ fn repeated_creation_keeps_id_and_requires_a_title() {
                 .is_none_or(|history| history.get_entries().is_empty())
         );
     }
+}
+
+#[test]
+fn write_byte_budget_uses_zero_alloc_counter_matching_encoded_len() {
+    let mut form = Form::new(Template::Login, Uuid::nil());
+    form.set_value(fields::TITLE, Zeroizing::new("Synthé".repeat(128)))
+        .unwrap();
+    let totp_edit = super::super::TotpEdit::Set(Zeroizing::new(
+        "otpauth://totp/Synthetic:user?secret=JBSWY3DPEHPK3PXP".into(),
+    ));
+    let expected = encode(&(&form, &totp_edit)).unwrap().len();
+    let counted = super::super::counted_len(&(&form, &totp_edit), MAX_DRAFT_BYTES).unwrap();
+    assert_eq!(counted, expected);
+}
+
+#[test]
+fn draft_projections_and_begin_draft_for_and_save_outcome_navigation() {
+    let mut database = source();
+    let other_group = database.root_mut().add_group().id().uuid();
+    let totp_card_id = {
+        let mut root = database.root_mut();
+        let mut entry = root.add_entry();
+        entry.set_unprotected("Keeplune.Type", Template::BankCard.key());
+        entry.set_unprotected(fields::TITLE, "Card with OTP");
+        entry.set_protected(
+            totp::FIELD,
+            "otpauth://totp/Fixture?secret=JBSWY3DPEHPK3PXP",
+        );
+        entry.id()
+    };
+    let fixture = Fixture::new(&database);
+    let core = &fixture.core;
+
+    // begin_draft_for sinks defaults and group validation into Core.
+    assert_eq!(
+        core.begin_draft_for(SESSION, None, Some("not-a-uuid"))
+            .err(),
+        Some(Error::InvalidGroup)
+    );
+    let existing_ref = format!("{SESSION}/{}", totp_card_id.uuid());
+    assert_eq!(
+        core.begin_draft_for(SESSION, Some(&existing_ref), Some(&other_group.to_string()))
+            .err(),
+        Some(Error::InvalidGroup)
+    );
+
+    // Existing BankCard with configured TOTP still supports TOTP.
+    let existing_card = core
+        .begin_draft_for(SESSION, Some(&existing_ref), None)
+        .unwrap();
+    assert!(existing_card.supports_totp);
+    assert!(existing_card.last_added_field.is_none());
+    core.discard_draft(SESSION, &existing_card.revision)
+        .unwrap();
+
+    // New BankCard without TOTP does not support TOTP; Login does.
+    let card_draft = core
+        .begin_draft(
+            SESSION,
+            Target::New {
+                template: Template::BankCard,
+                group: Some(other_group),
+            },
+        )
+        .unwrap();
+    assert!(!card_draft.supports_totp);
+    core.discard_draft(SESSION, &card_draft.revision).unwrap();
+
+    let login = core.begin_draft_for(SESSION, None, None).unwrap();
+    assert!(login.supports_totp);
+    assert!(login.last_added_field.is_none());
+
+    // Password remains secret even when stored protection bit is toggled off.
+    let unprotected_pw = fixture.update(
+        login,
+        1,
+        Change::SetProtection {
+            field: fields::PASSWORD.into(),
+            protected: false,
+        },
+    );
+    let ordered = unprotected_pw.ordered_fields();
+    let pw_item = ordered
+        .iter()
+        .find(|item| item.name() == fields::PASSWORD)
+        .unwrap();
+    assert!(!pw_item.is_protected());
+    assert!(pw_item.is_secret());
+
+    // last_added_field tracks AddField and AddStandardField (including retry), then clears.
+    let retry_base_rev = unprotected_pw.revision.clone();
+    let added_custom = fixture.update(
+        unprotected_pw,
+        2,
+        Change::AddField {
+            name: Zeroizing::new("ApiKey".into()),
+            value: Zeroizing::new("synthetic-key".into()),
+            protected: true,
+        },
+    );
+    assert_eq!(
+        added_custom.last_added_field.as_deref().map(|s| s.as_str()),
+        Some("ApiKey")
+    );
+    let retried_custom = core
+        .update_draft(
+            SESSION,
+            &retry_base_rev,
+            2,
+            Change::AddField {
+                name: Zeroizing::new("ApiKey".into()),
+                value: Zeroizing::new("synthetic-key".into()),
+                protected: true,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        retried_custom
+            .last_added_field
+            .as_deref()
+            .map(|s| s.as_str()),
+        Some("ApiKey")
+    );
+    let switched = fixture.update(
+        retried_custom,
+        3,
+        Change::SetTemplate {
+            template: Template::SecureNote,
+            confirmed: true,
+        },
+    );
+    assert!(switched.last_added_field.is_none());
+    let added_std = core
+        .update_draft(
+            SESSION,
+            &switched.revision,
+            4,
+            Change::AddStandardField {
+                field: StandardField::Url,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        added_std.last_added_field.as_deref().map(|s| s.as_str()),
+        Some(fields::URL)
+    );
+    let removed = fixture.update(
+        added_std,
+        5,
+        Change::RemoveField {
+            field: fields::URL.into(),
+        },
+    );
+    assert!(removed.last_added_field.is_none());
+    let readded_std = fixture.update(
+        removed,
+        6,
+        Change::AddStandardField {
+            field: StandardField::Url,
+        },
+    );
+    assert_eq!(
+        readded_std.last_added_field.as_deref().map(|s| s.as_str()),
+        Some(fields::URL)
+    );
+    let after_value = fixture.update(readded_std, 7, title("Done"));
+    assert!(after_value.last_added_field.is_none());
+
+    // SaveOutcome navigation scope target rules.
+    use crate::workspace::Scope;
+    let group_str = other_group.to_string();
+    let new_outcome = SaveOutcome::resolve(
+        "s/e".into(),
+        group_str.clone(),
+        true,
+        None,
+        &Scope::All,
+        true,
+    );
+    assert_eq!(new_outcome.target_scope, Scope::Group(group_str.clone()));
+    assert!(new_outcome.clear_search && new_outcome.remember_scope);
+
+    let moved_outcome = SaveOutcome::resolve(
+        "s/e".into(),
+        group_str.clone(),
+        false,
+        Some(Uuid::nil()),
+        &Scope::All,
+        true,
+    );
+    assert!(moved_outcome.group_changed);
+    assert_eq!(moved_outcome.target_scope, Scope::Group(group_str.clone()));
+    assert!(moved_outcome.clear_search && moved_outcome.remember_scope);
+
+    let kept_tag = SaveOutcome::resolve(
+        "s/e".into(),
+        group_str.clone(),
+        false,
+        Some(other_group),
+        &Scope::Tag("work".into()),
+        true,
+    );
+    assert!(!kept_tag.group_changed);
+    assert_eq!(kept_tag.target_scope, Scope::Tag("work".into()));
+    assert!(!kept_tag.clear_search && !kept_tag.remember_scope);
+
+    let dropped_tag = SaveOutcome::resolve(
+        "s/e".into(),
+        group_str.clone(),
+        false,
+        Some(other_group),
+        &Scope::Tag("work".into()),
+        false,
+    );
+    assert_eq!(dropped_tag.target_scope, Scope::Group(group_str));
+    assert!(dropped_tag.clear_search && dropped_tag.remember_scope);
 }

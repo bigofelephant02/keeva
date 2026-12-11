@@ -32,7 +32,7 @@ class WebAuthTest {
     }
 
     @Test
-    fun rejectsNonHttpsOrUnsupportedCallbackSchemeWithoutLaunching() {
+    fun rejectsNonHttpsOrInvalidRfc3986CallbackSchemeWithoutLaunching() {
         val launched = mutableListOf<String>()
         val adapter = AndroidWebAuth(object : CustomTabsBackend {
             override fun launch(authUrl: String) {
@@ -45,8 +45,21 @@ class WebAuthTest {
             "https:opaque" to "keelune",
             "https://example.invalid/has space" to "keelune",
             "https://example.invalid/\u0000" to "keelune",
-            "https://example.invalid/authorize" to "other",
             "https://example.invalid/authorize" to "",
+            "https://example.invalid/authorize" to "1scheme",
+            "https://example.invalid/authorize" to "bad_scheme",
+            "https://example.invalid/authorize" to "bad:scheme",
+            "https://example.invalid/authorize" to "bad scheme",
+            "https://example.invalid/authorize" to "http",
+            "https://example.invalid/authorize" to "https",
+            "https://example.invalid/authorize" to "HTTP",
+            "https://example.invalid/authorize" to "file",
+            "https://example.invalid/authorize" to "data",
+            "https://example.invalid/authorize" to "javascript",
+            "https://example.invalid/authorize" to "JavaScript",
+            "https://example.invalid/authorize" to "js",
+            "https://example.invalid/authorize" to "about",
+            "https://example.invalid/authorize" to "blob",
         )
         for ((authUrl, scheme) in invalidRequests) {
             val replies = mutableListOf<Result<String>>()
@@ -55,6 +68,70 @@ class WebAuthTest {
             assertEquals("failed", (replies.single().exceptionOrNull() as WebAuthException).code)
         }
         assertTrue("Invalid input must never open a system tab", launched.isEmpty())
+    }
+
+    @Test
+    fun acceptsValidRfc3986SchemesAndMatchesCallbackCaseInsensitively() {
+        val launched = mutableListOf<String>()
+        val adapter = AndroidWebAuth(object : CustomTabsBackend {
+            override fun launch(authUrl: String) {
+                launched.add(authUrl)
+            }
+        })
+        val authUrl = "https://example.invalid/authorize?state=synthetic"
+        for ((requestedScheme, callbackUri) in listOf(
+            "keelune-test" to "KEELUNE-TEST://callback?code=one",
+            "app.auth+v2" to "App.Auth+V2://done?code=two",
+        )) {
+            val replies = mutableListOf<Result<String>>()
+            adapter.open(authUrl, requestedScheme, replies::add)
+            adapter.onNewIntent("not-a-uri-without-colon")
+            assertTrue(replies.isEmpty())
+            adapter.onNewIntent(callbackUri)
+            assertEquals(1, replies.size)
+            assertEquals(callbackUri, replies.single().getOrThrow())
+        }
+        assertEquals(2, launched.size)
+    }
+
+    @Test
+    fun onNewIntentArrivingAfterOnResumeBeforeCancelRunsWinsSafely() {
+        val queued = ArrayDeque<Runnable>()
+        val adapter = AndroidWebAuth(
+            backend = object : CustomTabsBackend {
+                override fun launch(authUrl: String) = Unit
+            },
+            cancelPoster = { runnable -> queued.addLast(runnable) },
+        )
+        val firstReplies = mutableListOf<Result<String>>()
+        val callbackUri = "keelune-test://callback?code=race-win"
+        adapter.open("https://example.invalid/authorize", "keelune-test", firstReplies::add)
+        adapter.onPause()
+        adapter.onResume()
+        assertEquals(1, queued.size)
+
+        // Callback arrives on the next looper message before the posted resume-cancel runs.
+        adapter.onNewIntent(callbackUri)
+        assertEquals(1, firstReplies.size)
+        assertEquals(callbackUri, firstReplies.single().getOrThrow())
+
+        // Start a second authorization before the stale resume-cancel task executes.
+        val secondReplies = mutableListOf<Result<String>>()
+        adapter.open("https://example.invalid/authorize2", "keelune-test", secondReplies::add)
+        while (queued.isNotEmpty()) {
+            queued.removeFirst().run()
+        }
+        assertTrue("Stale resume-cancel must not affect completed or new calls", secondReplies.isEmpty())
+        assertEquals(1, firstReplies.size)
+
+        // When no callback arrives, flushing the posted resume-cancel cancels the second call once.
+        adapter.onPause()
+        adapter.onResume()
+        while (queued.isNotEmpty()) {
+            queued.removeFirst().run()
+        }
+        assertEquals(1, secondReplies.size)
+        assertEquals("cancelled", (secondReplies.single().exceptionOrNull() as WebAuthException).code)
     }
 
     @Test
@@ -175,6 +252,42 @@ class WebAuthTest {
         assertTrue("An ordinary VIEW handler is not an authorization fallback", unsupported.launches.isEmpty())
     }
 
+    @Test
+    fun rejectsUnregisteredCallbackSchemeAndHardensSingleSettleCancellation() {
+        val system = FakeCustomTabsSystem(
+            defaultPackage = "synthetic.tabs",
+            supportedPackages = setOf("synthetic.tabs"),
+            registeredSchemes = setOf("keelune"),
+        )
+        val adapter = AndroidWebAuth(AndroidCustomTabsBackend(system))
+
+        val mismatchedReplies = mutableListOf<Result<String>>()
+        adapter.open("https://example.invalid/authorize", "other-scheme", mismatchedReplies::add)
+        assertEquals(1, mismatchedReplies.size)
+        assertEquals("failed", (mismatchedReplies.single().exceptionOrNull() as WebAuthException).code)
+        assertTrue(system.launches.isEmpty())
+
+        // Duplicate onResume() and reentrant close() inside callback settle strictly once.
+        val queued = ArrayDeque<Runnable>()
+        val cancelAdapter = AndroidWebAuth(
+            backend = AndroidCustomTabsBackend(system),
+            cancelPoster = { runnable -> queued.addLast(runnable) },
+        )
+        val cancelReplies = mutableListOf<Result<String>>()
+        cancelAdapter.open("https://example.invalid/authorize", "keelune") { result ->
+            cancelReplies.add(result)
+            cancelAdapter.close()
+        }
+        cancelAdapter.onPause()
+        cancelAdapter.onResume()
+        cancelAdapter.onResume()
+        assertEquals("Duplicate onResume must post cancel at most once", 1, queued.size)
+        queued.removeFirst().run()
+        cancelAdapter.onNewIntent("keelune://auth/dropbox?code=late")
+        assertEquals(1, cancelReplies.size)
+        assertEquals("cancelled", (cancelReplies.single().exceptionOrNull() as WebAuthException).code)
+    }
+
     private fun assertSupportedCandidateLaunches(defaultPackage: String?) {
         val authUrl = "https://example.invalid/authorize?state=synthetic"
         val system = FakeCustomTabsSystem(defaultPackage, setOf("synthetic.tabs"))
@@ -191,8 +304,12 @@ class WebAuthTest {
     private class FakeCustomTabsSystem(
         private val defaultPackage: String?,
         private val supportedPackages: Set<String>,
+        private val registeredSchemes: Set<String>? = null,
     ) : CustomTabsSystem {
         val launches = mutableListOf<Pair<String, String>>()
+
+        override fun handlesCallbackScheme(callbackScheme: String): Boolean =
+            registeredSchemes == null || registeredSchemes.any { it.equals(callbackScheme, ignoreCase = true) }
 
         override fun candidatePackages(): List<String> = listOf("synthetic.tabs")
 

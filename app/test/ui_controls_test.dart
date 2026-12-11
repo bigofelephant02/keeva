@@ -1044,4 +1044,187 @@ void main() {
       expect(header.right, formBody.right);
     }
   });
+
+  testWidgets(
+    'SettingsActionRow adapts between wide horizontal and compact stacked layouts',
+    (t) async {
+      Future<void> mountRow({
+        required Size size,
+        bool? compact,
+        String? subtitle,
+        List<Widget> actions = const [],
+        Color? titleColor,
+        double scale = 1.0,
+      }) async {
+        t.view
+          ..devicePixelRatio = 1
+          ..physicalSize = size;
+        addTearDown(t.view.reset);
+        await t.pumpWidget(
+          MaterialApp(
+            theme: keeluneTheme(brightness: Brightness.light),
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: size,
+                textScaler: TextScaler.linear(scale),
+              ),
+              child: Scaffold(
+                body: KFocusVisibility(
+                  child: SettingsRows(
+                    children: [
+                      SettingsActionRow(
+                        key: const Key('action-row'),
+                        title: '诊断日志状态',
+                        subtitle: subtitle,
+                        compact: compact,
+                        titleColor: titleColor,
+                        actions: actions,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+      }
+
+      // Wide: actions sit to the right of title/subtitle on the same band.
+      await mountRow(
+        size: const Size(800, 600),
+        subtitle: '仅存于本机',
+        actions: [
+          KButton('导出…', key: const Key('act-1'), onPressed: () {}),
+          KButton('清除', key: const Key('act-2'), onPressed: () {}),
+        ],
+      );
+      expect(
+        t.getTopRight(find.text('诊断日志状态')).dx,
+        lessThan(t.getTopLeft(find.byKey(const Key('act-1'))).dx),
+      );
+      expect(
+        t.getTopLeft(find.text('仅存于本机')).dy,
+        greaterThan(t.getTopLeft(find.text('诊断日志状态')).dy),
+      );
+
+      // Compact (default from width < KBreakpoint.medium): actions stack below label.
+      await mountRow(
+        size: const Size(390, 844),
+        subtitle: '支持系统自动填充与凭据管理器',
+        scale: 1.3,
+        actions: [KButton('系统设置…', key: const Key('act-1'), onPressed: () {})],
+      );
+      expect(
+        t.getTopLeft(find.byKey(const Key('act-1'))).dy,
+        greaterThanOrEqualTo(t.getBottomLeft(find.text('支持系统自动填充与凭据管理器')).dy),
+      );
+      expect(t.takeException(), isNull);
+
+      // Label only + custom titleColor without actions.
+      await mountRow(
+        size: const Size(800, 600),
+        titleColor: KColors.light.error,
+      );
+      expect(
+        t.widget<Text>(find.text('诊断日志状态')).style?.color,
+        KColors.light.error,
+      );
+    },
+  );
+
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.iOS]) {
+    testWidgets(
+      '${platform.name}: KMenuRow reserveLeading aligns label with iconed row',
+      (t) async {
+        await t.pumpWidget(
+          _host(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                KMenuRow(
+                  label: '新建子分组',
+                  leading: const GlyphIcon(Glyph.folderAdd),
+                  onPressed: () {},
+                ),
+                KMenuRow(label: '重命名', reserveLeading: true, onPressed: () {}),
+                KMenuRow(label: '无留白', onPressed: () {}),
+              ],
+            ),
+            platform: platform,
+          ),
+        );
+        final iconedText = t.getTopLeft(find.text('新建子分组'));
+        final reservedText = t.getTopLeft(find.text('重命名'));
+        final plainText = t.getTopLeft(find.text('无留白'));
+        expect(reservedText.dx, iconedText.dx);
+        expect(plainText.dx, lessThan(reservedText.dx));
+      },
+    );
+  }
+
+  for (final material in KSurfaceMaterial.values) {
+    testWidgets(
+      '${material.name}: KButton danger capsule uses errorContainer while non-capsule danger stays transparent',
+      (t) async {
+        await t.pumpWidget(
+          MaterialApp(
+            theme: keeluneTheme(
+              brightness: Brightness.light,
+              surfaceMaterial: material,
+            ).copyWith(platform: TargetPlatform.macOS),
+            home: Scaffold(
+              body: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  KButton(
+                    '清空回收站',
+                    key: const Key('danger-capsule'),
+                    kind: KButtonKind.danger,
+                    layout: KButtonLayout.compact,
+                    capsule: true,
+                    onPressed: () {},
+                  ),
+                  KButton(
+                    '移除',
+                    key: const Key('danger-plain'),
+                    kind: KButtonKind.danger,
+                    layout: KButtonLayout.form,
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        final c = KUi.of(t.element(find.byKey(const Key('danger-capsule'))))
+            .colors;
+        BoxDecoration surfaceOf(String key) =>
+            t
+                    .widget<DecoratedBox>(
+                      find.descendant(
+                        of: find.byKey(Key(key)),
+                        matching: find.byKey(const Key('k-action-surface')),
+                      ),
+                    )
+                    .decoration
+                as BoxDecoration;
+
+        final capsuleDeco = surfaceOf('danger-capsule');
+        expect(capsuleDeco.color, c.errorContainer);
+        expect(capsuleDeco.borderRadius, BorderRadius.circular(KRadius.pill));
+        expect(capsuleDeco.border, isNotNull);
+        expect(
+          t.widget<Text>(find.text('清空回收站')).style?.color,
+          c.onErrorContainer,
+        );
+
+        final plainDeco = surfaceOf('danger-plain');
+        expect(plainDeco.color?.a, 0);
+        expect(plainDeco.border, isNull);
+        expect(t.widget<Text>(find.text('移除')).style?.color, c.error);
+      },
+    );
+  }
 }

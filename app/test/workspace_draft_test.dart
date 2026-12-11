@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/menu.dart';
 import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
@@ -25,14 +26,14 @@ import 'support/workspace_fixture.dart';
 import 'support/workspace_harness.dart';
 
 class _OrderedFieldsFixture extends WorkspaceDraftFixture {
-  bool scrambleFields = false;
+  bool withCustomFields = false;
   EntryDetailView? savedEntry;
   GroupNodeView? customRoot;
 
   @override
   void resetDraft() {
     super.resetDraft();
-    scrambleFields = false;
+    withCustomFields = false;
     savedEntry = null;
     customRoot = null;
   }
@@ -47,6 +48,7 @@ class _OrderedFieldsFixture extends WorkspaceDraftFixture {
     return WorkspaceStartView(
       session: start.session,
       groups: root,
+      recycleGroups: start.recycleGroups,
       tags: start.tags,
       scope: start.scope,
       writeRestriction: start.writeRestriction,
@@ -54,6 +56,11 @@ class _OrderedFieldsFixture extends WorkspaceDraftFixture {
       favoriteEntries: start.favoriteEntries,
     );
   }
+
+  @override
+  List<DraftGroupView> crateApiWorkspaceWorkspaceDraftGroups({
+    required String session,
+  }) => flattenDraftGroups(customRoot ?? workspaceGroupsRoot);
 
   @override
   EntryDetailView crateApiWorkspaceWorkspaceEntry({
@@ -65,13 +72,14 @@ class _OrderedFieldsFixture extends WorkspaceDraftFixture {
       session: session,
       id: id,
     );
-    if (!scrambleFields) return detail;
+    if (!withCustomFields) return detail;
     return EntryDetailView(
       id: detail.id,
       fields: [
-        const FieldViewDto(key: 'Zulu', protected: false, value: '合成字段二'),
-        ...detail.fields.reversed,
-        const FieldViewDto(key: 'Alpha', protected: false, value: '合成字段一'),
+        ...detail.fields.take(4),
+        fieldView(key: 'Alpha', value: '合成字段一'),
+        fieldView(key: 'Zulu', value: '合成字段二'),
+        ...detail.fields.skip(4),
       ],
       notes: detail.notes,
       tags: detail.tags,
@@ -89,13 +97,15 @@ class _OrderedFieldsFixture extends WorkspaceDraftFixture {
       entryId: entryId,
       groupId: groupId,
     );
-    if (!scrambleFields) return draft;
+    if (!withCustomFields) return draft;
+    final standard = draft.fields.where((field) => field.fixedName).toList();
     return current = draftProjection(
       draft,
       fields: [
-        draftField('Zulu', '合成字段二', fixed: false),
-        ...draft.fields.reversed.where((field) => field.fixedName),
+        ...standard.take(4),
         draftField('Alpha', '合成字段一', fixed: false),
+        draftField('Zulu', '合成字段二', fixed: false),
+        ...standard.skip(4),
       ],
     );
   }
@@ -269,7 +279,7 @@ void main() {
   });
 
   testWidgets('阅读和编辑按相同顺序显示字段，备注最后', (t) async {
-    api.scrambleFields = true;
+    api.withCustomFields = true;
     await mountWorkspace(t, api, size: const Size(1280, 1500));
     await tapWorkspace(t, 'entry-synthetic');
     const order = ['UserName', 'Password', 'URL', 'Alpha', 'Zulu', 'Notes'];
@@ -652,15 +662,12 @@ void main() {
     api.browseReply = (call) => workspacePage(
       entries: [
         if (id != null)
-          BrowseEntryView(
+          browseEntry(
             id: id!,
             title: '测试',
             template: DraftTemplateView.login,
             groupId: 'root',
             groupName: '根分组',
-            favorite: false,
-            safeNote: false,
-            recycled: false,
             titleSection: 'C',
           ),
       ],
@@ -679,7 +686,18 @@ void main() {
         effects: const [],
         events: [
           EventView.save(
-            event: SaveEventView.saved(entryId: id!, groupId: 'root'),
+            event: SaveEventView.saved(
+              entryId: id!,
+              groupId: 'root',
+              newlyCreated: true,
+              groupChanged: false,
+              targetScope: const BrowseScopeView(
+                kind: ScopeKindView.group,
+                value: 'root',
+              ),
+              clearSearch: true,
+              rememberScope: true,
+            ),
           ),
         ],
       );
@@ -800,11 +818,21 @@ void main() {
     await t.pumpAndSettle();
 
     Future<void> select(String id, String reference) async {
+      final action = switch (id) {
+        'undo' => MenuItemActionView.undo,
+        'redo' => MenuItemActionView.redo,
+        _ => throw ArgumentError(id),
+      };
       api.menuItems = [
-        BoundMenuItemView(id: id, enabled: true, reference: reference),
+        BoundMenuItemView(
+          id: id,
+          action: action,
+          enabled: true,
+          reference: reference,
+        ),
       ];
       api.menuResults[reference] = () =>
-          MenuResultView(action: id, reply: unchanged);
+          MenuResultView(action: id, command: action, reply: unchanged);
       events.success({'event': 'menuSelected', 'item': 'menuOpened'});
       await t.pumpAndSettle();
       final items = (reports.last['items'] as List).cast<Map>();
@@ -862,11 +890,21 @@ void main() {
     expect(t.widget<EditableText>(title).controller.text, '合成');
 
     Future<void> select(String id, String reference, String action) async {
+      final menuAction = switch (id) {
+        'undo' => MenuItemActionView.undo,
+        'redo' => MenuItemActionView.redo,
+        _ => throw ArgumentError(id),
+      };
       api.menuItems = [
-        BoundMenuItemView(id: id, enabled: true, reference: reference),
+        BoundMenuItemView(
+          id: id,
+          action: menuAction,
+          enabled: true,
+          reference: reference,
+        ),
       ];
       api.menuResults[reference] = () =>
-          MenuResultView(action: action, reply: unchanged);
+          MenuResultView(action: action, command: menuAction, reply: unchanged);
       events.success({'event': 'menuSelected', 'item': 'menuOpened'});
       await t.pumpAndSettle();
       final items = (reports.last['items'] as List).cast<Map>();
@@ -942,7 +980,7 @@ void main() {
   testWidgets('补回标准字段和行内添加自定义字段均使用 Rust 投影', (t) async {
     api.initialStandardFields = const [DraftStandardFieldView.notes];
     final restoredNotes = draftField('Notes', '恢复的合成备注');
-    final removedNotes = DraftRemovedFieldView(
+    final removedNotes = draftRemovedField(
       index: 4,
       name: 'Notes',
       fixedName: true,
@@ -975,9 +1013,10 @@ void main() {
     expect(api.updates.last.change.standardField, DraftStandardFieldView.notes);
     final notes = inside(workspaceKey('draft-field-Notes'), find.text('备注'));
     final ui = KUi.of(t.element(notes));
-    final fieldLabel = ui
-        .style(ui.type.fieldLabel, color: ui.colors.onSurfaceVariant)
-        .copyWith(fontWeight: FontWeight.w500);
+    final fieldLabel = ui.style(
+      ui.type.fieldLabel,
+      color: ui.colors.onSurfaceVariant,
+    );
     expect(t.widget<Text>(notes).style, fieldLabel);
     await tapWorkspace(t, 'draft-remove-Notes');
     final removed = inside(
@@ -1161,25 +1200,20 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('所属分组从草稿当前组打开，返回后可改选同级组', (t) async {
+  testWidgets('所属分组从草稿当前组打开，可改选同级组', (t) async {
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-edit-entry');
     await tapWorkspace(t, 'workspace-draft-group');
     final panel = find.byType(KDialogShell);
-    expect(api.workspaceQueries.last.scope.value, 'work');
-    await t.tap(inside(panel, find.bySemanticsLabel('返回')));
-    await t.pumpAndSettle();
-    final leaf = inside(panel, find.widgetWithText(KMenuRow, '个人'));
     expect(
-      inside(
-        leaf,
-        find.byWidgetPredicate(
-          (w) => w is GlyphIcon && w.glyph == Glyph.chevron,
-        ),
-      ),
-      findsOneWidget,
+      t
+          .widget<KMenuRow>(inside(panel, workspaceKey('draft-group-work')))
+          .selected,
+      isTrue,
     );
+    final leaf = inside(panel, workspaceKey('draft-group-home'));
+    await t.ensureVisible(leaf);
     await t.tap(leaf);
     await t.pumpAndSettle();
     await t.tap(inside(panel, find.text('选定此分组')));
@@ -1187,7 +1221,12 @@ void main() {
     expect(api.updates.single.change.kind, DraftChangeKindView.setGroup);
     expect(api.updates.single.change.text, 'home');
     await tapWorkspace(t, 'workspace-draft-group');
-    expect(api.workspaceQueries.last.scope.value, 'home');
+    expect(
+      t
+          .widget<KMenuRow>(inside(panel, workspaceKey('draft-group-home')))
+          .selected,
+      isTrue,
+    );
   });
 
   testWidgets('窄屏大字号输入期间可点击保存', (t) async {
@@ -1294,21 +1333,12 @@ void main() {
   });
 
   testWidgets('非登录草稿可以更换已有验证码', (t) async {
-    api.current = DraftView(
-      draftId: 'fixture-draft',
-      revision: 'fixture-revision-0',
+    api.current = draftModel(
       entryId: 'synthetic',
       groupId: 'work',
       template: DraftTemplateView.secureNote,
       fields: [draftField('Title', '合成笔记')],
-      tags: const [],
       hasTotp: true,
-      attachments: const [],
-      dirty: false,
-      canUndo: false,
-      canRedo: false,
-      availableStandardFields: const [],
-      removedFields: const [],
     );
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'workspace-draft-totp');
@@ -1421,7 +1451,18 @@ void main() {
       changed: false,
       events: [
         EventView.save(
-          event: SaveEventView.saved(entryId: 'synthetic', groupId: 'work'),
+          event: SaveEventView.saved(
+            entryId: 'synthetic',
+            groupId: 'work',
+            newlyCreated: true,
+            groupChanged: false,
+            targetScope: BrowseScopeView(
+              kind: ScopeKindView.group,
+              value: 'work',
+            ),
+            clearSearch: true,
+            rememberScope: true,
+          ),
         ),
       ],
       effects: [],
@@ -1449,23 +1490,32 @@ void main() {
       effects: [],
       events: [
         EventView.save(
-          event: SaveEventView.saved(entryId: 'synthetic', groupId: 'work'),
+          event: SaveEventView.saved(
+            entryId: 'synthetic',
+            groupId: 'work',
+            newlyCreated: true,
+            groupChanged: false,
+            targetScope: BrowseScopeView(
+              kind: ScopeKindView.group,
+              value: 'work',
+            ),
+            clearSearch: true,
+            rememberScope: true,
+          ),
         ),
       ],
     );
     api.browseReply = (call) {
       if (call.scope.value != 'work') return workspacePage();
       return BrowsePageView(
-        groups: [],
+        groups: const [],
         entries: [
           for (var i = 0; i < 85; i++)
-            BrowseEntryView(
+            browseEntry(
               id: 'earlier-$i',
               title: '合成条目 $i',
               groupId: 'work',
               groupName: '工作',
-              favorite: false,
-              recycled: false,
               safeNote: true,
               titleSection: 'A',
             ),
@@ -1477,6 +1527,8 @@ void main() {
         selectedMatches: call.selectedId == 'synthetic',
         inRecycle: false,
         scopeName: '工作',
+        showSections: false,
+        removeMenu: RemoveMenuKindView.moveToRecycle,
       );
     };
     await mountWorkspace(t, api, size: const Size(390, 844));
@@ -1567,6 +1619,7 @@ void main() {
       name: '   ',
       entryCount: 1,
       children: [],
+      removeMenu: RemoveMenuKindView.moveToRecycle,
     );
     api.browseReply = (_) => BrowsePageView(
       inRecycle: false,
@@ -1581,18 +1634,23 @@ void main() {
           recycled: false,
           safeNote: false,
           titleSection: 'H',
+          glyph: EntryGlyphKindView.key,
+          toneSlot: 0,
+          removeMenu: RemoveMenuKindView.moveToRecycle,
         ),
       ],
       total: 1,
       selectedMatches: true,
       totalEntries: 1,
       favoriteEntries: 0,
+      showSections: true,
+      removeMenu: RemoveMenuKindView.moveToRecycle,
     );
     await mountWorkspace(t, api, size: const Size(390, 844));
     await tapWorkspace(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-edit-entry');
     expect(
-      inside(workspaceKey('workspace-draft-group'), find.text('根目录')),
+      inside(workspaceKey('workspace-draft-group'), find.text('密码库根目录')),
       findsOneWidget,
     );
   });
@@ -1615,5 +1673,122 @@ void main() {
     expect(t.getCenter(label).dy, closeTo(t.getCenter(badge).dy, 1));
     expect(t.getTopLeft(value).dy, greaterThan(t.getBottomLeft(badge).dy));
     expect(t.getTopLeft(value).dx, closeTo(t.getTopLeft(badge).dx, 1));
+  });
+
+  testWidgets('移动端单栏紧凑编辑页顶栏提供草稿撤销与重做按钮且布局无重叠', (t) async {
+    api.projectUpdate = (draft, reply, change) => switch (change.kind) {
+      DraftChangeKindView.setValue => draftProjection(
+        reply,
+        canUndo: true,
+        canRedo: false,
+      ),
+      DraftChangeKindView.undo => draftProjection(
+        reply,
+        canUndo: false,
+        canRedo: true,
+      ),
+      DraftChangeKindView.redo => draftProjection(
+        reply,
+        canUndo: true,
+        canRedo: false,
+      ),
+      _ => reply,
+    };
+    await mountWorkspace(
+      t,
+      api,
+      size: const Size(390, 844),
+      inputPlatform: TargetPlatform.android,
+      textScale: 1.3,
+    );
+    await tapWorkspace(t, 'entry-synthetic');
+    final readerBack = t.getRect(workspaceKey('workspace-back'));
+
+    await tapWorkspace(t, 'workspace-edit-entry');
+    final cancel = workspaceKey('workspace-draft-cancel');
+    final undo = workspaceKey('workspace-draft-undo');
+    final redo = workspaceKey('workspace-draft-redo');
+    final save = workspaceKey('workspace-draft-save');
+
+    expect(undo, findsOneWidget);
+    expect(redo, findsOneWidget);
+    expect(t.widget<KIconAction>(undo).onPressed, isNull);
+    expect(t.widget<KIconAction>(redo).onPressed, isNull);
+
+    final cancelRect = t.getRect(cancel);
+    final undoRect = t.getRect(undo);
+    final redoRect = t.getRect(redo);
+    final saveRect = t.getRect(save);
+    expect(cancelRect.top, closeTo(readerBack.top, 1));
+    expect(cancelRect.bottom, closeTo(readerBack.bottom, 1));
+    expect(undoRect.left, greaterThanOrEqualTo(cancelRect.right));
+    expect(redoRect.left, greaterThanOrEqualTo(undoRect.right));
+    expect(saveRect.left, greaterThanOrEqualTo(redoRect.right));
+    expect(saveRect.right, lessThanOrEqualTo(390));
+    expect(undoRect.overlaps(cancelRect), isFalse);
+    expect(undoRect.overlaps(redoRect), isFalse);
+    expect(redoRect.overlaps(saveRect), isFalse);
+
+    await t.enterText(field('workspace-draft-title'), '触控撤销测试');
+    await t.pumpAndSettle();
+    expect(t.widget<KIconAction>(undo).onPressed, isNotNull);
+    expect(t.widget<KIconAction>(redo).onPressed, isNull);
+
+    await tapWorkspace(t, 'workspace-draft-undo');
+    expect(api.updates.last.change.kind, DraftChangeKindView.undo);
+    expect(t.widget<KIconAction>(undo).onPressed, isNull);
+    expect(t.widget<KIconAction>(redo).onPressed, isNotNull);
+
+    await tapWorkspace(t, 'workspace-draft-redo');
+    expect(api.updates.last.change.kind, DraftChangeKindView.redo);
+    expect(t.widget<KIconAction>(undo).onPressed, isNotNull);
+    expect(t.widget<KIconAction>(redo).onPressed, isNull);
+  });
+
+  testWidgets('宽屏触控编辑页底栏提供草稿撤销与重做按钮且可触发撤销重做', (t) async {
+    api.projectUpdate = (draft, reply, change) => switch (change.kind) {
+      DraftChangeKindView.setValue => draftProjection(
+        reply,
+        canUndo: true,
+        canRedo: false,
+      ),
+      DraftChangeKindView.undo => draftProjection(
+        reply,
+        canUndo: false,
+        canRedo: true,
+      ),
+      DraftChangeKindView.redo => draftProjection(
+        reply,
+        canUndo: true,
+        canRedo: false,
+      ),
+      _ => reply,
+    };
+    await mountWorkspace(
+      t,
+      api,
+      size: const Size(1024, 768),
+      inputPlatform: TargetPlatform.android,
+    );
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+
+    final undo = workspaceKey('workspace-draft-undo');
+    final redo = workspaceKey('workspace-draft-redo');
+    final cancel = workspaceKey('workspace-draft-cancel');
+    final save = workspaceKey('workspace-draft-save');
+    expect(undo, findsOneWidget);
+    expect(redo, findsOneWidget);
+    expect(t.widget<KIconAction>(undo).onPressed, isNull);
+    expect(t.widget<KIconAction>(redo).onPressed, isNull);
+    expect(t.getRect(redo).right, lessThanOrEqualTo(t.getRect(cancel).left));
+    expect(t.getRect(cancel).right, lessThanOrEqualTo(t.getRect(save).left));
+
+    await t.enterText(field('workspace-draft-title'), '平板触控撤销测试');
+    await t.pumpAndSettle();
+    await tapWorkspace(t, 'workspace-draft-undo');
+    expect(api.updates.last.change.kind, DraftChangeKindView.undo);
+    await tapWorkspace(t, 'workspace-draft-redo');
+    expect(api.updates.last.change.kind, DraftChangeKindView.redo);
   });
 }

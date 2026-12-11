@@ -1,41 +1,66 @@
-part of 'app_shell.dart';
+import 'dart:async';
 
-/// The main window presents one Rust pairing request. Rust decides whether its
-/// request ID still identifies the client awaiting authorization.
-class _PairingConfirmation {
-  _PairingConfirmation(this.shell);
-  final AppShellState shell;
+import 'package:material_ui/material_ui.dart';
+
+import '../host/effect_host.dart';
+import '../src/rust/api/autofill.dart';
+import '../ui/ui.dart';
+
+/// Presents one pending Rust pairing request via small callbacks and the Core
+/// projection, without coupling to `AppShellState` internals.
+class PairingConfirmationPresenter {
+  PairingConfirmationPresenter({
+    required this._host,
+    required this._contextGetter,
+    required this._canPresent,
+    required this._readPending,
+  });
+
+  final EffectHost _host;
+  final BuildContext? Function() _contextGetter;
+  final bool Function() _canPresent;
+  final AutofillPairingView? Function() _readPending;
+
   AutofillPairingView? _pending;
   DialogRoute<bool>? _route;
   String? _displayedRequestId;
   bool _queued = false;
+  bool _disposed = false;
 
   void refresh(AutofillPairingView? pending) {
+    if (_disposed) return;
     _pending = pending;
     schedule();
   }
 
   void schedule() {
-    if (_queued || (_pending == null && _route == null)) return;
+    if (_disposed || _queued || (_pending == null && _route == null)) return;
     _queued = true;
     // The main window can receive pairing requests while rendering is paused.
     scheduleMicrotask(() {
       _queued = false;
-      if (shell.mounted) unawaited(_present());
+      if (_disposed) return;
+      final context = _contextGetter();
+      if (context != null && context.mounted) unawaited(_present());
     });
   }
 
   Future<void> _present() async {
+    if (_disposed) return;
     final pending = _pending;
     final route = _route;
     if (route != null) {
-      if (pending?.id != _displayedRequestId && route.isActive) {
-        route.navigator?.removeRoute(route);
+      if (pending?.id != _displayedRequestId) {
+        final nav = route.navigator;
+        if (route.isActive && nav != null && nav.mounted) {
+          nav.removeRoute(route);
+        }
       }
       return;
     }
-    if (pending == null || !shell.canRequestClose) return;
-    final context = shell.context;
+    if (pending == null || !_canPresent()) return;
+    final context = _contextGetter();
+    if (context == null || !context.mounted) return;
     final dialog = confirmationRoute<bool>(
       context,
       cancelled: false,
@@ -52,24 +77,44 @@ class _PairingConfirmation {
     _route = dialog;
     try {
       final choice = await Navigator.of(context).push(dialog);
-      if (choice != null && shell.mounted) {
-        await shell.widget.host.run(
-          autofillDecidePairing(id: pending.id, approved: choice),
-        );
+      if (choice != null &&
+          !_disposed &&
+          (_contextGetter()?.mounted ?? false)) {
+        try {
+          await _host.run(
+            autofillDecidePairing(id: pending.id, approved: choice),
+          );
+        } on Object {
+          final ctx = _contextGetter();
+          if (!_disposed && ctx != null && ctx.mounted) {
+            KStatusToast.show(ctx, '未能处理浏览器授权请求。', tone: KToastTone.error);
+          }
+        }
       }
     } finally {
-      _route = null;
-      _displayedRequestId = null;
-      if (shell.mounted) refresh(autofillView().pairing);
+      if (identical(_route, dialog)) {
+        _route = null;
+        _displayedRequestId = null;
+      }
+      if (!_disposed && (_contextGetter()?.mounted ?? false)) {
+        refresh(_readPending());
+      }
     }
   }
 
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     _pending = null;
     final route = _route;
+    _route = null;
+    _displayedRequestId = null;
     if (route != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (route.isActive) route.navigator?.removeRoute(route);
+        final nav = route.navigator;
+        if (route.isActive && nav != null && nav.mounted) {
+          nav.removeRoute(route);
+        }
       });
     }
   }

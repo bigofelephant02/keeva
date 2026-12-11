@@ -9,7 +9,7 @@ part 'glyphs.g.dart';
 
 sealed class _Fill {
   const _Fill();
-  void drawFill(Canvas canvas, Paint paint, Color color);
+  void drawFill(Canvas canvas, Paint paint, Color color, Rect bounds);
 }
 
 /// SVG 组的不透明度在所有子路径合成后应用。
@@ -19,10 +19,10 @@ class _FillGroup extends _Fill {
   final List<_Fill> children;
 
   @override
-  void drawFill(Canvas canvas, Paint paint, Color color) {
-    canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
+  void drawFill(Canvas canvas, Paint paint, Color color, Rect bounds) {
+    canvas.saveLayer(bounds, Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
     for (final child in children) {
-      child.drawFill(canvas, paint, color);
+      child.drawFill(canvas, paint, color, bounds);
     }
     canvas.restore();
   }
@@ -35,7 +35,7 @@ sealed class _Shape extends _Fill {
   Path path();
 
   @override
-  void drawFill(Canvas canvas, Paint paint, Color color) {
+  void drawFill(Canvas canvas, Paint paint, Color color, Rect bounds) {
     paint.color = color.withValues(alpha: color.a * opacity);
     canvas.drawPath(path(), paint);
   }
@@ -45,10 +45,15 @@ class _P extends _Shape {
   const _P(this.d, {super.width, super.opacity, this.evenOdd = false});
   final bool evenOdd;
   final String d;
+  static final _cache = <String, Path>{};
+
   @override
-  Path path() =>
-      parseSvgPath(d)
-        ..fillType = evenOdd ? PathFillType.evenOdd : PathFillType.nonZero;
+  Path path() => _cache.putIfAbsent(
+    '${evenOdd ? 'e' : 'n'}$d',
+    () =>
+        parseSvgPath(d)
+          ..fillType = evenOdd ? PathFillType.evenOdd : PathFillType.nonZero,
+  );
 }
 
 class _C extends _Shape {
@@ -159,6 +164,7 @@ class _GlyphPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final fill = Paint();
+    final bounds = Rect.fromLTWH(0, 0, def.viewBox, def.viewBox);
     for (final s in def.stroke) {
       final path = s.path();
       stroke.color = color.withValues(alpha: color.a * s.opacity);
@@ -168,7 +174,7 @@ class _GlyphPainter extends CustomPainter {
       canvas.drawPath(path, stroke);
     }
     for (final shape in def.fill) {
-      shape.drawFill(canvas, fill, color);
+      shape.drawFill(canvas, fill, color, bounds);
     }
   }
 

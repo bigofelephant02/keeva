@@ -3,9 +3,15 @@ use keepass::db::EntryRef;
 
 use super::*;
 
-pub const CHUNK_BYTES: usize = 64 * 1024;
+pub(in crate::session::draft) const CHUNK_BYTES: usize = 64 * 1024;
+pub const SLOW_SAVE_ATTACHMENT_BYTES: usize = 10 * 1024 * 1024;
 const TOTAL_BYTES: usize = crate::kdbx::MAX_DATABASE_BYTES;
 const MAX_ATTACHMENTS: usize = 1024;
+
+/// Whether saving an attachment of `size` bytes warrants a slow-save warning (`>= 10 MiB`).
+pub fn slow_save_warning_for_bytes(size: u64) -> bool {
+    size >= SLOW_SAVE_ATTACHMENT_BYTES as u64
+}
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum AttachmentState {
@@ -23,6 +29,10 @@ pub struct Attachment {
 }
 
 impl Attachment {
+    pub fn slow_save_warning(&self) -> bool {
+        slow_save_warning_for_bytes(self.size as u64)
+    }
+
     pub(super) fn originals(
         entry: &EntryRef<'_>,
         used: &mut usize,
@@ -50,7 +60,7 @@ impl Attachment {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Upload {
+pub(in crate::session::draft) struct Upload {
     revision: Revision,
     blob: Uuid,
 }
@@ -278,7 +288,7 @@ impl Store {
                 } else {
                     attachments.push(attachment);
                 }
-                Ok(())
+                Ok(None)
             },
         )?;
         if self
@@ -296,77 +306,6 @@ impl Store {
         }
         self.uploads.reconcile(&view);
         Ok(view)
-    }
-}
-
-impl Core {
-    pub fn begin_draft_attachment(
-        &self,
-        session: &str,
-        revision: &Revision,
-        name: Zeroizing<String>,
-        size: usize,
-        replace: bool,
-    ) -> Result<Upload, Error> {
-        self.with(|state| {
-            state.ensure_draft_idle(session)?;
-            let unlocked = authorized_mut(state.unlocked.as_mut(), session)?;
-            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
-            unlocked
-                .drafts
-                .begin_attachment(session, auth, revision, name, size, replace)
-        })
-    }
-
-    pub fn append_draft_attachment_chunk(
-        &self,
-        session: &str,
-        upload: &Upload,
-        offset: usize,
-        bytes: Zeroizing<Vec<u8>>,
-    ) -> Result<(), Error> {
-        self.with(|state| {
-            let unlocked = authorized_mut(state.unlocked.as_mut(), session)?;
-            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
-            unlocked
-                .drafts
-                .append_attachment_chunk(session, auth, upload, offset, bytes)
-        })
-    }
-
-    pub fn finish_draft_attachment(
-        &self,
-        session: &str,
-        upload: &Upload,
-        operation: u64,
-    ) -> Result<View, Error> {
-        self.with(|state| {
-            state.ensure_draft_idle(session)?;
-            let unlocked = authorized_mut(state.unlocked.as_mut(), session)?;
-            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
-            unlocked
-                .drafts
-                .finish_attachment(session, auth, upload, operation)
-        })
-    }
-
-    pub fn cancel_draft_attachment(&self, session: &str, upload: &Upload) -> Result<(), Error> {
-        self.with(|state| {
-            let unlocked = authorized_mut(state.unlocked.as_mut(), session)?;
-            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
-            let drafts = &mut unlocked.drafts;
-            drafts.current_record(session, auth, &upload.revision)?;
-            if drafts
-                .uploads
-                .pending
-                .as_ref()
-                .is_none_or(|item| item.upload != *upload)
-            {
-                return Err(Error::AttachmentExpired);
-            }
-            drafts.cancel_attachment_upload(upload);
-            Ok(())
-        })
     }
 }
 

@@ -1,5 +1,27 @@
 use super::*;
 use serde_json::{Value, json};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+#[derive(Default)]
+struct FakeClock(AtomicU64);
+
+impl FakeClock {
+    fn new(ms: u64) -> Self {
+        Self(AtomicU64::new(ms))
+    }
+    fn advance(&self, delta_ms: u64) {
+        self.0.fetch_add(delta_ms, Ordering::SeqCst);
+    }
+}
+
+impl crate::Clock for FakeClock {
+    fn wall_ms(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
+    }
+    fn monotonic_ms(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
+    }
+}
 
 fn body(bytes: &[u8]) -> Vec<u8> {
     let value: Packet<'_> = serde_json::from_slice(bytes).unwrap();
@@ -25,7 +47,7 @@ fn chrome_v1_responder_vectors() {
         .unwrap()
         .build_responder()
         .unwrap();
-    let mut ch = Channel::start(handshake, &identity, 3);
+    let mut ch = Channel::start(handshake, &identity, 3, Arc::new(FakeClock::default()));
     let inbound = |kind, data| packet(kind, &hex::decode(data).unwrap()).unwrap();
     let first = inbound(
         Kind::Handshake,
@@ -79,10 +101,15 @@ fn chrome_v1_responder_vectors() {
 struct Exchange {
     ch: Channel,
     client: TransportState,
+    clock: Arc<FakeClock>,
 }
 impl Exchange {
     fn new(identity: &Identity, private: &[u8; 32]) -> Self {
-        let mut ch = Channel::new(identity).unwrap();
+        Self::with_clock(identity, private, Arc::new(FakeClock::default()))
+    }
+
+    fn with_clock(identity: &Identity, private: &[u8; 32], clock: Arc<FakeClock>) -> Self {
+        let mut ch = Channel::new(identity, clock.clone()).unwrap();
         let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
         let mut hs = Builder::new(PROTOCOL.parse().unwrap())
             .local_private_key(private)
@@ -106,6 +133,7 @@ impl Exchange {
         Self {
             ch,
             client: hs.into_transport_mode().unwrap(),
+            clock,
         }
     }
 
@@ -193,7 +221,7 @@ fn rejects_premature_messages_and_expired_confirmation() {
     }
     let mut expired = Exchange::new(&id, &[5; 32]);
     let prompt = expired.prompt(&id);
-    expired.ch.deadline = Instant::now();
+    expired.clock.advance(ENROLLMENT_TIMEOUT_MS);
     assert!(expired.ch.expired());
     assert!(expired.ch.approve(&prompt.pairing_id).is_err());
     assert!(expired.send(&id, json!({"type":"pairAck"})).is_err());
@@ -254,7 +282,7 @@ fn rejects_corrupt_records_and_invalid_outer_messages() {
     let mut weak = vec![0; 36];
     weak[35] = 15;
     let packet = packet(Kind::Handshake, &weak).unwrap();
-    let mut ch = Channel::new(&identity).unwrap();
+    let mut ch = Channel::new(&identity, Arc::new(FakeClock::default())).unwrap();
     assert!(ch.receive(&packet, &identity).is_err());
     for invalid in [
         br#"{"v":2,"kind":"handshake","body":"AQ"}"#.as_slice(),
@@ -262,7 +290,7 @@ fn rejects_corrupt_records_and_invalid_outer_messages() {
         br#"{"v":1,"kind":"handshake","body":"AQ","v":1}"#,
         br#"{"v":1,"kind":"transport","body":"AQ"}"#,
     ] {
-        let mut ch = Channel::new(&identity).unwrap();
+        let mut ch = Channel::new(&identity, Arc::new(FakeClock::default())).unwrap();
         assert!(ch.receive(invalid, &identity).is_err());
         assert!(ch.expired());
     }
@@ -299,7 +327,7 @@ fn concurrent_proposals_cannot_overwrite_a_committed_peer() {
 #[test]
 fn legacy_v1_client_keeps_the_original_capability_intersection() {
     let identity = Identity::generate().unwrap();
-    let mut channel = Channel::new(&identity).unwrap();
+    let mut channel = Channel::new(&identity, Arc::new(FakeClock::default())).unwrap();
     let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
     let mut initiator = Builder::new(PROTOCOL.parse().unwrap())
         .local_private_key(&[0x44; 32])
@@ -329,4 +357,34 @@ fn legacy_v1_client_keeps_the_original_capability_intersection() {
         channel.capabilities() == 15,
         "web binding is unavailable to legacy clients"
     );
+}
+
+#[test]
+fn enrollment_deadline_uses_injected_clock_and_ready_channel_stays_active() {
+    let identity = Identity::generate().unwrap();
+    let clock = Arc::new(FakeClock::new(1_000));
+    let mut flow = Exchange::with_clock(&identity, &[5; 32], clock.clone());
+    let prompt = flow.prompt(&identity);
+
+    clock.advance(ENROLLMENT_TIMEOUT_MS - 1);
+    assert!(!flow.ch.expired());
+    flow.ch.approve(&prompt.pairing_id).unwrap();
+
+    clock.advance(1);
+    assert!(flow.ch.expired());
+    assert!(flow.send(&identity, json!({"type":"pairAck"})).is_err());
+
+    let clock = Arc::new(FakeClock::new(2_000));
+    let mut ready_flow = Exchange::with_clock(&identity, &[6; 32], clock.clone());
+    let prompt = ready_flow.prompt(&identity);
+    ready_flow.ch.approve(&prompt.pairing_id).unwrap();
+    let step = ready_flow
+        .send(&identity, json!({"type":"pairAck"}))
+        .unwrap();
+    let saved = step.persist.unwrap();
+    ready_flow.ch.finish_pairing(&saved).unwrap();
+
+    clock.advance(ENROLLMENT_TIMEOUT_MS * 10);
+    assert!(!ready_flow.ch.expired());
+    assert!(ready_flow.ch.send(br#"{"type":"ping"}"#, &saved).is_ok());
 }

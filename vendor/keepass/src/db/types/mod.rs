@@ -411,6 +411,28 @@ mod keeplune_history_prune_tests {
         assert!(db.attachment(binary).is_some());
     }
     #[test]
+    fn batch_prune_cleans_unreferenced_and_keeps_still_referenced_attachments() {
+        let mut db = Database::new();
+        let a = db.root_mut().add_entry().id();
+        let b = db.root_mut().add_entry().id();
+        let orphan = db.entry_mut(a).unwrap().add_attachment("orphan", Value::unprotected(vec![1])).id();
+        let kept = db.entry_mut(b).unwrap().add_attachment("kept", Value::unprotected(vec![2])).id();
+        assert!(db.change_entry_attachment(a, "orphan", None));
+        // Entry b keeps `kept` in its current version after history is pruned.
+        let snapshot = db.entries[&b].clone();
+        db.entries.get_mut(&b).unwrap().history.get_or_insert_default().append_entry(snapshot);
+        db.entries.get_mut(&a).unwrap().history.as_mut().unwrap().entries[0]
+            .attachments.insert("kept".into(), kept);
+        assert!(db.prune_entries_history_oldest(&[(a, 1), (b, 1)]));
+        assert!(db.attachment(orphan).is_none());
+        assert!(db.attachment(kept).is_some());
+        assert!(db.attachments[&kept].entries.contains(&(b, None)));
+        assert!(db.entry(a).unwrap().history.as_ref().unwrap().get_entries().is_empty());
+        assert!(db.entry(b).unwrap().history.as_ref().unwrap().get_entries().is_empty());
+        assert!(db.prune_entries_history_oldest(&[]));
+        assert!(!db.prune_entries_history_oldest(&[(a, 5)]));
+    }
+    #[test]
     fn deleting_one_history_preserves_other_versions_and_unknown_resource_pool() {
         let mut db = Database::new();
         let id = db.root_mut().add_entry().id();
@@ -755,15 +777,46 @@ impl Database {
     }
     #[cfg(feature = "save_kdbx4")]
     fn remove_entry_history_range(&mut self, id: EntryId, range: std::ops::Range<usize>) -> bool {
+        let mut affected = std::collections::HashSet::new();
+        if !self.drain_entry_history_range(id, range, &mut affected) { return false; }
+        self.refresh_affected_attachments(&affected);
+        true
+    }
+    /// Prune the oldest `count` snapshots of each listed entry with one pass over
+    /// all entries. Stops at the first invalid item; earlier items stay pruned.
+    #[cfg(feature = "save_kdbx4")]
+    pub fn prune_entries_history_oldest(&mut self, items: &[(EntryId, usize)]) -> bool {
+        let mut affected = std::collections::HashSet::new();
+        let mut ok = true;
+        for &(id, count) in items {
+            if !self.drain_entry_history_range(id, 0..count, &mut affected) { ok = false; break; }
+        }
+        self.refresh_affected_attachments(&affected);
+        ok
+    }
+    /// Drain one history range and rebuild that entry's references. Collects the
+    /// attachments the range referenced; the caller finishes with `refresh_affected_attachments`.
+    #[cfg(feature = "save_kdbx4")]
+    fn drain_entry_history_range(
+        &mut self,
+        id: EntryId,
+        range: std::ops::Range<usize>,
+        affected: &mut std::collections::HashSet<AttachmentId>,
+    ) -> bool {
         let Some(entry) = self.entries.get_mut(&id) else { return false };
         let Some(history) = entry.history.as_mut() else { return range.is_empty() && range.start == 0 };
         if range.start > range.end || range.end > history.entries.len() { return false; }
         if range.is_empty() { return true; }
-        let affected: std::collections::HashSet<AttachmentId> = history.entries[range.clone()]
-            .iter().flat_map(|entry| entry.attachments.values().copied()).collect();
+        affected.extend(history.entries[range.clone()]
+            .iter().flat_map(|entry| entry.attachments.values().copied()));
         history.entries.drain(range);
         self.rebuild_entry_resource_references(id);
-        for binary in &affected {
+        true
+    }
+    #[cfg(feature = "save_kdbx4")]
+    fn refresh_affected_attachments(&mut self, affected: &std::collections::HashSet<AttachmentId>) {
+        if affected.is_empty() { return; }
+        for binary in affected {
             if let Some(value) = self.attachments.get_mut(binary) { value.entries.clear(); }
         }
         for (entry_id, entry) in &self.entries {
@@ -781,7 +834,6 @@ impl Database {
             }
         }
         self.attachments.retain(|id, value| !affected.contains(id) || !value.entries.is_empty());
-        true
     }
     /// Apply one adapter-owned draft after its caller snapshots the entry once.
     /// Caller prepays binary/map/reference growth; this method adds no history.

@@ -1,5 +1,11 @@
 # Dropbox 与 WebDAV 来源设计
 
+> [!IMPORTANT]
+> 2026-12-10 的 HTTP 目标契约已确认。
+> 第 2 节与第 8 节按新契约更新。
+> 第 7 节保留原实施契约的历史记录。
+> 本轮迁移仍须通过门禁，不据文档声称完成。
+
 > 当前基线：已接通（待人工验收）。
 > 用户已批准 D1–D4 与原详细计划。
 > 七个实现切片已完成。
@@ -60,16 +66,16 @@ Rust 输出状态、动作和效果指令。
 
 | 层 | 负责 | 不负责 |
 | --- | --- | --- |
-| `keelune_core` | 连接、来源、浏览、授权状态。目录解析、重试、版本核对。缓存、条件保存、读回、撤销。 | 网络套接字、系统认证界面。FRB 类型。 |
-| `keelune_facade` | UI 唯一入口。FRB 转换。共享 Rust HTTP 传输适配器。执行有界请求并交回事实。 | Dropbox/WebDAV 流程选择。令牌刷新、冲突或成功判定。 |
-| `keelune_platform` | 统一效果与回执类型。操作系统原子能力合约。 | HTTP 平台通道。连接或密码库状态。 |
+| `keelune_core` | 连接、来源、浏览、授权状态。HTTP 类型、安全策略、任务所有权。目录解析、重试、版本核对。缓存、条件保存、读回、撤销。 | 网络套接字、系统认证界面。FRB 类型。 |
+| `keelune_facade` | UI 唯一入口。FRB 转换。单跳 Rust HTTP 网络适配器。返回原始响应头和有界流。 | HTTP 重定向与业务失败语义。Dropbox/WebDAV 流程选择。令牌刷新、冲突或成功判定。 |
+| `keelune_platform` | OS 效果、回执及原子能力合约。 | HTTP 类型与任务。连接或密码库状态。 |
 | macOS / Android | 网页授权、系统证书校验装配。现有文件和安全存储能力。 | PKCE、`state` 校验、换令牌。目录解析、重试、条件保存。 |
 | Flutter | 页面导航、焦点、忙碌状态。选择、未提交输入、状态呈现。 | URL 拼装、令牌管理、缓存判断。版本比较、业务撤销。 |
 
-HTTP 类型共用效果容器。
-HTTP 不是新增操作系统能力。
-`Effect::HttpRequest` 的 `capability_name()` 返回 `None`。
-该规则与现有 `WakeAt` 一致。
+HTTP 类型与任务属于 Core。
+HTTP 不是操作系统能力。
+`Reply.effects` 只携带平台效果。
+`Reply.http_tasks` 只携带不透明任务元数据。
 不要把 `httpRequest` 加入 `CAPABILITIES`。
 不要给 Swift 或 Kotlin 增加 HTTP 方法。
 
@@ -89,9 +95,8 @@ macOS 使用常规系统网页授权会话。
 
 ### 2.1 共享 HTTP 执行链
 
-已接通 `Effect::HttpRequest`。
-已接通 `Outcome::HttpResponse`。
-两者在 Rust 内携带有界数据。
+Core 定义 `HttpRequest` 和 `HttpResponse`。
+Core 保留敏感请求和执行许可。
 请求含方法、URL、头、正文和预算。
 回执含状态码、允许的头和正文。
 失败用类型化网络错误表示。
@@ -99,12 +104,11 @@ macOS 使用常规系统网页授权会话。
 
 Facade 使用 `ureq`、`rustls` 和 `rustls-platform-verifier`。
 不引入 `tokio`。
-阻塞传输在 FRB 工作线程执行。
+单跳传输在 FRB 工作线程执行。
 网络等待期间不持有 Core 状态锁。
-传输适配器不自动刷新或重试。
+传输适配器不自动刷新、重试或重定向。
 
-Facade 用 `pending_http` 保存请求。
-`Authorization` 和密文正文留在 Rust。
+`Authorization` 和密文正文留在 Core。
 Dart 不取得 HTTP 请求或原始响应。
 `EffectView::RunHttpTask { token, mutating }` 仅给 Dart 执行信息。
 `token` 是不透明任务标识。
@@ -113,15 +117,15 @@ Dart 不按协议或 URL 分支。
 
 执行顺序如下：
 
-1. Core 生成 HTTP 效果。
-2. Facade 保存待执行请求。
-3. Facade 输出 `RunHttpTask`。
+1. Core 注册请求及执行许可。
+2. Core 输出不透明任务元数据。
+3. Facade 转换为 `RunHttpTask`。
 4. 写请求先调用 `claimEffect`。
 5. Dart 调用异步 `run_http_task`。
-6. Facade 领取一次待执行请求。
-7. Rust 执行有界 HTTP 传输。
-8. Facade 将回执交给 Core。
-9. Core 处理回执并生成 `Reply`。
+6. Core 核对许可并领取请求。
+7. Core 通过 `HttpTransport` 执行传输。
+8. Facade 返回单跳响应头与有界流。
+9. Core 处理重定向、正文和业务回执。
 10. Dart 将返回的 `ReplyView` 入队。
 
 `run_http_task` 返回处理后的回复。
@@ -134,13 +138,23 @@ Dart 不再次调用 `report_effect`。
 Core 为写效果记录领取状态。
 同一写效果只能领取一次。
 重复或过期任务不发送请求。
-Facade 取请求时再核对执行许可。
-`pending_http` 随撤销清理。
+Core 取请求时再核对执行许可。
+Core 随撤销释放待执行请求。
 清理须清零项目自有敏感缓冲区。
 锁定后，排队请求不能开始写入。
 已发送请求无法撤销远端写入。
 迟到回执不能发布旧会话结果。
 后续恢复须核对远端事实。
+
+`HttpTransport` 返回响应头与独占正文流。
+Core 先判断重定向，再决定是否读取正文。
+有效重定向的正文不读取，不解码。
+Core 先筛选允许的头，再校验其 UTF-8。
+无关头的非 UTF-8 值不影响请求。
+Core 逐块核对字节上限与剩余时间。
+正文流不使用 `ureq` 默认 10 MiB 上限。
+网络适配器报告发送前或发送后失败。
+Core 据此判定写入结果是否不确定。
 
 ### 2.2 网络安全与资源预算
 
@@ -923,8 +937,8 @@ APK 构建不表示真机流程通过。
 
 | 测试层 | 放置位置 | 要验证的风险 | 门禁 |
 | --- | --- | --- | --- |
-| Core 规则与假平台流程 | Rust 单测与 `tests/flow/` | 迁移丢授权、错误清理、写入冲突。缓存写入、结果不确定、迟到回执。 | `make test` |
-| Facade 传输 | Facade Rust 单测与集成测试 | HTTPS 降级、泄漏头、无限正文。重复执行、阻塞状态锁、重复回执。 | `make test` |
+| Core 规则与假平台流程 | Rust 单测与 `tests/flow/` | HTTP 降级、泄漏头、重定向、正文预算。任务重复执行及撤销。迁移丢授权、错误清理、写入冲突。 | `make test` |
+| Facade 传输 | Facade Rust 单测与集成测试 | 系统证书校验、单跳传输、有界流。发送阶段错误事实。 | `make test` |
 | 平台原子契约 | `keelune_platform` 合约测试 | 能力名越界、取消和失败混淆。HTTP 错登记为平台能力。 | `make test` |
 | Swift 正式适配器 | 原生无窗口测试 target | 系统授权事实、取消、错误映射。 | `make test-swift` |
 | Kotlin 正式适配器 | 原生 JVM 合约单测 | 授权事实、回调转发、错误映射。 | `make test-android` |
@@ -984,7 +998,7 @@ Dropbox 来源受应用级启用设置控制。
 App Key 是公开的客户端标识，产品不要求或保存 App Secret。
 `ConnectionRecord` 不增加 App Key 字段，令牌仍只存系统安全存储。
 
-在远端连接界面内提供可选的「自定义 App Key」入口（`DropboxAppKeyDialog`），供需要使用自有 Dropbox 应用的用户覆写：
+在远端连接界面与「设置 → 高级」提供可选的「自定义 App Key」入口（`DropboxAppKeyDialog`），供需要使用自有 Dropbox 应用的用户覆写：
 - 状态摘要按当前配置显示「当前使用内置默认 App Key」「当前使用自定义 App Key」或「未配置内置 App Key，请输入自定义 App Key 以使用 Dropbox。」
 - 提供「自定义 App Key」输入框，由 Rust（`sanitize_dropbox_app_key`）去首尾空白并校验格式，无效时返回 `InvalidAppKey` 并在输入框旁显示错误，保留未提交输入。
 - Redirect URI 固定为 `keelune://auth/dropbox`，以只读文本显示并提供复制按钮。
@@ -1121,9 +1135,9 @@ Rust 规则、授权与保存合同不变。
 
 | 状态 | 统一「打开密码库」面板行为 |
 | --- | --- |
-| 已有连接 | 面板标题「打开密码库」，依次列出「本机文件…」、已连接列表（行尾「⋯」提供「浏览密码库」「重新授权」「删除连接」）及可添加的远端服务（含「自定义 App Key」入口）。 |
-| 无连接，Dropbox 可用（内置或自定义） | 面板标题「打开密码库」，列出「本机文件…」以及 Dropbox（含「自定义 App Key」）与 WebDAV 入口。 |
-| 无连接，内置与自定义 Dropbox 均为空 | 统一面板保留「本机文件…」、WebDAV 与「自定义 App Key」；直接添加远端连接时显示「添加 WebDAV」表单。 |
+| 已有连接 | 面板标题「打开密码库」，依次列出「本机文件…」、已连接列表（行尾「⋯」提供「浏览密码库」「重新授权」「删除连接」）、可添加的远端服务与「自定义 Dropbox App Key…」入口。 |
+| 无连接，Dropbox 可用（内置或自定义） | 面板标题「打开密码库」，列出「本机文件…」以及 Dropbox、WebDAV 与「自定义 Dropbox App Key…」入口。 |
+| 无连接，内置与自定义 Dropbox 均为空 | 统一面板保留「本机文件…」、Dropbox、WebDAV 与「自定义 Dropbox App Key…」；直接添加远端连接时显示「添加 WebDAV」表单。 |
 
 删除连接沿用共享确认弹窗，只删除本机连接和缓存，不影响远端密码库。
 面板不显示灰色空态提示条和大号提供商卡片。

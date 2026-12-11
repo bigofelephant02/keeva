@@ -16,7 +16,7 @@ func forwardFrames(from input: Int32, to output: Int32) -> Never {
 
 signal(SIGPIPE, SIG_IGN)
 do {
-  let connection = try LocalIPCTransport.connect(endpoint: LocalIPCTransport.endpoint)
+  let connection = try LocalIPCTransport.connect(endpoint: "ipc.sock")
   DispatchQueue.global().async {
     forwardFrames(from: connection, to: STDOUT_FILENO)
   }

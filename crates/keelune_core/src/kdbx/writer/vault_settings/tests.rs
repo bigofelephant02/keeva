@@ -252,3 +252,45 @@ fn repairing_an_invalid_history_limit_requires_confirmation_when_it_prunes() {
         3
     );
 }
+
+#[test]
+fn history_size_mib_roundtrips_and_rejects_invalid_limits() {
+    use super::{format_history_size_mib, parse_history_size_mib};
+    assert_eq!(format_history_size_mib(0), "");
+    assert_eq!(format_history_size_mib(-1), "");
+    assert_eq!(format_history_size_mib(6 * 1024 * 1024), "6");
+    assert_eq!(format_history_size_mib(1_572_864), "1.5");
+    assert_eq!(parse_history_size_mib("6"), Some(6 * 1024 * 1024));
+    assert_eq!(parse_history_size_mib(" 1.5 "), Some(1_572_864));
+    assert_eq!(parse_history_size_mib("1e1"), Some(10 * 1024 * 1024));
+    assert!(parse_history_size_mib("0").is_none());
+    assert!(parse_history_size_mib("-1").is_none());
+    assert!(parse_history_size_mib("abc").is_none());
+    assert!(parse_history_size_mib("1e14").is_none());
+}
+
+#[test]
+fn history_count_roundtrips_and_rejects_invalid_limits() {
+    use super::{format_history_count, parse_history_count};
+    assert_eq!(format_history_count(0), "");
+    assert_eq!(format_history_count(-1), "");
+    assert_eq!(format_history_count(-2), "");
+    assert_eq!(format_history_count(10), "10");
+    assert_eq!(parse_history_count("10"), Some(10));
+    assert_eq!(parse_history_count(" 007 "), Some(7));
+    assert_eq!(parse_history_count("+1"), Some(1));
+    assert_eq!(parse_history_count("9223372036854775807"), Some(i64::MAX));
+    for invalid in [
+        "",
+        " ",
+        "+",
+        "0",
+        "-1",
+        "1.5",
+        "1e2",
+        "1_0",
+        "9223372036854775808",
+    ] {
+        assert!(parse_history_count(invalid).is_none(), "{invalid:?}");
+    }
+}

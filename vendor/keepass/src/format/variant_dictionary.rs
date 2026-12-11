@@ -1,10 +1,10 @@
 #[cfg(feature = "save_kdbx4")]
-use byteorder::WriteBytesExt;
-use byteorder::{ByteOrder, LittleEndian};
+use byteorder::{LittleEndian, WriteBytesExt};
 #[cfg(feature = "save_kdbx4")]
 use std::io::Write;
 use std::{
     collections::HashMap,
+    convert::{TryFrom, TryInto},
     ops::{Deref, DerefMut},
 };
 use thiserror::Error;
@@ -49,8 +49,11 @@ impl VariantDictionary {
     }
 
     pub(crate) fn parse(buffer: &[u8]) -> Result<VariantDictionary, VariantDictionaryError> {
-        let version = buffer.get(0..2).ok_or(VariantDictionaryError::UnexpectedEof)?;
-        let version = LittleEndian::read_u16(version);
+        let version: [u8; 2] = buffer
+            .get(0..2)
+            .and_then(|slice| slice.try_into().ok())
+            .ok_or(VariantDictionaryError::UnexpectedEof)?;
+        let version = u16::from_le_bytes(version);
 
         if version != VARIANT_DICTIONARY_VERSION {
             return Err(VariantDictionaryError::InvalidVersion { version });
@@ -59,39 +62,104 @@ impl VariantDictionary {
         let mut pos = 2;
         let mut data = HashMap::new();
 
-        while pos + 9 < buffer.len() {
+        while pos < buffer.len() {
             let value_type = *buffer.get(pos).ok_or(VariantDictionaryError::UnexpectedEof)?;
+            if value_type == VARIANT_DICTIONARY_END {
+                break;
+            }
             pos += 1;
 
-            let key_length = buffer
-                .get(pos..(pos + 4))
+            let key_len_end = pos.checked_add(4).ok_or(VariantDictionaryError::UnexpectedEof)?;
+            let key_length: [u8; 4] = buffer
+                .get(pos..key_len_end)
+                .and_then(|slice| slice.try_into().ok())
                 .ok_or(VariantDictionaryError::UnexpectedEof)?;
-            let key_length = LittleEndian::read_u32(key_length) as usize;
-            pos += 4;
+            let key_length = usize::try_from(u32::from_le_bytes(key_length))
+                .map_err(|_| VariantDictionaryError::UnexpectedEof)?;
+            pos = key_len_end;
 
+            let key_end = pos
+                .checked_add(key_length)
+                .ok_or(VariantDictionaryError::UnexpectedEof)?;
             let key = buffer
-                .get(pos..(pos + key_length))
+                .get(pos..key_end)
                 .ok_or(VariantDictionaryError::UnexpectedEof)?;
             let key = String::from_utf8_lossy(key).to_string();
-            pos += key_length;
+            pos = key_end;
 
-            let value_length = buffer
-                .get(pos..(pos + 4))
+            let val_len_end = pos.checked_add(4).ok_or(VariantDictionaryError::UnexpectedEof)?;
+            let value_length: [u8; 4] = buffer
+                .get(pos..val_len_end)
+                .and_then(|slice| slice.try_into().ok())
                 .ok_or(VariantDictionaryError::UnexpectedEof)?;
-            let value_length = LittleEndian::read_u32(value_length) as usize;
-            pos += 4;
+            let value_length = usize::try_from(u32::from_le_bytes(value_length))
+                .map_err(|_| VariantDictionaryError::UnexpectedEof)?;
+            pos = val_len_end;
 
+            let val_end = pos
+                .checked_add(value_length)
+                .ok_or(VariantDictionaryError::UnexpectedEof)?;
             let value_buffer = buffer
-                .get(pos..(pos + value_length))
+                .get(pos..val_end)
                 .ok_or(VariantDictionaryError::UnexpectedEof)?;
-            pos += value_length;
+            pos = val_end;
 
             let value = match value_type {
-                U32_TYPE_ID => VariantDictionaryValue::UInt32(LittleEndian::read_u32(value_buffer)),
-                U64_TYPE_ID => VariantDictionaryValue::UInt64(LittleEndian::read_u64(value_buffer)),
-                BOOL_TYPE_ID => VariantDictionaryValue::Bool(value_buffer != [0]),
-                I32_TYPE_ID => VariantDictionaryValue::Int32(LittleEndian::read_i32(value_buffer)),
-                I64_TYPE_ID => VariantDictionaryValue::Int64(LittleEndian::read_i64(value_buffer)),
+                U32_TYPE_ID => {
+                    let bytes: [u8; 4] =
+                        value_buffer
+                            .try_into()
+                            .map_err(|_| VariantDictionaryError::InvalidValueLength {
+                                value_type,
+                                expected: 4,
+                                actual: value_buffer.len(),
+                            })?;
+                    VariantDictionaryValue::UInt32(u32::from_le_bytes(bytes))
+                }
+                U64_TYPE_ID => {
+                    let bytes: [u8; 8] =
+                        value_buffer
+                            .try_into()
+                            .map_err(|_| VariantDictionaryError::InvalidValueLength {
+                                value_type,
+                                expected: 8,
+                                actual: value_buffer.len(),
+                            })?;
+                    VariantDictionaryValue::UInt64(u64::from_le_bytes(bytes))
+                }
+                BOOL_TYPE_ID => {
+                    let bytes: [u8; 1] =
+                        value_buffer
+                            .try_into()
+                            .map_err(|_| VariantDictionaryError::InvalidValueLength {
+                                value_type,
+                                expected: 1,
+                                actual: value_buffer.len(),
+                            })?;
+                    VariantDictionaryValue::Bool(bytes[0] != 0)
+                }
+                I32_TYPE_ID => {
+                    let bytes: [u8; 4] =
+                        value_buffer
+                            .try_into()
+                            .map_err(|_| VariantDictionaryError::InvalidValueLength {
+                                value_type,
+                                expected: 4,
+                                actual: value_buffer.len(),
+                            })?;
+                    VariantDictionaryValue::Int32(i32::from_le_bytes(bytes))
+                }
+                I64_TYPE_ID => {
+                    let bytes: [u8; 8] =
+                        value_buffer
+                            .try_into()
+                            .map_err(|_| VariantDictionaryError::InvalidValueLength {
+                                value_type,
+                                expected: 8,
+                                actual: value_buffer.len(),
+                            })?;
+                    VariantDictionaryValue::Int64(i64::from_le_bytes(bytes))
+                }
                 STR_TYPE_ID => {
                     VariantDictionaryValue::String(String::from_utf8_lossy(value_buffer).to_string())
                 }
@@ -106,6 +174,7 @@ impl VariantDictionary {
 
         if pos == buffer.len()
             || *buffer.get(pos).ok_or(VariantDictionaryError::UnexpectedEof)? != VARIANT_DICTIONARY_END
+            || pos + 1 != buffer.len()
         {
             // even though we can determine when to stop parsing a VariantDictionary by where we
             // are in the buffer, there should always be a value_type = 0 entry to denote that a
@@ -344,6 +413,17 @@ pub enum VariantDictionaryError {
         value_type: u8,
     },
 
+    /// A VariantDictionary entry had an invalid value length for its type.
+    #[error("Invalid value length {} for value type {} (expected {})", actual, value_type, expected)]
+    InvalidValueLength {
+        /// The value type identifier that was encountered
+        value_type: u8,
+        /// The expected byte length for this value type
+        expected: usize,
+        /// The actual byte length encountered
+        actual: usize,
+    },
+
     /// A required key was missing from the VariantDictionary.
     #[error("Missing key: {}", key)]
     MissingKey {
@@ -438,5 +518,68 @@ mod variant_dictionary_tests {
 
         let vd_parsed = VariantDictionary::parse(&vd_data).unwrap();
         assert_eq!(vd_parsed, vd);
+    }
+
+    #[test]
+    fn truncation_and_integer_slice_length_guards_return_errors_without_panicking() {
+        fn entry(out: &mut Vec<u8>, kind: u8, key: &str, value: &[u8]) {
+            out.push(kind);
+            out.extend_from_slice(&(key.len() as u32).to_le_bytes());
+            out.extend_from_slice(key.as_bytes());
+            out.extend_from_slice(&(value.len() as u32).to_le_bytes());
+            out.extend_from_slice(value);
+        }
+
+        let mut valid = vec![0x00, 0x01];
+        entry(&mut valid, U32_TYPE_ID, "u32", &42_u32.to_le_bytes());
+        entry(&mut valid, U64_TYPE_ID, "u64", &1337_u64.to_le_bytes());
+        entry(&mut valid, BOOL_TYPE_ID, "b", &[1]);
+        entry(&mut valid, I32_TYPE_ID, "i32", &(-2_i32).to_le_bytes());
+        entry(&mut valid, I64_TYPE_ID, "i64", &(-31337_i64).to_le_bytes());
+        entry(&mut valid, STR_TYPE_ID, "s", b"ok");
+        entry(&mut valid, BYTES_TYPE_ID, "bytes", &[1, 2, 3]);
+        valid.push(VARIANT_DICTIONARY_END);
+        assert!(VariantDictionary::parse(&valid).is_ok());
+
+        for len in 0..valid.len() {
+            assert!(
+                VariantDictionary::parse(&valid[..len]).is_err(),
+                "truncated VariantDictionary at prefix len {} must return Err",
+                len
+            );
+        }
+
+        for (kind, bad_lengths) in [
+            (U32_TYPE_ID, [0_usize, 1, 2, 3, 5, 8].as_slice()),
+            (U64_TYPE_ID, [0_usize, 1, 4, 7, 9].as_slice()),
+            (BOOL_TYPE_ID, [0_usize, 2].as_slice()),
+            (I32_TYPE_ID, [0_usize, 1, 3, 5].as_slice()),
+            (I64_TYPE_ID, [0_usize, 1, 4, 7, 9].as_slice()),
+        ] {
+            for &len in bad_lengths {
+                let mut malformed = vec![0x00, 0x01];
+                let bytes = vec![0x11_u8; len];
+                entry(&mut malformed, kind, "k", &bytes);
+                malformed.push(VARIANT_DICTIONARY_END);
+                assert!(
+                    VariantDictionary::parse(&malformed).is_err(),
+                    "kind {:#x} with value len {} must return Err",
+                    kind,
+                    len
+                );
+            }
+        }
+
+        let mut overflow_key = vec![0x00, 0x01, U32_TYPE_ID];
+        overflow_key.extend_from_slice(&u32::MAX.to_le_bytes());
+        overflow_key.extend_from_slice(b"k");
+        assert!(VariantDictionary::parse(&overflow_key).is_err());
+
+        let mut overflow_val = vec![0x00, 0x01, U32_TYPE_ID];
+        overflow_val.extend_from_slice(&1_u32.to_le_bytes());
+        overflow_val.push(b'k');
+        overflow_val.extend_from_slice(&u32::MAX.to_le_bytes());
+        overflow_val.extend_from_slice(&[1, 2, 3, 4]);
+        assert!(VariantDictionary::parse(&overflow_val).is_err());
     }
 }

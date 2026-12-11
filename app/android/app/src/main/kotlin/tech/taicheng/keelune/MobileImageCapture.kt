@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import java.util.UUID
 import java.util.concurrent.ExecutorService
@@ -58,14 +60,67 @@ internal object CameraCaptureResultStore {
     }
 }
 
-internal class AndroidImageCaptureService(
+internal fun interface ImageStreamSource {
+    fun readBoundedPng(
+        maxEdgePx: Int,
+        maxBytes: Long,
+        emptyOnNotFound: Boolean,
+        allowDownscale: Boolean,
+    ): ByteArray
+}
+
+internal class AndroidImageCaptureService internal constructor(
     private val context: Context,
-    private val contentResolver: ContentResolver,
     private val executor: ExecutorService,
-    private val photoPickerLauncher: ((Uri?) -> Unit) -> Unit,
+    private val photoSourceLauncher: ((ImageStreamSource?) -> Unit) -> Unit,
     private val cameraPermissionLauncher: ((Boolean) -> Unit) -> Unit,
     private val cameraCaptureLauncher: (Intent, (Int, Intent?) -> Unit) -> Unit,
+    private val mainPoster: (Runnable) -> Unit = defaultMainPoster(),
+    private val clipboardUriReader: (ContentResolver, Uri, Int, Long, Boolean, Boolean) -> ByteArray = ::readImageUriToBoundedPng,
+    private val contentResolver: ContentResolver? = null,
 ) : ImageCapturePort {
+    constructor(
+        context: Context,
+        contentResolver: ContentResolver,
+        executor: ExecutorService,
+        photoPickerLauncher: ((Uri?) -> Unit) -> Unit,
+        cameraPermissionLauncher: ((Boolean) -> Unit) -> Unit,
+        cameraCaptureLauncher: (Intent, (Int, Intent?) -> Unit) -> Unit,
+        mainPoster: (Runnable) -> Unit = defaultMainPoster(),
+    ) : this(
+        context = context,
+        executor = executor,
+        photoSourceLauncher = { onSource ->
+            photoPickerLauncher { uri ->
+                if (uri == null) {
+                    onSource(null)
+                } else {
+                    onSource(
+                        ImageStreamSource { maxEdgePx, maxBytes, emptyOnNotFound, allowDownscale ->
+                            readImageUriToBoundedPng(
+                                contentResolver = contentResolver,
+                                uri = uri,
+                                maxEdgePx = maxEdgePx,
+                                maxBytes = maxBytes,
+                                emptyOnNotFound = emptyOnNotFound,
+                                allowDownscale = allowDownscale,
+                            )
+                        },
+                    )
+                }
+            }
+        },
+        cameraPermissionLauncher = cameraPermissionLauncher,
+        cameraCaptureLauncher = cameraCaptureLauncher,
+        mainPoster = mainPoster,
+        contentResolver = contentResolver,
+    )
+
+    private fun <T> deliver(callback: (Result<T>) -> Unit, result: Result<T>) {
+        // MethodChannel.Result must be completed on the main thread.
+        mainPoster(Runnable { callback(result) })
+    }
+
     override fun pickPhotoImage(
         maxEdgePx: Int,
         maxBytes: Long,
@@ -75,25 +130,23 @@ internal class AndroidImageCaptureService(
             callback(Result.failure(ImageReadException("failed")))
             return
         }
-        photoPickerLauncher { uri ->
-            if (uri == null) {
+        photoSourceLauncher { source ->
+            if (source == null) {
                 callback(Result.failure(ImageReadException("cancelled")))
-                return@photoPickerLauncher
+                return@photoSourceLauncher
             }
             executor.execute {
                 val result = runCatching {
-                    readImageUriToBoundedPng(
-                        contentResolver = contentResolver,
-                        uri = uri,
-                        maxEdgePx = maxEdgePx,
-                        maxBytes = maxBytes,
-                        emptyOnNotFound = false,
-                        allowDownscale = true,
+                    source.readBoundedPng(
+                        maxEdgePx,
+                        maxBytes,
+                        false,
+                        false,
                     )
                 }.recoverCatching { error ->
                     throw mapImageReadError(error, emptyOnNotFound = false)
                 }
-                callback(result)
+                deliver(callback, result)
             }
         }
     }
@@ -169,8 +222,14 @@ internal class AndroidImageCaptureService(
             callback(Result.failure(ImageReadException("failed")))
             return
         }
-        executor.execute {
-            val result = runCatching {
+        // ClipboardManager is read on the main thread; only the decode runs on the executor.
+        mainPoster(Runnable {
+            val resolver = contentResolver
+            if (resolver == null) {
+                callback(Result.failure(ImageReadException("unavailable")))
+                return@Runnable
+            }
+            val uri = try {
                 val clipboard = context.getSystemService(ClipboardManager::class.java)
                     ?: throw ImageReadException("unavailable")
                 val clip = clipboard.primaryClip
@@ -178,26 +237,36 @@ internal class AndroidImageCaptureService(
                 if (clip.itemCount <= 0) {
                     throw ImageReadException("empty")
                 }
-                val description = clip.description
-                val uri = findImageUri(clip.itemCount, description) { index ->
+                findImageUri(resolver, clip.itemCount, clip.description) { index ->
                     clip.getItemAt(index)?.uri
                 } ?: throw ImageReadException("empty")
-                readImageUriToBoundedPng(
-                    contentResolver = contentResolver,
-                    uri = uri,
-                    maxEdgePx = maxEdgePx,
-                    maxBytes = maxBytes,
-                    emptyOnNotFound = true,
-                    allowDownscale = false,
-                )
-            }.recoverCatching { error ->
-                throw mapImageReadError(error, emptyOnNotFound = true)
+            } catch (error: ImageReadException) {
+                callback(Result.failure(error))
+                return@Runnable
+            } catch (error: RuntimeException) {
+                callback(Result.failure(mapImageReadError(error, emptyOnNotFound = true)))
+                return@Runnable
             }
-            callback(result)
-        }
+            executor.execute {
+                val result = runCatching {
+                    clipboardUriReader(
+                        resolver,
+                        uri,
+                        maxEdgePx,
+                        maxBytes,
+                        true,
+                        false,
+                    )
+                }.recoverCatching { error ->
+                    throw mapImageReadError(error, emptyOnNotFound = true)
+                }
+                deliver(callback, result)
+            }
+        })
     }
 
     private fun findImageUri(
+        resolver: ContentResolver,
         itemCount: Int,
         description: ClipDescription?,
         uriAt: (Int) -> Uri?,
@@ -207,7 +276,7 @@ internal class AndroidImageCaptureService(
         }
         for (index in 0 until itemCount) {
             val uri = uriAt(index) ?: continue
-            val resolvedMime = contentResolver.getType(uri)
+            val resolvedMime = resolver.getType(uri)
             if (resolvedMime?.startsWith("image/") == true) {
                 return uri
             }
@@ -217,4 +286,9 @@ internal class AndroidImageCaptureService(
         }
         return null
     }
+}
+
+private fun defaultMainPoster(): (Runnable) -> Unit {
+    val handler = Handler(Looper.getMainLooper())
+    return { runnable -> handler.post(runnable) }
 }

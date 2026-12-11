@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show PlatformInt64, PlatformInt64Util;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/workspace_library_settings.dart';
 import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
@@ -38,6 +42,10 @@ class _SettingsFixture extends WorkspaceStructureFixture {
   int count = 10;
   int bytes = 6 * 1024 * 1024;
   bool recycle = true;
+  final formatCountCalls = <PlatformInt64?>[];
+  final parseCountCalls = <String>[];
+  bool failPreview = false;
+  bool failSave = false;
 
   @override
   void resetStructure() {
@@ -48,6 +56,43 @@ class _SettingsFixture extends WorkspaceStructureFixture {
     bytes = 6 * 1024 * 1024;
     recycle = true;
     saveBlock = null;
+    formatCountCalls.clear();
+    parseCountCalls.clear();
+    failPreview = false;
+    failSave = false;
+  }
+
+  @override
+  LibrarySettingsPreviewView
+  crateApiWorkspaceSaveWorkspacePreviewLibrarySettings({
+    required String session,
+    required LibrarySettingsEditView edit,
+  }) {
+    if (failPreview) throw StateError('synthetic');
+    return super.crateApiWorkspaceSaveWorkspacePreviewLibrarySettings(
+      session: session,
+      edit: edit,
+    );
+  }
+
+  @override
+  String crateApiWorkspaceSaveFormatHistoryCount({PlatformInt64? count}) {
+    formatCountCalls.add(count);
+    return count == null || count <= 0 ? '' : count.toString();
+  }
+
+  @override
+  PlatformInt64 crateApiWorkspaceSaveParseHistoryCount({
+    required String input,
+  }) {
+    parseCountCalls.add(input);
+    final trimmed = input.trim();
+    final parsed = BigInt.tryParse(trimmed, radix: 10);
+    final max = (BigInt.one << 63) - BigInt.one;
+    if (parsed == null || parsed < BigInt.one || parsed > max) {
+      throw DraftSaveIssueView.invalidHistoryLimit;
+    }
+    return PlatformInt64Util.from(parsed.toInt());
   }
 
   @override
@@ -71,6 +116,7 @@ class _SettingsFixture extends WorkspaceStructureFixture {
   }) async {
     final issue = nextSettingsIssue;
     final previousPending = pendingSettingsReadback;
+    if (failSave) throw StateError('synthetic');
     final reply = await super.crateApiWorkspaceSaveWorkspaceSaveLibrarySettings(
       session: session,
       reference: reference,
@@ -100,7 +146,7 @@ void main() {
     await mountLibrarySettings(t, api);
     final filename = find.text('文件名');
     final colors = KUi.of(t.element(filename)).colors;
-    expect(t.widget<Text>(filename).style?.fontWeight, FontWeight.w500);
+    expect(t.widget<Text>(filename).style?.fontWeight, FontWeight.w400);
     final value = find.descendant(
       of: find.byType(LibrarySettingsDetail),
       matching: find.text('workspace.kdbx'),
@@ -126,11 +172,13 @@ void main() {
     await mountLibrarySettings(
       t,
       api,
-      section: 'history',
+      section: 'general',
       size: const Size(390, 844),
       textScale: 1.3,
     );
     final countInput = settingsKey('library-settings-history-count');
+    await t.ensureVisible(countInput);
+    await t.pumpAndSettle();
     expect(
       t.getSize(countInput).width,
       t.getSize(settingsKey('library-settings-history-size')).width,
@@ -165,7 +213,7 @@ void main() {
     await mountLibrarySettings(
       t,
       api,
-      section: 'history',
+      section: 'general',
       size: const Size(320, 640),
       textScale: 1.3,
     );
@@ -185,13 +233,14 @@ void main() {
   });
 
   testWidgets('切换分类时结算正在编辑的历史字段，取消裁剪留在原分类', (t) async {
-    await mountLibrarySettings(t, api, section: 'history');
+    await mountLibrarySettings(t, api, section: 'general');
+    await t.ensureVisible(field('history-count'));
     await t.enterText(field('history-count'), '1');
     await tapSettings(t, 'settings-category-security');
     expect(find.text('永久移除旧版本？'), findsOneWidget);
     await t.tap(find.text('取消'));
     await t.pumpAndSettle();
-    expect(settingsKey('settings-detail-history'), findsOneWidget);
+    expect(settingsKey('settings-detail-general'), findsOneWidget);
     expect(
       t.widget<EditableText>(field('history-count')).focusNode.hasFocus,
       isTrue,
@@ -199,7 +248,7 @@ void main() {
   });
 
   testWidgets('历史开关只提交开关，按最新投影显示上限', (t) async {
-    await mountLibrarySettings(t, api, section: 'history');
+    await mountLibrarySettings(t, api, section: 'general');
     await tapSettings(t, 'library-settings-history-enabled');
     expect(
       api.settingsEdits.single,
@@ -217,7 +266,8 @@ void main() {
 
   testWidgets('失焦写回小数 MiB，大整数容量可无损显示', (t) async {
     api.bytes = 9007199254740993;
-    await mountLibrarySettings(t, api, section: 'history');
+    await mountLibrarySettings(t, api, section: 'general');
+    await t.ensureVisible(field('history-size'));
     expect(
       t.widget<EditableText>(field('history-size')).controller.text,
       '8589934592.00000095367431640625',
@@ -241,7 +291,7 @@ void main() {
   });
 
   testWidgets('无效的正数上限保留输入，未预览或写入', (t) async {
-    await mountLibrarySettings(t, api, section: 'history');
+    await mountLibrarySettings(t, api, section: 'general');
     for (final (name, invalid) in [
       ('history-count', '0'),
       ('history-count', '1.5'),
@@ -258,6 +308,22 @@ void main() {
     }
     expect(api.settingsEdits, isEmpty);
     expect(api.settingsCommits, isEmpty);
+    expect(api.formatCountCalls, contains(10));
+    expect(api.parseCountCalls, containsAll(['0', '1.5']));
+  });
+
+  testWidgets('预览或保存抛出未预期错误时显示失败提示', (t) async {
+    api.failPreview = true;
+    await mountLibrarySettings(t, api);
+    await submit(t, 'name', '合成库');
+    expect(find.text('操作失败，请稍后重试。'), findsOneWidget);
+  });
+
+  testWidgets('保存抛出未预期错误时显示失败提示', (t) async {
+    api.failSave = true;
+    await mountLibrarySettings(t, api);
+    await submit(t, 'name', '合成库');
+    expect(find.text('操作失败，请稍后重试。'), findsOneWidget);
   });
 
   testWidgets('空间恢复后重试同一设置，保留输入', (t) async {
@@ -291,7 +357,7 @@ void main() {
   });
 
   testWidgets('锁定时撤销待确认的裁剪，关闭原会话对话框', (t) async {
-    final host = await mountLibrarySettings(t, api, section: 'history');
+    final host = await mountLibrarySettings(t, api, section: 'general');
     await submit(t, 'history-count', '1');
     api.phase = AccessPhase.locked;
     await host.notifyChanged();
@@ -312,7 +378,7 @@ void main() {
       t.widget<KSwitchRow>(settingsKey('library-settings-recycle')).onChanged,
       isNull,
     );
-    await selectLibrarySection(t, 'history');
+    await t.ensureVisible(settingsKey('library-settings-history-enabled'));
     expect(
       t
           .widget<KSwitchRow>(settingsKey('library-settings-history-enabled'))
@@ -362,5 +428,26 @@ void main() {
     );
     expect(nameField.hint, '未设置名称');
     expect(find.text('未设置名称'), findsOneWidget);
+  });
+
+  testWidgets('保存库设置进行中显示加载指示器，完成后消失', (t) async {
+    await mountLibrarySettings(t, api);
+    api.librarySettingsSaveGate = Completer<void>();
+    await t.ensureVisible(field('name'));
+    await t.enterText(field('name'), '新合成库');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    expect(
+      settingsKey('workspace-library-settings-saving-spinner'),
+      findsOneWidget,
+    );
+    expect(find.text('正在保存…'), findsOneWidget);
+    api.librarySettingsSaveGate!.complete();
+    await t.pumpAndSettle();
+    expect(
+      settingsKey('workspace-library-settings-saving-spinner'),
+      findsNothing,
+    );
   });
 }

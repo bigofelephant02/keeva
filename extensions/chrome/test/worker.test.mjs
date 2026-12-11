@@ -111,13 +111,22 @@ test('toolbar finds login subframes without a prior focus event', async () => {
   }
 });
 
-test('capture permission is activeTab and no global capture permission is requested', async () => {
+test('capture permission is activeTab, host_permissions and web_accessible_resources are removed, and content script load order matches assets/ui split', async () => {
   const { readFile } = await import('node:fs/promises');
   const manifest = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8'));
   assert.equal(manifest.permissions.includes('activeTab'), true);
   assert.equal(manifest.permissions.includes('<all_urls>'), false);
-  assert.equal(manifest.host_permissions.includes('<all_urls>'), false);
+  assert.equal(Object.hasOwn(manifest, 'host_permissions'), false);
+  assert.equal(Object.hasOwn(manifest, 'web_accessible_resources'), false);
   assert.equal(manifest.permissions.includes('offscreen'), false);
+  assert.deepEqual(manifest.content_scripts[0].js, [
+    'ui_assets.g.js',
+    'forms.js',
+    'ui_views.js',
+    'ui.js',
+    'content_dom.js',
+    'content.js',
+  ]);
   assert.ok(manifest.commands['scan-totp-qr']);
 });
 
@@ -212,7 +221,13 @@ test('the real worker connects the QR command to a page without login fields', a
       onMessage: event(), sendMessage: async message => updates.push(message) },
     storage: { local: { setAccessLevel: async () => {}, get: async () => ({}) } },
     tabs: { query: async () => [{ id: 7 }], get: async () => ({ id: 7, active: true, windowId: 3 }),
-      sendMessage: async (_, message) => { if (message.op === 'describe') described++; return { hasTotp: false }; },
+      sendMessage: async (_, message, options) => {
+        if (message.op === 'describe') { described++; return { hasTotp: false }; }
+        if (message.op === 'attest' && options?.documentId === top.documentId) {
+          return { origin: new URL(top.url).origin, url: top.url, documentId: top.documentId, frameId: top.frameId };
+        }
+        return {};
+      },
       onRemoved: event(), onReplaced: event() },
     webNavigation: { getAllFrames: async () => [top], getFrame: async () => top,
       onBeforeNavigate: event(), onCommitted: event(), onHistoryStateUpdated: event(), onReferenceFragmentUpdated: event() },
@@ -298,4 +313,94 @@ test('popup close preserves pending selection but tab navigation aborts it', asy
     assert.equal(begins, operation === 'close' ? 1 : 0);
     assert.equal(cancels, 0);
   }
+});
+
+test('identity returns Chrome sender origin, url, documentId and frameId for any tab frame', async () => {
+  const runtime = { id: 'extension', getURL: name => `chrome-extension://extension/${name}` };
+  const router = createRouter(
+    { runtime, tabs: { query: async () => [] } },
+    {},
+    {},
+    async () => ({}),
+  );
+  for (const frameId of [0, 2]) {
+    const sender = {
+      id: runtime.id,
+      tab: { id: 7 },
+      frameId,
+      documentId: `doc-${frameId}`,
+      origin: 'https://fixture.test',
+      url: `https://fixture.test/frame-${frameId}`,
+    };
+    assert.deepEqual(await router.message({ action: 'identity' }, sender), {
+      origin: sender.origin,
+      url: sender.url,
+      documentId: sender.documentId,
+      frameId: sender.frameId,
+    });
+  }
+  assert.deepEqual(
+    await router.message({ action: 'identity' }, { id: runtime.id, url: runtime.getURL('popup.html') }),
+    { status: 'cancelled' },
+  );
+});
+
+test('popup open restores active web TOTP view and appearance without normal form discovery', async () => {
+  const runtime = { id: 'extension', getURL: name => `chrome-extension://extension/${name}` };
+  let queriedTabs = 0, listedFrames = 0, sentMessages = 0;
+  const restoredKeys = [];
+  const appearance = { colorStyle: 'violet', appearanceMode: 'dark', iconPack: 'solar', surfaceMaterial: 'standard' };
+  const browser = {
+    runtime,
+    tabs: {
+      query: async () => { queriedTabs++; return [{ id: 7 }]; },
+      sendMessage: async () => { sentMessages++; return { supported: true }; },
+    },
+    webNavigation: {
+      getAllFrames: async () => { listedFrames++; return []; },
+    },
+  };
+  const broker = {
+    activeWebTotpView(contextKey) {
+      restoredKeys.push(contextKey);
+      return { status: 'webTotpPending' };
+    },
+  };
+  const router = createRouter(browser, broker, {}, async () => appearance);
+  const popup = { id: runtime.id, url: runtime.getURL('popup.html') };
+  const view = await router.message({ action: 'popup', op: 'open', contextKey: 'reopened-popup' }, popup);
+  assert.deepEqual(view, { status: 'webTotpPending', appearance });
+  assert.deepEqual(restoredKeys, ['reopened-popup']);
+  assert.equal(queriedTabs, 0);
+  assert.equal(listedFrames, 0);
+  assert.equal(sentMessages, 0);
+});
+
+test('worker invalidate propagates preserveRequestId in popupChanged and uses tabs.query({}) for broadcast', async () => {
+  const { createWorkerHandlers } = await import('../worker.mjs');
+  const runtimeMessages = [], queriedArgs = [], tabMessages = [], invalidatedArgs = [];
+  const fakeChrome = {
+    runtime: { sendMessage: async m => runtimeMessages.push(m) },
+    storage: { local: { setAccessLevel: async () => {}, get: async () => ({}) } },
+    tabs: {
+      query: async opts => { queriedArgs.push(opts); return [{ id: 7 }]; },
+      sendMessage: async (tabId, msg) => { tabMessages.push({ tabId, msg }); },
+    },
+  };
+  const fakeBroker = { invalidate: arg => invalidatedArgs.push(arg) };
+  const { onEvent } = createWorkerHandlers(fakeChrome, fakeBroker);
+  onEvent({ type: 'invalidate', preserveRequestId: 'keep-web-req' });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(invalidatedArgs, ['keep-web-req']);
+  assert.deepEqual(queriedArgs, [{}]);
+  assert.deepEqual(tabMessages, [{ tabId: 7, msg: { action: 'invalidate', preserveRequestId: 'keep-web-req' } }]);
+  assert.deepEqual(runtimeMessages, [{
+    action: 'popupChanged',
+    view: { status: 'cancelled' },
+    preserveRequestId: 'keep-web-req',
+  }]);
+  onEvent({ type: 'invalidate' });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(invalidatedArgs, ['keep-web-req', undefined]);
+  assert.deepEqual(runtimeMessages.at(-1), { action: 'popupChanged', view: { status: 'cancelled' } });
 });

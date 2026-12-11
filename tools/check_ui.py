@@ -169,10 +169,16 @@ def default_targets():
     return targets
 
 
-targets = [Path(a).resolve() for a in sys.argv[1:]] or default_targets()
-missing = [str(p) for p in targets if not p.is_file()]
-if missing: sys.exit('找不到待检查的文件：' + ', '.join(missing))
-problems = [p for t in targets for p in check(t)]
-for p in problems: print(p)
-if problems: sys.exit(f'{len(problems)} 处违反设计规范检查（docs/ui.md）')
-print(f'ui check ok ({len(targets)} 个 Dart 文件)')
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    targets = [Path(a).resolve() for a in args] or default_targets()
+    missing = [str(p) for p in targets if not p.is_file()]
+    if missing: sys.exit('找不到待检查的文件：' + ', '.join(missing))
+    problems = [p for t in targets for p in check(t)]
+    for p in problems: print(p)
+    if problems: sys.exit(f'{len(problems)} 处违反设计规范检查（docs/ui.md）')
+    print(f'ui check ok ({len(targets)} 个 Dart 文件)')
+
+
+if __name__ == '__main__':
+    main()

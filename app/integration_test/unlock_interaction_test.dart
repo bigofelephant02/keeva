@@ -37,7 +37,7 @@ void main() {
     final platform = SyntheticPlatform([alpha]);
     final host = EffectHost(platform);
     addTearDown(host.dispose);
-    await host.run(access.startAccess(appDataDir: '${dir.path}/state'));
+    await host.run(access.startAccess(supportDir: '${dir.path}/state'));
     await t.pumpWidget(KeeluneApp(host: host, platform: platform));
     await settle(t);
 

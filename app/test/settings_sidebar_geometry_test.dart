@@ -19,7 +19,7 @@ void main() {
     final firstLabel = tester.getRect(find.text('外观'));
     final appHeading = tester.getRect(find.text('应用'));
     final vaultHeading = tester.getRect(find.textContaining('当前密码库 ·'));
-    final lastApp = category('diagnostics');
+    final lastApp = category('advanced');
     final firstVault = category('general');
 
     expect(first.height, greaterThanOrEqualTo(firstLabel.height * 2));

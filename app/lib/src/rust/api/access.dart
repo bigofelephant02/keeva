@@ -4,24 +4,24 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
-import 'session.dart';
+import 'session_views.dart';
 import 'vault.dart';
+import 'workspace.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
+import 'workspace_transfer.dart';
 part 'access.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
 
 AccessView accessView() => RustLib.instance.api.crateApiAccessAccessView();
-
-Future<ReplyView> submitAccess({required AccessIntent intent}) =>
-    RustLib.instance.api.crateApiAccessSubmitAccess(intent: intent);
 
 /// The host supplies the clock. Rust alone selects and revokes the access operation.
 Future<ReplyView> submitAccessAt({
@@ -32,8 +32,8 @@ Future<ReplyView> submitAccessAt({
   nowMs: nowMs,
 );
 
-Future<ReplyView> startAccess({required String appDataDir}) =>
-    RustLib.instance.api.crateApiAccessStartAccess(appDataDir: appDataDir);
+Future<ReplyView> startAccess({required String supportDir}) =>
+    RustLib.instance.api.crateApiAccessStartAccess(supportDir: supportDir);
 
 Future<ReplyView> shutdown() => RustLib.instance.api.crateApiAccessShutdown();
 
@@ -156,12 +156,31 @@ enum AccessIssueKind {
 
 enum AccessPhase { welcome, restoring, checking, locked, unlocking, unlocked }
 
+class AccessRecoveryView {
+  final UnavailableReasonView reason;
+  final List<RecoveryActionView> actions;
+
+  const AccessRecoveryView({required this.reason, required this.actions});
+
+  @override
+  int get hashCode => reason.hashCode ^ actions.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AccessRecoveryView &&
+          runtimeType == other.runtimeType &&
+          reason == other.reason &&
+          actions == other.actions;
+}
+
 class AccessView {
   final BiometricMethod? biometric;
   final AccessPhase phase;
   final VaultSummary? target;
   final List<VaultSummary> recent;
   final List<AccessAction> actions;
+  final AccessRecoveryView? recovery;
   final AccessIssue? issue;
 
   const AccessView({
@@ -170,6 +189,7 @@ class AccessView {
     this.target,
     required this.recent,
     required this.actions,
+    this.recovery,
     this.issue,
   });
 
@@ -180,6 +200,7 @@ class AccessView {
       target.hashCode ^
       recent.hashCode ^
       actions.hashCode ^
+      recovery.hashCode ^
       issue.hashCode;
 
   @override
@@ -192,6 +213,7 @@ class AccessView {
           target == other.target &&
           recent == other.recent &&
           actions == other.actions &&
+          recovery == other.recovery &&
           issue == other.issue;
 }
 
@@ -208,13 +230,59 @@ sealed class DropContextView with _$DropContextView {
   }) = DropContextView_TotpSetup;
 }
 
+@freezed
+sealed class RecoveryActionKindView with _$RecoveryActionKindView {
+  const RecoveryActionKindView._();
+
+  const factory RecoveryActionKindView.pickOriginalFile() =
+      RecoveryActionKindView_PickOriginalFile;
+  const factory RecoveryActionKindView.reauthorizeDropbox() =
+      RecoveryActionKindView_ReauthorizeDropbox;
+  const factory RecoveryActionKindView.reauthorizeWebDav({
+    required String connectionId,
+  }) = RecoveryActionKindView_ReauthorizeWebDav;
+  const factory RecoveryActionKindView.retry() = RecoveryActionKindView_Retry;
+  const factory RecoveryActionKindView.openOfflineCache() =
+      RecoveryActionKindView_OpenOfflineCache;
+  const factory RecoveryActionKindView.chooseAnother() =
+      RecoveryActionKindView_ChooseAnother;
+}
+
+class RecoveryActionView {
+  final RecoveryActionKindView kind;
+  final String? id;
+  final bool enabled;
+  final bool isPrimary;
+
+  const RecoveryActionView({
+    required this.kind,
+    this.id,
+    required this.enabled,
+    required this.isPrimary,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^ id.hashCode ^ enabled.hashCode ^ isPrimary.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RecoveryActionView &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          id == other.id &&
+          enabled == other.enabled &&
+          isPrimary == other.isPrimary;
+}
+
 class VaultSummary {
   final String id;
   final VaultSourceKindView sourceKind;
   final String? sourceLabel;
   final String? connectionId;
   final String? displayName;
-  final String fileName;
+  final String? fileName;
   final String directory;
   final int? kdbxMinor;
   final KdfKindView? kdf;
@@ -222,6 +290,7 @@ class VaultSummary {
   final bool readOnly;
   final UnavailableReasonView? unavailableReason;
   final String? keyFileName;
+  final bool canRevealInFileManager;
 
   const VaultSummary({
     required this.id,
@@ -229,7 +298,7 @@ class VaultSummary {
     this.sourceLabel,
     this.connectionId,
     this.displayName,
-    required this.fileName,
+    this.fileName,
     required this.directory,
     this.kdbxMinor,
     this.kdf,
@@ -237,6 +306,7 @@ class VaultSummary {
     required this.readOnly,
     this.unavailableReason,
     this.keyFileName,
+    required this.canRevealInFileManager,
   });
 
   @override
@@ -253,7 +323,8 @@ class VaultSummary {
       lastOpenedMs.hashCode ^
       readOnly.hashCode ^
       unavailableReason.hashCode ^
-      keyFileName.hashCode;
+      keyFileName.hashCode ^
+      canRevealInFileManager.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -272,5 +343,6 @@ class VaultSummary {
           lastOpenedMs == other.lastOpenedMs &&
           readOnly == other.readOnly &&
           unavailableReason == other.unavailableReason &&
-          keyFileName == other.keyFileName;
+          keyFileName == other.keyFileName &&
+          canRevealInFileManager == other.canRevealInFileManager;
 }

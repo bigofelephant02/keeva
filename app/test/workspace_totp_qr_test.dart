@@ -2,21 +2,37 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/pages/workspace_totp_setup.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart' show unchanged;
 import 'support/draft_fixture.dart';
 import 'support/workspace_harness.dart';
+
+class _PhaseRecordingHost extends EffectHost {
+  _PhaseRecordingHost()
+    : super(const PlatformChannel(), observeSystemEvents: false);
+
+  final runPhases = <SchedulerPhase>[];
+
+  @override
+  Future<List<EventView>> run(FutureOr<ReplyView> response) {
+    runPhases.add(SchedulerBinding.instance.schedulerPhase);
+    return super.run(response);
+  }
+}
 
 void main() {
   final api = WorkspaceDraftFixture();
@@ -157,6 +173,7 @@ void main() {
   for (final (key, source) in [
     ('workspace-totp-mobile-scan', TotpSetupSourceView.cameraImage),
     ('workspace-totp-mobile-album', TotpSetupSourceView.photoImage),
+    ('workspace-totp-paste', TotpSetupSourceView.clipboardImage),
   ]) {
     testWidgets('Android $key 提交原会话和草稿修订', (t) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -177,7 +194,9 @@ void main() {
       ]);
       expect(api.totpConfirmations, isEmpty);
       expect(api.updates, isEmpty);
-      await tapWorkspace(t, 'workspace-totp-close');
+      expect(workspaceKey('workspace-totp-close'), findsNothing);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
     });
   }
 
@@ -581,7 +600,7 @@ void main() {
     expect(t.widget<Text>(workspaceKey('workspace-totp-code')).data, '—');
     expect(
       t.widget<KButton>(workspaceKey('workspace-totp-confirm')).onPressed,
-      isNull,
+      isNotNull,
     );
     await t.pump(const Duration(seconds: 1));
     expect(api.totpRefreshes, [
@@ -601,6 +620,28 @@ void main() {
     expect(t.widget<Text>(workspaceKey('workspace-totp-code')).data, '987 654');
     expect(api.totpManualRequests, hasLength(1));
     expect(api.totpConfirmations, isEmpty);
+    await tapWorkspace(t, 'workspace-totp-close');
+  });
+
+  testWidgets('W-08 本地倒计时过期后点击确认交由 Core 返回类型化错误', (t) async {
+    api.totpManualPreview = () => totpPreview(
+      candidate: candidateA,
+      validUntilMs: DateTime.now().millisecondsSinceEpoch - 1000,
+    );
+    api.totpConfirmation = (_) => throw TotpSetupErrorView.unrecognizedTotp;
+    await openSetup(t);
+    await tapWorkspace(t, 'workspace-totp-manual');
+    await t.enterText(input(), 'synthetic-manual-input');
+    await t.pump();
+    await tapWorkspace(t, 'workspace-totp-manual-preview');
+    expect(t.widget<Text>(workspaceKey('workspace-totp-code')).data, '—');
+    final confirm = workspaceKey('workspace-totp-confirm');
+    expect(t.widget<KButton>(confirm).onPressed, isNotNull);
+    await t.tap(confirm);
+    await t.pumpAndSettle();
+    expect(api.totpConfirmations.single.candidate, candidateA);
+    final field = find.ancestor(of: input(), matching: find.byType(KField));
+    expect(t.widget<KField>(field).error, '验证码配置无效。');
     await tapWorkspace(t, 'workspace-totp-close');
   });
 
@@ -630,4 +671,72 @@ void main() {
       semantics.dispose();
     }
   });
+
+  testWidgets(
+    'TOTP _invalidate 将 host.run 与 toast.dismiss 移出 setState 与 didUpdateWidget 构建期并保持取消语义',
+    (t) async {
+      const failure = TotpSetupStatusView.failed(
+        source: TotpSetupSourceView.clipboardImage,
+        error: TotpSetupErrorView.multipleQrCodes,
+      );
+      api.totpRequest = (_) => const ReplyView(
+        changed: false,
+        effects: [],
+        events: [EventView.totpSetup(status: failure)],
+      );
+      final revision = ValueNotifier<String>('fixture-revision-0');
+      addTearDown(revision.dispose);
+      final host = _PhaseRecordingHost();
+      addTearDown(host.dispose);
+
+      await t.pumpWidget(
+        MaterialApp(
+          theme: keeluneTheme(brightness: Brightness.light),
+          home: Scaffold(
+            body: ValueListenableBuilder<String>(
+              valueListenable: revision,
+              builder: (context, rev, _) => TotpSetupDialog(
+                session: 'fixture-session',
+                revision: rev,
+                host: host,
+                hasTotp: false,
+                nextOperation: () => BigInt.one,
+                onApplied: (_) {},
+                onClose: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      // Show error toast, then advance revision to trigger didUpdateWidget while toast is visible.
+      await tapWorkspace(t, 'workspace-totp-paste');
+      expect(find.byType(KStatusToast), findsOneWidget);
+
+      host.runPhases.clear();
+      revision.value = 'fixture-revision-1';
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.byType(KStatusToast), findsNothing);
+      expect(api.totpCancellations, ['fixture-session']);
+      expect(host.runPhases, isNotEmpty);
+      expect(host.runPhases.last, isNot(SchedulerPhase.persistentCallbacks));
+
+      // Show error toast again, then enter manual mode (_enterManual):
+      // toast must dismiss and Rust cancel must still execute cleanly.
+      api.totpCancellations.clear();
+      await tapWorkspace(t, 'workspace-totp-paste');
+      expect(find.byType(KStatusToast), findsOneWidget);
+
+      await tapWorkspace(t, 'workspace-totp-manual');
+      expect(t.takeException(), isNull);
+      expect(find.byType(KStatusToast), findsNothing);
+      expect(
+        find.byKey(const Key('workspace-draft-prompt-input')),
+        findsOneWidget,
+      );
+      expect(api.totpCancellations, ['fixture-session']);
+    },
+  );
 }

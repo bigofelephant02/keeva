@@ -14,6 +14,7 @@ pub enum AccessIntent {
     QuickUnlock(String),
     ForgetRecent(String),
     RevealRecent(String),
+    OpenOfflineCache(String),
 }
 
 impl AccessIntent {
@@ -30,6 +31,7 @@ impl AccessIntent {
             Self::ClearKeyFile(id) => (A::ClearKeyFile, Some(id)),
             Self::UnlockWithPassword { id, .. } => (A::UnlockWithPassword, Some(id)),
             Self::QuickUnlock(id) => (A::QuickUnlock, Some(id)),
+            Self::OpenOfflineCache(id) => (A::OpenOfflineCache, Some(id)),
         }
     }
 }
@@ -51,7 +53,7 @@ pub struct VaultSummary {
     pub source_label: Option<String>,
     pub connection_id: Option<String>,
     pub display_name: Option<String>,
-    pub file_name: String,
+    pub file_name: Option<String>,
     pub directory: String,
     pub kdbx_minor: Option<u16>,
     pub kdf: Option<crate::KdfKind>,
@@ -59,6 +61,7 @@ pub struct VaultSummary {
     pub read_only: bool,
     pub unavailable_reason: Option<crate::UnavailableReason>,
     pub key_file_name: Option<String>,
+    pub can_reveal_in_file_manager: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,11 +102,36 @@ pub struct AccessIssue {
     pub kind: AccessIssueKind,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RecoveryActionKind {
+    PickOriginalFile,
+    ReauthorizeDropbox,
+    ReauthorizeWebDav { connection_id: String },
+    Retry,
+    OpenOfflineCache,
+    ChooseAnother,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecoveryAction {
+    pub kind: RecoveryActionKind,
+    pub id: Option<String>,
+    pub enabled: bool,
+    pub is_primary: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AccessRecovery {
+    pub reason: crate::UnavailableReason,
+    pub actions: Vec<RecoveryAction>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccessView {
     pub biometric: Option<BiometricMethod>,
     pub phase: AccessPhase,
     pub target: Option<VaultSummary>,
     pub recent: Vec<VaultSummary>,
     pub actions: Vec<AccessAction>,
+    pub recovery: Option<AccessRecovery>,
     pub issue: Option<AccessIssue>,
 }

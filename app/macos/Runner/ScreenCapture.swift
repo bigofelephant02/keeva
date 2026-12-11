@@ -24,9 +24,11 @@ enum ScreenCaptureErrorMapper {
 enum ScreenCaptureEncoder {
   static func encodeGrayscalePNG(cgImage: CGImage, maxEdgePx: Int,
                                  maxBytes: Int) -> Result<Data, PlatformImageError> {
-    guard maxBytes > 0 else { return .failure(.tooLarge) }
+    guard maxEdgePx > 0, maxBytes > 0, cgImage.width > 0, cgImage.height > 0 else {
+      return .failure(.failed)
+    }
     guard let size = boundedDimensions(width: cgImage.width, height: cgImage.height, maxEdgePx: maxEdgePx) else {
-      return .failure(.tooLarge)
+      return .failure(.failed)
     }
     guard let context = CGContext(data: nil, width: size.width, height: size.height,
       bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(),
@@ -46,9 +48,15 @@ enum ScreenCaptureEncoder {
 
   fileprivate static func boundedDimensions(width: Int, height: Int, maxEdgePx: Int) -> (width: Int, height: Int)? {
     guard width > 0, height > 0, maxEdgePx > 0 else { return nil }
-    let scale = min(1, Double(maxEdgePx) / Double(max(width, height)))
-    return (max(1, min(maxEdgePx, Int((Double(width) * scale).rounded(.down)))),
-            max(1, min(maxEdgePx, Int((Double(height) * scale).rounded(.down)))))
+    if width <= maxEdgePx && height <= maxEdgePx {
+      return (width, height)
+    }
+    if width >= height {
+      let scaledHeight = Int((Int64(height) * Int64(maxEdgePx)) / Int64(width))
+      return (maxEdgePx, max(1, min(maxEdgePx, scaledHeight)))
+    }
+    let scaledWidth = Int((Int64(width) * Int64(maxEdgePx)) / Int64(height))
+    return (max(1, min(maxEdgePx, scaledWidth)), maxEdgePx)
   }
 }
 
@@ -60,7 +68,7 @@ struct ScreenCapturer {
       return
     }
     guard maxEdgePx > 0, maxBytes > 0 else {
-      completion(.failure(.tooLarge))
+      completion(.failure(.failed))
       return
     }
     // AppKit window and screen facts are read only on the main thread.

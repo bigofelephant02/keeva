@@ -5,20 +5,16 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = Keelune Next
+PRODUCT_NAME = Keelune
 
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 dev.keeplune. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 tech.taicheng.keelune. All rights reserved.
 
 // Rust facade static library (built by `make build-macos`).
 OTHER_LDFLAGS = $(inherited) -Wl,-force_load,"$(SRCROOT)/../../target/release/libkeelune_facade.a"
 ARCHS = arm64
 EXCLUDED_ARCHS = x86_64
-CODE_SIGN_IDENTITY = Apple Development
-
-// 本地签名团队（Apple Development 证书 OU）。Data Protection Keychain 需要团队签名。
-DEVELOPMENT_TEAM = A4KKS99F42
-CODE_SIGN_STYLE = Automatic
+#include "Signing.xcconfig"

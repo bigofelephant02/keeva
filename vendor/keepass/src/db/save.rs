@@ -117,10 +117,21 @@ impl Database {
         key: DatabaseKey,
         limits: Kdbx4SaveLimits,
     ) -> Result<(), DatabaseSaveError> {
+        self.save_kdbx4_limited_with_key(destination, key, limits).map(|_| ())
+    }
+
+    /// Saves KDBX 4.0 or 4.1 with bounded buffers and returns the derived KDF output
+    /// for in-session roundtrip and readback verification.
+    pub fn save_kdbx4_limited_with_key(
+        &self,
+        destination: &mut dyn std::io::Write,
+        key: DatabaseKey,
+        limits: Kdbx4SaveLimits,
+    ) -> Result<crate::format::kdbx4::Kdbx4TransformedKey, DatabaseSaveError> {
         if self.xml_write_allocation_charge().filter(|charge| *charge <= limits.conversion_bytes).is_none() {
             return Err(DatabaseSaveError::ResourceLimit);
         }
-        crate::format::kdbx4::dump_kdbx4_limited(self, &key, destination, Some(limits))
+        crate::format::kdbx4::dump_kdbx4_limited_with_key(self, &key, destination, Some(limits))
             .map_err(|error| match error {
                 DatabaseSaveError::Io(ref io) if io.kind() == std::io::ErrorKind::FileTooLarge =>
                     DatabaseSaveError::ResourceLimit,

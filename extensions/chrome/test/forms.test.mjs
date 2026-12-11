@@ -63,3 +63,98 @@ test('checkout and subscription fields on a login page cannot inherit its login 
   assert.deepEqual(inspectForm([field('email', 'email')], '/login Subscribe to updates'), {});
   assert.deepEqual(inspectForm([field('cc-number', 'text', { name: 'login' })], '/login'), {});
 });
+
+test('forms.js single-field classification matches real Rust WASM classify_field_role across rules', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const wasmBytes = await readFile(new URL('../crypto/noise.wasm', import.meta.url));
+  const { instance } = await WebAssembly.instantiate(wasmBytes, {
+    webcrypto: { fill_random: () => 0 },
+  });
+  const api = instance.exports;
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+
+  function wasmClassifyRole(fieldType, autocomplete, nameOrId, description) {
+    const parts = [fieldType, autocomplete, nameOrId, description].map((s) => encoder.encode(s));
+    const total = parts.reduce((sum, buf) => sum + 2 + buf.length, 0);
+    const inputPtr = api.noise_input();
+    const inputView = new DataView(api.memory.buffer, inputPtr, total);
+    const inputBytes = new Uint8Array(api.memory.buffer, inputPtr, total);
+    let offset = 0;
+    for (const buf of parts) {
+      inputView.setUint16(offset, buf.length, true);
+      offset += 2;
+      inputBytes.set(buf, offset);
+      offset += buf.length;
+    }
+    const outLen = api.classify_field_role(total);
+    assert.ok(outLen >= 0, `WASM classify_field_role failed with ${outLen}`);
+    if (outLen === 0) return null;
+    const outputPtr = api.noise_output();
+    return decoder.decode(new Uint8Array(api.memory.buffer, outputPtr, outLen));
+  }
+
+  const cases = [
+    ['text', 'username', '', ''],
+    ['text', 'section-primary webauthn username', '', ''],
+    ['email', 'on email', '', 'Sign in'],
+    ['email', '', '', 'Log in'],
+    ['email', '', '', ''],
+    ['tel', 'username', 'phone', ''],
+    ['text', '', 'login', 'Sign in'],
+    ['text', '', 'USER', '/login'],
+    ['text', '', 'email', '账号登录'],
+    ['text', '', 'firstName', 'Sign in'],
+    ['password', 'current-password', '', ''],
+    ['password', '', '', 'Sign in'],
+    ['password', '', '', '立即登入'],
+    ['password', '', '', ''],
+    ['password', 'one-time-code', '', 'Sign in'],
+    ['password', 'one-time-code', '', ''],
+    ['text', 'one-time-code', '', ''],
+    ['number', 'ONE-TIME-CODE', '', ''],
+    ['number', '', 'otp', 'Sign in'],
+    ['text', 'cc-number', 'login', '/login'],
+    ['text', 'given-name', 'username', 'Sign in'],
+    ['password', 'current-password', '', 'Sign up'],
+    ['password', 'current-password', '', 'Create an account'],
+    ['password', 'current-password', '', 'Change password'],
+    ['password', 'current-password', '', 'Forgot-your_password'],
+    ['email', 'username', 'user', '/login Subscribe to updates'],
+    ['text', 'one-time-code', '', 'Checkout'],
+    ['text', 'one-time-code', '', '忘记密码'],
+    ['text', 'username', '', '注册'],
+  ];
+
+  for (const [type, autocomplete, nameOrId, description] of cases) {
+    const wasmRole = wasmClassifyRole(type, autocomplete, nameOrId, description);
+    const inspected = inspectForm([field(autocomplete, type, { name: nameOrId })], description);
+    const jsRole = ['username', 'password', 'totp'].find((role) => Boolean(inspected[role])) ?? null;
+    assert.equal(
+      jsRole,
+      wasmRole,
+      `parity mismatch for (${JSON.stringify({ type, autocomplete, nameOrId, description })}): js=${jsRole}, wasm=${wasmRole}`,
+    );
+  }
+});
+
+test('forms.js enforces DOM grouping and visibility host facts outside Rust classification', () => {
+  const hiddenByInert = field('username', 'text', {
+    closest: (selector) => (selector.includes('[inert]') ? {} : null),
+  });
+  const invisibleRect = field('username', 'text', {
+    getBoundingClientRect: () => ({ width: 0, height: 24 }),
+    checkVisibility: () => true,
+  });
+  const invisibleStyle = field('one-time-code', 'text', {
+    getBoundingClientRect: () => ({ width: 120, height: 24 }),
+    checkVisibility: () => false,
+  });
+  const visiblePass = field('current-password', 'password', {
+    getBoundingClientRect: () => ({ width: 120, height: 24 }),
+    checkVisibility: () => true,
+  });
+  const form = inspectForm([hiddenByInert, invisibleRect, invisibleStyle, visiblePass], 'Sign in');
+  assert.deepEqual(form, { password: visiblePass });
+  assert.deepEqual(inspectForm([visiblePass, { ...visiblePass }], 'Sign in'), {});
+});

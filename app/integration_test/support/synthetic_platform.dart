@@ -167,20 +167,23 @@ class SyntheticPlatform extends PlatformChannel {
   }
 
   @override
-  Future<bool> clipboardClearIfToken(String clipboardToken) async {
+  Future<ClipboardClearResult> clipboardClearIfToken(
+    String clipboardToken,
+  ) async {
     if (clipboard == null || clipboardToken != _clipboardRevision.toString()) {
-      return false;
+      return ClipboardClearResult.ownerChanged;
     }
     clipboard = null;
-    return true;
+    return ClipboardClearResult.cleared;
   }
 
   @override
   Future<void> keychainPut(
     String account,
     Uint8List bytes,
-    String policy,
-  ) async => _keys[account] = Uint8List.fromList(bytes);
+    String policy, {
+    String prompt = '',
+  }) async => _keys[account] = Uint8List.fromList(bytes);
   @override
   Future<Uint8List> keychainGet(
     String account, {

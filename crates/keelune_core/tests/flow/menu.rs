@@ -1,7 +1,7 @@
 use super::support::{Fixture, PASSWORD, entries, synthetic_vault};
 use keelune_core::{
     AccessPhase, Effect, Zeroizing, draft,
-    menu::{Context, Snapshot},
+    menu::{Context, Snapshot, StatusTitleKind},
     workspace::Scope,
 };
 use keepass::db::fields;
@@ -49,11 +49,24 @@ fn readonly_library_exposes_its_state_and_only_browsing_commands() {
     ] {
         assert!(!item(&menu, id).enabled, "{id}");
     }
-    let [Effect::SetStatusItem { item: Some(status) }] = menu.reply.effects.as_slice() else {
+    let status = menu.status.as_ref().expect("expected status projection");
+    assert_eq!(status.title_kind, StatusTitleKind::UnlockedReadOnly);
+    assert_eq!(status.vault_name.as_deref(), Some("menu.kdbx"));
+    let projection_actions: Vec<_> = status.actions.iter().map(|a| a.id).collect();
+    assert_eq!(
+        projection_actions,
+        ["openMain", "generator", "lock", "appSettings", "quit"]
+    );
+    let [
+        Effect::SetStatusItem {
+            item: Some(status_item),
+        },
+    ] = menu.reply.effects.as_slice()
+    else {
         panic!("expected status item")
     };
-    assert_eq!(status.header, "menu.kdbx · 已解锁 · 只读");
-    let actions: Vec<_> = status.actions.iter().map(|a| a.id.as_str()).collect();
+    assert_eq!(status_item.header, "menu.kdbx · unlockedReadOnly");
+    let actions: Vec<_> = status_item.actions.iter().map(|a| a.id.as_str()).collect();
     assert_eq!(
         actions,
         ["openMain", "generator", "lock", "appSettings", "quit"]

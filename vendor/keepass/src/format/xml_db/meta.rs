@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use base64::{engine::general_purpose as base64_engine, Engine as _};
+use zeroize::Zeroizing;
 
 use crate::{
     compression::Compression,
@@ -224,15 +225,18 @@ impl Binary {
         inner_decryptor: &mut dyn crate::crypt::ciphers::Cipher,
         limit: Option<usize>,
     ) -> Result<crate::db::Value<Vec<u8>>, UnprotectError> {
-        let mut data = base64_engine::STANDARD.decode(self.value)?;
         let protected = self.protected.unwrap_or(false);
+        let compressed = self.compressed.unwrap_or(false);
+        let value = Zeroizing::new(self.value);
+        let mut data = Zeroizing::new(base64_engine::STANDARD.decode(value.as_str())?);
+        drop(value);
 
         if protected {
             data = inner_decryptor.decrypt(&data)?;
         }
 
         // A self-closing element carries no gzip stream even when marked Compressed.
-        if self.compressed.unwrap_or(false) && !data.is_empty() {
+        if compressed && !data.is_empty() {
             data = if let Some(limit) = limit {
                 crate::compression::GZipCompression.decompress_limited(&data, limit)?
             } else {
@@ -243,10 +247,11 @@ impl Binary {
             return Err(std::io::Error::from(std::io::ErrorKind::FileTooLarge).into());
         }
 
+        let raw = std::mem::take(&mut *data);
         let data = if protected {
-            crate::db::Value::protected(data)
+            crate::db::Value::protected(raw)
         } else {
-            crate::db::Value::unprotected(data)
+            crate::db::Value::unprotected(raw)
         };
 
         Ok(data)
@@ -943,5 +948,40 @@ mod tests {
             cd.items[1].last_modification_time.as_ref().unwrap().time,
             NaiveDateTime::from_str("2023-10-05T12:34:56").unwrap()
         );
+    }
+
+    #[cfg(feature = "save_kdbx4")]
+    #[test]
+    fn binary_protected_compressed_attachment_respects_budget_and_preserves_bytes() {
+        use crate::compression::{Compression, GZipCompression};
+        let payload = vec![0x5a_u8; 512];
+        let compressed = GZipCompression.compress(&payload).unwrap();
+        let key = [0x33_u8; 32];
+        let mut enc = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
+        let encrypted = enc.encrypt(&compressed).unwrap();
+        let encoded = base64_engine::STANDARD.encode(&*encrypted);
+
+        let bin = Binary {
+            value: encoded.clone(),
+            id: 0,
+            compressed: Some(true),
+            protected: Some(true),
+        };
+        let mut dec = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
+        let ok_val = bin.xml_to_db_limited(&mut *dec, Some(512)).unwrap();
+        assert!(ok_val.is_protected());
+        assert_eq!(ok_val.get(), &payload);
+
+        let too_small = Binary {
+            value: encoded,
+            id: 0,
+            compressed: Some(true),
+            protected: Some(true),
+        };
+        let mut dec2 = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
+        assert!(matches!(
+            too_small.xml_to_db_limited(&mut *dec2, Some(511)),
+            Err(UnprotectError::Io(ref err)) if err.kind() == std::io::ErrorKind::FileTooLarge
+        ));
     }
 }

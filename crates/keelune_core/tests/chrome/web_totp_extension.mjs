@@ -151,7 +151,11 @@ async function run() {
       },
       sendMessage: async (tabId, message, target) => {
         assert.ok(tabId === context.tabId && target.documentId === frame.documentId, 'Fill must remain in the original document');
-        assert.ok(message.action === 'document' && message.op === 'fillWebTotp', 'Only the dedicated fill port may receive a code');
+        assert.ok(message.action === 'document', 'Only document messages may reach the target frame');
+        if (message.op === 'attest') {
+          return { origin, url: frame.url, documentId: frame.documentId, frameId: context.frameId };
+        }
+        assert.ok(message.op === 'fillWebTotp', 'Only the dedicated fill port may receive a code');
         assert.ok(readbackVerified && released === 1, 'No fill may occur before authenticated readback and release');
         assert.ok(message.code === EXPECTED_CODE, 'Released code must match the independent RFC vector');
         filled++;

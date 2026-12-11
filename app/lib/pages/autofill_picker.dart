@@ -1,0 +1,369 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:material_ui/material_ui.dart';
+
+import '../host/effect_host.dart';
+import '../platform/android_fill_bridge.dart';
+import '../src/rust/api/access.dart';
+import '../src/rust/api/autofill.dart';
+import '../theme/theme.dart';
+import '../ui/ui.dart';
+import 'access_feedback.dart';
+import 'autofill_picker_views.dart';
+
+class AutofillFlowPage extends StatefulWidget {
+  const AutofillFlowPage({
+    super.key,
+    required this.host,
+    required this.bridge,
+    required this.request,
+    this.clock,
+  });
+
+  final EffectHost host;
+  final AndroidFillBridge bridge;
+  final PendingSystemFillRequest request;
+  final BigInt Function()? clock;
+
+  @override
+  State<AutofillFlowPage> createState() => _AutofillFlowPageState();
+}
+
+class _AutofillFlowPageState extends State<AutofillFlowPage> {
+  final _confirmation = KConfirmationController();
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode(debugLabel: 'autofill-search');
+
+  late AccessView _access;
+  late final StreamSubscription<void> _changes;
+  Timer? _searchDebounce;
+  String? _targetLabel;
+  List<SystemAutofillCandidateView> _candidates = const [];
+  bool _showAppSearch = false;
+  bool _pendingDispatched = false;
+  bool _busy = false;
+  int _requestGeneration = 0;
+
+  bool _isActiveGeneration(int generation) =>
+      mounted && generation == _requestGeneration;
+
+  BigInt _nowMs() =>
+      widget.clock?.call() ??
+      BigInt.from(DateTime.now().millisecondsSinceEpoch);
+
+  @override
+  void initState() {
+    super.initState();
+    _access = accessView();
+    _targetLabel =
+        widget.request.targetLabel ??
+        widget.request.webDomain ??
+        widget.request.appId;
+    _changes = widget.host.changes.listen((_) => _onHostChanged());
+    if (_access.phase == AccessPhase.unlocked) {
+      final generation = _requestGeneration;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_isActiveGeneration(generation)) unawaited(_onUnlocked(generation));
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(AutofillFlowPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.request, widget.request)) {
+      _requestGeneration++;
+      _confirmation.dismiss();
+      _searchDebounce?.cancel();
+      _search.clear();
+      _candidates = const [];
+      _showAppSearch = false;
+      _pendingDispatched = false;
+      _busy = false;
+      _targetLabel =
+          widget.request.targetLabel ??
+          widget.request.webDomain ??
+          widget.request.appId;
+      _access = accessView();
+      if (_access.phase == AccessPhase.unlocked) {
+        final generation = _requestGeneration;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_isActiveGeneration(generation)) {
+            unawaited(_onUnlocked(generation));
+          }
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _requestGeneration++;
+    _searchDebounce?.cancel();
+    unawaited(_changes.cancel());
+    _confirmation.dispose();
+    _search.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _onHostChanged() {
+    if (!mounted) return;
+    final next = accessView();
+    final becameUnlocked =
+        _access.phase != AccessPhase.unlocked &&
+        next.phase == AccessPhase.unlocked;
+    final locked = next.phase != AccessPhase.unlocked;
+    if (locked) {
+      _requestGeneration++;
+      _confirmation.dismiss();
+      _searchDebounce?.cancel();
+    }
+    setState(() {
+      _access = next;
+      if (locked) {
+        _candidates = const [];
+        _showAppSearch = false;
+        _pendingDispatched = false;
+        _busy = false;
+      }
+    });
+    if (becameUnlocked) {
+      unawaited(_onUnlocked(_requestGeneration));
+    }
+  }
+
+  Future<void> _onUnlocked(int generation) async {
+    if (!_isActiveGeneration(generation)) return;
+    final pendingToken = widget.request.pendingEntryToken;
+    if (!_pendingDispatched &&
+        pendingToken != null &&
+        pendingToken.isNotEmpty) {
+      _pendingDispatched = true;
+      await _releaseCandidateToken(pendingToken, generation: generation);
+      return;
+    }
+    _runQuery(generation);
+  }
+
+  void _onSearchChanged() {
+    _searchDebounce?.cancel();
+    final generation = _requestGeneration;
+    setState(() {});
+    if (_search.text.trim().isEmpty) {
+      _runQuery(generation);
+      return;
+    }
+    _searchDebounce = Timer(KDurations.searchDebounce, () {
+      if (!_isActiveGeneration(generation)) return;
+      _runQuery(generation);
+    });
+  }
+
+  void _runQuery([int? expectedGeneration]) {
+    final generation = expectedGeneration ?? _requestGeneration;
+    if (!_isActiveGeneration(generation)) return;
+    final result = systemAutofillQuery(
+      query: widget.request.toQuery(search: _search.text),
+      nowMs: _nowMs(),
+    );
+    if (!_isActiveGeneration(generation)) return;
+    switch (result) {
+      case SystemAutofillQueryResultView_Locked():
+        _requestGeneration++;
+        _confirmation.dismiss();
+        _searchDebounce?.cancel();
+        setState(() {
+          _access = accessView();
+          _candidates = const [];
+          _showAppSearch = false;
+          _pendingDispatched = false;
+          _busy = false;
+        });
+      case SystemAutofillQueryResultView_Candidates(
+        :final targetLabel,
+        :final showAppSearch,
+        :final items,
+      ):
+        setState(() {
+          _targetLabel = targetLabel.isNotEmpty
+              ? targetLabel
+              : (_targetLabel ?? '');
+          _showAppSearch = showAppSearch;
+          _candidates = items;
+        });
+    }
+  }
+
+  Future<void> _selectCandidate(SystemAutofillCandidateView item) async {
+    if (_busy) return;
+    final generation = _requestGeneration;
+    if (widget.request.mode == 'credential_auth') {
+      final confirmed = item.requiresConfirmation;
+      if (confirmed) {
+        final target = _displayTarget();
+        final accepted = await _confirmation.ask(
+          context,
+          title: '确认自动填充？',
+          subject: autofillCandidatePrimaryLabel(item),
+          detail: '将此条目的凭据填入 $target。',
+          action: '确认填充',
+        );
+        if (!_isActiveGeneration(generation) || !accepted) return;
+      }
+      await _releaseCandidateToken(
+        item.entryToken,
+        generation: generation,
+        title: item.title,
+        username: item.username,
+        confirmed: confirmed,
+      );
+      return;
+    }
+    await _releaseCandidateToken(item.entryToken, generation: generation);
+  }
+
+  Future<void> _releaseCandidateToken(
+    String entryToken, {
+    required int generation,
+    String? title,
+    String? username,
+    bool confirmed = false,
+  }) async {
+    if (_busy || !_isActiveGeneration(generation)) return;
+    setState(() => _busy = true);
+    // Core releases credentials via JNI inside the host; Dart only forwards the
+    // entry token and explicit confirmation and handles the completion status.
+    final completion = await widget.bridge.completeFill(
+      entryToken: entryToken,
+      title: title,
+      username: username,
+      confirmed: confirmed,
+    );
+    if (!_isActiveGeneration(generation)) return;
+    await _handleCompletion(
+      completion,
+      entryToken: entryToken,
+      generation: generation,
+      title: title,
+      username: username,
+    );
+  }
+
+  Future<void> _handleCompletion(
+    SystemFillCompletion completion, {
+    required String entryToken,
+    required int generation,
+    String? title,
+    String? username,
+  }) async {
+    switch (completion.status) {
+      case SystemFillStatus.done:
+        if (_isActiveGeneration(generation)) setState(() => _busy = false);
+      case SystemFillStatus.needsConfirmation:
+        setState(() => _busy = false);
+        final accepted = await _confirmation.ask(
+          context,
+          title: '确认自动填充？',
+          subject: completion.entryTitle ?? title ?? '',
+          detail: '将此条目的凭据填入 ${completion.targetLabel ?? _displayTarget()}。',
+          action: '确认填充',
+        );
+        if (!_isActiveGeneration(generation)) return;
+        if (accepted) {
+          await _releaseCandidateToken(
+            entryToken,
+            generation: generation,
+            title: title,
+            username: username,
+            confirmed: true,
+          );
+        } else {
+          _runQuery(generation);
+        }
+      case SystemFillStatus.locked:
+        _requestGeneration++;
+        _confirmation.dismiss();
+        _searchDebounce?.cancel();
+        setState(() {
+          _busy = false;
+          _access = accessView();
+          _candidates = const [];
+          _showAppSearch = false;
+          _pendingDispatched = false;
+        });
+      case SystemFillStatus.expired:
+      case SystemFillStatus.invalidToken:
+        setState(() => _busy = false);
+        showToast(context, '填充令牌已失效，已重新匹配。', tone: KToastTone.info);
+        _runQuery(generation);
+      case SystemFillStatus.unavailable:
+        setState(() => _busy = false);
+        showToast(context, '此条目缺少当前表单所需字段。', tone: KToastTone.error);
+      case SystemFillStatus.failed:
+        setState(() => _busy = false);
+        showToast(context, '无法完成填充。', tone: KToastTone.error);
+    }
+  }
+
+  Future<void> _cancel() => widget.bridge.cancelFill();
+
+  String _displayTarget() {
+    final label = _targetLabel?.trim() ?? '';
+    if (label.isNotEmpty) return label;
+    return widget.request.webDomain ?? widget.request.appId ?? '当前应用';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final unlocked = _access.phase == AccessPhase.unlocked;
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) unawaited(_cancel());
+      },
+      child: CallbackShortcuts(
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _cancel},
+        child: KWindowChrome.systemOverlay(
+          brightness: Theme.of(context).brightness,
+          child: Scaffold(
+            resizeToAvoidBottomInset: true,
+            backgroundColor: ui.colors.surface,
+            body: KAmbientCanvas.settings(
+              child: unlocked
+                  ? AutofillCandidatePickerView(
+                      target: _displayTarget(),
+                      showAppSearch: _showAppSearch,
+                      searchController: _search,
+                      searchFocusNode: _searchFocus,
+                      candidates: _candidates,
+                      busy: _busy,
+                      onCancel: _cancel,
+                      onSearchChanged: _onSearchChanged,
+                      onSearchSubmitted: () {
+                        _searchDebounce?.cancel();
+                        _runQuery(_requestGeneration);
+                        _searchFocus.unfocus();
+                      },
+                      onSearchClear: () {
+                        _searchDebounce?.cancel();
+                        _search.clear();
+                        _runQuery(_requestGeneration);
+                        _searchFocus.requestFocus();
+                      },
+                      onSelectCandidate: _selectCandidate,
+                    )
+                  : AutofillUnlockView(
+                      access: _access,
+                      onIntent: widget.host.submitAccessIntent,
+                      onCancel: _cancel,
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

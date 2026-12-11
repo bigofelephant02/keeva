@@ -1,82 +1,18 @@
-part of 'app_shell.dart';
+import 'dart:async';
 
-/// Shared TOTP preview. Rust supplies every value. Keys are
-/// `<keyPrefix>-preview`, `<keyPrefix>-code` and `<keyPrefix>-countdown`.
-class _TotpPreviewCard extends StatelessWidget {
-  const _TotpPreviewCard({
-    required this.keyPrefix,
-    required this.issuer,
-    required this.account,
-    required this.digits,
-    required this.period,
-    required this.code,
-    required this.remainingMs,
-  });
+import 'package:material_ui/material_ui.dart';
 
-  final String keyPrefix;
-  final String? issuer;
-  final String account;
-  final int digits, period, remainingMs;
-  final String? code;
+import '../host/effect_host.dart';
+import '../src/rust/api/access.dart';
+import '../src/rust/api/session_views.dart';
+import '../src/rust/api/workspace_draft.dart';
+import '../ui/ui.dart';
+import 'draft_save_feedback.dart';
+import 'shared/totp_preview_card.dart';
+import 'workspace_totp_setup_views.dart';
 
-  @override
-  Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    const second = Duration.millisecondsPerSecond;
-    final amount = remainingMs > 0 ? (remainingMs + second - 1) ~/ second : 0;
-    final value = code;
-    final half = (value?.length ?? 0) ~/ 2;
-    final display = value != null && remainingMs > 0
-        ? '${value.substring(0, half)} ${value.substring(half)}'
-        : '—';
-    const tabular = [engine.FontFeature.tabularFigures()];
-    Widget metadata(String label, String text) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: ui.style(ui.type.caption, color: ui.colors.onTealC)),
-        Text(text, style: ui.style(ui.type.body, color: ui.colors.onTealC)),
-      ],
-    );
-    return Container(
-      key: Key('$keyPrefix-preview'),
-      padding: const EdgeInsets.all(KSpace.md),
-      decoration: BoxDecoration(
-        color: ui.colors.tealC,
-        borderRadius: BorderRadius.circular(KRadius.control),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: KSpace.md,
-        children: [
-          if (issuer case final name? when name.isNotEmpty)
-            metadata('发行方', name),
-          if (account.isNotEmpty) metadata('账户', account),
-          metadata('配置', '$digits 位 · $period 秒'),
-          Text(
-            display,
-            key: Key('$keyPrefix-code'),
-            style: ui
-                .style(KTypeTokens.totpCode, color: ui.colors.onTealC)
-                .copyWith(
-                  fontFeatures: tabular,
-                  letterSpacing: KTypeTokens.totpCodeSpacing,
-                ),
-          ),
-          Text(
-            '剩 $amount 秒',
-            key: Key('$keyPrefix-countdown'),
-            style: ui
-                .style(ui.type.caption, color: ui.colors.onTealC)
-                .copyWith(fontFeatures: tabular),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DraftTotpSetupDialog extends StatefulWidget {
-  const _DraftTotpSetupDialog({
+class TotpSetupDialog extends StatefulWidget {
+  const TotpSetupDialog({
     super.key,
     required this.session,
     required this.revision,
@@ -85,6 +21,7 @@ class _DraftTotpSetupDialog extends StatefulWidget {
     required this.nextOperation,
     required this.onApplied,
     required this.onClose,
+    this.now,
   });
 
   final String session, revision;
@@ -93,43 +30,34 @@ class _DraftTotpSetupDialog extends StatefulWidget {
   final BigInt Function() nextOperation;
   final ValueChanged<DraftView> onApplied;
   final VoidCallback onClose;
+  final DateTime Function()? now;
 
   @override
-  State<_DraftTotpSetupDialog> createState() => _DraftTotpSetupDialogState();
+  State<TotpSetupDialog> createState() => _TotpSetupDialogState();
 }
 
-class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
+class _TotpSetupDialogState extends State<TotpSetupDialog>
     with WidgetsBindingObserver {
   final _input = TextEditingController();
-  final _inputFocus = FocusNode();
-  final _imageFocus = FocusNode();
-  final _pasteFocus = FocusNode();
-  final _screenFocus = FocusNode();
-  final _cameraFocus = FocusNode();
-  final _albumFocus = FocusNode();
-  final _manualFocus = FocusNode();
-  final _confirmFocus = FocusNode();
+  final _focus = TotpSetupFocus();
+  late final TotpCountdownController _countdown = TotpCountdownController(
+    now: widget.now,
+    onExpired: _refresh,
+  );
   TotpPreviewView? _preview;
   TotpSetupErrorView? _persistentError;
   TotpSetupSourceView? _lastSource;
   String? _inputError;
-  Timer? _timer;
   VoidCallback? _releaseDrop;
   FocusNode? _sourceFocus;
   int _flight = 0;
-  bool _busy = false;
-  bool _manual = false;
-  bool _closed = false;
-  bool _disposed = false;
+  bool _busy = false, _manual = false, _closed = false, _disposed = false;
 
   bool get _desktop => usesDesktopWindows(Theme.of(context).platform);
   bool get _canRead =>
       !_busy &&
       (_persistentError == null ||
           _persistentError == TotpSetupErrorView.screenPermissionDenied);
-  int get _remainingMs =>
-      (_preview?.validUntilMs.toInt() ?? 0) -
-      DateTime.now().millisecondsSinceEpoch;
 
   @override
   void initState() {
@@ -149,7 +77,7 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
   }
 
   @override
-  void didUpdateWidget(_DraftTotpSetupDialog oldWidget) {
+  void didUpdateWidget(TotpSetupDialog oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.session == widget.session &&
         oldWidget.revision == widget.revision &&
@@ -159,7 +87,15 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
     _releaseDrop?.call();
     _releaseDrop = null;
     if (!_closed) {
-      _invalidate(session: oldWidget.session, host: oldWidget.host);
+      _resetSetupState();
+      // Revoke synchronously in Rust before yielding; run host effects & toast
+      // dismissal outside the build phase.
+      final oldHost = oldWidget.host;
+      final reply = workspaceCancelDraftTotpSetup(session: oldWidget.session);
+      scheduleMicrotask(() => _discardRun(oldHost.run(reply)));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _dismissToast();
+      });
       _registerDrop();
     }
   }
@@ -178,16 +114,24 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
     unawaited(_discardRun(host.run(reply)));
   }
 
-  void _invalidate({String? session, EffectHost? host}) {
+  void _resetSetupState({bool? manual}) {
     _flight += 1;
-    _timer?.cancel();
-    _timer = null;
+    _countdown.stop();
     _preview = null;
     _busy = false;
     _persistentError = null;
     _inputError = null;
     _input.clear();
-    _dismissToast();
+    if (manual != null) _manual = manual;
+  }
+
+  void _invalidate({
+    String? session,
+    EffectHost? host,
+    bool dismissToast = true,
+  }) {
+    _resetSetupState();
+    if (dismissToast) _dismissToast();
     _cancelRust(session ?? widget.session, host ?? widget.host);
   }
 
@@ -208,20 +152,13 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
     _releaseDrop = null;
     if (!_closed) {
       _closed = true;
-      _invalidate();
+      _invalidate(dismissToast: false);
     }
-    _timer?.cancel();
+    _countdown.dispose();
     _preview = null;
-    _dismissToast();
+    _input.clear();
     _input.dispose();
-    _inputFocus.dispose();
-    _imageFocus.dispose();
-    _pasteFocus.dispose();
-    _screenFocus.dispose();
-    _cameraFocus.dispose();
-    _albumFocus.dispose();
-    _manualFocus.dispose();
-    _confirmFocus.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -239,8 +176,7 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
       mounted && !_closed && flight == _flight && revision == widget.revision;
 
   void _startRead() {
-    _timer?.cancel();
-    _timer = null;
+    _countdown.stop();
     _dismissToast();
     setState(() {
       _busy = true;
@@ -264,8 +200,7 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
     final revision = widget.revision;
     _startRead();
     try {
-      final task = widget.host.run(request());
-      await _consumeRun(task, flight, revision, source);
+      await _consumeRun(widget.host.run(request()), flight, revision, source);
     } on TotpSetupErrorView catch (error) {
       if (_owns(flight, revision)) _fail(error, source);
     } on Exception {
@@ -281,7 +216,7 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
       unawaited(_discardRun(task));
       return;
     }
-    _sourceFocus = _imageFocus;
+    _sourceFocus = _focus.image;
     final flight = ++_flight;
     final revision = widget.revision;
     _startRead();
@@ -318,83 +253,74 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
     }
   }
 
-  void _pickImage() => _read(
-    () => workspaceBeginDraftTotpPickImage(
-      session: widget.session,
-      revision: widget.revision,
-    ),
+  void _beginSource(
+    TotpSetupSourceView source,
+    FocusNode focus,
+    ReplyView Function(String session, String revision) api,
+  ) => _read(() => api(widget.session, widget.revision), source, focus);
+
+  void _pickImage() => _beginSource(
     TotpSetupSourceView.pickImage,
-    _imageFocus,
+    _focus.image,
+    (s, r) => workspaceBeginDraftTotpPickImage(session: s, revision: r),
   );
 
-  void _pasteImage() => _read(
-    () => workspaceBeginDraftTotpClipboardImage(
-      session: widget.session,
-      revision: widget.revision,
-    ),
+  void _pasteImage() => _beginSource(
     TotpSetupSourceView.clipboardImage,
-    _pasteFocus,
+    _focus.paste,
+    (s, r) => workspaceBeginDraftTotpClipboardImage(session: s, revision: r),
   );
 
-  void _scanScreen() => _read(
-    () => workspaceBeginDraftTotpScreenCapture(
-      session: widget.session,
-      revision: widget.revision,
-    ),
+  void _scanScreen() => _beginSource(
     TotpSetupSourceView.screenCapture,
-    _screenFocus,
+    _focus.screen,
+    (s, r) => workspaceBeginDraftTotpScreenCapture(session: s, revision: r),
   );
 
-  void _captureCamera() => _read(
-    () => workspaceBeginDraftTotpCameraImage(
-      session: widget.session,
-      revision: widget.revision,
-    ),
+  void _captureCamera() => _beginSource(
     TotpSetupSourceView.cameraImage,
-    _cameraFocus,
+    _focus.camera,
+    (s, r) => workspaceBeginDraftTotpCameraImage(session: s, revision: r),
   );
 
-  void _pickPhoto() => _read(
-    () => workspaceBeginDraftTotpPhotoImage(
-      session: widget.session,
-      revision: widget.revision,
-    ),
+  void _pickPhoto() => _beginSource(
     TotpSetupSourceView.photoImage,
-    _albumFocus,
+    _focus.album,
+    (s, r) => workspaceBeginDraftTotpPhotoImage(session: s, revision: r),
   );
 
   void _restoreSourceFocus() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _closed) return;
-      final focus = _sourceFocus ?? _imageFocus;
+      final focus = _sourceFocus ?? _focus.image;
       if (focus.context != null) focus.requestFocus();
     });
   }
 
   void _cancelRead() {
     if (_closed) return;
-    setState(_invalidate);
+    setState(_resetSetupState);
+    _dismissToast();
+    _cancelRust(widget.session, widget.host);
     _restoreSourceFocus();
   }
 
   void _reselect() {
     if (_closed) return;
-    setState(() {
-      _invalidate();
-      _manual = false;
-    });
+    setState(() => _resetSetupState(manual: false));
+    _dismissToast();
+    _cancelRust(widget.session, widget.host);
     _restoreSourceFocus();
   }
 
   void _enterManual() {
     if (!_canRead || _closed) return;
-    _sourceFocus = _manualFocus;
-    setState(() {
-      _invalidate();
-      _manual = true;
-    });
+    _sourceFocus = _focus.manual;
+    setState(() => _resetSetupState(manual: true));
+    _dismissToast();
+    _cancelRust(widget.session, widget.host);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_closed) _inputFocus.requestFocus();
+      if (mounted && !_closed) _focus.input.requestFocus();
     });
   }
 
@@ -423,90 +349,34 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
       _persistentError = null;
       _inputError = null;
     });
-    _scheduleTick();
+    _countdown.restart(preview.validUntilMs.toInt());
     if (focusConfirm) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_closed && _preview != null) {
-          _confirmFocus.requestFocus();
+          _focus.confirm.requestFocus();
         }
       });
     }
   }
 
-  static String _errorText(
-    TotpSetupErrorView error, [
-    TotpSetupSourceView? source,
-  ]) => switch (error) {
-    TotpSetupErrorView.multipleQrCodes => '不支持多个二维码。',
-    TotpSetupErrorView.noQrFound => '未识别到二维码。',
-    TotpSetupErrorView.notOtpAuth => '不是验证码二维码。',
-    TotpSetupErrorView.unsupportedHotp => '不支持 HOTP 验证码。',
-    TotpSetupErrorView.fileReadFailed ||
-    TotpSetupErrorView.invalidImage => '无法读取此图片。',
-    TotpSetupErrorView.unsupportedFormat => '仅支持 PNG 或 JPEG。',
-    TotpSetupErrorView.tooLarge => '图片过大，请缩小后重试。',
-    TotpSetupErrorView.clipboardEmpty => '剪贴板中没有图片。',
-    TotpSetupErrorView.screenUnavailable =>
-      source == TotpSetupSourceView.cameraImage ? '当前设备没有可用相机。' : '当前没有可用显示器。',
-    TotpSetupErrorView.unsupportedPlatform => '当前平台暂不支持此操作。',
-    TotpSetupErrorView.invalidConfig ||
-    TotpSetupErrorView.unrecognizedTotp => '验证码配置无效。',
-    TotpSetupErrorView.screenPermissionDenied =>
-      source == TotpSetupSourceView.cameraImage
-          ? '未获得相机权限，请在系统设置中开启。'
-          : '未获得屏幕录制权限，请在系统设置中开启。',
-    TotpSetupErrorView.readOnly => '密码库只读，无法设置验证码。',
-    TotpSetupErrorView.saveBlocked => '保存已阻塞，请先处理密码库冲突。',
-    TotpSetupErrorView.busy => '正在处理验证码，请稍后重试。',
-    TotpSetupErrorView.staleSession ||
-    TotpSetupErrorView.staleRevision ||
-    TotpSetupErrorView.noDraft => '草稿已失效，请关闭后重试。',
-  };
-
   void _fail(TotpSetupErrorView error, TotpSetupSourceView source) {
-    _timer?.cancel();
-    _timer = null;
+    _countdown.stop();
     _lastSource = source;
-    final persistent = switch (error) {
-      TotpSetupErrorView.screenPermissionDenied ||
-      TotpSetupErrorView.readOnly ||
-      TotpSetupErrorView.saveBlocked ||
-      TotpSetupErrorView.staleSession ||
-      TotpSetupErrorView.staleRevision ||
-      TotpSetupErrorView.noDraft => true,
-      _ => false,
-    };
+    final persistent = isPersistentTotpSetupError(error);
     final manualInvalid = source == TotpSetupSourceView.manual && !persistent;
     setState(() {
       _busy = false;
       _preview = null;
       _persistentError = persistent ? error : null;
-      _inputError = manualInvalid ? _errorText(error, source) : null;
+      _inputError = manualInvalid ? totpSetupErrorText(error, source) : null;
       _manual = manualInvalid;
     });
     if (manualInvalid) {
-      _inputFocus.requestFocus();
+      _focus.input.requestFocus();
     } else if (!persistent) {
-      _showErrorToast(_errorText(error, source));
+      _showErrorToast(totpSetupErrorText(error, source));
       _restoreSourceFocus();
     }
-  }
-
-  void _scheduleTick() {
-    _timer?.cancel();
-    if (_preview == null || _closed) return;
-    const second = Duration.millisecondsPerSecond;
-    final remaining = _remainingMs;
-    final next = remaining > 0 ? (remaining - 1) % second + 1 : second;
-    _timer = Timer(Duration(milliseconds: next), () {
-      if (!mounted || _closed || _preview == null) return;
-      if (_remainingMs <= 0) {
-        _refresh();
-      } else {
-        setState(() {});
-        _scheduleTick();
-      }
-    });
   }
 
   void _refresh() {
@@ -528,19 +398,13 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_closed || _preview == null) return;
-    if (state == AppLifecycleState.resumed) {
-      _refresh();
-    } else {
-      _timer?.cancel();
-      _timer = null;
-      setState(() {});
-    }
+    if (_closed) return;
+    _countdown.handleLifecycleState(state);
   }
 
   void _confirm() {
     final preview = _preview;
-    if (_closed || _busy || preview == null || _remainingMs <= 0) return;
+    if (_closed || _busy || preview == null) return;
     try {
       final draft = workspaceConfirmDraftTotpCandidate(
         session: widget.session,
@@ -551,7 +415,7 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
       // Confirmation consumed the candidate. Disposing must not cancel a new run.
       _closed = true;
       _flight += 1;
-      _timer?.cancel();
+      _countdown.stop();
       _preview = null;
       _releaseDrop?.call();
       _releaseDrop = null;
@@ -564,296 +428,55 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
       } else if (error.kind == DraftIssueKindView.busy) {
         _fail(TotpSetupErrorView.saveBlocked, preview.source);
       } else {
-        _timer?.cancel();
+        _countdown.stop();
         setState(() {
           _preview = null;
           _busy = false;
         });
-        _showErrorToast(_draftIssueText(error.kind));
+        _showErrorToast(draftIssueText(error.kind));
       }
     } on TotpSetupErrorView catch (error) {
       _fail(error, preview.source);
     }
   }
 
-  Widget _dropzone(KUi ui) {
-    final body = Padding(
-      padding: const EdgeInsets.all(KSpace.lg),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: KSpace.sm,
-        children: [
-          GlyphIcon(Glyph.paperclip, color: ui.colors.onSurfaceVariant),
-          Text('拖入二维码图片，或点击选择', style: ui.style(ui.type.body)),
-          Text(
-            '支持 PNG、JPEG',
-            style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
-          ),
-        ],
-      ),
-    );
-    return DecoratedBox(
-      key: const Key('workspace-totp-dropzone'),
-      decoration: BoxDecoration(
-        color: ui.colors.container,
-        border: Border.all(color: ui.colors.outline),
-        borderRadius: BorderRadius.circular(KRadius.control),
-      ),
-      child: _canRead
-          ? KListAction(
-              label: '拖入二维码图片，或点击选择。支持 PNG、JPEG',
-              focusNode: _imageFocus,
-              onPressed: _pickImage,
-              child: body,
-            )
-          : Semantics(
-              button: true,
-              enabled: false,
-              label: '拖入二维码图片，或点击选择。支持 PNG、JPEG',
-              child: ExcludeSemantics(child: body),
-            ),
-    );
-  }
-
-  Widget _sources(KUi ui) {
-    if (!_desktop) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: KSpace.sm,
-        children: [
-          KButton(
-            '扫描二维码',
-            key: const Key('workspace-totp-mobile-scan'),
-            focusNode: _cameraFocus,
-            glyph: Glyph.search,
-            kind: KButtonKind.primary,
-            layout: KButtonLayout.form,
-            onPressed: _canRead ? _captureCamera : null,
-          ),
-          KButton(
-            '从相册选图',
-            key: const Key('workspace-totp-mobile-album'),
-            focusNode: _albumFocus,
-            glyph: Glyph.folder,
-            kind: KButtonKind.tonal,
-            layout: KButtonLayout.form,
-            onPressed: _canRead ? _pickPhoto : null,
-          ),
-          KButton(
-            '手动输入',
-            key: const Key('workspace-totp-manual'),
-            focusNode: _manualFocus,
-            glyph: Glyph.key,
-            kind: KButtonKind.neutral,
-            layout: KButtonLayout.form,
-            onPressed: _canRead ? _enterManual : null,
-          ),
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: KSpace.md,
-      children: [
-        _dropzone(ui),
-        Wrap(
-          spacing: KSpace.sm,
-          runSpacing: KSpace.sm,
-          children: [
-            KButton(
-              '读取剪贴板',
-              key: const Key('workspace-totp-paste'),
-              focusNode: _pasteFocus,
-              glyph: Glyph.copy,
-              capsule: true,
-              kind: KButtonKind.quiet,
-              onPressed: _canRead ? _pasteImage : null,
-            ),
-            KButton(
-              '扫描屏幕',
-              key: const Key('workspace-totp-screen'),
-              focusNode: _screenFocus,
-              glyph: Glyph.search,
-              capsule: true,
-              kind: KButtonKind.quiet,
-              onPressed: _canRead ? _scanScreen : null,
-            ),
-            KButton(
-              '手动输入',
-              key: const Key('workspace-totp-manual'),
-              focusNode: _manualFocus,
-              glyph: Glyph.key,
-              capsule: true,
-              kind: KButtonKind.quiet,
-              onPressed: _canRead ? _enterManual : null,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _persistentMessage(KUi ui, TotpSetupErrorView error) {
-    final permission = error == TotpSetupErrorView.screenPermissionDenied;
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        key: Key(
-          permission ? 'workspace-totp-permission' : 'workspace-totp-guard',
-        ),
-        padding: const EdgeInsets.all(KSpace.md),
-        decoration: BoxDecoration(
-          color: permission ? ui.colors.orangeC : ui.colors.errorContainer,
-          borderRadius: BorderRadius.circular(KRadius.control),
-        ),
-        child: Text(
-          _errorText(error, _lastSource),
-          style: ui.style(
-            ui.type.body,
-            color: permission
-                ? ui.colors.onOrangeC
-                : ui.colors.onErrorContainer,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _previewBody(KUi ui, TotpPreviewView preview) => _TotpPreviewCard(
-    keyPrefix: 'workspace-totp',
-    issuer: preview.issuer,
-    account: preview.account,
-    digits: preview.digits,
-    period: preview.period,
-    code: preview.code,
-    remainingMs: _remainingMs,
-  );
-
-  Widget _panel(KUi ui) {
-    final preview = _preview;
-    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): _close,
-        if (_desktop && !_manual) ...{
-          const SingleActivator(LogicalKeyboardKey.keyV, meta: true):
-              _pasteImage,
-          const SingleActivator(LogicalKeyboardKey.keyV, control: true):
-              _pasteImage,
-        },
-      },
-      child: KDialogShell(
-        compact: compact,
-        title: widget.hasTotp ? '更换验证码' : '设置验证码',
-        leading:
-            compact &&
-                (preview != null ||
-                    _persistentError ==
-                        TotpSetupErrorView.screenPermissionDenied ||
-                    _manual)
-            ? KIconAction(
-                key: const Key('workspace-totp-reselect'),
-                label: '重新选择',
-                glyph: Glyph.back,
-                style: KIconActionStyle.liquidToolbar,
-                onPressed: _busy ? null : _reselect,
-              )
-            : null,
-        closeKey: const Key('workspace-totp-close'),
-        onClose: _close,
-        focusClose: true,
-        footer: compact && preview == null && !_manual
-            ? null
-            : Wrap(
-                alignment: WrapAlignment.end,
-                spacing: KSpace.sm,
-                runSpacing: KSpace.sm,
-                children: [
-                  if (!compact || preview != null)
-                    KButton('取消', capsule: true, onPressed: _close),
-                  if (preview != null)
-                    KButton(
-                      preview.replacesExisting ? '更换' : '添加',
-                      key: const Key('workspace-totp-confirm'),
-                      focusNode: _confirmFocus,
-                      kind: KButtonKind.primary,
-                      capsule: true,
-                      onPressed: _busy || _remainingMs <= 0 ? null : _confirm,
-                    )
-                  else if (_manual)
-                    KButton(
-                      '预览',
-                      key: const Key('workspace-totp-manual-preview'),
-                      kind: KButtonKind.primary,
-                      capsule: true,
-                      onPressed: _busy || _input.text.trim().isEmpty
-                          ? null
-                          : _previewManual,
-                    ),
-                ],
-              ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: KSpace.md,
-          children: [
-            if (preview != null)
-              _previewBody(ui, preview)
-            else if (_manual)
-              KField(
-                label: '密钥或配置链接',
-                hint: '粘贴密钥或 otpauth 链接',
-                fieldKey: const Key('workspace-draft-prompt-input'),
-                controller: _input,
-                focusNode: _inputFocus,
-                reserveValidationSpace: false,
-                sensitive: true,
-                obscure: true,
-                error: _inputError,
-                enabled: !_busy,
-                onChanged: (_) => setState(() => _inputError = null),
-                onSubmitted: (_) => _previewManual(),
-              )
-            else
-              _sources(ui),
-            if (_busy) ...[
-              Semantics(
-                liveRegion: true,
-                child: Text('正在读取图片…', style: ui.style(ui.type.body)),
-              ),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: KButton(
-                  '取消识别',
-                  key: const Key('workspace-totp-cancel-read'),
-                  onPressed: _cancelRead,
-                ),
-              ),
-            ],
-            if (_persistentError case final error?)
-              _persistentMessage(ui, error),
-            if (!compact &&
-                (preview != null ||
-                    _persistentError ==
-                        TotpSetupErrorView.screenPermissionDenied ||
-                    _manual))
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: KButton(
-                  '重新选择',
-                  key: const Key('workspace-totp-reselect'),
-                  kind: KButtonKind.quiet,
-                  onPressed: _busy ? null : _reselect,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    return _panel(ui);
-  }
+  Widget build(BuildContext context) => TotpSetupPanel(
+    hasTotp: widget.hasTotp,
+    desktop: _desktop,
+    busy: _busy,
+    manual: _manual,
+    canRead: _canRead,
+    preview: _preview,
+    countdown: _countdown,
+    persistentError: _persistentError,
+    lastSource: _lastSource,
+    inputError: _inputError,
+    inputController: _input,
+    inputFocus: _focus.input,
+    confirmFocus: _focus.confirm,
+    sources: TotpSetupSources(
+      desktop: _desktop,
+      canRead: _canRead,
+      imageFocus: _focus.image,
+      pasteFocus: _focus.paste,
+      screenFocus: _focus.screen,
+      cameraFocus: _focus.camera,
+      albumFocus: _focus.album,
+      manualFocus: _focus.manual,
+      onPickImage: _pickImage,
+      onPasteImage: _pasteImage,
+      onScanScreen: _scanScreen,
+      onCaptureCamera: _captureCamera,
+      onPickPhoto: _pickPhoto,
+      onEnterManual: _enterManual,
+    ),
+    onClose: _close,
+    onPasteShortcut: _pasteImage,
+    onReselect: _reselect,
+    onConfirm: _confirm,
+    onPreviewManual: _previewManual,
+    onManualInputChanged: () => setState(() => _inputError = null),
+    onCancelRead: _cancelRead,
+  );
 }

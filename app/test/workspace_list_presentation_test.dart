@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
+import 'package:keelune/src/rust/api/workspace_media.dart';
 import 'package:keelune/ui/glyphs.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
@@ -12,6 +13,7 @@ import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
+import 'support/structure_fixture.dart';
 import 'support/workspace_fixture.dart';
 import 'support/workspace_harness.dart';
 
@@ -121,6 +123,15 @@ void main() {
       } else {
         expect(heading.left, KLayout.sidebar + KStroke.border + KSpace.lg);
         expect(heading.top, navigation.top);
+        expect(workspaceKey('workspace-back'), findsNothing);
+        final drawer = t.getRect(workspaceKey('workspace-drawer'));
+        final groupTitle = t.getRect(
+          find.descendant(
+            of: workspaceKey('workspace-list-heading'),
+            matching: find.text('工作'),
+          ),
+        );
+        expect(drawer.right, lessThan(groupTitle.left));
       }
 
       await tapWorkspace(t, 'entry-synthetic');
@@ -190,6 +201,7 @@ void main() {
       name: '运维',
       entryCount: 1,
       children: [],
+      removeMenu: RemoveMenuKindView.moveToRecycle,
     );
     api.browseReply = (call) => call.scope.value == 'work'
         ? workspacePage(
@@ -272,12 +284,12 @@ void main() {
     Finder count(String row, String value) =>
         find.descendant(of: workspaceKey(row), matching: find.text(value));
     expect(count('group-all', '123'), findsOneWidget);
-    expect(count('workspace-favorites', '7'), findsOneWidget);
+    expect(count('workspace-favorites', '7'), findsNothing);
     await searchWorkspace(t, 'atlas');
     expect(count('group-all', '123'), findsOneWidget);
     await tapWorkspace(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-favorite');
-    expect(count('workspace-favorites', '6'), findsOneWidget);
+    expect(count('workspace-favorites', '6'), findsNothing);
   });
 
   testWidgets('回收站子分组在同一标题行标明范围', (t) async {
@@ -287,6 +299,7 @@ void main() {
       name: '归档项目',
       entryCount: 0,
       children: [],
+      removeMenu: RemoveMenuKindView.deletePermanently,
     );
     api.browseReply = (call) => switch (call.scope) {
       BrowseScopeView(kind: ScopeKindView.recycle) => workspacePage(
@@ -332,6 +345,9 @@ void main() {
       recycled: false,
       safeNote: true,
       titleSection: 'A',
+      glyph: EntryGlyphKindView.note,
+      toneSlot: 0,
+      removeMenu: RemoveMenuKindView.moveToRecycle,
     );
     api.browseReply = (call) => workspacePage(
       entries: call.query.isEmpty ? workspaceRows : [workspaceRows.first, note],
@@ -396,6 +412,16 @@ void main() {
 
   testWidgets('详情在条目历史下方显示当前条目的修改日期', (t) async {
     api.browseReply = null;
+    api.historyReply = (id) => id == 'synthetic'
+        ? [
+            WorkspaceHistoryVersionView(
+              id: 'newer',
+              modifiedAt: 1794355200,
+              attachmentCount: BigInt.zero,
+            ),
+          ]
+        : const [];
+    addTearDown(() => api.historyReply = null);
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'entry-synthetic');
     final modified = find.textContaining('最近修改 · ');
@@ -403,7 +429,7 @@ void main() {
     expect(t.getTopLeft(modified).dy, greaterThan(t.getBottomLeft(history).dy));
     await tapWorkspace(t, 'entry-aurora');
     expect(modified, findsNothing);
-    expect(history, findsOneWidget);
+    expect(history, findsNothing);
   });
 
   testWidgets('手机标签筛选使用底部面板并处于安全区内，选择后保留搜索词', (t) async {
@@ -441,7 +467,7 @@ void main() {
           (w) => w is KIconAction && w.glyph == Glyph.close,
         ),
       ),
-      findsOneWidget,
+      findsNothing,
     );
     await tapWorkspace(t, 'workspace-tag-团队');
     expect(api.workspaceQueries.last.query, 'atlas');
@@ -496,17 +522,15 @@ void main() {
     api.browseReply = (_) => workspacePage(
       entries: [
         for (final (i, sample) in cases.indexed)
-          BrowseEntryView(
+          browseEntry(
             id: 'sample-$i',
             title: sample.$3,
             groupId: 'work',
             groupName: '工作',
-            favorite: false,
-            safeNote: false,
-            recycled: false,
             iconId: sample.$2,
             template: sample.$1,
             titleSection: '#',
+            glyph: entryGlyphFor(template: sample.$1, iconId: sample.$2),
           ),
       ],
     );
@@ -535,18 +559,16 @@ void main() {
   testWidgets('默认条目按身份稳定分配三组配色，详情图标采用 56 dp，条目计数跟随列表', (t) async {
     final entries = [
       workspaceRows.first,
-      for (final id in ['e-0', 'e-1', 'e-2', 'e-3', 'e-4'])
-        BrowseEntryView(
+      for (final (index, id) in ['e-0', 'e-1', 'e-2', 'e-3', 'e-4'].indexed)
+        browseEntry(
           id: id,
           iconId: 0,
           title: '条目 $id',
           username: 'user@example.com',
           groupId: 'root',
           groupName: '根群组',
-          favorite: false,
-          recycled: false,
-          safeNote: false,
           titleSection: 'T',
+          toneSlot: index % 3,
         ),
     ];
     api.browseReply = (_) => workspacePage(entries: entries);
@@ -621,11 +643,235 @@ void main() {
     expect(rect.bottom, closeTo(size.height, 1));
     expect(
       find.descendant(of: shell, matching: workspaceKey('vault-info-close')),
-      findsOneWidget,
+      findsNothing,
     );
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(panel, findsNothing);
     expect(workspaceKey('workspace-library-info'), findsOneWidget);
+  });
+
+  for (final (label, size) in [
+    ('桌面', const Size(1280, 800)),
+    ('窄屏', const Size(390, 844)),
+  ]) {
+    testWidgets('$label回收站隐藏搜索栏和排序，清空按钮在标题行', (t) async {
+      final structApi = WorkspaceStructureFixture()..resetStructure();
+      structApi.initialWorkspaceScope = const BrowseScopeView(
+        kind: ScopeKindView.recycle,
+      );
+      structApi.browseReply = (_) =>
+          workspacePage(entries: [recycledWorkspaceEntry], inRecycle: true);
+      RustLib.dispose();
+      RustLib.initMock(api: structApi);
+      addTearDown(() {
+        RustLib.dispose();
+        RustLib.initMock(api: api);
+      });
+      await mountWorkspace(t, structApi, size: size, textScale: 1.3);
+
+      expect(workspaceKey('workspace-search'), findsNothing);
+      expect(workspaceKey('workspace-sort'), findsNothing);
+      final headingFinder = workspaceKey('workspace-list-heading');
+      final emptyFinder = workspaceKey('workspace-empty-recycle');
+      expect(
+        find.descendant(of: headingFinder, matching: emptyFinder),
+        findsOneWidget,
+      );
+      final headingRect = t.getRect(headingFinder);
+      final emptyRect = t.getRect(emptyFinder);
+      expect(emptyRect.top, greaterThanOrEqualTo(headingRect.top));
+      expect(emptyRect.bottom, lessThanOrEqualTo(headingRect.bottom));
+      final emptyButton = t.widget<KButton>(emptyFinder);
+      expect(emptyButton.kind, KButtonKind.danger);
+      expect(emptyButton.layout, KButtonLayout.compact);
+      expect(emptyButton.capsule, isTrue);
+
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  GroupNodeView chain(int from, int to) => GroupNodeView(
+    id: 'l$from',
+    name: 'L$from',
+    entryCount: 0,
+    removeMenu: RemoveMenuKindView.moveToRecycle,
+    children: from == to ? const [] : [chain(from + 1, to)],
+  );
+
+  GroupNodeView rootOf(List<GroupNodeView> children) => GroupNodeView(
+    id: 'root',
+    name: '合成密码库',
+    entryCount: 0,
+    removeMenu: RemoveMenuKindView.moveToRecycle,
+    children: children,
+  );
+
+  testWidgets('桌面侧栏是可折叠的 7 层树，缩进封顶，深层有引导线和完整路径', (t) async {
+    api.workspaceGroupsRoot = rootOf([chain(1, 7)]);
+    addTearDown(() => api.workspaceGroupsRoot = workspaceRoot);
+    await mountWorkspace(t, api);
+    expect(workspaceKey('group-l1'), findsOneWidget);
+    expect(workspaceKey('group-l2'), findsOneWidget);
+    expect(workspaceKey('group-l3'), findsNothing);
+    expect(workspaceKey('workspace-back'), findsNothing);
+    final queries = api.workspaceQueries.length;
+    for (var n = 2; n <= 6; n++) {
+      await tapWorkspace(t, 'group-toggle-l$n');
+    }
+    expect(workspaceKey('group-l7'), findsOneWidget);
+    expect(api.workspaceQueries.length, queries);
+    double labelLeft(int n) => t
+        .getTopLeft(
+          find.descendant(
+            of: workspaceKey('group-l$n'),
+            matching: find.text('L$n'),
+          ),
+        )
+        .dx;
+    expect(labelLeft(5), lessThan(labelLeft(6)));
+    expect(labelLeft(6), labelLeft(7));
+    expect(
+      find.descendant(
+        of: workspaceKey('group-l7'),
+        matching: workspaceKey('group-depth-guide'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: workspaceKey('group-l6'),
+        matching: workspaceKey('group-depth-guide'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is KTooltip && w.message == 'L1 / L2 / L3 / L4 / L5 / L6 / L7',
+      ),
+      findsOneWidget,
+    );
+    await tapWorkspace(t, 'group-toggle-l2');
+    expect(workspaceKey('group-l3'), findsNothing);
+  });
+
+  testWidgets('从起始范围进入深层分组时，侧栏自动展开祖先', (t) async {
+    api.workspaceGroupsRoot = rootOf([chain(1, 7)]);
+    api.initialWorkspaceScope = const BrowseScopeView(
+      kind: ScopeKindView.group,
+      value: 'l7',
+    );
+    addTearDown(() {
+      api.workspaceGroupsRoot = workspaceRoot;
+      api.initialWorkspaceScope = const BrowseScopeView(
+        kind: ScopeKindView.all,
+      );
+    });
+    await mountWorkspace(t, api);
+    expect(workspaceKey('group-l7'), findsOneWidget);
+    expect(workspaceKey('workspace-back'), findsNothing);
+  });
+
+  testWidgets('回收站在侧栏折叠展开已删除分组，顶栏没有返回和排序', (t) async {
+    const nested = GroupNodeView(
+      id: 'nested',
+      name: '旧子组',
+      entryCount: 0,
+      removeMenu: RemoveMenuKindView.deletePermanently,
+      children: [],
+    );
+    api.workspaceRecycleGroups = const [
+      GroupNodeView(
+        id: 'old',
+        name: '旧项目',
+        entryCount: 0,
+        removeMenu: RemoveMenuKindView.deletePermanently,
+        children: [nested],
+      ),
+    ];
+    api.browseReply = (call) => workspacePage(
+      entries: [],
+      inRecycle: call.scope.kind != ScopeKindView.all,
+      scopeName: call.scope.value == 'old' ? '旧项目' : null,
+    );
+    addTearDown(() {
+      api.workspaceRecycleGroups = const [];
+      api.browseReply = null;
+    });
+    await mountWorkspace(t, api);
+    expect(workspaceKey('workspace-recycle-toggle'), findsOneWidget);
+    expect(workspaceKey('group-old'), findsNothing);
+    await tapWorkspace(t, 'workspace-recycle-toggle');
+    expect(workspaceKey('group-old'), findsOneWidget);
+    expect(workspaceKey('group-nested'), findsNothing);
+    expect(api.workspaceQueries.last.scope.kind, ScopeKindView.all);
+    await tapWorkspace(t, 'group-old');
+    expect(api.workspaceQueries.last.scope.value, 'old');
+    expect(workspaceKey('workspace-back'), findsNothing);
+    expect(workspaceKey('workspace-sort'), findsNothing);
+    await tapWorkspace(t, 'group-toggle-old');
+    expect(workspaceKey('group-nested'), findsOneWidget);
+  });
+
+  testWidgets('标题行图标按钮统一透明底，悬停才有底色', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: Row(
+            children: [
+              for (final glyph in [Glyph.sidebar, Glyph.undo, Glyph.more])
+                KIconAction(
+                  key: Key('icon-${glyph.name}'),
+                  glyph: glyph,
+                  label: glyph.name,
+                  onPressed: () {},
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    for (final glyph in [Glyph.sidebar, Glyph.undo, Glyph.more]) {
+      final surface = find.descendant(
+        of: find.byKey(Key('icon-${glyph.name}')),
+        matching: find.byKey(const Key('k-action-surface')),
+      );
+      final decoration =
+          t.widget<DecoratedBox>(surface).decoration as BoxDecoration;
+      expect(decoration.color!.a, 0, reason: glyph.name);
+    }
+  });
+
+  testWidgets('离开回收站范围后侧栏自动收起回收站，手点箭头可再展开', (t) async {
+    api.workspaceRecycleGroups = const [
+      GroupNodeView(
+        id: 'old',
+        name: '旧项目',
+        entryCount: 0,
+        removeMenu: RemoveMenuKindView.deletePermanently,
+        children: [],
+      ),
+    ];
+    api.initialWorkspaceScope = const BrowseScopeView(
+      kind: ScopeKindView.group,
+      value: 'old',
+    );
+    api.browseReply = (call) =>
+        workspacePage(entries: [], inRecycle: call.scope.value == 'old');
+    addTearDown(() {
+      api.workspaceRecycleGroups = const [];
+      api.initialWorkspaceScope = const BrowseScopeView(
+        kind: ScopeKindView.all,
+      );
+      api.browseReply = null;
+    });
+    await mountWorkspace(t, api);
+    expect(workspaceKey('group-old'), findsOneWidget);
+    await tapWorkspace(t, 'group-all');
+    expect(workspaceKey('group-old'), findsNothing);
+    await tapWorkspace(t, 'workspace-recycle-toggle');
+    expect(workspaceKey('group-old'), findsOneWidget);
+    expect(api.workspaceQueries.last.scope.kind, ScopeKindView.all);
   });
 }

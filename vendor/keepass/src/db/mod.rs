@@ -66,6 +66,7 @@ pub use crate::db::{
     open::{DatabaseFormatError, DatabaseOpenError, Kdbx4ReadLimits},
     types::*,
 };
+pub use crate::format::kdbx4::Kdbx4TransformedKey;
 
 #[cfg(feature = "totp")]
 pub use crate::db::otp::{TOTPAlgorithm, TOTPError, TOTP};

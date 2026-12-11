@@ -22,6 +22,9 @@ use std::collections::{HashMap, HashSet};
 use thiserror::Error;
 use uuid::Uuid;
 
+#[cfg(feature = "save_kdbx4")]
+use zeroize::Zeroizing;
+
 use crate::{
     crypt::ciphers::Cipher,
     db::{GroupId, Value},
@@ -37,7 +40,7 @@ pub fn parse_xml(
     header_attachments: &[Value<Vec<u8>>],
     inner_decryptor: &mut dyn Cipher,
 ) -> Result<crate::db::Database, ParseXmlError> {
-    parse_xml_limited(data, header_attachments, inner_decryptor, None)
+    parse_xml_limited(data, header_attachments.to_vec(), inner_decryptor, None)
 }
 
 impl crate::db::Database {
@@ -60,7 +63,7 @@ impl crate::db::Database {
 
 pub(crate) fn parse_xml_limited(
     data: &[u8],
-    header_attachments: &[Value<Vec<u8>>],
+    header_attachments: Vec<Value<Vec<u8>>>,
     inner_decryptor: &mut dyn Cipher,
     binary_limit: Option<usize>,
 ) -> Result<crate::db::Database, ParseXmlError> {
@@ -87,7 +90,7 @@ pub enum ParseXmlError {
 pub fn to_xml(
     db: &crate::db::Database,
     inner_encryptor: &mut dyn Cipher,
-) -> Result<(Vec<u8>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
+) -> Result<(Zeroizing<Vec<u8>>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
     to_xml_limited(db, inner_encryptor, None)
 }
 
@@ -97,7 +100,7 @@ pub(crate) fn to_xml_limited(
     db: &crate::db::Database,
     inner_encryptor: &mut dyn Cipher,
     limit: Option<usize>,
-) -> Result<(Vec<u8>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
+) -> Result<(Zeroizing<Vec<u8>>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
     // The file refers to attachments by their position in the inner header,
     // so the IDs must run 0..n; removing an attachment leaves a gap.
     let renumbered;
@@ -126,15 +129,16 @@ pub(crate) fn to_xml_limited(
 }
 
 #[cfg(feature = "save_kdbx4")]
-fn serialize_xml(kdbx: &KeePassFile, limit: Option<usize>) -> Result<Vec<u8>, DatabaseSaveError> {
+fn serialize_xml(kdbx: &KeePassFile, limit: Option<usize>) -> Result<Zeroizing<Vec<u8>>, DatabaseSaveError> {
     let xml = if let Some(limit) = limit {
         let mut buffer = crate::compression::LimitedBuffer::new(limit);
         let result = quick_xml::se::to_writer_with_root(&mut buffer, "KeePassFile", kdbx);
         if buffer.limit_hit { return Err(DatabaseSaveError::ResourceLimit); }
         result?;
-        buffer.into_vec()
+        buffer.into_zeroizing()
     } else {
-        quick_xml::se::to_string_with_root("KeePassFile", kdbx)?.as_bytes().to_vec()
+        let mut s = Zeroizing::new(quick_xml::se::to_string_with_root("KeePassFile", kdbx)?);
+        Zeroizing::new(std::mem::take(&mut *s).into_bytes())
     };
 
     Ok(xml)
@@ -148,7 +152,7 @@ pub(crate) fn to_xml_borrowed_limited<'db>(
     db: &'db crate::db::Database,
     inner_encryptor: &mut dyn Cipher,
     limit: usize,
-) -> Result<(Vec<u8>, Vec<&'db Value<Vec<u8>>>), DatabaseSaveError> {
+) -> Result<(Zeroizing<Vec<u8>>, Vec<&'db Value<Vec<u8>>>), DatabaseSaveError> {
     let mut attachments: Vec<_> = db.attachments.iter()
         .map(|(id, attachment)| (id.id(), &attachment.data))
         .collect();
@@ -198,7 +202,7 @@ impl KeePassFile {
     fn xml_to_db(
         mut self,
         inner_decryptor: &mut dyn Cipher,
-        header_attachments: &[Value<Vec<u8>>],
+        header_attachments: Vec<Value<Vec<u8>>>,
         mut binary_limit: Option<usize>,
     ) -> Result<crate::db::Database, UnprotectError> {
         let mut db = crate::db::Database::new_with_root_id(GroupId::from_uuid(self.root.group.uuid.0));
@@ -206,7 +210,7 @@ impl KeePassFile {
         let mut attachments = HashMap::new();
 
         // convert header attachments (KDBX4-style) to database attachments
-        for (i, header_attachment) in header_attachments.iter().enumerate() {
+        for (i, header_attachment) in header_attachments.into_iter().enumerate() {
             if let Some(remaining) = &mut binary_limit {
                 *remaining = remaining.checked_sub(header_attachment.len())
                     .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::FileTooLarge))?;
@@ -214,7 +218,7 @@ impl KeePassFile {
             let attachment = crate::db::Attachment {
                 id: crate::db::AttachmentId::new(i),
                 entries: HashSet::new(),
-                data: header_attachment.clone(),
+                data: header_attachment,
             };
             attachments.insert(attachment.id, attachment);
         }
@@ -440,11 +444,11 @@ mod tests {
         );
         for limit in [0, 1023, 2047] {
             let mut cipher = crate::config::InnerCipherConfig::Plain.get_cipher(&[]).unwrap();
-            assert!(matches!(parse_xml_limited(source.as_bytes(), &[], &mut *cipher, Some(limit)),
+            assert!(matches!(parse_xml_limited(source.as_bytes(), Vec::new(), &mut *cipher, Some(limit)),
                 Err(ParseXmlError::Unprotect(UnprotectError::Io(error))) if error.kind() == std::io::ErrorKind::FileTooLarge));
         }
         let mut cipher = crate::config::InnerCipherConfig::Plain.get_cipher(&[]).unwrap();
-        assert!(parse_xml_limited(source.as_bytes(), &[], &mut *cipher, Some(2048)).is_ok());
+        assert!(parse_xml_limited(source.as_bytes(), Vec::new(), &mut *cipher, Some(2048)).is_ok());
     }
 
     #[derive(Serialize, Deserialize)]

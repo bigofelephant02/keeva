@@ -77,21 +77,71 @@ class KFileButton extends StatelessWidget {
 }
 
 /// 按可用宽度省略文件名中部，读屏始终提供完整名称。
-class KFileNameText extends StatelessWidget {
+class KFileNameText extends StatefulWidget {
   const KFileNameText(this.name, {super.key, required this.style});
 
   final String name;
   final TextStyle style;
 
   @override
+  State<KFileNameText> createState() => _KFileNameTextState();
+}
+
+class _KFileNameTextState extends State<KFileNameText> {
+  static const _fitCacheLimit = 16;
+  final _fitCache =
+      <(TextStyle, double, TextScaler, TextDirection, Locale?), String>{};
+
+  @override
+  void didUpdateWidget(KFileNameText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.name != widget.name || oldWidget.style != widget.style) {
+      _fitCache.clear();
+    }
+  }
+
+  @override
+  void dispose() {
+    _fitCache.clear();
+    super.dispose();
+  }
+
+  String _fit(BuildContext context, TextStyle effectiveStyle, double width) {
+    final name = widget.name;
+    if (name.isEmpty || !width.isFinite) return name;
+    final direction = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final locale = Localizations.maybeLocaleOf(context);
+    final key = (effectiveStyle, width, textScaler, direction, locale);
+    final cached = _fitCache.remove(key);
+    if (cached != null) {
+      _fitCache[key] = cached;
+      return cached;
+    }
+    final fitted = _measureFitFileName(
+      name,
+      effectiveStyle,
+      width,
+      direction: direction,
+      textScaler: textScaler,
+      locale: locale,
+    );
+    if (_fitCache.length >= _fitCacheLimit) {
+      _fitCache.remove(_fitCache.keys.first);
+    }
+    return _fitCache[key] = fitted;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
+    final effectiveStyle = DefaultTextStyle.of(context).style
+        .merge(widget.style);
     return LayoutBuilder(
       builder: (context, constraints) => Semantics(
-        label: name,
+        label: widget.name,
         excludeSemantics: true,
         child: Text(
-          _fitFileName(context, name, effectiveStyle, constraints.maxWidth),
+          _fit(context, effectiveStyle, constraints.maxWidth),
           style: effectiveStyle,
           maxLines: 1,
           softWrap: false,
@@ -102,16 +152,18 @@ class KFileNameText extends StatelessWidget {
   }
 }
 
-String _fitFileName(
-  BuildContext context,
+String _measureFitFileName(
   String name,
   TextStyle style,
-  double width,
-) {
+  double width, {
+  required TextDirection direction,
+  required TextScaler textScaler,
+  required Locale? locale,
+}) {
   final painter = TextPainter(
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-    locale: Localizations.maybeLocaleOf(context),
+    textDirection: direction,
+    textScaler: textScaler,
+    locale: locale,
     maxLines: 1,
   );
   bool fits(String value) {

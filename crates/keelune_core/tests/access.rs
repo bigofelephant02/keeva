@@ -25,7 +25,7 @@ fn legacy_local_history_restores_and_unlocks_through_the_typed_source() {
 fn opening_from_welcome_requests_one_picker_and_never_selects_a_target_in_advance() {
     let core = Core::new();
     assert_eq!(core.access_view().phase, AccessPhase::Welcome);
-    let reply = core.submit_access(AccessIntent::OpenFile);
+    let reply = core.submit_access_at(AccessIntent::OpenFile, 0);
     assert!(matches!(
         reply.effects.as_slice(),
         [Effect::PickOpenFile { .. }]
@@ -33,7 +33,7 @@ fn opening_from_welcome_requests_one_picker_and_never_selects_a_target_in_advanc
     assert_eq!(core.access_view().phase, AccessPhase::Checking);
     assert!(core.access_view().target.is_none());
     assert!(
-        core.submit_access(AccessIntent::OpenFile)
+        core.submit_access_at(AccessIntent::OpenFile, 0)
             .effects
             .is_empty()
     );
@@ -75,7 +75,7 @@ impl Fixture {
         let token = access_token(&reply);
         let file = FileSelection {
             reference: reference.into(),
-            display_name: "Vault.kdbx".into(),
+            display_name: Some("Vault.kdbx".into()),
             directory: None,
             writable: None,
         };
@@ -113,7 +113,7 @@ impl Fixture {
         )
     }
     fn open(&self, c: &Core, file: &str, reference: &str, identity: &str) -> String {
-        let r = self.selected(c, c.submit_access(AccessIntent::OpenFile), reference);
+        let r = self.selected(c, c.submit_access_at(AccessIntent::OpenFile, 0), reference);
         self.read(c, r, file, identity);
         c.access_view().target.unwrap().id
     }
@@ -149,12 +149,17 @@ impl Fixture {
     }
 
     fn authenticate(&self, c: &Core, id: &str, material: Zeroizing<Vec<u8>>) -> Reply {
-        let r = c.submit_access(AccessIntent::QuickUnlock(id.to_owned()));
+        let r = c.submit_access_at(AccessIntent::QuickUnlock(id.to_owned()), 0);
         let token = r
             .effects
             .into_iter()
             .find_map(|e| match e {
-                Effect::KeychainGet { token, .. } => Some(token),
+                Effect::KeychainGet {
+                    token, interactive, ..
+                } => {
+                    assert!(interactive);
+                    Some(token)
+                }
                 _ => None,
             })
             .unwrap();
@@ -168,10 +173,13 @@ impl Fixture {
     }
 
     fn unlock(&self, c: &Core, id: &str, pw: &str) -> Reply {
-        c.submit_access(AccessIntent::UnlockWithPassword {
-            id: id.into(),
-            secret: Zeroizing::new(pw.into()),
-        })
+        c.submit_access_at(
+            AccessIntent::UnlockWithPassword {
+                id: id.into(),
+                secret: Zeroizing::new(pw.into()),
+            },
+            0,
+        )
     }
 }
 impl Drop for Fixture {
@@ -210,7 +218,7 @@ fn removed_history_does_not_take_the_active_target_or_its_grant() {
     f.vault("a", PASSWORD);
     let c = f.start();
     let a = f.open(&c, "a", "grant-a", "identity-a");
-    let reply = c.submit_access(AccessIntent::ForgetRecent(a.clone()));
+    let reply = c.submit_access_at(AccessIntent::ForgetRecent(a.clone()), 0);
     assert!(reply.changed());
     assert!(c.access_view().recent.is_empty());
     assert!(reply.effects.is_empty());
@@ -234,7 +242,7 @@ fn reauthorization_keeps_the_original_binding_until_identity_and_disk_commit_suc
     );
     let r = f.selected(
         &c,
-        c.submit_access(AccessIntent::Reauthorize(a.clone())),
+        c.submit_access_at(AccessIntent::Reauthorize(a.clone()), 0),
         "other",
     );
     let result = f.read(&c, r, "a", "different");
@@ -247,7 +255,7 @@ fn reauthorization_keeps_the_original_binding_until_identity_and_disk_commit_suc
     }));
     let r = f.selected(
         &c,
-        c.submit_access(AccessIntent::Reauthorize(a.clone())),
+        c.submit_access_at(AccessIntent::Reauthorize(a.clone()), 0),
         "new",
     );
     let result = f.read(&c, r, "a", "same");
@@ -321,7 +329,7 @@ fn lock_during_a_file_operation_discards_late_data_and_releases_owned_grants() {
     let f = Fixture::new();
     f.vault("a", PASSWORD);
     let c = f.start();
-    let r = f.selected(&c, c.submit_access(AccessIntent::OpenFile), "stale");
+    let r = f.selected(&c, c.submit_access_at(AccessIntent::OpenFile, 0), "stale");
 
     c.lock();
     let r = c.report(
@@ -354,7 +362,7 @@ fn losing_the_directory_during_reauthorization_retains_the_old_target_and_grant(
     );
     let r = f.selected(
         &c,
-        c.submit_access(AccessIntent::Reauthorize(a.clone())),
+        c.submit_access_at(AccessIntent::Reauthorize(a.clone()), 0),
         "candidate",
     );
     fs::rename(f.dir.join("state"), f.dir.join("saved")).unwrap();
@@ -399,8 +407,9 @@ fn create_selects_exactly_the_new_verified_file_and_returns_to_locked() {
             token: access_token(&picker),
             result: Ok(Some(SaveGrant {
                 token: "grant".into(),
-                display_name: "New.kdbx".into(),
+                display_name: Some("New.kdbx".into()),
                 directory: None,
+                destination_identity: None,
             })),
         },
         10,
@@ -415,7 +424,7 @@ fn create_selects_exactly_the_new_verified_file_and_returns_to_locked() {
             token: *token,
             result: Ok(CreatedFile {
                 reference: "created-ref".into(),
-                display_name: "New.kdbx".into(),
+                display_name: Some("New.kdbx".into()),
                 directory: None,
                 identity: Some(FileIdentity {
                     scope: "test".into(),
@@ -432,7 +441,7 @@ fn create_selects_exactly_the_new_verified_file_and_returns_to_locked() {
     let target = view.target.unwrap();
     assert_ne!(target.id, original);
     assert_eq!(target.display_name.as_deref(), Some("Created"));
-    assert_eq!(target.file_name, "New.kdbx");
+    assert_eq!(target.file_name.as_deref(), Some("New.kdbx"));
 }
 
 #[test]
@@ -487,13 +496,13 @@ fn compound_credentials_remember_only_the_last_successful_key_file() {
         .unwrap();
     let c = f.start();
     let a = f.open(&c, "a", "a", "a");
-    let choose = c.submit_access(AccessIntent::ChooseKeyFile(a.clone()));
+    let choose = c.submit_access_at(AccessIntent::ChooseKeyFile(a.clone()), 0);
     c.report(
         Outcome::OpenFilePicked {
             token: access_token(&choose),
             result: Ok(Some(FileSelection {
                 reference: "key".into(),
-                display_name: "Synthetic.keyx".into(),
+                display_name: Some("Synthetic.keyx".into()),
                 directory: None,
                 writable: Some(false),
             })),
@@ -522,7 +531,7 @@ fn compound_credentials_remember_only_the_last_successful_key_file() {
         c.access_view().issue.unwrap().kind,
         AccessIssueKind::KeyFile
     );
-    let cancel = c.submit_access(AccessIntent::ChooseKeyFile(a.clone()));
+    let cancel = c.submit_access_at(AccessIntent::ChooseKeyFile(a.clone()), 0);
     c.report(
         Outcome::OpenFilePicked {
             token: access_token(&cancel),
@@ -534,7 +543,7 @@ fn compound_credentials_remember_only_the_last_successful_key_file() {
         c.access_view().target.unwrap().key_file_name.as_deref(),
         Some("Synthetic.keyx")
     );
-    let r = c.submit_access(AccessIntent::ClearKeyFile(a));
+    let r = c.submit_access_at(AccessIntent::ClearKeyFile(a), 0);
     assert!(r.effects.contains(&Effect::ReleaseReference {
         reference: "key".into()
     }));
@@ -578,7 +587,7 @@ fn different_file_reusing_a_reference_never_inherits_the_old_identity_or_registr
             .iter()
             .any(|a| a.kind == AccessActionKind::QuickUnlock)
     );
-    c.submit_access(AccessIntent::ForgetRecent(a));
+    c.submit_access_at(AccessIntent::ForgetRecent(a), 0);
     assert_eq!(c.access_view().recent.len(), 1);
     assert_eq!(c.access_view().recent[0].id, b);
 }
@@ -659,7 +668,7 @@ fn failed_sixth_open_and_failed_forget_preserve_every_durable_reference() {
     let before = c.access_view();
     fs::rename(f.dir.join("state"), f.dir.join("saved")).unwrap();
     fs::write(f.dir.join("state"), b"blocked").unwrap();
-    let r = c.submit_access(AccessIntent::OpenFile);
+    let r = c.submit_access_at(AccessIntent::OpenFile, 0);
     let r = f.selected(&c, r, "sixth");
     let r = f.read(&c, r, "v", "sixth");
     assert!(r.effects.contains(&Effect::ReleaseReference {
@@ -669,7 +678,7 @@ fn failed_sixth_open_and_failed_forget_preserve_every_durable_reference() {
         reference: "r0".into()
     }));
     assert_eq!(before.recent, c.access_view().recent);
-    let r = c.submit_access(AccessIntent::ForgetRecent(before.recent[4].id.clone()));
+    let r = c.submit_access_at(AccessIntent::ForgetRecent(before.recent[4].id.clone()), 0);
     assert!(r.effects.is_empty());
     assert_eq!(before.recent, c.access_view().recent);
     assert_eq!(before.target, c.access_view().target);
@@ -681,12 +690,12 @@ fn candidate_error_and_cancel_keep_the_old_target_and_same_names_remain_distinct
     f.vault("v", PASSWORD);
     let c = f.start();
     let a = f.open(&c, "v", "a", "a");
-    let picked = f.selected(&c, c.submit_access(AccessIntent::OpenFile), "bad");
+    let picked = f.selected(&c, c.submit_access_at(AccessIntent::OpenFile, 0), "bad");
     fs::write(f.dir.join("bad"), b"invalid").unwrap();
     f.read(&c, picked, "bad", "bad");
     assert_eq!(c.access_view().target.unwrap().id, a);
     assert_eq!(c.access_view().recent.len(), 1);
-    let r = c.submit_access(AccessIntent::OpenFile);
+    let r = c.submit_access_at(AccessIntent::OpenFile, 0);
     c.report(
         Outcome::OpenFilePicked {
             token: access_token(&r),
@@ -697,7 +706,7 @@ fn candidate_error_and_cancel_keep_the_old_target_and_same_names_remain_distinct
     assert_eq!(c.access_view().target.unwrap().id, a);
     let b = f.open(&c, "v", "b", "b");
     assert_ne!(a, b);
-    c.submit_access(AccessIntent::SelectRecent(a.clone()));
+    c.submit_access_at(AccessIntent::SelectRecent(a.clone()), 0);
     assert_eq!(c.access_view().target.unwrap().id, a);
     assert_eq!(c.access_view().recent[0].id, b);
 }
@@ -706,7 +715,7 @@ fn candidate_error_and_cancel_keep_the_old_target_and_same_names_remain_distinct
 fn shutdown_during_picker_releases_the_returned_candidate_and_never_restarts() {
     let f = Fixture::new();
     let c = f.start();
-    let r = c.submit_access(AccessIntent::OpenFile);
+    let r = c.submit_access_at(AccessIntent::OpenFile, 0);
     c.shutdown();
     let late = f.selected(&c, r, "dropped");
     assert!(matches!(
@@ -715,7 +724,11 @@ fn shutdown_during_picker_releases_the_returned_candidate_and_never_restarts() {
     ));
     assert!(c.access_view().target.is_none());
     assert!(c.start(f.dir.join("state")).effects.is_empty());
-    assert!(c.submit_access(AccessIntent::OpenFile).effects.is_empty());
+    assert!(
+        c.submit_access_at(AccessIntent::OpenFile, 0)
+            .effects
+            .is_empty()
+    );
 }
 
 #[test]
@@ -726,7 +739,7 @@ fn damaged_kdf_header_is_not_admitted_to_history() {
     fs::write(f.dir.join("truncated"), &bytes[..12]).unwrap();
     let c = f.start();
     let a = f.open(&c, "original", "a", "a");
-    let choose = f.selected(&c, c.submit_access(AccessIntent::OpenFile), "bad");
+    let choose = f.selected(&c, c.submit_access_at(AccessIntent::OpenFile, 0), "bad");
     f.read(&c, choose, "truncated", "bad");
     assert_eq!(c.access_view().target.unwrap().id, a);
     assert_eq!(c.access_view().recent.len(), 1);
@@ -751,7 +764,7 @@ fn startup_refuses_replaced_file_and_retry_remains_bound_to_the_original_grant()
     assert_eq!(target.id, id);
     assert!(target.unavailable_reason.is_some());
     assert!(f.unlock(&restarted, &id, PASSWORD).effects.is_empty());
-    let retry = restarted.submit_access(AccessIntent::Retry(id.clone()));
+    let retry = restarted.submit_access_at(AccessIntent::Retry(id.clone()), 0);
     assert!(
         retry
             .effects
@@ -776,13 +789,13 @@ fn unavailable_target_rejects_password_and_key_file_actions() {
     f.vault("v", PASSWORD);
     let c = f.start();
     let id = f.open(&c, "v", "vault-grant", "inode");
-    let choose = c.submit_access(AccessIntent::ChooseKeyFile(id.clone()));
+    let choose = c.submit_access_at(AccessIntent::ChooseKeyFile(id.clone()), 0);
     c.report(
         Outcome::OpenFilePicked {
             token: access_token(&choose),
             result: Ok(Some(FileSelection {
                 reference: "key-grant".into(),
-                display_name: "Synthetic.keyx".into(),
+                display_name: Some("Synthetic.keyx".into()),
                 directory: None,
                 writable: None,
             })),
@@ -819,8 +832,8 @@ fn unavailable_target_rejects_password_and_key_file_actions() {
     }
     for reply in [
         f.unlock(&c, &id, PASSWORD),
-        c.submit_access(AccessIntent::ChooseKeyFile(id.clone())),
-        c.submit_access(AccessIntent::ClearKeyFile(id)),
+        c.submit_access_at(AccessIntent::ChooseKeyFile(id.clone()), 0),
+        c.submit_access_at(AccessIntent::ClearKeyFile(id), 0),
     ] {
         assert!(reply.effects.is_empty());
         assert!(!reply.changed());
@@ -853,7 +866,7 @@ fn reauthorization_rejects_missing_identity_and_other_identity_namespaces() {
     ] {
         let chosen = f.selected(
             &c,
-            c.submit_access(AccessIntent::Reauthorize(id.clone())),
+            c.submit_access_at(AccessIntent::Reauthorize(id.clone()), 0),
             "candidate",
         );
         let open = chosen;
@@ -889,7 +902,7 @@ fn same_target_selection_does_not_interrupt_its_pending_password_request() {
     let c = f.start();
     let id = f.open(&c, "v", "v", "a");
     let pending = f.unlock(&c, &id, PASSWORD);
-    let same = c.submit_access(AccessIntent::SelectRecent(id));
+    let same = c.submit_access_at(AccessIntent::SelectRecent(id), 0);
     assert!(same.effects.is_empty());
     assert_eq!(c.access_view().phase, AccessPhase::Unlocking);
     f.read(&c, pending, "v", "a");
@@ -1067,7 +1080,7 @@ fn protected_storage_update_failure_preserves_the_unlocked_session_and_durable_p
     assert_eq!(c.access_view().phase, AccessPhase::Unlocked);
     c.lock();
     assert!(
-        c.submit_access(AccessIntent::QuickUnlock(id.clone()))
+        c.submit_access_at(AccessIntent::QuickUnlock(id.clone()), 0)
             .effects
             .is_empty()
     );
@@ -1087,7 +1100,7 @@ fn protected_storage_update_failure_preserves_the_unlocked_session_and_durable_p
     );
     assert!(
         restarted
-            .submit_access(AccessIntent::QuickUnlock(id))
+            .submit_access_at(AccessIntent::QuickUnlock(id), 0)
             .effects
             .is_empty()
     );
@@ -1176,7 +1189,7 @@ fn local_open_admits_mainstream_client_calibrated_kdf_headers() {
             synthetic_header_only_vault(uuid, memory, iterations, lanes),
         )
         .unwrap();
-        let reply = f.selected(&c, c.submit_access(AccessIntent::OpenFile), &name);
+        let reply = f.selected(&c, c.submit_access_at(AccessIntent::OpenFile, 0), &name);
         f.read(&c, reply, &name, &format!("id-{idx}"));
         let view = c.access_view();
         assert_eq!(
@@ -1186,4 +1199,103 @@ fn local_open_admits_mainstream_client_calibrated_kdf_headers() {
         assert_eq!(view.phase, AccessPhase::Locked);
         assert_eq!(view.target.unwrap().kdf, Some(expected_kdf));
     }
+}
+
+#[test]
+fn open_unlock_reauthorize_and_keyfile_succeed_when_os_omits_display_name() {
+    let f = Fixture::new();
+    let key = b"Synthetic 32 byte key component!";
+    fs::write(f.dir.join("key-missing"), key).unwrap();
+    let mut db = Database::new();
+    db.config.kdf_config = KdfConfig::Aes { rounds: 8 };
+    let credential = DatabaseKey::new()
+        .with_password(PASSWORD)
+        .with_keyfile(&mut &key[..])
+        .unwrap();
+    db.save(
+        &mut fs::File::create(f.dir.join("missing-name")).unwrap(),
+        credential,
+    )
+    .unwrap();
+
+    let c = f.start();
+    let open = c.submit_access_at(AccessIntent::OpenFile, 0);
+    let picked = c.report(
+        Outcome::OpenFilePicked {
+            token: access_token(&open),
+            result: Ok(Some(FileSelection {
+                reference: "vault-missing-name".into(),
+                display_name: None,
+                directory: None,
+                writable: Some(true),
+            })),
+        },
+        1,
+    );
+    f.read(&c, picked, "missing-name", "id-missing");
+    let target = c.access_view().target.unwrap();
+    assert_eq!(target.display_name, None);
+    assert_eq!(target.file_name, None);
+    let snapshot = c.menu_snapshot(keelune_core::menu::Context {
+        window: "main".into(),
+        ..Default::default()
+    });
+    assert_eq!(snapshot.status.as_ref().unwrap().vault_name, None);
+
+    let choose = c.submit_access_at(AccessIntent::ChooseKeyFile(target.id.clone()), 2);
+    c.report(
+        Outcome::OpenFilePicked {
+            token: access_token(&choose),
+            result: Ok(Some(FileSelection {
+                reference: "key-missing-name".into(),
+                display_name: None,
+                directory: None,
+                writable: Some(false),
+            })),
+        },
+        3,
+    );
+    assert_eq!(c.access_view().target.unwrap().key_file_name, None);
+    let pending = f.read(
+        &c,
+        f.unlock(&c, &target.id, PASSWORD),
+        "missing-name",
+        "id-missing",
+    );
+    f.read(&c, pending, "key-missing", "id-key-missing");
+    assert_eq!(c.access_view().phase, AccessPhase::Unlocked);
+
+    // Reload from disk and verify missing names persist cleanly as None.
+    let reloaded = Core::new();
+    let restore = reloaded.start(f.dir.join("state"));
+    f.read(&reloaded, restore, "missing-name", "id-missing");
+    let restored = reloaded.access_view().target.unwrap();
+    assert_eq!(restored.file_name, None);
+    assert_eq!(restored.key_file_name, None);
+
+    // Trigger PermissionDenied so Reauthorize becomes available, then reauthorize with missing display_name.
+    let denied = f.unlock(&reloaded, &restored.id, PASSWORD);
+    reloaded.report(
+        Outcome::FileRead {
+            token: access_token(&denied),
+            result: Err(keelune_core::FileError::PermissionDenied),
+        },
+        4,
+    );
+    let reauth = reloaded.submit_access_at(AccessIntent::Reauthorize(restored.id), 5);
+    let reauth_picked = reloaded.report(
+        Outcome::OpenFilePicked {
+            token: access_token(&reauth),
+            result: Ok(Some(FileSelection {
+                reference: "vault-reauth-missing".into(),
+                display_name: None,
+                directory: None,
+                writable: Some(true),
+            })),
+        },
+        6,
+    );
+    f.read(&reloaded, reauth_picked, "missing-name", "id-missing");
+    assert_eq!(reloaded.access_view().phase, AccessPhase::Locked);
+    assert_eq!(reloaded.access_view().target.unwrap().file_name, None);
 }

@@ -41,7 +41,7 @@ impl Runtime {
         r.effects.push(Effect::KeychainGet {
             token,
             account: IDENTITY_ACCOUNT.into(),
-            prompt: String::new(),
+            interactive: false,
         });
     }
 
@@ -254,7 +254,7 @@ impl Runtime {
                 continue;
             }
             if link.protocol.is_none() {
-                let Ok(protocol) = Connection::new(identity) else {
+                let Ok(protocol) = Connection::new(identity, core.clock_source()) else {
                     self.close(core, &id, r);
                     continue;
                 };

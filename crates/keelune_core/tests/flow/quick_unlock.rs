@@ -61,7 +61,8 @@ fn quick_unlock_opens_vault_without_master_password_entry() {
             .windows(PASSWORD.len())
             .any(|s| s == PASSWORD.as_bytes())
     );
-    f.run(f.core.submit_access(AccessIntent::QuickUnlock(id)));
+    f.run(f.core.submit_access_at(AccessIntent::QuickUnlock(id), 0));
+    assert_eq!(f.platform.last_interactive, Some(true));
     assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
     let session = f.core.workspace_start(3).unwrap().session;
     let entry = support::entries(&f.core, &session, &keelune_core::workspace::Scope::All)
@@ -86,10 +87,15 @@ fn cancel_retains_enrollment_and_allows_retry() {
     support::drive_with(
         &f.core,
         &mut f.platform,
-        f.core.submit_access(AccessIntent::QuickUnlock(id.clone())),
+        f.core
+            .submit_access_at(AccessIntent::QuickUnlock(id.clone()), 0),
         0,
         |effect| match effect {
-            Effect::KeychainGet { token, .. } => Some(Outcome::KeychainRead {
+            Effect::KeychainGet {
+                token,
+                interactive: true,
+                ..
+            } => Some(Outcome::KeychainRead {
                 token: *token,
                 result: Err(KeychainError::Cancelled),
             }),
@@ -99,7 +105,7 @@ fn cancel_retains_enrollment_and_allows_retry() {
     assert_eq!(f.core.access_view().phase, AccessPhase::Locked);
     assert!(f.core.access_view().issue.is_none());
     assert!(configured(&f, &id));
-    f.run(f.core.submit_access(AccessIntent::QuickUnlock(id)));
+    f.run(f.core.submit_access_at(AccessIntent::QuickUnlock(id), 0));
     assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
 }
 
@@ -108,7 +114,10 @@ fn missing_device_key_invalidates_only_that_registration() {
     let mut f = Fixture::new();
     let id = enrolled(&mut f);
     f.platform.change_biometry();
-    f.run(f.core.submit_access(AccessIntent::QuickUnlock(id.clone())));
+    f.run(
+        f.core
+            .submit_access_at(AccessIntent::QuickUnlock(id.clone()), 0),
+    );
     assert!(!configured(&f, &id));
     assert_eq!(f.core.access_view().phase, AccessPhase::Locked);
     f.unlock(&id, PASSWORD);
@@ -120,7 +129,10 @@ fn reopening_compares_opened_file_identity_before_inheriting_enrollment() {
     let mut f = Fixture::new();
     let id = enrolled(&mut f);
     assert_eq!(id, f.open("/syn/a.kdbx"));
-    f.run(f.core.submit_access(AccessIntent::QuickUnlock(id.clone())));
+    f.run(
+        f.core
+            .submit_access_at(AccessIntent::QuickUnlock(id.clone()), 0),
+    );
     assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
     f.run(f.core.lock());
     let replacement = f.platform.file_bytes("/syn/a.kdbx").unwrap().to_vec();
@@ -206,7 +218,7 @@ fn quick_unlock_reports_damaged_database_as_a_file_error() {
     fixture.run(
         fixture
             .core
-            .submit_access(AccessIntent::QuickUnlock(id.clone())),
+            .submit_access_at(AccessIntent::QuickUnlock(id.clone()), 0),
     );
     let view = fixture.core.access_view();
     assert!(matches!(
@@ -227,7 +239,7 @@ fn forgetting_a_recent_vault_keeps_its_registered_reference() {
     fixture.run(
         fixture
             .core
-            .submit_access(AccessIntent::ForgetRecent(id.clone())),
+            .submit_access_at(AccessIntent::ForgetRecent(id.clone()), 0),
     );
     assert!(
         !fixture

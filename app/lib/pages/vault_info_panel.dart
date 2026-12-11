@@ -2,12 +2,11 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/access.dart';
-import '../src/rust/api/remote.dart';
 import '../src/rust/api/workspace.dart' show WriteRestrictionView;
 import '../theme/theme.dart';
-import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
+import 'vault_info_content.dart';
 
 /// 库信息浮层。宽屏贴菜单右侧或锚点旁侧，紧凑宽度下居中模态展示并配遮罩。
 class VaultInfoPanel extends StatelessWidget {
@@ -25,6 +24,7 @@ class VaultInfoPanel extends StatelessWidget {
     this.alignLeft,
     this.status,
     this.writeRestriction,
+    this.alwaysShowFileName = false,
   });
   final VaultSummary vault;
   final Rect anchor;
@@ -39,10 +39,11 @@ class VaultInfoPanel extends StatelessWidget {
   final String? status;
   final WriteRestrictionView? writeRestriction;
 
+  /// Keeps the file name row even when it equals the vault name.
+  final bool alwaysShowFileName;
+
   @override
   Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    final colors = ui.colors;
     final size = MediaQuery.sizeOf(context);
     final compact = size.width < KBreakpoint.medium;
     final chrome = KWindowChrome.paddingOf(context);
@@ -53,329 +54,79 @@ class VaultInfoPanel extends StatelessWidget {
             KConfirm.compactMax,
           )
         : (size.width - inset * 2).clamp(0.0, KPopover.infoWidth);
-    final minor = vault.kdbxMinor;
-    final muted = ui.style(
-      KTypeTokens.infoLabel,
-      color: colors.onSurfaceVariant,
+    final body = VaultInfoBody(
+      key: compact ? const Key('vault-info-panel') : null,
+      vault: vault,
+      showReveal: showReveal,
+      onReveal: onReveal,
+      onForget: onForget,
+      forgetKey: forgetKey,
+      status: status,
+      writeRestriction: writeRestriction,
+      alwaysShowFileName: alwaysShowFileName,
     );
-    final valueStyle = ui.style(KTypeTokens.infoValue);
-    final divider = Divider(
-      height: KStroke.border,
-      thickness: KStroke.border,
-      color: colors.outline,
+    if (compact) return _buildCompactModal(context, body);
+    return _buildDesktopPopover(
+      context,
+      body: body,
+      width: width,
+      inset: inset,
+      gap: gap,
     );
+  }
 
-    Widget textRow(String label, String value) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: KSpace.md,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: KStroke.border),
-            child: Text(label, style: muted),
-          ),
-          Expanded(
-            child: Text(value, textAlign: TextAlign.end, style: valueStyle),
-          ),
-        ],
-      ),
-    );
-
-    Widget widgetRow(String label, Widget trailing) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        spacing: KSpace.md,
-        children: [
-          Text(label, style: muted),
-          Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: trailing,
-            ),
-          ),
-        ],
-      ),
-    );
-
-    final version = Text(
-      minor == null ? '未知' : 'KDBX 4.$minor',
-      key: minor == null ? const Key('vault-info-version-unknown') : null,
-      textAlign: TextAlign.end,
-      style: minor == null
-          ? ui.style(KTypeTokens.infoValue, color: colors.onSurfaceVariant)
-          : valueStyle,
-    );
-
-    Widget? remoteSourceValue() {
-      switch (vault.sourceKind) {
-        case VaultSourceKindView.local:
-          return null;
-        case VaultSourceKindView.dropbox:
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: KSpace.xs,
-            children: [
-              GlyphIcon(
-                Glyph.providerDropbox,
-                size: KIconSize.sm,
-                color: colors.blue,
-              ),
-              Text('Dropbox', style: valueStyle),
-            ],
-          );
-        case VaultSourceKindView.webDav:
-          final label = vault.sourceLabel?.trim();
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: KSpace.xs,
-            children: [
-              GlyphIcon(
-                Glyph.providerWebdav,
-                size: KIconSize.sm,
-                color: colors.teal,
-              ),
-              Flexible(
-                child: Text(
-                  label != null && label.isNotEmpty ? label : 'WebDAV',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: valueStyle,
-                ),
-              ),
-            ],
-          );
-      }
-    }
-
-    final sourceWidget = remoteSourceValue();
-    final showFinder =
-        showReveal && vault.sourceKind == VaultSourceKindView.local;
-
-    if (compact) {
-      final sheetBody = Column(
-        key: const Key('vault-info-panel'),
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          textRow('文件名', vault.fileName),
-          if (vault.directory.trim().isNotEmpty)
-            textRow('所在目录', vault.directory),
-          if (sourceWidget != null) widgetRow('来源', sourceWidget),
-          if (writeRestriction == WriteRestrictionView.offlineCache)
-            textRow('模式', '离线缓存 · 只读'),
-          widgetRow('格式版本', version),
-          if (showFinder) ...[
-            const SizedBox(height: KSpace.xs),
-            divider,
-            const SizedBox(height: KSpace.sm),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: KButton(
-                '在 Finder 中显示',
-                key: const Key('vault-info-reveal'),
-                kind: KButtonKind.quiet,
-                glyph: Glyph.folder,
-                onPressed: vault.unavailableReason == null ? onReveal : null,
-              ),
-            ),
-          ],
-          if (status case final reason?
-              when writeRestriction != WriteRestrictionView.offlineCache) ...[
-            const SizedBox(height: KSpace.sm),
-            Text(reason, style: muted),
-          ],
-          if (onForget case final forget?) ...[
-            const SizedBox(height: KSpace.md),
-            KButton(
-              '从最近打开中移除',
-              key: forgetKey,
-              kind: KButtonKind.danger,
-              layout: KButtonLayout.form,
-              glyph: Glyph.removeItem,
-              onPressed: forget,
-            ),
-          ],
-        ],
-      );
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          TapRegion(
+  Widget _buildCompactModal(BuildContext context, Widget body) {
+    final colors = KUi.of(context).colors;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        TapRegion(
+          groupId: groupId,
+          child: KModalScrim(semanticsLabel: '关闭密码库信息', onDismiss: onClose),
+        ),
+        CallbackShortcuts(
+          bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClose},
+          child: TapRegion(
             groupId: groupId,
-            child: KModalScrim(semanticsLabel: '关闭密码库信息', onDismiss: onClose),
-          ),
-          CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape): onClose,
-            },
-            child: TapRegion(
-              groupId: groupId,
-              child: KDialogShell(
+            child: KDialogShell(
+              compact: true,
+              title: vault.label,
+              leading: KVaultBadge(
+                fill: colors.primaryContainer,
+                ink: colors.onPrimaryContainer,
                 compact: true,
-                title: vault.label,
-                leading: KVaultBadge(
-                  fill: colors.primaryContainer,
-                  ink: colors.onPrimaryContainer,
-                  compact: true,
-                ),
-                headerDivider: true,
-                showClose: true,
-                closeKey: const Key('vault-info-close'),
-                closeLabel: '关闭密码库信息',
-                focusClose: true,
-                onClose: onClose,
-                child: sheetBody,
               ),
+              headerDivider: true,
+              showClose: true,
+              closeKey: const Key('vault-info-close'),
+              closeLabel: '关闭密码库信息',
+              focusClose: true,
+              onClose: onClose,
+              child: body,
             ),
           ),
-        ],
-      );
-    }
+        ),
+      ],
+    );
+  }
 
+  Widget _buildDesktopPopover(
+    BuildContext context, {
+    required Widget body,
+    required double width,
+    required double inset,
+    required double gap,
+  }) {
     final content = Material(
       type: MaterialType.transparency,
       child: SizedBox(
         width: width,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(KPopover.infoPad),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: KPopover.headerIcon,
-                    height: KPopover.headerIcon,
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer,
-                      borderRadius: BorderRadius.circular(KRadius.control),
-                    ),
-                    child: Center(
-                      child: IdentityGlyphIcon(
-                        IdentityGlyph.vault,
-                        size: ui.metrics.icon,
-                        color: colors.onPrimaryContainer,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: KSpace.sm),
-                  Expanded(
-                    child: Text(
-                      vault.label,
-                      style: ui.style(KTypeTokens.infoTitle),
-                    ),
-                  ),
-                  const SizedBox(width: KSpace.rowGap),
-                  KIconAction(
-                    key: const Key('vault-info-close'),
-                    style: KIconActionStyle.frostedClose,
-                    autofocus: true,
-                    label: '关闭密码库信息',
-                    glyph: Glyph.close,
-                    onPressed: onClose,
-                  ),
-                ],
-              ),
-              const SizedBox(height: KSpace.md),
-              divider,
-              const SizedBox(height: KSpace.xs),
-              textRow('文件名', vault.fileName),
-              if (vault.directory.trim().isNotEmpty)
-                textRow('所在目录', vault.directory),
-              if (sourceWidget != null) widgetRow('来源', sourceWidget),
-              if (writeRestriction == WriteRestrictionView.offlineCache)
-                textRow('模式', '离线缓存 · 只读'),
-              widgetRow('格式版本', version),
-              if (showFinder) ...[
-                const SizedBox(height: KSpace.xs),
-                divider,
-                const SizedBox(height: KSpace.sm),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: KButton(
-                    '在 Finder 中显示',
-                    key: const Key('vault-info-reveal'),
-                    kind: KButtonKind.quiet,
-                    glyph: Glyph.folder,
-                    onPressed: vault.unavailableReason == null
-                        ? onReveal
-                        : null,
-                  ),
-                ),
-              ],
-              if (status case final reason?
-                  when writeRestriction !=
-                      WriteRestrictionView.offlineCache) ...[
-                const SizedBox(height: KSpace.sm),
-                Text(reason, style: muted),
-              ],
-              if (onForget case final forget?) ...[
-                const SizedBox(height: KSpace.md),
-                KButton(
-                  '从最近打开中移除',
-                  key: forgetKey,
-                  kind: KButtonKind.danger,
-                  layout: KButtonLayout.form,
-                  glyph: Glyph.removeItem,
-                  onPressed: forget,
-                ),
-              ],
-            ],
-          ),
+          child: body,
         ),
       ),
     );
-
-    final shortcuts = Shortcuts(
-      shortcuts: const {
-        SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
-      },
-      child: Actions(
-        actions: {
-          DismissIntent: CallbackAction<DismissIntent>(
-            onInvoke: (_) {
-              onClose();
-              return null;
-            },
-          ),
-        },
-        child: FocusScope(
-          autofocus: true,
-          child: KGlassSurface(
-            key: const Key('vault-info-panel'),
-            kind: compact ? KGlassKind.dialog : KGlassKind.menu,
-            child: content,
-          ),
-        ),
-      ),
-    );
-
-    if (compact) {
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          TapRegion(
-            groupId: groupId,
-            child: KModalScrim(semanticsLabel: '关闭密码库信息', onDismiss: onClose),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              inset + chrome.left,
-              inset + chrome.top,
-              inset + chrome.right,
-              inset + chrome.bottom,
-            ),
-            child: Center(
-              child: TapRegion(groupId: groupId, child: shortcuts),
-            ),
-          ),
-        ],
-      );
-    }
-
     return CustomSingleChildLayout(
       delegate: _InfoLayout(
         anchor: anchor,
@@ -388,7 +139,32 @@ class VaultInfoPanel extends StatelessWidget {
       child: TapRegion(
         groupId: groupId,
         onTapOutside: (_) => onClose(),
-        child: shortcuts,
+        child: Shortcuts(
+          shortcuts: const {
+            SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
+          },
+          child: Actions(
+            actions: {
+              DismissIntent: CallbackAction<DismissIntent>(
+                onInvoke: (_) {
+                  onClose();
+                  return null;
+                },
+              ),
+            },
+            child: FocusScope(
+              autofocus: true,
+              child: Focus(
+                autofocus: true,
+                child: KGlassSurface(
+                  key: const Key('vault-info-panel'),
+                  kind: KGlassKind.menu,
+                  child: content,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

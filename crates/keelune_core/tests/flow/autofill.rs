@@ -184,10 +184,13 @@ fn authenticated_autofill_reads_committed_fields_and_expires_with_the_vault() {
     drive(&f.core, &mut f.platform, reply, client.now);
     assert!(f.platform.window_visible);
     assert!(f.platform.sent_frames.is_empty());
-    let unlock = f.core.submit_access(AccessIntent::UnlockWithPassword {
-        id,
-        secret: Zeroizing::new(PASSWORD.to_owned()),
-    });
+    let unlock = f.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id,
+            secret: Zeroizing::new(PASSWORD.to_owned()),
+        },
+        client.now,
+    );
     drive(&f.core, &mut f.platform, unlock, client.now);
     let candidates = client.read(&mut f.platform);
     assert!(candidates["type"] == "candidates");
@@ -288,10 +291,13 @@ fn query_at_idle_deadline_keeps_its_unlock_request_in_the_new_session() {
     let mut f = Fixture::new();
     let id = f.open("/syn/a.kdbx");
     let mut client = Client::pair(&mut f);
-    let unlock = f.core.submit_access(AccessIntent::UnlockWithPassword {
-        id: id.clone(),
-        secret: Zeroizing::new(PASSWORD.to_owned()),
-    });
+    let unlock = f.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(PASSWORD.to_owned()),
+        },
+        client.now,
+    );
     let (_, deadline) = drive(&f.core, &mut f.platform, unlock, client.now);
     client.now = deadline.expect("unlocked vault schedules an idle deadline");
     assert!(client.now > NOW);
@@ -310,10 +316,13 @@ fn query_at_idle_deadline_keeps_its_unlock_request_in_the_new_session() {
     drive(&f.core, &mut f.platform, reply, client.now);
     assert!(f.platform.window_visible);
     assert!(f.platform.sent_frames.is_empty());
-    let unlock = f.core.submit_access(AccessIntent::UnlockWithPassword {
-        id,
-        secret: Zeroizing::new(PASSWORD.to_owned()),
-    });
+    let unlock = f.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id,
+            secret: Zeroizing::new(PASSWORD.to_owned()),
+        },
+        client.now,
+    );
     drive(&f.core, &mut f.platform, unlock, client.now);
     let response = client.read(&mut f.platform);
     assert!(response["type"] == "candidates" && response["requestId"] == query["requestId"]);

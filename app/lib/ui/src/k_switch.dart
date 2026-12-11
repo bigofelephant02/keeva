@@ -55,7 +55,7 @@ class KSwitchRow extends StatelessWidget {
                     Text(
                       title,
                       style: ui.style(
-                        compact ? ui.type.rowTitle : ui.settingsRowTitle,
+                        ui.settingsRowTitle,
                         color: onChanged == null
                             ? ui.disabled
                             : ui.colors.onSurface,
@@ -171,12 +171,35 @@ class _SwitchAction extends StatefulWidget {
 }
 
 class _SwitchActionState extends State<_SwitchAction> {
-  final _states = WidgetStatesController();
+  FocusNode? _own;
+  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
+  bool _hovered = false;
+  bool _pressed = false;
   bool _focused = false;
+
+  bool get _enabled => widget.onChanged != null;
+
+  void _toggle() {
+    if (!_enabled) return;
+    widget.onChanged!(!widget.value);
+  }
+
+  void _setPressed(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  @override
+  void didUpdateWidget(_SwitchAction old) {
+    super.didUpdateWidget(old);
+    if (!_enabled) {
+      _hovered = false;
+      _pressed = false;
+    }
+  }
 
   @override
   void dispose() {
-    _states.dispose();
+    _own?.dispose();
     super.dispose();
   }
 
@@ -184,51 +207,82 @@ class _SwitchActionState extends State<_SwitchAction> {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final enabled = widget.onChanged != null;
+    final enabled = _enabled;
     final radius = BorderRadius.circular(
       widget.compact ? KRadius.pill : KRadius.row,
     );
     final showRing =
         KFocusVisibility.keyboardOf(context) && _focused && enabled;
+    Widget face = DecoratedBox(
+      decoration: BoxDecoration(
+        color: ui.overlay(
+          enabled ? widget.fill : Colors.transparent,
+          c.onSurface,
+          hovered: enabled && _hovered,
+          pressed: enabled && _pressed,
+        ),
+        borderRadius: radius,
+      ),
+      child: ExcludeSemantics(child: widget.child),
+    );
+    if (showRing) {
+      face = DecoratedBox(
+        key: const Key('k-focus-ring'),
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: Border.all(color: c.primary, width: KStroke.focus),
+        ),
+        child: face,
+      );
+    }
+    final body = widget.compact
+        ? ConstrainedBox(
+            constraints: BoxConstraints(minHeight: ui.metrics.target),
+            child: Center(widthFactor: 1, heightFactor: 1, child: face),
+          )
+        : face;
     return Semantics(
       toggled: widget.value,
       enabled: enabled,
       label: widget.label,
       hint: widget.hint,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          focusNode: widget.focusNode,
-          onTap: enabled ? () => widget.onChanged!(!widget.value) : null,
-          onFocusChange: (focused) => setState(() => _focused = focused),
-          statesController: _states,
-          splashFactory: NoSplash.splashFactory,
-          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-          child: ValueListenableBuilder(
-            valueListenable: _states,
-            builder: (_, states, child) {
-              final face = DecoratedBox(
-                decoration: BoxDecoration(
-                  color: ui.overlay(
-                    enabled ? widget.fill : Colors.transparent,
-                    c.onSurface,
-                    hovered: enabled && states.contains(WidgetState.hovered),
-                    pressed: enabled && states.contains(WidgetState.pressed),
-                  ),
-                  borderRadius: radius,
-                  border: showRing
-                      ? Border.all(color: c.primary, width: KStroke.focus)
-                      : null,
-                ),
-                child: child,
-              );
-              if (!widget.compact) return face;
-              return ConstrainedBox(
-                constraints: BoxConstraints(minHeight: ui.metrics.target),
-                child: Center(widthFactor: 1, heightFactor: 1, child: face),
-              );
+      child: FocusableActionDetector(
+        focusNode: _focus,
+        enabled: enabled,
+        mouseCursor: enabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        onFocusChange: (focused) {
+          if (_focused != focused) setState(() => _focused = focused);
+        },
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              _toggle();
+              return null;
             },
-            child: ExcludeSemantics(child: widget.child),
+          ),
+        },
+        child: MouseRegion(
+          onEnter: (_) {
+            if (enabled && !_hovered) setState(() => _hovered = true);
+          },
+          onExit: (_) {
+            if (_hovered) setState(() => _hovered = false);
+          },
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: enabled
+                ? (_) {
+                    _focus.requestFocus();
+                    _setPressed(true);
+                  }
+                : null,
+            onTapUp: enabled ? (_) => _setPressed(false) : null,
+            onTapCancel: enabled ? () => _setPressed(false) : null,
+            onTap: enabled ? _toggle : null,
+            child: body,
           ),
         ),
       ),

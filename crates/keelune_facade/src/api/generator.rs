@@ -1,6 +1,8 @@
 //! The workbench generator keeps policy and clipboard authorization in Rust.
 use super::session::{ReplyView, core};
-use keelune_core::generator::{Candidate, Error, LIMITS, Request, Separator};
+use keelune_core::generator::{
+    Candidate, CharacterClass, CharacterClasses, Error, LIMITS, Request, Separator,
+};
 
 pub struct GeneratorLimitsView {
     pub min_length: u16,
@@ -77,6 +79,100 @@ impl From<Candidate> for GeneratorCandidateView {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CharacterClassView {
+    Uppercase,
+    Lowercase,
+    Digits,
+    Symbols,
+}
+
+impl From<CharacterClassView> for CharacterClass {
+    fn from(value: CharacterClassView) -> Self {
+        match value {
+            CharacterClassView::Uppercase => Self::Uppercase,
+            CharacterClassView::Lowercase => Self::Lowercase,
+            CharacterClassView::Digits => Self::Digits,
+            CharacterClassView::Symbols => Self::Symbols,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CharacterClassesView {
+    pub uppercase: bool,
+    pub lowercase: bool,
+    pub digits: bool,
+    pub symbols: bool,
+}
+
+impl From<CharacterClasses> for CharacterClassesView {
+    fn from(value: CharacterClasses) -> Self {
+        Self {
+            uppercase: value.uppercase,
+            lowercase: value.lowercase,
+            digits: value.digits,
+            symbols: value.symbols,
+        }
+    }
+}
+
+impl From<CharacterClassesView> for CharacterClasses {
+    fn from(value: CharacterClassesView) -> Self {
+        Self {
+            uppercase: value.uppercase,
+            lowercase: value.lowercase,
+            digits: value.digits,
+            symbols: value.symbols,
+        }
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn generator_character_classes_all() -> CharacterClassesView {
+    CharacterClasses::ALL.into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn generator_character_classes_from_bits(
+    bits: u8,
+) -> Result<CharacterClassesView, GeneratorErrorView> {
+    Ok(CharacterClasses::from_bits(bits)?.into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn generator_character_classes_bits(
+    classes: CharacterClassesView,
+) -> Result<u8, GeneratorErrorView> {
+    Ok(CharacterClasses::from(classes).bits()?)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn generator_character_classes_contains(
+    classes: CharacterClassesView,
+    class: CharacterClassView,
+) -> bool {
+    CharacterClasses::from(classes).contains(class.into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn generator_character_classes_toggle(
+    classes: CharacterClassesView,
+    class: CharacterClassView,
+    selected: bool,
+) -> Result<CharacterClassesView, GeneratorErrorView> {
+    Ok(CharacterClasses::from(classes)
+        .toggle(class.into(), selected)?
+        .into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn generator_character_classes_validate(
+    classes: CharacterClassesView,
+) -> Result<CharacterClassesView, GeneratorErrorView> {
+    Ok(CharacterClasses::from(classes).validate()?.into())
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn generator_limits() -> GeneratorLimitsView {
     GeneratorLimitsView {
@@ -139,4 +235,41 @@ pub fn generator_copy(session: Option<String>, id: u64) -> Result<ReplyView, Gen
 #[flutter_rust_bridge::frb(sync)]
 pub fn generator_discard(session: Option<String>, id: u64) {
     core().generator_discard(session.as_deref(), id);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn character_classes_operations_delegate_to_core() {
+        let all = generator_character_classes_all();
+        assert_eq!(generator_character_classes_bits(all), Ok(15));
+        assert!(generator_character_classes_contains(
+            all,
+            CharacterClassView::Symbols
+        ));
+        let reduced =
+            generator_character_classes_toggle(all, CharacterClassView::Symbols, false).unwrap();
+        assert_eq!(generator_character_classes_bits(reduced), Ok(7));
+        assert_eq!(generator_character_classes_from_bits(7), Ok(reduced));
+        assert_eq!(
+            generator_character_classes_from_bits(0),
+            Err(GeneratorErrorView::InvalidOptions)
+        );
+        let one = generator_character_classes_from_bits(1).unwrap();
+        assert_eq!(
+            generator_character_classes_toggle(one, CharacterClassView::Uppercase, false),
+            Err(GeneratorErrorView::InvalidOptions)
+        );
+        assert_eq!(
+            generator_character_classes_validate(CharacterClassesView {
+                uppercase: false,
+                lowercase: false,
+                digits: false,
+                symbols: false,
+            }),
+            Err(GeneratorErrorView::InvalidOptions)
+        );
+    }
 }

@@ -93,7 +93,7 @@ class KStatusToast extends StatefulWidget {
 
 class _KStatusToastState extends State<KStatusToast> {
   Timer? _tick;
-  int _seconds = 0;
+  final _seconds = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -114,10 +114,11 @@ class _KStatusToastState extends State<KStatusToast> {
     void update() {
       final micros = (duration - watch.elapsed).inMicroseconds;
       const second = Duration.microsecondsPerSecond;
-      _seconds = micros > 0 ? (micros + second - 1) ~/ second : 0;
-      if (_seconds == 0) return;
-      final next = Duration(microseconds: micros - (_seconds - 1) * second);
-      _tick = Timer(next, () => setState(update));
+      final seconds = micros > 0 ? (micros + second - 1) ~/ second : 0;
+      _seconds.value = seconds;
+      if (seconds == 0) return;
+      final next = Duration(microseconds: micros - (seconds - 1) * second);
+      _tick = Timer(next, update);
     }
 
     update();
@@ -126,6 +127,7 @@ class _KStatusToastState extends State<KStatusToast> {
   @override
   void dispose() {
     _tick?.cancel();
+    _seconds.dispose();
     super.dispose();
   }
 
@@ -220,27 +222,35 @@ class _KStatusToastState extends State<KStatusToast> {
                 ),
               ],
             ),
-            if (_seconds > 0)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: c.neutralC,
-                  borderRadius: BorderRadius.circular(KRadius.pill),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KControlShared.chipPadH,
-                    vertical: KControlShared.chipPadV,
-                  ),
-                  child: Text(
-                    '$_seconds 秒后清除',
-                    key: const Key('k-toast-countdown'),
-                    style: ui
-                        .style(ui.type.caption, color: c.onSurfaceVariant)
-                        .copyWith(
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                  ),
-                ),
+            if ((widget.clearAfter ?? Duration.zero) > Duration.zero)
+              ValueListenableBuilder<int>(
+                valueListenable: _seconds,
+                builder: (context, seconds, _) {
+                  if (seconds <= 0) return const SizedBox.shrink();
+                  return DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: c.neutralC,
+                      borderRadius: BorderRadius.circular(KRadius.pill),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KControlShared.chipPadH,
+                        vertical: KControlShared.chipPadV,
+                      ),
+                      child: Text(
+                        '$seconds 秒后清除',
+                        key: const Key('k-toast-countdown'),
+                        style: ui
+                            .style(ui.type.caption, color: c.onSurfaceVariant)
+                            .copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                      ),
+                    ),
+                  );
+                },
               ),
             if (widget.action case final button?)
               KButton(

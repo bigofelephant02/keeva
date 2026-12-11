@@ -3,19 +3,35 @@
 // enables, which intent the user submits, and layout at narrow width and 1.3x text.
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64Util;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart' show EventChannel, LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/platform/platform_channel.dart';
+import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/totp.dart';
+import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/draft_fixture.dart';
 import 'support/workspace_harness.dart';
+
+class _CountingBindFixture extends WorkspaceDraftFixture {
+  int bindReads = 0;
+
+  @override
+  WebTotpBindView? crateApiAutofillAutofillWebTotpBindView() {
+    bindReads++;
+    return super.crateApiAutofillAutofillWebTotpBindView();
+  }
+}
 
 WebTotpBindView bind({
   WebTotpBindPhaseView phase = const WebTotpBindPhaseView.pendingConfirm(),
@@ -23,6 +39,7 @@ WebTotpBindView bind({
   List<WebTotpBindEntryView>? entries,
   int validForMs = 60000,
   String code = '123456',
+  bool? canSave,
 }) => WebTotpBindView(
   bindId: 'bind-1',
   requestId: 'request-1',
@@ -67,12 +84,18 @@ WebTotpBindView bind({
         ),
       ],
   phase: phase,
+  canSave:
+      canSave ??
+      (phase is WebTotpBindPhaseView_PendingConfirm && validForMs > 0),
 );
 
 void main() {
-  final api = WorkspaceDraftFixture();
+  final api = _CountingBindFixture();
   RustLib.initMock(api: api);
-  setUp(api.resetDraft);
+  setUp(() {
+    api.resetDraft();
+    api.bindReads = 0;
+  });
 
   Future<void> open(
     WidgetTester t,
@@ -245,7 +268,15 @@ void main() {
       effects: [],
       events: [
         EventView.save(
-          event: SaveEventView.saved(entryId: 'synthetic', groupId: 'work'),
+          event: SaveEventView.saved(
+            entryId: 'synthetic',
+            groupId: 'work',
+            newlyCreated: false,
+            groupChanged: false,
+            targetScope: BrowseScopeView(kind: ScopeKindView.all),
+            clearSearch: false,
+            rememberScope: false,
+          ),
         ),
       ],
     );
@@ -464,5 +495,76 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
     expect(api.webTotpCancels, ['bind-1']);
+  });
+
+  testWidgets('AppShell 无关 MediaQuery 重建不重复调度 bind，关闭生成器后仍呈现待绑定', (t) async {
+    t.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(1280, 800);
+    addTearDown(t.view.reset);
+    api.recent = const [
+      VaultSummary(
+        sourceKind: VaultSourceKindView.local,
+        id: 'workspace-a',
+        displayName: '个人密码库',
+        fileName: 'workspace.kdbx',
+        directory: '/synthetic',
+        kdbxMinor: 1,
+        readOnly: false,
+        canRevealInFileManager: true,
+      ),
+    ];
+    api
+      ..startup = 'workspace-a'
+      ..phase = AccessPhase.unlocked;
+    t.binding.defaultBinaryMessenger.setMockStreamHandler(
+      const EventChannel('keelune/platform/events'),
+      MockStreamHandler.inline(onListen: (_, _) {}),
+    );
+    const platform = PlatformChannel();
+    final host = EffectHost(platform, observeSystemEvents: false);
+    addTearDown(host.dispose);
+    final scale = ValueNotifier<double>(1.0);
+    addTearDown(scale.dispose);
+
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light)
+            .copyWith(platform: TargetPlatform.macOS),
+        builder: (context, child) => ValueListenableBuilder<double>(
+          valueListenable: scale,
+          builder: (context, factor, _) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(factor)),
+            child: child!,
+          ),
+        ),
+        home: AppShell(host: host, platform: platform),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    // Open standalone password generator (ModalRoute.isCurrent remains true, canRequestClose=false).
+    await tapWorkspace(t, 'workspace-generator');
+    expect(workspaceKey('generator-close'), findsOneWidget);
+
+    api.webTotpBind = bind();
+    await host.notifyChanged();
+    await t.pumpAndSettle();
+    expect(workspaceKey('workspace-web-totp-bind'), findsNothing);
+    final readsBeforeUnrelatedBuilds = api.bindReads;
+
+    // Unrelated window size tweaks (while still wide, generator still open,
+    // ModalRoute.isCurrent still true) trigger AppShell.build via MediaQuery.sizeOf,
+    // and must NOT re-trigger _bind.schedule() from build().
+    for (final width in [1281.0, 1282.0, 1283.0, 1284.0]) {
+      t.view.physicalSize = Size(width, 800);
+      await t.pump();
+    }
+    expect(api.bindReads, readsBeforeUnrelatedBuilds);
+
+    // Closing the generator notifies AppShellCoordinator -> presents the pending bind.
+    await tapWorkspace(t, 'generator-close');
+    expect(workspaceKey('workspace-web-totp-bind'), findsOneWidget);
   });
 }

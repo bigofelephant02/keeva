@@ -29,7 +29,7 @@ H5 的浏览器效果用于设计评审，正式 Flutter 的窗口、输入和�
 | [手机解锁页](../../design/keelune-review.html?device=phone#access)、[工作区](../../design/keelune-review.html?device=phone#dashboard)、[设置](../../design/keelune-review.html?device=phone#settings) | 检查时间、信号、电池和手势区。展开抽屉和编辑页。检查滚动、保存及底部按钮。 |
 | [桌面工作区](../../design/keelune-review.html#dashboard) | 按[菜单状态](../ui.md#macos-系统菜单)核对六组命令和快捷键。分别检查只读、有草稿、模态和冲突。文本输入内核对撤销。 |
 | [条目编辑](../../design/keelune-review.html?edit#dashboard) | 修改一个字段并请求关闭。先取消，再试保存失败、成功或放弃。放行后从常驻图标重开锁定窗口。检查设置窗口关闭和退出的区别。 |
-| [设置](../../design/keelune-review.html#settings) | 在「应用 → 诊断日志」检查默认关闭、开启、关闭后保留、导出、取消及确认清除。检查空态按钮和锁定时入口。仅使用合成日志。 |
+| [设置](../../design/keelune-review.html#settings) | 在「应用 → 高级」的诊断日志检查默认关闭、开启、关闭后保留、导出、取消及确认清除。检查空态按钮和锁定时入口。仅使用合成日志。 |
 
 ## Chrome 自动填充走查
 

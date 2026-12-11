@@ -1,8 +1,8 @@
 //! Typed inputs and projections for the unlocked workspace.
 use super::session::{OpenErrorView, ReplyView, core};
-use super::vault::{EntryDetailView, GroupNodeView};
+use super::vault::{EntryDetailView, EntryGlyphKindView, GroupNodeView, RemoveMenuKindView};
 use super::workspace_draft::DraftTemplateView;
-use keelune_core::workspace::{Order, Query, Row, Scope, WriteRestriction};
+use keelune_core::workspace::{DraftGroup, Order, Query, Row, Scope, WriteRestriction};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScopeKindView {
@@ -45,11 +45,31 @@ impl TryFrom<BrowseScopeView> for Scope {
 pub struct WorkspaceStartView {
     pub session: String,
     pub groups: GroupNodeView,
+    pub recycle_groups: Vec<GroupNodeView>,
     pub tags: Vec<String>,
     pub scope: BrowseScopeView,
     pub write_restriction: Option<WriteRestrictionView>,
     pub total_entries: u32,
     pub favorite_entries: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DraftGroupView {
+    pub id: String,
+    pub name: String,
+    pub depth: u32,
+    pub is_root: bool,
+}
+
+impl From<DraftGroup> for DraftGroupView {
+    fn from(group: DraftGroup) -> Self {
+        Self {
+            id: group.id,
+            name: group.name,
+            depth: group.depth,
+            is_root: group.is_root,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -89,6 +109,9 @@ pub struct BrowseEntryView {
     pub created_at: Option<i64>,
     pub modified_at: Option<i64>,
     pub title_section: String,
+    pub glyph: EntryGlyphKindView,
+    pub tone_slot: u8,
+    pub remove_menu: RemoveMenuKindView,
 }
 impl From<Row> for BrowseEntryView {
     fn from(r: Row) -> Self {
@@ -107,6 +130,9 @@ impl From<Row> for BrowseEntryView {
             created_at: r.created_at,
             modified_at: r.modified_at,
             title_section: r.title_section,
+            glyph: r.glyph.into(),
+            tone_slot: r.tone_slot,
+            remove_menu: r.remove_menu.into(),
         }
     }
 }
@@ -120,6 +146,8 @@ pub struct BrowsePageView {
     pub in_recycle: bool,
     pub total_entries: u32,
     pub favorite_entries: u32,
+    pub show_sections: bool,
+    pub remove_menu: RemoveMenuKindView,
 }
 pub struct RevealedFieldView {
     pub value: String,
@@ -132,6 +160,7 @@ pub fn workspace_start(navigation_depth: Option<u8>) -> Result<WorkspaceStartVie
     Ok(WorkspaceStartView {
         session: p.session,
         groups: p.groups.into(),
+        recycle_groups: p.recycle_groups.into_iter().map(Into::into).collect(),
         tags: p.tags,
         scope: p.scope.into(),
         total_entries: p.total_entries,
@@ -173,13 +202,23 @@ pub fn workspace_browse(
         in_recycle: p.in_recycle,
         total_entries: p.total_entries,
         favorite_entries: p.favorite_entries,
+        show_sections: p.show_sections,
+        remove_menu: p.remove_menu.into(),
     })
 }
 #[flutter_rust_bridge::frb(sync)]
+pub fn workspace_draft_groups(session: String) -> Result<Vec<DraftGroupView>, OpenErrorView> {
+    Ok(core()
+        .workspace_draft_groups(&session)?
+        .into_iter()
+        .map(Into::into)
+        .collect())
+}
+
 pub fn workspace_remember(session: String, scope: BrowseScopeView) -> Result<(), OpenErrorView> {
     Ok(core().workspace_remember(&session, scope.try_into()?)?)
 }
-#[flutter_rust_bridge::frb(sync)]
+
 pub fn workspace_favorite(
     session: String,
     id: String,
@@ -197,8 +236,7 @@ pub fn workspace_reveal(
     id: String,
     key: String,
 ) -> Result<RevealedFieldView, OpenErrorView> {
-    let now_ms = super::session::now_ms_i64()?;
-    let (value, deadline_ms) = core().workspace_reveal(&session, &id, &key, now_ms)?;
+    let (value, deadline_ms) = core().workspace_reveal_now(&session, &id, &key)?;
     Ok(RevealedFieldView {
         value: value.as_str().to_owned(),
         deadline_ms,
@@ -221,4 +259,47 @@ pub fn workspace_icon(session: String, id: String) -> Result<Option<Vec<u8>>, Op
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_open_website(session: String, id: String) -> Result<ReplyView, OpenErrorView> {
     Ok(core().workspace_open_website(&session, &id)?.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use keelune_core::workspace::{EntryGlyphKind, RemoveMenuKind};
+
+    #[test]
+    fn browse_entry_and_draft_group_preserve_core_presentation_metadata() {
+        let row = BrowseEntryView::from(Row {
+            id: "s/e1".into(),
+            title: Some("Server".into()),
+            username: None,
+            group_id: "g1".into(),
+            group_name: "Infra".into(),
+            favorite: false,
+            safe_note: false,
+            template: None,
+            recycled: false,
+            icon_id: Some(18),
+            custom_icon_id: None,
+            created_at: None,
+            modified_at: None,
+            title_section: "S".into(),
+            glyph: EntryGlyphKind::Terminal,
+            tone_slot: 2,
+            remove_menu: RemoveMenuKind::MoveToRecycle,
+        });
+        assert_eq!(row.glyph, EntryGlyphKindView::Terminal);
+        assert_eq!(row.tone_slot, 2);
+        assert_eq!(row.remove_menu, RemoveMenuKindView::MoveToRecycle);
+
+        let group = DraftGroupView::from(DraftGroup {
+            id: "g-root".into(),
+            name: "Root".into(),
+            depth: 0,
+            is_root: true,
+        });
+        assert_eq!(group.id, "g-root");
+        assert_eq!(group.name, "Root");
+        assert_eq!(group.depth, 0);
+        assert!(group.is_root);
+    }
 }

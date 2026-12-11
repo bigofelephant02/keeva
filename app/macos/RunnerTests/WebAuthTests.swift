@@ -84,7 +84,14 @@ final class WebAuthTests: XCTestCase {
       ("file:///synthetic/authorize", "keelune"),
       ("https://", "keelune"),
       ("", "keelune"),
+      ("https://auth.example.test/authorize", "http"),
       ("https://auth.example.test/authorize", "https"),
+      ("https://auth.example.test/authorize", "HTTPS"),
+      ("https://auth.example.test/authorize", "file"),
+      ("https://auth.example.test/authorize", "1invalid"),
+      ("https://auth.example.test/authorize", "bad_scheme"),
+      ("https://auth.example.test/authorize", "bad scheme"),
+      ("https://auth.example.test/authorize\n", "keelune"),
       ("https://auth.example.test/authorize", "keelune://"),
       ("https://auth.example.test/authorize", ""),
     ]
@@ -94,6 +101,31 @@ final class WebAuthTests: XCTestCase {
       XCTAssertEqual(results, [.failure(.invalidRequest)])
     }
     XCTAssertEqual(factoryCalls, 0)
+  }
+
+  @MainActor
+  func testCustomRfc3986CallbackSchemesAreForwardedWithoutHardcoding() {
+    var requestedSchemes: [String] = []
+    let sessions = (0..<2).map { _ in SyntheticWebAuthSession() }
+    var remaining = sessions
+    let authenticator = WebAuthenticator(makeSession: { _, scheme, completion in
+      requestedSchemes.append(scheme)
+      let session = remaining.removeFirst()
+      session.completion = completion
+      return session
+    })
+
+    for (index, scheme) in ["keelune-test", "com.example.auth+v1"].enumerated() {
+      var results: [Result<String, PlatformWebAuthError>] = []
+      authenticator.open(
+        authURL: "https://auth.example.test/authorize?state=synthetic-\(index)",
+        callbackScheme: scheme
+      ) { results.append($0) }
+      let callback = "\(scheme)://callback?code=synthetic-\(index)"
+      sessions[index].completion?(URL(string: callback), nil)
+      XCTAssertEqual(results, [.success(callback)])
+    }
+    XCTAssertEqual(requestedSchemes, ["keelune-test", "com.example.auth+v1"])
   }
 
   @MainActor

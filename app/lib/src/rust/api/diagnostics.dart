@@ -4,15 +4,19 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
-import 'session.dart';
+import 'session_views.dart';
+import 'vault.dart';
+import 'workspace.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
+import 'workspace_transfer.dart';
 part 'diagnostics.freezed.dart';
 
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
@@ -20,7 +24,7 @@ part 'diagnostics.freezed.dart';
 DiagnosticStatusView diagnosticStatus() =>
     RustLib.instance.api.crateApiDiagnosticsDiagnosticStatus();
 
-bool setDiagnosticLoggingEnabled({required bool enabled}) => RustLib
+Future<bool> setDiagnosticLoggingEnabled({required bool enabled}) => RustLib
     .instance
     .api
     .crateApiDiagnosticsSetDiagnosticLoggingEnabled(enabled: enabled);
@@ -28,7 +32,7 @@ bool setDiagnosticLoggingEnabled({required bool enabled}) => RustLib
 ReplyView exportDiagnosticLogs() =>
     RustLib.instance.api.crateApiDiagnosticsExportDiagnosticLogs();
 
-void clearDiagnosticLogs() =>
+Future<void> clearDiagnosticLogs() =>
     RustLib.instance.api.crateApiDiagnosticsClearDiagnosticLogs();
 
 enum DiagnosticClearErrorView { busy, unavailable, io }
@@ -67,6 +71,8 @@ class DiagnosticStatusView {
   final bool? hasLogs;
   final bool clearing;
   final bool exportInProgress;
+  final bool canExport;
+  final bool canClear;
   final DiagnosticExportOutcomeView? lastExport;
 
   const DiagnosticStatusView({
@@ -74,6 +80,8 @@ class DiagnosticStatusView {
     this.hasLogs,
     required this.clearing,
     required this.exportInProgress,
+    required this.canExport,
+    required this.canClear,
     this.lastExport,
   });
 
@@ -83,6 +91,8 @@ class DiagnosticStatusView {
       hasLogs.hashCode ^
       clearing.hashCode ^
       exportInProgress.hashCode ^
+      canExport.hashCode ^
+      canClear.hashCode ^
       lastExport.hashCode;
 
   @override
@@ -94,5 +104,7 @@ class DiagnosticStatusView {
           hasLogs == other.hasLogs &&
           clearing == other.clearing &&
           exportInProgress == other.exportInProgress &&
+          canExport == other.canExport &&
+          canClear == other.canClear &&
           lastExport == other.lastExport;
 }

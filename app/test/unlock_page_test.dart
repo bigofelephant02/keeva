@@ -4,7 +4,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/unlock_page.dart';
 import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/glyphs.dart' show IdentityGlyph, IdentityGlyphIcon;
@@ -18,6 +18,7 @@ void main() {
     fileName: 'A.kdbx',
     directory: '',
     readOnly: false,
+    canRevealInFileManager: true,
   );
   const other = VaultSummary(
     sourceKind: VaultSourceKindView.local,
@@ -25,6 +26,7 @@ void main() {
     fileName: 'A.kdbx',
     directory: '',
     readOnly: false,
+    canRevealInFileManager: true,
   );
   const password = AccessAction(
     kind: AccessIntentKind.unlockWithPassword,
@@ -332,6 +334,37 @@ void main() {
     await t.pumpAndSettle();
   });
 
+  testWidgets('开场标志沿窗口中线飞向表单标志，不会飞向左上角', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: UnlockPage(
+            view: const AccessView(
+              phase: AccessPhase.locked,
+              target: target,
+              recent: [target],
+              actions: [password],
+            ),
+            onIntent: (_) {},
+            onCreate: () {},
+          ),
+        ),
+      ),
+    );
+    final centerX = t.view.physicalSize.width / t.view.devicePixelRatio / 2;
+    await t.pump(const Duration(milliseconds: 600));
+    for (var frame = 0; frame < 8; frame++) {
+      await t.pump(const Duration(milliseconds: 80));
+      final splash = find.byKey(const Key('splash'));
+      if (splash.evaluate().isEmpty) break;
+      final center = t.getCenter(splash);
+      expect(center.dx, closeTo(centerX, 2));
+      expect(center.dy, greaterThan(60));
+    }
+    await t.pumpAndSettle();
+  });
+
   testWidgets('当前目标独立于最近记录；提交携带明确的目标 ID', (t) async {
     final intents = <AccessIntent>[];
     await t.pumpWidget(
@@ -473,7 +506,7 @@ void main() {
 
   for (final (displayName, fileName, expected) in [
     ('库内名称', 'other.kdbx', '库内名称'),
-    (null, 'family.2026.kdbx', 'family.2026'),
+    (null, 'family.2026.kdbx', 'family.2026.kdbx'),
     (null, '.kdbx', '.kdbx'),
   ]) {
     testWidgets('库名显示为 $expected', (t) async {
@@ -484,6 +517,7 @@ void main() {
         fileName: fileName,
         directory: '/synthetic',
         readOnly: false,
+        canRevealInFileManager: true,
       );
       await t.pumpWidget(
         MaterialApp(
@@ -523,6 +557,7 @@ void main() {
       directory: '',
       readOnly: false,
       unavailableReason: UnavailableReasonView.unreadable,
+      canRevealInFileManager: false,
     );
     await t.pumpWidget(
       MaterialApp(
@@ -534,6 +569,22 @@ void main() {
               phase: AccessPhase.locked,
               target: unavailable,
               recent: [unavailable],
+              recovery: AccessRecoveryView(
+                reason: UnavailableReasonView.unreadable,
+                actions: [
+                  RecoveryActionView(
+                    kind: RecoveryActionKindView.retry(),
+                    id: 'a',
+                    enabled: true,
+                    isPrimary: true,
+                  ),
+                  RecoveryActionView(
+                    kind: RecoveryActionKindView.chooseAnother(),
+                    enabled: true,
+                    isPrimary: false,
+                  ),
+                ],
+              ),
               actions: [
                 AccessAction(
                   kind: AccessIntentKind.retry,
@@ -572,6 +623,7 @@ void main() {
       directory: '/old',
       readOnly: false,
       unavailableReason: UnavailableReasonView.permissionDenied,
+      canRevealInFileManager: false,
     );
     const sameName = VaultSummary(
       sourceKind: VaultSourceKindView.local,
@@ -579,6 +631,7 @@ void main() {
       fileName: filename,
       directory: '/different',
       readOnly: false,
+      canRevealInFileManager: true,
     );
     t.view.physicalSize = const Size(320, 640);
     t.view.devicePixelRatio = 1;
@@ -593,6 +646,17 @@ void main() {
               phase: AccessPhase.locked,
               target: row,
               recent: [sameName, row],
+              recovery: AccessRecoveryView(
+                reason: UnavailableReasonView.permissionDenied,
+                actions: [
+                  RecoveryActionView(
+                    kind: RecoveryActionKindView.pickOriginalFile(),
+                    id: 'a',
+                    enabled: true,
+                    isPrimary: true,
+                  ),
+                ],
+              ),
               actions: [
                 AccessAction(
                   kind: AccessIntentKind.reauthorize,
@@ -651,6 +715,7 @@ void main() {
           directory: target.directory,
           readOnly: false,
           keyFileName: name,
+          canRevealInFileManager: true,
         );
         await t.pumpWidget(
           MaterialApp(
@@ -789,6 +854,7 @@ void main() {
       directory: '/synthetic',
       readOnly: false,
       keyFileName: 'personal.keyx',
+      canRevealInFileManager: true,
     );
     final intents = <AccessIntent>[];
     await t.pumpWidget(

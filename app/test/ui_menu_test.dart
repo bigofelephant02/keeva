@@ -85,6 +85,11 @@ void main() {
     expect(first.left, second.left);
     expect(check.right, lessThan(first.left));
     expect(t.getSize(find.byType(KGlassSurface)).width, KPopover.sortWidth);
+    expect(
+      t.getRect(find.byType(KGlassSurface)).top -
+          t.getRect(find.widgetWithText(KButton, '排序')).bottom,
+      KSpace.sm,
+    );
   });
 
   for (final platform in [TargetPlatform.macOS, TargetPlatform.iOS]) {

@@ -3,11 +3,11 @@ use std::io::Read;
 use base64::{engine::general_purpose as base64_engine, Engine as _};
 use quick_xml::{encoding::EncodingError, events::Event, reader::Reader, XmlVersion};
 use thiserror::Error;
-use zeroize::{Zeroize, ZeroizeOnDrop};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::crypt::calculate_sha256;
 
-pub type KeyElement = Vec<u8>;
+pub type KeyElement = Zeroizing<Vec<u8>>;
 pub type KeyElements = Vec<KeyElement>;
 
 #[cfg(feature = "challenge_response")]
@@ -20,13 +20,14 @@ fn parse_xml_keyfile(xml: &[u8]) -> Result<KeyElement, ParseXmlKeyFileError> {
     let mut tag_stack = Vec::new();
 
     let mut key_version: Option<String> = None;
-    let mut key_value: Option<String> = None;
+    let mut key_value: Option<Zeroizing<String>> = None;
 
     let mut reader = Reader::from_reader(xml);
-    let mut buf = Vec::new();
+    let mut buf = Zeroizing::new(Vec::new());
     let mut xml_version = XmlVersion::Implicit1_0;
 
     loop {
+        buf.zeroize();
         match reader.read_event_into(&mut buf)? {
             Event::Eof => break,
 
@@ -43,15 +44,13 @@ fn parse_xml_keyfile(xml: &[u8]) -> Result<KeyElement, ParseXmlKeyFileError> {
             }
 
             Event::Text(e) => {
-                let s = e.xml_content(xml_version).into_owned();
-
                 if tag_stack == ["KeyFile", "Meta", "Version"] {
-                    key_version = Some(s);
+                    key_version = Some(e.xml_content(xml_version).into_owned());
                     continue;
                 }
 
                 if tag_stack == ["KeyFile", "Key", "Data"] {
-                    key_value = Some(s);
+                    key_value = Some(Zeroizing::new(e.xml_content(xml_version).into_owned()));
                     continue;
                 }
             }
@@ -60,32 +59,30 @@ fn parse_xml_keyfile(xml: &[u8]) -> Result<KeyElement, ParseXmlKeyFileError> {
         }
     }
 
-    let key_value = key_value.ok_or(ParseXmlKeyFileError::EmptyKey)?;
+    let mut key_value = key_value.ok_or(ParseXmlKeyFileError::EmptyKey)?;
 
-    let key_bytes = key_value.as_bytes().to_vec();
-
-    if key_version == Some("2.0".to_string()) {
+    if key_version.as_deref() == Some("2.0") {
         // TODO we should also validate the integrity of a v2 keyfile using the hash value
 
-        let trimmed_key = key_value
-            .trim()
-            .replace(" ", "")
-            .replace("\n", "")
-            .replace("\t", "")
-            .replace("\r", "");
+        let mut trimmed_key = Zeroizing::new(String::with_capacity(key_value.len()));
+        for ch in key_value.trim().chars() {
+            if !matches!(ch, ' ' | '\n' | '\t' | '\r') {
+                trimmed_key.push(ch);
+            }
+        }
 
-        return if let Ok(key) = hex::decode(&trimmed_key) {
-            Ok(key)
+        return if let Ok(key) = hex::decode(trimmed_key.as_str()) {
+            Ok(Zeroizing::new(key))
         } else {
-            Ok(key_bytes)
+            Ok(Zeroizing::new(std::mem::take(&mut *key_value).into_bytes()))
         };
     }
 
     // Check if the key is base64-encoded. If yes, return decoded bytes
-    if let Ok(key) = base64_engine::STANDARD.decode(&key_bytes) {
-        Ok(key)
+    if let Ok(key) = base64_engine::STANDARD.decode(key_value.as_bytes()) {
+        Ok(Zeroizing::new(key))
     } else {
-        Ok(key_bytes)
+        Ok(Zeroizing::new(std::mem::take(&mut *key_value).into_bytes()))
     }
 }
 
@@ -114,18 +111,18 @@ fn parse_keyfile(buffer: &[u8]) -> Result<KeyElement, DatabaseKeyError> {
 
     // legacy binary key format
     if buffer.len() == 32 {
-        return Ok(buffer.to_vec());
+        return Ok(Zeroizing::new(buffer.to_vec()));
     }
 
     // legacy hex key format
     if buffer.len() == 64 {
         if let Ok(key_bytes) = hex::decode(buffer) {
-            return Ok(key_bytes);
+            return Ok(Zeroizing::new(key_bytes));
         }
     }
 
     // interpret as a "bare" keyfile and hash the entire file contents
-    Ok(calculate_sha256(&[buffer]).as_slice().to_vec())
+    Ok(Zeroizing::new(calculate_sha256(&[buffer]).to_vec()))
 }
 
 /// A KeePass key, which might consist of a password and/or a keyfile
@@ -133,7 +130,7 @@ fn parse_keyfile(buffer: &[u8]) -> Result<KeyElement, DatabaseKeyError> {
 pub struct DatabaseKey {
     password: Option<String>,
     password_digest: Option<[u8; 32]>,
-    keyfile: Option<Vec<u8>>,
+    keyfile: Option<Zeroizing<Vec<u8>>>,
     #[cfg(feature = "challenge_response")]
     challenge_response_key: Option<ChallengeResponseKey>,
     #[cfg(feature = "challenge_response")]
@@ -174,6 +171,7 @@ impl DatabaseKey {
     ) -> Result<Self, std::io::Error> {
         self.password_digest.zeroize();
         self.password_digest = None;
+        self.password.zeroize();
         self.password = Some(rpassword::prompt_password(prompt_message)?);
         Ok(self)
     }
@@ -197,7 +195,7 @@ impl DatabaseKey {
     /// requested, so errors with keyfile parsing will only be raised at that point, not when
     /// calling this method.
     pub fn with_keyfile(mut self, keyfile: &mut dyn Read) -> Result<Self, std::io::Error> {
-        let mut buf = Vec::new();
+        let mut buf = Zeroizing::new(Vec::new());
         keyfile.read_to_end(&mut buf)?;
 
         self.keyfile.zeroize();
@@ -237,9 +235,9 @@ impl DatabaseKey {
         let mut out = Vec::new();
 
         if let Some(digest) = &self.password_digest {
-            out.push(digest.to_vec());
+            out.push(Zeroizing::new(digest.to_vec()));
         } else if let Some(p) = &self.password {
-            out.push(calculate_sha256(&[p.as_bytes()]).to_vec());
+            out.push(Zeroizing::new(calculate_sha256(&[p.as_bytes()]).to_vec()));
         }
 
         if let Some(ref f) = self.keyfile {
@@ -252,7 +250,7 @@ impl DatabaseKey {
 
         #[cfg(feature = "challenge_response")]
         if let Some(result) = &self.challenge_response_result {
-            out.push(calculate_sha256(&[result]).as_slice().to_vec());
+            out.push(Zeroizing::new(calculate_sha256(&[result]).to_vec()));
         } else if self.challenge_response_key.is_some() {
             return Err(DatabaseKeyError::ChallengeResponse(
                 crate::key::yubikey::ChallengeResponseKeyError::NotPerformed,
@@ -394,12 +392,15 @@ mod key_tests {
 #[cfg(test)]
 mod keeplune_session_key_tests {
     use super::*;
+    fn assert_zeroize_on_drop<T: ZeroizeOnDrop>(_value: &T) {}
+
     #[test]
     fn keeplune_password_digest_matches_key_elements_and_is_redacted() {
         for password in ["", "synthetic-session", "合成🗝️"] {
             let digest = calculate_sha256(&[password.as_bytes()]);
             let plain = DatabaseKey::new().with_password(password);
-            let normalized = DatabaseKey::new().with_password_digest(digest.into());
+            assert_zeroize_on_drop(&plain);
+            let normalized = DatabaseKey::new().with_password_digest(*digest);
             assert!(plain.get_key_elements().unwrap() == normalized.get_key_elements().unwrap());
             assert!(!normalized.is_empty());
             assert!(normalized.password.is_none());
@@ -407,5 +408,28 @@ mod keeplune_session_key_tests {
             let changed = normalized.with_password("synthetic-replacement");
             assert!(changed.password_digest.is_none());
         }
+    }
+
+    #[test]
+    fn xml_keyfile_parsing_uses_zeroizing_elements_and_handles_errors() {
+        let parsed: zeroize::Zeroizing<Vec<u8>> = super::parse_xml_keyfile(
+            br#"<?xml version="1.0" encoding="utf-8"?><KeyFile><Meta><Version>2.0</Version></Meta><Key><Data Hash="00000000">0102 0304</Data></Key></KeyFile>"#,
+        )
+        .unwrap();
+        assert_eq!(&*parsed, &[0x01, 0x02, 0x03, 0x04]);
+        let parsed_v1: zeroize::Zeroizing<Vec<u8>> = super::parse_xml_keyfile(
+            br#"<KeyFile><Meta><Version>1.0</Version></Meta><Key><Data>AQIDBA==</Data></Key></KeyFile>"#,
+        )
+        .unwrap();
+        assert_eq!(&*parsed_v1, &[0x01, 0x02, 0x03, 0x04]);
+        assert!(super::parse_xml_keyfile(b"<KeyFile><Meta/></KeyFile>").is_err());
+
+        struct FailingReader;
+        impl std::io::Read for FailingReader {
+            fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::new(std::io::ErrorKind::BrokenPipe, "synthetic read failure"))
+            }
+        }
+        assert!(DatabaseKey::new().with_keyfile(&mut FailingReader).is_err());
     }
 }

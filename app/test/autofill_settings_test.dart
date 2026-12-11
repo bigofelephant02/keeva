@@ -1,10 +1,12 @@
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, MethodCall, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_settings.dart';
+import 'package:keelune/pages/app_settings_detail_pane.dart' show SettingsNote;
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:keelune/theme/theme.dart';
@@ -37,7 +39,7 @@ class _Settings extends AccessFixture {
     calls.clear();
   }
 
-  ReplyView _reply(String call) {
+  Future<ReplyView> _reply(String call) async {
     calls.add(call);
     view = replyView ?? view;
     return changed;
@@ -46,11 +48,13 @@ class _Settings extends AccessFixture {
   @override
   AutofillView crateApiAutofillAutofillView() => view;
   @override
-  ReplyView crateApiAutofillAutofillSetEnabled({required bool enabled}) =>
-      _reply('enable $enabled');
+  Future<ReplyView> crateApiAutofillAutofillSetEnabled({
+    required bool enabled,
+  }) => _reply('enable $enabled');
   @override
-  ReplyView crateApiAutofillAutofillRevokeClient({required String id}) =>
-      _reply('revoke $id');
+  Future<ReplyView> crateApiAutofillAutofillRevokeClient({
+    required String id,
+  }) => _reply('revoke $id');
 }
 
 class _Platform extends PlatformChannel {
@@ -163,7 +167,7 @@ void main() {
     );
     sidebar.focusNode!.requestFocus();
     await t.pumpAndSettle();
-    t.semantics.tap(find.semantics.byLabel('撤销授权'));
+    t.semantics.tap(find.semantics.byLabel('撤销'));
     await t.pumpAndSettle();
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
@@ -184,8 +188,87 @@ void main() {
     await mount(tester);
     expect(settingsKey('settings-category-autofill'), findsOneWidget);
     await tapSettings(tester, 'settings-category-autofill');
+    expect(find.text('Chrome 自动填充'), findsOneWidget);
     expect(find.text('已授权的浏览器'), findsOneWidget);
+    expect(find.byType(SettingsNote), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('macOS 授权浏览器与重试行使用 SettingsActionRow 且按钮为胶囊中性样式', (t) async {
+    api.view = _view(
+      enabled: true,
+      issue: AutofillIssueView.connection,
+      clients: const ['client01-synthetic'],
+    );
+    await open(t);
+    expect(find.byType(SettingsActionRow), findsNWidgets(2));
+    final retry = t.widget<KButton>(settingsKey('autofill-retry'));
+    expect(retry.label, '重试');
+    expect(retry.kind, KButtonKind.neutral);
+    expect(retry.capsule, isTrue);
+
+    final revoke = t.widget<KButton>(
+      settingsKey('autofill-revoke-client01-synthetic'),
+    );
+    expect(revoke.label, '撤销');
+    expect(revoke.kind, KButtonKind.neutral);
+    expect(revoke.capsule, isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('Android 在应用设置中显示系统自动填充状态并可跳转系统设置', (tester) async {
+    var enabled = false;
+    final channelCalls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('keelune/system_fill'),
+      (call) async {
+        channelCalls.add(call);
+        if (call.method == 'getSystemFillStatus') {
+          return {
+            'autofillEnabled': enabled,
+            'autofillSupported': true,
+            'credentialProviderSupported': true,
+          };
+        }
+        if (call.method == 'openSystemFillSettings') {
+          enabled = true;
+          return true;
+        }
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('keelune/system_fill'),
+        null,
+      );
+    });
+
+    await mount(tester);
+    expect(settingsKey('settings-category-autofill'), findsOneWidget);
+    await tapSettings(tester, 'settings-category-autofill');
+    expect(find.text('系统自动填充'), findsOneWidget);
+    expect(find.text('说明'), findsNothing);
+    expect(find.byType(SettingsSection), findsOneWidget);
+    expect(find.byType(SettingsActionRow), findsOneWidget);
+    expect(settingsKey('android-autofill-status'), findsOneWidget);
+    expect(find.text('未设为系统自动填充服务'), findsOneWidget);
+    expect(find.text('支持系统自动填充与凭据管理器，仅只读填充密码。'), findsOneWidget);
+    final openBtn = tester.widget<KButton>(
+      settingsKey('android-autofill-open-settings'),
+    );
+    expect(openBtn.label, '系统设置…');
+    expect(openBtn.kind, KButtonKind.neutral);
+    expect(openBtn.capsule, isTrue);
+
+    await tapSettings(tester, 'android-autofill-open-settings');
+    expect(
+      channelCalls.where((c) => c.method == 'openSystemFillSettings'),
+      hasLength(1),
+    );
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('已设为系统自动填充服务'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets(
     '其他平台隐藏自动填充分类',

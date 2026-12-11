@@ -262,10 +262,11 @@ impl PendingTotpSetup {
         effect: impl FnOnce(Token) -> Effect,
     ) -> Reply {
         self.phase = phase;
-        self.token = state.token();
+        self.token = state.tokens.issue(crate::session::TokenOwner::TotpSetup);
         let token = self.token;
         self.park(state);
         Reply {
+            http_tasks: Vec::new(),
             effects: vec![effect(token)],
             events: vec![],
         }
@@ -321,6 +322,7 @@ impl PendingTotpSetup {
 
     fn finish(self, core: &Core, state: &State, status: Option<TotpSetupStatus>) -> Reply {
         let mut reply = Reply {
+            http_tasks: Vec::new(),
             effects: vec![],
             events: status.into_iter().map(Event::TotpSetup).collect(),
         };
@@ -410,7 +412,8 @@ impl Core {
             let view = unlocked.drafts.accept(session, auth, revision, operation,
                 digest(&("totp candidate", candidate))?, Transition::Edit(None), |payload, _| {
                     let uri = uri.ok_or(Error::TotpCandidateExpired)?;
-                    payload.form.set_totp_uri(uri, &mut payload.totp)
+                    payload.form.set_totp_uri(uri, &mut payload.totp)?;
+                    Ok(None)
                 })?;
             if consume {
                 unlocked.totp_setup = None;
@@ -430,6 +433,9 @@ impl Core {
             else {
                 return Reply::default();
             };
+            if let Some(token) = pending.receipt_token() {
+                state.tokens.remove(token);
+            }
             pending.finish(self, state, Some(TotpSetupStatus::Cancelled))
         })
     }
@@ -658,6 +664,7 @@ impl Core {
                 Ok(revision) => revision,
                 Err(error) => {
                     return Reply {
+                        http_tasks: Vec::new(),
                         effects: vec![Effect::DiscardHandle { handle }],
                         events: vec![Event::TotpSetup(TotpSetupStatus::Failed {
                             source: TotpSetupSource::DropImage,
@@ -684,12 +691,11 @@ impl Core {
         state: &mut State,
         file: FileSelection,
     ) -> Reply {
-        let allowed = file
-            .display_name
-            .rsplit_once('.')
-            .is_some_and(|(_, extension)| {
+        let allowed = file.display_name.as_deref().is_none_or(|name| {
+            name.rsplit_once('.').is_some_and(|(_, extension)| {
                 PICK_IMAGE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
-            });
+            })
+        });
         if !allowed {
             let mut reply = pending.failed(self, state, TotpSetupError::UnsupportedFormat);
             self.release_access_refs(state, vec![file.reference], &mut reply);
@@ -721,7 +727,17 @@ impl Core {
         now_ms: u64,
         decode: impl FnOnce(&[u8], &qr::Limits) -> Result<qr::DecodedTotp, qr::DecodeError>,
     ) -> Reply {
-        let (mut reply, job) = self.with(|state| {
+        let (mut reply, job) = self.receive_totp_outcome(outcome);
+        let Some(job) = job else {
+            return reply;
+        };
+        let decoded = decode(&job.bytes, &qr::Limits::default());
+        reply.append(self.finish_totp_decode(job, decoded, now_ms));
+        reply
+    }
+
+    fn receive_totp_outcome(&self, outcome: Outcome) -> (Reply, Option<DecodeJob>) {
+        self.with(|state| {
             let Some(token) = receipt_token(&outcome) else {
                 return (Reply::default(), None);
             };
@@ -735,6 +751,7 @@ impl Core {
                 self.release_access_refs(state, incoming.into_iter().collect(), &mut reply);
                 return (reply, None);
             };
+            state.tokens.remove(token);
             if !pending.current_identity(state) {
                 let mut reply = pending.finish(self, state, None);
                 self.release_access_refs(state, incoming.into_iter().collect(), &mut reply);
@@ -747,135 +764,152 @@ impl Core {
                 self.release_access_refs(state, incoming.into_iter().collect(), &mut reply);
                 return (reply, None);
             }
-            match (&pending.phase, outcome) {
-                (
-                    Phase::ChoosingFile,
-                    Outcome::OpenFilePicked {
-                        result: Ok(None), ..
-                    },
-                ) => (
-                    pending.finish(self, state, Some(TotpSetupStatus::Cancelled)),
-                    None,
-                ),
-                (
-                    Phase::ChoosingFile,
-                    Outcome::OpenFilePicked {
-                        result: Ok(Some(file)),
-                        ..
-                    },
-                )
-                | (
-                    Phase::ResolvingDrop,
-                    Outcome::ReferenceCreated {
-                        result: Ok(file), ..
-                    },
-                ) => (self.selected_totp_image(pending, state, file), None),
-                (
-                    Phase::ReadingFile { reference },
-                    Outcome::FileRead {
-                        result: Ok(file), ..
-                    },
-                ) => {
-                    let reference = reference.clone();
-                    let mut reply = Reply::default();
-                    self.release_access_refs(state, vec![reference], &mut reply);
-                    (reply, Some(pending.decode_job(state, file.bytes)))
-                }
-                (
-                    Phase::ReadingClipboard,
-                    Outcome::ClipboardImageRead {
-                        result: Ok(bytes), ..
-                    },
-                )
-                | (
-                    Phase::CapturingScreen,
-                    Outcome::ScreenImageCaptured {
-                        result: Ok(bytes), ..
-                    },
-                )
-                | (
-                    Phase::PickingPhoto,
-                    Outcome::PhotoImagePicked {
-                        result: Ok(bytes), ..
-                    },
-                )
-                | (
-                    Phase::CapturingCamera,
-                    Outcome::CameraImageCaptured {
-                        result: Ok(bytes), ..
-                    },
-                ) => (Reply::default(), Some(pending.decode_job(state, bytes))),
-                (
-                    _,
-                    Outcome::ClipboardImageRead {
-                        result: Err(ImageReadError::Cancelled),
-                        ..
-                    }
-                    | Outcome::ScreenImageCaptured {
-                        result: Err(ImageReadError::Cancelled),
-                        ..
-                    }
-                    | Outcome::PhotoImagePicked {
-                        result: Err(ImageReadError::Cancelled),
-                        ..
-                    }
-                    | Outcome::CameraImageCaptured {
-                        result: Err(ImageReadError::Cancelled),
-                        ..
-                    },
-                ) => (
-                    pending.finish(self, state, Some(TotpSetupStatus::Cancelled)),
-                    None,
-                ),
-                (
-                    _,
-                    Outcome::ClipboardImageRead {
-                        result: Err(error), ..
-                    }
-                    | Outcome::ScreenImageCaptured {
-                        result: Err(error), ..
-                    }
-                    | Outcome::PhotoImagePicked {
-                        result: Err(error), ..
-                    }
-                    | Outcome::CameraImageCaptured {
-                        result: Err(error), ..
-                    },
-                ) => (pending.failed(self, state, image_read_error(error)), None),
-                (
-                    _,
-                    Outcome::OpenFilePicked {
-                        result: Err(error), ..
-                    }
-                    | Outcome::ReferenceCreated {
-                        result: Err(error), ..
-                    }
-                    | Outcome::FileRead {
-                        result: Err(error), ..
-                    },
-                ) => (pending.failed(self, state, file_error(error)), None),
-                _ => {
-                    let mut reply = pending.failed(self, state, TotpSetupError::FileReadFailed);
-                    self.release_access_refs(state, incoming.into_iter().collect(), &mut reply);
-                    (reply, None)
-                }
+            self.handle_totp_phase_outcome(state, pending, outcome, incoming)
+        })
+    }
+
+    fn handle_totp_phase_outcome(
+        &self,
+        state: &mut State,
+        pending: PendingTotpSetup,
+        outcome: Outcome,
+        incoming: Option<String>,
+    ) -> (Reply, Option<DecodeJob>) {
+        match (&pending.phase, outcome) {
+            (
+                Phase::ChoosingFile,
+                Outcome::OpenFilePicked {
+                    result: Ok(None), ..
+                },
+            ) => (
+                pending.finish(self, state, Some(TotpSetupStatus::Cancelled)),
+                None,
+            ),
+            (
+                Phase::ChoosingFile,
+                Outcome::OpenFilePicked {
+                    result: Ok(Some(file)),
+                    ..
+                },
+            )
+            | (
+                Phase::ResolvingDrop,
+                Outcome::ReferenceCreated {
+                    result: Ok(file), ..
+                },
+            ) => (self.selected_totp_image(pending, state, file), None),
+            (
+                Phase::ReadingFile { reference },
+                Outcome::FileRead {
+                    result: Ok(file), ..
+                },
+            ) => {
+                let reference = reference.clone();
+                let mut reply = Reply::default();
+                self.release_access_refs(state, vec![reference], &mut reply);
+                (reply, Some(pending.decode_job(state, file.bytes)))
             }
-        });
-        let Some(DecodeJob {
+            (
+                Phase::ReadingClipboard,
+                Outcome::ClipboardImageRead {
+                    result: Ok(bytes), ..
+                },
+            )
+            | (
+                Phase::CapturingScreen,
+                Outcome::ScreenImageCaptured {
+                    result: Ok(bytes), ..
+                },
+            )
+            | (
+                Phase::PickingPhoto,
+                Outcome::PhotoImagePicked {
+                    result: Ok(bytes), ..
+                },
+            )
+            | (
+                Phase::CapturingCamera,
+                Outcome::CameraImageCaptured {
+                    result: Ok(bytes), ..
+                },
+            ) => (Reply::default(), Some(pending.decode_job(state, bytes))),
+            (_, other) => self.handle_totp_unexpected_or_error(state, pending, other, incoming),
+        }
+    }
+
+    fn handle_totp_unexpected_or_error(
+        &self,
+        state: &mut State,
+        pending: PendingTotpSetup,
+        outcome: Outcome,
+        incoming: Option<String>,
+    ) -> (Reply, Option<DecodeJob>) {
+        match outcome {
+            Outcome::ClipboardImageRead {
+                result: Err(ImageReadError::Cancelled),
+                ..
+            }
+            | Outcome::ScreenImageCaptured {
+                result: Err(ImageReadError::Cancelled),
+                ..
+            }
+            | Outcome::PhotoImagePicked {
+                result: Err(ImageReadError::Cancelled),
+                ..
+            }
+            | Outcome::CameraImageCaptured {
+                result: Err(ImageReadError::Cancelled),
+                ..
+            } => (
+                pending.finish(self, state, Some(TotpSetupStatus::Cancelled)),
+                None,
+            ),
+            Outcome::ClipboardImageRead {
+                result: Err(error), ..
+            }
+            | Outcome::ScreenImageCaptured {
+                result: Err(error), ..
+            }
+            | Outcome::PhotoImagePicked {
+                result: Err(error), ..
+            }
+            | Outcome::CameraImageCaptured {
+                result: Err(error), ..
+            } => (pending.failed(self, state, image_read_error(error)), None),
+            Outcome::OpenFilePicked {
+                result: Err(error), ..
+            }
+            | Outcome::ReferenceCreated {
+                result: Err(error), ..
+            }
+            | Outcome::FileRead {
+                result: Err(error), ..
+            } => (pending.failed(self, state, file_error(error)), None),
+            _ => {
+                let mut reply = pending.failed(self, state, TotpSetupError::FileReadFailed);
+                self.release_access_refs(state, incoming.into_iter().collect(), &mut reply);
+                (reply, None)
+            }
+        }
+    }
+
+    fn finish_totp_decode(
+        &self,
+        job: DecodeJob,
+        decoded: Result<qr::DecodedTotp, qr::DecodeError>,
+        now_ms: u64,
+    ) -> Reply {
+        let DecodeJob {
             id,
             epoch,
             snapshot,
             revision,
             source,
             bytes,
-        }) = job
-        else {
-            return reply;
-        };
-        let decoded = decode(&bytes, &qr::Limits::default());
+        } = job;
         drop(bytes);
         // A late result must never replace a new run, even in the same draft.
-        let completed = self.with(|state| {
+        self.with(|state| {
             let Some(pending) = state.unlocked.as_mut().and_then(|unlocked| {
                 unlocked
                     .totp_setup
@@ -904,6 +938,7 @@ impl Core {
                     let installed =
                         pending.install_preview(state, decoded, now_ms, replaces_existing);
                     Reply {
+                        http_tasks: Vec::new(),
                         effects: vec![],
                         events: vec![Event::TotpSetup(match installed {
                             Ok(preview) => TotpSetupStatus::Preview(preview),
@@ -912,9 +947,7 @@ impl Core {
                     }
                 }
             }
-        });
-        reply.append(completed);
-        reply
+        })
     }
 }
 

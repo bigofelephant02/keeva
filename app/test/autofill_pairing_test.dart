@@ -2,7 +2,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -163,5 +163,24 @@ void main() {
     await t.pumpAndSettle();
     expect(api.decisions, [('deferred', false)]);
     expect(find.byType(KConfirmation), findsNothing);
+  }, variant: macOS);
+
+  testWidgets('生成器关闭后呈现挂起配对请求（不依赖 build 重试）', (t) async {
+    api.pending = null;
+    await mount(t);
+    final host = t.widget<AppShell>(find.byType(AppShell)).host;
+    await tapWorkspace(t, 'workspace-generator');
+    expect(workspaceKey('generator-close'), findsOneWidget);
+
+    api.pending = const AutofillPairingView(id: 'after-generator');
+    await host.notifyChanged();
+    await t.pumpAndSettle();
+    expect(find.byType(KConfirmation), findsNothing);
+
+    await tapWorkspace(t, 'generator-close');
+    expect(find.byType(KConfirmation), findsOneWidget);
+    await t.tap(find.text('允许'));
+    await t.pumpAndSettle();
+    expect(api.decisions, [('after-generator', true)]);
   }, variant: macOS);
 }

@@ -4,17 +4,19 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
-import 'session.dart';
+import 'session_views.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
+import 'workspace_transfer.dart';
 part 'workspace_media.freezed.dart';
 
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`
@@ -71,7 +73,7 @@ List<WorkspaceAttachmentView> workspaceAttachments({
   versionId: versionId,
 );
 
-WorkspaceAttachmentPreviewView? workspaceAttachmentPreview({
+Future<WorkspaceAttachmentPreviewView?> workspaceAttachmentPreview({
   required String session,
   required String entryId,
   required String attachmentId,
@@ -110,17 +112,23 @@ class WorkspaceAttachmentView {
   final String name;
   final BigInt size;
   final bool previewable;
+  final bool slowSaveWarning;
 
   const WorkspaceAttachmentView({
     required this.id,
     required this.name,
     required this.size,
     required this.previewable,
+    required this.slowSaveWarning,
   });
 
   @override
   int get hashCode =>
-      id.hashCode ^ name.hashCode ^ size.hashCode ^ previewable.hashCode;
+      id.hashCode ^
+      name.hashCode ^
+      size.hashCode ^
+      previewable.hashCode ^
+      slowSaveWarning.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -130,7 +138,8 @@ class WorkspaceAttachmentView {
           id == other.id &&
           name == other.name &&
           size == other.size &&
-          previewable == other.previewable;
+          previewable == other.previewable &&
+          slowSaveWarning == other.slowSaveWarning;
 }
 
 class WorkspaceHistoryVersionView {

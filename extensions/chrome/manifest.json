@@ -6,12 +6,10 @@
   "minimum_chrome_version": "106",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA9ts/O8iFyxgQW9Sz+4hG4OxFTFWOwHASEUVe6mRJ6k5IPmGzIP8o2PZaY2uIfJUP42vqfm3zfPb7cAK15fbtiqMTUD/RerC11sn20sxBWhY0FzyW8VbF9vqMDg3z/mzwxs7IJCjKtYOTWyEcPXqtH3bWhtJj351fY6aU4GCO5zp+HeaHO2Ek25autlNVxHOD+cA9tYLxNBYef1mwaXeL9qbfQrF0wmVSYifhh/PwIvugi0fqL/Ff+01oxZk5U5dcTOvOSdfW5L2dVmOEHD1l1G2YkUcI67YPmZzByPpXEBKNuOjNdusJTjvTVJ/+TamtOjKJhMs18btasqxtPaPPcwIDAQAB",
   "permissions": ["nativeMessaging", "storage", "webNavigation", "activeTab"],
-  "host_permissions": ["http://*/*", "https://*/*"],
   "background": {"service_worker": "worker.mjs", "type": "module"},
   "action": {"default_popup": "popup.html", "default_title": "Keelune", "default_icon": "brand.png"},
   "icons": {"128": "brand.png"},
   "commands": {"open-accounts": {"suggested_key": {"default": "Alt+Shift+K"}, "description": "选择 Keelune 账号"}, "scan-totp-qr": {"description": "识别当前页二维码"}},
   "content_security_policy": {"extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'"},
-  "content_scripts": [{"matches": ["http://*/*", "https://*/*"], "js": ["forms.js", "ui.js", "content.js"], "all_frames": true, "run_at": "document_idle"}],
-  "web_accessible_resources": [{"resources": ["ui.css", "brand.png"], "matches": ["http://*/*", "https://*/*"]}]
+  "content_scripts": [{"matches": ["http://*/*", "https://*/*"], "js": ["ui_assets.g.js", "forms.js", "ui_views.js", "ui.js", "content_dom.js", "content.js"], "all_frames": true, "run_at": "document_idle"}]
 }

@@ -72,11 +72,37 @@ final class WebAuthenticator {
     })
   }
 
+  static func isValidCustomCallbackScheme(_ scheme: String) -> Bool {
+    guard let first = scheme.unicodeScalars.first, isAsciiAlpha(first) else { return false }
+    guard scheme.unicodeScalars.dropFirst().allSatisfy({
+      isAsciiAlpha($0) || ($0.value >= 48 && $0.value <= 57) || $0 == "+" || $0 == "-" || $0 == "."
+    }) else { return false }
+    let blocked: Set<String> = ["http", "https", "file", "data", "javascript", "about", "blob"]
+    return !blocked.contains(scheme.lowercased())
+  }
+
+  private static func isAsciiAlpha(_ scalar: UnicodeScalar) -> Bool {
+    (scalar.value >= 65 && scalar.value <= 90) || (scalar.value >= 97 && scalar.value <= 122)
+  }
+
+  private static func validatedAuthURL(_ raw: String) -> URL? {
+    guard !raw.unicodeScalars.contains(where: {
+      CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0)
+    }),
+    let url = URL(string: raw),
+    url.scheme?.lowercased() == "https",
+    let host = url.host,
+    !host.isEmpty else {
+      return nil
+    }
+    return url
+  }
+
   func open(authURL: String, callbackScheme: String,
             completion: @escaping (Result<String, PlatformWebAuthError>) -> Void) {
     onMain { [self] in
-      guard callbackScheme == "keelune", let url = URL(string: authURL),
-            url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty else {
+      guard Self.isValidCustomCallbackScheme(callbackScheme),
+            let url = Self.validatedAuthURL(authURL) else {
         completion(.failure(.invalidRequest))
         return
       }

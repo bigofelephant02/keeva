@@ -1,5 +1,5 @@
 import 'package:keelune/src/rust/api/generator.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 
 import 'access_fixture.dart';
 
@@ -32,6 +32,88 @@ class GeneratorFixture extends AccessFixture {
     discards.clear();
     refuseOptions = false;
     _serial = 0;
+  }
+
+  @override
+  CharacterClassesView crateApiGeneratorGeneratorCharacterClassesAll() =>
+      const CharacterClassesView(
+        uppercase: true,
+        lowercase: true,
+        digits: true,
+        symbols: true,
+      );
+
+  @override
+  CharacterClassesView crateApiGeneratorGeneratorCharacterClassesFromBits({
+    required int bits,
+  }) {
+    if (bits <= 0 || bits > 15) {
+      throw GeneratorErrorView.invalidOptions;
+    }
+    return CharacterClassesView(
+      uppercase: (bits & 1) != 0,
+      lowercase: (bits & 2) != 0,
+      digits: (bits & 4) != 0,
+      symbols: (bits & 8) != 0,
+    );
+  }
+
+  @override
+  int crateApiGeneratorGeneratorCharacterClassesBits({
+    required CharacterClassesView classes,
+  }) {
+    crateApiGeneratorGeneratorCharacterClassesValidate(classes: classes);
+    var bits = 0;
+    if (classes.uppercase) bits |= 1;
+    if (classes.lowercase) bits |= 2;
+    if (classes.digits) bits |= 4;
+    if (classes.symbols) bits |= 8;
+    return bits;
+  }
+
+  @override
+  bool crateApiGeneratorGeneratorCharacterClassesContains({
+    required CharacterClassesView classes,
+    required CharacterClassView class_,
+  }) => switch (class_) {
+    CharacterClassView.uppercase => classes.uppercase,
+    CharacterClassView.lowercase => classes.lowercase,
+    CharacterClassView.digits => classes.digits,
+    CharacterClassView.symbols => classes.symbols,
+  };
+
+  @override
+  CharacterClassesView crateApiGeneratorGeneratorCharacterClassesToggle({
+    required CharacterClassesView classes,
+    required CharacterClassView class_,
+    required bool selected,
+  }) {
+    final next = CharacterClassesView(
+      uppercase: class_ == CharacterClassView.uppercase
+          ? selected
+          : classes.uppercase,
+      lowercase: class_ == CharacterClassView.lowercase
+          ? selected
+          : classes.lowercase,
+      digits: class_ == CharacterClassView.digits ? selected : classes.digits,
+      symbols: class_ == CharacterClassView.symbols
+          ? selected
+          : classes.symbols,
+    );
+    return crateApiGeneratorGeneratorCharacterClassesValidate(classes: next);
+  }
+
+  @override
+  CharacterClassesView crateApiGeneratorGeneratorCharacterClassesValidate({
+    required CharacterClassesView classes,
+  }) {
+    if (!(classes.uppercase ||
+        classes.lowercase ||
+        classes.digits ||
+        classes.symbols)) {
+      throw GeneratorErrorView.invalidOptions;
+    }
+    return classes;
   }
 
   @override

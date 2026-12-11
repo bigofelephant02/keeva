@@ -2,7 +2,7 @@ import 'package:keelune/src/rust/api/remote.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/unlock_page.dart';
 import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +14,7 @@ void main() {
       fileName: 'Fixture.kdbx',
       directory: '',
       readOnly: false,
+      canRevealInFileManager: true,
     );
     final view = AccessView(
       phase: AccessPhase.locked,

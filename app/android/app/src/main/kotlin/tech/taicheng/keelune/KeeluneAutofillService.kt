@@ -1,0 +1,320 @@
+package tech.taicheng.keelune
+
+import android.app.PendingIntent
+import android.os.CancellationSignal
+import android.service.autofill.AutofillService
+import android.service.autofill.Dataset
+import android.service.autofill.Field
+import android.service.autofill.FillCallback
+import android.service.autofill.FillRequest
+import android.service.autofill.FillResponse
+import android.service.autofill.InlinePresentation
+import android.service.autofill.Presentations
+import android.service.autofill.SaveCallback
+import android.service.autofill.SaveRequest
+import android.view.View
+import android.view.autofill.AutofillId
+import android.widget.RemoteViews
+import androidx.autofill.inline.v1.InlineSuggestionUi
+import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+
+internal interface AutofillResponseBuilder<ID : Any, R> {
+    fun string(resId: Int): String
+    fun addDataset(
+        title: String,
+        subtitle: String,
+        intentSpec: FillIntentSpec,
+        fieldIds: List<ID>,
+    )
+
+    fun build(): R?
+}
+
+class KeeluneAutofillService : AutofillService() {
+    override fun onFillRequest(
+        request: FillRequest,
+        cancellationSignal: CancellationSignal,
+        callback: FillCallback,
+    ) {
+        val mainPoster = defaultMainDispatcher()
+        val completed = AtomicBoolean(false)
+        fun completeOnMain(response: FillResponse?) {
+            mainPoster {
+                if (completed.compareAndSet(false, true)) {
+                    callback.onSuccess(response)
+                }
+            }
+        }
+        cancellationSignal.setOnCancelListener { completeOnMain(null) }
+        val structure = request.fillContexts.lastOrNull()?.structure
+        if (cancellationSignal.isCanceled || structure == null) {
+            completeOnMain(null)
+            return
+        }
+
+        executeFillRequestAsync(
+            queryExecutor = SystemAutofillNative.queryExecutor,
+            mainPoster = mainPoster,
+            prepareBackend = { SystemAutofillNative.ensureLoaded(applicationContext) },
+            parseForm = { AssistStructureParser.parse(structure) },
+            backend = SystemAutofillNative,
+            nowMsProvider = { System.currentTimeMillis() },
+            isCancelled = { cancellationSignal.isCanceled || completed.get() },
+            sinkFactory = { androidResponseBuilder(request) },
+            deliver = { response ->
+                if (completed.compareAndSet(false, true)) {
+                    callback.onSuccess(response)
+                }
+            },
+        )
+    }
+
+    override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
+        // Read-only autofill: do not write credentials back to any KeePass database.
+        callback.onSuccess()
+    }
+
+    internal fun <ID : Any, R> executeFillRequestAsync(
+        queryExecutor: Executor,
+        mainPoster: (Runnable) -> Unit,
+        prepareBackend: () -> Unit,
+        parseForm: () -> ParsedAutofillForm<ID>?,
+        backend: SystemAutofillBackend,
+        nowMsProvider: () -> Long,
+        isCancelled: () -> Boolean,
+        sinkFactory: () -> AutofillResponseBuilder<ID, R>,
+        deliver: (R?) -> Unit,
+    ) {
+        fun postResult(response: R?) {
+            mainPoster { deliver(response) }
+        }
+        try {
+            queryExecutor.execute {
+                if (isCancelled()) {
+                    postResult(null)
+                    return@execute
+                }
+                prepareBackend()
+                val parsed = parseForm() ?: run {
+                    postResult(null)
+                    return@execute
+                }
+                if (isCancelled()) {
+                    postResult(null)
+                    return@execute
+                }
+                val query = SystemFillQueryRequest(
+                    appId = parsed.appId,
+                    webDomain = parsed.webDomain,
+                    webScheme = parsed.webScheme,
+                    fieldSet = parsed.fieldSet,
+                    requireUsernameAndPassword = false,
+                )
+                val queryResult = backend.query(query, nowMsProvider())
+                if (isCancelled()) {
+                    postResult(null)
+                    return@execute
+                }
+                mainPoster {
+                    if (isCancelled()) {
+                        deliver(null)
+                    } else {
+                        deliver(buildResponseWith(parsed = parsed, result = queryResult, sink = sinkFactory()))
+                    }
+                }
+            }
+        } catch (_: RuntimeException) {
+            postResult(null)
+        }
+    }
+
+    internal fun <ID : Any, R> fillWithBackend(
+        backend: SystemAutofillBackend,
+        parsed: ParsedAutofillForm<ID>,
+        nowMs: Long,
+        sink: AutofillResponseBuilder<ID, R>,
+    ): R? {
+        val query = SystemFillQueryRequest(
+            appId = parsed.appId,
+            webDomain = parsed.webDomain,
+            webScheme = parsed.webScheme,
+            fieldSet = parsed.fieldSet,
+            requireUsernameAndPassword = false,
+        )
+        val result = backend.query(query, nowMs)
+        return buildResponseWith(parsed = parsed, result = result, sink = sink)
+    }
+
+    internal fun <ID : Any, R> buildResponseWith(
+        parsed: ParsedAutofillForm<ID>,
+        result: SystemFillQueryResponse,
+        sink: AutofillResponseBuilder<ID, R>,
+    ): R? {
+        val ids = listOfNotNull(parsed.usernameId, parsed.passwordId, parsed.otpId)
+        when (result) {
+            is SystemFillQueryResponse.Locked -> addLockedDataset(parsed, result, ids, sink)
+            is SystemFillQueryResponse.Candidates -> addCandidateDatasets(parsed, result, ids, sink)
+            SystemFillQueryResponse.InvalidRequest -> return null
+        }
+        return sink.build()
+    }
+
+    private fun <ID : Any, R> addLockedDataset(
+        parsed: ParsedAutofillForm<ID>,
+        result: SystemFillQueryResponse.Locked,
+        ids: List<ID>,
+        sink: AutofillResponseBuilder<ID, R>,
+    ) {
+        val subtitleRes = if (result.hasTargetVault) {
+            R.string.autofill_unlock_subtitle_vault
+        } else {
+            R.string.autofill_unlock_subtitle_open
+        }
+        sink.addDataset(
+            title = sink.string(R.string.autofill_unlock_title),
+            subtitle = sink.string(subtitleRes),
+            intentSpec = baseIntentSpec(
+                targetActivity = AutofillActivity::class.java,
+                parsed = parsed,
+                targetLabel = null,
+                entryToken = null,
+            ),
+            fieldIds = ids,
+        )
+    }
+
+    private fun <ID : Any, R> addCandidateDatasets(
+        parsed: ParsedAutofillForm<ID>,
+        result: SystemFillQueryResponse.Candidates,
+        ids: List<ID>,
+        sink: AutofillResponseBuilder<ID, R>,
+    ) {
+        val fallbackTitle = sink.string(R.string.autofill_entry_fallback)
+        for (item in result.items) {
+            val targetClass = if (item.requiresConfirmation) {
+                AutofillActivity::class.java
+            } else {
+                AutofillFastPathActivity::class.java
+            }
+            val title = item.primaryDisplay?.takeIf { it.isNotEmpty() } ?: fallbackTitle
+            val subtitle = item.secondaryDisplay.orEmpty()
+            sink.addDataset(
+                title = title,
+                subtitle = subtitle,
+                intentSpec = baseIntentSpec(
+                    targetActivity = targetClass,
+                    parsed = parsed,
+                    targetLabel = result.targetLabel,
+                    entryToken = item.entryToken,
+                ),
+                fieldIds = ids,
+            )
+        }
+        if (result.showAppSearch) {
+            sink.addDataset(
+                title = sink.string(R.string.autofill_search_action),
+                subtitle = result.targetLabel,
+                intentSpec = baseIntentSpec(
+                    targetActivity = AutofillActivity::class.java,
+                    parsed = parsed,
+                    targetLabel = result.targetLabel,
+                    entryToken = null,
+                ),
+                fieldIds = ids,
+            )
+        }
+    }
+
+    private fun androidResponseBuilder(request: FillRequest): AutofillResponseBuilder<AutofillId, FillResponse> {
+        val specs = request.inlineSuggestionsRequest?.inlinePresentationSpecs.orEmpty()
+        val maxInline = request.inlineSuggestionsRequest?.maxSuggestionCount ?: 0
+        val builder = FillResponse.Builder()
+        var datasetCount = 0
+        var inlineIndex = 0
+        return object : AutofillResponseBuilder<AutofillId, FillResponse> {
+            override fun string(resId: Int): String = getString(resId)
+
+            override fun addDataset(
+                title: String,
+                subtitle: String,
+                intentSpec: FillIntentSpec,
+                fieldIds: List<AutofillId>,
+            ) {
+                val pending = PendingIntent.getActivity(
+                    this@KeeluneAutofillService,
+                    intentSpec.requestCode,
+                    intentSpec.toIntent(this@KeeluneAutofillService),
+                    intentSpec.flags,
+                )
+                val remoteViews = buildMenuRemoteViews(title, subtitle)
+                val presentations = Presentations.Builder().setMenuPresentation(remoteViews)
+                if (inlineIndex < maxInline && inlineIndex < specs.size) {
+                    val sliceBuilder = InlineSuggestionUi.newContentBuilder(pending).setTitle(title)
+                    if (subtitle.isNotEmpty()) {
+                        sliceBuilder.setSubtitle(subtitle)
+                    }
+                    presentations.setInlinePresentation(
+                        InlinePresentation(sliceBuilder.build().slice, specs[inlineIndex], false),
+                    )
+                    inlineIndex++
+                }
+                val datasetBuilder = Dataset.Builder(presentations.build())
+                    .setAuthentication(pending.intentSender)
+                for (id in fieldIds) {
+                    datasetBuilder.setField(id, Field.Builder().build())
+                }
+                builder.addDataset(datasetBuilder.build())
+                datasetCount++
+            }
+
+            override fun build(): FillResponse? = if (datasetCount > 0) builder.build() else null
+        }
+    }
+
+    private fun buildMenuRemoteViews(title: String, subtitle: String): RemoteViews {
+        val views = RemoteViews(packageName, R.layout.autofill_dataset_item)
+        views.setTextViewText(R.id.autofill_title, title)
+        views.setTextViewText(R.id.autofill_subtitle, subtitle)
+        views.setViewVisibility(
+            R.id.autofill_subtitle,
+            if (subtitle.isEmpty()) View.GONE else View.VISIBLE,
+        )
+        return views
+    }
+
+    private fun <ID : Any> baseIntentSpec(
+        targetActivity: Class<*>,
+        parsed: ParsedAutofillForm<ID>,
+        targetLabel: String?,
+        entryToken: String?,
+    ): FillIntentSpec {
+        val requestCode = nextRequestCode()
+        return FillIntentSpec(
+            targetActivity = targetActivity,
+            requestCode = requestCode,
+            flags = PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
+            action = FillPendingIntentAllocator.intentAction(requestCode),
+            identifier = FillPendingIntentAllocator.intentIdentifier(requestCode),
+            mode = AutofillIntentContract.MODE_AUTOFILL,
+            appId = parsed.appId,
+            webDomain = parsed.webDomain,
+            webScheme = parsed.webScheme,
+            fieldSet = parsed.fieldSet.wire,
+            requireUsernameAndPassword = false,
+            targetLabel = targetLabel,
+            entryToken = entryToken,
+            usernameId = parsed.usernameId as? AutofillId,
+            passwordId = parsed.passwordId as? AutofillId,
+            otpId = parsed.otpId as? AutofillId,
+        )
+    }
+
+    companion object {
+        internal val requestCodeSeq: AtomicInteger
+            get() = FillPendingIntentAllocator.requestCodeSeq
+
+        internal fun nextRequestCode(): Int = FillPendingIntentAllocator.nextRequestCode()
+    }
+}

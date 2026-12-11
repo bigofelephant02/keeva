@@ -64,18 +64,12 @@ enum TitlebarDoubleClickAction: Equatable {
 }
 
 enum SettingsWindowGeometry {
-  static func fittedFrame(_ frame: NSRect, contentSize: NSSize, visible: NSRect, restoring: Bool) -> NSRect {
-    // 旧设置窗口固定为 640×320。迁移尺寸时保留左上角（兼容 fullSizeContentView 下 frame 与 contentSize 相等的情况）。
-    let wasLegacyFixedFrame = contentSize == frame.size && frame.width == 640 && (340...360).contains(frame.height)
-    let wasFixedSize = restoring && (contentSize == NSSize(width: 640, height: 320) || wasLegacyFixedFrame)
-    let requested = wasFixedSize ? SettingsWindowTokens.initial : contentSize
-    let minimum = SettingsWindowTokens.minimum
-    let width = max(requested.width, minimum.width) + (frame.width - contentSize.width)
-    let height = max(requested.height, minimum.height) + (frame.height - contentSize.height)
-    let size = NSSize(width: min(width, visible.width), height: min(height, visible.height))
-    let origin = NSPoint(
-      x: min(max(frame.minX, visible.minX), visible.maxX - size.width),
-      y: min(max(frame.maxY - size.height, visible.minY), visible.maxY - size.height))
-    return NSRect(origin: origin, size: size)
+  static func fittedFrame(_ frame: NSRect, contentSize: NSSize, visible: NSRect) -> NSRect {
+    WindowGeometry.fittedFrame(
+      frame,
+      contentSize: contentSize,
+      visible: visible,
+      minimum: SettingsWindowTokens.minimum
+    )
   }
 }

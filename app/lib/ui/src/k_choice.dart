@@ -246,10 +246,16 @@ class KNavigationItem extends StatelessWidget {
                       .style(
                         pointerSidebar
                             ? KTypeTokens.settingsCategory
+                            : drillIn
+                            ? ui.settingsRowTitle
                             : ui.type.navigation,
                         color: ink,
                       )
-                      .copyWith(fontWeight: KTypeTokens.medium),
+                      .copyWith(
+                        fontWeight: selected && pointerSidebar
+                            ? KTypeTokens.medium
+                            : null,
+                      ),
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -261,10 +267,16 @@ class KNavigationItem extends StatelessWidget {
                           .style(
                             pointerSidebar
                                 ? KTypeTokens.settingsCategory
+                                : drillIn
+                                ? ui.settingsRowTitle
                                 : ui.type.navigation,
                             color: ink,
                           )
-                          .copyWith(fontWeight: KTypeTokens.medium),
+                          .copyWith(
+                            fontWeight: selected && pointerSidebar
+                                ? KTypeTokens.medium
+                                : null,
+                          ),
                     ),
                     Text(
                       subtitle!,
@@ -427,12 +439,7 @@ class KSelectRow<T extends Object> extends StatelessWidget {
                             },
                           ),
                     );
-              final label = Text(
-                title,
-                style: ui.style(
-                  compact ? ui.type.rowTitle : ui.settingsRowTitle,
-                ),
-              );
+              final label = Text(title, style: ui.style(ui.settingsRowTitle));
               if (!useSheet &&
                   constraints.maxWidth < ui.metrics.menuWidth + KSpace.xxl) {
                 return Column(

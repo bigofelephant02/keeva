@@ -1,18 +1,27 @@
-//! Bounded shared HTTPS transport. Protocol and session decisions remain in Core.
+//! Bounded single-hop HTTPS wire transport adapter.
+//! Protocol, HTTPS, redirect, allowlist, budget, and uncertainty policies remain in Core.
 //! Zeroizing covers project-owned request/response buffers, not copies inside
-//! ureq, url, http, TLS, or the operating-system verifier.
+//! ureq, http, TLS, or the operating-system verifier.
 //! Transport data never crosses Dart, is never persisted here, and cannot enter log sinks.
 
 use std::{
     io::Read,
-    sync::Arc,
-    time::{Duration, Instant},
+    sync::{Arc, Mutex, OnceLock},
+    time::Instant,
 };
 
 use keelune_core::{
-    HttpError, HttpHeader, HttpMethod, HttpRequest, HttpResponse, SystemErrorDetail, Zeroizing,
+    SystemErrorDetail, SystemErrorDomain, Zeroizing,
+    http::{
+        HttpError, HttpMethod, HttpTransport, HttpWireBody, HttpWireFailure, HttpWireRequest,
+        HttpWireResponse,
+    },
 };
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
+
+const MAX_RESPONSE_HEADER_BLOCK_BYTES: usize = 64 * 1024;
+
+type RawHeader = (String, Zeroizing<Vec<u8>>);
 
 // Approved ring provider keeps the Android cross-build independent of AWS-LC.
 // This provider does not claim post-quantum support.
@@ -24,347 +33,592 @@ fn ring_provider() -> Arc<rustls::crypto::CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }
 
-pub(crate) fn execute(
-    request: HttpRequest,
-) -> (Result<HttpResponse, HttpError>, Option<SystemErrorDetail>) {
-    #[cfg(target_os = "android")]
-    if !crate::android_tls::is_ready() {
-        return (Err(HttpError::Unsupported), None);
-    }
-    perform(request, RootCerts::PlatformVerifier)
-}
-
-fn perform(
-    request: HttpRequest,
+/// Pooled single-hop HTTPS wire transport backed by `ureq` and `rustls`.
+pub(crate) struct UreqTransport {
     roots: RootCerts,
-) -> (Result<HttpResponse, HttpError>, Option<SystemErrorDetail>) {
-    match perform_request(request, roots) {
-        Ok(response) => (Ok(response), None),
-        Err(Failure(error, detail)) => (Err(error), detail),
+    use_system_proxy: bool,
+    #[cfg(test)]
+    forced_proxy: Option<ureq::Proxy>,
+    direct: ureq::Agent,
+    proxied: Mutex<Option<(ureq::Proxy, ureq::Agent)>>,
+    #[cfg(target_os = "android")]
+    uses_platform_verifier: bool,
+}
+
+impl UreqTransport {
+    fn new(roots: RootCerts, use_system_proxy: bool) -> Self {
+        #[cfg(target_os = "android")]
+        let uses_platform_verifier = matches!(roots, RootCerts::PlatformVerifier);
+        let direct = build_agent(roots.clone(), None);
+        Self {
+            roots,
+            use_system_proxy,
+            #[cfg(test)]
+            forced_proxy: None,
+            direct,
+            proxied: Mutex::new(None),
+            #[cfg(target_os = "android")]
+            uses_platform_verifier,
+        }
     }
-}
 
-struct Failure(HttpError, Option<SystemErrorDetail>);
-
-impl From<HttpError> for Failure {
-    fn from(error: HttpError) -> Self {
-        Self(error, None)
+    #[cfg(test)]
+    fn with_roots(roots: RootCerts) -> Self {
+        Self::new(roots, false)
     }
-}
 
-fn library_failure(error: ureq::Error, mutating: bool) -> Failure {
-    let tls_detail = Some(SystemErrorDetail::new(
-        keelune_core::SystemErrorDomain::Tls,
-        1,
-    ));
-    // Only connector/configuration failures with evidence of zero HTTP bytes
-    // retain a definitive class for writes. Other phases are conservative.
-    let (kind, detail, before_send) = match error {
-        ureq::Error::Tls(_) | ureq::Error::Rustls(_) | ureq::Error::TlsRequired => {
-            (HttpError::Tls, tls_detail, true)
-        }
-        ureq::Error::Io(ref error)
-            if error
-                .get_ref()
-                .is_some_and(|inner| inner.is::<rustls::Error>()) =>
-        {
-            let before_send = error
-                .get_ref()
-                .and_then(|inner| inner.downcast_ref::<rustls::Error>())
-                .is_some_and(|tls| {
-                    matches!(
-                        tls,
-                        rustls::Error::InvalidCertificate(_)
-                            | rustls::Error::NoCertificatesPresented
-                    )
-                });
-            (HttpError::Tls, tls_detail, before_send)
-        }
-        ureq::Error::Timeout(ureq::Timeout::Connect | ureq::Timeout::Resolve) => {
-            (HttpError::Timeout, None, true)
-        }
-        ureq::Error::Timeout(_) => (HttpError::Timeout, None, false),
-        ureq::Error::Io(ref error)
-            if matches!(
-                error.kind(),
-                std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
-            ) =>
-        {
-            (HttpError::Timeout, None, false)
-        }
-        ureq::Error::BodyExceedsLimit(_) | ureq::Error::LargeResponseHeader(_, _) => {
-            (HttpError::TooLarge, None, false)
-        }
-        ureq::Error::RequireHttpsOnly(_) => (HttpError::PlaintextDisallowed, None, true),
-        ureq::Error::HostNotFound
-        | ureq::Error::InvalidProxyUrl
-        | ureq::Error::ConnectProxyFailed(_) => (HttpError::Network, None, true),
-        ureq::Error::BadUri(_) => (HttpError::InvalidUrl, None, true),
-        _ => (HttpError::Network, None, false),
-    };
-    Failure(
-        if mutating && !before_send {
-            HttpError::OutcomeUncertain
-        } else {
-            kind
-        },
-        detail,
-    )
-}
+    #[cfg(test)]
+    fn with_roots_and_proxy(roots: RootCerts, proxy: Option<ureq::Proxy>) -> Self {
+        let mut transport = Self::new(roots, false);
+        transport.forced_proxy = proxy;
+        transport
+    }
 
-fn response_failure(Failure(error, detail): Failure, mutating: bool) -> Failure {
-    Failure(
-        if mutating {
-            HttpError::OutcomeUncertain
-        } else {
-            error
-        },
-        detail,
-    )
-}
+    fn resolve_proxy(&self, url: &str) -> Option<ureq::Proxy> {
+        #[cfg(test)]
+        if let Some(proxy) = self.forced_proxy.as_ref() {
+            return Some(proxy.clone());
+        }
+        if !self.use_system_proxy {
+            return None;
+        }
+        ureq::Proxy::try_from_env().or_else(|| crate::proxy::resolve_system_proxy(url))
+    }
 
-fn perform_request(mut request: HttpRequest, roots: RootCerts) -> Result<HttpResponse, Failure> {
-    let mut url = secure_url(&request.url)?;
-    let deadline =
-        Instant::now() + Duration::from_millis(request.total_timeout_ms.clamp(100, 120_000));
-    let cap = request
-        .max_response_bytes
-        .min(keelune_core::MAX_DATABASE_BYTES as u64);
-    let may_redirect =
-        request.method == HttpMethod::Get && request.body.is_empty() && !request.mutating;
-    for hops in 0..=5 {
-        let remaining = deadline
-            .checked_duration_since(Instant::now())
-            .filter(|remaining| !remaining.is_zero())
-            .ok_or_else(|| timeout_failure(request.mutating))?;
-        let tls = TlsConfig::builder()
-            .provider(TlsProvider::Rustls)
-            .root_certs(roots.clone())
-            .unversioned_rustls_crypto_provider(ring_provider())
-            .build();
-        let agent = ureq::Agent::config_builder()
-            .tls_config(tls)
-            .https_only(true)
-            .max_redirects(0)
-            .http_status_as_error(false)
-            .allow_non_standard_methods(true)
-            .max_response_header_size(64 * 1024)
-            .timeout_global(Some(remaining))
-            .timeout_connect(Some(
-                Duration::from_millis(request.connect_timeout_ms.clamp(100, 120_000))
-                    .min(remaining),
-            ))
-            .timeout_per_read(Some(remaining))
-            .timeout_per_write(Some(remaining))
-            .build()
-            .new_agent();
-        let method = match request.method {
-            HttpMethod::Get => "GET",
-            HttpMethod::Post => "POST",
-            HttpMethod::Put => "PUT",
-            HttpMethod::Propfind => "PROPFIND",
+    fn agent_for(&self, url: &str) -> ureq::Agent {
+        let Some(proxy) = self.resolve_proxy(url) else {
+            return self.direct.clone();
         };
-        let mut builder = ureq::http::Request::builder()
-            .method(method)
-            .uri(url.as_str());
-        if request.headers.len() > 32 {
-            return Err(HttpError::TooLarge.into());
-        }
-        for header in &request.headers {
-            if header.name.len() + header.value.len() > 8 * 1024 {
-                return Err(HttpError::TooLarge.into());
-            }
-            if !header.name.eq_ignore_ascii_case("accept-encoding") {
-                builder = builder.header(&header.name, header.value.as_str());
-            }
-        }
-        let outbound = builder
-            .header("Accept-Encoding", "identity")
-            .body(request.body.as_slice())
-            .map_err(|_| HttpError::InvalidUrl)?;
-        let mut response = agent
-            .run(outbound)
-            .map_err(|error| library_failure(error, request.mutating))?;
-        let status = response.status().as_u16();
-        let headers = allowed_headers(response.headers())
-            .map_err(|error| response_failure(error, request.mutating))?;
-        if may_redirect
-            && matches!(status, 301 | 302 | 303 | 307 | 308)
-            && let Some(location) = response.headers().get("location")
+        let mut guard = self
+            .proxied
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some((cached_proxy, agent)) = guard.as_ref()
+            && *cached_proxy == proxy
         {
-            if hops == 5 {
-                return Err(HttpError::TooManyRedirects.into());
-            }
-            let location = location.to_str().map_err(|_| HttpError::InvalidUrl)?;
-            let next = url.join(location).map_err(|_| HttpError::InvalidUrl)?;
-            let next = secure_url(next.as_str())?;
-            if next.origin() != url.origin() {
-                request
-                    .headers
-                    .retain(|header| !header.name.eq_ignore_ascii_case("authorization"));
-            }
-            url = next;
-            continue;
+            return agent.clone();
         }
-        if let Some(encoding) = response.headers().get("content-encoding")
-            && !encoding
-                .to_str()
-                .is_ok_and(|value| value.eq_ignore_ascii_case("identity"))
-        {
-            return Err(response_failure(
-                HttpError::Unsupported.into(),
-                request.mutating,
-            ));
-        }
-        if let Some(length) = response.headers().get("content-length") {
-            let length = length
-                .to_str()
-                .ok()
-                .and_then(|value| value.parse::<u64>().ok())
-                .ok_or(HttpError::Network)
-                .map_err(|error| response_failure(error.into(), request.mutating))?;
-            if length > cap {
-                return Err(response_failure(
-                    HttpError::TooLarge.into(),
-                    request.mutating,
-                ));
-            }
-        }
-        let mut reader = response.body_mut().with_config().limit(cap).reader();
-        // One bounded allocation avoids leaving sensitive copies in old Vec allocations.
-        let mut body = Zeroizing::new(Vec::with_capacity(cap as usize));
-        let mut chunk = Zeroizing::new([0u8; 8192]);
-        loop {
-            if Instant::now() >= deadline {
-                return Err(timeout_failure(request.mutating));
-            }
-            let count = reader.read(&mut *chunk).map_err(|error| {
-                response_failure(library_failure(error.into(), false), request.mutating)
-            })?;
-            if count == 0 {
-                break;
-            }
-            body.extend_from_slice(&chunk[..count]);
-        }
-        return Ok(HttpResponse {
-            status,
-            headers,
-            body,
-        });
+        let agent = build_agent(self.roots.clone(), Some(proxy.clone()));
+        *guard = Some((proxy, agent.clone()));
+        agent
     }
-    Err(HttpError::TooManyRedirects.into())
 }
 
-fn timeout_failure(mutating: bool) -> Failure {
-    if mutating {
-        HttpError::OutcomeUncertain
-    } else {
-        HttpError::Timeout
-    }
-    .into()
+pub(crate) fn transport() -> &'static UreqTransport {
+    static TRANSPORT: OnceLock<UreqTransport> = OnceLock::new();
+    TRANSPORT.get_or_init(|| UreqTransport::new(RootCerts::PlatformVerifier, true))
 }
 
-fn allowed_headers(headers: &ureq::http::HeaderMap) -> Result<Vec<HttpHeader>, Failure> {
-    let mut allowed = Vec::new();
-    for (name, value) in headers {
-        if matches!(
-            name.as_str(),
-            "etag"
-                | "content-type"
-                | "content-length"
-                | "content-encoding"
-                | "dropbox-api-result"
-                | "retry-after"
-                | "location"
-                | "www-authenticate"
-        ) {
-            if allowed.len() == 32 || name.as_str().len() + value.as_bytes().len() > 8 * 1024 {
-                return Err(HttpError::TooLarge.into());
-            }
-            allowed.push(HttpHeader {
-                name: name.as_str().to_owned(),
-                value: Zeroizing::new(value.to_str().map_err(|_| HttpError::Network)?.to_owned()),
+impl HttpTransport for UreqTransport {
+    fn send_once(&self, req: &HttpWireRequest<'_>) -> Result<HttpWireResponse, HttpWireFailure> {
+        #[cfg(target_os = "android")]
+        if self.uses_platform_verifier && !crate::android_tls::is_ready() {
+            return Err(HttpWireFailure::BeforeSend {
+                kind: HttpError::Unsupported,
+                detail: None,
             });
         }
+        if req.io_timeout.is_zero() {
+            return Err(HttpWireFailure::BeforeSend {
+                kind: HttpError::Timeout,
+                detail: None,
+            });
+        }
+        let agent = self.agent_for(req.url);
+        let outbound = build_outbound_request(req)?;
+        let connect_timeout = req.connect_timeout.min(req.io_timeout);
+        let outbound = agent
+            .configure_request(outbound)
+            .timeout_global(Some(req.io_timeout))
+            .timeout_connect(Some(connect_timeout))
+            .timeout_per_read(Some(req.io_timeout))
+            .timeout_per_write(Some(req.io_timeout))
+            .build();
+        let deadline = Instant::now().checked_add(req.io_timeout);
+        let response = agent.run(outbound).map_err(library_failure)?;
+        let status = response.status().as_u16();
+        let headers = raw_headers(response.headers());
+        let reader = response
+            .into_body()
+            .into_with_config()
+            .limit(req.max_response_bytes)
+            .reader();
+        Ok(HttpWireResponse {
+            status,
+            headers,
+            body: Box::new(UreqWireBody {
+                reader,
+                deadline,
+                eof: false,
+            }),
+        })
     }
-    Ok(allowed)
 }
 
-fn secure_url(value: &str) -> Result<url::Url, HttpError> {
-    let url = url::Url::parse(value).map_err(|_| HttpError::InvalidUrl)?;
-    if url.scheme() != "https" {
-        return Err(HttpError::PlaintextDisallowed);
-    }
-    if url.host_str().is_none() || !url.username().is_empty() || url.password().is_some() {
-        return Err(HttpError::InvalidUrl);
-    }
-    Ok(url)
+struct UreqWireBody {
+    reader: ureq::BodyReader<'static>,
+    deadline: Option<Instant>,
+    eof: bool,
 }
 
-#[cfg(test)]
-fn execute_with_roots(
-    request: HttpRequest,
-    roots: ureq::tls::RootCerts,
-) -> (Result<HttpResponse, HttpError>, Option<SystemErrorDetail>) {
-    perform(request, roots)
+impl HttpWireBody for UreqWireBody {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, HttpWireFailure> {
+        if self.eof || buf.is_empty() {
+            return Ok(0);
+        }
+        if self
+            .deadline
+            .is_some_and(|deadline| Instant::now() >= deadline)
+        {
+            return Err(HttpWireFailure::AfterSend {
+                kind: HttpError::Timeout,
+                detail: None,
+            });
+        }
+        match self.reader.read(buf) {
+            Ok(0) => {
+                self.eof = true;
+                Ok(0)
+            }
+            Ok(count) => Ok(count),
+            Err(error) => Err(after_send_failure(error.into())),
+        }
+    }
+}
+
+fn build_outbound_request<'a>(
+    req: &HttpWireRequest<'a>,
+) -> Result<ureq::http::Request<&'a [u8]>, HttpWireFailure> {
+    let method = match req.method {
+        HttpMethod::Get => "GET",
+        HttpMethod::Post => "POST",
+        HttpMethod::Put => "PUT",
+        HttpMethod::Propfind => "PROPFIND",
+    };
+    let mut builder = ureq::http::Request::builder().method(method).uri(req.url);
+    for (name, value) in req.headers {
+        builder = builder.header(name.as_str(), value.as_str());
+    }
+    builder
+        .body(req.body)
+        .map_err(|_| HttpWireFailure::BeforeSend {
+            kind: HttpError::InvalidUrl,
+            detail: None,
+        })
+}
+
+fn raw_headers(headers: &ureq::http::HeaderMap) -> Vec<RawHeader> {
+    headers
+        .iter()
+        .map(|(name, value)| {
+            (
+                name.as_str().to_owned(),
+                Zeroizing::new(value.as_bytes().to_vec()),
+            )
+        })
+        .collect()
+}
+
+fn rustls_io_failure(err: &std::io::Error) -> Option<HttpWireFailure> {
+    let tls = err
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<rustls::Error>())?;
+    let detail = Some(SystemErrorDetail::new(SystemErrorDomain::Tls, 1));
+    let before_send = matches!(
+        tls,
+        rustls::Error::InvalidCertificate(_) | rustls::Error::NoCertificatesPresented
+    );
+    Some(if before_send {
+        HttpWireFailure::BeforeSend {
+            kind: HttpError::Tls,
+            detail,
+        }
+    } else {
+        HttpWireFailure::AfterSend {
+            kind: HttpError::Tls,
+            detail,
+        }
+    })
+}
+
+fn library_failure(error: ureq::Error) -> HttpWireFailure {
+    let tls_detail = Some(SystemErrorDetail::new(SystemErrorDomain::Tls, 1));
+    // Only connector/configuration failures with proven zero HTTP bytes sent
+    // return BeforeSend. All uncertain I/O and post-send errors return AfterSend.
+    match error {
+        ureq::Error::Tls(_) | ureq::Error::Rustls(_) | ureq::Error::TlsRequired => {
+            HttpWireFailure::BeforeSend {
+                kind: HttpError::Tls,
+                detail: tls_detail,
+            }
+        }
+        ureq::Error::Io(ref err) => {
+            if let Some(failure) = rustls_io_failure(err) {
+                return failure;
+            }
+            if matches!(
+                err.kind(),
+                std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
+            ) {
+                HttpWireFailure::AfterSend {
+                    kind: HttpError::Timeout,
+                    detail: None,
+                }
+            } else {
+                HttpWireFailure::AfterSend {
+                    kind: HttpError::Network,
+                    detail: None,
+                }
+            }
+        }
+        ureq::Error::Timeout(ureq::Timeout::Connect | ureq::Timeout::Resolve) => {
+            HttpWireFailure::BeforeSend {
+                kind: HttpError::Timeout,
+                detail: None,
+            }
+        }
+        ureq::Error::Timeout(_) => HttpWireFailure::AfterSend {
+            kind: HttpError::Timeout,
+            detail: None,
+        },
+        ureq::Error::BodyExceedsLimit(_) | ureq::Error::LargeResponseHeader(_, _) => {
+            HttpWireFailure::AfterSend {
+                kind: HttpError::TooLarge,
+                detail: None,
+            }
+        }
+        ureq::Error::RequireHttpsOnly(_) => HttpWireFailure::BeforeSend {
+            kind: HttpError::PlaintextDisallowed,
+            detail: None,
+        },
+        ureq::Error::HostNotFound
+        | ureq::Error::InvalidProxyUrl
+        | ureq::Error::ConnectProxyFailed(_)
+        | ureq::Error::ConnectionFailed => HttpWireFailure::BeforeSend {
+            kind: HttpError::Network,
+            detail: None,
+        },
+        ureq::Error::BadUri(_) => HttpWireFailure::BeforeSend {
+            kind: HttpError::InvalidUrl,
+            detail: None,
+        },
+        _ => HttpWireFailure::AfterSend {
+            kind: HttpError::Network,
+            detail: None,
+        },
+    }
+}
+
+fn after_send_failure(error: ureq::Error) -> HttpWireFailure {
+    match library_failure(error) {
+        HttpWireFailure::BeforeSend { kind, detail }
+        | HttpWireFailure::AfterSend { kind, detail } => {
+            HttpWireFailure::AfterSend { kind, detail }
+        }
+    }
+}
+
+fn build_agent(roots: RootCerts, proxy: Option<ureq::Proxy>) -> ureq::Agent {
+    let tls = TlsConfig::builder()
+        .provider(TlsProvider::Rustls)
+        .root_certs(roots)
+        .unversioned_rustls_crypto_provider(ring_provider())
+        .build();
+    ureq::Agent::config_builder()
+        .tls_config(tls)
+        .proxy(proxy)
+        .https_only(true)
+        .max_redirects(0)
+        .http_status_as_error(false)
+        .allow_non_standard_methods(true)
+        .max_response_header_size(MAX_RESPONSE_HEADER_BLOCK_BYTES)
+        .build()
+        .new_agent()
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::tls_fixture::{Fixture, body_response};
     use super::*;
-    use keelune_core::{HttpMethod, Zeroizing};
 
-    fn roots(fixtures: &[&Fixture]) -> ureq::tls::RootCerts {
+    fn roots(fixtures: &[&Fixture]) -> RootCerts {
         let certificates: Vec<_> = fixtures
             .iter()
             .map(|fixture| ureq::tls::Certificate::from_der(&fixture.root_der).to_owned())
             .collect();
-        ureq::tls::RootCerts::new_with_certs(&certificates)
+        RootCerts::new_with_certs(&certificates)
+    }
+
+    fn read_body(body: &mut dyn HttpWireBody) -> Result<Zeroizing<Vec<u8>>, HttpWireFailure> {
+        let mut out = Zeroizing::new(Vec::new());
+        let mut buf = Zeroizing::new([0u8; 8192]);
+        loop {
+            let count = body.read(&mut *buf)?;
+            if count == 0 {
+                return Ok(out);
+            }
+            out.extend_from_slice(&buf[..count]);
+        }
+    }
+
+    type CollectedResponse = (u16, Vec<RawHeader>, Zeroizing<Vec<u8>>);
+
+    fn send_with<F>(
+        transport: &UreqTransport,
+        method: HttpMethod,
+        url: &str,
+        headers: &[(String, Zeroizing<String>)],
+        body: &[u8],
+        max_response_bytes: u64,
+        configure: F,
+    ) -> Result<CollectedResponse, HttpWireFailure>
+    where
+        F: FnOnce(&mut HttpWireRequest<'_>),
+    {
+        let mut req = HttpWireRequest {
+            method,
+            url,
+            headers,
+            body,
+            connect_timeout: Duration::from_secs(1),
+            io_timeout: Duration::from_secs(2),
+            max_response_bytes,
+        };
+        configure(&mut req);
+        let mut response = transport.send_once(&req)?;
+        let bytes = read_body(response.body.as_mut())?;
+        Ok((response.status, response.headers, bytes))
+    }
+
+    fn connect_proxy(
+        target: std::net::SocketAddr,
+    ) -> (
+        ureq::Proxy,
+        std::sync::mpsc::Receiver<bool>,
+        std::thread::JoinHandle<()>,
+    ) {
+        use std::io::{Read, Write};
+        use std::net::{Shutdown, TcpListener, TcpStream};
+        let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let proxy =
+            ureq::Proxy::new(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            let mut client = loop {
+                match listener.accept() {
+                    Ok((socket, _)) => break socket,
+                    Err(e)
+                        if e.kind() == std::io::ErrorKind::WouldBlock
+                            && Instant::now() < deadline =>
+                    {
+                        std::thread::park_timeout(Duration::from_millis(5));
+                    }
+                    _ => {
+                        let _ = tx.send(false);
+                        return;
+                    }
+                }
+            };
+            client.set_nonblocking(false).unwrap();
+            client
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            client
+                .set_write_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut header = Vec::new();
+            let mut byte = [0u8; 1];
+            while header.len() < 8192 && !header.ends_with(b"\r\n\r\n") {
+                if client.read_exact(&mut byte).is_err() {
+                    let _ = tx.send(false);
+                    return;
+                }
+                header.push(byte[0]);
+            }
+            let expected = format!("CONNECT {target} HTTP/1.1\r\n");
+            let valid = header.starts_with(expected.as_bytes());
+            let _ = tx.send(valid);
+            if !valid {
+                return;
+            }
+            let mut upstream = TcpStream::connect_timeout(&target, Duration::from_secs(1)).unwrap();
+            upstream
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            upstream
+                .set_write_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            client
+                .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+                .unwrap();
+            let mut client_read = client.try_clone().unwrap();
+            let mut upstream_write = upstream.try_clone().unwrap();
+            let outgoing = std::thread::spawn(move || {
+                let _ = std::io::copy(&mut client_read, &mut upstream_write);
+                let _ = upstream_write.shutdown(Shutdown::Write);
+            });
+            let _ = std::io::copy(&mut upstream, &mut client);
+            let _ = client.flush();
+            let _ = client.shutdown(Shutdown::Write);
+            let _ = upstream.shutdown(Shutdown::Both);
+            outgoing.join().unwrap();
+        });
+        (proxy, rx, worker)
     }
 
     #[test]
-    fn trusted_loopback_https_returns_bytes_and_safe_headers() {
+    fn https_connect_proxy_preserves_end_to_end_certificate_validation() {
+        let fixture =
+            Fixture::new(|_, _| Some(body_response("200 OK", &[], b"synthetic-proxied-body")));
+        let target = fixture
+            .origin
+            .strip_prefix("https://")
+            .unwrap()
+            .parse()
+            .unwrap();
+        let (proxy, observed, worker) = connect_proxy(target);
+        let adapter = UreqTransport::with_roots_and_proxy(roots(&[&fixture]), Some(proxy));
+        let result = send_with(
+            &adapter,
+            HttpMethod::Get,
+            &fixture.origin,
+            &[],
+            b"",
+            1024,
+            |_| {},
+        );
+        assert!(observed.recv_timeout(Duration::from_secs(3)).unwrap());
+        worker.join().unwrap();
+        let (status, _, body) = result.expect("trusted TLS must work through the CONNECT tunnel");
+        assert_eq!(status, 200);
+        assert!(body.as_slice() == b"synthetic-proxied-body");
+        assert_eq!(fixture.captured_len(), 1);
+
+        let wrong_root = Fixture::new(|_, _| None);
+        let (proxy, observed, worker) = connect_proxy(target);
+        let untrusted = UreqTransport::with_roots_and_proxy(roots(&[&wrong_root]), Some(proxy));
+        let result = send_with(
+            &untrusted,
+            HttpMethod::Get,
+            &fixture.origin,
+            &[],
+            b"",
+            1024,
+            |_| {},
+        );
+        assert!(observed.recv_timeout(Duration::from_secs(3)).unwrap());
+        worker.join().unwrap();
+        assert!(matches!(
+            result,
+            Err(HttpWireFailure::BeforeSend {
+                kind: HttpError::Tls,
+                ..
+            })
+        ));
+        assert_eq!(
+            fixture.captured_len(),
+            1,
+            "untrusted TLS must not release an HTTP request"
+        );
+    }
+
+    #[test]
+    fn explicit_fixture_roots_always_select_direct_agent() {
+        let fixture = Fixture::new(|_, _| Some(body_response("200 OK", &[], b"synthetic-direct")));
+        let adapter = UreqTransport::with_roots(roots(&[&fixture]));
+        assert!(adapter.resolve_proxy(&fixture.origin).is_none());
+        let (status, _, body) = send_with(
+            &adapter,
+            HttpMethod::Get,
+            &fixture.origin,
+            &[],
+            b"",
+            1024,
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(status, 200);
+        assert!(body.as_slice() == b"synthetic-direct");
+        assert!(adapter.proxied.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn trusted_loopback_https_streams_bytes_and_raw_headers() {
         let fixture = Fixture::new(|_, _| {
-            Some(body_response(
-                "200 OK",
-                &[
-                    ("ETag", "\"revision-1\""),
-                    ("X-Private", "synthetic-secret"),
-                ],
-                b"synthetic-body",
-            ))
+            let mut raw = b"HTTP/1.1 200 OK\r\nConnection: close\r\nETag: \"revision-1\"\r\nLocation: https://example.test/next\r\nContent-Encoding: identity\r\nX-Raw: synthetic-value\r\nX-NonUtf8: ".to_vec();
+            raw.extend_from_slice(&[0xff, 0xfe, 0x80]);
+            raw.extend_from_slice(b"\r\nContent-Length: 14\r\n\r\nsynthetic-body");
+            Some(raw)
         });
-        let (result, detail) = execute_with_roots(request(&fixture.origin), roots(&[&fixture]));
-        assert!(result.is_ok(), "trusted HTTPS request must complete");
-        let response = result.unwrap_or_else(|_| panic!("trusted HTTPS request failed"));
-        assert_eq!(response.status, 200);
+        let transport = UreqTransport::with_roots(roots(&[&fixture]));
+        let outbound_headers = vec![
+            (
+                "Authorization".to_owned(),
+                Zeroizing::new("Bearer synthetic-token".to_owned()),
+            ),
+            (
+                "Accept-Encoding".to_owned(),
+                Zeroizing::new("identity".to_owned()),
+            ),
+        ];
+        let (status, headers, body) = send_with(
+            &transport,
+            HttpMethod::Get,
+            &fixture.origin,
+            &outbound_headers,
+            b"",
+            1024,
+            |_| {},
+        )
+        .expect("trusted HTTPS request must complete");
+        assert_eq!(status, 200);
+        assert_eq!(body.as_slice(), b"synthetic-body");
         assert!(
-            &*response.body == b"synthetic-body",
-            "HTTPS body must remain intact"
-        );
-        assert!(
-            response
-                .headers
+            headers
                 .iter()
-                .any(|header| header.name == "etag" && &*header.value == "\"revision-1\""),
-            "ETag must cross the Rust transport seam"
+                .any(|(name, value)| name == "etag" && value.as_slice() == b"\"revision-1\"")
         );
         assert!(
-            !response
-                .headers
-                .iter()
-                .any(|header| header.name == "x-private"),
-            "unlisted response headers must be discarded"
+            headers.iter().any(|(name, value)| name == "location"
+                && value.as_slice() == b"https://example.test/next")
         );
-        assert_eq!(detail, None);
+        assert!(
+            headers
+                .iter()
+                .any(|(name, value)| name == "content-encoding" && value.as_slice() == b"identity")
+        );
+        assert!(
+            headers
+                .iter()
+                .any(|(name, value)| name == "content-length" && value.as_slice() == b"14")
+        );
+        assert!(
+            headers
+                .iter()
+                .any(|(name, value)| name == "x-raw" && value.as_slice() == b"synthetic-value")
+        );
+        assert!(
+            headers
+                .iter()
+                .any(|(name, value)| name == "x-nonutf8" && value.as_slice() == [0xff, 0xfe, 0x80]),
+            "non-UTF8 header bytes must pass through raw for Core allowlist filtering"
+        );
         assert_eq!(fixture.captured_len(), 1);
         let captured = fixture.captured_snapshot();
         assert!(
             captured[0]
                 .windows(b"accept-encoding: identity".len())
                 .any(|value| value.eq_ignore_ascii_case(b"accept-encoding: identity")),
-            "transport must request identity encoding"
+            "outbound headers must reach the wire"
+        );
+        assert!(
+            captured[0]
+                .windows(b"authorization: bearer synthetic-token".len())
+                .any(|value| value.eq_ignore_ascii_case(b"authorization: bearer synthetic-token"))
         );
     }
 
@@ -378,19 +632,34 @@ mod tests {
             (wrong_name.origin.as_str(), roots(&[&wrong_name])),
             (trusted.origin.as_str(), roots(&[&wrong_name])),
         ] {
-            let (result, detail) = execute_with_roots(request(url), certs);
-            assert!(
-                result == Err(HttpError::Tls),
-                "certificate rejection must retain the TLS failure class"
-            );
-            assert!(
-                detail.is_some_and(|value| value.domain == keelune_core::SystemErrorDomain::Tls),
-                "TLS diagnostics must contain only a typed domain and number"
+            let adapter = UreqTransport::with_roots(certs);
+            let failure = send_with(&adapter, HttpMethod::Get, url, &[], b"", 1024, |_| {})
+                .expect_err("untrusted or mismatched SAN must fail");
+            assert_eq!(
+                failure,
+                HttpWireFailure::BeforeSend {
+                    kind: HttpError::Tls,
+                    detail: Some(SystemErrorDetail::new(SystemErrorDomain::Tls, 1)),
+                },
+                "certificate rejection must be BeforeSend TLS failure"
             );
         }
-        assert!(
-            execute(request(&trusted.origin)).0 == Err(HttpError::Tls),
-            "production transport must not trust the synthetic root"
+        let prod_failure = send_with(
+            transport(),
+            HttpMethod::Get,
+            &trusted.origin,
+            &[],
+            b"",
+            1024,
+            |_| {},
+        )
+        .expect_err("production transport must reject synthetic root");
+        assert_eq!(
+            prod_failure,
+            HttpWireFailure::BeforeSend {
+                kind: HttpError::Tls,
+                detail: Some(SystemErrorDetail::new(SystemErrorDomain::Tls, 1)),
+            }
         );
         assert_eq!(trusted.captured_len(), 0);
         assert_eq!(wrong_name.captured_len(), 0);
@@ -406,222 +675,264 @@ mod tests {
                     body_response("200 OK", &[], b"123456789")
                 })
             });
-            let mut input = request(&fixture.origin);
-            input.max_response_bytes = 8;
-            assert!(
-                execute_with_roots(input, roots(&[&fixture])).0 == Err(HttpError::TooLarge),
-                "response overflow must report TooLarge before exposing bytes"
+            let adapter = UreqTransport::with_roots(roots(&[&fixture]));
+            let failure = send_with(
+                &adapter,
+                HttpMethod::Get,
+                &fixture.origin,
+                &[],
+                b"",
+                8,
+                |_| {},
+            )
+            .expect_err("overflowing body must fail during streaming read");
+            assert_eq!(
+                failure,
+                HttpWireFailure::AfterSend {
+                    kind: HttpError::TooLarge,
+                    detail: None,
+                },
+                "streaming overflow must report AfterSend TooLarge"
             );
         }
         let exact = Fixture::new(|_, _| Some(body_response("200 OK", &[], b"12345678")));
-        let mut input = request(&exact.origin);
-        input.max_response_bytes = 8;
-        assert!(
-            execute_with_roots(input, roots(&[&exact])).0.is_ok(),
-            "exactly the byte budget must be accepted"
-        );
+        let adapter = UreqTransport::with_roots(roots(&[&exact]));
+        let (status, _, body) = send_with(
+            &adapter,
+            HttpMethod::Get,
+            &exact.origin,
+            &[],
+            b"",
+            8,
+            |_| {},
+        )
+        .expect("exact byte budget must succeed");
+        assert_eq!(status, 200);
+        assert_eq!(body.as_slice(), b"12345678");
     }
 
     #[test]
-    fn cross_origin_redirect_strips_authorization_and_never_restores_it() {
-        let back = Arc::new(std::sync::Mutex::new(String::new()));
-        let back_for_handler = back.clone();
-        let second = Fixture::new(move |_, _| {
-            let target = back_for_handler
-                .lock()
-                .unwrap_or_else(|_| panic!("fixture target unavailable"));
-            Some(format!("HTTP/1.1 302 Found\r\nLocation: {target}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes())
+    fn content_length_and_chunked_bodies_stream_without_eager_read() {
+        let sized = Fixture::new(|_, _| Some(body_response("200 OK", &[], b"hello world")));
+        let adapter = UreqTransport::with_roots(roots(&[&sized]));
+        let (_, _, body) = send_with(
+            &adapter,
+            HttpMethod::Get,
+            &sized.origin,
+            &[],
+            b"",
+            1024,
+            |_| {},
+        )
+        .expect("sized body");
+        assert_eq!(body.as_slice(), b"hello world");
+
+        let chunked = Fixture::new(|_, _| {
+            Some(b"HTTP/1.1 200 OK\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n".to_vec())
         });
-        let onward = second.origin.clone();
-        let first = Fixture::new(move |index, _| {
-            Some(if index == 0 {
-                format!("HTTP/1.1 302 Found\r\nLocation: {onward}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes()
-            } else {
-                body_response("200 OK", &[], b"ok")
-            })
-        });
-        *back
-            .lock()
-            .unwrap_or_else(|_| panic!("fixture target unavailable")) = first.origin.clone();
-        let mut input = request(&first.origin);
-        input.headers.push(HttpHeader {
-            name: "Authorization".to_owned(),
-            value: Zeroizing::new("Bearer synthetic-token".to_owned()),
-        });
-        let result = execute_with_roots(input, roots(&[&first, &second])).0;
-        assert!(
-            result.is_ok_and(|response| response.status == 200),
-            "safe GET redirects must complete"
-        );
-        assert_eq!(first.captured_len(), 2);
-        assert_eq!(second.captured_len(), 1);
-        let first_requests = first.captured_snapshot();
-        let second_requests = second.captured_snapshot();
-        let has_auth = |request: &[u8]| {
-            request
-                .windows(b"authorization:".len())
-                .any(|header| header.eq_ignore_ascii_case(b"authorization:"))
-        };
-        assert!(
-            has_auth(&first_requests[0]),
-            "initial request must carry its authorization"
-        );
-        assert!(
-            !has_auth(&second_requests[0]),
-            "cross-origin request must not carry authorization"
-        );
-        assert!(
-            !has_auth(&first_requests[1]),
-            "redirecting back must not restore authorization"
-        );
+        let adapter = UreqTransport::with_roots(roots(&[&chunked]));
+        let (_, _, body) = send_with(
+            &adapter,
+            HttpMethod::Get,
+            &chunked.origin,
+            &[],
+            b"",
+            1024,
+            |_| {},
+        )
+        .expect("chunked body");
+        assert_eq!(body.as_slice(), b"hello world");
     }
 
     #[test]
-    fn redirect_downgrade_and_sixth_hop_are_rejected() {
-        let downgrade = Fixture::new(|_, _| {
-            Some(body_response(
-                "302 Found",
-                &[("Location", "http://192.168.1.1/private")],
-                b"",
-            ))
-        });
-        assert!(
-            execute_with_roots(request(&downgrade.origin), roots(&[&downgrade])).0
-                == Err(HttpError::PlaintextDisallowed),
-            "HTTPS redirect must not downgrade to plaintext LAN HTTP"
-        );
-        assert_eq!(downgrade.captured_len(), 1);
-        let looping =
-            Fixture::new(|_, _| Some(body_response("302 Found", &[("Location", "/again")], b"")));
-        assert!(
-            execute_with_roots(request(&looping.origin), roots(&[&looping])).0
-                == Err(HttpError::TooManyRedirects),
-            "sixth redirect must be rejected"
-        );
-        assert_eq!(looping.captured_len(), 6);
-    }
-
-    #[test]
-    fn post_form_and_other_body_or_write_requests_do_not_follow_redirects() {
-        let target =
-            Fixture::new(|_, _| panic!("sensitive redirected request must not reach target"));
-        for status in [302, 307] {
-            for (method, body, mutating) in [
-                (
-                    HttpMethod::Post,
-                    b"code=synthetic&refresh_token=synthetic".as_slice(),
-                    false,
-                ),
-                (HttpMethod::Put, b"synthetic-ciphertext".as_slice(), true),
-                (HttpMethod::Propfind, b"".as_slice(), false),
-                (HttpMethod::Get, b"synthetic-body".as_slice(), false),
-                (HttpMethod::Get, b"".as_slice(), true),
-            ] {
-                let destination = target.origin.clone();
-                let source = Fixture::new(move |_, _| {
-                    Some(format!("HTTP/1.1 {status} Redirect\r\nLocation: {destination}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes())
-                });
-                let mut input = request(&source.origin);
-                input.method = method;
-                input.body = Zeroizing::new(body.to_vec());
-                input.mutating = mutating;
-                let result = execute_with_roots(input, roots(&[&source, &target])).0;
-                assert!(
-                    result.is_ok_and(|response| response.status == status),
-                    "body or mutating request must return original redirect to Core"
-                );
-                assert_eq!(source.captured_len(), 1);
-            }
+    fn redirects_are_disabled_and_dropping_3xx_body_does_not_stall() {
+        let target = Fixture::new(|_, _| panic!("adapter must not automatically follow redirects"));
+        for method in [
+            HttpMethod::Get,
+            HttpMethod::Post,
+            HttpMethod::Put,
+            HttpMethod::Propfind,
+        ] {
+            let destination = target.origin.clone();
+            let source = Fixture::new(move |_, _| {
+                Some(format!(
+                    "HTTP/1.1 302 Found\r\nLocation: {destination}/next\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                ).into_bytes())
+            });
+            let adapter = UreqTransport::with_roots(roots(&[&source, &target]));
+            let req = HttpWireRequest {
+                method,
+                url: &source.origin,
+                headers: &[],
+                body: b"synthetic-body",
+                connect_timeout: Duration::from_secs(1),
+                io_timeout: Duration::from_secs(2),
+                max_response_bytes: 1024,
+            };
+            let started = Instant::now();
+            let response = adapter
+                .send_once(&req)
+                .expect("send_once must return 3xx metadata without reading body");
+            assert_eq!(response.status, 302);
+            assert!(
+                response
+                    .headers
+                    .iter()
+                    .any(|(name, value)| name == "location"
+                        && value.as_slice() == format!("{}/next", target.origin).as_bytes())
+            );
+            drop(response);
+            assert!(started.elapsed() < Duration::from_secs(1));
+            assert_eq!(source.captured_len(), 1);
         }
         assert_eq!(target.captured_len(), 0);
     }
 
     #[test]
-    fn total_deadline_spans_redirects_and_mutating_disconnect_is_uncertain() {
+    fn io_timeout_disconnect_and_propfind_work_across_wire_seam() {
         let slow = Fixture::new(|_, _| {
-            std::thread::sleep(Duration::from_millis(70));
-            Some(body_response("302 Found", &[("Location", "/again")], b""))
+            std::thread::sleep(Duration::from_millis(120));
+            Some(body_response("200 OK", &[], b"late"))
         });
-        let mut input = request(&slow.origin);
-        input.total_timeout_ms = 100;
+        let adapter = UreqTransport::with_roots(roots(&[&slow]));
         let started = Instant::now();
-        assert!(
-            execute_with_roots(input, roots(&[&slow])).0 == Err(HttpError::Timeout),
-            "one total deadline must include every redirect"
+        let failure = send_with(
+            &adapter,
+            HttpMethod::Get,
+            &slow.origin,
+            &[],
+            b"",
+            1024,
+            |req| req.io_timeout = Duration::from_millis(40),
+        )
+        .expect_err("slow response must time out");
+        assert_eq!(
+            failure,
+            HttpWireFailure::AfterSend {
+                kind: HttpError::Timeout,
+                detail: None,
+            }
         );
-        assert!(
-            started.elapsed() < Duration::from_secs(1),
-            "request deadline must stay bounded"
-        );
+        assert!(started.elapsed() < Duration::from_secs(1));
+
         let disconnected = Fixture::new(|_, _| None);
-        let mut input = request(&disconnected.origin);
-        input.method = HttpMethod::Put;
-        input.body = Zeroizing::new(b"synthetic-ciphertext".to_vec());
-        input.mutating = true;
-        assert!(
-            execute_with_roots(input, roots(&[&disconnected])).0
-                == Err(HttpError::OutcomeUncertain),
-            "disconnect after a mutating send must not be reported as unwritten"
+        let adapter = UreqTransport::with_roots(roots(&[&disconnected]));
+        let failure = send_with(
+            &adapter,
+            HttpMethod::Put,
+            &disconnected.origin,
+            &[],
+            b"synthetic-ciphertext",
+            1024,
+            |_| {},
+        )
+        .expect_err("disconnect must fail");
+        assert_eq!(
+            failure,
+            HttpWireFailure::AfterSend {
+                kind: HttpError::Network,
+                detail: None,
+            }
         );
         assert_eq!(disconnected.captured_len(), 1);
+
+        let propfind =
+            Fixture::new(|_, _| Some(body_response("207 Multi-Status", &[], b"<d:multistatus/>")));
+        let adapter = UreqTransport::with_roots(roots(&[&propfind]));
+        let (status, _, body) = send_with(
+            &adapter,
+            HttpMethod::Propfind,
+            &propfind.origin,
+            &[("Depth".to_owned(), Zeroizing::new("1".to_owned()))],
+            b"<propfind/>",
+            1024,
+            |_| {},
+        )
+        .expect("PROPFIND must be forwarded");
+        assert_eq!(status, 207);
+        assert_eq!(body.as_slice(), b"<d:multistatus/>");
     }
 
     #[test]
-    fn response_header_encoding_and_http_status_contracts_are_bounded() {
-        for oversized_field in [false, true] {
-            let fixture = Fixture::new(move |_, _| {
-                let mut reply =
-                    b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 0\r\n".to_vec();
-                if oversized_field {
-                    reply.extend_from_slice(b"ETag: ");
-                    reply.extend_from_slice(&vec![b'x'; 8192]);
-                    reply.extend_from_slice(b"\r\n");
-                } else {
-                    for _ in 0..33 {
-                        reply.extend_from_slice(b"ETag: synthetic\r\n");
-                    }
-                }
+    fn raw_headers_are_bounded_at_64kib_and_non_identity_encoding_or_error_statuses_pass_through() {
+        let fixture = Fixture::new(|_, _| {
+            let mut reply =
+                b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 0\r\n".to_vec();
+            for _ in 0..10 {
+                reply.extend_from_slice(b"X-Large-Block: ");
+                reply.extend_from_slice(&vec![b'x'; 8000]);
                 reply.extend_from_slice(b"\r\n");
-                Some(reply)
-            });
-            assert!(
-                execute_with_roots(request(&fixture.origin), roots(&[&fixture])).0
-                    == Err(HttpError::TooLarge),
-                "retained headers must obey count and field budgets"
-            );
-        }
+            }
+            reply.extend_from_slice(b"\r\n");
+            Some(reply)
+        });
+        let adapter = UreqTransport::with_roots(roots(&[&fixture]));
+        let failure = send_with(
+            &adapter,
+            HttpMethod::Get,
+            &fixture.origin,
+            &[],
+            b"",
+            1024,
+            |_| {},
+        )
+        .expect_err("header block exceeding 64 KiB must be rejected");
+        assert_eq!(
+            failure,
+            HttpWireFailure::AfterSend {
+                kind: HttpError::TooLarge,
+                detail: None,
+            }
+        );
+
         let encoded = Fixture::new(|_, _| {
             Some(body_response(
                 "200 OK",
                 &[("Content-Encoding", "gzip")],
-                b"not-compressed-synthetic",
+                b"raw-bytes-for-core",
             ))
         });
+        let adapter = UreqTransport::with_roots(roots(&[&encoded]));
+        let (status, headers, body) = send_with(
+            &adapter,
+            HttpMethod::Get,
+            &encoded.origin,
+            &[],
+            b"",
+            1024,
+            |_| {},
+        )
+        .expect("adapter must return raw encoding header and raw bytes for Core policy");
+        assert_eq!(status, 200);
         assert!(
-            execute_with_roots(request(&encoded.origin), roots(&[&encoded])).0
-                == Err(HttpError::Unsupported),
-            "unexpected body encoding must not be silently decoded"
+            headers
+                .iter()
+                .any(|(name, value)| name == "content-encoding" && value.as_slice() == b"gzip")
         );
-        for status in [
+        assert_eq!(body.as_slice(), b"raw-bytes-for-core");
+
+        for status_line in [
             "401 Unauthorized",
             "412 Precondition Failed",
             "500 Server Error",
         ] {
             let fixture = Fixture::new(move |_, _| {
-                Some(body_response(status, &[], b"synthetic-status-body"))
+                Some(body_response(status_line, &[], b"synthetic-status-body"))
             });
-            let result = execute_with_roots(request(&fixture.origin), roots(&[&fixture])).0;
-            assert!(
-                result.is_ok_and(|response| response.status >= 400
-                    && &*response.body == b"synthetic-status-body"),
-                "HTTP failure status and bounded body must remain facts for Core"
-            );
+            let adapter = UreqTransport::with_roots(roots(&[&fixture]));
+            let (status, _, body) = send_with(
+                &adapter,
+                HttpMethod::Get,
+                &fixture.origin,
+                &[],
+                b"",
+                1024,
+                |_| {},
+            )
+            .expect("HTTP error status must return raw response");
+            assert!(status >= 400);
+            assert_eq!(body.as_slice(), b"synthetic-status-body");
         }
-        assert!(
-            execute(request("https://user:synthetic@example.test/private")).0
-                == Err(HttpError::InvalidUrl),
-            "URL user information must be rejected before transport"
-        );
     }
 
     #[test]
@@ -630,60 +941,306 @@ mod tests {
     }
 
     #[test]
-    fn failed_mutating_response_never_claims_that_nothing_was_written() {
-        for response in [
-            b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\nConnection: close\r\n\r\n123456789".as_slice(),
-            b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nContent-Encoding: gzip\r\nConnection: close\r\n\r\n".as_slice(),
-            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n9\r\n123456789\r\n0\r\n\r\n".as_slice(),
-            b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nshort".as_slice(),
-        ] {
-            let response = response.to_vec();
-            let fixture = Fixture::new(move |_, _| Some(response.clone()));
-            let mut input = request(&fixture.origin);
-            input.method = HttpMethod::Put;
-            input.body = Zeroizing::new(b"synthetic-ciphertext".to_vec());
-            input.mutating = true;
-            input.max_response_bytes = 8;
-            assert!(execute_with_roots(input, roots(&[&fixture])).0 == Err(HttpError::OutcomeUncertain), "failed response after a write must retain outcome uncertainty");
-            assert_eq!(fixture.captured_len(), 1);
-        }
+    fn failure_phases_preserve_proven_pre_send_versus_after_send_evidence() {
         let wrong_name = Fixture::with_san("wrong.example.test", |_, _| {
             panic!("TLS handshake failure must not send HTTP")
         });
-        let mut input = request(&wrong_name.origin);
-        input.mutating = true;
-        assert!(
-            execute_with_roots(input, roots(&[&wrong_name])).0 == Err(HttpError::Tls),
-            "proven TLS handshake failure must retain its original class"
+        let adapter = UreqTransport::with_roots(roots(&[&wrong_name]));
+        assert_eq!(
+            send_with(
+                &adapter,
+                HttpMethod::Put,
+                &wrong_name.origin,
+                &[],
+                b"synthetic",
+                1024,
+                |_| {},
+            )
+            .err(),
+            Some(HttpWireFailure::BeforeSend {
+                kind: HttpError::Tls,
+                detail: Some(SystemErrorDetail::new(SystemErrorDomain::Tls, 1)),
+            })
         );
         assert_eq!(wrong_name.captured_len(), 0);
-        assert!(
-            library_failure(ureq::Error::HostNotFound, true).0 == HttpError::Network,
-            "proven DNS failure occurs before a mutating send"
+
+        assert_eq!(
+            library_failure(ureq::Error::HostNotFound),
+            HttpWireFailure::BeforeSend {
+                kind: HttpError::Network,
+                detail: None,
+            }
         );
+        assert_eq!(
+            library_failure(ureq::Error::Timeout(ureq::Timeout::Connect)),
+            HttpWireFailure::BeforeSend {
+                kind: HttpError::Timeout,
+                detail: None,
+            }
+        );
+        assert_eq!(
+            library_failure(ureq::Error::Timeout(ureq::Timeout::Resolve)),
+            HttpWireFailure::BeforeSend {
+                kind: HttpError::Timeout,
+                detail: None,
+            }
+        );
+        assert_eq!(
+            library_failure(ureq::Error::Timeout(ureq::Timeout::Global)),
+            HttpWireFailure::AfterSend {
+                kind: HttpError::Timeout,
+                detail: None,
+            }
+        );
+        assert_eq!(
+            library_failure(ureq::Error::Io(std::io::Error::new(
+                std::io::ErrorKind::ConnectionRefused,
+                "synthetic-io"
+            ))),
+            HttpWireFailure::AfterSend {
+                kind: HttpError::Network,
+                detail: None,
+            }
+        );
+
+        let truncated = Fixture::new(|_, _| {
+            Some(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nshort".to_vec(),
+            )
+        });
+        let adapter = UreqTransport::with_roots(roots(&[&truncated]));
+        assert_eq!(
+            send_with(
+                &adapter,
+                HttpMethod::Put,
+                &truncated.origin,
+                &[],
+                b"synthetic",
+                1024,
+                |_| {},
+            )
+            .err(),
+            Some(HttpWireFailure::AfterSend {
+                kind: HttpError::Network,
+                detail: None,
+            })
+        );
+        assert_eq!(truncated.captured_len(), 1);
     }
 
-    fn request(url: &str) -> HttpRequest {
-        HttpRequest {
-            method: HttpMethod::Get,
-            url: Zeroizing::new(url.to_owned()),
-            headers: Vec::new(),
-            body: Zeroizing::new(Vec::new()),
-            max_response_bytes: 1024,
-            mutating: false,
-            connect_timeout_ms: 1_000,
-            total_timeout_ms: 2_000,
+    #[test]
+    fn plaintext_http_is_rejected_before_send_by_agent_https_only() {
+        for url in ["http://127.0.0.1/private", "http://192.168.1.1/private"] {
+            let failure = send_with(transport(), HttpMethod::Get, url, &[], b"", 1024, |_| {})
+                .expect_err("https_only agent must reject plaintext HTTP");
+            assert_eq!(
+                failure,
+                HttpWireFailure::BeforeSend {
+                    kind: HttpError::PlaintextDisallowed,
+                    detail: None,
+                }
+            );
         }
     }
 
     #[test]
-    fn plaintext_is_rejected_before_transport_even_on_lan() {
-        for url in ["http://127.0.0.1/private", "http://192.168.1.1/private"] {
-            assert!(
-                execute(request(url)).0 == Err(HttpError::PlaintextDisallowed),
-                "plaintext HTTP must be rejected before opening a connection"
-            );
-        }
+    fn zero_budget_and_zero_timeout_are_enforced() {
+        let unused = Fixture::new(|_, _| panic!("pre-send rejection must not open HTTP"));
+        let adapter = UreqTransport::with_roots(roots(&[&unused]));
+
+        assert_eq!(
+            send_with(
+                &adapter,
+                HttpMethod::Get,
+                &unused.origin,
+                &[],
+                b"",
+                1024,
+                |req| req.io_timeout = Duration::ZERO,
+            )
+            .err(),
+            Some(HttpWireFailure::BeforeSend {
+                kind: HttpError::Timeout,
+                detail: None,
+            })
+        );
+        assert_eq!(unused.captured_len(), 0);
+
+        let empty_ok = Fixture::new(|_, _| Some(body_response("200 OK", &[], b"")));
+        let adapter = UreqTransport::with_roots(roots(&[&empty_ok]));
+        let (status, _, body) = send_with(
+            &adapter,
+            HttpMethod::Get,
+            &empty_ok.origin,
+            &[],
+            b"",
+            0,
+            |_| {},
+        )
+        .expect("zero-byte budget must accept empty response");
+        assert_eq!(status, 200);
+        assert!(body.is_empty());
+
+        let one_byte = Fixture::new(|_, _| Some(body_response("200 OK", &[], b"x")));
+        let adapter = UreqTransport::with_roots(roots(&[&one_byte]));
+        assert_eq!(
+            send_with(
+                &adapter,
+                HttpMethod::Get,
+                &one_byte.origin,
+                &[],
+                b"",
+                0,
+                |_| {}
+            )
+            .err(),
+            Some(HttpWireFailure::AfterSend {
+                kind: HttpError::TooLarge,
+                detail: None,
+            })
+        );
+    }
+
+    #[test]
+    fn thirty_three_outbound_wire_headers_reach_the_wire_without_adapter_count_cap() {
+        let fixture = Fixture::new(|_, _| Some(body_response("200 OK", &[], b"ok")));
+        let adapter = UreqTransport::with_roots(roots(&[&fixture]));
+        let mut headers: Vec<_> = (0..32)
+            .map(|i| (format!("X-Caller-{i}"), Zeroizing::new("v".to_owned())))
+            .collect();
+        headers.push((
+            "Accept-Encoding".to_owned(),
+            Zeroizing::new("identity".to_owned()),
+        ));
+        let (status, _, body) = send_with(
+            &adapter,
+            HttpMethod::Get,
+            &fixture.origin,
+            &headers,
+            b"",
+            1024,
+            |_| {},
+        )
+        .expect("32 caller headers plus Accept-Encoding (33 wire headers) must be sent");
+        assert_eq!(status, 200);
+        assert_eq!(body.as_slice(), b"ok");
+        assert_eq!(fixture.captured_len(), 1);
+    }
+
+    #[test]
+    fn raw_headers_allow_over_64_headers_and_over_8k_unlisted_fields_within_64kib_cap() {
+        let many_headers = Fixture::new(|_, _| {
+            let mut reply =
+                b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 0\r\nETag: \"v1\"\r\n"
+                    .to_vec();
+            for i in 0..80 {
+                reply.extend_from_slice(format!("X-Pad-{i}: v\r\n").as_bytes());
+            }
+            reply.extend_from_slice(b"\r\n");
+            Some(reply)
+        });
+        let adapter = UreqTransport::with_roots(roots(&[&many_headers]));
+        let (status, headers, _) = send_with(
+            &adapter,
+            HttpMethod::Get,
+            &many_headers.origin,
+            &[],
+            b"",
+            1024,
+            |_| {},
+        )
+        .expect("responses with >64 headers inside 64 KiB block must pass through raw");
+        assert_eq!(status, 200);
+        assert!(headers.len() >= 83);
+        assert!(
+            headers
+                .iter()
+                .any(|(name, value)| name == "etag" && value.as_slice() == b"\"v1\"")
+        );
+
+        let large_unlisted = Fixture::new(|_, _| {
+            let mut reply =
+                b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 0\r\nX-Large-Unlisted: "
+                    .to_vec();
+            reply.extend_from_slice(&vec![b'u'; 9 * 1024]);
+            reply.extend_from_slice(b"\r\n\r\n");
+            Some(reply)
+        });
+        let adapter = UreqTransport::with_roots(roots(&[&large_unlisted]));
+        let (status, headers, _) = send_with(
+            &adapter,
+            HttpMethod::Get,
+            &large_unlisted.origin,
+            &[],
+            b"",
+            1024,
+            |_| {},
+        )
+        .expect("unlisted >8 KiB header inside 64 KiB block must pass through raw");
+        assert_eq!(status, 200);
+        assert!(
+            headers
+                .iter()
+                .any(|(name, value)| name == "x-large-unlisted" && value.len() == 9 * 1024)
+        );
+    }
+
+    #[test]
+    fn ureq_http_error_maps_to_after_send_network_while_bad_outbound_is_before_send() {
+        let http_err = ureq::http::Response::builder()
+            .status(1000)
+            .body(())
+            .expect_err("invalid status produces http::Error");
+        assert_eq!(
+            library_failure(ureq::Error::Http(http_err)),
+            HttpWireFailure::AfterSend {
+                kind: HttpError::Network,
+                detail: None,
+            }
+        );
+
+        let unused = Fixture::new(|_, _| panic!("malformed outbound request must not send"));
+        let adapter = UreqTransport::with_roots(roots(&[&unused]));
+        assert_eq!(
+            send_with(
+                &adapter,
+                HttpMethod::Get,
+                &unused.origin,
+                &[("Bad Header".to_owned(), Zeroizing::new("v".to_owned()))],
+                b"",
+                1024,
+                |_| {},
+            )
+            .err(),
+            Some(HttpWireFailure::BeforeSend {
+                kind: HttpError::InvalidUrl,
+                detail: None,
+            })
+        );
+        assert_eq!(unused.captured_len(), 0);
+    }
+
+    #[test]
+    fn eleven_mib_response_streams_beyond_ureq_10mib_default_within_budget() {
+        const ELEVEN_MIB: usize = 11 * 1024 * 1024;
+        let fixture = Fixture::new(|_, _| {
+            let payload = Zeroizing::new(vec![0x5a; ELEVEN_MIB]);
+            Some(body_response("200 OK", &[], &payload))
+        });
+        let adapter = UreqTransport::with_roots(roots(&[&fixture]));
+        let (status, _, body) = send_with(
+            &adapter,
+            HttpMethod::Get,
+            &fixture.origin,
+            &[],
+            b"",
+            ELEVEN_MIB as u64,
+            |req| req.io_timeout = Duration::from_secs(5),
+        )
+        .expect("11 MiB response within max_response_bytes must stream past ureq 10 MiB default");
+        assert_eq!(status, 200);
+        assert_eq!(body.len(), ELEVEN_MIB);
+        assert!(body.iter().all(|byte| *byte == 0x5a));
     }
 }
 // Test-only helper for crates/keelune_facade/src/http.rs.

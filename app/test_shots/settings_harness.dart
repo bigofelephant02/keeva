@@ -108,6 +108,7 @@ Future<GlobalKey> mountSettingsShot(
     directory: '/synthetic',
     kdbxMinor: 1,
     readOnly: false,
+    canRevealInFileManager: true,
   );
   api
     ..recent = phase == AccessPhase.welcome ? [] : [vault]
@@ -146,16 +147,8 @@ Future<void> selectSettingsCategory(
     await tapWorkspace(tester, 'settings-back');
   }
   if (workspaceKey('settings-category-$category').evaluate().isEmpty) {
-    if (category == 'history') {
-      await tapWorkspace(tester, 'settings-category-general');
-      return;
-    }
-    if (category == 'security' || category == 'clipboard') {
-      await tester.ensureVisible(
-        workspaceKey(
-          category == 'security' ? 'settings-idle' : 'settings-clipboard-time',
-        ),
-      );
+    if (category == 'security') {
+      await tester.ensureVisible(workspaceKey('settings-idle'));
       await tester.pumpAndSettle();
       return;
     }

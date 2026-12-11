@@ -212,3 +212,191 @@ fn unsubmitted_editor_input_requires_discard_even_when_the_rust_draft_is_clean()
         }
     }
 }
+
+#[test]
+fn menu_snapshot_exposes_semantic_status_title_and_actions_without_hardcoded_chinese() {
+    let core = Core::new();
+    let background = Context {
+        window: "background".into(),
+        ..Default::default()
+    };
+    let no_vault = core.menu_snapshot(background);
+    let status = no_vault
+        .status
+        .as_ref()
+        .expect("background emits semantic status");
+    assert_eq!(status.title_kind, StatusTitleKind::NoVault);
+    assert_eq!(status.vault_name, None);
+    let action_kinds: Vec<_> = status.actions.iter().map(|a| a.action).collect();
+    assert_eq!(
+        action_kinds,
+        [
+            MenuItemAction::OpenMain,
+            MenuItemAction::Generator,
+            MenuItemAction::Lock,
+            MenuItemAction::AppSettings,
+            MenuItemAction::Quit,
+        ]
+    );
+    assert!(!status.actions[2].enabled);
+    assert!(status.actions[1].enabled);
+
+    let [Effect::SetStatusItem { item: Some(item) }] = no_vault.reply.effects.as_slice() else {
+        panic!("expected status item effect");
+    };
+    assert!(
+        !item
+            .header
+            .chars()
+            .any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c))
+    );
+    for action in &item.actions {
+        assert!(
+            !action
+                .title
+                .chars()
+                .any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)),
+            "status action {} must not contain hardcoded Chinese",
+            action.id
+        );
+    }
+
+    let unlocked = crate::session::tests::unlocked(0);
+    let unlocked_snapshot = unlocked.menu_snapshot(main_window());
+    let unlocked_status = unlocked_snapshot.status.as_ref().unwrap();
+    assert_eq!(unlocked_status.title_kind, StatusTitleKind::Unlocked);
+    assert!(unlocked_status.vault_name.is_some());
+    assert!(unlocked_status.actions[2].enabled);
+    let exec = unlocked.menu_execute(
+        &unlocked_snapshot
+            .items
+            .iter()
+            .find(|i| i.action == MenuItemAction::Lock)
+            .unwrap()
+            .reference,
+        &main_window(),
+    );
+    assert_eq!(exec.command, Some(MenuItemAction::Lock));
+}
+
+#[test]
+fn import_and_export_vault_menu_permissions_match_session_and_writability() {
+    let core = Core::new();
+    let welcome = core.menu_snapshot(main_window());
+    assert!(
+        !welcome
+            .items
+            .iter()
+            .find(|i| i.id == "importVault")
+            .unwrap()
+            .enabled
+    );
+    assert!(
+        !welcome
+            .items
+            .iter()
+            .find(|i| i.id == "exportVault")
+            .unwrap()
+            .enabled
+    );
+
+    let unlocked = crate::session::tests::unlocked(0);
+    let session = unlocked.workspace_start(1).unwrap().session;
+    let ctx = Context {
+        session: Some(session.clone()),
+        ..main_window()
+    };
+    let writable = unlocked.menu_snapshot(ctx.clone());
+    assert!(
+        writable
+            .items
+            .iter()
+            .find(|i| i.id == "importVault")
+            .unwrap()
+            .enabled
+    );
+    assert!(
+        writable
+            .items
+            .iter()
+            .find(|i| i.id == "exportVault")
+            .unwrap()
+            .enabled
+    );
+
+    // Settings window disables workspace import/export.
+    let settings = unlocked.menu_snapshot(Context {
+        window: "settings".into(),
+        session: Some(session.clone()),
+        ..Default::default()
+    });
+    assert!(
+        !settings
+            .items
+            .iter()
+            .find(|i| i.id == "importVault")
+            .unwrap()
+            .enabled
+    );
+    assert!(
+        !settings
+            .items
+            .iter()
+            .find(|i| i.id == "exportVault")
+            .unwrap()
+            .enabled
+    );
+
+    // Draft open disables importVault, leaves exportVault enabled.
+    let draft_view = unlocked
+        .begin_draft(
+            &session,
+            draft::Target::New {
+                template: draft::Template::Login,
+                group: None,
+            },
+        )
+        .unwrap();
+    let with_draft = unlocked.menu_snapshot(ctx.clone());
+    assert!(
+        !with_draft
+            .items
+            .iter()
+            .find(|i| i.id == "importVault")
+            .unwrap()
+            .enabled
+    );
+    assert!(
+        with_draft
+            .items
+            .iter()
+            .find(|i| i.id == "exportVault")
+            .unwrap()
+            .enabled
+    );
+    unlocked
+        .discard_draft(&session, &draft_view.revision)
+        .unwrap();
+
+    // Read-only vault disables importVault, keeps exportVault enabled.
+    unlocked.with(|s| {
+        s.access.target.as_mut().unwrap().read_only = true;
+    });
+    let readonly = unlocked.menu_snapshot(ctx);
+    assert!(
+        !readonly
+            .items
+            .iter()
+            .find(|i| i.id == "importVault")
+            .unwrap()
+            .enabled
+    );
+    assert!(
+        readonly
+            .items
+            .iter()
+            .find(|i| i.id == "exportVault")
+            .unwrap()
+            .enabled
+    );
+}

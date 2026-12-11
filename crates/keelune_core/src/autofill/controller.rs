@@ -3,26 +3,27 @@
 use super::{Core, Event, Outcome, Reply, Token};
 use crate::autofill::{AutofillView, registration::Registration, runtime::Runtime};
 use keelune_platform::LocalIpcEvent;
-use std::{path::Path, time::Instant};
+use std::path::Path;
 
 #[derive(Default)]
 pub(super) struct Service {
     registration: Option<Registration>,
     runtime: Runtime,
-    clock: Option<(u64, Instant)>,
+    clock: Option<(u64, u64)>,
     epoch: u64,
     open: Option<Token>,
     stopped: bool,
 }
 
 impl Service {
-    fn now(&mut self, supplied: Option<u64>) -> u64 {
+    fn now(&mut self, supplied: Option<u64>, clock: &dyn crate::Clock) -> u64 {
+        let monotonic_ms = clock.monotonic_ms();
         if let Some(now) = supplied {
-            self.clock = Some((now, Instant::now()));
+            self.clock = Some((now, monotonic_ms));
             return now;
         }
-        self.clock.map_or(0, |(now, at)| {
-            now.saturating_add(at.elapsed().as_millis().try_into().unwrap_or(u64::MAX))
+        self.clock.map_or(0, |(now, at_monotonic_ms)| {
+            now.saturating_add(monotonic_ms.saturating_sub(at_monotonic_ms))
         })
     }
 
@@ -46,13 +47,13 @@ impl Service {
                 s.epoch,
                 s.unlocked.as_ref().map(|v| v.snapshot),
                 s.access.stopped,
-                s.verified_web_totp_save.take(),
-                s.failed_web_totp_save.take(),
+                s.save.verified_web_totp.take(),
+                s.save.failed_web_totp.take(),
             )
         });
         if let Some((bind_id, code)) = failed {
             self.runtime
-                .failed_web_save(core, &bind_id, code, now, reply);
+                .failed_web_save(core, &bind_id, code.code(), now, reply);
             // Failed and uncertain saves never retain any browser grant. Their
             // safe terminal view is not a request or a release authorization.
             self.runtime.invalidate(core, now, reply);
@@ -109,6 +110,12 @@ impl Core {
             .runtime
             .web_view(self, now_ms)
     }
+    pub fn can_save_web_totp_bind(&self, confirm: crate::WebTotpBindConfirm) -> bool {
+        let mut service = self.autofill.lock().unwrap_or_else(|e| e.into_inner());
+        let clock = self.clock_source();
+        let now = service.now(None, clock.as_ref());
+        service.runtime.can_save_web(self, &confirm, now)
+    }
     pub fn confirm_web_totp_bind(&self, confirm: crate::WebTotpBindConfirm) -> Reply {
         self.autofill_action(None, |s, now, r| {
             s.runtime.confirm_web(self, confirm, now, r)
@@ -134,7 +141,8 @@ impl Core {
     ) -> Reply {
         let mut service = self.autofill.lock().unwrap_or_else(|e| e.into_inner());
         let before = service.view();
-        let now = service.now(time);
+        let clock = self.clock_source();
+        let now = service.now(time, clock.as_ref());
         let mut reply = Reply::default();
         service.reconcile(self, now, &mut reply);
         f(&mut service, now, &mut reply);
@@ -215,14 +223,10 @@ impl Core {
             let decoded = crate::autofill::decode_web_image(&job.bytes);
             job.bytes = crate::Zeroizing::new(Vec::new());
             let now = job.now.saturating_add(
-                job.started
-                    .elapsed()
-                    .as_millis()
-                    .try_into()
-                    .unwrap_or(u64::MAX),
+                self.clock_source()
+                    .monotonic_ms()
+                    .saturating_sub(job.started_monotonic_ms),
             );
-            #[cfg(test)]
-            let now = crate::autofill::decode_test::finish_time(now);
             reply.append(self.autofill_action(Some(now), |service, now, reply| {
                 service
                     .runtime
@@ -292,7 +296,8 @@ impl Core {
 
     pub(super) fn autofill_claim(&self, token: Token) -> Option<bool> {
         let mut s = self.autofill.lock().unwrap_or_else(|e| e.into_inner());
-        let now = s.now(None);
+        let clock = self.clock_source();
+        let now = s.now(None, clock.as_ref());
         if let Some(result) = s.runtime.claim_write(token, now) {
             return Some(result);
         }
@@ -307,19 +312,44 @@ impl Core {
 mod tests {
     use super::*;
     use crate::autofill::{EXTENSION_ORIGIN, Identity, decode_test};
-    use crate::{Effect, Zeroizing};
+    use crate::{Clock, Effect, Zeroizing};
     use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
     use serde_json::{Value, json};
     use snow::{Builder, TransportState};
     use std::{
         collections::VecDeque,
         io::Cursor,
-        sync::{Arc, Barrier, mpsc},
+        sync::{
+            Arc, Barrier,
+            atomic::{AtomicU64, Ordering},
+            mpsc,
+        },
         thread,
         time::Duration,
     };
     const NOW: u64 = 59_000;
     const LINK: &str = "synthetic-web-decode";
+
+    #[derive(Default)]
+    struct FakeClock(AtomicU64);
+
+    impl FakeClock {
+        fn new(ms: u64) -> Self {
+            Self(AtomicU64::new(ms))
+        }
+        fn advance(&self, delta_ms: u64) {
+            self.0.fetch_add(delta_ms, Ordering::SeqCst);
+        }
+    }
+
+    impl crate::Clock for FakeClock {
+        fn wall_ms(&self) -> u64 {
+            self.0.load(Ordering::SeqCst)
+        }
+        fn monotonic_ms(&self) -> u64 {
+            self.0.load(Ordering::SeqCst)
+        }
+    }
 
     fn packet(kind: &str, cipher: &[u8]) -> Zeroizing<Vec<u8>> {
         Zeroizing::new(
@@ -376,8 +406,17 @@ mod tests {
         packet("transport", &cipher[..size])
     }
     fn setup() -> (Arc<Core>, tempfile::TempDir, TransportState) {
+        setup_with_clock(Arc::new(crate::SystemClock::default()))
+    }
+
+    fn setup_with_clock(
+        clock: Arc<dyn crate::Clock>,
+    ) -> (Arc<Core>, tempfile::TempDir, TransportState) {
         let directory = tempfile::tempdir().unwrap();
-        let core = Arc::new(Core::new());
+        let core = Arc::new(Core::with_config_and_clock(
+            crate::CoreConfig::default(),
+            clock,
+        ));
         core.start(directory.path().into());
         crate::session::tests::unlock_fixture(
             &core,
@@ -676,12 +715,23 @@ mod tests {
     #[test]
     fn real_ipc_decode_uses_finish_time_for_idle_and_request_expiry() {
         for request_expiry in [false, true] {
-            let (core, _directory, mut client) = setup();
+            let clock = Arc::new(FakeClock::new(NOW));
+            let (core, _directory, mut client) = setup_with_clock(clock.clone());
             core.configure(if request_expiry { 120_000 } else { 1_000 }, 1000);
             core.activity(NOW);
             let bytes = image("Time");
             begin(&core, &mut client, &bytes);
-            decode_test::install_finish_time(NOW + if request_expiry { 60_000 } else { 1_000 });
+            let decode_clock = clock.clone();
+            decode_test::install(Box::new(move |bytes| {
+                decode_clock.advance(if request_expiry { 60_000 } else { 1_000 });
+                crate::totp::qr::decode(
+                    bytes,
+                    &crate::totp::qr::Limits {
+                        max_bytes: crate::autofill::web_totp::MAX_UPLOAD_BYTES,
+                        ..Default::default()
+                    },
+                )
+            }));
             let reply = receive(&core, chunk(&mut client, &bytes));
             assert!(
                 !reply
@@ -706,5 +756,211 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn caller_actions_without_now_advance_service_clock_via_injected_clock() {
+        let clock = Arc::new(FakeClock::new(NOW));
+        let (core, _directory, mut client) = setup_with_clock(clock.clone());
+        core.configure(120_000, 1_000);
+        core.activity(NOW);
+        let bytes = image("PendingConfirm");
+        begin(&core, &mut client, &bytes);
+        let pending_reply = receive(&core, chunk(&mut client, &bytes));
+        let frames = deliver(&core, pending_reply);
+        assert_eq!(plaintext(&mut client, &frames[0])["type"], "webTotpPending");
+        let view = core.web_totp_bind_view(NOW as i64).unwrap();
+
+        clock.advance(60_000);
+        let confirm = core.confirm_web_totp_bind(crate::WebTotpBindConfirm {
+            bind_id: view.bind_id,
+            target: crate::WebTotpBindTarget::NewLogin {
+                title: "Synthetic".into(),
+                username: "Synthetic".into(),
+                url: "https://example.invalid/totp".into(),
+            },
+            overwrite_confirmed: false,
+            cross_site_confirmed: false,
+        });
+        assert!(
+            !confirm
+                .effects
+                .iter()
+                .any(|e| matches!(e, Effect::ReadFile { .. } | Effect::AtomicReplace { .. }))
+        );
+        let frames = deliver(&core, confirm);
+        assert_eq!(plaintext(&mut client, &frames[0])["code"], "timeout");
+        let expired_view = core.web_totp_bind_view(NOW as i64).unwrap();
+        assert!(matches!(
+            expired_view.phase,
+            crate::WebTotpBindPhase::Failed {
+                error: crate::WebTotpBindError::Timeout
+            }
+        ));
+
+        // Upload timeout also fires when system_event(DidWake) wakes autofill without caller now_ms.
+        let wake_clock = Arc::new(FakeClock::new(NOW));
+        let (core, _directory, mut client) = setup_with_clock(wake_clock.clone());
+        core.configure(120_000, 1_000);
+        core.activity(NOW);
+        begin(&core, &mut client, &bytes);
+        wake_clock.advance(crate::autofill::web_totp::UPLOAD_TIMEOUT_MS);
+        let wake = core.system_event(crate::SystemEvent::DidWake);
+        assert!(
+            wake.events
+                .iter()
+                .any(|e| matches!(e, Event::WebTotpBindChanged))
+        );
+        let failed = core
+            .web_totp_bind_view(wake_clock.wall_ms() as i64)
+            .unwrap();
+        assert!(matches!(
+            failed.phase,
+            crate::WebTotpBindPhase::Failed {
+                error: crate::WebTotpBindError::Timeout
+            }
+        ));
+    }
+
+    #[test]
+    fn per_snapshot_lookup_cache_is_shared_across_requests_bind_and_system_and_clears_on_lock() {
+        let (core, _directory, mut client) = setup();
+        assert_eq!(core.with(|s| s.system_fill.lookup_build_count()), 0);
+
+        // 1. Browser extension query builds the cache once.
+        let browser_query = receive(
+            &core,
+            command(
+                &mut client,
+                json!({
+                    "type": "query",
+                    "requestId": request_id(),
+                    "context": context(),
+                    "intent": "fill",
+                    "fieldSet": "usernamePassword",
+                }),
+            ),
+        );
+        let frames = deliver(&core, browser_query);
+        assert_eq!(plaintext(&mut client, &frames[0])["type"], "candidates");
+        assert_eq!(core.with(|s| s.system_fill.lookup_build_count()), 1);
+
+        // 2. System autofill query on the same snapshot reuses the exact same cache (build_count stays 1).
+        let sys_query = crate::SystemFillQuery {
+            target: crate::SystemFillTarget {
+                app_id: Some("com.android.chrome".into()),
+                web_domain: Some("example.invalid".into()),
+                web_scheme: Some("https".into()),
+                web_origin_verified_by_os: false,
+            },
+            field_set: crate::SystemFillFieldSet::UsernamePassword,
+            search: None,
+            require_username_and_password: false,
+        };
+        let _ = core.system_autofill_query(&sys_query, NOW);
+        assert_eq!(core.with(|s| s.system_fill.lookup_build_count()), 1);
+
+        // 3. Web TOTP bind view on the same snapshot also reuses the same cache (build_count stays 1).
+        let bytes = image("CacheShare");
+        begin(&core, &mut client, &bytes);
+        let pending_reply = receive(&core, chunk(&mut client, &bytes));
+        let _ = deliver(&core, pending_reply);
+        let view = core.web_totp_bind_view(NOW as i64).unwrap();
+        assert!(matches!(
+            view.phase,
+            crate::WebTotpBindPhase::PendingConfirm
+        ));
+        assert_eq!(core.with(|s| s.system_fill.lookup_build_count()), 1);
+
+        // 4. Locking immediately clears the cache.
+        core.lock();
+        assert!(!core.with(|s| s.system_fill.has_lookup_cache()));
+    }
+
+    #[test]
+    fn can_save_web_totp_bind_matches_confirm_validation_across_states() {
+        let clock = Arc::new(FakeClock::new(NOW));
+        let (core, _directory, mut client) = setup_with_clock(clock.clone());
+        let bytes = image("CanSave");
+        begin(&core, &mut client, &bytes);
+        let frames = deliver(&core, receive(&core, chunk(&mut client, &bytes)));
+        assert_eq!(plaintext(&mut client, &frames[0])["type"], "webTotpPending");
+
+        let view = core.web_totp_bind_view(NOW as i64).unwrap();
+        let valid = crate::WebTotpBindConfirm {
+            bind_id: view.bind_id.clone(),
+            target: crate::WebTotpBindTarget::NewLogin {
+                title: "Synthetic".into(),
+                username: "Synthetic".into(),
+                url: "https://example.invalid/totp".into(),
+            },
+            overwrite_confirmed: false,
+            cross_site_confirmed: false,
+        };
+        assert!(core.can_save_web_totp_bind(valid.clone()));
+        assert!(!core.can_save_web_totp_bind(crate::WebTotpBindConfirm {
+            bind_id: "wrong-bind".into(),
+            ..valid.clone()
+        }));
+        assert!(!core.can_save_web_totp_bind(crate::WebTotpBindConfirm {
+            target: crate::WebTotpBindTarget::NewLogin {
+                title: "   ".into(),
+                username: "Synthetic".into(),
+                url: "https://example.invalid/totp".into(),
+            },
+            ..valid.clone()
+        }));
+        assert!(!core.can_save_web_totp_bind(crate::WebTotpBindConfirm {
+            target: crate::WebTotpBindTarget::NewLogin {
+                title: "Synthetic".into(),
+                username: "Synthetic".into(),
+                url: "ftp://example.invalid/totp".into(),
+            },
+            ..valid.clone()
+        }));
+
+        // Active edit draft blocks saving.
+        let ws = core.workspace_start(1).unwrap().session;
+        let _draft = core
+            .begin_draft(
+                &ws,
+                crate::draft::Target::New {
+                    template: crate::draft::Template::Login,
+                    group: None,
+                },
+            )
+            .unwrap();
+        assert!(!core.can_save_web_totp_bind(valid.clone()));
+
+        // Read-only vault blocks saving.
+        core.with(|s| {
+            s.unlocked.as_mut().unwrap().drafts = Default::default();
+            s.access.target.as_mut().unwrap().read_only = true;
+        });
+        assert!(!core.can_save_web_totp_bind(valid.clone()));
+
+        // Expired capture lifetime blocks saving.
+        core.with(|s| {
+            s.access.target.as_mut().unwrap().read_only = false;
+        });
+        assert!(core.can_save_web_totp_bind(valid.clone()));
+        clock.advance(60_000);
+        assert!(!core.can_save_web_totp_bind(valid.clone()));
+
+        // Locked vault blocks saving.
+        let (locked_core, _dir2, mut client2) = setup();
+        begin(&locked_core, &mut client2, &bytes);
+        let _ = deliver(
+            &locked_core,
+            receive(&locked_core, chunk(&mut client2, &bytes)),
+        );
+        let locked_view = locked_core.web_totp_bind_view(NOW as i64).unwrap();
+        let locked_valid = crate::WebTotpBindConfirm {
+            bind_id: locked_view.bind_id,
+            ..valid
+        };
+        assert!(locked_core.can_save_web_totp_bind(locked_valid.clone()));
+        locked_core.lock();
+        assert!(!locked_core.can_save_web_totp_bind(locked_valid));
     }
 }

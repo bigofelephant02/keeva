@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
 use base64::{engine::general_purpose as base64_engine, Engine as _};
-use thiserror::Error;
-
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
+use zeroize::Zeroizing;
 
 #[cfg(feature = "save_kdbx4")]
 use crate::format::xml_db::tags::join_tags;
@@ -107,11 +107,18 @@ impl Entry {
         for field in self.string_fields {
             let fval = field.value.value.unwrap_or_default();
             let value = if field.value.protected {
-                let fval = base64_engine::STANDARD.decode(fval)?;
-                let fval = inner_decryptor.decrypt(&fval)?;
-                let fval = String::from_utf8_lossy(&fval).to_string();
+                let fval = Zeroizing::new(fval);
+                let decoded = Zeroizing::new(base64_engine::STANDARD.decode(fval.as_str())?);
+                let mut decrypted = inner_decryptor.decrypt(&decoded)?;
+                let plaintext = match String::from_utf8(std::mem::take(&mut *decrypted)) {
+                    Ok(s) => s,
+                    Err(err) => {
+                        let bytes = Zeroizing::new(err.into_bytes());
+                        String::from_utf8_lossy(&bytes).into_owned()
+                    }
+                };
 
-                crate::db::Value::protected(fval)
+                crate::db::Value::protected(plaintext)
             } else {
                 crate::db::Value::unprotected(fval)
             };
@@ -626,5 +633,41 @@ mod tests {
         assert!(deserialized.0.tags.is_none());
         assert!(deserialized.0.string_fields.is_empty());
         assert!(deserialized.0.binary_fields.is_empty());
+    }
+
+    #[cfg(feature = "save_kdbx4")]
+    #[test]
+    fn protected_string_fields_decrypt_without_truncation_and_reject_invalid_base64() {
+        let key = [0x42_u8; 32];
+        let mut enc = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
+        let ct = enc.encrypt("synthetic-pass-🔑".as_bytes()).unwrap();
+        let encoded = base64_engine::STANDARD.encode(&*ct);
+        let entry: Entry = quick_xml::de::from_str(&format!(
+            r#"<Entry><UUID>AAECAwQFBgcICQoLDA0ODw==</UUID><String><Key>Password</Key><Value Protected="True">{}</Value></String></Entry>"#,
+            encoded
+        ))
+        .unwrap();
+        let mut db = crate::db::Database::new();
+        let eid = crate::db::EntryId::from_uuid(entry.uuid.0);
+        let mut dec = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
+        let mut root = db.root_mut();
+        let target = root.add_entry_with_id(eid).unwrap();
+        entry
+            .xml_to_db_handle(target, &HashMap::new(), &HashMap::new(), &mut *dec)
+            .unwrap();
+        assert_eq!(db.entry(eid).unwrap().get_password(), Some("synthetic-pass-🔑"));
+        assert!(db.entry(eid).unwrap().fields["Password"].is_protected());
+
+        let invalid_b64: Entry = quick_xml::de::from_str(
+            r#"<Entry><UUID>AQIDBAUGBwgJCgsMDQ4PEA==</UUID><String><Key>Password</Key><Value Protected="True">@@@</Value></String></Entry>"#,
+        )
+        .unwrap();
+        let eid2 = crate::db::EntryId::from_uuid(invalid_b64.uuid.0);
+        let mut root = db.root_mut();
+        let target2 = root.add_entry_with_id(eid2).unwrap();
+        assert!(matches!(
+            invalid_b64.xml_to_db_handle(target2, &HashMap::new(), &HashMap::new(), &mut *dec),
+            Err(UnprotectError::Base64(_))
+        ));
     }
 }

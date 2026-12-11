@@ -158,7 +158,8 @@ pub enum SourceMode {
 #[serde(deny_unknown_fields)]
 pub struct SourceSelection {
     pub source: VaultSource,
-    pub display_name: String,
+    #[serde(default)]
+    pub display_name: Option<String>,
     pub directory: Option<String>,
     pub writable: Option<bool>,
 }
@@ -330,6 +331,45 @@ pub fn normalize_webdav_base_url(input: &str) -> Result<String, RemoteError> {
     Ok(url.into())
 }
 
+/// Validates and appends a single `.kdbx` suffix to a user-provided vault name.
+pub(super) fn join_vault_file_name(name: &str) -> Result<String, RemoteError> {
+    let name = name.trim();
+    if name.is_empty()
+        || name == "."
+        || name.len() > 255
+        || name.contains(['/', '\\'])
+        || name.contains("..")
+        || name.chars().any(char::is_control)
+    {
+        return Err(RemoteError::InvalidPath);
+    }
+    let file_name = if name.to_ascii_lowercase().ends_with(".kdbx") {
+        name.to_owned()
+    } else {
+        format!("{name}.kdbx")
+    };
+    if file_name.len() > 255 {
+        return Err(RemoteError::InvalidPath);
+    }
+    Ok(file_name)
+}
+
+/// Shared remote vault path builder parameterized by provider folder normalization
+/// and final path-segment verification.
+pub(super) fn join_vault_path_with<E>(
+    folder_path: &str,
+    name: &str,
+    invalid_path: E,
+    normalize_folder: impl Fn(&str) -> Result<String, E>,
+    verify_segment: impl FnOnce(&str, &str) -> Result<(), E>,
+) -> Result<(String, String), E> {
+    let file_name = join_vault_file_name(name).map_err(|_| invalid_path)?;
+    let folder = normalize_folder(folder_path)?;
+    let path = normalize_folder(&format!("{}/{file_name}", folder.trim_end_matches('/')))?;
+    verify_segment(&path, &file_name)?;
+    Ok((path, file_name))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -338,7 +378,7 @@ mod tests {
     fn local_adapters_preserve_platform_selection_and_read_semantics() {
         let file = FileSelection {
             reference: "synthetic-local-reference".into(),
-            display_name: "Synthetic local vault".into(),
+            display_name: Some("Synthetic local vault".into()),
             directory: Some("synthetic-directory".into()),
             writable: Some(false),
         };

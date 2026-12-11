@@ -13,8 +13,12 @@ import xml.etree.ElementTree as ET
 import chrome_host
 
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+EXTENSION_MANIFEST = REPO_ROOT / 'extensions/chrome/manifest.json'
+
+
 def check_manifest(file, helper):
-    key = json.loads(Path('extensions/chrome/manifest.json').read_text())['key']
+    key = json.loads(EXTENSION_MANIFEST.read_text(encoding='utf-8'))['key']
     digest = hashlib.sha256(base64.b64decode(key)).hexdigest()[:32]
     extension = ''.join(chr(ord('a') + int(char, 16)) for char in digest)
     assert json.loads(file.read_text()) == {
@@ -43,7 +47,11 @@ with tempfile.TemporaryDirectory() as temp:
         entitlements = plistlib.loads(subprocess.check_output(
             ['codesign', '-d', '--entitlements', '-', '--xml', binary]))
         assert entitlements['com.apple.security.app-sandbox'] is True
-        assert 'A4KKS99F42.keelune' in entitlements['com.apple.security.application-groups']
+        assert '/Library/Caches/tech.taicheng.keelune.ipc/' in entitlements[
+            'com.apple.security.temporary-exception.files.home-relative-path.read-write'
+        ]
+        assert 'com.apple.security.application-groups' not in entitlements
+        assert 'keychain-access-groups' not in entitlements
     manifest = payload / 'Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keelune.json'
     check_manifest(manifest, helper)
 

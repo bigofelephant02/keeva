@@ -1,7 +1,10 @@
 //! Exercise the same facade that the generated Dart calls. Only the file picker,
 //! device capability are substituted. The host reads bounded bytes.
 #![cfg(unix)]
-use keelune_facade::api::{access::*, session::*, workspace::*, workspace_draft::*};
+use keelune_facade::api::{
+    access::*, close::*, menu::*, session::*, vault::UnavailableReasonView, workspace::*,
+    workspace_draft::*,
+};
 use keepass::{
     Database, DatabaseKey,
     config::{DatabaseVersion, KdfConfig},
@@ -17,6 +20,7 @@ use std::{
 #[derive(Default)]
 struct Host {
     pick: Option<PathBuf>,
+    omit_display_name: bool,
     refs: HashMap<String, PathBuf>,
     sequence: usize,
     deny_next_access: bool,
@@ -46,7 +50,11 @@ impl Host {
                 EffectView::PickOpenFile { token, .. } => {
                     let file = self.pick.take().map(|path| {
                         let reference = self.issue();
-                        let display_name = path.file_name().unwrap().to_str().unwrap().to_owned();
+                        let display_name = if self.omit_display_name {
+                            None
+                        } else {
+                            Some(path.file_name().unwrap().to_str().unwrap().to_owned())
+                        };
                         self.refs.insert(reference.clone(), path);
                         FileSelectionView {
                             reference,
@@ -117,11 +125,14 @@ impl Host {
 
     fn submit(&mut self, kind: AccessIntentKind, id: Option<&str>, secret: Option<&str>) {
         self.drive(
-            submit_access(AccessIntent {
-                kind,
-                id: id.map(Into::into),
-                secret: secret.map(Into::into),
-            })
+            submit_access_at(
+                AccessIntent {
+                    kind,
+                    id: id.map(Into::into),
+                    secret: secret.map(Into::into),
+                },
+                0,
+            )
             .unwrap(),
         );
     }
@@ -167,11 +178,24 @@ fn reauthorize_preserves_file_identity_and_compound_unlock_survives_history_remo
     assert_eq!(access_view().target.unwrap().id, row.id);
     host.deny_next_access = true;
     host.submit(I::UnlockWithPassword, id, Some(password));
+    let denied_view = access_view();
     assert!(
-        access_view()
+        denied_view
             .actions
             .iter()
             .any(|a| a.kind == I::Reauthorize && a.enabled && a.id.as_deref() == id)
+    );
+    assert_eq!(
+        denied_view.recovery,
+        Some(AccessRecoveryView {
+            reason: UnavailableReasonView::PermissionDenied,
+            actions: vec![RecoveryActionView {
+                kind: RecoveryActionKindView::PickOriginalFile,
+                id: Some(row.id.clone()),
+                enabled: true,
+                is_primary: true,
+            }],
+        })
     );
     host.pick = Some(other.clone());
     host.submit(I::Reauthorize, id, None);
@@ -194,7 +218,54 @@ fn reauthorize_preserves_file_identity_and_compound_unlock_survives_history_remo
     assert_eq!(access_view().phase, AccessPhase::Unlocked);
     let workspace = workspace_start(None).unwrap();
     assert!(workspace.write_restriction.is_none());
-    assert!(workspace_begin_draft(workspace.session, None, None).is_ok());
+    let menu = menu_snapshot(MenuContextView {
+        window: "main".into(),
+        modal: false,
+        busy: false,
+        unsubmitted: false,
+        in_recycle: false,
+        session: Some(workspace.session.clone()),
+        entry: None,
+        group: None,
+        focus: None,
+        text_actions: Vec::new(),
+    });
+    assert!(matches!(
+        menu.reply.effects.as_slice(),
+        [EffectView::SetStatusItem {
+            item: Some(StatusItemView {
+                title_kind: Some(StatusTitleKindView::Unlocked),
+                vault_name: Some(name),
+                ..
+            })
+        }] if name == "work.kdbx"
+    ));
+    assert!(
+        workspace_begin_draft(
+            workspace.session.clone(),
+            Some("s/e".into()),
+            Some("g".into()),
+        )
+        .is_err()
+    );
+    let draft = workspace_begin_draft(workspace.session.clone(), None, None)
+        .unwrap_or_else(|err| panic!("begin_draft failed: {:?}", err.kind));
+    assert!(draft.supports_totp);
+    assert!(draft.entry_id.is_none());
+    assert!(draft.fields.iter().any(|field| field.is_secret
+        && field.template_field_kind == Some(TemplateFieldKindView::Password)));
+    workspace_discard_draft(workspace.session, draft.revision)
+        .unwrap_or_else(|err| panic!("discard_draft failed: {:?}", err.kind));
+    if let CloseCoordinationStepView::PromptWindow { request_id, .. } =
+        begin_close_coordination(CloseCoordinationKindView::Termination, vec!["gen".into()])
+    {
+        assert_eq!(
+            timeout_close_coordination(request_id),
+            CloseCoordinationStepView::NoOp
+        );
+    } else {
+        panic!("expected close coordination prompt for secondary window");
+    }
     assert!(
         access_view().recent.is_empty(),
         "unlock must not reinsert a removed record"
@@ -206,6 +277,45 @@ fn reauthorize_preserves_file_identity_and_compound_unlock_survives_history_remo
     assert_ne!(other.id, row.id);
     assert_eq!(other.kdbx_minor, Some(1));
     assert_eq!(host.status_item_removals, 0);
+
+    // Also verify the facade flow when OS omits display_name across open, unlock, and status projection.
+    host.drive(lock());
+    let missing_vault = temp.path().join("opaque.kdbx");
+    create_fixture(&missing_vault, "synthetic-pw", None, 1);
+    host.omit_display_name = true;
+    host.pick = Some(missing_vault);
+    host.submit(I::OpenFile, None, None);
+    let missing_row = access_view().target.unwrap();
+    assert_eq!(missing_row.file_name, None);
+    host.submit(
+        I::UnlockWithPassword,
+        Some(&missing_row.id),
+        Some("synthetic-pw"),
+    );
+    assert_eq!(access_view().phase, AccessPhase::Unlocked);
+    let missing_menu = menu_snapshot(MenuContextView {
+        window: "main".into(),
+        modal: false,
+        busy: false,
+        unsubmitted: false,
+        in_recycle: false,
+        session: None,
+        entry: None,
+        group: None,
+        focus: None,
+        text_actions: Vec::new(),
+    });
+    assert!(matches!(
+        missing_menu.reply.effects.as_slice(),
+        [EffectView::SetStatusItem {
+            item: Some(StatusItemView {
+                title_kind: Some(StatusTitleKindView::Unlocked),
+                vault_name: None,
+                ..
+            })
+        }]
+    ));
+
     host.drive(shutdown());
     assert_eq!(host.status_item_removals, 1);
 }

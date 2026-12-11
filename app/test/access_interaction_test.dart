@@ -22,10 +22,10 @@ import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:keelune/ui/glyphs.dart';
 import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 
-import '../test/support/access_fixture.dart';
+import '../test/support/generator_fixture.dart';
 import '../test/support/mobile_settings_flow.dart';
 
 import 'package:keelune/src/rust/api/vault.dart';
@@ -47,22 +47,26 @@ VaultSummary _v(
   bool unavailable = false,
   bool readOnly = false,
   UnavailableReasonView? reason,
-}) => VaultSummary(
-  sourceKind: VaultSourceKindView.local,
-  id: ref,
-  displayName: 'Vault $ref',
-  fileName: '$ref.kdbx',
-  directory: '~/Documents',
-  kdbxMinor: 1,
-  unavailableReason:
-      reason ?? (unavailable ? UnavailableReasonView.unreadable : null),
-  readOnly: readOnly,
-);
+}) {
+  final effectiveReason =
+      reason ?? (unavailable ? UnavailableReasonView.unreadable : null);
+  return VaultSummary(
+    sourceKind: VaultSourceKindView.local,
+    id: ref,
+    displayName: 'Vault $ref',
+    fileName: '$ref.kdbx',
+    directory: '~/Documents',
+    kdbxMinor: 1,
+    unavailableReason: effectiveReason,
+    readOnly: readOnly,
+    canRevealInFileManager: effectiveReason == null,
+  );
+}
 
 void main() {
   Finder commandGlyph(Glyph glyph) =>
       find.byWidgetPredicate((w) => w is GlyphIcon && w.glyph == glyph);
-  final api = AccessFixture();
+  final api = GeneratorFixture();
   RustLib.initMock(api: api);
 
   testWidgets('手机从设置返回，保留有效任务；期间锁定后回到当前库的解锁页', (t) async {
@@ -332,12 +336,11 @@ void main() {
     await t.enterText(field('name'), '  ');
     await submit();
     expect(find.text('请输入库名。'), findsOneWidget);
-    expect(find.text('请输入主密码。'), findsOneWidget);
-    expect(find.text('请确认主密码。'), findsOneWidget);
     expect(focused(t, const Key('create-name')), isTrue);
 
     await t.enterText(field('name'), '合成库');
     await submit();
+    expect(find.text('请输入主密码。'), findsOneWidget);
     expect(focused(t, const Key('create-password')), isTrue);
     api.strengthScore = 4;
     addTearDown(() => api.strengthScore = 2);
@@ -420,13 +423,17 @@ void main() {
     expect(submit.hitTestable(), findsOneWidget);
     final nameError = tester.getRect(find.text('请输入库名。'));
     final locationLabel = tester.getRect(find.text('存储位置'));
+    expect(locationLabel.top, greaterThan(nameError.bottom));
+    final nameErrorGap = locationLabel.top - nameError.bottom;
+
+    await tester.enterText(name, '合成库');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(api.created, isEmpty);
     final confirmError = tester.getRect(find.text('两次输入的主密码不同。'));
     final keyFile = tester.getRect(find.byKey(const Key('create-key-file')));
-    expect(locationLabel.top, greaterThan(nameError.bottom));
-    expect(
-      keyFile.top - confirmError.bottom,
-      closeTo(locationLabel.top - nameError.bottom, 1),
-    );
+    expect(keyFile.top - confirmError.bottom, closeTo(nameErrorGap, 1));
   });
 
   testWidgets('新建密码库字段紧凑无多余校验空白并采用统一字段间距', (tester) async {
@@ -1026,7 +1033,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key('info-a')));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: panel, matching: vaultMark), findsOneWidget);
+    expect(find.descendant(of: panel, matching: vaultMark), findsNothing);
+    expect(find.byKey(const Key('vault-info-close')), findsNothing);
     expect(
       tester.getRect(panel).left,
       closeTo(menu.right + KPopover.anchorGap, 1),
@@ -1038,8 +1046,8 @@ void main() {
       );
     }
 
-    // 关闭按钮。
-    await tester.tap(find.byKey(const Key('vault-info-close')));
+    // 桌面浮层没有关闭按钮，Esc 关闭。
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(panel, findsNothing);
 
@@ -1085,6 +1093,7 @@ void main() {
       directory: '',
       kdbxMinor: 1,
       readOnly: false,
+      canRevealInFileManager: true,
     );
     await pump(tester, [_v('a'), noDir]);
     await tester.tap(find.byKey(const Key('vault-trigger')));
@@ -1137,6 +1146,7 @@ void main() {
         directory: '~/Documents',
         unavailableReason: UnavailableReasonView.unreadable,
         readOnly: false,
+        canRevealInFileManager: false,
       ),
     ]);
     await tester.tap(find.byKey(const Key('vault-trigger')));
@@ -1372,7 +1382,7 @@ void main() {
   testWidgets('文件无法读取：显示原因和恢复操作，不显示解锁表单', (tester) async {
     await pump(tester, [_v('a', unavailable: true)]);
     expect(find.text('无法读取密码库'), findsOneWidget);
-    expect(find.text('请检查磁盘或同步状态。'), findsOneWidget);
+    expect(find.text('请检查文件位置或连接状态。'), findsOneWidget);
     expectUnlockFormHidden();
   });
 
@@ -1792,5 +1802,79 @@ void main() {
 
     expect(api.submitted(AccessIntentKind.forgetRecent), ['b']);
     expect(panel, findsNothing);
+  });
+
+  testWidgets('触控端未解锁和欢迎页可打开独立密码生成器并支持返回关闭，新建和桌面不显示', (tester) async {
+    Future<void> pumpTouch(
+      TargetPlatform platform,
+      List<VaultSummary> recent,
+    ) async {
+      debugDefaultTargetPlatformOverride = platform;
+      api
+        ..recent = recent
+        ..startup = recent.isEmpty ? null : recent.first.id
+        ..intents.clear()
+        ..resetGenerator();
+      tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+        const EventChannel('keelune/platform/events'),
+        MockStreamHandler.inline(onListen: (_, _) {}),
+      );
+      const channel = PlatformChannel();
+      final testEffectHost = EffectHost(channel);
+      addTearDown(testEffectHost.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: keeluneTheme(brightness: Brightness.light),
+          builder: (context, child) => KFocusVisibility(child: child!),
+          home: AppShell(
+            key: UniqueKey(),
+            host: testEffectHost,
+            platform: channel,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 844)
+      ..padding = FakeViewPadding.zero
+      ..viewInsets = FakeViewPadding.zero;
+    addTearDown(tester.view.reset);
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    // 1. 欢迎态显示 app-generator，并可打开生成和复制。
+    await pumpTouch(TargetPlatform.android, const []);
+    expect(find.byKey(const Key('app-generator')), findsOneWidget);
+    expect(find.byKey(const Key('app-settings')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('app-generator')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('password-generator')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('generator-regenerate')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('generator-copy')));
+    await tester.pump();
+    expect(api.random.length, greaterThanOrEqualTo(2));
+    expect(api.copies, hasLength(1));
+
+    // 返回手势关闭独立密码生成器而不退出。
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('password-generator')), findsNothing);
+    expect(find.byKey(const Key('app-generator')), findsOneWidget);
+
+    // 2. 锁定态同样显示 app-generator，进入新建页时隐藏。
+    await pumpTouch(TargetPlatform.android, [_v('a')]);
+    expect(find.byKey(const Key('app-generator')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('create-menu')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('app-generator')), findsNothing);
+
+    // 3. 桌面指针端不显示触控右上角入口。
+    await pumpTouch(TargetPlatform.macOS, [_v('a')]);
+    expect(find.byKey(const Key('app-generator')), findsNothing);
   });
 }

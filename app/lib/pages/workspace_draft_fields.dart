@@ -1,48 +1,35 @@
-part of 'app_shell.dart';
+import 'package:material_ui/material_ui.dart';
 
-EditableText? get _focusedEditField => FocusManager
-    .instance
-    .primaryFocus
-    ?.context
-    ?.findAncestorWidgetOfExactType<EditableText>();
+import '../src/rust/api/vault.dart';
+import '../src/rust/api/workspace_draft.dart';
+import '../theme/theme.dart';
+import '../ui/glyphs.dart';
+import '../ui/ui.dart';
+import 'draft_editor_controller.dart';
+import 'shared/core_labels.dart';
+import 'shared/entry_visuals.dart';
+import 'workspace_draft_panels.dart';
 
-String _fieldLabel(String name) => switch (name) {
-  'Title' => '标题',
-  'UserName' => '用户名',
-  'Password' => '密码',
-  'URL' => '网址',
-  'Notes' => '备注',
-  _ => name,
-};
+class DraftFieldCallbacks {
+  const DraftFieldCallbacks({
+    required this.onApply,
+    required this.onLocalInput,
+    required this.nextEditGroup,
+    required this.onToggleReveal,
+    required this.onRemove,
+    this.onGeneratePassword,
+  });
 
-int _workspaceFieldRank(String name) => switch (name) {
-  'Title' => 0,
-  'UserName' => 1,
-  'Password' => 2,
-  'URL' => 3,
-  'Notes' => 5,
-  _ => 4,
-};
-
-int _compareWorkspaceFields(String a, String b) {
-  final rank = _workspaceFieldRank(a).compareTo(_workspaceFieldRank(b));
-  return rank == 0 ? a.compareTo(b) : rank;
+  final bool Function(DraftChangeView change) onApply;
+  final void Function(Object identity, bool blocked) onLocalInput;
+  final BigInt Function() nextEditGroup;
+  final ValueChanged<String> onToggleReveal;
+  final ValueChanged<String> onRemove;
+  final VoidCallback? onGeneratePassword;
 }
 
-Widget _fieldBadge(KUi ui, String name) {
-  final c = ui.colors;
-  final (glyph, ink, fill) = switch (name) {
-    'Password' => (IdentityGlyph.lock, c.onRoseC, c.roseC),
-    'UserName' => (IdentityGlyph.identity, c.onBlueC, c.blueC),
-    'URL' => (IdentityGlyph.globe, c.onTealC, c.tealC),
-    'Notes' => (IdentityGlyph.note, c.onOrangeC, c.orangeC),
-    _ => (IdentityGlyph.note, c.onNeutralC, c.neutralC),
-  };
-  return _workspaceFieldBadge(ui.context, IdentityGlyphIcon(glyph), fill, ink);
-}
-
-class _DraftText extends StatefulWidget {
-  const _DraftText({
+class DraftText extends StatefulWidget {
+  const DraftText({
     super.key,
     required this.identity,
     required this.accepted,
@@ -50,6 +37,7 @@ class _DraftText extends StatefulWidget {
     required this.onInput,
     required this.unaccepted,
     required this.nextEditGroup,
+    this.draftId,
     this.focus,
     this.sensitive = false,
     this.obscure = false,
@@ -62,6 +50,7 @@ class _DraftText extends StatefulWidget {
   });
 
   final Object identity;
+  final String? draftId;
   final String accepted, label;
   final bool sensitive, obscure, grow, readOnly, invalid, title, showHint;
   final bool Function(String, BigInt) onInput;
@@ -71,10 +60,10 @@ class _DraftText extends StatefulWidget {
   final Widget? trailing;
 
   @override
-  State<_DraftText> createState() => _DraftTextState();
+  State<DraftText> createState() => DraftTextState();
 }
 
-class _DraftTextState extends State<_DraftText> {
+class DraftTextState extends State<DraftText> {
   late final _controller = TextEditingController(text: widget.accepted);
   late final _focus = widget.focus ?? FocusNode();
   late String _accepted = widget.accepted;
@@ -82,10 +71,12 @@ class _DraftTextState extends State<_DraftText> {
   BigInt? _group;
   bool _updating = false;
   bool _rejected = false;
+  bool _wasSensitive = false;
 
   @override
   void initState() {
     super.initState();
+    _wasSensitive = widget.sensitive;
     _controller.addListener(_changed);
     _focus.addListener(_focusChanged);
   }
@@ -103,12 +94,17 @@ class _DraftTextState extends State<_DraftText> {
   }
 
   @override
-  void didUpdateWidget(_DraftText old) {
-    super.didUpdateWidget(old);
-    if (_accepted == widget.accepted) return;
+  void didUpdateWidget(DraftText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.sensitive) _wasSensitive = true;
+    final scopeChanged =
+        oldWidget.identity != widget.identity ||
+        oldWidget.draftId != widget.draftId;
+    if (!scopeChanged && _accepted == widget.accepted) return;
     _submitted = _accepted = widget.accepted;
     _rejected = false;
-    if (_controller.text != _accepted) {
+    if (scopeChanged) _group = null;
+    if (scopeChanged || _controller.text != _accepted) {
       _updating = true;
       _controller.value = TextEditingValue(
         text: _accepted,
@@ -141,6 +137,7 @@ class _DraftTextState extends State<_DraftText> {
     _focus.removeListener(_focusChanged);
     if (widget.focus == null) _focus.dispose();
     _controller.removeListener(_changed);
+    if (widget.sensitive || _wasSensitive) _controller.clear();
     _controller.dispose();
     super.dispose();
   }
@@ -180,7 +177,7 @@ class _DraftTextState extends State<_DraftText> {
     obscure: widget.obscure,
     readOnly: widget.readOnly,
     grow: widget.grow,
-    inlineTextRole: widget.title ? _workspaceTitleRole(KUi.of(context)) : null,
+    inlineTextRole: widget.title ? workspaceTitleRole(KUi.of(context)) : null,
     semanticLabel: widget.label,
     hint: widget.showHint ? widget.label : null,
     error: _rejected || widget.invalid,
@@ -189,66 +186,66 @@ class _DraftTextState extends State<_DraftText> {
   );
 }
 
-class _DraftFieldRow extends StatelessWidget {
-  const _DraftFieldRow({
+class DraftFieldRow extends StatelessWidget {
+  const DraftFieldRow({
     super.key,
     required this.field,
     required this.identity,
-    required this.onApply,
-    required this.onLocalInput,
-    required this.nextEditGroup,
-    required this.onShow,
-    required this.onRemove,
-    this.onGenerate,
+    required this.callbacks,
+    this.draftId,
     this.generatorFocus,
     required this.revealed,
     required this.readOnly,
   });
 
-  final DraftFieldView field;
+  final DraftOrderedFieldView field;
   final GlobalKey identity;
-  final bool Function(DraftChangeView) onApply;
-  final void Function(Object, bool) onLocalInput;
-  final BigInt Function() nextEditGroup;
-  final VoidCallback onShow, onRemove;
-  final VoidCallback? onGenerate;
+  final DraftFieldCallbacks callbacks;
+  final String? draftId;
   final FocusNode? generatorFocus;
   final bool revealed, readOnly;
 
-  @override
-  Widget build(BuildContext context) {
-    final ui = KUi.of(context);
+  String _fieldLabel() => field.templateFieldKind != null
+      ? templateFieldLabel(field.templateFieldKind!)
+      : entryFieldLabel(field.role, field.name);
+
+  Widget _buildFieldName(KUi ui, String label) {
     final name = field.name;
-    final label = _fieldLabel(name);
-    final secret = field.isProtected || name == 'Password';
-    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-    final fieldName = field.fixedName
-        ? Text(
-            label,
-            style: ui.style(
-              ui.type.fieldLabel,
-              color: ui.colors.onSurfaceVariant,
-            ),
-          )
-        : _DraftText(
-            identity: (identity, true),
-            label: '字段名称',
-            showHint: true,
-            accepted: name,
-            readOnly: readOnly,
-            unaccepted: onLocalInput,
-            nextEditGroup: nextEditGroup,
-            onInput: (value, group) => onApply(
-              DraftChangeView(
-                kind: DraftChangeKindView.renameField,
-                field: name,
-                text: value,
-                editGroup: group,
-              ),
-            ),
-          );
-    final compactCustom = compact && !field.fixedName;
-    final header = Row(
+    if (field.fixedName) {
+      return Text(
+        label,
+        style: ui.style(ui.type.fieldLabel, color: ui.colors.onSurfaceVariant),
+      );
+    }
+    return DraftText(
+      identity: (identity, true),
+      draftId: draftId,
+      label: '字段名称',
+      showHint: true,
+      accepted: name,
+      readOnly: readOnly,
+      unaccepted: callbacks.onLocalInput,
+      nextEditGroup: callbacks.nextEditGroup,
+      onInput: (value, group) => callbacks.onApply(
+        DraftChangeView(
+          kind: DraftChangeKindView.renameField,
+          field: name,
+          text: value,
+          editGroup: group,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(
+    KUi ui,
+    String label,
+    bool compact,
+    bool compactCustom,
+    Widget fieldName,
+  ) {
+    final name = field.name;
+    return Row(
       crossAxisAlignment: compact
           ? CrossAxisAlignment.center
           : CrossAxisAlignment.end,
@@ -257,7 +254,7 @@ class _DraftFieldRow extends StatelessWidget {
           child: Row(
             spacing: KSpace.sm,
             children: [
-              _fieldBadge(ui, name),
+              entryFieldBadge(ui, field.role),
               Expanded(
                 child: compactCustom
                     ? Text(
@@ -280,7 +277,7 @@ class _DraftFieldRow extends StatelessWidget {
           semanticLabel: '保护$label',
           onChanged: readOnly
               ? null
-              : (value) => onApply(
+              : (value) => callbacks.onApply(
                   DraftChangeView(
                     kind: DraftChangeKindView.setProtection,
                     field: name,
@@ -293,22 +290,54 @@ class _DraftFieldRow extends StatelessWidget {
           label: '移除$label',
           glyph: Glyph.removeItem,
           style: KIconActionStyle.round,
-          onPressed: readOnly ? null : onRemove,
+          onPressed: readOnly ? null : () => callbacks.onRemove(name),
         ),
       ],
     );
-    final input = _DraftText(
-      key: GlobalObjectKey<_DraftTextState>(identity),
+  }
+
+  Widget? _buildTrailing(String label, bool secret, VoidCallback? onGenerate) {
+    if (!secret && onGenerate == null) return null;
+    final name = field.name;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (secret)
+          KIconAction(
+            key: Key('draft-reveal-$name'),
+            label: '${revealed ? '隐藏' : '显示'}$label',
+            style: KIconActionStyle.round,
+            glyph: revealed ? Glyph.eyeOff : Glyph.eye,
+            onPressed: () => callbacks.onToggleReveal(name),
+          ),
+        if (onGenerate != null)
+          KIconAction(
+            key: const Key('draft-generate-password'),
+            label: '生成密码',
+            glyph: Glyph.generateAction,
+            style: KIconActionStyle.round,
+            focusNode: generatorFocus,
+            onPressed: onGenerate,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildInput(String label, bool secret, VoidCallback? onGenerate) {
+    final name = field.name;
+    return DraftText(
+      key: GlobalObjectKey<DraftTextState>(identity),
       identity: (identity, false),
+      draftId: draftId,
       label: label,
-      accepted: field.value,
+      accepted: field.value ?? '',
       readOnly: readOnly,
       sensitive: secret,
       obscure: secret && !revealed,
-      grow: name == 'Notes',
-      unaccepted: onLocalInput,
-      nextEditGroup: nextEditGroup,
-      onInput: (value, group) => onApply(
+      grow: field.role == FieldRoleView.notes,
+      unaccepted: callbacks.onLocalInput,
+      nextEditGroup: callbacks.nextEditGroup,
+      onInput: (value, group) => callbacks.onApply(
         DraftChangeView(
           kind: DraftChangeKindView.setValue,
           field: name,
@@ -316,40 +345,155 @@ class _DraftFieldRow extends StatelessWidget {
           editGroup: group,
         ),
       ),
-      trailing: secret || onGenerate != null
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (secret)
-                  KIconAction(
-                    key: Key('draft-reveal-$name'),
-                    label: '${revealed ? '隐藏' : '显示'}$label',
-                    style: KIconActionStyle.round,
-                    glyph: revealed ? Glyph.eyeOff : Glyph.eye,
-                    onPressed: onShow,
-                  ),
-                if (onGenerate != null)
-                  KIconAction(
-                    key: const Key('draft-generate-password'),
-                    label: '生成密码',
-                    glyph: Glyph.generateAction,
-                    style: KIconActionStyle.round,
-                    focusNode: generatorFocus,
-                    onPressed: onGenerate,
-                  ),
-              ],
-            )
-          : null,
+      trailing: _buildTrailing(label, secret, onGenerate),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final label = _fieldLabel();
+    final secret = field.isSecret;
+    final onGenerate = field.role == FieldRoleView.password
+        ? callbacks.onGeneratePassword
+        : null;
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final compactCustom = compact && !field.fixedName;
+    final fieldName = _buildFieldName(ui, label);
     return Padding(
       // A custom name can change while its input has focus.
       key: field.fixedName ? null : identity,
-      padding: EdgeInsets.symmetric(vertical: _workspaceFieldRowInset(context)),
+      padding: EdgeInsets.symmetric(vertical: workspaceFieldRowInset(context)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: KSpace.xs,
-        children: [header, if (compactCustom) fieldName, input],
+        children: [
+          _buildHeader(ui, label, compact, compactCustom, fieldName),
+          if (compactCustom) fieldName,
+          _buildInput(label, secret, onGenerate),
+        ],
       ),
+    );
+  }
+}
+
+(String, TemplateFieldKindView) _standardFieldInfo(DraftStandardFieldView f) =>
+    switch (f) {
+      DraftStandardFieldView.username => (
+        'UserName',
+        TemplateFieldKindView.username,
+      ),
+      DraftStandardFieldView.password => (
+        'Password',
+        TemplateFieldKindView.password,
+      ),
+      DraftStandardFieldView.url => ('URL', TemplateFieldKindView.url),
+      DraftStandardFieldView.notes => ('Notes', TemplateFieldKindView.notes),
+    };
+
+class WorkspaceDraftFieldsSection extends StatelessWidget {
+  const WorkspaceDraftFieldsSection({
+    super.key,
+    required this.controller,
+    required this.addFieldFocus,
+    required this.restoreFocus,
+    required this.generatorFocus,
+    required this.fieldCallbacks,
+    required this.onOpenCustomField,
+    required this.onCloseCustomField,
+    required this.onSubmitCustomField,
+    required this.onAddStandardField,
+    required this.onRestoreField,
+  });
+
+  final DraftEditorController controller;
+  final FocusNode addFieldFocus, restoreFocus, generatorFocus;
+  final DraftFieldCallbacks fieldCallbacks;
+  final VoidCallback onOpenCustomField, onCloseCustomField;
+  final String? Function(String name, bool protect) onSubmitCustomField;
+  final ValueChanged<DraftStandardFieldView> onAddStandardField;
+  final ValueChanged<String> onRestoreField;
+
+  Widget _addFieldButton() {
+    final draft = controller.draft;
+    Widget button(VoidCallback action) => KButton(
+      '添加字段',
+      key: const Key('workspace-draft-add-field'),
+      focusNode: addFieldFocus,
+      kind: KButtonKind.tonal,
+      layout: KButtonLayout.compact,
+      glyph: Glyph.plus,
+      onPressed: controller.isBusy || controller.customField ? null : action,
+    );
+    if (draft.availableStandardFields.isEmpty) return button(onOpenCustomField);
+    return KMenuAnchor(
+      childFocusNode: addFieldFocus,
+      alignEnd: true,
+      adaptiveSheet: true,
+      sheetTitle: '添加字段',
+      menuChildren: [
+        for (final field in draft.availableStandardFields)
+          (() {
+            final (suffix, kind) = _standardFieldInfo(field);
+            return KMenuRow(
+              key: Key('draft-add-$suffix'),
+              label: templateFieldLabel(kind),
+              leading: const GlyphIcon(Glyph.plus),
+              onPressed: () => onAddStandardField(field),
+            );
+          })(),
+        KMenuRow(
+          key: const Key('draft-add-custom'),
+          label: '自定义字段',
+          leading: const GlyphIcon(Glyph.plus),
+          onPressed: onOpenCustomField,
+        ),
+      ],
+      builder: (_, menu) => button(menu.open),
+    );
+  }
+
+  Widget _buildRow(DraftOrderedFieldView field) => field.isRemoved
+      ? DraftRemovedFieldRow(
+          field: field,
+          busy: controller.isBusy,
+          restoreFocus: controller.lastRemovedField == field.name
+              ? restoreFocus
+              : null,
+          onRestore: () => onRestoreField(field.name),
+        )
+      : DraftFieldRow(
+          key: Key('draft-field-${field.name}'),
+          field: field,
+          identity: controller.identityForField(field.name),
+          draftId: controller.draft.draftId,
+          callbacks: fieldCallbacks,
+          generatorFocus: field.role == FieldRoleView.password
+              ? generatorFocus
+              : null,
+          revealed: controller.visibleField == field.name,
+          readOnly: controller.isBusy,
+        );
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = [
+      for (final field in controller.draft.orderedFields)
+        if (field.role != FieldRoleView.title) _buildRow(field),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: KSpace.sm,
+      children: [
+        WorkspaceFieldsHeading(trailing: _addFieldButton()),
+        if (rows.isNotEmpty) WorkspaceFieldCard(rows: rows),
+        if (controller.customField)
+          DraftCustomField(
+            key: const Key('workspace-draft-custom-field'),
+            onCancel: onCloseCustomField,
+            onSubmit: onSubmitCustomField,
+          ),
+      ],
     );
   }
 }

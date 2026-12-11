@@ -8,12 +8,11 @@ import 'package:keelune/pages/remote_sources.dart';
 import 'package:keelune/pages/access_feedback.dart';
 import 'package:keelune/pages/vault_info_panel.dart';
 import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,6 +34,7 @@ void main() {
     directory: '/synthetic',
     kdbxMinor: 1,
     readOnly: false,
+    canRevealInFileManager: true,
   );
 
   Future<void> fillWebdav(
@@ -60,7 +60,6 @@ void main() {
   ) async {
     await mountRemoteShell(tester, api);
     await tapRemote(tester, 'open');
-    await tapRemote(tester, 'remote-add-menu');
     await tapRemote(tester, 'add-webdav');
     expect(remoteInput(tester, 'webdav-name').focusNode.hasFocus, isTrue);
     await fillWebdav(tester);
@@ -117,7 +116,6 @@ void main() {
     expect(remoteKey('remote-browser'), findsOneWidget);
     expect(remoteKey('remote-entry-/团队'), findsOneWidget);
     await tapRemote(tester, 'remote-back');
-    await tapRemote(tester, 'remote-add-menu');
     await tapRemote(tester, 'add-webdav');
     expect(
       remoteInput(tester, 'webdav-username').controller.text.isEmpty,
@@ -134,12 +132,10 @@ void main() {
     (tester) async {
       await mountRemoteShell(tester, api);
       await tapRemote(tester, 'open');
-      await tapRemote(tester, 'remote-add-menu');
       await tapRemote(tester, 'add-webdav');
       await fillWebdav(tester);
       await tapRemote(tester, 'webdav-cancel');
       expect(api.additions, isEmpty);
-      await tapRemote(tester, 'remote-add-menu');
       await tapRemote(tester, 'add-webdav');
       expect(
         remoteInput(tester, 'webdav-password').controller.text.isEmpty,
@@ -212,7 +208,6 @@ void main() {
           error: RemoteErrorView.dropboxNotConfigured,
         ),
       ]);
-      await tapRemote(tester, 'remote-add-menu');
       await tapRemote(tester, 'add-dropbox');
       expect(api.dropboxAuthRequests, 1);
       expect(api.connections, hasLength(2));
@@ -222,14 +217,36 @@ void main() {
       );
       final pending = Completer<ReplyView>();
       api.dropboxReply = () => pending.future;
-      await tapRemote(tester, 'remote-add-menu');
       await tester.ensureVisible(remoteKey('add-dropbox'));
       await tester.tap(remoteKey('add-dropbox'));
       await tester.pump();
       expect(api.dropboxAuthRequests, 2);
+      expect(remoteKey('add-dropbox-loading'), findsOneWidget);
       expect(
-        tester.widget<KButton>(remoteKey('remote-add-menu')).onPressed,
-        isNull,
+        tester
+            .widget<IgnorePointer>(
+              find
+                  .ancestor(
+                    of: remoteKey('add-dropbox'),
+                    matching: find.byType(IgnorePointer),
+                  )
+                  .first,
+            )
+            .ignoring,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<IgnorePointer>(
+              find
+                  .ancestor(
+                    of: remoteKey('add-webdav'),
+                    matching: find.byType(IgnorePointer),
+                  )
+                  .first,
+            )
+            .ignoring,
+        isTrue,
       );
       pending.complete(remoteEvents([const EventView.dropboxAuthCancelled()]));
       await tester.pumpAndSettle();
@@ -238,9 +255,32 @@ void main() {
         findsNothing,
         reason: 'OAuth cancellation is not an error',
       );
+      expect(remoteKey('add-dropbox-loading'), findsNothing);
       expect(
-        tester.widget<KButton>(remoteKey('remote-add-menu')).onPressed,
-        isNotNull,
+        tester
+            .widget<IgnorePointer>(
+              find
+                  .ancestor(
+                    of: remoteKey('add-dropbox'),
+                    matching: find.byType(IgnorePointer),
+                  )
+                  .first,
+            )
+            .ignoring,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<IgnorePointer>(
+              find
+                  .ancestor(
+                    of: remoteKey('add-webdav'),
+                    matching: find.byType(IgnorePointer),
+                  )
+                  .first,
+            )
+            .ignoring,
+        isFalse,
       );
       await tapRemote(tester, 'connection-dropbox-synthetic');
       expect(api.folderRequests.single, (
@@ -284,7 +324,11 @@ void main() {
       api.updateReply = () {
         api.recent = [remoteVault(sourceKind: VaultSourceKindView.webDav)];
         api.startup = 'remote-synthetic';
-        return remoteEvents([const EventView.connectionsChanged()]);
+        return remoteEvents([
+          const EventView.connectionsChanged(),
+          const EventView.connectionUpdated(id: 'dav-synthetic'),
+          const EventView.remoteReauthorized(id: 'dav-synthetic'),
+        ]);
       };
       await tapRemote(tester, 'webdav-submit');
       expect(api.updates.map((update) => update.connectionId), [
@@ -400,7 +444,6 @@ void main() {
   ) async {
     await mountRemoteShell(tester, api);
     await tapRemote(tester, 'open');
-    await tapRemote(tester, 'remote-add-menu');
     await tapRemote(tester, 'add-webdav');
     await fillWebdav(tester);
     api.addReply = () => throw RemoteErrorView.networkUnavailable;
@@ -475,7 +518,6 @@ void main() {
         textScale: 1.3,
       );
       await tapRemote(tester, 'open');
-      await tapRemote(tester, 'remote-add-menu');
       await tapRemote(tester, 'add-webdav');
       expect(remoteKey('webdav-cancel'), findsNothing);
       await fillWebdav(tester);
@@ -505,7 +547,9 @@ void main() {
       await tapRemote(tester, 'remote-breadcrumb-/团队');
       expect(api.folderRequests.last.folderPath, '/团队');
       expect(tester.takeException(), isNull);
-      await tapRemote(tester, 'remote-close');
+      expect(remoteKey('remote-close'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       expect(api.opens, isEmpty);
       expect(remoteButtonFocused(tester, 'open'), isTrue);
     },
@@ -535,8 +579,11 @@ void main() {
             isTrue,
           );
           await fillWebdav(tester, reauthorize: true);
-          api.updateReply = () =>
-              remoteEvents([const EventView.connectionsChanged()]);
+          api.updateReply = () => remoteEvents([
+            const EventView.connectionsChanged(),
+            EventView.connectionUpdated(id: connection.id),
+            EventView.remoteReauthorized(id: connection.id),
+          ]);
           api.browseReplyRemote = null;
           await tapRemote(tester, 'webdav-submit');
           expect(api.updates.single.connectionId, connection.id);
@@ -577,7 +624,10 @@ void main() {
           AccessIntentKind.retry,
           AccessIntentKind.openOfflineCache,
         ];
-        return remoteEvents([const EventView.connectionsChanged()]);
+        return remoteEvents([
+          const EventView.connectionsChanged(),
+          const EventView.connectionUpdated(id: 'dav-synthetic'),
+        ]);
       };
       await tapRemote(tester, 'webdav-submit');
       expect(api.updates.single.connectionId, 'dav-synthetic');
@@ -614,9 +664,13 @@ void main() {
       path: '/团队/Synthetic.kdbx',
       fileId: 'file-synthetic-stable',
     );
-    await host.openOfflineCacheAt(vaultId: 'remote-synthetic');
+    await host.submitAccessIntent(
+      const AccessIntent(
+        kind: AccessIntentKind.openOfflineCache,
+        id: 'remote-synthetic',
+      ),
+    );
     expect(api.submitted(AccessIntentKind.retry), ['remote-synthetic']);
-    expect(api.accessTimes, [BigInt.from(424242)]);
     expect(api.opens, [
       (
         connectionId: 'dropbox-synthetic',
@@ -625,9 +679,10 @@ void main() {
         nowMs: BigInt.from(424242),
       ),
     ]);
-    expect(api.offlineOpens, [
-      (vaultId: 'remote-synthetic', nowMs: BigInt.from(424242)),
+    expect(api.submitted(AccessIntentKind.openOfflineCache), [
+      'remote-synthetic',
     ]);
+    expect(api.accessTimes, [BigInt.from(424242), BigInt.from(424242)]);
   });
 
   testWidgets('offline recovery forwards Core available action and host time', (
@@ -708,7 +763,7 @@ void main() {
   );
 
   testWidgets(
-    'empty state in unified open shows local group and provider group; connected state shows connections and add menu',
+    'empty state in unified open shows local group and provider group; connected state keeps connections and provider group visible',
     (tester) async {
       api.connections = [];
       await mountRemoteShell(tester, api);
@@ -720,7 +775,7 @@ void main() {
       expect(remoteKey('remote-add-menu'), findsNothing);
       expect(remoteKey('add-dropbox'), findsOneWidget);
       expect(remoteKey('add-webdav'), findsOneWidget);
-      expect(remoteKey('dropbox-app-key-settings'), findsOneWidget);
+      expect(remoteKey('dropbox-app-key-settings'), findsNothing);
 
       final pending = Completer<ReplyView>();
       api.dropboxReply = () => pending.future;
@@ -736,10 +791,13 @@ void main() {
       await mountRemoteShell(tester, api);
       await tapRemote(tester, 'open');
       expect(remoteKey('open-local-file'), findsOneWidget);
-      expect(remoteKey('remote-add-menu'), findsOneWidget);
-      expect(remoteKey('add-dropbox'), findsNothing);
-      expect(remoteKey('add-webdav'), findsNothing);
-      expect(remoteKey('dropbox-app-key-settings'), findsOneWidget);
+      expect(find.byType(KRemoteGroup), findsNWidgets(3));
+      expect(remoteKey('remote-add-menu'), findsNothing);
+      expect(remoteKey('connection-dav-synthetic'), findsOneWidget);
+      expect(remoteKey('connection-dropbox-synthetic'), findsOneWidget);
+      expect(remoteKey('add-dropbox'), findsOneWidget);
+      expect(remoteKey('add-webdav'), findsOneWidget);
+      expect(remoteKey('dropbox-app-key-settings'), findsNothing);
     },
   );
 
@@ -849,7 +907,7 @@ void main() {
       expect(remoteKey('open-local-file'), findsOneWidget);
       expect(remoteKey('add-dropbox'), findsOneWidget);
       expect(remoteKey('add-webdav'), findsOneWidget);
-      expect(remoteKey('dropbox-app-key-settings'), findsOneWidget);
+      expect(remoteKey('dropbox-app-key-settings'), findsNothing);
       await tapRemote(tester, 'add-webdav');
       expect(remoteKey('webdav-url'), findsOneWidget);
       expect(find.text('添加 WebDAV'), findsOneWidget);
@@ -911,66 +969,11 @@ void main() {
     var notified = 0;
     final sub = mounted.host.changes.listen((_) => notified++);
     addTearDown(sub.cancel);
-    await tapRemote(tester, 'remote-add-menu');
     await tapRemote(tester, 'add-webdav');
     await fillWebdav(tester);
     await tapRemote(tester, 'webdav-submit');
     expect(api.additions, hasLength(1));
     expect(notified, greaterThan(0));
-  });
-
-  testWidgets('showWebdavConnectionDialog returns false on cancel', (
-    tester,
-  ) async {
-    final mounted = await mountRemoteShell(tester, api);
-    final result = showWebdavConnectionDialog(
-      tester.element(remoteKey('create')),
-      host: mounted.host,
-    );
-    await tester.pumpAndSettle();
-    expect(remoteKey('webdav-url'), findsOneWidget);
-    await tapRemote(tester, 'webdav-cancel');
-    expect(await result, isFalse);
-    expect(api.additions, isEmpty);
-    expect(remoteKey('webdav-url'), findsNothing);
-  });
-
-  testWidgets('showWebdavConnectionDialog returns true after adding', (
-    tester,
-  ) async {
-    final mounted = await mountRemoteShell(tester, api);
-    final result = showWebdavConnectionDialog(
-      tester.element(remoteKey('create')),
-      host: mounted.host,
-    );
-    await tester.pumpAndSettle();
-    await fillWebdav(tester);
-    await tapRemote(tester, 'webdav-submit');
-    expect(await result, isTrue);
-    expect(api.additions, hasLength(1));
-    expect(remoteKey('webdav-url'), findsNothing);
-    expect(api.folderRequests, isEmpty);
-  });
-
-  testWidgets('showWebdavConnectionDialog reauthorizes one connection', (
-    tester,
-  ) async {
-    final mounted = await mountRemoteShell(tester, api);
-    final result = showWebdavConnectionDialog(
-      tester.element(remoteKey('create')),
-      host: mounted.host,
-      reauthorizeConnection: syntheticWebdav,
-    );
-    await tester.pumpAndSettle();
-    expect(remoteKey('webdav-url'), findsNothing);
-    expect(find.text('合成 WebDAV'), findsOneWidget);
-    await fillWebdav(tester, reauthorize: true);
-    api.updateReply = () =>
-        remoteEvents([const EventView.connectionsChanged()]);
-    await tapRemote(tester, 'webdav-submit');
-    expect(await result, isTrue);
-    expect(api.updates.single.connectionId, 'dav-synthetic');
-    expect(api.additions, isEmpty);
   });
 
   testWidgets(
@@ -986,8 +989,11 @@ void main() {
       await tapRemote(tester, 'toggle-webdav-password');
       expect(remoteInput(tester, 'webdav-password').obscureText, isFalse);
       await fillWebdav(tester, reauthorize: true);
-      api.updateReply = () =>
-          remoteEvents([const EventView.connectionsChanged()]);
+      api.updateReply = () => remoteEvents([
+        const EventView.connectionsChanged(),
+        const EventView.connectionUpdated(id: 'dav-synthetic'),
+        const EventView.remoteReauthorized(id: 'dav-synthetic'),
+      ]);
       await tapRemote(tester, 'webdav-submit');
       expect(api.updates.single.connectionId, 'dav-synthetic');
     },
@@ -1013,8 +1019,10 @@ void main() {
       await tapRemote(tester, 'vault-trigger');
       await tapRemote(tester, 'open');
       expect(remoteKey('remote-manager'), findsOneWidget);
-      expect(remoteKey('remote-add-menu'), findsOneWidget);
-      expect(remoteKey('dropbox-app-key-settings'), findsOneWidget);
+      expect(remoteKey('remote-add-menu'), findsNothing);
+      expect(remoteKey('add-dropbox'), findsOneWidget);
+      expect(remoteKey('add-webdav'), findsOneWidget);
+      expect(remoteKey('dropbox-app-key-settings'), findsNothing);
       expect(remoteKey('connection-dropbox-synthetic'), findsNothing);
       await tapRemote(tester, 'remote-close');
     },
@@ -1088,7 +1096,8 @@ void main() {
         tester.getRect(dropboxValueFinder).right,
         closeTo(tester.getRect(versionValueFinder).right, 2),
       );
-      await tapRemote(tester, 'vault-info-close');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
 
       api.resetRemote();
       api.recent = const [
@@ -1100,6 +1109,7 @@ void main() {
           directory: '/tmp/synthetic',
           kdbxMinor: 1,
           readOnly: false,
+          canRevealInFileManager: true,
         ),
       ];
       await mountRemoteShell(tester, api, unlocked: true);
@@ -1226,10 +1236,32 @@ void main() {
     expect(remoteKey('reauth-loading-dropbox-synthetic'), findsOneWidget);
     expect(remoteKey('remote-connections-loading'), findsOneWidget);
     expect(find.text('正在重新授权 Dropbox…'), findsOneWidget);
-    expect(tester.widget<KButton>(remoteKey('remote-add-menu')).busy, isFalse);
+    expect(remoteKey('add-dropbox-loading'), findsNothing);
     expect(
-      tester.widget<KButton>(remoteKey('remote-add-menu')).onPressed,
-      isNull,
+      tester
+          .widget<IgnorePointer>(
+            find
+                .ancestor(
+                  of: remoteKey('add-dropbox'),
+                  matching: find.byType(IgnorePointer),
+                )
+                .first,
+          )
+          .ignoring,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<IgnorePointer>(
+            find
+                .ancestor(
+                  of: remoteKey('add-webdav'),
+                  matching: find.byType(IgnorePointer),
+                )
+                .first,
+          )
+          .ignoring,
+      isTrue,
     );
     expect(
       tester.widget<KIconAction>(remoteKey('more-dav-synthetic')).onPressed,
@@ -1246,7 +1278,11 @@ void main() {
       isNotNull,
     );
     reauthPending.complete(
-      remoteEvents([const EventView.connectionsChanged()]),
+      remoteEvents([
+        const EventView.connectionsChanged(),
+        const EventView.connectionUpdated(id: 'dropbox-synthetic'),
+        const EventView.remoteReauthorized(id: 'dropbox-synthetic'),
+      ]),
     );
     await tester.pumpAndSettle();
     expect(remoteKey('reauth-loading-dropbox-synthetic'), findsNothing);
@@ -1258,7 +1294,6 @@ void main() {
     api.addReply = () => submitPending.future;
     await mountRemoteShell(tester, api);
     await tapRemote(tester, 'open');
-    await tapRemote(tester, 'remote-add-menu');
     await tapRemote(tester, 'add-webdav');
     await fillWebdav(tester);
     await tester.ensureVisible(remoteKey('webdav-submit'));
@@ -1305,30 +1340,6 @@ void main() {
     await tester.pumpAndSettle();
 
     await tapRemote(tester, 'remote-close');
-    const platform = RemoteTestPlatform();
-    final host = EffectHost(platform, clock: () => BigInt.from(424242));
-    addTearDown(host.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
-        home: Scaffold(
-          body: RemoteSourcesPanel(
-            host: host,
-            webdavOnly: true,
-            onClose: () {},
-            onWebdavSaved: () {},
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: remoteKey('webdav-submit'),
-        matching: find.text('添加连接'),
-      ),
-      findsOneWidget,
-    );
   });
 
   testWidgets('unified open picks local file and submits openFile intent', (
@@ -1364,16 +1375,24 @@ void main() {
   });
 
   testWidgets(
-    'Dropbox App Key dialog configures custom key before auth, resets to built-in default, and shows locked notice',
+    'Open Vault directs unconfigured Dropbox to Settings and Settings configures custom key before auth',
     (tester) async {
       api.dropboxEnabled = false;
       api.hasBuiltinDropboxAppKey = false;
       api.connections = [];
-      await mountRemoteShell(tester, api);
+      await mountRemoteShell(tester, api, size: const Size(390, 844));
       await tapRemote(tester, 'open');
       await tapRemote(tester, 'add-dropbox');
-      expect(remoteKey('dropbox-app-key-dialog'), findsOneWidget);
+      expect(remoteKey('dropbox-app-key-dialog'), findsNothing);
       expect(api.dropboxAuthRequests, 0);
+      expect(find.text('请先在设置中配置 Dropbox App Key。'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tapRemote(tester, 'app-settings');
+      await tapRemote(tester, 'settings-category-advanced');
+      await tapRemote(tester, 'settings-dropbox-app-key-open');
+      expect(remoteKey('dropbox-app-key-dialog'), findsOneWidget);
 
       await tester.enterText(
         remoteKey('dropbox-app-key-input'),
@@ -1381,24 +1400,13 @@ void main() {
       );
       await tapRemote(tester, 'dropbox-app-key-save');
       expect(api.customDropboxAppKey, 'synthetic-custom-app-key');
+      expect(api.dropboxEnabled, isTrue);
+
+      await tapRemote(tester, 'settings-back');
+      await tapRemote(tester, 'settings-return');
+      await tapRemote(tester, 'open');
+      await tapRemote(tester, 'add-dropbox');
       expect(api.dropboxAuthRequests, 1);
-
-      api.hasBuiltinDropboxAppKey = true;
-      await tapRemote(tester, 'dropbox-app-key-settings');
-      expect(remoteKey('dropbox-app-key-dialog'), findsOneWidget);
-      expect(remoteKey('dropbox-app-key-reset'), findsOneWidget);
-      await tapRemote(tester, 'dropbox-app-key-reset');
-      expect(api.customDropboxAppKey, isEmpty);
-      expect(remoteKey('dropbox-app-key-dialog'), findsNothing);
-
-      api.canChangeDropboxAppKey = false;
-      await tapRemote(tester, 'dropbox-app-key-settings');
-      expect(remoteKey('dropbox-app-key-locked-notice'), findsOneWidget);
-      expect(
-        tester.widget<KButton>(remoteKey('dropbox-app-key-save')).onPressed,
-        isNull,
-      );
-      await tapRemote(tester, 'dropbox-app-key-close');
     },
   );
 
@@ -1419,8 +1427,6 @@ void main() {
       await tapRemote(tester, 'create-cancel');
 
       await tapRemote(tester, 'open');
-      await tapRemote(tester, 'remote-add-menu');
-      expect(find.text('添加连接'), findsOneWidget);
       await tapRemote(tester, 'add-webdav');
       expect(remoteKey('webdav-cancel'), findsNothing);
       final nameRect = tester.getRect(remoteKey('webdav-name'));
@@ -1430,6 +1436,38 @@ void main() {
       expect(nameRect.width, closeTo(submitRect.width, 1));
       expect(urlRect.top, greaterThan(nameRect.bottom));
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'remote panel shows remote-dropbox-app-key, opens dialog, refreshes connections, and omits in pickFolderMode',
+    (tester) async {
+      api.dropboxEnabled = false;
+      api.hasBuiltinDropboxAppKey = false;
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'open');
+      expect(remoteKey('connection-dropbox-synthetic'), findsNothing);
+      expect(remoteKey('remote-dropbox-app-key'), findsOneWidget);
+
+      await tapRemote(tester, 'remote-dropbox-app-key');
+      expect(remoteKey('dropbox-app-key-dialog'), findsOneWidget);
+
+      await tester.enterText(
+        remoteKey('dropbox-app-key-input'),
+        'synthetic-custom-app-key',
+      );
+      await tapRemote(tester, 'dropbox-app-key-save');
+      expect(api.customDropboxAppKey, 'synthetic-custom-app-key');
+      expect(api.dropboxEnabled, isTrue);
+      expect(remoteKey('dropbox-app-key-dialog'), findsNothing);
+      expect(remoteKey('connection-dropbox-synthetic'), findsOneWidget);
+
+      await tapRemote(tester, 'remote-close');
+      await tapRemote(tester, 'create');
+      await tapRemote(tester, 'create-location-trigger');
+      await tapRemote(tester, 'create-location-add-remote');
+      expect(remoteKey('remote-manager'), findsOneWidget);
+      expect(remoteKey('remote-dropbox-app-key'), findsNothing);
     },
   );
 }

@@ -18,10 +18,10 @@ import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart' show KeeluneApp;
 import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/pages/workspace_view.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
@@ -100,6 +100,7 @@ void main() {
       directory: '/synthetic',
       kdbxMinor: 1,
       readOnly: false,
+      canRevealInFileManager: true,
     );
     api
       ..recent = const [row]
@@ -164,6 +165,7 @@ void main() {
       directory: '/synthetic',
       kdbxMinor: 1,
       readOnly: false,
+      canRevealInFileManager: true,
     );
     api
       ..recent = const [row]
@@ -481,7 +483,11 @@ void main() {
         expect(t.takeException(), isNull);
         expectEdgeToEdge(t, find.byType(KAmbientCanvas), mobileSize, '手机解锁页背景');
         final settings = t.getRect(workspaceKey('app-settings'));
+        final generator = t.getRect(workspaceKey('app-generator'));
         expect(settings.top, greaterThanOrEqualTo(mobilePadding.top));
+        expect(generator.top, greaterThanOrEqualTo(mobilePadding.top));
+        expect(generator.right, lessThanOrEqualTo(settings.left));
+        expect(generator.overlaps(settings), isFalse);
         final region = t.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
           find.byType(AnnotatedRegion<SystemUiOverlayStyle>).last,
         );
@@ -511,28 +517,21 @@ void main() {
     });
 
     testWidgets('手机工作区列表、抽屉、详情、编辑及设置避让状态栏和手势条且背景全铺', (t) async {
-      api.browseReply = (_) => BrowsePageView(
-        groups: const [],
+      api.browseReply = (_) => workspacePage(
         entries: [
           workspaceRows.first,
           for (var i = 1; i < 40; i++)
-            BrowseEntryView(
+            browseEntry(
               id: 'e-$i',
               groupId: 'root',
               groupName: '个人',
               title: '条目 $i',
               username: 'user$i@example.com',
-              favorite: false,
-              safeNote: false,
-              recycled: false,
               titleSection: 'T',
             ),
         ],
-        total: 40,
         totalEntries: 40,
         favoriteEntries: 0,
-        inRecycle: false,
-        selectedMatches: false,
       );
 
       await mountShell(
@@ -700,10 +699,13 @@ void main() {
       expect(t.takeException(), isNull);
       expectEdgeToEdge(t, find.byType(KAmbientCanvas), mobileSize, '软键盘解锁页背景');
       final settingsRect = t.getRect(workspaceKey('app-settings'));
+      final generatorRect = t.getRect(workspaceKey('app-generator'));
       final headingRect = t.getRect(find.text('解锁密码库'));
       final passwordRect = t.getRect(find.byKey(const Key('password')));
       final unlockRect = t.getRect(find.byKey(const Key('unlock')));
       expect(settingsRect.top, greaterThanOrEqualTo(mobilePadding.top));
+      expect(generatorRect.top, greaterThanOrEqualTo(mobilePadding.top));
+      expect(generatorRect.overlaps(settingsRect), isFalse);
       expect(
         find.byWidgetPredicate(
           (w) => w is KGlassSurface && w.kind == KGlassKind.card,
@@ -714,6 +716,11 @@ void main() {
         headingRect.overlaps(settingsRect),
         isFalse,
         reason: '软键盘弹起时标题不应滑到右上设置按钮下方',
+      );
+      expect(
+        headingRect.overlaps(generatorRect),
+        isFalse,
+        reason: '软键盘弹起时标题不应滑到右上生成密码按钮下方',
       );
       expect(passwordRect.bottom, lessThanOrEqualTo(mobileSize.height - 300));
       expect(unlockRect.bottom, lessThanOrEqualTo(mobileSize.height - 300));
@@ -775,6 +782,7 @@ void main() {
         directory: '/synthetic',
         kdbxMinor: 1,
         readOnly: false,
+        canRevealInFileManager: true,
       );
       api
         ..recent = const [row]
@@ -901,6 +909,7 @@ void main() {
         directory: '/synthetic',
         kdbxMinor: 1,
         readOnly: false,
+        canRevealInFileManager: true,
       );
       api
         ..recent = const [row]

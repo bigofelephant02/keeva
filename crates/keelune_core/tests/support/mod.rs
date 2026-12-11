@@ -5,10 +5,27 @@ use tempfile::TempDir;
 mod fake;
 pub use fake::FakePlatform;
 mod fake_http;
+#[allow(unused_imports)]
 pub use fake_http::FakeHttp;
 use keelune_core::{Effect, Outcome};
 use keelune_platform::execute_effect;
 use std::collections::VecDeque;
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
+};
+
+#[derive(Default)]
+struct FixedClock(AtomicU64);
+
+impl keelune_core::Clock for FixedClock {
+    fn wall_ms(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
+    }
+    fn monotonic_ms(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
+    }
+}
 
 pub fn run_effect(
     core: &Core,
@@ -44,6 +61,10 @@ pub fn drive_with(
     now: u64,
     mut fault: impl FnMut(&Effect) -> Option<Outcome>,
 ) -> (Vec<Event>, Option<u64>) {
+    assert!(
+        reply.http_tasks.is_empty(),
+        "OS-only driver received an HTTP task"
+    );
     let mut events = reply.events;
     let mut queue = VecDeque::from(reply.effects);
     let mut wake = None;
@@ -57,6 +78,10 @@ pub fn drive_with(
         }
         if let Some(outcome) = outcome {
             let reply = core.report(outcome, now);
+            assert!(
+                reply.http_tasks.is_empty(),
+                "OS-only driver received an HTTP task"
+            );
             queue.extend(reply.effects);
             events.extend(reply.events);
         }
@@ -100,7 +125,7 @@ impl Fixture {
     }
     pub fn with_config(config: keelune_core::CoreConfig) -> Self {
         let mut fixture = Self {
-            core: Core::with_config(config.clone()),
+            core: Core::with_config_and_clock(config.clone(), Arc::new(FixedClock::default())),
             config,
             platform: FakePlatform::default(),
             dir: tempfile::tempdir().unwrap(),
@@ -113,7 +138,8 @@ impl Fixture {
         fixture
     }
     pub fn restart(&mut self) {
-        self.core = Core::with_config(self.config.clone());
+        self.core =
+            Core::with_config_and_clock(self.config.clone(), Arc::new(FixedClock::default()));
         self.run(self.core.start(self.dir.path().into()));
     }
     pub fn run(&mut self, reply: Reply) -> (Vec<Event>, Option<u64>) {
@@ -121,7 +147,7 @@ impl Fixture {
     }
     pub fn select(&mut self, path: &str) {
         self.platform.next_open = Some(path.into());
-        self.run(self.core.submit_access(AccessIntent::OpenFile));
+        self.run(self.core.submit_access_at(AccessIntent::OpenFile, 0));
     }
     pub fn open(&mut self, path: &str) -> String {
         self.select(path);
@@ -130,10 +156,13 @@ impl Fixture {
         view.target.unwrap().id
     }
     pub fn unlock(&mut self, id: &str, password: &str) -> (Vec<Event>, Option<u64>) {
-        self.run(self.core.submit_access(AccessIntent::UnlockWithPassword {
-            id: id.to_owned(),
-            secret: Zeroizing::new(password.to_owned()),
-        }))
+        self.run(self.core.submit_access_at(
+            AccessIntent::UnlockWithPassword {
+                id: id.to_owned(),
+                secret: Zeroizing::new(password.to_owned()),
+            },
+            0,
+        ))
     }
 }
 

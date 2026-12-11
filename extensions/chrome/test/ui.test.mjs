@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as settle } from 'node:timers/promises';
+import '../ui_views.js';
 import '../ui.js';
 
 // A DOM port for node:test. Events and focus stay inside this test document.
@@ -9,13 +10,29 @@ class TestElement {
     this.tag = tag;
     this.ownerDocument = ownerDocument;
     this.children = [];
+    this.parentNode = null;
     this.dataset = {};
     this.listeners = {};
     this.attrs = {};
     this.textContent = '';
   }
-  append(...nodes) { this.children.push(...nodes); }
-  replaceChildren(...nodes) { this.children = nodes; }
+  append(...nodes) {
+    for (const node of nodes) {
+      node.parentNode = this;
+      this.children.push(node);
+    }
+  }
+  replaceChildren(...nodes) {
+    for (const child of this.children) child.parentNode = null;
+    this.children = [];
+    this.append(...nodes);
+  }
+  remove() {
+    if (this.parentNode) {
+      this.parentNode.children = this.parentNode.children.filter(node => node !== this);
+      this.parentNode = null;
+    }
+  }
   setAttribute(key, value) { this.attrs[key] = String(value); }
   getAttribute(key) { return this.attrs[key]; }
   addEventListener(type, listener) { this.listeners[type] = listener; }
@@ -192,7 +209,8 @@ test('a disconnected authorization shows the same retry action in either event o
     if (endedFirst) menu.pairingEnded(ended);
     menu.show(waiting);
     if (!endedFirst) menu.pairingEnded(ended);
-    assert.ok(root.text.includes('连接未获允许或已断开。'));
+    assert.ok(root.text.includes('连接未获允许或已断开'));
+    assert.ok(!root.text.includes('连接未获允许或已断开。'));
     button('重试连接').emit('click', { isTrusted: false });
     assert.deepEqual(retries, []);
     button('重试连接').emit('click');
@@ -364,4 +382,285 @@ test('inline account menus never expose page capture even with a callback', () =
   menu.show(ready());
   assert.ok(!button('识别当前页二维码'));
   assert.equal(begins, 0);
+});
+
+test('brand image and appearance choices use KeeluneAssets with safe fallbacks', async () => {
+  const prevAssets = globalThis.KeeluneAssets;
+  try {
+    delete globalThis.KeeluneAssets;
+    const fallback = fixture();
+    const fallbackBrand = fallback.root.descendants().find(node => node.tag === 'img');
+    assert.equal(fallbackBrand.src, 'brand.png');
+
+    await import('../ui_assets.g.js');
+    assert.ok(globalThis.KeeluneAssets?.brandUrl?.startsWith('data:image/png;base64,'));
+    assert.ok(globalThis.KeeluneAssets?.css?.includes('.kl-panel[aria-busy="true"] button { cursor: progress; }'));
+    const withAssets = fixture();
+    const assetBrand = withAssets.root.descendants().find(node => node.tag === 'img');
+    assert.equal(assetBrand.src, globalThis.KeeluneAssets.brandUrl);
+
+    const customTarget = new TestElement('div', withAssets.doc);
+    globalThis.KeeluneAssets = Object.freeze({
+      ...globalThis.KeeluneAssets,
+      appearance: {
+        colorStyle: ['custom-color'],
+        appearanceMode: ['custom-mode'],
+        iconPack: ['custom-icons'],
+        surfaceMaterial: ['custom-material'],
+      },
+    });
+    KeeluneUI.applyAppearance(customTarget, { colorStyle: 'ocean', appearanceMode: 'custom-mode' });
+    assert.deepEqual(customTarget.dataset, {
+      klColor: 'custom-color',
+      klTheme: 'custom-mode',
+      klIcons: 'custom-icons',
+      klMaterial: 'custom-material',
+    });
+  } finally {
+    if (prevAssets === undefined) delete globalThis.KeeluneAssets;
+    else globalThis.KeeluneAssets = prevAssets;
+  }
+});
+
+test('popup search preserves a single working QR recognition button', async () => {
+  let begins = 0;
+  const { menu, root } = fixture({
+    surface: 'popup',
+    query: async () => ready([{ ...account, title: 'Filtered' }]),
+    webTotp: async () => { begins++; return { status: 'webTotpPending' }; },
+  });
+  menu.show(ready());
+  const input = root.descendants().find(node => node.tag === 'input');
+  input.value = 'filt';
+  input.emit('input');
+  await new Promise(resolve => setTimeout(resolve, 275));
+  await settle();
+  const qrButtons = root.descendants().filter(
+    node => node.tag === 'button' && node.text.includes('识别当前页二维码'),
+  );
+  assert.equal(qrButtons.length, 1);
+  qrButtons[0].emit('click');
+  await settle();
+  assert.equal(begins, 1);
+});
+
+test('web OTP error views map all 20 codes accurately and distinguish cancelled from save and QR errors', () => {
+  const calls = [];
+  const { menu, root, button } = fixture({
+    surface: 'popup',
+    webTotp: () => { calls.push('retry'); },
+    cancelWebTotp: () => { calls.push('cancel'); },
+    close: () => { calls.push('close'); },
+  });
+
+  menu.show({ status: 'webTotpError', code: 'cancelled' });
+  assert.ok(root.text.includes('已取消绑定'));
+  assert.ok(!root.text.includes('无法识别二维码'));
+  assert.ok(!button('取消'));
+  assert.ok(!button('重新识别'));
+  const closeBtn = button('关闭');
+  assert.ok(closeBtn);
+  closeBtn.emit('click');
+  assert.deepEqual(calls, ['close']);
+
+  const expectedErrors = [
+    ['saveFailed', '无法保存验证码', '保存失败，修改尚未保存。', true],
+    ['busy', 'Keelune 正忙', '正在处理，请稍后重试。', true],
+    ['readbackUncertain', '保存结果待确认', '无法确认保存结果，未填入验证码。', false],
+    ['readOnly', '无法保存验证码', '密码库为只读，无法保存。', false],
+    ['draftActive', '无法保存验证码', '有未保存的编辑草稿，请先处理。', false],
+    ['saveBlocked', '无法保存验证码', '上次保存尚未恢复，请先处理。', false],
+    ['timeout', '无法绑定验证码', '请求已超时，请重新发起绑定。', true],
+    ['unavailable', '无法绑定验证码', '验证码服务暂不可用。', true],
+    ['denied', '无法绑定验证码', '没有权限绑定验证码。', false],
+    ['unsupported', '无法绑定验证码', '当前页面不支持绑定验证码。', false],
+    ['noQrFound', '无法识别二维码', '未识别到二维码。', true],
+    ['notOtpAuth', '无法识别二维码', '不是验证码二维码。', true],
+    ['invalidConfig', '无法识别二维码', '验证码配置无效。', true],
+    ['tooLarge', '无法识别二维码', '图片过大，请缩小后重试。', true],
+    ['unsupportedFormat', '无法识别二维码', '无法读取此二维码图片。', true],
+    ['invalidImage', '无法识别二维码', '无法读取此二维码图片。', true],
+    ['invalidUpload', '无法识别二维码', '无法读取此二维码图片。', true],
+    ['unsupportedHotp', '无法识别二维码', '不支持 HOTP 验证码。', true],
+    ['multipleQrCodes', '无法识别二维码', '不支持多个二维码。', true],
+  ];
+
+  for (const [code, title, text, retryable] of expectedErrors) {
+    menu.show({ status: 'webTotpError', code });
+    assert.ok(root.text.includes(title), `${code}: expected title ${title}, got ${root.text}`);
+    assert.ok(root.text.includes(text), `${code}: expected text ${text}, got ${root.text}`);
+    assert.ok(button('取消'), `${code}: expected cancel button`);
+    assert.equal(Boolean(button('重新识别')), retryable, `${code}: retryable mismatch`);
+  }
+
+  menu.show({ status: 'webTotpError', code: 'futureUnknownCode' });
+  assert.ok(root.text.includes('无法绑定验证码'));
+  assert.ok(!button('重新识别'));
+
+  const noRetry = fixture({ surface: 'popup', cancelWebTotp: () => {} });
+  noRetry.menu.show({ status: 'webTotpError', code: 'saveFailed' });
+  assert.ok(noRetry.root.text.includes('无法保存验证码'));
+  assert.ok(!noRetry.button('重新识别'));
+});
+
+test('unlock and retry show transient visible waiting feedback and restore on completion or rejection', async () => {
+  let resolveUnlock, rejectRetry, resolveRetry;
+  let unlockCalls = 0, retryCalls = 0;
+  const { menu, root, button } = fixture({
+    surface: 'popup',
+    webTotp: () => {},
+    unlock: () => {
+      unlockCalls++;
+      return new Promise(resolve => { resolveUnlock = resolve; });
+    },
+    retry: () => {
+      retryCalls++;
+      return new Promise((resolve, reject) => {
+        resolveRetry = resolve;
+        rejectRetry = reject;
+      });
+    },
+  });
+
+  menu.show({ status: 'locked' });
+  const unlockBtn = button('打开 Keelune');
+  unlockBtn.emit('click');
+  assert.equal(root.children[0].getAttribute('aria-busy'), 'true');
+  assert.equal(unlockBtn.getAttribute('aria-disabled'), 'true');
+  assert.ok(root.descendants().some(node => node.className === 'kl-loading' && node.getAttribute('role') === 'status'));
+  assert.ok(root.text.includes('正在等待 Keelune 解锁…'));
+  unlockBtn.emit('click');
+  assert.equal(unlockCalls, 1);
+
+  resolveUnlock({ status: 'locked' });
+  await settle();
+  assert.equal(root.children[0].getAttribute('aria-busy'), 'false');
+  assert.ok(!root.text.includes('正在等待 Keelune 解锁…'));
+  assert.equal(root.descendants().some(node => node.className === 'kl-loading'), false);
+  assert.equal(button('打开 Keelune').getAttribute('aria-disabled'), undefined);
+  button('打开 Keelune').emit('click');
+  assert.equal(unlockCalls, 2);
+  resolveUnlock(ready());
+  await settle();
+  assert.ok(button('Fixture'));
+
+  menu.show({ status: 'offline' });
+  const retryBtn = button('重试连接');
+  retryBtn.emit('click');
+  assert.equal(root.children[0].getAttribute('aria-busy'), 'true');
+  assert.equal(retryBtn.getAttribute('aria-disabled'), 'true');
+  assert.ok(root.text.includes('正在连接 Keelune…'));
+  retryBtn.emit('click');
+  assert.equal(retryCalls, 1);
+  rejectRetry(new Error('offline'));
+  await settle();
+  assert.equal(root.children[0].getAttribute('aria-busy'), 'false');
+  assert.ok(!root.text.includes('正在连接 Keelune…'));
+  assert.equal(button('重试连接').getAttribute('aria-disabled'), undefined);
+
+  menu.show({ status: 'paired' });
+  button('查看账号').emit('click');
+  assert.ok(root.text.includes('正在获取账号…'));
+  assert.equal(root.children[0].getAttribute('aria-busy'), 'true');
+  resolveRetry(ready());
+  await settle();
+  assert.equal(root.children[0].getAttribute('aria-busy'), 'false');
+  assert.ok(button('Fixture'));
+
+  menu.show({ status: 'busy' });
+  button('重试').emit('click');
+  assert.ok(root.text.includes('正在重试…'));
+  resolveRetry({ status: 'busy' });
+  await settle();
+  assert.equal(root.children[0].getAttribute('aria-busy'), 'false');
+  assert.ok(!root.text.includes('正在重试…'));
+});
+
+test('detached focus, destroyed pending unlock, and search race handling remain safe', async () => {
+  const doc = { createElement: tag => new TestElement(tag, doc) };
+  const prior = new TestElement('input', doc);
+  prior.isConnected = false;
+  doc.activeElement = prior;
+  const root = doc.createElement('div');
+  let resolveUnlock, closed = 0;
+  const menu = KeeluneUI.mount(root, {
+    origin: 'https://login.example',
+    fieldSet: 'usernamePassword',
+    unlock: () => new Promise(resolve => { resolveUnlock = resolve; }),
+    close: () => { closed++; },
+  });
+  menu.show({ status: 'locked' });
+  root.descendants().find(n => n.tag === 'button' && n.text.includes('打开 Keelune')).emit('click');
+  menu.destroy();
+  resolveUnlock(ready());
+  await settle();
+  assert.equal(root.children.length, 0);
+
+  const root2 = doc.createElement('div');
+  let priorFocused = false;
+  prior.focus = () => { priorFocused = true; };
+  const menu2 = KeeluneUI.mount(root2, {
+    origin: 'https://login.example',
+    fieldSet: 'usernamePassword',
+    close: () => { closed++; },
+  });
+  menu2.show({ status: 'unsupported' });
+  root2.descendants().find(n => n.tag === 'button' && n.attrs['aria-label'] === '关闭菜单').emit('click');
+  assert.equal(closed, 1);
+  assert.equal(priorFocused, false);
+
+  let resolveStaleUnlock;
+  const superseded = fixture({
+    unlock: () => new Promise(resolve => { resolveStaleUnlock = resolve; }),
+  });
+  superseded.menu.show({ status: 'locked' });
+  superseded.button('打开 Keelune').emit('click');
+  assert.ok(superseded.root.text.includes('正在等待 Keelune 解锁…'));
+  superseded.menu.show({ status: 'paired' });
+  assert.equal(superseded.root.children[0].getAttribute('aria-busy'), 'false');
+  assert.ok(!superseded.root.text.includes('正在等待 Keelune 解锁…'));
+  resolveStaleUnlock(ready());
+  await settle();
+  assert.ok(superseded.root.text.includes('Chrome 扩展已连接'));
+  assert.ok(!superseded.button('Fixture'));
+});
+
+test('unlockWebTotp enters webTotpUnlocking waiting state instead of recognition and allows cancellation', async () => {
+  let resolveUnlock;
+  const calls = [];
+  const { menu, root, button } = fixture({
+    surface: 'popup',
+    unlockWebTotp: () => new Promise(resolve => {
+      calls.push('unlock');
+      resolveUnlock = resolve;
+    }),
+    cancelWebTotp: async () => {
+      calls.push('cancel');
+      return { status: 'cancelled' };
+    },
+  });
+
+  menu.show({ status: 'webTotpLocked' });
+  button('打开 Keelune').emit('click');
+  assert.equal(root.children[0].getAttribute('aria-busy'), 'true');
+  assert.ok(root.text.includes('正在等待 Keelune 解锁…'));
+  assert.ok(!root.text.includes('正在识别二维码…'));
+  assert.ok(button('取消'));
+  assert.ok(!button('取消识别'));
+
+  button('取消').emit('click');
+  await settle();
+  assert.deepEqual(calls, ['unlock', 'cancel']);
+  resolveUnlock({ status: 'webTotpPending' });
+  await settle();
+  assert.ok(root.text.includes('本次请求已取消'));
+  assert.ok(!root.text.includes('请在 Keelune 主窗口确认保存'));
+
+  menu.show({ status: 'webTotpLocked' });
+  button('打开 Keelune').emit('click');
+  assert.ok(root.text.includes('正在等待 Keelune 解锁…'));
+  resolveUnlock({ status: 'webTotpPending' });
+  await settle();
+  assert.equal(root.children[0].getAttribute('aria-busy'), 'false');
+  assert.ok(root.text.includes('请在 Keelune 主窗口确认保存'));
 });

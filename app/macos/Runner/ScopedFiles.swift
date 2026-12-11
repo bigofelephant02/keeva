@@ -1,178 +1,37 @@
+import CryptoKit
 import Darwin
 import Foundation
-import LocalAuthentication
 
-enum PlatformSystemErrorDomain: String, Equatable {
-  case cocoa
-  case posix
-  case localAuthentication = "local_authentication"
-  case osStatus = "os_status"
+/// Each drag operation issues an independent single-use opaque handle.
+final class DroppedFileHandles {
+  private let lock = NSLock()
+  private var pending: [String: URL] = [:]
 
-  init?(rawDomain: String) {
-    switch rawDomain {
-    case NSCocoaErrorDomain, "cocoa", "Cocoa":
-      self = .cocoa
-    case NSPOSIXErrorDomain, "posix", "Posix":
-      self = .posix
-    case LAErrorDomain, "local_authentication", "localAuthentication", "LocalAuthentication":
-      self = .localAuthentication
-    case NSOSStatusErrorDomain, "os_status", "osStatus", "OsStatus":
-      self = .osStatus
-    default:
-      return nil
-    }
-  }
-}
-
-struct PlatformSystemErrorDetail: Equatable {
-  let domain: PlatformSystemErrorDomain
-  let code: Int32
-
-  var detailsDictionary: [String: Any] {
-    ["domain": domain.rawValue, "code": Int(code)]
-  }
-
-  static func fromWhitelisted(domain: String, code: Int32) -> PlatformSystemErrorDetail? {
-    PlatformSystemErrorDomain(rawDomain: domain).map {
-      PlatformSystemErrorDetail(domain: $0, code: code)
-    }
-  }
-
-  static func fromNSError(_ error: NSError) -> PlatformSystemErrorDetail? {
-    if let code = Int32(exactly: error.code),
-       let detail = fromWhitelisted(domain: error.domain, code: code) {
-      return detail
-    }
-    if let cause = error.userInfo[NSUnderlyingErrorKey] as? NSError,
-       let code = Int32(exactly: cause.code) {
-      return fromWhitelisted(domain: cause.domain, code: code)
-    }
-    return nil
-  }
-}
-
-struct FileOperationError: Error, Equatable {
-  enum Kind: String, Equatable {
-    case notFound, permissionDenied, alreadyExists, tooLarge, invalidReference, invalidArgument
-    case unsupported, io, outcomeUncertain
-  }
-
-  let kind: Kind
-  let systemError: PlatformSystemErrorDetail?
-
-  var rawValue: String { kind.rawValue }
-  var details: [String: Any]? { systemError?.detailsDictionary }
-
-  static let notFound = FileOperationError(.notFound)
-  static let permissionDenied = FileOperationError(.permissionDenied)
-  static let alreadyExists = FileOperationError(.alreadyExists)
-  static let tooLarge = FileOperationError(.tooLarge)
-  static let invalidReference = FileOperationError(.invalidReference)
-  static let invalidArgument = FileOperationError(.invalidArgument)
-  static let unsupported = FileOperationError(.unsupported)
-  static let io = FileOperationError(.io)
-  static let outcomeUncertain = FileOperationError(.outcomeUncertain)
-
-  init(_ kind: Kind, systemError: PlatformSystemErrorDetail? = nil) {
-    self.kind = kind
-    self.systemError = systemError
-  }
-
-  init(posix code: Int32) {
-    let kind: Kind
-    switch code {
-    case ENOENT, ENOTDIR, ENOTCONN: kind = .notFound
-    case EACCES, EPERM, EROFS: kind = .permissionDenied
-    case EEXIST, EADDRINUSE: kind = .alreadyExists
-    case EMSGSIZE: kind = .tooLarge
-    case ELOOP: kind = .invalidReference
-    case EBADF, EINVAL: kind = .invalidArgument
-    case ENOTSUP, EXDEV, ENOSYS: kind = .unsupported
-    default: kind = .io
-    }
-    self.kind = kind
-    self.systemError = PlatformSystemErrorDetail(domain: .posix, code: code)
-  }
-
-  init(_ error: Error) {
-    if let failure = error as? Self {
-      self = failure
-      return
-    }
-    let value = error as NSError
-    if value.domain == NSPOSIXErrorDomain, let code = Int32(exactly: value.code) {
-      self.init(posix: code)
-      return
-    }
-    if let cause = value.userInfo[NSUnderlyingErrorKey] as? NSError,
-       cause.domain == NSPOSIXErrorDomain,
-       let code = Int32(exactly: cause.code) {
-      self.init(posix: code)
-      return
-    }
-    let kind: Kind
-    switch (value.domain, value.code) {
-    case (NSCocoaErrorDomain, NSFileReadNoSuchFileError),
-         (NSCocoaErrorDomain, NSFileNoSuchFileError): kind = .notFound
-    case (NSCocoaErrorDomain, NSFileReadNoPermissionError),
-         (NSCocoaErrorDomain, NSFileWriteNoPermissionError): kind = .permissionDenied
-    case (NSCocoaErrorDomain, NSFileReadCorruptFileError): kind = .invalidReference
-    default: kind = .io
-    }
-    self.init(kind, systemError: PlatformSystemErrorDetail.fromNSError(value))
-  }
-}
-
-struct FileReference {
-  let data: Data
-  let url: URL
-  let writable: Bool?
-}
-
-struct OpenFileIdentity: Equatable {
-  let scope: String
-  let value: String
-}
-
-struct ScopedFileRead {
-  let bytes: Data
-  let identity: OpenFileIdentity?
-  let writable: Bool?
-}
-
-struct ScopedCreatedFile {
-  let reference: FileReference
-  let identity: OpenFileIdentity?
-}
-
-/// A drag source can replace an earlier URL before the recipient consumes it.
-struct DroppedFileHandles {
-  private var pending: (id: String, url: URL)?
-
-  mutating func receive(_ url: URL) throws -> String {
+  func receive(_ url: URL) throws -> String {
     var info = stat()
     let status = try withFilePath(url) { lstat($0, &info) }
     guard status == 0 else { throw FileOperationError(posix: errno) }
     guard info.st_mode & S_IFMT == S_IFREG else { throw FileOperationError.invalidReference }
     let id = UUID().uuidString
-    pending = (id, url)
+    lock.withLock { pending[id] = url }
     return id
   }
 
-  mutating func take(_ id: String) throws -> URL {
-    guard let file = pending, file.id == id else { throw FileOperationError.notFound }
-    pending = nil
-    return file.url
+  func take(_ id: String) throws -> URL {
+    guard let url = lock.withLock({ pending.removeValue(forKey: id) }) else {
+      throw FileOperationError.notFound
+    }
+    return url
   }
 
-  mutating func discard(_ id: String) {
-    if pending?.id == id { pending = nil }
+  func discard(_ id: String) {
+    _ = lock.withLock { pending.removeValue(forKey: id) }
   }
 }
 
 /// File descriptors and active bookmark scopes stay inside each operation.
 final class ScopedFiles {
-  static let fileSizeLimit = 32 * 1024 * 1024
+  private let outputsLock = NSLock()
   private var outputs: [String: NewFileGrant] = [:]
 
   func createReference(to url: URL) throws -> FileReference {
@@ -198,7 +57,7 @@ final class ScopedFiles {
   }
 
   func readFile(_ reference: Data, maxBytes: Int) throws -> ScopedFileRead {
-    guard maxBytes >= 0 else { throw FileOperationError.invalidArgument }
+    guard maxBytes >= 0 else { throw FileOperationError.io }
     return try withReference(reference) { url in
       let fd = try withFilePath(url) { Darwin.open($0, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW) }
       return try Self.withDescriptor(fd) { fd in
@@ -207,6 +66,7 @@ final class ScopedFiles {
         let identity = try Self.identity(of: fd, info: info)
         let writable = Self.writable(fd)
         var bytes = Data()
+        bytes.reserveCapacity(Int(info.st_size))
         var completed = false
         defer {
           if !completed { bytes.resetBytes(in: bytes.indices) }
@@ -246,19 +106,22 @@ final class ScopedFiles {
   }
 
   /// A save panel URL grants access for one operation. Selection creates no file.
-  func selectNewFile(_ url: URL) throws -> String {
+  func selectNewFile(_ url: URL) throws -> ScopedSaveGrant {
     let grant = NewFileGrant(url)
     var info = stat()
     let status = try withFilePath(url) { lstat($0, &info) }
     if status == 0 { throw FileOperationError.alreadyExists }
     guard errno == ENOENT else { throw FileOperationError(posix: errno) }
+    let destinationIdentity = Self.destinationIdentity(for: url)
     let id = UUID().uuidString
-    outputs[id] = grant
-    return id
+    outputsLock.withLock { outputs[id] = grant }
+    return ScopedSaveGrant(token: id, destinationIdentity: destinationIdentity)
   }
 
   func writeNewFile(_ grant: String, bytes: Data) throws -> ScopedCreatedFile {
-    guard let output = outputs.removeValue(forKey: grant) else { throw FileOperationError.notFound }
+    guard let output = outputsLock.withLock({ outputs.removeValue(forKey: grant) }) else {
+      throw FileOperationError.notFound
+    }
     // A save panel URL can carry implicit access. Keep any explicit scope until publication completes.
     return try withExtendedLifetime(output) {
       try publish(at: output.destination, bytes: bytes, exclusive: true) { candidate, identity in
@@ -270,7 +133,8 @@ final class ScopedFiles {
   }
 
   func discardSaveGrant(_ grant: String) {
-    outputs.removeValue(forKey: grant)
+    let removed = outputsLock.withLock { outputs.removeValue(forKey: grant) }
+    _ = removed
   }
 
   func publish<T>(at destination: URL, bytes: Data, exclusive: Bool,
@@ -281,7 +145,7 @@ final class ScopedFiles {
       return try Self.withDescriptor(parent) { parent in
         let name = destination.lastPathComponent
         guard !name.isEmpty, name != ".", name != "..", !name.contains("/") else {
-          throw FileOperationError.invalidArgument
+          throw FileOperationError.invalidReference
         }
         let mode: mode_t
         if exclusive {
@@ -346,6 +210,18 @@ final class ScopedFiles {
         }
       }
     }
+  }
+
+  /// Rejects symlinks and non-regular targets using `lstat` to match `DroppedFileHandles`.
+  static func isRegularNonSymlinkFile(_ url: URL) -> Bool {
+    var info = stat()
+    guard let status = try? withFilePath(url, { lstat($0, &info) }) else { return false }
+    return status == 0 && (info.st_mode & S_IFMT) == S_IFREG
+  }
+
+  /// Selects the first non-symlink regular file from dropped pasteboard URLs.
+  static func firstDroppedRegularFile(in urls: [URL]) -> URL? {
+    urls.first(where: isRegularNonSymlinkFile)
   }
 
   static func openDirectory(_ url: URL) throws -> Int32 {
@@ -427,12 +303,44 @@ final class ScopedFiles {
     return OpenFileIdentity(scope: volume.uuidString,
                             value: "\(info.st_ino):\(info.st_gen):\(birth.tv_sec):\(birth.tv_nsec)")
   }
+
+  /// Derives an opaque destination identity from OS parent directory and volume semantics without exposing paths.
+  private static func destinationIdentity(for url: URL) -> OpenFileIdentity? {
+    let name = url.lastPathComponent
+    guard !name.isEmpty, name != ".", name != "..", !name.contains("/") else { return nil }
+    guard let parentFD = try? openDirectory(url.deletingLastPathComponent()),
+          parentFD >= 0 else { return nil }
+    return try? withDescriptor(parentFD) { fd in
+      var parentInfo = stat()
+      guard fstat(fd, &parentInfo) == 0,
+            (parentInfo.st_mode & S_IFMT) == S_IFDIR,
+            let parentIdentity = try identity(of: fd, info: parentInfo) else {
+        return nil
+      }
+      let caseSensitivity = fpathconf(fd, _PC_CASE_SENSITIVE)
+      guard caseSensitivity != -1 else { return nil }
+      let canonicalLeaf = canonicalLeafName(name, caseSensitive: caseSensitivity != 0)
+      let digest = SHA256.hash(data: Data(canonicalLeaf.utf8))
+        .map { String(format: "%02x", $0) }
+        .joined()
+      return OpenFileIdentity(scope: parentIdentity.scope,
+                              value: "dest:\(parentIdentity.value):\(digest)")
+    }
+  }
+
+  private static func canonicalLeafName(_ name: String, caseSensitive: Bool) -> String {
+    let mutable = NSMutableString(string: name.decomposedStringWithCanonicalMapping)
+    if !caseSensitive {
+      CFStringFold(mutable, [.compareCaseInsensitive], nil)
+    }
+    return (mutable as String).decomposedStringWithCanonicalMapping
+  }
 }
 
 private func withFilePath<T>(_ url: URL, _ work: (UnsafePointer<CChar>) -> T) throws -> T {
-  guard url.isFileURL else { throw FileOperationError.invalidArgument }
+  guard url.isFileURL else { throw FileOperationError.invalidReference }
   return try url.withUnsafeFileSystemRepresentation { path in
-    guard let path else { throw FileOperationError.invalidArgument }
+    guard let path else { throw FileOperationError.invalidReference }
     return work(path)
   }
 }

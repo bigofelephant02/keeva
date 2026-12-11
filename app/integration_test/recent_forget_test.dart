@@ -36,7 +36,7 @@ void main() {
     final data = Directory('${dir.path}/prefs');
     final platform = SyntheticPlatform([a, b]);
     final host = EffectHost(platform);
-    await host.run(access.startAccess(appDataDir: data.path));
+    await host.run(access.startAccess(supportDir: data.path));
     addTearDown(host.dispose);
     await t.pumpWidget(KeeluneApp(host: host, platform: platform));
     await settle(t);
@@ -81,7 +81,8 @@ void main() {
     expect(find.byKey(Key('recent-${fixture.id}')), findsOneWidget);
 
     // 磁盘：记录里不再有 Dropbox，仍有 fixture。
-    final disk = await File('${data.path}/access-v2.json').readAsString();
+    final disk = await File('${data.path}/keelune/access-v2.json')
+        .readAsString();
     expect(disk.contains('Dropbox.kdbx'), isFalse);
     expect(disk.contains('fixture.kdbx'), isTrue);
 

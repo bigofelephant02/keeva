@@ -1,11 +1,12 @@
+import {
+  CONNECT_TIMEOUT_MS,
+  ENROLLMENT_TIMEOUT_MS,
+  EXTENSION_ORIGIN,
+  NATIVE_HOST,
+} from '../protocol.mjs';
 import {EncryptedConnection} from './connection.mjs';
 import {loadIdentity, pinHost} from './identity.mjs';
 import {openNoise} from './noise.mjs';
-
-const HOST = 'tech.taicheng.keelune';
-const EXTENSION_ORIGIN = 'chrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/';
-const CONNECT_TIMEOUT = 15000;
-const PAIR_TIMEOUT = 120000;
 
 export class NativeChannel {
   #attempt;
@@ -33,7 +34,7 @@ export class NativeChannel {
     const attempt = {pair: pair === true, queued: 0, queue: Promise.resolve()};
     attempt.result = new Promise(resolve => { attempt.resolve = resolve; });
     this.#attempt = attempt;
-    this.#timeout(attempt, CONNECT_TIMEOUT);
+    this.#timeout(attempt, CONNECT_TIMEOUT_MS);
     this.#open(attempt).catch(() => this.#end(attempt, 'unavailable'));
     return attempt.result;
   }
@@ -56,7 +57,7 @@ export class NativeChannel {
     if (this.#attempt !== attempt) return;
     let port;
     try {
-      port = chrome.runtime.connectNative(HOST);
+      port = chrome.runtime.connectNative(NATIVE_HOST);
     } catch {
       this.#end(attempt, 'offline');
       return;
@@ -93,7 +94,7 @@ export class NativeChannel {
   #notify(attempt, state) {
     if (this.#attempt !== attempt) return;
     if (state.status === 'ready') clearTimeout(attempt.timer);
-    if (state.status === 'pairing' && state.pairingId) this.#timeout(attempt, PAIR_TIMEOUT);
+    if (state.status === 'pairing' && state.pairingId) this.#timeout(attempt, ENROLLMENT_TIMEOUT_MS);
     this.#publish(attempt, state);
   }
 

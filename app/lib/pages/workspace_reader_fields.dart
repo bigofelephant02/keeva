@@ -1,9 +1,25 @@
-part of 'app_shell.dart';
+import 'dart:async';
 
-/// Shows field values supplied by Rust. Both current and historical details use
-/// the same expiration, selection and presentation paths.
-class _ReaderFields extends StatefulWidget {
-  const _ReaderFields({
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
+import 'package:material_ui/material_ui.dart';
+
+import '../src/rust/api/session_views.dart';
+import '../src/rust/api/vault.dart';
+import '../src/rust/api/workspace.dart';
+import '../theme/theme.dart';
+import '../ui/glyphs.dart';
+import '../ui/ui.dart';
+import 'access_feedback.dart';
+import 'shared/entry_visuals.dart';
+import 'workspace_reader_reveals.dart';
+import 'workspace_text_layout.dart';
+
+/// Shows field values supplied by Rust in Core's canonical order. Both current
+/// and historical details share the same expiration and presentation paths.
+class ReaderFieldList extends StatefulWidget {
+  const ReaderFieldList({
+    super.key,
     required this.fields,
     required this.onReveal,
     required this.onCopy,
@@ -12,6 +28,8 @@ class _ReaderFields extends StatefulWidget {
     this.hideRevealed = false,
     this.includeTitle = false,
     this.heading,
+    this.clock,
+    this.identity,
   });
 
   final List<FieldViewDto> fields;
@@ -20,93 +38,100 @@ class _ReaderFields extends StatefulWidget {
   final Future<List<EventView>> Function(String) onCopy;
   final VoidCallback? onWebsite;
   final bool safeNote, hideRevealed, includeTitle;
+  final DateTime Function()? clock;
+  final Object? identity;
 
   @override
-  State<_ReaderFields> createState() => _ReaderFieldsState();
+  State<ReaderFieldList> createState() => _ReaderFieldListState();
 }
 
-class _ReaderFieldsState extends State<_ReaderFields>
+class _ReaderFieldListState extends State<ReaderFieldList>
     with WidgetsBindingObserver {
-  final _reveals = <String, ({String value, int deadline, Timer timer})>{};
+  late final ReaderRevealTracker _tracker;
+  WorkspaceTextLayoutCache? _localTextCache;
   bool _expandedNotes = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-  }
-
-  void _clearReveals() {
-    for (final grant in _reveals.values) {
-      grant.timer.cancel();
-    }
-    _reveals.clear();
+    _tracker = ReaderRevealTracker(
+      clock: widget.clock,
+      onChanged: () {
+        if (!mounted) return;
+        setState(() {});
+        final binding = SchedulerBinding.instance;
+        if (!binding.framesEnabled) binding.scheduleForcedFrame();
+      },
+    );
   }
 
   @override
-  void didUpdateWidget(covariant _ReaderFields old) {
+  void didUpdateWidget(covariant ReaderFieldList old) {
     super.didUpdateWidget(old);
-    if (widget.hideRevealed && !old.hideRevealed) _clearReveals();
+    if (old.clock != widget.clock) _tracker.clock = widget.clock;
+    final identityChanged = old.identity != widget.identity;
+    final fieldsChanged =
+        widget.identity == null && !listEquals(old.fields, widget.fields);
+    if (identityChanged || fieldsChanged) {
+      _tracker.clear();
+      _expandedNotes = false;
+    } else if (widget.hideRevealed &&
+        (!old.hideRevealed || _tracker.isNotEmpty)) {
+      if (_tracker.clear() && !SchedulerBinding.instance.framesEnabled) {
+        SchedulerBinding.instance.scheduleForcedFrame();
+      }
+    }
   }
 
-  void _hide(String key) => _reveals.remove(key)?.timer.cancel();
-
   void _toggle(String key) {
-    if (_reveals.containsKey(key)) {
-      setState(() => _hide(key));
+    if (widget.hideRevealed && _tracker.revealedValue(key) == null) {
+      if (_tracker.purgeExpired()) setState(() {});
       return;
     }
     try {
-      final grant = widget.onReveal(key);
-      final deadline = grant.deadlineMs.toInt();
-      final remaining = deadline - DateTime.now().millisecondsSinceEpoch;
-      if (remaining <= 0) return;
-      final timer = Timer(Duration(milliseconds: remaining), () {
-        if (mounted) setState(() => _hide(key));
-      });
-      setState(
-        () => _reveals[key] = (
-          value: grant.value,
-          deadline: deadline,
-          timer: timer,
-        ),
-      );
+      _tracker.toggle(key, () {
+        final grant = widget.onReveal(key);
+        return (value: grant.value, deadlineMs: grant.deadlineMs.toInt());
+      }, hideRevealed: widget.hideRevealed);
     } on OpenErrorView catch (error) {
-      showToast(context, errorText(error), tone: KToastTone.error);
+      if (mounted) showToast(context, errorText(error), tone: KToastTone.error);
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final expired = _reveals.keys
-          .where((key) => _reveals[key]!.deadline <= now)
-          .toList();
-      if (expired.isNotEmpty) setState(() => expired.forEach(_hide));
-    }
+    _tracker.handleLifecycleState(state);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _clearReveals();
+    _tracker.dispose();
+    _localTextCache?.clear();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final allFields = widget.fields
+    _tracker.purgeExpired();
+    final textCache =
+        WorkspaceTextLayoutScope.maybeOf(context) ??
+        (_localTextCache ??= WorkspaceTextLayoutCache());
+    final visibleFields = widget.fields
         .where(
           (f) =>
-              (widget.includeTitle || f.key != 'Title' || f.protected) &&
+              (widget.includeTitle ||
+                  f.role != FieldRoleView.title ||
+                  f.protected) &&
               (f.protected || (f.value?.isNotEmpty ?? false)),
         )
         .toList();
-    allFields.sort((a, b) => _compareWorkspaceFields(a.key, b.key));
-    if (allFields.isEmpty) return const SizedBox.shrink();
-    final card = _WorkspaceFieldCard(
-      rows: [for (final f in allFields) _field(context, f)],
+    if (visibleFields.isEmpty) return const SizedBox.shrink();
+    final card = WorkspaceFieldCard(
+      rows: [
+        for (final f in visibleFields) _field(context, f, textCache: textCache),
+      ],
     );
     if (widget.heading case final heading?) {
       return Column(
@@ -118,50 +143,85 @@ class _ReaderFieldsState extends State<_ReaderFields>
     return card;
   }
 
-  Widget _field(BuildContext context, FieldViewDto f) {
+  Widget _field(
+    BuildContext context,
+    FieldViewDto f, {
+    required WorkspaceTextLayoutCache textCache,
+  }) {
     final ui = KUi.of(context);
-    final c = ui.colors;
-    final label = _fieldLabel(f.key);
-    final grant = _reveals[f.key];
-    final visible =
-        grant != null && DateTime.now().millisecondsSinceEpoch < grant.deadline;
-    final value = f.protected
-        ? (visible ? grant.value : '••••••••')
-        : (f.value ?? '');
-    final Widget valueView;
-    if (f.protected) {
-      valueView = visible
-          ? Text(value, style: ui.monospace(ui.type.body))
-          : _PasswordMask(
-              lineHeight: ui.line(ui.type.body),
-              color: c.onSurface,
-            );
-    } else if (f.key == 'Notes' && !widget.safeNote) {
-      valueView = _ReaderNotes(
-        text: value,
-        expanded: _expandedNotes,
-        onToggle: () => setState(() => _expandedNotes = !_expandedNotes),
-      );
-    } else {
-      valueView = SelectionArea(
-        child: Text(
-          value,
-          style: ui.style(
-            ui.type.body,
-            color: f.key == 'URL' ? c.primary : null,
-          ),
-        ),
-      );
-    }
-    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final label = entryFieldLabel(f.role, f.key);
+    final revealed = f.protected ? _tracker.revealedValue(f.key) : null;
+    final valueRow = _buildValueRow(
+      context,
+      ui,
+      f,
+      label,
+      revealed: revealed,
+      textCache: textCache,
+    );
     final labelText = Text(
       label,
-      style: ui.style(ui.type.fieldLabel, color: c.onSurfaceVariant),
+      style: ui.style(ui.type.fieldLabel, color: ui.colors.onSurfaceVariant),
     );
-    final valueRow = Row(
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    return Padding(
+      key: Key('field-${f.key}'),
+      padding: EdgeInsets.symmetric(vertical: workspaceFieldRowInset(context)),
+      child: compact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: KSpace.xs,
+              children: [
+                Row(
+                  spacing: KSpace.sm,
+                  children: [
+                    entryFieldBadge(ui, f.role),
+                    Expanded(child: labelText),
+                  ],
+                ),
+                valueRow,
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                entryFieldBadge(ui, f.role),
+                const SizedBox(width: KSpace.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      labelText,
+                      const SizedBox(height: KSpace.xs),
+                      valueRow,
+                    ],
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildValueRow(
+    BuildContext context,
+    KUi ui,
+    FieldViewDto f,
+    String label, {
+    required String? revealed,
+    required WorkspaceTextLayoutCache textCache,
+  }) {
+    final visible = revealed != null;
+    return Row(
       children: [
-        Expanded(child: valueView),
-        if (f.key == 'URL' && widget.onWebsite != null)
+        Expanded(
+          child: _buildValueView(
+            ui,
+            f,
+            revealed: revealed,
+            textCache: textCache,
+          ),
+        ),
+        if (f.role == FieldRoleView.url && widget.onWebsite != null)
           KIconAction(
             style: KIconActionStyle.round,
             key: const Key('workspace-open-website'),
@@ -178,117 +238,55 @@ class _ReaderFieldsState extends State<_ReaderFields>
             label: '${visible ? '隐藏' : '显示'}$label',
             onPressed: () => _toggle(f.key),
           ),
-        _ReaderCopyAction(
+        ReaderCopyAction(
           actionKey: Key('copy-${f.key}'),
           label: '复制$label',
           onCopy: () => widget.onCopy(f.key),
         ),
       ],
     );
-    return Padding(
-      key: Key('field-${f.key}'),
-      padding: EdgeInsets.symmetric(vertical: _workspaceFieldRowInset(context)),
-      child: compact
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: KSpace.xs,
-              children: [
-                Row(
-                  spacing: KSpace.sm,
-                  children: [
-                    _fieldBadge(ui, f.key),
-                    Expanded(child: labelText),
-                  ],
-                ),
-                valueRow,
-              ],
-            )
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _fieldBadge(ui, f.key),
-                const SizedBox(width: KSpace.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      labelText,
-                      const SizedBox(height: KSpace.xs),
-                      valueRow,
-                    ],
-                  ),
-                ),
-              ],
-            ),
-    );
   }
-}
 
-/// Reading and editing use the same frame. The painted border takes no space.
-class _WorkspaceFieldCard extends StatelessWidget {
-  const _WorkspaceFieldCard({required this.rows});
-
-  final List<Widget> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    return KeyedSubtree(
-      key: const Key('workspace-field-card'),
-      child: _workspaceGlassRows(KUi.of(context), rows),
-    );
-  }
-}
-
-Widget _workspaceGlassRows(KUi ui, List<Widget> rows) =>
-    KGlassSurface.fieldCard(
-      ui,
-      compact: MediaQuery.sizeOf(ui.context).width < KBreakpoint.medium,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (index, row) in rows.indexed) ...[
-              if (index > 0)
-                Divider(
-                  height: KStroke.border,
-                  thickness: KStroke.border,
-                  color: ui.colors.outline,
-                ),
-              row,
-            ],
-          ],
+  Widget _buildValueView(
+    KUi ui,
+    FieldViewDto f, {
+    required String? revealed,
+    required WorkspaceTextLayoutCache textCache,
+  }) {
+    final c = ui.colors;
+    if (f.protected) {
+      return revealed != null
+          ? Text(revealed, style: ui.monospace(ui.type.body))
+          : _PasswordMask(
+              lineHeight: ui.line(ui.type.body),
+              color: c.onSurface,
+            );
+    }
+    final value = f.value ?? '';
+    if (f.role == FieldRoleView.notes && !widget.safeNote) {
+      return _ReaderNotes(
+        text: value,
+        expanded: _expandedNotes,
+        textCache: textCache,
+        onToggle: () => setState(() => _expandedNotes = !_expandedNotes),
+      );
+    }
+    return SelectionArea(
+      child: Text(
+        value,
+        style: ui.style(
+          ui.type.body,
+          color: f.role == FieldRoleView.url ? c.primary : null,
         ),
       ),
     );
-
-Widget _workspaceFieldBadge(
-  BuildContext context,
-  Widget icon,
-  Color fill,
-  Color ink,
-) {
-  final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-  final size = compact ? KIconSize.fieldMarkCompact : KIconSize.fieldMark;
-  return Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: fill,
-      borderRadius: BorderRadius.circular(
-        compact ? KRadius.liquidCheck : KRadius.tag,
-      ),
-    ),
-    alignment: Alignment.center,
-    child: IconTheme.merge(
-      data: IconThemeData(size: KIconSize.md, color: ink),
-      child: icon,
-    ),
-  );
+  }
 }
 
-class _ReaderCopyAction extends StatefulWidget {
-  const _ReaderCopyAction({
+/// Copy button with transient check feedback driven by Rust's clipboard event.
+class ReaderCopyAction extends StatefulWidget {
+  const ReaderCopyAction({
+    super.key,
     required this.actionKey,
     required this.label,
     required this.onCopy,
@@ -299,10 +297,10 @@ class _ReaderCopyAction extends StatefulWidget {
   final Future<List<EventView>> Function() onCopy;
 
   @override
-  State<_ReaderCopyAction> createState() => _ReaderCopyActionState();
+  State<ReaderCopyAction> createState() => _ReaderCopyActionState();
 }
 
-class _ReaderCopyActionState extends State<_ReaderCopyAction> {
+class _ReaderCopyActionState extends State<ReaderCopyAction> {
   Timer? _feedback;
 
   Future<void> _copy() async {
@@ -312,10 +310,9 @@ class _ReaderCopyActionState extends State<_ReaderCopyAction> {
       _feedback?.cancel();
       setState(() {
         _feedback = events.any((event) => event is EventView_ClipboardCopied)
-            ? Timer(
-                KDurations.fieldCopied,
-                () => setState(() => _feedback = null),
-              )
+            ? Timer(KDurations.fieldCopied, () {
+                if (mounted) setState(() => _feedback = null);
+              })
             : null;
       });
     } on OpenErrorView catch (error) {
@@ -340,6 +337,67 @@ class _ReaderCopyActionState extends State<_ReaderCopyAction> {
     style: KIconActionStyle.round,
     preventRepeat: true,
     onPressed: _copy,
+  );
+}
+
+class _ReaderNotes extends StatelessWidget {
+  const _ReaderNotes({
+    required this.text,
+    required this.expanded,
+    required this.textCache,
+    required this.onToggle,
+  });
+
+  static const _previewLines = 3;
+
+  final String text;
+  final bool expanded;
+  final WorkspaceTextLayoutCache textCache;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final ui = KUi.of(context);
+      final style = ui.style(ui.type.body);
+      final long = textExceedsMaxLines(
+        text: text,
+        maxLines: _previewLines,
+        maxWidth: box.maxWidth,
+        style: style,
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        locale: Localizations.maybeLocaleOf(context),
+        cache: textCache,
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (long && !expanded)
+            Text(
+              text,
+              maxLines: _previewLines,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            )
+          else
+            SelectionArea(child: Text(text, style: style)),
+          if (long)
+            KListAction(
+              label: expanded ? '收起备注' : '展开备注',
+              onPressed: onToggle,
+              child: Align(
+                widthFactor: 1,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  expanded ? '收起备注' : '展开备注',
+                  style: ui.style(ui.type.control, color: ui.colors.primary),
+                ),
+              ),
+            ),
+        ],
+      );
+    },
   );
 }
 

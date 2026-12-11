@@ -25,7 +25,6 @@ TOTAL_STAGES=0
 _STAGE_INDEX=0
 ENV_FILE="${ENV_FILE:-.env}"
 WRITTEN_ENV=()    # KEYs written to ENV_FILE this run
-WRITTEN_SECRET=() # secret NAMEs set this run
 SKIPPED=()        # things we couldn't do (e.g. gh missing)
 
 # _clear wipes the terminal so only the current step is on screen. No-op when
@@ -62,18 +61,6 @@ say()  { printf '  %s\n' "$1"; }
 step() { printf '  %s•%s %s\n' "$BLUE" "$RESET" "$1"; }
 note() { printf '  %s%s%s\n' "$DIM" "$1" "$RESET"; }
 warn() { printf '  %s⚠ %s%s\n' "$YELLOW" "$1" "$RESET"; }
-
-# open_url URL opens it in the human's browser, cross-platform incl. WSL.
-open_url() {
-  local url="$1"
-  printf '  %s↗ opening%s %s\n' "$GREEN" "$RESET" "$url"
-  { if   command -v wslview     >/dev/null 2>&1; then wslview "$url"
-    elif command -v explorer.exe >/dev/null 2>&1; then explorer.exe "$url"
-    elif command -v xdg-open    >/dev/null 2>&1; then xdg-open "$url"
-    elif command -v open        >/dev/null 2>&1; then open "$url"
-    else false; fi
-  } >/dev/null 2>&1 || warn "couldn't open a browser, so visit it manually: $url"
-}
 
 # pause "msg" waits for the human to confirm they've done the manual part.
 pause() {
@@ -150,40 +137,11 @@ write_env() {
   printf '  %s✓ wrote%s %s → %s\n' "$GREEN" "$RESET" "$key" "$ENV_FILE"
 }
 
-# set_secret NAME VALUE sets a GitHub Actions repo secret via gh. Falls back
-# to a warning (and records it) if gh is unavailable or unauthenticated.
-set_secret() {
-  local name="$1" value="$2"
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if printf '%s' "$value" | gh secret set "$name" >/dev/null 2>&1; then
-      WRITTEN_SECRET+=("$name")
-      printf '  %s✓ set%s GitHub secret %s\n' "$GREEN" "$RESET" "$name"
-      return
-    fi
-  fi
-  SKIPPED+=("GitHub secret $name (set it manually: gh secret set $name)")
-  warn "skipped GitHub secret $name: gh not ready; set it later"
-}
-
-# set_var NAME VALUE sets a GitHub Actions repo variable (non-secret).
-set_var() {
-  local name="$1" value="$2"
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if gh variable set "$name" --body "$value" >/dev/null 2>&1; then
-      printf '  %s✓ set%s GitHub variable %s\n' "$GREEN" "$RESET" "$name"
-      return
-    fi
-  fi
-  SKIPPED+=("GitHub variable $name")
-  warn "skipped GitHub variable $name, gh not ready; set it later"
-}
-
 # finish clears, then shows a closing summary of everything configured.
 finish() {
   _clear
   printf '\n%s%s  ✓ Setup complete%s\n' "$BOLD" "$GREEN" "$RESET"
   (( ${#WRITTEN_ENV[@]} ))    && note "wrote ${#WRITTEN_ENV[@]} value(s) to $ENV_FILE: ${WRITTEN_ENV[*]}"
-  (( ${#WRITTEN_SECRET[@]} )) && note "set ${#WRITTEN_SECRET[@]} GitHub secret(s): ${WRITTEN_SECRET[*]}"
   if (( ${#SKIPPED[@]} )); then
     printf '\n'; warn "still to do by hand:"
     for s in "${SKIPPED[@]}"; do note "  - $s"; done
@@ -208,7 +166,7 @@ if ! command -v keytool >/dev/null 2>&1; then
 fi
 say "Keystore files and passwords must stay OUTSIDE the git repository."
 say "Lost keystores cannot be recovered once an APK/AAB is distributed."
-DEFAULT_STORE="${HOME}/.keelune-signing/keelune-release.jks"
+DEFAULT_STORE="${HOME}/.signing/android/keelune/keelune-release.jks"
 ask STORE_FILE "Keystore path [${DEFAULT_STORE}]:"
 STORE_FILE="${STORE_FILE:-$DEFAULT_STORE}"
 STORE_DIR="$(dirname "$STORE_FILE")"
@@ -257,7 +215,7 @@ else
     warn "Cancelled before creating keystore."
     exit 1
   fi
-  keytool -genkeypair -v \
+  STORE_PASS="$STORE_PASS" KEY_PASS="$KEY_PASS" keytool -genkeypair -v \
     -keystore "$STORE_FILE" \
     -storetype PKCS12 \
     -alias "$KEY_ALIAS" \
@@ -271,26 +229,20 @@ else
   printf '  %s✓ created%s %s\n' "$GREEN" "$RESET" "$STORE_FILE"
 fi
 
-stage "3 · Write app/android/key.properties and verify fingerprint"
+stage "3 · Write .signing.env and verify fingerprint"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-KEY_PROPS="${ROOT_DIR}/app/android/key.properties"
-if ! keytool -list -v -keystore "$STORE_FILE" -alias "$KEY_ALIAS" -storepass:env STORE_PASS >/dev/null 2>&1; then
+ENV_FILE="${ROOT_DIR}/.signing.env"
+if ! STORE_PASS="$STORE_PASS" keytool -list -v -keystore "$STORE_FILE" -alias "$KEY_ALIAS" -storepass:env STORE_PASS >/dev/null 2>&1; then
   warn "Failed to read alias '$KEY_ALIAS' from $STORE_FILE. Check password/alias."
   exit 1
 fi
-(
-  umask 077
-  {
-    printf 'storeFile=%s\n' "$STORE_FILE"
-    printf 'storePassword=%s\n' "$STORE_PASS"
-    printf 'keyAlias=%s\n' "$KEY_ALIAS"
-    printf 'keyPassword=%s\n' "$KEY_PASS"
-  } > "$KEY_PROPS"
-)
-chmod 600 "$KEY_PROPS"
-printf '  %s✓ wrote%s %s (git-ignored, mode 0600)\n' "$GREEN" "$RESET" "$KEY_PROPS"
+write_env KEELUNE_ANDROID_STORE_FILE "$STORE_FILE"
+write_env KEELUNE_ANDROID_STORE_PASSWORD "$STORE_PASS"
+write_env KEELUNE_ANDROID_KEY_ALIAS "$KEY_ALIAS"
+write_env KEELUNE_ANDROID_KEY_PASSWORD "$KEY_PASS"
+chmod 600 "$ENV_FILE"
 say "SHA-256 certificate fingerprint:"
-keytool -list -v -keystore "$STORE_FILE" -alias "$KEY_ALIAS" -storepass:env STORE_PASS | grep -E "Alias name:|SHA256:" || true
+STORE_PASS="$STORE_PASS" keytool -list -v -keystore "$STORE_FILE" -alias "$KEY_ALIAS" -storepass:env STORE_PASS | grep -E "Alias name:|SHA256:" || true
 unset STORE_PASS KEY_PASS
 note "Next: back up $STORE_FILE safely, then run: make build-android-release"
 pause "Press Enter to view summary"

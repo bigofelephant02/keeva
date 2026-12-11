@@ -31,6 +31,8 @@ void main() {
       selectedMatches: false,
       totalEntries: 83,
       favoriteEntries: 3,
+      showSections: true,
+      removeMenu: RemoveMenuKindView.moveToRecycle,
     );
     await mountWorkspace(t, api);
     TextStyle style(Finder finder) => t.widget<Text>(finder).style!;
@@ -49,7 +51,7 @@ void main() {
     );
     expect(
       style(find.text('分组')),
-      ui.style(ui.type.caption).copyWith(fontWeight: FontWeight.w600),
+      ui.style(KTypeTokens.settingsSection, color: ui.colors.onSurfaceVariant),
     );
     expect(
       style(_inside('group-all', find.text('全部'))).fontWeight,
@@ -57,7 +59,8 @@ void main() {
     );
     expect(style(find.text('收藏')).fontWeight, ui.type.navigation.weight);
     expect(style(find.text('锁定')).fontWeight, FontWeight.w500);
-    for (final label in ['83', '3', '83 个条目']) {
+    expect(_inside('workspace-favorites', find.text('3')), findsNothing);
+    for (final label in ['83', '83 个条目']) {
       expect(
         style(find.text(label)).fontFeatures,
         contains(const FontFeature.tabularFigures()),
@@ -74,12 +77,13 @@ void main() {
     );
   });
 
-  testWidgets('回收站子分组标题与范围前缀分别使用对应角色', (t) async {
+  testWidgets('回收站子分组：窄屏有范围前缀，桌面只显示分组名', (t) async {
     const group = GroupNodeView(
       id: 'archive',
       name: '归档项目',
       entryCount: 0,
       children: [],
+      removeMenu: RemoveMenuKindView.deletePermanently,
     );
     api.browseReply = (call) => switch (call.scope.kind) {
       ScopeKindView.recycle => workspacePage(
@@ -94,17 +98,38 @@ void main() {
       ),
       _ => workspacePage(),
     };
+    await mountWorkspace(t, api, size: const Size(390, 844));
+    await tapWorkspace(t, 'workspace-drawer');
+    await tapWorkspace(t, 'workspace-recycle');
+    await tapWorkspace(t, 'workspace-child-archive');
+    final compactTitle = _inside(
+      'workspace-list-heading',
+      find.text(group.name),
+    );
+    final compactUi = KUi.of(t.element(compactTitle));
+    expect(
+      t.widget<Text>(compactTitle).style,
+      compactUi.style(KTypeTokens.dialogTitle),
+    );
+    expect(
+      t.widget<Text>(find.text('回收站 ›')).style,
+      compactUi
+          .style(
+            compactUi.type.caption,
+            color: compactUi.colors.onSurfaceVariant,
+          )
+          .copyWith(fontWeight: FontWeight.w500),
+    );
+
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'workspace-recycle');
     await tapWorkspace(t, 'workspace-child-archive');
     final title = _inside('workspace-list-heading', find.text(group.name));
     final ui = KUi.of(t.element(title));
-    expect(t.widget<Text>(title).style, ui.style(KTypeTokens.dialogTitle));
+    expect(find.text('回收站 ›'), findsNothing);
     expect(
-      t.widget<Text>(find.text('回收站 ›')).style,
-      ui
-          .style(ui.type.caption, color: ui.colors.onSurfaceVariant)
-          .copyWith(fontWeight: FontWeight.w500),
+      t.widget<Text>(title).style,
+      ui.style(ui.type.title).copyWith(fontWeight: KTypeTokens.semibold),
     );
   });
 

@@ -1,5 +1,6 @@
 """Package an existing signed Keelune application without changing its bundle."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import plistlib
@@ -13,6 +14,20 @@ def run(*args):
     subprocess.run(args, check=True)
 
 
+def leaf_certificate_sha1(path: Path) -> str:
+    with tempfile.TemporaryDirectory() as temp:
+        prefix = Path(temp) / 'cert-'
+        run('codesign', '-d', f'--extract-certificates={prefix}', path)
+        leaf = Path(f'{prefix}0')
+        if not leaf.is_file():
+            raise SystemExit(
+                f'Missing signing certificate on {path}. '
+                'Set KEELUNE_MACOS_SIGN_IDENTITY in .signing.env (or run tools/macos/setup_signing.sh) '
+                'and rebuild with make build-macos-release before packaging.'
+            )
+        return hashlib.sha1(leaf.read_bytes()).hexdigest()
+
+
 def build(app, output, identity, profile):
     app = app.resolve(strict=True)
     if profile and not identity:
@@ -21,11 +36,18 @@ def build(app, output, identity, profile):
         info = plistlib.load(stream)
     if info['CFBundleIdentifier'] != HOST or not os.access(app / HELPER, os.X_OK):
         raise SystemExit('Expected the Keelune application with its executable native host.')
-    for path, identifier in ((app, HOST), (app / HELPER, HOST + '.bridge')):
-        requirement = f'=anchor apple generic and identifier "{identifier}" and certificate leaf[subject.OU] = "A4KKS99F42"'
+    helper_path = app / HELPER
+    app_leaf = leaf_certificate_sha1(app)
+    helper_leaf = leaf_certificate_sha1(helper_path)
+    if app_leaf != helper_leaf:
+        raise SystemExit(
+            f'App ({app_leaf}) and helper ({helper_leaf}) must share the same signing certificate.'
+        )
+    for path, identifier in ((app, HOST), (helper_path, HOST + '.bridge')):
+        requirement = f'=identifier "{identifier}" and certificate leaf = H"{app_leaf}"'
         if identity:
             # A signed distribution package needs Developer ID Application signatures.
-            requirement += ' and certificate leaf[field.1.2.840.113635.100.6.1.13] exists'
+            requirement += ' and anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists'
         run('codesign', '--verify', '--deep', '--strict', '-R', requirement, path)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:

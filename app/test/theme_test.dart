@@ -318,7 +318,10 @@ void main() {
   });
 
   test('默认排版和控件使用生成的设计令牌', () {
-    final theme = keeluneTheme(brightness: Brightness.light);
+    final theme = keeluneTheme(
+      brightness: Brightness.light,
+      platform: TargetPlatform.macOS,
+    );
     const type = KTypeScale.pointer;
     final t = theme.textTheme;
     for (final (style, role) in [

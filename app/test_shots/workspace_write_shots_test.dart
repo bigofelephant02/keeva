@@ -1,13 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/ui/ui.dart' show KButton;
 import 'package:material_ui/material_ui.dart';
 
-import '../test/support/draft_fixture.dart' show draftField;
 import '../test/support/structure_fixture.dart';
 import '../test/support/workspace_fixture.dart';
 import '../test/support/workspace_harness.dart';
@@ -126,24 +126,79 @@ class _WriteFixture extends WorkspaceStructureFixture {
       ],
     };
     const protected = {'Password', '卡号', '安全码', '证件号码', '私钥'};
+    final glyph = switch (template) {
+      DraftTemplateView.login => EntryGlyphKindView.key,
+      DraftTemplateView.secureNote => EntryGlyphKindView.note,
+      DraftTemplateView.bankCard => EntryGlyphKindView.card,
+      DraftTemplateView.identity => EntryGlyphKindView.identity,
+      DraftTemplateView.server => EntryGlyphKindView.terminal,
+    };
+    final builtFields = [
+      for (final field in ['Title', ...fields, 'Notes'])
+        DraftFieldView(
+          name: field,
+          role: fieldRoleForName(field),
+          value: '',
+          isProtected: protected.contains(field),
+          isSecret: protected.contains(field),
+          fixedName: true,
+          templateFieldKind: _templateFieldKind(template, field),
+        ),
+    ];
     return current = DraftView(
       draftId: draft.draftId,
       revision: draft.revision,
       entryId: draft.entryId,
       groupId: draft.groupId,
       template: template,
-      fields: [
-        for (final field in ['Title', ...fields, 'Notes'])
-          draftField(field, '', secret: protected.contains(field)),
+      glyph: glyph,
+      toneSlot: draft.toneSlot,
+      fields: builtFields,
+      orderedFields: [
+        for (final f in builtFields)
+          DraftOrderedFieldView(
+            name: f.name,
+            role: f.role,
+            isRemoved: false,
+            value: f.value,
+            isProtected: f.isProtected,
+            isSecret: f.isSecret,
+            fixedName: f.fixedName,
+            templateFieldKind: f.templateFieldKind,
+          ),
       ],
       tags: const [],
       hasTotp: false,
+      supportsTotp: template == DraftTemplateView.login,
       attachments: const [],
       dirty: draft.dirty,
       canUndo: draft.canUndo,
       canRedo: draft.canRedo,
       availableStandardFields: draft.availableStandardFields,
       removedFields: draft.removedFields,
+      lastAddedField: draft.lastAddedField,
     );
   }
+
+  TemplateFieldKindView? _templateFieldKind(
+    DraftTemplateView template,
+    String name,
+  ) => switch ((template, name)) {
+    (_, 'Title') => TemplateFieldKindView.title,
+    (_, 'UserName') => TemplateFieldKindView.username,
+    (_, 'Password') => TemplateFieldKindView.password,
+    (_, 'URL') => TemplateFieldKindView.url,
+    (_, 'Notes') => TemplateFieldKindView.notes,
+    (DraftTemplateView.bankCard, '持卡人') => TemplateFieldKindView.cardholder,
+    (DraftTemplateView.bankCard, '卡号') => TemplateFieldKindView.cardNumber,
+    (DraftTemplateView.bankCard, '有效期') => TemplateFieldKindView.expiryDate,
+    (DraftTemplateView.bankCard, '安全码') => TemplateFieldKindView.securityCode,
+    (DraftTemplateView.identity, '姓名') => TemplateFieldKindView.fullName,
+    (DraftTemplateView.identity, '证件号码') => TemplateFieldKindView.idNumber,
+    (DraftTemplateView.identity, '出生日期') => TemplateFieldKindView.birthDate,
+    (DraftTemplateView.server, '主机') => TemplateFieldKindView.host,
+    (DraftTemplateView.server, '端口') => TemplateFieldKindView.port,
+    (DraftTemplateView.server, '私钥') => TemplateFieldKindView.privateKey,
+    _ => null,
+  };
 }

@@ -11,7 +11,7 @@ use crate::kdbx::{GeneratedKeyFile, MAX_KEYFILE_BYTES, canonical_keyfile};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CredentialKeyFileSelection {
     pub reference: Token,
-    pub display_name: String,
+    pub display_name: Option<String>,
 }
 
 #[derive(Default)]
@@ -92,10 +92,6 @@ impl CredentialPicker {
                 .is_some_and(|s| s.file.reference == reference)
     }
 
-    pub(in crate::session) fn owns_token(&self, token: Token) -> bool {
-        self.pending.as_ref().is_some_and(|p| p.token == token)
-    }
-
     pub(in crate::session) fn uses_grant(&self, grant: &str) -> bool {
         matches!(self.pending.as_ref().map(|p| &p.phase),
             Some(Phase::Writing { grant: active, .. } | Phase::ReadingGenerated { grant: active, .. })
@@ -121,6 +117,7 @@ impl CredentialPicker {
         &mut self,
         reply: &mut Reply,
         retired_writes: &mut std::collections::HashMap<Token, String>,
+        tokens: &mut super::super::TokenRegistry,
     ) -> Vec<String> {
         let mut refs = Vec::new();
         if let Some(pick) = self.pending.take() {
@@ -130,6 +127,7 @@ impl CredentialPicker {
                     claimed: false,
                     ..
                 } => {
+                    tokens.remove(pick.token);
                     reply.effects.push(Effect::DiscardSaveGrant { grant });
                 }
                 Phase::Writing {
@@ -138,8 +136,12 @@ impl CredentialPicker {
                     ..
                 } => {
                     retired_writes.insert(pick.token, grant);
+                    tokens.retire(pick.token, super::super::TokenOwner::RetiredFile);
                 }
-                phase => refs.extend(phase.reference().map(str::to_owned)),
+                phase => {
+                    tokens.remove(pick.token);
+                    refs.extend(phase.reference().map(str::to_owned));
+                }
             }
         }
         refs.extend(self.selected.take().map(|s| s.file.reference));
@@ -206,14 +208,16 @@ fn pick_context<'a>(
     session: &str,
 ) -> Result<(&'a Unlocked, FileIdentity), Error> {
     let vault = save_workspace(state, session)?;
-    if state.pending_save.is_some() || vault.credential_picker.pending.is_some() {
+    if state.save.pending.is_some() || vault.credential_picker.pending.is_some() {
         return Err(Error::Busy);
     }
     Ok((vault, state.non_draft_source(session)?.identity))
 }
 
 fn retain_pick(state: &mut State, snapshot: Token, original: FileIdentity, phase: Phase) -> Token {
-    let token = state.token();
+    let token = state
+        .tokens
+        .issue(super::super::TokenOwner::CredentialKeyPicker);
     state
         .unlocked
         .as_mut()
@@ -297,6 +301,7 @@ impl Core {
             let (vault, original) = pick_context(state, session)?;
             let token = retain_pick(state, vault.snapshot, original, Phase::ChoosingExisting);
             Ok(Reply {
+                http_tasks: Vec::new(),
                 effects: vec![Effect::PickOpenFile {
                     token,
                     extensions: vec![],
@@ -309,16 +314,21 @@ impl Core {
     pub fn generate_credential_key_file(&self, session: &str) -> Result<Reply, Error> {
         self.with(|state| {
             let (vault, original) = pick_context(state, session)?;
-            let file_name = &state
+            let file_name = state
                 .access
                 .target
                 .as_ref()
                 .ok_or(Error::Unavailable)?
-                .file_name;
+                .file_name
+                .as_deref();
             let fallback = file_name
-                .rsplit_once('.')
-                .filter(|(_, ext)| ext.eq_ignore_ascii_case("kdbx"))
-                .map_or(file_name.as_str(), |(stem, _)| stem);
+                .and_then(|name| {
+                    name.rsplit_once('.')
+                        .filter(|(_, ext)| ext.eq_ignore_ascii_case("kdbx"))
+                        .map(|(stem, _)| stem)
+                })
+                .or(file_name)
+                .unwrap_or("");
             let name = vault
                 .database
                 .meta
@@ -335,6 +345,7 @@ impl Core {
                 Phase::ChoosingDestination(key),
             );
             Ok(Reply {
+                http_tasks: Vec::new(),
                 effects: vec![Effect::PickSaveFile {
                     token,
                     suggested_name,
@@ -393,7 +404,8 @@ impl Core {
             self.discard_credential_receipt(state, outcome, &mut reply);
             return reply;
         };
-        let valid = state.pending_save.is_none()
+        state.tokens.remove(token);
+        let valid = state.save.pending.is_none()
             && state.unlocked.as_ref().is_some_and(|v| {
                 v.snapshot == pick.snapshot && save_workspace(state, &v.workspace).is_ok()
             });
@@ -431,7 +443,7 @@ impl Core {
                 self.release_access_refs(state, vec![file.reference], reply);
             }
             Outcome::NewFileWritten { token, result } => {
-                state.retired_new_writes.remove(&token);
+                state.files.retired_new_writes.remove(&token);
                 if let Ok(file) = result {
                     self.release_access_refs(state, vec![file.reference], reply);
                 }

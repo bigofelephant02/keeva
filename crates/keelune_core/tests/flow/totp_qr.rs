@@ -1503,3 +1503,37 @@ fn mobile_photo_and_camera_capture_decode_preview_map_errors_and_revoke_on_lock(
             .is_err()
     );
 }
+
+#[test]
+fn totp_pick_and_drop_with_missing_display_name_decodes_valid_png_and_rejects_nonimage_by_bytes() {
+    let (mut f, session) = fixture(false, true);
+    f.platform.omit_display_name = true;
+    let draft = new_draft(&f, &session);
+
+    // Valid PNG without OS display_name succeeds via magic-byte check + qr::decode.
+    f.platform.add_file("/syn/opaque-qr.png", &png(URI), false);
+    f.platform.next_open = Some("/syn/opaque-qr.png".into());
+    let pick_ok = f
+        .core
+        .begin_draft_totp_pick_image(&session, &draft.revision)
+        .unwrap();
+    let (events, resources) = drive(&mut f, pick_ok, 119_999);
+    assert_eq!(resources.released.len(), 1);
+    let picked = preview(events);
+    assert_eq!(picked.account, "account");
+
+    // Non-image bytes without OS display_name still fail with UnsupportedFormat and release reference.
+    f.platform
+        .add_file("/syn/opaque-text", b"not an image", false);
+    let handle = f.platform.drop_handle("/syn/opaque-text");
+    let drop_bad = f
+        .core
+        .file_dropped_in_context(handle, drop_context(&session, &draft.revision));
+    let (bad_events, bad_resources) = drive(&mut f, drop_bad, 119_999);
+    assert_eq!(bad_resources.released.len(), 1);
+    assert_failed(
+        &bad_events,
+        TotpSetupSource::DropImage,
+        TotpSetupError::UnsupportedFormat,
+    );
+}

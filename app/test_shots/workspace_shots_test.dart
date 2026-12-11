@@ -9,8 +9,10 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'
     show FontLoader, LogicalKeyboardKey, MethodChannel, rootBundle;
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show PlatformInt64Util;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/totp.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
@@ -154,7 +156,12 @@ void main() {
         await capture(t, boundary, 'sidebar-counts-$surface-$name');
         await tapWorkspace(t, 'workspace-library-info');
         await capture(t, boundary, 'shared-info-$surface-$name');
-        await tapWorkspace(t, 'vault-info-close');
+        if (surface == 'phone') {
+          await tapWorkspace(t, 'vault-info-close');
+        } else {
+          await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        }
+        await t.pumpAndSettle();
         await tapWorkspace(t, 'group-work');
         expect(workspaceKey('workspace-section-A'), findsNothing);
         expect(workspaceKey('workspace-section-B'), findsNothing);
@@ -190,7 +197,7 @@ void main() {
         await t.ensureVisible(workspaceKey('library-credentials-save'));
         await t.pumpAndSettle();
         await capture(t, settings, 'credentials-$surface-$name');
-        await selectSettingsCategory(t, 'history');
+        await selectSettingsCategory(t, 'general');
         final count = find.descendant(
           of: workspaceKey('library-settings-history-count'),
           matching: find.byType(EditableText),
@@ -247,6 +254,7 @@ void main() {
           name: '合成交接清单_v2.txt',
           size: BigInt.from(148),
           state: DraftAttachmentStateView.saved,
+          slowSaveWarning: false,
         ),
       ];
       final theme = appearance(brightness, contrast, style);
@@ -281,6 +289,7 @@ void main() {
                     name: '合成交接清单_v2.txt',
                     size: BigInt.from(168),
                     state: DraftAttachmentStateView.replacement,
+                    slowSaveWarning: false,
                   ),
                 ),
               )
@@ -539,7 +548,7 @@ void main() {
       );
       final group = await mountWorkspace(t, api, size: size, theme: theme);
       await tapWorkspace(t, 'workspace-group-actions');
-      await t.tap(find.text('重命名分组'));
+      await t.tap(find.text('重命名'));
       await t.pumpAndSettle();
       await t.enterText(workspaceKey('workspace-structure-name'), '项目资料');
       await t.pumpAndSettle();
@@ -612,7 +621,9 @@ void main() {
     api.totpReply = (id) => id == 'synthetic'
         ? TotpCodeView(
             code: '482619',
-            validUntilMs: DateTime.now().millisecondsSinceEpoch + 9000,
+            validUntilMs: PlatformInt64Util.from(
+              DateTime.now().millisecondsSinceEpoch + 9000,
+            ),
           )
         : null;
     for (final (surface, size) in const [

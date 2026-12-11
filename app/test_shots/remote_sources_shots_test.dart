@@ -12,7 +12,7 @@ import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
@@ -117,6 +117,7 @@ VaultSummary _localVault(String id, String name) => VaultSummary(
   directory: '/synthetic',
   kdbxMinor: 1,
   readOnly: false,
+  canRevealInFileManager: true,
 );
 
 Future<void> _unmount(WidgetTester tester) async {
@@ -157,8 +158,6 @@ void main() {
           );
           await tapRemote(tester, 'open');
           await _capture(tester, shell.boundary, 'manager-$name');
-          await tapRemote(tester, 'remote-add-menu');
-          await _capture(tester, shell.boundary, 'manager-add-menu-$name');
           await tapRemote(tester, 'add-webdav');
           await _enterSyntheticText(tester, 'webdav-name', '合成工作连接');
           await _enterSyntheticText(
@@ -511,7 +510,6 @@ void main() {
       theme: theme,
     );
     await tapRemote(tester, 'open');
-    await tapRemote(tester, 'remote-add-menu');
     await tapRemote(tester, 'add-webdav');
     await _enterSyntheticText(tester, 'webdav-name', '合成工作库');
     await _enterSyntheticText(

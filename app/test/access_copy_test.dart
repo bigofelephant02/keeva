@@ -1,10 +1,11 @@
 import 'package:keelune/src/rust/api/remote.dart';
 // 欢迎页与解锁页的提示文案，对齐 H5 access-view（design/keelune-review.html）。
 
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 
 void main() {
   test('新建失败时按 Rust 给出的密钥文件状态报告保存结果', () {
@@ -111,10 +112,14 @@ void main() {
       (BiometricMethod.device, '设备验证'),
       (null, null),
     ]) {
-      expect(biometricName(method), label, reason: method?.name);
+      expect(
+        biometricName(method, platform: TargetPlatform.macOS),
+        label,
+        reason: method?.name,
+      );
     }
     for (final (filename, label) in [
-      ('vault.2026.kdbx', 'vault.2026'),
+      ('vault.2026.kdbx', 'vault.2026.kdbx'),
       ('.kdbx', '.kdbx'),
       ('plain', 'plain'),
     ]) {
@@ -125,6 +130,7 @@ void main() {
         fileName: filename,
         directory: '',
         readOnly: false,
+        canRevealInFileManager: true,
       );
       expect(vault.label, label, reason: filename);
     }
@@ -132,7 +138,24 @@ void main() {
 
   test('生物识别文案中英文空格规则', () {
     expect(quickUnlockActionLabel(BiometricMethod.touchId), '使用 Touch ID 解锁');
-    expect(quickUnlockActionLabel(BiometricMethod.faceId), '使用 Face ID 解锁');
+    expect(
+      quickUnlockActionLabel(
+        BiometricMethod.faceId,
+        platform: TargetPlatform.macOS,
+      ),
+      '使用 Face ID 解锁',
+    );
+    expect(
+      biometricName(BiometricMethod.faceId, platform: TargetPlatform.android),
+      '人脸识别',
+    );
+    expect(
+      quickUnlockActionLabel(
+        BiometricMethod.faceId,
+        platform: TargetPlatform.android,
+      ),
+      '使用人脸识别解锁',
+    );
     expect(
       quickUnlockActionLabel(BiometricMethod.windowsHello),
       '使用 Windows Hello 解锁',

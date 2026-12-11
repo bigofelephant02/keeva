@@ -75,12 +75,12 @@ fn lifecycle_fresh_and_legacy_settings_respect_toggle_across_restarts() {
     // 1. Fresh start: default off -> no diagnostics directory or files created.
     let mut f = Fixture::new();
     assert!(!f.core.settings().diagnostic_logging_enabled);
-    assert!(!f.core.has_diagnostic_logs());
+    assert_eq!(f.core.diagnostic_status().has_logs, Some(false));
     let id = f.open("/syn/a.kdbx");
     f.unlock(&id, PASSWORD);
     f.run(f.core.lock());
     assert!(!f.dir.path().join(DIAGNOSTICS_DIR_NAME).exists());
-    assert!(!f.core.has_diagnostic_logs());
+    assert_eq!(f.core.diagnostic_status().has_logs, Some(false));
 
     // 2. Legacy settings without diagnostic_logging_enabled -> default off -> no files created.
     fs::write(
@@ -94,7 +94,6 @@ fn lifecycle_fresh_and_legacy_settings_respect_toggle_across_restarts() {
 
     // 3. Enable logging and restart -> startup recovery is logged (switch read before recovery).
     assert!(f.core.set_diagnostic_logging_enabled(true));
-    assert!(f.core.has_diagnostic_logs());
     assert_eq!(f.core.diagnostic_status().has_logs, Some(true));
     let before_restart_ops: Vec<u64> = read_retained_records(f.dir.path())
         .into_iter()
@@ -128,7 +127,7 @@ fn lifecycle_fresh_and_legacy_settings_respect_toggle_across_restarts() {
 
     f.restart();
     assert!(!f.core.settings().diagnostic_logging_enabled);
-    assert!(f.core.has_diagnostic_logs());
+    assert_eq!(f.core.diagnostic_status().has_logs, Some(true));
     assert_eq!(
         read_retained_records(f.dir.path()).len(),
         count_after_disable
@@ -144,13 +143,16 @@ fn failure_stages_and_retry_correlation_distinguish_all_causes() {
     // 1. Injected OS read failure (Io with Posix domain & code) on unlock -> sets Unreadable and enables Retry.
     f.platform
         .inject_file_failure(FileError::Io, "NSPOSIXErrorDomain", 5);
-    f.run(f.core.submit_access(AccessIntent::UnlockWithPassword {
-        id: id.clone(),
-        secret: Zeroizing::new(PASSWORD.into()),
-    }));
+    f.run(f.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(PASSWORD.into()),
+        },
+        0,
+    ));
 
     // 2. Injected identity missing on retry.
-    let reply = f.core.submit_access(AccessIntent::Retry(id.clone()));
+    let reply = f.core.submit_access_at(AccessIntent::Retry(id.clone()), 0);
     let read_token = reply
         .effects
         .iter()
@@ -176,7 +178,7 @@ fn failure_stages_and_retry_correlation_distinguish_all_causes() {
     );
 
     // 3. Injected identity mismatch on retry.
-    let reply = f.core.submit_access(AccessIntent::Retry(id.clone()));
+    let reply = f.core.submit_access_at(AccessIntent::Retry(id.clone()), 0);
     let read_token = reply
         .effects
         .iter()
@@ -203,17 +205,20 @@ fn failure_stages_and_retry_correlation_distinguish_all_causes() {
     // 4. Injected OS read failure on retry, then Retry succeeds and correlates via op_id & vault_id.
     f.platform
         .inject_file_failure(FileError::Io, "NSPOSIXErrorDomain", 5);
-    f.run(f.core.submit_access(AccessIntent::Retry(id.clone())));
-    f.run(f.core.submit_access(AccessIntent::Retry(id.clone())));
+    f.run(f.core.submit_access_at(AccessIntent::Retry(id.clone()), 0));
+    f.run(f.core.submit_access_at(AccessIntent::Retry(id.clone()), 0));
     assert!(f.core.access_view().issue.is_none());
 
     // The platform can reject an oversized file before returning any bytes.
     f.platform
         .inject_file_failure(FileError::TooLarge, "NSPOSIXErrorDomain", 27);
-    f.run(f.core.submit_access(AccessIntent::UnlockWithPassword {
-        id: id.clone(),
-        secret: Zeroizing::new(PASSWORD.into()),
-    }));
+    f.run(f.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(PASSWORD.into()),
+        },
+        0,
+    ));
     assert_eq!(
         f.core.access_view().issue.as_ref().map(|issue| issue.kind),
         Some(AccessIssueKind::Open(keelune_core::OpenError::Read(
@@ -231,7 +236,7 @@ fn failure_stages_and_retry_correlation_distinguish_all_causes() {
 
     // Size > MAX_DATABASE_BYTES via injected oversized FileRead.
     f.platform.next_open = Some("/syn/a.kdbx".into());
-    let pick_reply = f.core.submit_access(AccessIntent::OpenFile);
+    let pick_reply = f.core.submit_access_at(AccessIntent::OpenFile, 0);
     let (events, _) = drive_with(&f.core, &mut f.platform, pick_reply, 0, |effect| {
         if let Effect::ReadFile { token, .. } = effect {
             Some(Outcome::FileRead {
@@ -540,7 +545,7 @@ fn leak_sentinel_and_unknown_domain_never_appear_in_retained_or_exported_logs() 
     let vault_path = "/SYNTH_MARKER_PATH_SEGMENT/direct_SYNTH_MARKER_FILENAME.kdbx";
     platform.add_file(vault_path, &vault_bytes, true);
     platform.next_open = Some(vault_path.into());
-    let open_reply = core.submit_access(AccessIntent::OpenFile);
+    let open_reply = core.submit_access_at(AccessIntent::OpenFile, 30);
     let mut q = std::collections::VecDeque::from(open_reply.effects);
     while let Some(eff) = q.pop_front() {
         let (out, _) = match eff {
@@ -567,10 +572,13 @@ fn leak_sentinel_and_unknown_domain_never_appear_in_retained_or_exported_logs() 
     let id = core.access_view().target.unwrap().id;
 
     // Inject an unknown error domain on a failed unlock -> sets Unreadable & enables Retry; neither domain nor code may appear on disk.
-    let fail_unlock = core.submit_access(AccessIntent::UnlockWithPassword {
-        id: id.clone(),
-        secret: Zeroizing::new(master_pw.into()),
-    });
+    let fail_unlock = core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(master_pw.into()),
+        },
+        35,
+    );
     let retry_tok = fail_unlock
         .effects
         .iter()
@@ -597,7 +605,7 @@ fn leak_sentinel_and_unknown_domain_never_appear_in_retained_or_exported_logs() 
     );
 
     // Succeed retry with matching raw identity, then unlock with master password.
-    let retry_ok = core.submit_access(AccessIntent::Retry(id.clone()));
+    let retry_ok = core.submit_access_at(AccessIntent::Retry(id.clone()), 40);
     let retry_ok_tok = retry_ok
         .effects
         .iter()
@@ -626,10 +634,13 @@ fn leak_sentinel_and_unknown_domain_never_appear_in_retained_or_exported_logs() 
         40,
     );
 
-    let unlock_reply = core.submit_access(AccessIntent::UnlockWithPassword {
-        id: id.clone(),
-        secret: Zeroizing::new(master_pw.into()),
-    });
+    let unlock_reply = core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(master_pw.into()),
+        },
+        45,
+    );
     let unlock_tok = unlock_reply
         .effects
         .iter()
@@ -760,7 +771,7 @@ fn leak_sentinel_and_unknown_domain_never_appear_in_retained_or_exported_logs() 
 #[test]
 fn status_export_failures_and_clear_preserve_logs_and_toggle() {
     let mut f = Fixture::new();
-    assert!(!f.core.has_diagnostic_logs());
+    assert_eq!(f.core.diagnostic_status().has_logs, Some(false));
     assert_eq!(
         f.core.export_diagnostic_logs().err(),
         Some(DiagnosticExportError::NoLogs)
@@ -772,10 +783,10 @@ fn status_export_failures_and_clear_preserve_logs_and_toggle() {
     // Lock and verify diagnostic status/export/clear work while locked AND while disabled.
     f.run(f.core.lock());
     assert_eq!(f.core.access_view().phase, AccessPhase::Locked);
-    assert!(f.core.has_diagnostic_logs());
+    assert_eq!(f.core.diagnostic_status().has_logs, Some(true));
 
     assert!(f.core.set_diagnostic_logging_enabled(false));
-    assert!(f.core.has_diagnostic_logs());
+    assert_eq!(f.core.diagnostic_status().has_logs, Some(true));
 
     // 1. Export cancel preserves source logs.
     f.platform.next_save = None;
@@ -785,7 +796,7 @@ fn status_export_failures_and_clear_preserve_logs_and_toggle() {
         f.core.diagnostic_status().last_export,
         Some(DiagnosticExportOutcome::Cancelled)
     );
-    assert!(f.core.has_diagnostic_logs());
+    assert_eq!(f.core.diagnostic_status().has_logs, Some(true));
 
     // 2. Export AlreadyExists preserves source logs and reports failure.
     f.platform
@@ -799,7 +810,7 @@ fn status_export_failures_and_clear_preserve_logs_and_toggle() {
             DiagnosticExportError::File(FileError::AlreadyExists)
         ))
     );
-    assert!(f.core.has_diagnostic_logs());
+    assert_eq!(f.core.diagnostic_status().has_logs, Some(true));
 
     // 3. Export OutcomeUncertain handled honestly without claiming success.
     f.platform.write_uncertain = true;
@@ -810,7 +821,7 @@ fn status_export_failures_and_clear_preserve_logs_and_toggle() {
         f.core.diagnostic_status().last_export,
         Some(DiagnosticExportOutcome::OutcomeUncertain)
     );
-    assert!(f.core.has_diagnostic_logs());
+    assert_eq!(f.core.diagnostic_status().has_logs, Some(true));
 
     // 4. Export success works while disabled and preserves source logs.
     f.platform.next_save = Some("/syn/ok-export.jsonl".into());
@@ -820,11 +831,11 @@ fn status_export_failures_and_clear_preserve_logs_and_toggle() {
         f.core.diagnostic_status().last_export,
         Some(DiagnosticExportOutcome::Succeeded)
     );
-    assert!(f.core.has_diagnostic_logs());
+    assert_eq!(f.core.diagnostic_status().has_logs, Some(true));
 
     // 5. Clear removes logs while keeping toggle unchanged (currently false).
     assert_eq!(f.core.clear_diagnostic_logs(), Ok(()));
-    assert!(!f.core.has_diagnostic_logs());
+    assert_eq!(f.core.diagnostic_status().has_logs, Some(false));
     assert!(!f.core.settings().diagnostic_logging_enabled);
     assert_eq!(
         f.core.export_diagnostic_logs().err(),
@@ -834,10 +845,10 @@ fn status_export_failures_and_clear_preserve_logs_and_toggle() {
     // 6. Enable again, write, clear -> toggle remains true, next eligible event starts fresh file.
     assert!(f.core.set_diagnostic_logging_enabled(true));
     assert_eq!(f.core.clear_diagnostic_logs(), Ok(()));
-    assert!(!f.core.has_diagnostic_logs());
+    assert_eq!(f.core.diagnostic_status().has_logs, Some(false));
     assert!(f.core.settings().diagnostic_logging_enabled);
     assert!(f.core.set_color_style(ColorStyle::Amber));
-    assert!(f.core.has_diagnostic_logs());
+    assert_eq!(f.core.diagnostic_status().has_logs, Some(true));
 }
 
 #[test]
@@ -904,10 +915,16 @@ fn close_save_late_receipts_and_fault_resilience_never_block_main_flows() {
     // Quick unlock cancelled with LocalAuthentication error detail.
     f.platform
         .inject_keychain_failure(KeychainError::Cancelled, "LAErrorDomain", -2);
-    f.run(f.core.submit_access(AccessIntent::QuickUnlock(id.clone())));
+    f.run(
+        f.core
+            .submit_access_at(AccessIntent::QuickUnlock(id.clone()), 0),
+    );
 
     // Quick unlock succeeds.
-    f.run(f.core.submit_access(AccessIntent::QuickUnlock(id.clone())));
+    f.run(
+        f.core
+            .submit_access_at(AccessIntent::QuickUnlock(id.clone()), 0),
+    );
     assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
 
     // Safe save OutcomeUncertain -> PostUncertainCheck verifies candidate.
@@ -944,10 +961,13 @@ fn close_save_late_receipts_and_fault_resilience_never_block_main_flows() {
     f.run(f.core.lock());
 
     // Start a password unlock in flight and lock before FileRead arrives -> late receipt logged as Revoked.
-    let reply = f.core.submit_access(AccessIntent::UnlockWithPassword {
-        id: id.clone(),
-        secret: Zeroizing::new(PASSWORD.into()),
-    });
+    let reply = f.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(PASSWORD.into()),
+        },
+        0,
+    );
     let tok = reply
         .effects
         .iter()
@@ -1219,12 +1239,21 @@ fn revoked_keychain_receipt(op: DiagnosticOp) {
         f.run(enroll);
         f.run(f.core.lock());
         f.core
-            .submit_access(AccessIntent::QuickUnlock(vault_id.clone()))
+            .submit_access_at(AccessIntent::QuickUnlock(vault_id.clone()), 0)
     };
     let effect = action
         .effects
         .into_iter()
-        .find(|e| matches!(e, Effect::KeychainPut { .. } | Effect::KeychainGet { .. }))
+        .find(|e| {
+            matches!(
+                e,
+                Effect::KeychainPut { .. }
+                    | Effect::KeychainGet {
+                        interactive: true,
+                        ..
+                    }
+            )
+        })
         .unwrap();
     let receipt = super::support::run_effect(&f.core, &mut f.platform, effect)
         .0
@@ -1269,4 +1298,186 @@ fn revoked_keychain_store_retains_enrollment_request() {
 #[test]
 fn revoked_keychain_read_retains_unlock_request() {
     revoked_keychain_receipt(DiagnosticOp::UnlockQuick);
+}
+
+#[test]
+fn android_biometric_and_keystore_system_errors_are_persisted_without_leaks() {
+    let mut f = Fixture::new();
+    assert!(f.core.set_diagnostic_logging_enabled(true));
+    let vault_id = f.open("/syn/a.kdbx");
+    f.unlock(&vault_id, PASSWORD);
+
+    // KeychainPut failure with android_keystore domain and numeric code.
+    f.platform
+        .inject_keychain_failure(KeychainError::Unavailable, "android_keystore", 2);
+    f.run(f.core.set_quick_unlock(&vault_id, true, 10));
+
+    // Re-enroll via FakePlatform so QuickUnlock -> KeychainGet failure can run.
+    f.run(f.core.set_quick_unlock(&vault_id, true, 11));
+    f.run(f.core.lock());
+    f.platform
+        .inject_keychain_failure(KeychainError::Cancelled, "android_biometric", 7);
+    f.run(
+        f.core
+            .submit_access_at(AccessIntent::QuickUnlock(vault_id), 11),
+    );
+
+    let records = read_retained_records(f.dir.path());
+    assert!(records.iter().any(|r| {
+        r.op == DiagnosticOp::QuickUnlockEnroll
+            && r.stage == DiagnosticStage::DeviceAuth
+            && r.system_error
+                == Some(SystemErrorDetail::new(
+                    SystemErrorDomain::AndroidKeystore,
+                    2,
+                ))
+    }));
+    assert!(records.iter().any(|r| {
+        r.op == DiagnosticOp::UnlockQuick
+            && r.stage == DiagnosticStage::DeviceAuth
+            && r.system_error
+                == Some(SystemErrorDetail::new(
+                    SystemErrorDomain::AndroidBiometric,
+                    7,
+                ))
+    }));
+    let raw = read_retained_raw(f.dir.path());
+    assert!(raw.contains("\"domain\":\"android_keystore\""));
+    assert!(raw.contains("\"domain\":\"android_biometric\""));
+    assert!(!raw.contains(PASSWORD));
+}
+
+#[test]
+fn diagnostic_status_exposes_authoritative_export_and_clear_flags() {
+    let unstarted = Core::new().diagnostic_status();
+    assert!(!unstarted.can_export);
+    assert!(!unstarted.can_clear);
+
+    let mut f = Fixture::new();
+    let fresh = f.core.diagnostic_status();
+    assert!(fresh.has_logs == Some(false));
+    assert!(!fresh.can_export);
+    assert!(!fresh.can_clear);
+
+    assert!(f.core.set_diagnostic_logging_enabled(true));
+    let ready = f.core.diagnostic_status();
+    assert!(ready.has_logs == Some(true));
+    assert!(ready.can_export);
+    assert!(ready.can_clear);
+
+    f.platform.next_save = None;
+    let export = f.core.export_diagnostic_logs().unwrap();
+    let busy = f.core.diagnostic_status();
+    assert!(busy.export_in_progress);
+    assert!(!busy.can_export);
+    assert!(!busy.can_clear);
+    f.run(export);
+
+    let after_cancel = f.core.diagnostic_status();
+    assert!(!after_cancel.export_in_progress);
+    assert!(after_cancel.can_export);
+    assert!(after_cancel.can_clear);
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let log_path = f
+            .dir
+            .path()
+            .join(DIAGNOSTICS_DIR_NAME)
+            .join(DIAGNOSTICS_FILE_NAME);
+        fs::set_permissions(&log_path, fs::Permissions::from_mode(0o000)).unwrap();
+        let unreadable = f.core.diagnostic_status();
+        assert!(unreadable.has_logs.is_none());
+        assert!(unreadable.can_export);
+        assert!(unreadable.can_clear);
+        fs::set_permissions(&log_path, fs::Permissions::from_mode(0o600)).unwrap();
+    }
+
+    assert!(f.core.clear_diagnostic_logs().is_ok());
+    let cleared = f.core.diagnostic_status();
+    assert!(cleared.has_logs == Some(false));
+    assert!(!cleared.can_export);
+    assert!(!cleared.can_clear);
+
+    assert!(f.core.set_color_style(ColorStyle::Ocean));
+    assert!(f.core.diagnostic_status().can_export);
+    f.run(f.core.shutdown());
+    let stopped = f.core.diagnostic_status();
+    assert!(!stopped.can_export);
+    assert!(!stopped.can_clear);
+}
+
+#[test]
+fn export_and_attachment_new_file_written_unexpected_promotes_to_outcome_uncertain() {
+    use super::support::{entries, run_effect};
+
+    // 1. Diagnostic export NewFileWritten Unexpected -> DiagnosticExportOutcome::OutcomeUncertain.
+    let mut f = Fixture::new();
+    assert!(f.core.set_diagnostic_logging_enabled(true));
+    f.platform.next_save = Some("/syn/diag-unexpected.jsonl".into());
+    let mut start = f.core.export_diagnostic_logs().unwrap();
+    let picked = run_effect(&f.core, &mut f.platform, start.effects.pop().unwrap())
+        .0
+        .unwrap();
+    let write_reply = f.core.report(picked, 10);
+    let [Effect::WriteNewFile { token, .. }] = write_reply.effects.as_slice() else {
+        panic!("expected WriteNewFile for diagnostic export");
+    };
+    assert!(f.core.claim_effect(*token));
+    let _ = f.core.report(
+        Outcome::NewFileWritten {
+            token: *token,
+            result: Err(FileError::Unexpected),
+        },
+        11,
+    );
+    assert!(matches!(
+        f.core.diagnostic_status().last_export,
+        Some(DiagnosticExportOutcome::OutcomeUncertain)
+    ));
+
+    // 2. Attachment export NewFileWritten Unexpected -> AttachmentExportFailed(FileError::OutcomeUncertain).
+    let mut f = Fixture::new();
+    let mut db = Database::new();
+    db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    db.root_mut().add_entry().add_attachment(
+        "note.txt",
+        Value::unprotected(b"synthetic attachment".to_vec()),
+    );
+    let mut bytes = Vec::new();
+    db.save(&mut bytes, DatabaseKey::new().with_password(PASSWORD))
+        .unwrap();
+    f.platform.add_file("/syn/attachments.kdbx", &bytes, true);
+    let vault_id = f.open("/syn/attachments.kdbx");
+    f.unlock(&vault_id, PASSWORD);
+    let session = f.core.workspace_start(1).unwrap().session;
+    let entry = &entries(&f.core, &session, &Scope::All).unwrap()[0].id;
+    let attachment = &f.core.workspace_attachments(&session, entry, None).unwrap()[0].id;
+    f.platform.next_save = Some("/syn/att-unexpected.txt".into());
+    let mut start = f
+        .core
+        .workspace_export_attachment(&session, entry, None, attachment)
+        .unwrap();
+    let picked = run_effect(&f.core, &mut f.platform, start.effects.pop().unwrap())
+        .0
+        .unwrap();
+    let write_reply = f.core.report(picked, 12);
+    let [Effect::WriteNewFile { token, .. }] = write_reply.effects.as_slice() else {
+        panic!("expected WriteNewFile for attachment export");
+    };
+    assert!(f.core.claim_effect(*token));
+    let failed = f.core.report(
+        Outcome::NewFileWritten {
+            token: *token,
+            result: Err(FileError::Unexpected),
+        },
+        13,
+    );
+    assert!(matches!(
+        failed.events.as_slice(),
+        [keelune_core::Event::AttachmentExportFailed(
+            FileError::OutcomeUncertain
+        )]
+    ));
 }

@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart'
-    show LicenseEntryWithLineBreaks, LicenseRegistry;
+    show LicenseEntryWithLineBreaks, LicenseRegistry, defaultTargetPlatform;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
@@ -116,6 +116,68 @@ void registerFontLicenses() => LicenseRegistry.addLicense(() async* {
   }
 });
 
+const _themeCacheLimit = 32;
+
+@immutable
+final class _ThemeCacheKey {
+  const _ThemeCacheKey({
+    required this.brightness,
+    required this.highContrast,
+    required this.style,
+    required this.surfaceMaterial,
+    required this.iconPack,
+    required this.fontFamily,
+    required this.fontFamilyFallback,
+    required this.platform,
+  });
+
+  final Brightness brightness;
+  final bool highContrast;
+  final KColorStyle style;
+  final KSurfaceMaterial surfaceMaterial;
+  final KIconPack iconPack;
+  final String? fontFamily;
+  final List<String>? fontFamilyFallback;
+  final TargetPlatform platform;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! _ThemeCacheKey) return false;
+    if (brightness != other.brightness ||
+        highContrast != other.highContrast ||
+        style != other.style ||
+        surfaceMaterial != other.surfaceMaterial ||
+        iconPack != other.iconPack ||
+        fontFamily != other.fontFamily ||
+        platform != other.platform) {
+      return false;
+    }
+    final a = fontFamilyFallback;
+    final b = other.fontFamilyFallback;
+    if (identical(a, b)) return true;
+    if (a == null || b == null || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    brightness,
+    highContrast,
+    style,
+    surfaceMaterial,
+    iconPack,
+    fontFamily,
+    fontFamilyFallback == null ? null : Object.hashAll(fontFamilyFallback!),
+    platform,
+  );
+}
+
+final _themeCache = <_ThemeCacheKey, ({_ThemeCacheKey key, ThemeData theme})>{};
+
 ThemeData keeluneTheme({
   required Brightness brightness,
   bool highContrast = false,
@@ -127,6 +189,35 @@ ThemeData keeluneTheme({
   List<String>? fontFamilyFallback,
   TargetPlatform? platform,
 }) {
+  final effectivePlatform = platform ?? defaultTargetPlatform;
+  final lookupKey = _ThemeCacheKey(
+    brightness: brightness,
+    highContrast: highContrast,
+    style: style,
+    surfaceMaterial: surfaceMaterial,
+    iconPack: iconPack,
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
+    platform: effectivePlatform,
+  );
+  final hit = _themeCache.remove(lookupKey);
+  if (hit != null) {
+    _themeCache[hit.key] = hit;
+    return hit.theme;
+  }
+  final frozenFallback = fontFamilyFallback == null
+      ? null
+      : List<String>.unmodifiable(fontFamilyFallback);
+  final storeKey = _ThemeCacheKey(
+    brightness: brightness,
+    highContrast: highContrast,
+    style: style,
+    surfaceMaterial: surfaceMaterial,
+    iconPack: iconPack,
+    fontFamily: fontFamily,
+    fontFamilyFallback: frozenFallback,
+    platform: effectivePlatform,
+  );
   final c = keeluneColors(
     brightness: brightness,
     highContrast: highContrast,
@@ -161,7 +252,7 @@ ThemeData keeluneTheme({
     scrim: c.scrim,
   );
 
-  final touch = switch (platform) {
+  final touch = switch (effectivePlatform) {
     TargetPlatform.iOS ||
     TargetPlatform.android ||
     TargetPlatform.fuchsia => true,
@@ -171,7 +262,7 @@ ThemeData keeluneTheme({
   final metrics = touch ? KControlMetrics.touch : KControlMetrics.pointer;
   TextStyle t(KTypeRole role, Color color) => TextStyle(
     fontFamily: fontFamily,
-    fontFamilyFallback: fontFamilyFallback,
+    fontFamilyFallback: frozenFallback,
     fontSize: role.size,
     fontWeight: role.weight,
     color: color,
@@ -201,8 +292,9 @@ ThemeData keeluneTheme({
   );
   final controlSize = Size(0, metrics.target);
 
-  return ThemeData(
+  final theme = ThemeData(
     useMaterial3: true,
+    platform: effectivePlatform,
     brightness: brightness,
     colorScheme: scheme,
     textTheme: text,
@@ -305,4 +397,9 @@ ThemeData keeluneTheme({
       ),
     ],
   );
+  if (_themeCache.length >= _themeCacheLimit) {
+    _themeCache.remove(_themeCache.keys.first);
+  }
+  _themeCache[storeKey] = (key: storeKey, theme: theme);
+  return theme;
 }

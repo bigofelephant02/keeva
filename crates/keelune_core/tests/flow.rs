@@ -15,7 +15,10 @@ use support::{Fixture, PASSWORD, SENTINEL, drive, entries, synthetic_vault};
 fn open_unlock_browse_copy_lock() {
     let mut f = Fixture::new();
     let id = f.open("/syn/a.kdbx");
-    assert_eq!(f.core.access_view().recent[0].file_name, "a.kdbx");
+    assert_eq!(
+        f.core.access_view().recent[0].file_name.as_deref(),
+        Some("a.kdbx")
+    );
     f.unlock(&id, "incorrect");
     assert_eq!(
         f.core.access_view().issue.unwrap().kind,
@@ -167,7 +170,7 @@ fn recent_list_caps_at_five_and_releases_evicted_and_forgotten() {
     );
     f.run(
         f.core
-            .submit_access(AccessIntent::ForgetRecent(ids[3].clone())),
+            .submit_access_at(AccessIntent::ForgetRecent(ids[3].clone()), 0),
     );
     assert_eq!(f.platform.references().len(), 4);
     assert!(
@@ -184,7 +187,7 @@ fn reveal_recent_shows_listed_file_only() {
     let mut f = Fixture::new();
     let id = f.open("/syn/a.kdbx");
     for id in [id, "not-listed".into()] {
-        f.run(f.core.submit_access(AccessIntent::RevealRecent(id)));
+        f.run(f.core.submit_access_at(AccessIntent::RevealRecent(id), 0));
     }
     assert_eq!(f.platform.revealed, vec!["/syn/a.kdbx"]);
 }
@@ -244,11 +247,14 @@ fn missing_file_marks_recent_unavailable_and_lock_revokes_in_flight_unlock() {
             .is_some()
     );
     f.platform.move_file("/syn/moved.kdbx", "/syn/a.kdbx");
-    f.run(f.core.submit_access(AccessIntent::Retry(id.clone())));
-    let pending = f.core.submit_access(AccessIntent::UnlockWithPassword {
-        id: id.clone(),
-        secret: Zeroizing::new(PASSWORD.into()),
-    });
+    f.run(f.core.submit_access_at(AccessIntent::Retry(id.clone()), 0));
+    let pending = f.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(PASSWORD.into()),
+        },
+        0,
+    );
     f.run(f.core.lock());
     f.run(pending);
     assert!(f.core.workspace_start(3).is_err());
@@ -347,3 +353,6 @@ mod web_totp_bind;
 
 #[path = "flow/remote_sources.rs"]
 mod remote_sources;
+
+#[path = "flow/system_autofill.rs"]
+mod system_autofill;

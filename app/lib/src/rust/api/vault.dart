@@ -4,49 +4,60 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'remote.dart';
-import 'session.dart';
+import 'session_views.dart';
+import 'workspace.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
+import 'workspace_transfer.dart';
 
-// These functions are ignored because they are not marked as `pub`: `project_app_settings`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// 评估新主密码强度（新建库强度条）。不保存密码。
 StrengthView passwordStrength({required String password}) =>
     RustLib.instance.api.crateApiVaultPasswordStrength(password: password);
 
+String dropboxRedirectUri() =>
+    RustLib.instance.api.crateApiVaultDropboxRedirectUri();
+
+ReplyView copyDropboxRedirectUri() =>
+    RustLib.instance.api.crateApiVaultCopyDropboxRedirectUri();
+
+SettingsProjectionView settingsProjection() =>
+    RustLib.instance.api.crateApiVaultSettingsProjection();
+
 AppSettingsView appSettings() =>
     RustLib.instance.api.crateApiVaultAppSettings();
 
-ReplyView setCustomDropboxAppKey({String? appKey}) =>
+Future<ReplyView> setCustomDropboxAppKey({String? appKey}) =>
     RustLib.instance.api.crateApiVaultSetCustomDropboxAppKey(appKey: appKey);
 
 /// 修改配色风格并保存。未初始化或保存失败时返回 false，保留原配色。
-bool setColorStyle({required ColorStyleView style}) =>
+Future<bool> setColorStyle({required ColorStyleView style}) =>
     RustLib.instance.api.crateApiVaultSetColorStyle(style: style);
 
 /// 保存亮度偏好；保存失败时本次运行仍生效。
-bool setAppearanceMode({required AppearanceModeView mode}) =>
+Future<bool> setAppearanceMode({required AppearanceModeView mode}) =>
     RustLib.instance.api.crateApiVaultSetAppearanceMode(mode: mode);
 
-bool setSurfaceMaterial({required SurfaceMaterialView material}) =>
+Future<bool> setSurfaceMaterial({required SurfaceMaterialView material}) =>
     RustLib.instance.api.crateApiVaultSetSurfaceMaterial(material: material);
 
-bool setIconPack({required IconPackView pack}) =>
+Future<bool> setIconPack({required IconPackView pack}) =>
     RustLib.instance.api.crateApiVaultSetIconPack(pack: pack);
 
-bool setIdleTimeout({required IdleTimeoutView timeout}) =>
+Future<bool> setIdleTimeout({required IdleTimeoutView timeout}) =>
     RustLib.instance.api.crateApiVaultSetIdleTimeout(timeout: timeout);
 
-bool setLockOnScreenSleep({required bool enabled}) =>
+Future<bool> setLockOnScreenSleep({required bool enabled}) =>
     RustLib.instance.api.crateApiVaultSetLockOnScreenSleep(enabled: enabled);
 
-bool setClipboardTimeout({required ClipboardTimeoutView timeout}) =>
+Future<bool> setClipboardTimeout({required ClipboardTimeoutView timeout}) =>
     RustLib.instance.api.crateApiVaultSetClipboardTimeout(timeout: timeout);
 
 /// 返回超时设置变更后的最早唤醒效果，由活动会话的宿主执行。
@@ -160,16 +171,27 @@ class EntryDetailView {
           modifiedAt == other.modifiedAt;
 }
 
+enum EntryGlyphKindView { key, note, card, identity, terminal, wifi }
+
+enum FieldRoleView { title, username, password, url, notes, custom }
+
 /// 受保护字段的 value 为 None；需要时调用 reveal_field。
 class FieldViewDto {
   final String key;
+  final FieldRoleView role;
   final bool protected;
   final String? value;
 
-  const FieldViewDto({required this.key, required this.protected, this.value});
+  const FieldViewDto({
+    required this.key,
+    required this.role,
+    required this.protected,
+    this.value,
+  });
 
   @override
-  int get hashCode => key.hashCode ^ protected.hashCode ^ value.hashCode;
+  int get hashCode =>
+      key.hashCode ^ role.hashCode ^ protected.hashCode ^ value.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -177,6 +199,7 @@ class FieldViewDto {
       other is FieldViewDto &&
           runtimeType == other.runtimeType &&
           key == other.key &&
+          role == other.role &&
           protected == other.protected &&
           value == other.value;
 }
@@ -186,17 +209,23 @@ class GroupNodeView {
   final String name;
   final List<GroupNodeView> children;
   final int entryCount;
+  final RemoveMenuKindView removeMenu;
 
   const GroupNodeView({
     required this.id,
     required this.name,
     required this.children,
     required this.entryCount,
+    required this.removeMenu,
   });
 
   @override
   int get hashCode =>
-      id.hashCode ^ name.hashCode ^ children.hashCode ^ entryCount.hashCode;
+      id.hashCode ^
+      name.hashCode ^
+      children.hashCode ^
+      entryCount.hashCode ^
+      removeMenu.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -206,7 +235,8 @@ class GroupNodeView {
           id == other.id &&
           name == other.name &&
           children == other.children &&
-          entryCount == other.entryCount;
+          entryCount == other.entryCount &&
+          removeMenu == other.removeMenu;
 }
 
 enum IconPackView { mingcute, solar, phosphor, hugeicons }
@@ -215,6 +245,83 @@ enum IdleTimeoutView { oneMinute, fiveMinutes, fifteenMinutes, thirtyMinutes }
 
 /// 密钥派生函数类型。
 enum KdfKindView { aesKdf, argon2D, argon2Id }
+
+enum RemoveMenuKindView { moveToRecycle, deletePermanently }
+
+class SettingsProjectionView {
+  final ColorStyleView colorStyle;
+  final AppearanceModeView appearanceMode;
+  final SurfaceMaterialView surfaceMaterial;
+  final IconPackView iconPack;
+  final IdleTimeoutView idleTimeout;
+  final bool lockOnScreenSleep;
+  final ClipboardTimeoutView clipboardTimeout;
+  final bool diagnosticLoggingEnabled;
+  final bool dropboxEnabled;
+  final bool hasBuiltinDropboxAppKey;
+  final String? customDropboxAppKey;
+  final bool canChangeDropboxAppKey;
+  final bool canResetDropboxAppKey;
+  final bool quickUnlockConfigured;
+  final bool canToggleQuickUnlock;
+
+  const SettingsProjectionView({
+    required this.colorStyle,
+    required this.appearanceMode,
+    required this.surfaceMaterial,
+    required this.iconPack,
+    required this.idleTimeout,
+    required this.lockOnScreenSleep,
+    required this.clipboardTimeout,
+    required this.diagnosticLoggingEnabled,
+    required this.dropboxEnabled,
+    required this.hasBuiltinDropboxAppKey,
+    this.customDropboxAppKey,
+    required this.canChangeDropboxAppKey,
+    required this.canResetDropboxAppKey,
+    required this.quickUnlockConfigured,
+    required this.canToggleQuickUnlock,
+  });
+
+  @override
+  int get hashCode =>
+      colorStyle.hashCode ^
+      appearanceMode.hashCode ^
+      surfaceMaterial.hashCode ^
+      iconPack.hashCode ^
+      idleTimeout.hashCode ^
+      lockOnScreenSleep.hashCode ^
+      clipboardTimeout.hashCode ^
+      diagnosticLoggingEnabled.hashCode ^
+      dropboxEnabled.hashCode ^
+      hasBuiltinDropboxAppKey.hashCode ^
+      customDropboxAppKey.hashCode ^
+      canChangeDropboxAppKey.hashCode ^
+      canResetDropboxAppKey.hashCode ^
+      quickUnlockConfigured.hashCode ^
+      canToggleQuickUnlock.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SettingsProjectionView &&
+          runtimeType == other.runtimeType &&
+          colorStyle == other.colorStyle &&
+          appearanceMode == other.appearanceMode &&
+          surfaceMaterial == other.surfaceMaterial &&
+          iconPack == other.iconPack &&
+          idleTimeout == other.idleTimeout &&
+          lockOnScreenSleep == other.lockOnScreenSleep &&
+          clipboardTimeout == other.clipboardTimeout &&
+          diagnosticLoggingEnabled == other.diagnosticLoggingEnabled &&
+          dropboxEnabled == other.dropboxEnabled &&
+          hasBuiltinDropboxAppKey == other.hasBuiltinDropboxAppKey &&
+          customDropboxAppKey == other.customDropboxAppKey &&
+          canChangeDropboxAppKey == other.canChangeDropboxAppKey &&
+          canResetDropboxAppKey == other.canResetDropboxAppKey &&
+          quickUnlockConfigured == other.quickUnlockConfigured &&
+          canToggleQuickUnlock == other.canToggleQuickUnlock;
+}
 
 /// 主密码强度：score 0（极弱）到 4（很强）。
 class StrengthView {

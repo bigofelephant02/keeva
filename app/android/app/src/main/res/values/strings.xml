@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_unlock_title">解锁 Keelune 以自动填充</string>
+    <string name="autofill_unlock_subtitle_vault">点按解锁当前密码库</string>
+    <string name="autofill_unlock_subtitle_open">点按打开并解锁密码库</string>
+    <string name="autofill_entry_fallback">Keelune 条目</string>
+    <string name="autofill_search_action">在 Keelune 中搜索…</string>
+    <string name="credential_unlock_action">解锁 Keelune</string>
+    <string name="credential_entry_fallback_title">Keelune</string>
+    <string name="credential_create_unsupported">Keelune Android 自动填充为只读模式，不支持创建或保存凭据。</string>
+    <string name="camera_scan_hint">将二维码放入框内自动扫描</string>
+    <string name="camera_cancel">取消</string>
+    <string name="camera_torch">手电筒</string>
+    <string name="camera_torch_on">已开启</string>
+    <string name="camera_torch_off">已关闭</string>
+    <string name="secure_store_cancel">取消</string>
+</resources>

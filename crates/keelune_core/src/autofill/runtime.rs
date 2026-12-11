@@ -5,6 +5,7 @@ mod store;
 mod tests;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::sync::Arc;
 
 use super::{AutofillIssue, Connection, Dispatch, Identity, PairingPrompt};
 use crate::session::autofill_connection::SendGuard;
@@ -15,11 +16,13 @@ use store::{Operation, Purpose};
 pub(crate) const IDENTITY_ACCOUNT: &str = "chrome-autofill-identity-v1";
 const MAX_CONNECTIONS: usize = 16;
 const MAX_QUEUED_FRAMES: usize = 16;
-const ENROLLMENT_MS: u64 = super::channel::ENROLLMENT_TIMEOUT.as_millis() as u64;
+const ENROLLMENT_MS: u64 = super::channel::ENROLLMENT_TIMEOUT_MS;
 
 struct Link {
     serial: Token,
     opened: u64,
+    opened_monotonic_ms: u64,
+    clock: Arc<dyn crate::Clock>,
     protocol: Option<Connection>,
     first_frame: Option<Zeroizing<Vec<u8>>>,
     client: Option<String>,
@@ -36,10 +39,12 @@ struct Sending {
 
 impl Link {
     fn expired(&self, now: u64) -> bool {
+        let monotonic_end = self.opened_monotonic_ms.saturating_add(ENROLLMENT_MS);
         self.client.is_none()
             && (now
                 .checked_sub(self.opened)
                 .is_none_or(|age| age >= ENROLLMENT_MS)
+                || !(self.opened_monotonic_ms..monotonic_end).contains(&self.clock.monotonic_ms())
                 || self.protocol.as_ref().is_some_and(Connection::expired))
     }
 
@@ -80,6 +85,26 @@ impl Runtime {
             .values()
             .filter(|l| l.client.is_some())
             .find_map(|l| l.protocol.as_ref()?.web_view(core, now))
+    }
+    pub(crate) fn can_save_web(
+        &self,
+        core: &Core,
+        confirm: &crate::WebTotpBindConfirm,
+        now: u64,
+    ) -> bool {
+        if self
+            .links
+            .values()
+            .filter_map(|l| l.protocol.as_ref())
+            .any(|c| c.web_saving().is_some())
+        {
+            return false;
+        }
+        self.links
+            .values()
+            .filter(|l| l.client.is_some())
+            .filter_map(|l| l.protocol.as_ref())
+            .any(|conn| conn.can_save_web(core, confirm, now))
     }
     pub(crate) fn confirm_web(
         &mut self,
@@ -313,7 +338,13 @@ impl Runtime {
                     self.close(core, &id, r);
                     return None;
                 }
-                let protocol = match self.identity.as_ref().map(Connection::new).transpose() {
+                let clock = core.clock_source();
+                let protocol = match self
+                    .identity
+                    .as_ref()
+                    .map(|identity| Connection::new(identity, Arc::clone(&clock)))
+                    .transpose()
+                {
                     Ok(protocol) => protocol,
                     Err(_) => {
                         self.issue = Some(AutofillIssue::Connection);
@@ -326,6 +357,8 @@ impl Runtime {
                     Link {
                         serial: core.autofill_token(),
                         opened: now,
+                        opened_monotonic_ms: clock.monotonic_ms(),
+                        clock,
                         protocol,
                         first_frame: None,
                         client: None,
@@ -457,8 +490,7 @@ impl Runtime {
             self.close(core, id, r);
             return;
         };
-        r.events.extend(step.session.events);
-        r.effects.extend(step.session.effects);
+        r.append(step.session);
         let has_prompt = step.pairing.is_some();
         if has_prompt && self.prompt().is_some() {
             self.close(core, id, r);

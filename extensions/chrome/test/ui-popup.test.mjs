@@ -92,3 +92,40 @@ test('live web OTP completion wins over pending replies and normal popup invalid
   p.hide({ isTrusted: true });
   assert.deepEqual(p.messages.map(message => message.op), ['open', 'webTotpBegin', 'close']);
 });
+
+test('popup restores active webTotp on open and ignores preservation popupChanged across reopen race', async () => {
+  const restored = await popup();
+  // Reopen race: preservation popupChanged arrives while open is still pending, before webTotpPending arrives.
+  restored.broadcast(
+    { action: 'popupChanged', view: { status: 'cancelled' }, preserveRequestId: 'req-1' },
+    { id: 'fixture-extension' },
+  );
+  restored.resolveOpen({ status: 'webTotpPending', appearance: {} });
+  await settle();
+  assert.equal(restored.views.at(-1).status, 'webTotpPending');
+  // Subsequent preservation popupChanged after open resolved must also be ignored because webFlow is active.
+  restored.broadcast(
+    { action: 'popupChanged', view: { status: 'cancelled' }, preserveRequestId: 'req-1' },
+    { id: 'fixture-extension' },
+  );
+  assert.equal(restored.views.at(-1).status, 'webTotpPending');
+  // Real webTotpChanged cancellation still cancels the active flow.
+  restored.broadcast({ action: 'webTotpChanged', view: { status: 'cancelled' } }, { id: 'fixture-extension' });
+  assert.equal(restored.views.at(-1).status, 'cancelled');
+
+  // Ordinary open flow (ready) is still cancelled by popupChanged even with preserveRequestId.
+  const ordinary = await popup();
+  ordinary.resolveOpen({ status: 'ready', candidates: [] });
+  await settle();
+  ordinary.broadcast(
+    { action: 'popupChanged', view: { status: 'cancelled' }, preserveRequestId: 'req-1' },
+    { id: 'fixture-extension' },
+  );
+  assert.equal(ordinary.views.at(-1).status, 'cancelled');
+});
+
+test('popup.html loads ui_assets.g.js and ui_views.js before ui.js and popup.js', async () => {
+  const html = await readFile(new URL('../popup.html', import.meta.url), 'utf8');
+  const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(scripts, ['ui_assets.g.js', 'ui_views.js', 'ui.js', 'popup.js']);
+});

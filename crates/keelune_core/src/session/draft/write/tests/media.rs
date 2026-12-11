@@ -1,5 +1,6 @@
 use super::*;
-use crate::session::generator;
+use crate::session::{Event, Reply, generator};
+use crate::{Effect, FileRead, FileSelection, Outcome};
 
 fn text(value: &str) -> Zeroizing<String> {
     Zeroizing::new(value.to_owned())
@@ -13,6 +14,68 @@ fn existing(fixture: &Fixture, id: EntryId) -> View {
             Target::Existing(format!("{SESSION}/{}", id.uuid())),
         )
         .unwrap()
+}
+
+fn pick_file(core: &Core, revision: &Revision, op: u64, reference: &str, name: &str) -> Reply {
+    let reply = core.pick_draft_attachment(SESSION, revision, op).unwrap();
+    let [Effect::PickOpenFile { token, .. }] = reply.effects.as_slice() else {
+        panic!("expected PickOpenFile effect");
+    };
+    core.report(
+        Outcome::OpenFilePicked {
+            token: *token,
+            result: Ok(Some(FileSelection {
+                reference: reference.to_owned(),
+                display_name: Some(name.to_owned()),
+                directory: None,
+                writable: Some(true),
+            })),
+        },
+        0,
+    )
+}
+
+fn attach_file_via_picker(
+    core: &Core,
+    revision: &Revision,
+    op: u64,
+    reference: &str,
+    name: &str,
+    bytes: Vec<u8>,
+) -> View {
+    let picked = pick_file(core, revision, op, reference, name);
+    let read_token = match picked.effects.as_slice() {
+        [Effect::ReadFile { token, .. }] => *token,
+        _ => match picked.events.as_slice() {
+            [
+                Event::AttachmentPicker(AttachmentPickerStatus::ConfirmReplacement {
+                    token, ..
+                }),
+            ] => {
+                let decided = core.decide_draft_attachment(*token, true);
+                let [Effect::ReadFile { token, .. }] = decided.effects.as_slice() else {
+                    panic!("expected ReadFile after replacement confirmation");
+                };
+                *token
+            }
+            other => panic!("unexpected picker reply: {other:?}"),
+        },
+    };
+    let done = core.report(
+        Outcome::FileRead {
+            token: read_token,
+            result: Ok(FileRead {
+                bytes: Zeroizing::new(bytes),
+                writable: Some(true),
+                identity: None,
+            }),
+        },
+        0,
+    );
+    match done.events.into_iter().next() {
+        Some(Event::AttachmentPicker(AttachmentPickerStatus::Accepted(view))) => *view,
+        other => panic!("expected Accepted view, got {other:?}"),
+    }
 }
 
 #[test]
@@ -30,18 +93,66 @@ fn replacing_and_removing_attachments_writes_one_history_snapshot() {
     let core = &fixture.core;
     let edit = existing(&fixture, id);
     let size = CHUNK_BYTES + 3;
-    assert_eq!(
-        core.begin_draft_attachment(SESSION, &edit.revision, text("same.bin"), size, false),
-        Err(Error::AttachmentReplacementRequired),
-    );
-    assert_eq!(
-        core.begin_draft_attachment(SESSION, &edit.revision, text("../unsafe"), 0, false),
-        Err(Error::InvalidAttachmentName),
-    );
-    let cancelled = core
-        .begin_draft_attachment(SESSION, &edit.revision, text("same.bin"), size, true)
+
+    // Invalid attachment name from picker is rejected cleanly.
+    let invalid = pick_file(core, &edit.revision, 1, "ref-invalid", "../unsafe");
+    assert!(matches!(
+        invalid.events.as_slice(),
+        [Event::AttachmentPicker(AttachmentPickerStatus::Rejected(
+            Error::InvalidAttachmentName
+        ))]
+    ));
+    assert!(invalid.effects.contains(&Effect::ReleaseReference {
+        reference: "ref-invalid".into(),
+    }));
+
+    // Missing display_name from OS picker is rejected without fabricating a name and releases reference.
+    let pick_missing = core
+        .pick_draft_attachment(SESSION, &edit.revision, 1)
         .unwrap();
-    core.cancel_draft_attachment(SESSION, &cancelled).unwrap();
+    let [
+        Effect::PickOpenFile {
+            token: missing_token,
+            ..
+        },
+    ] = pick_missing.effects.as_slice()
+    else {
+        panic!("expected PickOpenFile");
+    };
+    let missing = core.report(
+        Outcome::OpenFilePicked {
+            token: *missing_token,
+            result: Ok(Some(FileSelection {
+                reference: "ref-missing-name".into(),
+                display_name: None,
+                directory: None,
+                writable: Some(true),
+            })),
+        },
+        0,
+    );
+    assert!(matches!(
+        missing.events.as_slice(),
+        [Event::AttachmentPicker(AttachmentPickerStatus::Rejected(
+            Error::InvalidAttachmentName
+        ))]
+    ));
+    assert!(missing.effects.contains(&Effect::ReleaseReference {
+        reference: "ref-missing-name".into(),
+    }));
+
+    // Selecting an existing name requires replacement confirmation; cancelling keeps original.
+    let prompt = pick_file(core, &edit.revision, 1, "ref-cancel", "same.bin");
+    let confirm_token = match prompt.events.as_slice() {
+        [Event::AttachmentPicker(AttachmentPickerStatus::ConfirmReplacement { token, .. })] => {
+            *token
+        }
+        other => panic!("expected ConfirmReplacement, got {other:?}"),
+    };
+    let cancelled = core.decide_draft_attachment(confirm_token, false);
+    assert!(cancelled.effects.contains(&Effect::ReleaseReference {
+        reference: "ref-cancel".into(),
+    }));
     let edit = core.resume_draft(SESSION).unwrap().unwrap();
     assert!(
         edit.form
@@ -51,34 +162,9 @@ fn replacing_and_removing_attachments_writes_one_history_snapshot() {
     );
     assert!(!edit.dirty);
 
-    let upload = core
-        .begin_draft_attachment(SESSION, &edit.revision, text("same.bin"), size, true)
-        .unwrap();
-    let tail = vec![7; 3];
-    assert_eq!(
-        core.append_draft_attachment_chunk(
-            SESSION,
-            &upload,
-            CHUNK_BYTES,
-            Zeroizing::new(tail.clone())
-        ),
-        Err(Error::InvalidAttachmentChunk),
-    );
-    core.append_draft_attachment_chunk(SESSION, &upload, 0, Zeroizing::new(vec![6; CHUNK_BYTES]))
-        .unwrap();
-    assert_eq!(
-        core.finish_draft_attachment(SESSION, &upload, 1).err(),
-        Some(Error::InvalidAttachmentChunk)
-    );
-    core.append_draft_attachment_chunk(SESSION, &upload, CHUNK_BYTES, Zeroizing::new(tail))
-        .unwrap();
-    let done = core.finish_draft_attachment(SESSION, &upload, 1).unwrap();
-    assert_eq!(
-        core.finish_draft_attachment(SESSION, &upload, 1)
-            .unwrap()
-            .revision,
-        done.revision
-    );
+    let mut payload = vec![6; CHUNK_BYTES];
+    payload.extend_from_slice(&[7; 3]);
+    let done = attach_file_via_picker(core, &edit.revision, 1, "ref-replace", "same.bin", payload);
     let replaced = done
         .form
         .attachments
@@ -165,35 +251,40 @@ fn locking_discards_draft_and_all_staged_attachments() {
         )
         .unwrap();
     let edit = fixture.update(empty, 1, title("New synthetic record"));
-    let upload = core
-        .begin_draft_attachment(SESSION, &edit.revision, text("kept.bin"), 2, false)
+    let accepted =
+        attach_file_via_picker(core, &edit.revision, 2, "ref-kept", "kept.bin", vec![1, 3]);
+    let in_flight_pick = core
+        .pick_draft_attachment(SESSION, &accepted.revision, 3)
         .unwrap();
-    core.append_draft_attachment_chunk(SESSION, &upload, 0, Zeroizing::new(vec![1, 3]))
-        .unwrap();
-    let accepted = core.finish_draft_attachment(SESSION, &upload, 2).unwrap();
-    let partial = core
-        .begin_draft_attachment(
-            SESSION,
-            &accepted.revision,
-            text("partial.bin"),
-            CHUNK_BYTES + 1,
-            false,
-        )
-        .unwrap();
-    core.append_draft_attachment_chunk(SESSION, &partial, 0, Zeroizing::new(vec![5; CHUNK_BYTES]))
-        .unwrap();
+    let [
+        Effect::PickOpenFile {
+            token: pick_token, ..
+        },
+    ] = in_flight_pick.effects.as_slice()
+    else {
+        panic!("expected PickOpenFile");
+    };
     let _ = core.lock();
-    assert_eq!(
-        core.finish_draft_attachment(SESSION, &partial, 3).err(),
-        Some(Error::StaleSession)
+    let late = core.report(
+        Outcome::OpenFilePicked {
+            token: *pick_token,
+            result: Ok(Some(FileSelection {
+                reference: "ref-late-after-lock".into(),
+                display_name: Some("partial.bin".into()),
+                directory: None,
+                writable: Some(true),
+            })),
+        },
+        0,
     );
+    assert!(late.effects.contains(&Effect::ReleaseReference {
+        reference: "ref-late-after-lock".into(),
+    }));
+    assert!(late.events.is_empty());
+
     let reopened = "synthetic-reopened-workspace";
     fixture.authenticate(reopened);
     assert!(core.resume_draft(reopened).unwrap().is_none());
-    assert_eq!(
-        core.finish_draft_attachment(reopened, &partial, 3).err(),
-        Some(Error::StaleSession)
-    );
     let draft = accepted.revision.draft;
     let blob = accepted.form.attachments[0].blob.unwrap();
     core.with(|state| {
@@ -233,12 +324,14 @@ fn branching_from_undo_releases_an_attachment_kept_only_for_redo() {
             },
         )
         .unwrap();
-    let upload = core
-        .begin_draft_attachment(SESSION, &initial.revision, text("branch.bin"), 1, false)
-        .unwrap();
-    core.append_draft_attachment_chunk(SESSION, &upload, 0, Zeroizing::new(vec![1]))
-        .unwrap();
-    let edit = core.finish_draft_attachment(SESSION, &upload, 1).unwrap();
+    let edit = attach_file_via_picker(
+        core,
+        &initial.revision,
+        1,
+        "ref-branch",
+        "branch.bin",
+        vec![1],
+    );
     let draft = edit.revision.draft;
     let blob = edit.form.attachments[0].blob.unwrap();
     let retained = || {

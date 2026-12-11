@@ -1,6 +1,8 @@
 // 平台原子能力的带类型薄代理（docs/architecture.md「能力清单」）。
 // 只编解码与转发：不含分支、重试、状态或流程顺序。
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 
@@ -72,27 +74,33 @@ void wipeBytes(Uint8List? bytes) {
 class PickedFile {
   const PickedFile(
     this.reference, {
-    required this.displayName,
+    this.displayName,
     this.directory,
     this.writable,
   });
   factory PickedFile.fromMap(Map<String, Object?> value) => PickedFile(
     value['reference']! as String,
-    displayName: value['displayName']! as String,
+    displayName: value['displayName'] as String?,
     directory: value['directory'] as String?,
     writable: value['writable'] as bool?,
   );
   final String reference;
-  final String displayName;
+  final String? displayName;
   final String? directory;
   final bool? writable;
 }
 
 class SaveGrant {
-  const SaveGrant(this.token, this.displayName, {this.directory});
+  const SaveGrant(
+    this.token,
+    this.displayName, {
+    this.directory,
+    this.destinationIdentity,
+  });
   final String token;
-  final String displayName;
+  final String? displayName;
   final String? directory;
+  final FileIdentity? destinationIdentity;
 }
 
 class FileIdentity {
@@ -125,7 +133,7 @@ class PlatformCreatedFile {
     this.identity,
   });
   final String reference;
-  final String displayName;
+  final String? displayName;
   final String? directory;
   final FileIdentity? identity;
 }
@@ -155,6 +163,8 @@ final class LocalIpcDisconnected extends LocalIpcEvent {
   const LocalIpcDisconnected(super.connectionId);
 }
 
+enum ClipboardClearResult { cleared, ownerChanged, failed }
+
 enum BiometricCapability {
   touchId,
   faceId,
@@ -164,14 +174,80 @@ enum BiometricCapability {
   unavailable,
 }
 
+class _PlatformEventHub {
+  _PlatformEventHub(this._events);
+
+  final EventChannel _events;
+  StreamSubscription<Object?>? _upstream;
+  Future<void> _serial = Future<void>.value();
+  bool _reattaching = false;
+
+  late final StreamController<Object?> _controller =
+      StreamController<Object?>.broadcast(
+        sync: true,
+        onListen: _ensureAttached,
+        onCancel: _detach,
+      );
+
+  Stream<Object?> get stream => _controller.stream;
+
+  void _ensureAttached() {
+    if (_reattaching || _upstream != null || !_controller.hasListener) return;
+    _upstream = _events.receiveBroadcastStream().listen(
+      _controller.add,
+      onError: _controller.addError,
+    );
+  }
+
+  void _detach() {
+    final sub = _upstream;
+    _upstream = null;
+    if (sub != null) {
+      unawaited(sub.cancel());
+    }
+  }
+
+  Future<void> reattach() {
+    final next = _serial.then(
+      (_) => _reattachOnce(),
+      onError: (_) => _reattachOnce(),
+    );
+    _serial = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _reattachOnce() async {
+    _reattaching = true;
+    try {
+      final previous = _upstream;
+      _upstream = null;
+      if (previous != null) {
+        try {
+          await previous.cancel();
+        } on MissingPluginException {
+          // Detached test or host without stream handler.
+        } on PlatformException {
+          // Ignore cancel errors from a torn-down native sink before relistening.
+        }
+      }
+    } finally {
+      _reattaching = false;
+    }
+    _ensureAttached();
+  }
+}
+
 class PlatformChannel {
   const PlatformChannel();
 
   static const _methods = MethodChannel('keelune/platform');
   static const _events = EventChannel('keelune/platform/events');
+  static final _hub = _PlatformEventHub(_events);
 
   /// 全应用共用一个原生订阅；系统事件与拖入按类型分流。
-  static final Stream<Object?> _stream = _events.receiveBroadcastStream();
+  static Stream<Object?> get _stream => _hub.stream;
+
+  Future<void> reattachEventStream() => _hub.reattach();
 
   Future<void> setSecureInputActive(bool active) =>
       _methods.invokeMethod<void>('setSecureInputActive', {'active': active});
@@ -276,6 +352,8 @@ class PlatformChannel {
     String method,
     Future<void> Function() handler, {
     Future<bool> Function(String id, String scope)? onRequest,
+    Future<void> Function(String kind, List<String> secondaryWindowIds)?
+    onCoordinateTermination,
   }) {
     _methods.setMethodCallHandler((call) async {
       if (call.method == 'requestClose' && onRequest != null) {
@@ -285,27 +363,87 @@ class PlatformChannel {
           arguments['scope']! as String,
         );
       }
+      if (call.method == 'coordinateTermination' &&
+          onCoordinateTermination != null) {
+        final arguments = call.arguments as Map<Object?, Object?>;
+        final kind = arguments['kind']! as String;
+        final rawIds = arguments['secondaryWindowIds']! as List<Object?>;
+        final secondaryWindowIds = [for (final id in rawIds) id! as String];
+        await onCoordinateTermination(kind, secondaryWindowIds);
+        return null;
+      }
       if (call.method != method) throw MissingPluginException(call.method);
       await handler();
       return true;
     });
   }
 
+  Future<void> setWindowPresentation({
+    String? title,
+    double? initialWidth,
+    double? initialHeight,
+    double? minWidth,
+    double? minHeight,
+    int? backgroundArgb,
+  }) => _methods.invokeMethod<void>('setWindowPresentation', {
+    'title': ?title,
+    'initialWidth': ?initialWidth,
+    'initialHeight': ?initialHeight,
+    'minWidth': ?minWidth,
+    'minHeight': ?minHeight,
+    'backgroundArgb': ?backgroundArgb,
+  });
+
   /// 打开或聚焦由 Dart 入口 [main] 驱动的窗口；同一 [id] 只开一个。桌面可选能力。
   Future<void> openWindow(
     String main,
     String id, {
-    required String title,
+    String? title,
     String? argument,
+    double? initialWidth,
+    double? initialHeight,
+    double? minWidth,
+    double? minHeight,
+    int? backgroundArgb,
   }) => _methods.invokeMethod<void>('openWindow', {
     'main': main,
     'id': id,
-    'title': title,
+    'title': ?title,
     'argument': ?argument,
+    'initialWidth': ?initialWidth,
+    'initialHeight': ?initialHeight,
+    'minWidth': ?minWidth,
+    'minHeight': ?minHeight,
+    'backgroundArgb': ?backgroundArgb,
   });
 
   /// 关闭发起调用的附加窗口。
   Future<void> closeWindow() => _methods.invokeMethod<void>('closeWindow');
+
+  Future<bool> promptWindowClose({
+    required String requestId,
+    required String windowId,
+    required String scope,
+  }) async =>
+      (await _methods.invokeMethod<bool>('promptWindowClose', {
+        'requestId': requestId,
+        'windowId': windowId,
+        'scope': scope,
+      })) ??
+      false;
+
+  Future<void> hideSecondaryWindow({required String windowId}) => _methods
+      .invokeMethod<void>('hideSecondaryWindow', {'windowId': windowId});
+
+  Future<void> restoreSecondaryWindows({required List<String> windowIds}) =>
+      _methods.invokeMethod<void>('restoreSecondaryWindows', {
+        'windowIds': windowIds,
+      });
+
+  Future<void> completeTermination({required List<String> closeWindowIds}) =>
+      _methods.invokeMethod<void>('completeTermination', {
+        'closeWindowIds': closeWindowIds,
+      });
 
   /// 文件拖入事件。
   Stream<DroppedFile> fileDrops() =>
@@ -375,15 +513,20 @@ class PlatformChannel {
       'allowedExtensions': allowedExtensions,
     });
     if (raw == null) return null;
-    if (raw
-        case {
-          'token': final String token,
-          'displayName': final String displayName,
-        }
-        when token.isNotEmpty) {
+    if (raw case {'token': final String token} when token.isNotEmpty) {
+      final displayName = raw['displayName'];
       final directory = raw['directory'];
-      if (directory == null || directory is String) {
-        return SaveGrant(token, displayName, directory: directory as String?);
+      if ((displayName == null || displayName is String) &&
+          (directory == null || directory is String)) {
+        return SaveGrant(
+          token,
+          displayName as String?,
+          directory: directory as String?,
+          destinationIdentity: FileIdentity.decode(
+            raw['destinationIdentity'],
+            error: 'io',
+          ),
+        );
       }
     }
     throw PlatformException(code: 'io');
@@ -405,17 +548,15 @@ class PlatformChannel {
       'grant': grant,
       'bytes': bytes,
     });
-    if (raw
-        case {
-          'reference': final String reference,
-          'displayName': final String displayName,
-        }
+    if (raw case {'reference': final String reference}
         when reference.isNotEmpty) {
+      final displayName = raw['displayName'];
       final directory = raw['directory'];
-      if (directory == null || directory is String) {
+      if ((displayName == null || displayName is String) &&
+          (directory == null || directory is String)) {
         return PlatformCreatedFile(
           reference,
-          displayName,
+          displayName as String?,
           directory: directory as String?,
           identity: FileIdentity.decode(
             raw['identity'],
@@ -439,13 +580,19 @@ class PlatformChannel {
     throw PlatformException(code: 'io');
   }
 
-  Future<bool> clipboardClearIfToken(String clipboardToken) async {
+  Future<ClipboardClearResult> clipboardClearIfToken(
+    String clipboardToken,
+  ) async {
     final result = await _methods.invokeMethod<Object?>(
       'clipboardClearIfToken',
       {'clipboardToken': clipboardToken},
     );
-    if (result is bool) return result;
-    throw PlatformException(code: 'malformedResponse');
+    return switch (result) {
+      'cleared' => ClipboardClearResult.cleared,
+      'ownerChanged' => ClipboardClearResult.ownerChanged,
+      'failed' => ClipboardClearResult.failed,
+      _ => ClipboardClearResult.failed,
+    };
   }
 
   /// 单次读取有界 PNG，不解析图片内容。
@@ -505,12 +652,17 @@ class PlatformChannel {
   }
 
   /// 写入本机 Keychain，同 account 覆盖。访问策略标识由 Rust 指定，平台只映射。
-  Future<void> keychainPut(String account, Uint8List bytes, String policy) =>
-      _methods.invokeMethod<void>('keychainPut', {
-        'account': account,
-        'bytes': bytes,
-        'policy': policy,
-      });
+  Future<void> keychainPut(
+    String account,
+    Uint8List bytes,
+    String policy, {
+    String prompt = '',
+  }) => _methods.invokeMethod<void>('keychainPut', {
+    'account': account,
+    'bytes': bytes,
+    'policy': policy,
+    'prompt': prompt,
+  });
 
   /// 读取 Keychain；系统按访问策略要求生物识别。
   Future<Uint8List> keychainGet(
@@ -544,10 +696,6 @@ class PlatformChannel {
         'unavailable' => BiometricCapability.unavailable,
         _ => throw PlatformException(code: 'invalidBiometricCapability'),
       };
-
-  Stream<String> closeRequestCancellations() => _stream
-      .where((e) => e is Map && e['event'] == 'closeRequestCancelled')
-      .map((e) => (e! as Map)['id']! as String);
 
   /// 查询宿主窗口顶部避让尺寸与系统控制区矩形；若宿主未实现此端口则返回 `null`。
   Future<WindowInsets?> probeWindowInsets() async {

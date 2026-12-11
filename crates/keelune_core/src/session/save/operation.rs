@@ -18,6 +18,7 @@ pub(super) enum Operation {
     Settings(SettingsPreview),
     Credentials(Credentials),
     WebTotpBind(WebTotpBindOperation),
+    Import(super::super::transfer::ImportOperation),
 }
 
 impl Operation {
@@ -53,6 +54,7 @@ impl Operation {
             Self::Settings(settings) => vault.snapshot == settings.snapshot,
             Self::Credentials(credentials) => vault.snapshot == credentials.snapshot,
             Self::WebTotpBind(operation) => operation.is_current(vault),
+            Self::Import(import) => import.is_current(vault),
         }
     }
 
@@ -65,7 +67,7 @@ impl Operation {
         published: &FileVersion,
     ) {
         match self {
-            Self::Draft { .. } | Self::WebTotpBind(_) => history.clear(),
+            Self::Draft { .. } | Self::WebTotpBind(_) | Self::Import(_) => history.clear(),
             Self::DeleteHistory(_) | Self::Settings(_) | Self::Credentials(_) => {
                 history.advance(original.digest, published.digest)
             }
@@ -92,20 +94,46 @@ impl Operation {
             );
         } else if let Self::Credentials(_) = self {
             vault.credential_picker.clear_selected_without_release();
+        } else if let Self::Import(_) = self {
+            vault.pending_import = None;
         }
     }
 
-    pub(super) fn event(&self, db: &Database, session: &str) -> Option<Event> {
+    pub(super) fn event(
+        &self,
+        db: &Database,
+        session: &str,
+        draft_outcome: Option<&draft::SaveOutcome>,
+    ) -> Option<Event> {
         match self {
-            Self::Draft { entry, .. } => Some(Event::Saved {
-                entry: format!("{session}/{entry}"),
-                group: db
+            Self::Draft { entry, .. } => {
+                if let Some(outcome) = draft_outcome {
+                    return Some(Event::Saved {
+                        entry: outcome.entry.clone(),
+                        group: outcome.group.clone(),
+                        newly_created: outcome.newly_created,
+                        group_changed: outcome.group_changed,
+                        target_scope: outcome.target_scope.clone(),
+                        clear_search: outcome.clear_search,
+                        remember_scope: outcome.remember_scope,
+                    });
+                }
+                let group = db
                     .entry(EntryId::from_uuid(*entry))?
                     .parent()
                     .id()
                     .uuid()
-                    .to_string(),
-            }),
+                    .to_string();
+                Some(Event::Saved {
+                    entry: format!("{session}/{entry}"),
+                    group: group.clone(),
+                    newly_created: false,
+                    group_changed: false,
+                    target_scope: super::super::workspace::Scope::Group(group),
+                    clear_search: false,
+                    remember_scope: false,
+                })
+            }
             Self::Structure(command) => {
                 let (action, entry, group) = command.saved(db, session);
                 Some(Event::StructureSaved {
@@ -116,6 +144,7 @@ impl Operation {
                 })
             }
             Self::WebTotpBind(operation) => operation.event(db, session),
+            Self::Import(import) => import.event(db),
             Self::Settings(settings) => Some(Event::LibrarySettingsSaved {
                 reference: settings.reference,
             }),
@@ -168,20 +197,31 @@ impl Core {
                 encrypted,
             )?);
         }
-        let factors = self.with(|state| {
+        let (factors, resident_charge) = self.with(|state| {
             let vault = save_workspace(state, session)?;
             if !operation.is_current(vault) {
                 return Err(Error::Stale);
             }
-            source_factors(vault, observed)
+            let resident_charge = vault
+                .database
+                .heap_allocation_charge()
+                .ok_or(Error::Limit)?;
+            Ok((source_factors(vault, observed)?, resident_charge))
         })?;
         if let Operation::Credentials(credentials) = operation {
-            return credentials.prepare(encrypted, factors.key_file.as_ref());
+            return credentials.prepare(
+                encrypted,
+                factors.key_file.as_ref(),
+                factors.kdf_key.as_ref(),
+                resident_charge,
+            );
         }
-        let source = CertifiedSource::open(
+        let source = CertifiedSource::open_cached_with_resident_charge(
             encrypted,
             &factors.digest,
             factors.key_file.as_ref().map(|file| file.as_str()),
+            factors.kdf_key.as_ref(),
+            resident_charge,
         )
         .map_err(write_error)?;
         drop(factors);
@@ -193,6 +233,7 @@ impl Core {
                 Operation::DeleteHistory(deletion) => return deletion.apply(database),
                 Operation::Settings(settings) => return settings.plan.apply(database),
                 Operation::WebTotpBind(operation) => return operation.apply(database),
+                Operation::Import(import) => return import.apply(database),
                 Operation::Draft { .. } | Operation::Credentials(_) => {
                     unreachable!("these operations prepare their own authenticated candidates")
                 }

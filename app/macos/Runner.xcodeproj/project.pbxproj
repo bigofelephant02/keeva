@@ -21,6 +21,32 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		4A10B2000000000000000002 /* PlatformChannelTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000001 /* PlatformChannelTypes.swift */; };
+		4A10B2000000000000000003 /* PlatformChannelTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000001 /* PlatformChannelTypes.swift */; };
+		4A10B2000000000000000005 /* FileChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000004 /* FileChannelHandler.swift */; };
+		4A10B2000000000000000006 /* FileChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000004 /* FileChannelHandler.swift */; };
+		4A10B2000000000000000008 /* ClipboardChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000007 /* ClipboardChannelHandler.swift */; };
+		4A10B2000000000000000009 /* ClipboardChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000007 /* ClipboardChannelHandler.swift */; };
+		4A10B200000000000000000B /* ImageCaptureChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B200000000000000000A /* ImageCaptureChannelHandler.swift */; };
+		4A10B200000000000000000C /* ImageCaptureChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B200000000000000000A /* ImageCaptureChannelHandler.swift */; };
+		4A10B200000000000000000E /* SecureStoreChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B200000000000000000D /* SecureStoreChannelHandler.swift */; };
+		4A10B200000000000000000F /* SecureStoreChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B200000000000000000D /* SecureStoreChannelHandler.swift */; };
+		4A10B2000000000000000011 /* ExternalAuthChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000010 /* ExternalAuthChannelHandler.swift */; };
+		4A10B2000000000000000012 /* ExternalAuthChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000010 /* ExternalAuthChannelHandler.swift */; };
+		4A10B2000000000000000014 /* LocalIPCChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000013 /* LocalIPCChannelHandler.swift */; };
+		4A10B2000000000000000015 /* LocalIPCChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000013 /* LocalIPCChannelHandler.swift */; };
+		4A10B2000000000000000017 /* WindowChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000016 /* WindowChannelHandler.swift */; };
+		4A10B2000000000000000018 /* WindowChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000016 /* WindowChannelHandler.swift */; };
+		4A10B200000000000000001A /* PlatformChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000019 /* PlatformChannel.swift */; };
+		4A10B200000000000000001C /* PlatformChannelHandlersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B200000000000000001B /* PlatformChannelHandlersTests.swift */; };
+		4A10B2000000000000000021 /* FileOperationError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000020 /* FileOperationError.swift */; };
+		4A10B2000000000000000022 /* FileOperationError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000020 /* FileOperationError.swift */; };
+		4A10B2000000000000000024 /* LocalIPCConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000023 /* LocalIPCConnections.swift */; };
+		4A10B2000000000000000025 /* LocalIPCConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000023 /* LocalIPCConnections.swift */; };
+		4A10B2000000000000000027 /* SecureStoreTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000026 /* SecureStoreTypes.swift */; };
+		4A10B2000000000000000028 /* SecureStoreTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000026 /* SecureStoreTypes.swift */; };
+		4A10B200000000000000002A /* WindowPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000029 /* WindowPresentation.swift */; };
+		4A10B200000000000000002B /* WindowPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000029 /* WindowPresentation.swift */; };
 		3BDA6A000000000000000004 /* WebAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BDA6A000000000000000003 /* WebAuth.swift */; };
 		3BDA6A000000000000000005 /* WebAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BDA6A000000000000000003 /* WebAuth.swift */; };
 		3BDA6A000000000000000006 /* WebAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BDA6A000000000000000003 /* WebAuth.swift */; };
@@ -120,6 +146,20 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		4A10B2000000000000000001 /* PlatformChannelTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformChannelTypes.swift; sourceTree = "<group>"; };
+		4A10B2000000000000000004 /* FileChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileChannelHandler.swift; sourceTree = "<group>"; };
+		4A10B2000000000000000007 /* ClipboardChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardChannelHandler.swift; sourceTree = "<group>"; };
+		4A10B200000000000000000A /* ImageCaptureChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCaptureChannelHandler.swift; sourceTree = "<group>"; };
+		4A10B200000000000000000D /* SecureStoreChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureStoreChannelHandler.swift; sourceTree = "<group>"; };
+		4A10B2000000000000000010 /* ExternalAuthChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalAuthChannelHandler.swift; sourceTree = "<group>"; };
+		4A10B2000000000000000013 /* LocalIPCChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalIPCChannelHandler.swift; sourceTree = "<group>"; };
+		4A10B2000000000000000016 /* WindowChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowChannelHandler.swift; sourceTree = "<group>"; };
+		4A10B2000000000000000019 /* PlatformChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformChannel.swift; sourceTree = "<group>"; };
+		4A10B200000000000000001B /* PlatformChannelHandlersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformChannelHandlersTests.swift; sourceTree = "<group>"; };
+		4A10B2000000000000000020 /* FileOperationError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileOperationError.swift; sourceTree = "<group>"; };
+		4A10B2000000000000000023 /* LocalIPCConnections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalIPCConnections.swift; sourceTree = "<group>"; };
+		4A10B2000000000000000026 /* SecureStoreTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureStoreTypes.swift; sourceTree = "<group>"; };
+		4A10B2000000000000000029 /* WindowPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowPresentation.swift; sourceTree = "<group>"; };
 		3BDA6A000000000000000003 /* WebAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuth.swift; sourceTree = "<group>"; };
 		3BDA6A000000000000000007 /* AuthenticationServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AuthenticationServices.framework; path = System/Library/Frameworks/AuthenticationServices.framework; sourceTree = SDKROOT; };
 		3BDA6A000000000000000001 /* WebAuthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuthTests.swift; sourceTree = "<group>"; };
@@ -201,6 +241,7 @@
 		331C80D6294CF71000263BE5 /* RunnerTests */ = {
 			isa = PBXGroup;
 			children = (
+				4A10B200000000000000001B /* PlatformChannelHandlersTests.swift */,
 				3BDA6A000000000000000001 /* WebAuthTests.swift */,
 				5EB8B0183A6D4C9DBB07740A /* LocalIPCTests.swift */,
 				331C80D7294CF71000263BE5 /* RunnerTests.swift */,
@@ -279,15 +320,28 @@
 				933A5E4178504C9AA4B00004 /* ScreenCapture.swift */,
 				3BDA6A000000000000000003 /* WebAuth.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
+				4A10B2000000000000000019 /* PlatformChannel.swift */,
+				4A10B2000000000000000001 /* PlatformChannelTypes.swift */,
+				4A10B2000000000000000004 /* FileChannelHandler.swift */,
+				4A10B2000000000000000007 /* ClipboardChannelHandler.swift */,
+				4A10B200000000000000000A /* ImageCaptureChannelHandler.swift */,
+				4A10B200000000000000000D /* SecureStoreChannelHandler.swift */,
+				4A10B2000000000000000010 /* ExternalAuthChannelHandler.swift */,
+				4A10B2000000000000000013 /* LocalIPCChannelHandler.swift */,
+				4A10B2000000000000000016 /* WindowChannelHandler.swift */,
 				8048354DB28F4331A88D38AF /* SettingsWindowGeometry.swift */,
+				4A10B2000000000000000029 /* WindowPresentation.swift */,
 				616CA2589FB64141973F6705 /* SettingsWindowTokens.g.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
 				33CC11242044D66E0003C045 /* Resources */,
 				33BA886A226E78AF003329D5 /* Configs */,
 				F86814F07F40BCBDFE9BB588 /* ScopedFiles.swift */,
+				4A10B2000000000000000020 /* FileOperationError.swift */,
 				EBF5894B41D94AC7A2A792E0 /* LocalIPC.swift */,
+				4A10B2000000000000000023 /* LocalIPCConnections.swift */,
 				EDB5FDA3457BA1959B337931 /* SecureStore.swift */,
+				4A10B2000000000000000026 /* SecureStoreTypes.swift */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -433,22 +487,16 @@
 					33CC10EC2044A3C60003C045 = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
-						ProvisioningStyle = Automatic;
+						ProvisioningStyle = Manual;
 						SystemCapabilities = {
-							com.apple.ApplicationGroups.Mac = {
-								enabled = 1;
-							};
 							com.apple.Sandbox = {
 								enabled = 1;
 							};
 						};
 					};
 					4BF654F0EC6D44E9A08A93A8 = {
-						ProvisioningStyle = Automatic;
+						ProvisioningStyle = Manual;
 						SystemCapabilities = {
-							com.apple.ApplicationGroups.Mac = {
-								enabled = 1;
-							};
 							com.apple.Sandbox = {
 								enabled = 1;
 							};
@@ -560,6 +608,7 @@
 				3BDA6A000000000000000002 /* WebAuthTests.swift in Sources */,
 				3BDA6A000000000000000004 /* WebAuth.swift in Sources */,
 				F9E07A114D6742EBBC9E2761 /* SettingsWindowGeometry.swift in Sources */,
+				4A10B200000000000000002B /* WindowPresentation.swift in Sources */,
 				37578E7E65F749959995ECE6 /* SettingsWindowTokens.g.swift in Sources */,
 				331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */,
 				833BCB57F8FE479DAB210002 /* SecureKeyboardGuardTests.swift in Sources */,
@@ -569,10 +618,22 @@
 				933A5E4178504C9AA4B00001 /* ClipboardImage.swift in Sources */,
 				933A5E4178504C9AA4B00005 /* ScreenCapture.swift in Sources */,
 				7684323D94F6318DCC3C2B33 /* ScopedFiles.swift in Sources */,
+				4A10B2000000000000000022 /* FileOperationError.swift in Sources */,
 				6F60437AA7D1496EB85AB21E /* LocalIPC.swift in Sources */,
+				4A10B2000000000000000025 /* LocalIPCConnections.swift in Sources */,
 				4584C3F9B8164C87A6F6A1A1 /* LocalIPCTransport.swift in Sources */,
 				01B49DB4591B4EF0B4BBDF0D /* LocalIPCTests.swift in Sources */,
 				993F7F7C90D43D64E087BF8A /* SecureStore.swift in Sources */,
+				4A10B2000000000000000028 /* SecureStoreTypes.swift in Sources */,
+				4A10B2000000000000000003 /* PlatformChannelTypes.swift in Sources */,
+				4A10B2000000000000000006 /* FileChannelHandler.swift in Sources */,
+				4A10B2000000000000000009 /* ClipboardChannelHandler.swift in Sources */,
+				4A10B200000000000000000C /* ImageCaptureChannelHandler.swift in Sources */,
+				4A10B200000000000000000F /* SecureStoreChannelHandler.swift in Sources */,
+				4A10B2000000000000000012 /* ExternalAuthChannelHandler.swift in Sources */,
+				4A10B2000000000000000015 /* LocalIPCChannelHandler.swift in Sources */,
+				4A10B2000000000000000018 /* WindowChannelHandler.swift in Sources */,
+				4A10B200000000000000001C /* PlatformChannelHandlersTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -581,7 +642,17 @@
 			buildActionMask = 2147483647;
 			files = (
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
+				4A10B200000000000000001A /* PlatformChannel.swift in Sources */,
+				4A10B2000000000000000002 /* PlatformChannelTypes.swift in Sources */,
+				4A10B2000000000000000005 /* FileChannelHandler.swift in Sources */,
+				4A10B2000000000000000008 /* ClipboardChannelHandler.swift in Sources */,
+				4A10B200000000000000000B /* ImageCaptureChannelHandler.swift in Sources */,
+				4A10B200000000000000000E /* SecureStoreChannelHandler.swift in Sources */,
+				4A10B2000000000000000011 /* ExternalAuthChannelHandler.swift in Sources */,
+				4A10B2000000000000000014 /* LocalIPCChannelHandler.swift in Sources */,
+				4A10B2000000000000000017 /* WindowChannelHandler.swift in Sources */,
 				7C0B4F80D065477D82A6D7C0 /* SettingsWindowGeometry.swift in Sources */,
+				4A10B200000000000000002A /* WindowPresentation.swift in Sources */,
 				AD3FC31A08B144FFB74971B7 /* SettingsWindowTokens.g.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				2FD65CD4DD32449BA6E30749 /* AppCloseRequests.swift in Sources */,
@@ -592,9 +663,12 @@
 				3BDA6A000000000000000005 /* WebAuth.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				C5C7869D386928C2862DA652 /* ScopedFiles.swift in Sources */,
+				4A10B2000000000000000021 /* FileOperationError.swift in Sources */,
 				28096A7B8DD849E3A044217A /* LocalIPC.swift in Sources */,
+				4A10B2000000000000000024 /* LocalIPCConnections.swift in Sources */,
 				66C9EB2B08504A129782EA71 /* LocalIPCTransport.swift in Sources */,
 				4F13D57004D2A9B5D498F96F /* SecureStore.swift in Sources */,
+				4A10B2000000000000000027 /* SecureStoreTypes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -658,10 +732,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = RunnerTests/Host/Host.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				DEVELOPMENT_TEAM = A4KKS99F42;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSUIElement = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -681,10 +752,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = A4KKS99F42;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune.RunnerTests;
@@ -698,10 +766,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = A4KKS99F42;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune.RunnerTests;
@@ -715,10 +780,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = A4KKS99F42;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune.RunnerTests;
@@ -755,7 +817,6 @@
 				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
 				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
 				CLANG_WARN_SUSPICIOUS_MOVE = YES;
-				CODE_SIGN_IDENTITY = "Apple Development";
 				COPY_PHASE_STRIP = NO;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
@@ -784,14 +845,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/DebugProfile.entitlements;
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_VERSION = 5.0;
 			};
 			name = Profile;
@@ -831,7 +890,6 @@
 				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
 				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
 				CLANG_WARN_SUSPICIOUS_MOVE = YES;
-				CODE_SIGN_IDENTITY = "Apple Development";
 				COPY_PHASE_STRIP = NO;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
@@ -887,7 +945,6 @@
 				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
 				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
 				CLANG_WARN_SUSPICIOUS_MOVE = YES;
-				CODE_SIGN_IDENTITY = "Apple Development";
 				COPY_PHASE_STRIP = NO;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
@@ -916,14 +973,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/DebugProfile.entitlements;
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 			};
@@ -936,14 +991,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/Release.entitlements;
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
@@ -959,7 +1012,7 @@
 		33CC111D2044C6BA0003C045 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_STYLE = Manual;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Release;
@@ -970,10 +1023,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = RunnerTests/Host/Host.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				DEVELOPMENT_TEAM = A4KKS99F42;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSUIElement = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -995,10 +1045,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = RunnerTests/Host/Host.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				DEVELOPMENT_TEAM = A4KKS99F42;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSUIElement = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1018,9 +1065,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Helper/Helper.entitlements;
-				CODE_SIGN_STYLE = Automatic;
 				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
-				DEVELOPMENT_TEAM = A4KKS99F42;
 				GENERATE_INFOPLIST_FILE = YES;
 				OTHER_LDFLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune.bridge;
@@ -1034,9 +1079,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Helper/Helper.entitlements;
-				CODE_SIGN_STYLE = Automatic;
 				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
-				DEVELOPMENT_TEAM = A4KKS99F42;
 				GENERATE_INFOPLIST_FILE = YES;
 				OTHER_LDFLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune.bridge;
@@ -1050,9 +1093,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Helper/Helper.entitlements;
-				CODE_SIGN_STYLE = Automatic;
 				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
-				DEVELOPMENT_TEAM = A4KKS99F42;
 				GENERATE_INFOPLIST_FILE = YES;
 				OTHER_LDFLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune.bridge;
