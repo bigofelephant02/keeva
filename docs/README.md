@@ -22,6 +22,7 @@
 | [Dashboard 业务设计](features/dashboard.md) | 浏览、搜索、编辑、分组、回收站与条目历史 |
 | [Chrome 自动填充设计](features/autofill.md) | Native Messaging 配对、加密协议、网址匹配与同源接力 |
 | [Android 宿主设计](features/android-host.md) | Android 14+ 能力映射、SAF 非原子写入边界与 Keystore 封装 |
+| [Windows 宿主设计](features/windows-host.md) | Windows 11 接入计划、文件/安全存储/IPC 边界、分阶段实现与待验收清单 |
 | [Android 自动填充设计](features/android-autofill.md) | `AutofillService`、`CredentialProviderService` 与两阶段释放契约 |
 | [远端来源设计](features/remote-sources.md) | Dropbox 与 WebDAV 传输层、条件写入与离线只读缓存 |
 | [诊断日志设计](features/diagnostic-logging.md) | 本机脱敏事件白名单、文件轮转、导出与清除 |

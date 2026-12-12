@@ -205,7 +205,9 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
         continue
       }
       var selection: Selection?
-      if let platform = platform(for: item), let reference = platform.menuReferences[id] {
+      if status, let action = statusPresentation?.action(id), let platform = platform(for: item) {
+        selection = Selection(platform, action.reference)
+      } else if !status, let platform = platform(for: item), let reference = platform.menuReferences[id] {
         selection = Selection(platform, reference)
       }
       item.target = self

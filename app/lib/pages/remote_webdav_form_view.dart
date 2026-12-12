@@ -35,9 +35,13 @@ class WebdavFormView extends StatelessWidget {
     required this.onCancel,
     required this.onRecoverAccess,
     required this.onClose,
+    this.showCompactCancel = false,
+    this.busyRecoveryAction,
   });
 
   final bool compact;
+  final bool showCompactCancel;
+  final AccessIntentKind? busyRecoveryAction;
   final bool reauthorizing;
   final bool networkRecovery;
   final bool busy;
@@ -89,7 +93,7 @@ class WebdavFormView extends StatelessWidget {
       key: key,
       kind: action.isPrimary ? KButtonKind.primary : KButtonKind.tonal,
       layout: KButtonLayout.form,
-      busy: busy,
+      busy: busy && busyRecoveryAction == intentKind,
       onPressed: !busy && action.enabled ? () => onRecoverAccess(intent) : null,
     );
   }
@@ -165,7 +169,6 @@ class WebdavFormView extends StatelessWidget {
         reserveValidationSpace: false,
         enabled: !busy,
         autofocus: reauthorizing,
-        error: credentialError,
         onSubmitted: (_) => passwordFocus?.requestFocus(),
       ),
       const SizedBox(height: KSpace.fieldGap),
@@ -192,13 +195,21 @@ class WebdavFormView extends StatelessWidget {
     ];
   }
 
+  bool get _hasFieldError => switch (error) {
+    RemoteErrorView.invalidUrl ||
+    RemoteErrorView.insecureTransport ||
+    RemoteErrorView.authExpired ||
+    RemoteErrorView.invalidConnection => true,
+    _ => false,
+  };
+
   Widget _formFields() => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (!reauthorizing) ..._connectionFields(),
       ..._credentialFields(),
-      if (error != null) ...[
+      if (error != null && !_hasFieldError) ...[
         const SizedBox(height: KSpace.fieldGap),
         KRemoteStatus(message: remoteErrorText(error!)),
       ] else if (busyKind == RemoteBusyKind.submitWebdav ||
@@ -274,7 +285,7 @@ class WebdavFormView extends StatelessWidget {
           busy: busy,
           onPressed: busy ? null : onSubmit,
         ),
-        if (!compact) ...[
+        if (!compact || showCompactCancel) ...[
           const SizedBox(height: KSpace.md),
           KButton(
             '取消',

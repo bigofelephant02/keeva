@@ -124,7 +124,7 @@ String? accessToastText(
     UnavailableReasonView.networkUnavailable => null,
     _ => kLostText,
   },
-  AccessIssueKind.saveFailed => '最近记录未能保存',
+  AccessIssueKind.saveFailed => '最近记录未能保存。',
   AccessIssueKind.quick => switch (issue.quickError) {
     QuickUnlockErrorView.cancelled => null,
     QuickUnlockErrorView.invalidated => '快速解锁已失效，请用主密码解锁后重新开启。',

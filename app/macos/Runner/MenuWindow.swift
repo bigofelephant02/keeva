@@ -91,6 +91,7 @@ struct StatusItemPresentation: Equatable {
     let id: String
     let title: String
     let enabled: Bool
+    let reference: String
   }
 
   let header: String
@@ -104,15 +105,21 @@ struct StatusItemPresentation: Equatable {
     for entry in input {
       guard let id = entry["id"] as? String,
             let title = entry["title"] as? String,
-            let enabled = entry["enabled"] as? Bool else { return nil }
-      parsed.append(Action(id: id, title: title, enabled: enabled))
+            let enabled = entry["enabled"] as? Bool,
+            let reference = entry["reference"] as? String,
+            !enabled || !reference.isEmpty else { return nil }
+      parsed.append(Action(id: id, title: title, enabled: enabled, reference: reference))
     }
     self.header = header
     self.actions = parsed
   }
 
+  func action(_ id: String) -> Action? {
+    actions.first(where: { $0.id == id })
+  }
+
   func isActionEnabled(_ id: String) -> Bool {
-    actions.first(where: { $0.id == id })?.enabled == true
+    action(id)?.enabled == true
   }
 }
 

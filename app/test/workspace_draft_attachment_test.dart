@@ -143,7 +143,12 @@ void main() {
           ),
           findsNothing,
         );
-        expect(inside(find.widgetWithText(KButton, '取消')), findsNothing);
+        final cancel = inside(find.widgetWithText(KButton, '取消'));
+        expect(cancel, findsOneWidget);
+        expect(
+          t.getSize(cancel).shortestSide,
+          greaterThanOrEqualTo(minimumTarget),
+        );
       }
       await tapWorkspace(t, 'workspace-totp-manual');
       await t.enterText(

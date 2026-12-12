@@ -196,7 +196,7 @@ void main() {
         'minHeight': KWindow.settingsMinHeight,
         'backgroundArgb': KColors.light.surface.toARGB32(),
       });
-      expect(api.menuContexts, isEmpty);
+      expect(api.menuContexts, isNotEmpty);
       expect(reports, isEmpty);
     });
   }

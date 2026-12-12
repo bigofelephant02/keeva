@@ -60,6 +60,7 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
   final _focus = DraftEditorFocus();
   Widget Function(VoidCallback)? _prompt;
   FocusNode? _promptOrigin;
+  bool _promptDismissible = false;
   bool _historyNotifyQueued = false;
 
   bool get hasUnsubmittedInput => _controller.hasUnsubmittedInput;
@@ -105,6 +106,7 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
       )..addListener(_onControllerChanged);
       _prompt = null;
       _promptOrigin = null;
+      _promptDismissible = false;
       _notifyHistoryChanged();
     } else if (oldWidget.draft != widget.draft ||
         oldWidget.saveBlock != widget.saveBlock ||
@@ -270,21 +272,31 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     onError: (message) => showToast(context, message, tone: KToastTone.error),
   );
 
-  void _openPrompt(Widget Function(VoidCallback) builder, {FocusNode? origin}) {
+  void _openPrompt(
+    Widget Function(VoidCallback) builder, {
+    FocusNode? origin,
+    bool dismissible = false,
+  }) {
     if (_prompt != null ||
         (_controller.isBusy && _controller.attachmentDecision == null)) {
       return;
     }
     _promptOrigin = origin ?? FocusManager.instance.primaryFocus;
     _controller.hideRevealed();
-    setState(() => _prompt = builder);
+    setState(() {
+      _prompt = builder;
+      _promptDismissible = dismissible;
+    });
     _notifyHistoryChanged();
   }
 
   void _closePrompt() {
     final origin = _promptOrigin;
     _promptOrigin = null;
-    setState(() => _prompt = null);
+    setState(() {
+      _prompt = null;
+      _promptDismissible = false;
+    });
     _notifyHistoryChanged();
     _focusAfterFrame(origin);
   }
@@ -342,6 +354,37 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     return false;
   }
 
+  void _confirmDiscard() {
+    if (!_controller.hasDirtyOrUnaccepted) {
+      _discard();
+      return;
+    }
+    _openPrompt(
+      (close) => buildDraftDiscardDialog(onCancel: close, onDiscard: _discard),
+    );
+  }
+
+  void _confirmReload() {
+    if (!_controller.hasDirtyOrUnaccepted) {
+      widget.onReloadLatest();
+      return;
+    }
+    _openPrompt(
+      (close) => KConfirmation(
+        title: '重新加载密码库？',
+        detail: '当前未保存的草稿将丢失，应用将重新读取最新密码库。',
+        cancel: '继续编辑',
+        action: '重新加载',
+        danger: true,
+        onCancel: close,
+        onAction: () {
+          close();
+          widget.onReloadLatest();
+        },
+      ),
+    );
+  }
+
   bool _discard({bool restoreFocus = true}) {
     final discarded = _controller.discard();
     if (discarded) {
@@ -393,6 +436,7 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
 
   void _pickGroup() => _openPrompt(
     origin: _focus.group,
+    dismissible: true,
     draftGroupPickerPrompt(
       session: widget.session,
       controller: _controller,
@@ -404,6 +448,7 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
 
   void _pickTags() => _openPrompt(
     origin: _focus.tag,
+    dismissible: true,
     draftTagPickerPrompt(
       controller: _controller,
       available: widget.tags,
@@ -418,6 +463,7 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     final key = UniqueKey();
     _openPrompt(
       origin: _focus.totp,
+      dismissible: true,
       (close) => TotpSetupDialog(
         key: key,
         session: widget.session,
@@ -472,12 +518,13 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     saveBlock: widget.saveBlock,
     history: _history,
     prompt: _prompt,
+    promptDismissible: _promptDismissible,
     fieldCallbacks: _fieldCallbacks,
     onClosePrompt: _closePrompt,
     onCancel: cancel,
     onSave: _save,
-    onDiscard: _discard,
-    onReloadLatest: widget.onReloadLatest,
+    onDiscard: _confirmDiscard,
+    onReloadLatest: _confirmReload,
     onApply: _apply,
     onPickGroup: _pickGroup,
     onSelectTemplate: (choice) => _apply(

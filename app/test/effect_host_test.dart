@@ -808,7 +808,12 @@ void main() {
     const item = StatusItemView(
       header: 'synthetic',
       actions: [
-        StatusItemActionView(id: 'opaque', title: 'Open', enabled: true),
+        StatusItemActionView(
+          id: 'opaque',
+          title: 'Open',
+          enabled: true,
+          reference: 'R-open',
+        ),
       ],
     );
     await host().run(
@@ -828,7 +833,12 @@ void main() {
     expect(calls.first.arguments, {
       'header': 'synthetic',
       'actions': [
-        {'id': 'opaque', 'title': 'Open', 'enabled': true},
+        {
+          'id': 'opaque',
+          'title': 'Open',
+          'enabled': true,
+          'reference': 'R-open',
+        },
       ],
     });
     expect(calls.last.arguments, isNull);

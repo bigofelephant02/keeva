@@ -3,7 +3,14 @@ import 'dart:async';
 import 'package:flutter/foundation.dart'
     show debugPrint, defaultTargetPlatform, mapEquals;
 import 'package:flutter/services.dart'
-    show MissingPluginException, PlatformException, UndoDirection, UndoManager;
+    show
+        HardwareKeyboard,
+        KeyEvent,
+        LogicalKeyboardKey,
+        MissingPluginException,
+        PlatformException,
+        UndoDirection,
+        UndoManager;
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
@@ -78,6 +85,47 @@ class NativeMenuContext {
   final bool modal, busy, inRecycle, unsubmitted;
 }
 
+class _HistoryActivator extends SingleActivator {
+  const _HistoryActivator(super.trigger, {super.shift = false})
+    : super(control: true);
+
+  @override
+  bool accepts(KeyEvent event, HardwareKeyboard state) =>
+      super.accepts(event, state) &&
+      FocusManager.instance.primaryFocus?.context
+              ?.findAncestorStateOfType<EditableTextState>() ==
+          null;
+}
+
+const _desktopShortcuts = <SingleActivator, MenuItemActionView>{
+  SingleActivator(LogicalKeyboardKey.comma, control: true):
+      MenuItemActionView.appSettings,
+  SingleActivator(LogicalKeyboardKey.keyN, control: true, shift: true):
+      MenuItemActionView.newVault,
+  SingleActivator(LogicalKeyboardKey.keyO, control: true):
+      MenuItemActionView.openVault,
+  SingleActivator(LogicalKeyboardKey.keyW, control: true):
+      MenuItemActionView.closeWindow,
+  SingleActivator(LogicalKeyboardKey.keyQ, control: true):
+      MenuItemActionView.quit,
+  SingleActivator(LogicalKeyboardKey.keyL, control: true):
+      MenuItemActionView.lock,
+  SingleActivator(LogicalKeyboardKey.keyN, control: true):
+      MenuItemActionView.newEntry,
+  SingleActivator(LogicalKeyboardKey.keyE, control: true):
+      MenuItemActionView.editEntry,
+  SingleActivator(LogicalKeyboardKey.keyS, control: true):
+      MenuItemActionView.save,
+  SingleActivator(LogicalKeyboardKey.keyF, control: true):
+      MenuItemActionView.search,
+  SingleActivator(LogicalKeyboardKey.keyS, control: true, alt: true):
+      MenuItemActionView.toggleSidebar,
+  _HistoryActivator(LogicalKeyboardKey.keyZ): MenuItemActionView.undo,
+  _HistoryActivator(LogicalKeyboardKey.keyZ, shift: true):
+      MenuItemActionView.redo,
+  _HistoryActivator(LogicalKeyboardKey.keyY): MenuItemActionView.redo,
+};
+
 class NativeMenuHost extends StatefulWidget {
   const NativeMenuHost({
     super.key,
@@ -95,6 +143,10 @@ class NativeMenuHost extends StatefulWidget {
   final Future<void> Function(MenuItemActionView command)? onCommand;
   final Widget child;
 
+  /// Descendant controls defer app commands to this desktop command host.
+  static bool handlesShortcutsOf(BuildContext context) =>
+      context.findAncestorStateOfType<NativeMenuHostState>()?._desktop == true;
+
   @override
   State<NativeMenuHost> createState() => NativeMenuHostState();
 }
@@ -109,12 +161,13 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   Map<String, bool>? _published;
   Map<String, String>? _publishedReferences;
   bool? _isCurrentRoute;
-  bool get _native => defaultTargetPlatform == TargetPlatform.macOS;
+  bool get _desktop => usesDesktopWindows(defaultTargetPlatform);
+  bool get _hasMenuBar => hasSystemMenuBar(defaultTargetPlatform);
 
   @override
   void initState() {
     super.initState();
-    if (!_native) return;
+    if (!_desktop) return;
     _commands = widget.platform.menuSelections().listen(_onCommand);
     FocusManager.instance.addListener(queueRefresh);
   }
@@ -122,7 +175,7 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_native) return;
+    if (!_desktop) return;
     final isCurrent = ModalRoute.isCurrentOf(context) == true;
     if (_isCurrentRoute != isCurrent) {
       _isCurrentRoute = isCurrent;
@@ -133,7 +186,7 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   @override
   void didUpdateWidget(NativeMenuHost oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_native) return;
+    if (!_desktop) return;
     if (oldWidget.platform != widget.platform) {
       _commands?.cancel();
       _commands = widget.platform.menuSelections().listen(_onCommand);
@@ -210,9 +263,9 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   }
 
   void queueRefresh() {
-    if (!mounted || _queued || !_native) return;
+    if (!mounted || _queued || !_desktop) return;
     _queued = true;
-    // A hidden macOS window receives menu commands without rendering frames.
+    // Hidden desktop windows receive menu commands without rendering frames.
     scheduleMicrotask(() {
       _queued = false;
       if (mounted) unawaited(_publish());
@@ -229,7 +282,7 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   }
 
   Future<void> _publish() async {
-    if (!mounted || !_native) return;
+    if (!mounted || !_desktop) return;
     final snapshot = menuSnapshot(context: _context());
     final enabled = {for (final item in snapshot.items) item.id: item.enabled};
     final references = {
@@ -240,7 +293,7 @@ class NativeMenuHostState extends State<NativeMenuHost> {
         mapEquals(_publishedReferences, references);
     _published = enabled;
     _publishedReferences = references;
-    final publish = unchanged
+    final publish = !_hasMenuBar || unchanged
         ? Future<void>.value()
         : widget.platform.setMenuItems(enabled, references: references);
     try {
@@ -259,6 +312,28 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   void _clearPublished() {
     _published = null;
     _publishedReferences = null;
+  }
+
+  Future<void> _triggerShortcut(MenuItemActionView command) async {
+    if (!mounted) return;
+    final menuContext = _context();
+    try {
+      final snapshot = menuSnapshot(context: menuContext);
+      await widget.host.run(snapshot.reply);
+      if (!mounted) return;
+      for (final item in snapshot.items) {
+        if (item.action == command) {
+          await _onCommand(item.reference);
+          return;
+        }
+      }
+    } on MissingPluginException {
+      // A widget test may have no native menu host.
+    } on PlatformException catch (error) {
+      _reportMenuFailure(error.runtimeType);
+    } on Exception catch (error) {
+      _reportMenuFailure(error.runtimeType);
+    }
   }
 
   Future<void> _onCommand(String reference) async {
@@ -358,13 +433,28 @@ class NativeMenuHostState extends State<NativeMenuHost> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_native) return widget.child;
+    if (!_desktop) return widget.child;
     return NotificationListener<KTextHistoryChanged>(
       onNotification: (_) {
         queueRefresh();
         return false;
       },
-      child: widget.child,
+      child: _hasMenuBar
+          ? widget.child
+          : CallbackShortcuts(
+              bindings: {
+                for (final shortcut in _desktopShortcuts.entries)
+                  shortcut.key: () =>
+                      unawaited(_triggerShortcut(shortcut.value)),
+              },
+              child: Shortcuts(
+                shortcuts: const {
+                  SingleActivator(LogicalKeyboardKey.keyY, control: true):
+                      RedoTextIntent(SelectionChangedCause.keyboard),
+                },
+                child: widget.child,
+              ),
+            ),
     );
   }
 }

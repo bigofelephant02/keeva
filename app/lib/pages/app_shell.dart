@@ -73,7 +73,7 @@ class AppShellState extends State<AppShell> {
     _updates = widget.host.changes.listen((_) {
       if (!mounted) return;
       final lockedFromUnlocked = _coordinator.refreshAccess();
-      if (defaultTargetPlatform == TargetPlatform.macOS) {
+      if (supportsBrowserAutofill(defaultTargetPlatform)) {
         _pairing.refresh(autofillView().pairing);
       }
       _bind.schedule();
@@ -84,12 +84,12 @@ class AppShellState extends State<AppShell> {
       _nativeMenu.currentState?.queueRefresh();
     });
     _events = widget.host.events.listen(_onEvent);
-    if (defaultTargetPlatform == TargetPlatform.macOS) {
+    if (supportsBrowserAutofill(defaultTargetPlatform)) {
       FocusManager.instance.addListener(_pairing.schedule);
     }
     FocusManager.instance.addListener(_bind.schedule);
     _coordinator.refreshAccess();
-    if (defaultTargetPlatform == TargetPlatform.macOS) {
+    if (supportsBrowserAutofill(defaultTargetPlatform)) {
       _pairing.refresh(autofillView().pairing);
     }
     _bind.schedule();
@@ -163,9 +163,7 @@ class AppShellState extends State<AppShell> {
         _coordinator.openCreate();
       case MenuItemActionView.openVault:
         _coordinator.prepareOpenVault();
-        await widget.host.submitAccessIntent(
-          const AccessIntent(kind: AccessIntentKind.openFile),
-        );
+        await _remoteSources();
       case MenuItemActionView.generator:
         _coordinator.openGenerator();
       case MenuItemActionView.newEntry:

@@ -3,6 +3,9 @@
 
 use std::net::IpAddr;
 
+#[cfg(any(target_os = "windows", test))]
+mod windows;
+
 use ureq::{Proxy, ProxyProtocol};
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -46,6 +49,13 @@ fn build_proxy(protocol: ProxyProtocol, host: &str, port: u16) -> Option<Proxy> 
     if host.is_empty() || port == 0 {
         return None;
     }
+    let ipv6_authority;
+    let host = if host.parse::<std::net::Ipv6Addr>().is_ok() {
+        ipv6_authority = format!("[{host}]");
+        &ipv6_authority
+    } else {
+        host
+    };
     Proxy::builder(protocol).host(host).port(port).build().ok()
 }
 
@@ -176,7 +186,12 @@ fn read_system_proxy_settings() -> Option<SystemProxySettings> {
     android::read_system_proxy_settings()
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "android")))]
+#[cfg(target_os = "windows")]
+fn read_system_proxy_settings() -> Option<SystemProxySettings> {
+    windows::read_system_proxy_settings()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "android", target_os = "windows")))]
 fn read_system_proxy_settings() -> Option<SystemProxySettings> {
     None
 }

@@ -402,7 +402,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             title: title,
             markKey: _formLogo,
             showMark: _introDone(context),
-            compactKeyboard: compact && keyboardOpen && _introDone(context),
           ),
           if (current == null)
             ..._buildWelcomeChildren()
@@ -415,7 +414,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               recovery: recovery,
               busy: _busy,
               busyAction: _busyRecoveryAction,
-              onOpenOther: _open,
+              onOpenOther: _openSource,
               onIntent: widget.onIntent,
               onReauthorizeWebdav: widget.onReauthorizeWebdav,
               onRecoveryAction: (kind) {

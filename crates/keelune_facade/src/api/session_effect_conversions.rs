@@ -237,6 +237,7 @@ fn ui_effect(value: Effect) -> EffectView {
                             id: action.id,
                             title: action.title,
                             enabled: action.enabled,
+                            reference: action.reference,
                         })
                         .collect(),
                 }

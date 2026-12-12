@@ -269,7 +269,7 @@ class KRemoteBrowser extends StatelessWidget {
         spacing: KSpace.md,
         children: [
           Text(
-            '此目录没有密码库',
+            pickFolderMode ? '此目录没有子文件夹' : '此目录没有密码库',
             textAlign: TextAlign.center,
             style: ui.style(ui.type.control, color: ui.colors.onSurfaceVariant),
           ),

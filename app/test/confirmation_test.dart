@@ -35,6 +35,66 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
   });
 
+  testWidgets('遮罩模糊不进入弹窗淡入层', (t) async {
+    await t.pumpWidget(_harness((_) {}));
+    await t.tap(find.text('关闭窗口'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    final scrim = find.byType(KModalScrim);
+    expect(scrim, findsOneWidget);
+    expect(t.widget<KModalScrim>(scrim).progress, inExclusiveRange(0, 1));
+    expect(
+      find.ancestor(of: scrim, matching: find.byType(FadeTransition)),
+      findsNothing,
+    );
+    expect(
+      t
+          .widget<BackdropFilter>(
+            find.descendant(of: scrim, matching: find.byType(BackdropFilter)),
+          )
+          .enabled,
+      isTrue,
+    );
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('普通任务点击外部返回安全取消值', (t) async {
+    bool? result;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => KButton(
+              '打开任务',
+              onPressed: () async {
+                result = await Navigator.of(context).push(
+                  confirmationRoute<bool>(
+                    context,
+                    cancelled: false,
+                    barrierDismissible: true,
+                    builder: (close) => KDialogShell(
+                      title: '选择文件',
+                      onClose: () => close(false),
+                      child: const Text('合成内容'),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('打开任务'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(4, 4));
+    await t.pumpAndSettle();
+    expect(result, isFalse);
+    expect(find.byType(KDialogShell), findsNothing);
+  });
+
   testWidgets('路由确认框只扣除一次左右安全区', (t) async {
     const size = Size(390, 844);
     const padding = FakeViewPadding(left: 60, right: 32);

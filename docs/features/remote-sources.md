@@ -75,13 +75,13 @@ Core 在 `app_data_dir/connections-v1.json`（权限 `0600`，Android 位于 `no
 
 欢迎页与库选择器菜单统一使用「打开密码库」与「新建密码库」，不拆分独立的「打开远端密码库…」按钮，应用设置中亦不设独立的「远端存储」分类或启用开关。最近列表仅在库选择器内为远端行展示无底色胶囊的图标与 `WebDAV` / `Dropbox` 文字标记，本机行与解锁页标题下方不加来源标签。
 
-统一的「打开密码库」面板整合「本机文件…」、已连接列表（行尾「⋯」提供「浏览密码库」「重新授权」「删除连接」）、添加 Dropbox / WebDAV 连接入口及「自定义 Dropbox App Key…」（实现见 [remote.rs](../../crates/keelune_facade/src/api/remote.rs)）。
+统一的「打开密码库」面板整合「本机文件…」、已连接列表（行尾「⋯」提供「浏览密码库」「重新授权」「删除连接」）、添加 Dropbox / WebDAV 连接入口，不提供 App Key 配置（实现见 [remote.rs](../../crates/keelune_facade/src/api/remote.rs)）。
 
 ### 4.2 Dropbox App Key（编译期内置默认与运行时自定义覆盖）
 
 Dropbox OAuth 2.0 PKCE 使用公开 `client_id`（App Key），产品不要求也不存储 `client_secret`，`ConnectionRecord` 不保存 App Key。
 
-- **优先级与回退**：编译期通过环境变量 `KEELUNE_DROPBOX_CLIENT_ID`（支持从根目录 `.env` 注入）提供内置默认 App Key，使 Dropbox 开箱可用。用户可在远端连接面板或「设置 → 高级 → 自定义 Dropbox App Key…」（`DropboxAppKeyDialog`）保存应用级自定义 App Key；自定义值非空时优先，点击「恢复默认」清除自定义值并回退内置默认。仅当内置与自定义均为空时返回 `DropboxNotConfigured`，界面隐藏已失效入口并引导配置自定义 App Key。
+- **优先级与回退**：编译期通过环境变量 `KEELUNE_DROPBOX_CLIENT_ID`（支持从根目录 `.env` 注入）提供内置默认 App Key，使 Dropbox 开箱可用。用户仅可在「设置 → 高级 → 自定义 Dropbox App Key…」（`DropboxAppKeyDialog`）保存应用级自定义 App Key；自定义值非空时优先，点击「恢复默认」清除自定义值并回退内置默认。仅当内置与自定义均为空时返回 `DropboxNotConfigured`，界面隐藏已失效入口并引导配置自定义 App Key。
 - **校验与活动库保护**：输入经 Rust `sanitize_dropbox_app_key` 去首尾空白并校验格式（非法返回 `InvalidAppKey` 并保留未提交输入）。当已有 Dropbox 密码库处于已解锁状态时，禁止修改或恢复默认（Rust 返回 `ActiveDropboxVault`，提示先锁定当前库）。
 - **固定回调与权限范围**：Redirect URI 固定为 `keelune://auth/dropbox`（对话框只读展示并提供复制；使用自定义 App Key 的外部 Dropbox 应用须登记同一回调并授予文件读写权限，兼容 `App folder` 与 `Full Dropbox` 两种权限范围）。
 

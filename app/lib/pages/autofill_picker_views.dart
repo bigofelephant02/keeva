@@ -18,8 +18,8 @@ String autofillCandidatePrimaryLabel(SystemAutofillCandidateView item) {
 String autofillMatchLabel(SystemAutofillCandidateView item) {
   final level = switch (item.matchLevel) {
     SystemAutofillMatchLevelView.app => '应用匹配',
-    SystemAutofillMatchLevelView.host => '完全匹配',
-    SystemAutofillMatchLevelView.site => '主域匹配',
+    SystemAutofillMatchLevelView.host => '精确匹配',
+    SystemAutofillMatchLevelView.site => '同注册域名',
     SystemAutofillMatchLevelView.manual => '手动搜索',
   };
   return item.hasTotp ? '$level · 含验证码' : level;

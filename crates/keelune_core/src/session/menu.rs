@@ -112,11 +112,12 @@ impl StatusTitleKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusAction {
     pub action: MenuItemAction,
     pub id: &'static str,
     pub enabled: bool,
+    pub reference: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -420,10 +421,14 @@ fn status_projection(s: &State, items: &[Item]) -> Option<StatusProjection> {
     };
     let actions = STATUS_ACTIONS
         .into_iter()
-        .map(|action| StatusAction {
-            action,
-            id: action.id(),
-            enabled: items.iter().any(|i| i.action == action && i.enabled),
+        .map(|action| {
+            let item = items.iter().find(|i| i.action == action && i.enabled);
+            StatusAction {
+                action,
+                id: action.id(),
+                enabled: item.is_some(),
+                reference: item.map(|i| i.reference.clone()).unwrap_or_default(),
+            }
         })
         .collect();
     Some(StatusProjection {
@@ -450,6 +455,7 @@ fn status_item(status: &StatusProjection) -> StatusItem {
             id: action.id.into(),
             title: action.id.into(),
             enabled: action.enabled,
+            reference: action.reference.clone(),
         })
         .collect();
     StatusItem { header, actions }

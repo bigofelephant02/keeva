@@ -29,9 +29,9 @@ String webTotpErrorText(WebTotpBindErrorView error) => switch (error) {
 };
 
 String webTotpMatchText(WebTotpMatchLevelView level) => switch (level) {
-  WebTotpMatchLevelView.host => '同主机',
-  WebTotpMatchLevelView.site => '同站点',
-  WebTotpMatchLevelView.manual => '手动匹配',
+  WebTotpMatchLevelView.host => '精确匹配',
+  WebTotpMatchLevelView.site => '同注册域名',
+  WebTotpMatchLevelView.manual => '手动搜索',
 };
 
 class WebTotpNoteBox extends StatelessWidget {
@@ -93,7 +93,7 @@ class WebTotpSourceCard extends StatelessWidget {
         spacing: KSpace.sm,
         children: [
           line('来源', view.topOrigin),
-          if (view.crossSiteIframe) line('嵌入框架来源', view.frameOrigin),
+          if (view.crossSiteIframe) line('嵌入页面来源', view.frameOrigin),
         ],
       ),
     );

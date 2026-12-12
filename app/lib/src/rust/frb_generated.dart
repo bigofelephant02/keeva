@@ -8440,12 +8440,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   StatusActionView dco_decode_status_action_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return StatusActionView(
       action: dco_decode_menu_item_action_view(arr[0]),
       id: dco_decode_String(arr[1]),
       enabled: dco_decode_bool(arr[2]),
+      reference: dco_decode_String(arr[3]),
     );
   }
 
@@ -8453,13 +8454,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   StatusItemActionView dco_decode_status_item_action_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return StatusItemActionView(
       id: dco_decode_String(arr[0]),
       action: dco_decode_opt_box_autoadd_menu_item_action_view(arr[1]),
       title: dco_decode_String(arr[2]),
       enabled: dco_decode_bool(arr[3]),
+      reference: dco_decode_String(arr[4]),
     );
   }
 
@@ -13356,10 +13358,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_action = sse_decode_menu_item_action_view(deserializer);
     var var_id = sse_decode_String(deserializer);
     var var_enabled = sse_decode_bool(deserializer);
+    var var_reference = sse_decode_String(deserializer);
     return StatusActionView(
       action: var_action,
       id: var_id,
       enabled: var_enabled,
+      reference: var_reference,
     );
   }
 
@@ -13374,11 +13378,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
     var var_title = sse_decode_String(deserializer);
     var var_enabled = sse_decode_bool(deserializer);
+    var var_reference = sse_decode_String(deserializer);
     return StatusItemActionView(
       id: var_id,
       action: var_action,
       title: var_title,
       enabled: var_enabled,
+      reference: var_reference,
     );
   }
 
@@ -18055,6 +18061,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_menu_item_action_view(self.action, serializer);
     sse_encode_String(self.id, serializer);
     sse_encode_bool(self.enabled, serializer);
+    sse_encode_String(self.reference, serializer);
   }
 
   @protected
@@ -18067,6 +18074,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_menu_item_action_view(self.action, serializer);
     sse_encode_String(self.title, serializer);
     sse_encode_bool(self.enabled, serializer);
+    sse_encode_String(self.reference, serializer);
   }
 
   @protected

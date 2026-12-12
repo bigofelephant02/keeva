@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
@@ -25,6 +24,7 @@ Widget buildWorkspaceShortcutsAndPopScope({
   required GlobalKey<WorkspaceStructureTaskState> structureKey,
   required bool compact,
   required bool single,
+  bool menuShortcutsHandled = false,
   required VoidCallback onCloseReaderMedia,
   required VoidCallback onCancelDraft,
   required Widget child,
@@ -48,11 +48,9 @@ Widget buildWorkspaceShortcutsAndPopScope({
             : structure != null
             ? () => structureKey.currentState?.cancel()
             : onCancelDraft,
-      if (defaultTargetPlatform != TargetPlatform.macOS)
-        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): () =>
+      if (!menuShortcutsHandled)
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
             unawaited(controller.find()),
-      const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
-          unawaited(controller.find()),
     },
     child: PopScope<Object?>(
       canPop:
@@ -251,7 +249,15 @@ Widget buildWorkspaceOverlayStack({
         ),
       if (controller.undoBusy) ..._buildUndoBusyLayers(ui, controller, compact),
       if (structure != null) ...[
-        const KModalScrim(dismissible: false),
+        KModalScrim(
+          dismissible: switch (structure.intent.kind) {
+            StructureIntentKindView.remove ||
+            StructureIntentKindView.emptyRecycle => false,
+            _ => true,
+          },
+          semanticsLabel: '取消操作',
+          onDismiss: () => structureKey.currentState?.cancel(),
+        ),
         WorkspaceStructureTask(
           key: structureKey,
           request: structure,

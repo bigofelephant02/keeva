@@ -23,6 +23,22 @@ bool usesDesktopWindows(TargetPlatform platform) => switch (platform) {
   _ => false,
 };
 
+bool hasSystemMenuBar(TargetPlatform platform) =>
+    platform == TargetPlatform.macOS;
+
+// TODO: Enable Windows after its Named Pipe and Native Messaging host are connected.
+bool supportsBrowserAutofill(TargetPlatform platform) =>
+    platform == TargetPlatform.macOS;
+
+bool supportsSystemAutofillSettings(TargetPlatform platform) =>
+    supportsBrowserAutofill(platform) || platform == TargetPlatform.android;
+
+String fileManagerRevealLabel(TargetPlatform platform) => switch (platform) {
+  TargetPlatform.macOS => '在 Finder 中显示',
+  TargetPlatform.windows => '在资源管理器中显示',
+  _ => '在文件管理器中显示',
+};
+
 class _DropRegistration {
   const _DropRegistration(this.context, this.onDrop);
 

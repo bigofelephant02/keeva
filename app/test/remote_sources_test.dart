@@ -5,6 +5,8 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/remote_sources.dart';
+import 'package:keelune/pages/native_menu.dart';
+import 'package:keelune/src/rust/api/menu.dart';
 import 'package:keelune/pages/access_feedback.dart';
 import 'package:keelune/pages/vault_info_panel.dart';
 import 'package:keelune/src/rust/api/remote.dart';
@@ -54,6 +56,164 @@ void main() {
       'synthetic-credential',
     );
   }
+
+  for (final compact in [false, true]) {
+    testWidgets('busy WebDAV rejects every dismissal compact=$compact', (
+      tester,
+    ) async {
+      await mountRemoteShell(
+        tester,
+        api,
+        size: compact ? const Size(390, 760) : const Size(1036, 690),
+      );
+      await tapRemote(tester, 'open');
+      await tapRemote(tester, 'add-webdav');
+      await fillWebdav(tester);
+      final pending = Completer<ReplyView>();
+      api.addReply = () => pending.future;
+      addTearDown(() {
+        if (!pending.isCompleted) pending.complete(remoteEvents([]));
+      });
+      await tester.ensureVisible(remoteKey('webdav-submit'));
+      await tester.tap(remoteKey('webdav-submit'));
+      await tester.pump();
+      if (!compact) {
+        expect(
+          tester.widget<KIconAction>(remoteKey('remote-close')).onPressed,
+          isNull,
+        );
+        expect(
+          tester.widget<KButton>(remoteKey('webdav-cancel')).onPressed,
+          isNull,
+        );
+      } else {
+        await tester.fling(find.text('添加 WebDAV'), const Offset(0, 160), 1000);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(RemoteSourcesPanel), findsOneWidget);
+      }
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        find.byType(RemoteSourcesPanel),
+        findsOneWidget,
+        reason: 'busy task rejects backdrop dismissal',
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        find.byType(RemoteSourcesPanel),
+        findsOneWidget,
+        reason: 'busy task rejects Escape',
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        find.byType(RemoteSourcesPanel),
+        findsOneWidget,
+        reason: 'busy task rejects system back',
+      );
+      pending.complete(remoteEvents([]));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(RemoteSourcesPanel), findsNothing);
+    });
+  }
+
+  testWidgets('busy delete rejects cancel Escape and system back', (
+    tester,
+  ) async {
+    await mountRemoteShell(tester, api);
+    await tapRemote(tester, 'open');
+    await tapRemote(tester, 'more-dav-synthetic');
+    await tapRemote(tester, 'delete-dav-synthetic');
+    final pending = Completer<ReplyView>();
+    api.deleteReply = () => pending.future;
+    addTearDown(() {
+      if (!pending.isCompleted) pending.complete(remoteEvents([]));
+    });
+    await tester.tap(remoteKey('delete-connection-confirm'));
+    await tester.pump();
+    await tester.tap(remoteKey('delete-connection-cancel'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      remoteKey('remote-delete'),
+      findsOneWidget,
+      reason: 'delete remains until reply arrives',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.binding.handlePopRoute();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(remoteKey('remote-delete'), findsOneWidget);
+    pending.complete(
+      remoteEvents([
+        const EventView.connectionFailed(error: RemoteErrorView.storage),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    await tapRemote(tester, 'delete-connection-cancel');
+    expect(remoteKey('remote-delete'), findsNothing);
+  });
+
+  for (final error in [
+    RemoteErrorView.invalidUrl,
+    RemoteErrorView.insecureTransport,
+    RemoteErrorView.invalidConnection,
+    RemoteErrorView.authExpired,
+  ]) {
+    testWidgets('WebDAV ${error.name} appears in one field only', (
+      tester,
+    ) async {
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'open');
+      await tapRemote(tester, 'add-webdav');
+      await fillWebdav(tester);
+      api.addReply = () =>
+          remoteEvents([EventView.connectionFailed(error: error)]);
+      await tapRemote(tester, 'webdav-submit');
+      final fields = tester
+          .widgetList<KField>(find.byType(KField))
+          .where((field) => field.error != null)
+          .toList();
+      expect(
+        fields,
+        hasLength(1),
+        reason: 'one validation error has one presentation owner',
+      );
+      expect(
+        find.byType(KRemoteStatus),
+        findsNothing,
+        reason: 'field error must not repeat below form',
+      );
+      if (error == RemoteErrorView.authExpired) {
+        expect(fields.single.fieldKey, const Key('webdav-password'));
+        expect(fields.single.error, '请检查账号和密码。');
+      }
+      expect(find.byType(KStatusToast), findsNothing);
+    });
+  }
+
+  testWidgets('compact standalone WebDAV reauthorization has a safe cancel', (
+    tester,
+  ) async {
+    api.recent = [
+      remoteVault(
+        sourceKind: VaultSourceKindView.webDav,
+        reason: UnavailableReasonView.authExpired,
+      ),
+    ];
+    api.recovery = [AccessIntentKind.reauthorize];
+    await mountRemoteShell(tester, api, size: const Size(390, 760));
+    await tapRemote(tester, 'reauthorize');
+    expect(remoteKey('remote-back'), findsNothing);
+    expect(remoteKey('webdav-cancel'), findsOneWidget);
+    await fillWebdav(tester, reauthorize: true);
+    await tapRemote(tester, 'webdav-cancel');
+    expect(find.byType(RemoteSourcesPanel), findsNothing);
+    expect(api.updates, isEmpty);
+    expect(api.additions, isEmpty);
+  });
 
   testWidgets('WebDAV failure preserves draft and success clears credentials', (
     tester,
@@ -644,11 +804,45 @@ void main() {
         matching: remoteKey('offline-cache'),
       );
       expect(tester.widget<KButton>(offline).onPressed, isNotNull);
+      final pending = Completer<ReplyView>();
+      api.accessReply = (_) => pending.future;
+      addTearDown(() {
+        if (!pending.isCompleted) pending.complete(remoteEvents([]));
+      });
       await tester.ensureVisible(retry);
       await tester.tap(retry);
+      await tester.pump();
+      expect(tester.widget<KButton>(retry).busy, isTrue);
+      expect(
+        tester.widget<KButton>(offline).busy,
+        isFalse,
+        reason: 'only clicked recovery action spins',
+      );
+      expect(tester.widget<KButton>(offline).onPressed, isNull);
+      pending.complete(remoteEvents([]));
       await tester.pumpAndSettle();
+      expect(tester.widget<KButton>(retry).busy, isFalse);
       expect(api.submitted(AccessIntentKind.retry), ['remote-synthetic']);
       expect(api.accessTimes, [BigInt.from(424242)]);
+      final offlinePending = Completer<ReplyView>();
+      api.accessReply = (_) => offlinePending.future;
+      addTearDown(() {
+        if (!offlinePending.isCompleted) {
+          offlinePending.complete(remoteEvents([]));
+        }
+      });
+      await tester.ensureVisible(offline);
+      await tester.tap(offline);
+      await tester.pump();
+      expect(tester.widget<KButton>(offline).busy, isTrue);
+      expect(tester.widget<KButton>(retry).busy, isFalse);
+      expect(tester.widget<KButton>(retry).onPressed, isNull);
+      offlinePending.complete(remoteEvents([]));
+      await tester.pumpAndSettle();
+      expect(tester.widget<KButton>(offline).busy, isFalse);
+      expect(api.submitted(AccessIntentKind.openOfflineCache), [
+        'remote-synthetic',
+      ]);
     },
   );
 
@@ -950,15 +1144,50 @@ void main() {
     },
   );
 
+  for (final unlocked in [false, true]) {
+    testWidgets(
+      'native open menu uses unified source panel unlocked=$unlocked',
+      (tester) async {
+        api.recent = [remoteVault()];
+        await mountRemoteShell(tester, api, unlocked: unlocked);
+        final menu = tester.widget<NativeMenuHost>(find.byType(NativeMenuHost));
+        unawaited(menu.onCommand!(MenuItemActionView.openVault));
+        await tester.pumpAndSettle();
+        expect(remoteKey('remote-manager'), findsOneWidget);
+        expect(remoteKey('open-local-file'), findsOneWidget);
+        expect(
+          api.submitted(AccessIntentKind.openFile),
+          isEmpty,
+          reason: 'menu does not bypass source selection',
+        );
+        await tapRemote(tester, 'remote-close');
+      },
+    );
+  }
+
   testWidgets('folder picking lists a single connection instead of browsing', (
     tester,
   ) async {
     api.connections = [syntheticWebdav];
+    api.browseReplyRemote = (folderPath) {
+      api.folder = RemoteBrowseView(
+        connectionId: syntheticWebdav.id,
+        folderPath: folderPath,
+        entries: const [],
+      );
+      return remoteEvents([const EventView.remoteBrowseChanged()]);
+    };
     await mountRemoteShell(tester, api);
     await tapRemote(tester, 'create');
     await tapRemote(tester, 'create-location-trigger');
     await tapRemote(tester, 'create-location-dav-synthetic');
     expect(remoteKey('remote-use-folder'), findsOneWidget);
+    expect(
+      tester.widget<KRemoteBrowser>(find.byType(KRemoteBrowser)).pickFolderMode,
+      isTrue,
+    );
+    expect(find.text('此目录没有子文件夹'), findsOneWidget);
+    expect(find.text('此目录没有密码库'), findsNothing);
   });
 
   testWidgets('connection changes notify the host so Settings stays in sync', (
@@ -1275,8 +1504,13 @@ void main() {
     expect(api.folderRequests, isEmpty);
     expect(
       tester.widget<KIconAction>(remoteKey('remote-close')).onPressed,
-      isNotNull,
+      isNull,
     );
+    await tester.tapAt(const Offset(5, 5));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(remoteKey('remote-manager'), findsOneWidget);
     reauthPending.complete(
       remoteEvents([
         const EventView.connectionsChanged(),
@@ -1323,6 +1557,14 @@ void main() {
     await tester.tap(remoteKey('connection-dav-synthetic'));
     await tester.pump();
     expect(remoteKey('remote-loading'), findsOneWidget);
+    expect(
+      tester.widget<KIconAction>(remoteKey('remote-close')).onPressed,
+      isNull,
+    );
+    await tester.tapAt(const Offset(5, 5));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(remoteKey('remote-browser'), findsOneWidget);
     expect(
       find.descendant(
         of: remoteKey('remote-loading'),
@@ -1439,35 +1681,29 @@ void main() {
     },
   );
 
-  testWidgets(
-    'remote panel shows remote-dropbox-app-key, opens dialog, refreshes connections, and omits in pickFolderMode',
-    (tester) async {
-      api.dropboxEnabled = false;
-      api.hasBuiltinDropboxAppKey = false;
-      await mountRemoteShell(tester, api);
-      await tapRemote(tester, 'open');
-      expect(remoteKey('connection-dropbox-synthetic'), findsNothing);
-      expect(remoteKey('remote-dropbox-app-key'), findsOneWidget);
+  testWidgets('打开密码库点击面板外取消并归还首页', (tester) async {
+    await mountRemoteShell(tester, api);
+    await tapRemote(tester, 'open');
+    expect(remoteKey('remote-manager'), findsOneWidget);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(remoteKey('remote-manager'), findsNothing);
+    expect(remoteKey('open'), findsOneWidget);
+  });
 
-      await tapRemote(tester, 'remote-dropbox-app-key');
-      expect(remoteKey('dropbox-app-key-dialog'), findsOneWidget);
+  testWidgets('打开密码库与存储位置面板不提供自定义 Dropbox App Key', (tester) async {
+    api.dropboxEnabled = false;
+    api.hasBuiltinDropboxAppKey = false;
+    await mountRemoteShell(tester, api);
+    await tapRemote(tester, 'open');
+    expect(remoteKey('connection-dropbox-synthetic'), findsNothing);
+    expect(remoteKey('remote-dropbox-app-key'), findsNothing);
 
-      await tester.enterText(
-        remoteKey('dropbox-app-key-input'),
-        'synthetic-custom-app-key',
-      );
-      await tapRemote(tester, 'dropbox-app-key-save');
-      expect(api.customDropboxAppKey, 'synthetic-custom-app-key');
-      expect(api.dropboxEnabled, isTrue);
-      expect(remoteKey('dropbox-app-key-dialog'), findsNothing);
-      expect(remoteKey('connection-dropbox-synthetic'), findsOneWidget);
-
-      await tapRemote(tester, 'remote-close');
-      await tapRemote(tester, 'create');
-      await tapRemote(tester, 'create-location-trigger');
-      await tapRemote(tester, 'create-location-add-remote');
-      expect(remoteKey('remote-manager'), findsOneWidget);
-      expect(remoteKey('remote-dropbox-app-key'), findsNothing);
-    },
-  );
+    await tapRemote(tester, 'remote-close');
+    await tapRemote(tester, 'create');
+    await tapRemote(tester, 'create-location-trigger');
+    await tapRemote(tester, 'create-location-add-remote');
+    expect(remoteKey('remote-manager'), findsOneWidget);
+    expect(remoteKey('remote-dropbox-app-key'), findsNothing);
+  });
 }

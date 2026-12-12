@@ -631,17 +631,23 @@ class StatusItemActionView {
   final MenuItemActionView? action;
   final String title;
   final bool enabled;
+  final String reference;
 
   const StatusItemActionView({
     required this.id,
     this.action,
     required this.title,
     required this.enabled,
+    required this.reference,
   });
 
   @override
   int get hashCode =>
-      id.hashCode ^ action.hashCode ^ title.hashCode ^ enabled.hashCode;
+      id.hashCode ^
+      action.hashCode ^
+      title.hashCode ^
+      enabled.hashCode ^
+      reference.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -651,7 +657,8 @@ class StatusItemActionView {
           id == other.id &&
           action == other.action &&
           title == other.title &&
-          enabled == other.enabled;
+          enabled == other.enabled &&
+          reference == other.reference;
 }
 
 class StatusItemView {
@@ -694,6 +701,8 @@ enum SystemErrorDomainView {
   androidKeystore,
   http,
   tls,
+  win32,
+  hResult,
 }
 
 class SystemErrorView {

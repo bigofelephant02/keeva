@@ -381,30 +381,32 @@ class KModalScrim extends StatelessWidget {
     this.onDismiss,
     this.dismissible = true,
     this.semanticsLabel,
+    this.progress = 1.0,
   });
 
   final VoidCallback? onDismiss;
   final bool dismissible;
   final String? semanticsLabel;
+  final double progress;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final t = progress.clamp(0.0, 1.0);
     final barrier = ModalBarrier(
       dismissible: dismissible,
       onDismiss: onDismiss,
-      color: ui.colors.scrim,
+      color: Color.lerp(Colors.transparent, ui.colors.scrim, t),
       semanticsLabel: semanticsLabel,
     );
     if (!ui.liquid || KGlassSurface.isNestedBlur(context)) {
       return barrier;
     }
+    final sigma = KLiquid.backdropBlur * t;
     return ClipRect(
       child: BackdropFilter(
-        filter: drawing.ImageFilter.blur(
-          sigmaX: KLiquid.backdropBlur,
-          sigmaY: KLiquid.backdropBlur,
-        ),
+        enabled: sigma > 0,
+        filter: drawing.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
         child: barrier,
       ),
     );

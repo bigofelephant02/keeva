@@ -77,36 +77,27 @@ class VaultInfoPanel extends StatelessWidget {
 
   Widget _buildCompactModal(BuildContext context, Widget body) {
     final colors = KUi.of(context).colors;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        TapRegion(
-          groupId: groupId,
-          child: KModalScrim(semanticsLabel: '关闭密码库信息', onDismiss: onClose),
-        ),
-        CallbackShortcuts(
-          bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClose},
-          child: TapRegion(
-            groupId: groupId,
-            child: KDialogShell(
-              compact: true,
-              title: vault.label,
-              leading: KVaultBadge(
-                fill: colors.primaryContainer,
-                ink: colors.onPrimaryContainer,
-                compact: true,
-              ),
-              headerDivider: true,
-              showClose: true,
-              closeKey: const Key('vault-info-close'),
-              closeLabel: '关闭密码库信息',
-              focusClose: true,
-              onClose: onClose,
-              child: body,
-            ),
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClose},
+      child: TapRegion(
+        groupId: groupId,
+        child: KDialogShell(
+          compact: true,
+          title: vault.label,
+          leading: KVaultBadge(
+            fill: colors.primaryContainer,
+            ink: colors.onPrimaryContainer,
+            compact: true,
           ),
+          headerDivider: true,
+          showClose: true,
+          closeKey: const Key('vault-info-close'),
+          closeLabel: '关闭密码库信息',
+          focusClose: true,
+          onClose: onClose,
+          child: body,
         ),
-      ],
+      ),
     );
   }
 

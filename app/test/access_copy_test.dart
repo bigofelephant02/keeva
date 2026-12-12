@@ -70,7 +70,7 @@ void main() {
       errorText(OpenErrorView.notKdbx),
     );
     expect(toast(AccessIssueKind.unavailable), kLostText);
-    expect(toast(AccessIssueKind.saveFailed), '最近记录未能保存');
+    expect(toast(AccessIssueKind.saveFailed), '最近记录未能保存。');
     expect(toast(AccessIssueKind.password), isNull);
     expect(toast(AccessIssueKind.keyFile), isNull);
     expect(

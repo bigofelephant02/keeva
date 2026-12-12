@@ -28,7 +28,7 @@ Keelune 管理 KeePass KDBX 4.0/4.1 密码库，支持本机文件以及 Dropbox
 | --- | --- | --- |
 | macOS | 15.0+；仅 Apple 芯片（`arm64`） | 已接通（宿主工程、文件读写、登录钥匙串与 Touch ID、单帧屏幕扫码、系统菜单与常驻图标、Chrome 本地桥接；15.0 最低版本与签名 PKG 待实机验收） |
 | Android | 14 / API 34+；`arm64-v8a`（16 KB 页对齐） | 已接通（宿主工程、SAF 读写、Keystore 快速解锁、相册与相机扫码、`AutofillService` 与 `CredentialProviderService`；真机与互操作待人工验收） |
-| Windows | 11 22H2+ | 规划中，尚未建立宿主 |
+| Windows | 11 22H2+；计划 `x64` / `arm64` | 规划中，尚未建立宿主（[设计文档](features/windows-host.md) 与共享跨端契约已就绪；原生构建、测试与人工验收待 Windows 环境执行） |
 | iOS / iPadOS | 17.0+ | 规划中，尚未建立宿主 |
 | Linux | 现代桌面发行版（需 `xdg-desktop-portal` 与 Secret Service） | 规划中，尚未建立宿主 |
 
@@ -169,7 +169,7 @@ Android 14+ 接入 `AutofillService` 与 `CredentialProviderService`（只读密
 完整协议、切片与验收清单见 [远端来源设计](features/remote-sources.md) 与 [人工验收交接](../handoff/remote-sources-manual-acceptance.md)。
 
 - **统一入口与凭据隔离**：欢迎页与库选择器统一使用「打开密码库」与「新建密码库」，同一面板集成「本机文件…」及 WebDAV / Dropbox 连接浏览、添加、重新授权与删除。同一连接可打开多个 `.kdbx`；凭据以 `WhenUnlockedThisDeviceOnly` 存入系统安全存储，明文配置只存非敏感元数据；远端库只在库选择器与最近列表显示轻量 `WebDAV` / `Dropbox` 标记，本机库不标「本机」。
-- **Dropbox App Key**：构建期经 `KEELUNE_DROPBOX_CLIENT_ID` 注入内置公开 PKCE `client_id`，固定只读回调 `keelune://auth/dropbox`，无需 App Secret 开箱即用。远端连接界面与「设置 → 高级」均提供「自定义 Dropbox App Key…」（`DropboxAppKeyDialog`），支持查看生效状态、覆写自定义 Key 或恢复默认（已解锁 Dropbox 库时须先锁库才能修改）。连接后默认单层扫描根目录 `/`，支持逐级进入子目录或从空态直接「在此新建密码库」。
+- **Dropbox App Key**：构建期经 `KEELUNE_DROPBOX_CLIENT_ID` 注入内置公开 PKCE `client_id`，固定只读回调 `keelune://auth/dropbox`，无需 App Secret 开箱即用。仅「设置 → 高级」提供「自定义 Dropbox App Key…」（`DropboxAppKeyDialog`），打开密码库面板不提供 App Key 配置；支持查看生效状态、覆写自定义 Key 或恢复默认（已解锁 Dropbox 库时须先锁库才能修改）。连接后默认单层扫描根目录 `/`，支持逐级进入子目录或从空态直接「在此新建密码库」。
 - **纯 HTTPS 与本机密钥文件**：Dropbox 仅连官方 HTTPS 域名，WebDAV 全程（含局域网与重定向）强制 HTTPS，跨源重定向剥离 `Authorization`。密钥文件始终只允许从本机选择或生成，禁止同源远端存放。
 - **在线条件写入与离线只读缓存**：联网直连验证成功后刷新本机加密只读缓存；断网可解锁离线缓存只读浏览、搜索、复制与查看 TOTP，禁止任何修改保存。在线新建强制非覆盖（WebDAV `If-None-Match: *`；Dropbox `add` + `autorename: false`）；在线保存（「保存到来源」）强制版本条件更新（WebDAV 强 `ETag` + `If-Match` + `Accept-Encoding: identity`，无强 `ETag` 时标为 `SafePublicationUnavailable` 只读；Dropbox `mode: update(rev)` + `strict_conflict: true`），经认证读回验证后才报告成功，冲突按外部修改保留草稿，超时或 `5xx` 按 `OutcomeUncertain` 先读回核对。
 

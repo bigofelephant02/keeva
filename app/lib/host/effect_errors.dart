@@ -47,6 +47,8 @@ SystemErrorView? systemErrorView(Object? details) {
       'android_keystore' => SystemErrorDomainView.androidKeystore,
       'http' => SystemErrorDomainView.http,
       'tls' => SystemErrorDomainView.tls,
+      'win32' => SystemErrorDomainView.win32,
+      'h_result' || 'hresult' => SystemErrorDomainView.hResult,
       _ => null,
     };
     if (domain != null) return SystemErrorView(domain: domain, code: code);

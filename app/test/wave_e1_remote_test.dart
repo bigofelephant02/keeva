@@ -13,7 +13,6 @@ import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -480,51 +479,35 @@ void main() {
       );
     }
 
-    testWidgets(
-      'renders remote-dropbox-app-key when callback provided and disables it when busy',
-      (tester) async {
-        final focusNodes = <String, FocusNode>{};
-        addTearDown(() {
-          for (final node in focusNodes.values) {
-            node.dispose();
-          }
-        });
-        var tapped = 0;
-        Widget buildView({required bool busy}) => _wrapTestApp(
-          RemoteConnectionsView(
-            connections: const [],
-            busy: busy,
-            busyKind: busy ? RemoteBusyKind.connectDropbox : null,
-            busyConnectionId: null,
-            error: null,
-            onBrowseConnection: (_) {},
-            onReauthorizeConnection: (_) {},
-            onDeleteConnection: (_) {},
-            onConnectDropbox: () {},
-            onAddWebdav: () {},
-            onConfigureDropboxAppKey: () => tapped++,
-            moreFocusFor: (id) => focusNodes.putIfAbsent(id, FocusNode.new),
-          ),
-        );
+    testWidgets('连接列表空闲或忙碌时均不提供 Dropbox App Key 配置', (tester) async {
+      final focusNodes = <String, FocusNode>{};
+      addTearDown(() {
+        for (final node in focusNodes.values) {
+          node.dispose();
+        }
+      });
+      Widget buildView({required bool busy}) => _wrapTestApp(
+        RemoteConnectionsView(
+          connections: const [],
+          busy: busy,
+          busyKind: busy ? RemoteBusyKind.connectDropbox : null,
+          busyConnectionId: null,
+          error: null,
+          onBrowseConnection: (_) {},
+          onReauthorizeConnection: (_) {},
+          onDeleteConnection: (_) {},
+          onConnectDropbox: () {},
+          onAddWebdav: () {},
+          moreFocusFor: (id) => focusNodes.putIfAbsent(id, FocusNode.new),
+        ),
+      );
 
-        await tester.pumpWidget(buildView(busy: false));
-        final btn = tester.widget<KButton>(remoteKey('remote-dropbox-app-key'));
-        expect(btn.label, '自定义 Dropbox App Key…');
-        expect(btn.kind, KButtonKind.neutral);
-        expect(btn.layout, KButtonLayout.compact);
-        expect(btn.glyph, Glyph.key);
-        expect(btn.capsule, isTrue);
-        expect(btn.onPressed, isNotNull);
-        await tester.tap(remoteKey('remote-dropbox-app-key'));
-        expect(tapped, 1);
+      await tester.pumpWidget(buildView(busy: false));
+      expect(remoteKey('remote-dropbox-app-key'), findsNothing);
 
-        await tester.pumpWidget(buildView(busy: true));
-        expect(
-          tester.widget<KButton>(remoteKey('remote-dropbox-app-key')).onPressed,
-          isNull,
-        );
-      },
-    );
+      await tester.pumpWidget(buildView(busy: true));
+      expect(remoteKey('remote-dropbox-app-key'), findsNothing);
+    });
   });
 
   group('WebdavFormView pure view', () {
@@ -1178,7 +1161,14 @@ void main() {
         expect(remoteKey('webdav-password'), findsNothing);
         expect(remoteKey('retry'), findsOneWidget);
         expect(tester.widget<KButton>(remoteKey('retry')).busy, isTrue);
-        expect(tester.widget<KButton>(remoteKey('offline-cache')).busy, isTrue);
+        expect(
+          tester.widget<KButton>(remoteKey('offline-cache')).busy,
+          isFalse,
+        );
+        expect(
+          tester.widget<KButton>(remoteKey('offline-cache')).onPressed,
+          isNull,
+        );
 
         // Complete recovery successfully -> outcome closes modal cleanly.
         api.recent = [remoteVault(sourceKind: VaultSourceKindView.webDav)];

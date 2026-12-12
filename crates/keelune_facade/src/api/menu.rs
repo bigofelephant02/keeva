@@ -153,6 +153,7 @@ pub struct StatusActionView {
     pub action: MenuItemActionView,
     pub id: String,
     pub enabled: bool,
+    pub reference: String,
 }
 
 impl From<menu::StatusAction> for StatusActionView {
@@ -161,6 +162,7 @@ impl From<menu::StatusAction> for StatusActionView {
             action: value.action.into(),
             id: value.id.into(),
             enabled: value.enabled,
+            reference: value.reference,
         }
     }
 }
@@ -334,14 +336,24 @@ mod tests {
             ]
         );
         assert!(!status.actions[2].enabled);
+        assert!(status.actions[2].reference.is_empty());
+        for action in &status.actions {
+            let bound = snapshot
+                .items
+                .iter()
+                .find(|item| item.id == action.id)
+                .unwrap();
+            assert_eq!(action.reference, bound.reference);
+            assert_eq!(action.reference.is_empty(), !action.enabled);
+        }
         let lock_item = snapshot
             .items
             .iter()
             .find(|item| item.action == MenuItemActionView::Lock)
             .expect("lock item");
         assert!(!lock_item.enabled);
-        let gen_item = snapshot
-            .items
+        let gen_item = status
+            .actions
             .iter()
             .find(|item| item.action == MenuItemActionView::Generator)
             .expect("generator item");
@@ -370,6 +382,11 @@ mod tests {
         };
         assert_eq!(item.title_kind, Some(StatusTitleKindView::NoVault));
         assert_eq!(item.vault_name, None);
+        for action in &item.actions {
+            let projected = status.actions.iter().find(|a| a.id == action.id).unwrap();
+            assert_eq!(action.reference, projected.reference);
+            assert_eq!(action.reference.is_empty(), !action.enabled);
+        }
         assert!(
             !item
                 .header

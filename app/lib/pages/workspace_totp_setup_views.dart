@@ -203,7 +203,7 @@ class TotpSetupSources extends StatelessWidget {
     ],
   );
 
-  Widget _desktopSources() => Column(
+  Widget _desktopSources(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: KSpace.md,
     children: [
@@ -217,7 +217,9 @@ class TotpSetupSources extends StatelessWidget {
         runSpacing: KSpace.sm,
         children: [
           KButton(
-            '读取剪贴板',
+            Theme.of(context).platform == TargetPlatform.macOS
+                ? '读取剪贴板（⌘V）'
+                : '读取剪贴板（Ctrl+V）',
             key: const Key('workspace-totp-paste'),
             focusNode: pasteFocus,
             glyph: Glyph.copy,
@@ -250,7 +252,7 @@ class TotpSetupSources extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      desktop ? _desktopSources() : _mobileSources();
+      desktop ? _desktopSources(context) : _mobileSources();
 }
 
 class TotpSetupPersistentMessage extends StatelessWidget {
@@ -354,7 +356,9 @@ class TotpSetupPanel extends StatelessWidget {
   );
 
   Widget? _buildFooter(bool compact) {
-    if (compact && preview == null && !manual) return null;
+    if (compact && preview == null && !manual) {
+      return KButton('取消', capsule: true, onPressed: onClose);
+    }
     final active = preview;
     return Wrap(
       alignment: WrapAlignment.end,
@@ -412,7 +416,20 @@ class TotpSetupPanel extends StatelessWidget {
       if (busy) ...[
         Semantics(
           liveRegion: true,
-          child: Text('正在读取图片…', style: ui.style(ui.type.body)),
+          child: Row(
+            spacing: KSpace.sm,
+            children: [
+              const KSpinner(key: Key('workspace-totp-reading-spinner')),
+              Expanded(
+                child: Text(switch (lastSource) {
+                  TotpSetupSourceView.clipboardImage => '正在读取剪贴板…',
+                  TotpSetupSourceView.screenCapture => '正在扫描屏幕…',
+                  TotpSetupSourceView.cameraImage => '正在扫描二维码…',
+                  _ => '正在读取图片…',
+                }, style: ui.style(ui.type.body)),
+              ),
+            ],
+          ),
         ),
         Align(
           alignment: AlignmentDirectional.centerStart,

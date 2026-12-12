@@ -51,6 +51,7 @@ class RemoteSourcesController extends ChangeNotifier {
   RemoteErrorView? _error;
   RemoteBusyKind? _busyKind;
   String? _busyConnectionId;
+  AccessIntentKind? _busyRecoveryAction;
   late AccessView _access;
   bool _reauthorizing = false;
   bool _reauthorizingBrowser = false;
@@ -68,6 +69,7 @@ class RemoteSourcesController extends ChangeNotifier {
   RemoteErrorView? get error => _error;
   RemoteBusyKind? get busyKind => _busyKind;
   String? get busyConnectionId => _busyConnectionId;
+  AccessIntentKind? get busyRecoveryAction => _busyRecoveryAction;
   bool get busy => _busyKind != null;
   AccessView get access => _access;
   bool get reauthorizing => _reauthorizing;
@@ -301,6 +303,10 @@ class RemoteSourcesController extends ChangeNotifier {
     if (busy) return const RemoteActionOutcome();
     _busyKind = busyKind;
     _busyConnectionId = connectionId;
+    _busyRecoveryAction = switch (submitKind) {
+      RemoteSubmitKindView_RecoverAccess(:final action) => action,
+      _ => null,
+    };
     if (!preserveErrorWhileBusy) _error = null;
     _notify();
     ({RemoteActionOutcome outcome, RemoteBrowseRefresh? refreshBrowse})?
@@ -327,6 +333,7 @@ class RemoteSourcesController extends ChangeNotifier {
       if (!_disposed) {
         _busyKind = null;
         _busyConnectionId = null;
+        _busyRecoveryAction = null;
         _notify();
       }
     }

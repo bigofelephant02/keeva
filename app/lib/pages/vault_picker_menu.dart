@@ -59,7 +59,7 @@ class VaultPickerMenuState extends State<VaultPickerMenu> {
 
   double _menuMax = KPopover.menuMax;
   OverlayEntry? _info;
-  DialogRoute<void>? _infoDialogRoute;
+  PopupRoute<void>? _infoDialogRoute;
   String? _infoRef;
   bool _focusTargetOnClose = false;
   bool _sheetOpen = false;
@@ -164,7 +164,7 @@ class VaultPickerMenuState extends State<VaultPickerMenu> {
   FocusNode _infoNode(String ref) =>
       _infoFocus.putIfAbsent(ref, () => FocusNode(debugLabel: 'info-$ref'));
 
-  void _scheduleSafeDialogRouteRemoval(DialogRoute<void>? route) {
+  void _scheduleSafeDialogRouteRemoval(PopupRoute<void>? route) {
     if (route == null || !route.isActive) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final nav = route.navigator;
@@ -317,14 +317,12 @@ class VaultPickerMenuState extends State<VaultPickerMenu> {
     VaultSummary v,
   ) async {
     if (_infoDialogRoute != null || !sheetContext.mounted) return;
-    final route = DialogRoute<void>(
+    final route = KModalRoute<void>(
       context: sheetContext,
-      themes: InheritedTheme.capture(
-        from: sheetContext,
-        to: Navigator.of(sheetContext, rootNavigator: true).context,
-      ),
-      useSafeArea: false,
-      barrierColor: Colors.transparent,
+      barrierDismissible: true,
+      barrierLabel: '关闭密码库信息',
+      scrimTapRegionGroupId: _menu,
+      sheetTransition: true,
       builder: (dialogContext) => _buildInfoPanel(
         v,
         anchor: Rect.zero,

@@ -214,7 +214,7 @@ class TransferExportSection extends StatelessWidget {
           SettingsActionRow(
             compact: compact,
             title: '加密 KDBX 副本',
-            subtitle: '保留全部条目、分组、附件和历史。',
+            subtitle: '保留全部条目、分组、附件和历史版本。',
             actions: [
               KButton(
                 '导出…',
@@ -229,7 +229,7 @@ class TransferExportSection extends StatelessWidget {
           SettingsActionRow(
             compact: compact,
             title: '明文 CSV',
-            subtitle: '未加密，不含回收站和附件，需验证主密码。',
+            subtitle: '未加密，不含回收站、附件和历史版本，需验证主密码。',
             actions: [
               KButton(
                 '导出…',

@@ -247,56 +247,43 @@ Future<T?> showKBottomSheet<T>(
   required Widget Function(BuildContext context, VoidCallback close) builder,
 }) {
   final navigator = Navigator.of(context);
-  late final DialogRoute<T> route;
+  late final KModalRoute<T> route;
   void closeSheet() {
     if (route.isCurrent) navigator.pop();
   }
 
-  route = DialogRoute<T>(
+  route = KModalRoute<T>(
     context: context,
-    themes: InheritedTheme.capture(
-      from: context,
-      to: Navigator.of(context, rootNavigator: true).context,
-    ),
-    useSafeArea: false,
-    barrierColor: Colors.transparent,
     barrierDismissible: dismissible,
-    builder: (routeContext) => Stack(
-      fit: StackFit.expand,
-      children: [
-        KModalScrim(
-          dismissible: dismissible,
-          onDismiss: dismissible ? closeSheet : null,
-        ),
-        CallbackShortcuts(
-          bindings: {
-            if (dismissible)
-              const SingleActivator(LogicalKeyboardKey.escape): closeSheet,
-          },
-          child: KDialogShell(
-            title: title,
-            semanticLabel: semanticLabel ?? title,
-            showClose: showClose,
-            onClose: closeSheet,
-            compact: true,
-            maxHeight: maxHeight,
-            bodyPadding:
-                bodyPadding ??
-                const EdgeInsets.fromLTRB(
-                  KSpace.lg,
-                  KSpace.sm,
-                  KSpace.lg,
-                  KSpace.md,
-                ),
-            child: _InheritedSheetClose(
-              close: closeSheet,
-              child: Builder(
-                builder: (sheetContext) => builder(sheetContext, closeSheet),
-              ),
+    barrierLabel: semanticLabel ?? title,
+    sheetTransition: true,
+    builder: (routeContext) => CallbackShortcuts(
+      bindings: {
+        if (dismissible)
+          const SingleActivator(LogicalKeyboardKey.escape): closeSheet,
+      },
+      child: KDialogShell(
+        title: title,
+        semanticLabel: semanticLabel ?? title,
+        showClose: showClose,
+        onClose: closeSheet,
+        compact: true,
+        maxHeight: maxHeight,
+        bodyPadding:
+            bodyPadding ??
+            const EdgeInsets.fromLTRB(
+              KSpace.lg,
+              KSpace.sm,
+              KSpace.lg,
+              KSpace.md,
             ),
+        child: _InheritedSheetClose(
+          close: closeSheet,
+          child: Builder(
+            builder: (sheetContext) => builder(sheetContext, closeSheet),
           ),
         ),
-      ],
+      ),
     ),
   );
   return navigator.push(route);

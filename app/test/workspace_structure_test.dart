@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show TargetPlatform;
-import 'package:material_ui/material_ui.dart' show Size, Key, Text, Row;
+import 'package:material_ui/material_ui.dart' show Size, Key, Text, Row, Offset;
 
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
@@ -11,6 +11,8 @@ import 'package:keelune/pages/workspace_structure.dart'
     show structureConfirmationDetail;
 import 'package:keelune/src/rust/api/vault.dart'
     show GroupNodeView, RemoveMenuKindView;
+import 'package:keelune/src/rust/api/menu.dart';
+import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/api/workspace_structure.dart';
@@ -181,6 +183,32 @@ void main() {
       }
     });
   }
+
+  testWidgets('点击外部取消新建分组但不取消永久删除确认', (t) async {
+    await mountWorkspace(t, api, size: const Size(1280, 800));
+    await tapWorkspace(t, 'workspace-new-group');
+    expect(workspaceKey('workspace-structure-name'), findsOneWidget);
+    await t.tapAt(const Offset(4, 4));
+    await t.pumpAndSettle();
+    expect(workspaceKey('workspace-structure-name'), findsNothing);
+    expect(api.committed, isEmpty);
+
+    api.initialWorkspaceScope = const BrowseScopeView(
+      kind: ScopeKindView.recycle,
+    );
+    api.browseReply = (_) =>
+        workspacePage(entries: [recycledWorkspaceEntry], inRecycle: true);
+    await mountWorkspace(t, api);
+    await rightClick(t, 'entry-retired');
+    await tapWorkspace(t, 'workspace-entry-remove');
+    expect(find.byType(KConfirmation), findsOneWidget);
+    await t.tapAt(const Offset(4, 4));
+    await t.pumpAndSettle();
+    expect(find.byType(KConfirmation), findsOneWidget);
+    expect(api.committed, isEmpty);
+    await t.tap(find.widgetWithText(KButton, '取消'));
+    await t.pumpAndSettle();
+  });
 
   testWidgets('右键菜单用被点击条目，保留当前阅读，并复用移动预览', (t) async {
     await mountWorkspace(t, api);
@@ -355,6 +383,18 @@ void main() {
   });
 
   testWidgets('Windows 整理菜单和快捷键使用同一结构历史', (t) async {
+    api.menuItems = const [
+      BoundMenuItemView(
+        id: 'undo',
+        action: MenuItemActionView.undo,
+        enabled: true,
+        reference: 'R-structure-undo',
+      ),
+    ];
+    api.menuResults['R-structure-undo'] = () => const MenuResultView(
+      command: MenuItemActionView.undo,
+      reply: ReplyView(changed: false, effects: [], events: []),
+    );
     await mountWorkspace(t, api, inputPlatform: TargetPlatform.windows);
     await rightClick(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-entry-remove');
@@ -397,6 +437,9 @@ void main() {
       StructureUndoDirectionView.undo,
     ));
     expect(api.undoRequests, hasLength(3));
+    expect(api.menuExecutions.map((item) => item.reference), [
+      'R-structure-undo',
+    ]);
   }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 
   testWidgets('搜索范围变化会关闭旧行菜单，不能继续提交选项', (t) async {

@@ -211,7 +211,6 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-    final keyboardOpen = View.of(context).viewInsets.bottom > 0;
     return KWindowChrome.systemOverlay(
       brightness: Theme.of(context).brightness,
       child: PopScope<Object?>(
@@ -228,10 +227,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
               KAccessStage(
                 centerVertically: !compact,
                 topBar: compact ? _buildCompactTopBar() : null,
-                child: _buildFormContent(
-                  compact: compact,
-                  keyboardOpen: keyboardOpen,
-                ),
+                child: _buildFormContent(compact: compact),
               ),
             ],
           ),
@@ -252,15 +248,12 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
     ),
   );
 
-  Widget _buildFormContent({
-    required bool compact,
-    required bool keyboardOpen,
-  }) => Column(
+  Widget _buildFormContent({required bool compact}) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (!compact) ...[
-        AccessHeading(title: '新建密码库', compactKeyboard: compact && keyboardOpen),
+        const AccessHeading(title: '新建密码库'),
         const SizedBox(height: KSpace.xl),
       ],
       KField(

@@ -925,6 +925,54 @@ void main() {
       );
     });
 
+    test(
+      'source picker keeps modal lock through access refresh and lock event',
+      () {
+        var access = const AccessView(
+          phase: AccessPhase.unlocked,
+          recent: [],
+          actions: [],
+        );
+        final coordinator = AppShellCoordinator(
+          readAccess: () => access,
+          readConnections: () => const [],
+        );
+        addTearDown(coordinator.dispose);
+        coordinator.openCreate();
+        final oldFormKey = coordinator.unlockFormKey;
+        coordinator.prepareOpenVault();
+        expect(coordinator.creating, isFalse);
+        expect(coordinator.unlockFormKey, isNot(oldFormKey));
+        coordinator.setRemoteTaskOpen(true);
+        access = const AccessView(
+          phase: AccessPhase.locked,
+          recent: [],
+          actions: [],
+        );
+        expect(coordinator.refreshAccess(), isTrue);
+        coordinator.handleLockedEvent();
+        expect(coordinator.remoteTaskOpen, isTrue);
+        expect(
+          coordinator.buildMenuContext(null, isComposing: false).modal,
+          isTrue,
+        );
+        expect(
+          coordinator.canRequestCloseFor(
+            mounted: true,
+            isCurrentRoute: true,
+            workspace: null,
+            isComposing: false,
+          ),
+          isFalse,
+        );
+        coordinator.finishRemoteTask();
+        expect(
+          coordinator.buildMenuContext(null, isComposing: false).modal,
+          isFalse,
+        );
+      },
+    );
+
     testWidgets(
       'PairingConfirmationPresenter works standalone via small callbacks without AppShellState',
       (t) async {
@@ -1752,7 +1800,7 @@ void main() {
         nextStatus = 'invalidToken';
         await t.tap(find.byKey(const ValueKey('autofill-candidate-tok-1')));
         await t.pumpAndSettle();
-        expect(find.text('填充令牌已失效，已重新匹配。'), findsOneWidget);
+        expect(find.text('匹配结果已过期，已重新匹配。'), findsOneWidget);
         expect(queryCount, 2);
 
         // Clear search immediately triggers query without waiting 250ms.

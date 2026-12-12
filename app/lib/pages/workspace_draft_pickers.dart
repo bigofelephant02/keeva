@@ -194,17 +194,15 @@ class _DraftGroupPickerState extends State<DraftGroupPicker> {
     return null;
   }
 
-  Widget _buildFooter(KButton select) => widget.compact
-      ? select
-      : Wrap(
-          alignment: WrapAlignment.end,
-          spacing: KSpace.sm,
-          runSpacing: KSpace.sm,
-          children: [
-            KButton('取消', capsule: true, onPressed: widget.onClose),
-            select,
-          ],
-        );
+  Widget _buildFooter(KButton select) => Wrap(
+    alignment: WrapAlignment.end,
+    spacing: KSpace.sm,
+    runSpacing: KSpace.sm,
+    children: [
+      KButton('取消', capsule: true, onPressed: widget.onClose),
+      select,
+    ],
+  );
 
   Widget _buildGroupRow(KUi ui, DraftGroupView group) => Padding(
     padding: EdgeInsetsDirectional.only(start: group.depth * KSpace.md),

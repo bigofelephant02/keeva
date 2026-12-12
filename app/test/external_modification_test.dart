@@ -68,6 +68,21 @@ void main() {
         await t.ensureVisible(action);
         await t.tap(action);
         await t.pumpAndSettle();
+        expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
+        expect(api.reloaded, isEmpty);
+        expect(api.discarded, isEmpty);
+        await t.tap(find.widgetWithText(KButton, '继续编辑'));
+        await t.pumpAndSettle();
+        expect(t.widget<EditableText>(title).controller.text, '保留合成草稿');
+        await t.tap(action);
+        await t.pumpAndSettle();
+        await t.tap(
+          find.descendant(
+            of: find.byType(KConfirmation),
+            matching: find.widgetWithText(KButton, reload ? '重新加载' : '放弃修改'),
+          ),
+        );
+        await t.pumpAndSettle();
         expect(workspaceKey('workspace-draft-editor'), findsNothing);
         if (reload) {
           expect(api.reloaded, hasLength(1));

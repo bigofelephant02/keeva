@@ -23,7 +23,6 @@ class RemoteConnectionsView extends StatelessWidget {
     required this.onAddWebdav,
     required this.moreFocusFor,
     this.onPickLocalFile,
-    this.onConfigureDropboxAppKey,
   });
 
   final List<ConnectionSummaryView> connections;
@@ -38,7 +37,6 @@ class RemoteConnectionsView extends StatelessWidget {
   final VoidCallback onAddWebdav;
   final FocusNode Function(String connectionId) moreFocusFor;
   final VoidCallback? onPickLocalFile;
-  final VoidCallback? onConfigureDropboxAppKey;
 
   Widget _providerRow(
     KUi ui, {
@@ -315,21 +313,6 @@ class RemoteConnectionsView extends StatelessWidget {
           const SizedBox(height: KSpace.md),
         ],
         _providerGroup(ui),
-        if (onConfigureDropboxAppKey != null) ...[
-          const SizedBox(height: KSpace.md),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: KButton(
-              '自定义 Dropbox App Key…',
-              key: const Key('remote-dropbox-app-key'),
-              kind: KButtonKind.neutral,
-              layout: KButtonLayout.compact,
-              glyph: Glyph.key,
-              capsule: true,
-              onPressed: busy ? null : onConfigureDropboxAppKey,
-            ),
-          ),
-        ],
         if (dropboxBusy) ...[
           const SizedBox(height: KSpace.md),
           KRemoteStatus(

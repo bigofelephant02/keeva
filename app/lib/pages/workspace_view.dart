@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart'
     show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +9,7 @@ import '../src/rust/api/access.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
+import 'native_menu.dart';
 import 'shared/entry_visuals.dart';
 import 'shared/workspace_menu_port.dart';
 import 'workspace_controller.dart';
@@ -175,16 +175,23 @@ class WorkspaceState extends State<Workspace> implements WorkspaceMenuPort {
 
   KeyEventResult _historyShortcut(FocusNode node, KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
-    if ((defaultTargetPlatform == TargetPlatform.macOS &&
-            keyboard.isMetaPressed) ||
+    if (NativeMenuHost.handlesShortcutsOf(context) ||
         event is! KeyDownEvent ||
-        event.logicalKey != LogicalKeyboardKey.keyZ ||
+        (event.logicalKey != LogicalKeyboardKey.keyZ &&
+            event.logicalKey != LogicalKeyboardKey.keyY) ||
         keyboard.isAltPressed ||
-        (!keyboard.isMetaPressed && !keyboard.isControlPressed) ||
+        keyboard.isMetaPressed ||
+        !keyboard.isControlPressed ||
+        (event.logicalKey == LogicalKeyboardKey.keyY &&
+            keyboard.isShiftPressed) ||
         focusedEditField != null) {
       return KeyEventResult.ignored;
     }
-    return _runEditHistory(redo: keyboard.isShiftPressed)
+    return _runEditHistory(
+          redo:
+              keyboard.isShiftPressed ||
+              event.logicalKey == LogicalKeyboardKey.keyY,
+        )
         ? KeyEventResult.handled
         : KeyEventResult.ignored;
   }
@@ -278,6 +285,7 @@ class WorkspaceState extends State<Workspace> implements WorkspaceMenuPort {
             structureKey: _structureKey,
             compact: compact,
             single: single,
+            menuShortcutsHandled: NativeMenuHost.handlesShortcutsOf(context),
             onCloseReaderMedia: _closeReaderMedia,
             onCancelDraft: _cancelDraft,
             child: child!,

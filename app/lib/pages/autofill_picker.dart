@@ -296,7 +296,7 @@ class _AutofillFlowPageState extends State<AutofillFlowPage> {
       case SystemFillStatus.expired:
       case SystemFillStatus.invalidToken:
         setState(() => _busy = false);
-        showToast(context, '填充令牌已失效，已重新匹配。', tone: KToastTone.info);
+        showToast(context, '匹配结果已过期，已重新匹配。', tone: KToastTone.info);
         _runQuery(generation);
       case SystemFillStatus.unavailable:
         setState(() => _busy = false);

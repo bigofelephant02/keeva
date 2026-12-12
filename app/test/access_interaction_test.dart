@@ -1068,19 +1068,22 @@ void main() {
     expect(find.byKey(const Key('recent-a')), findsOneWidget);
   });
 
-  testWidgets('ⓘ 在 Finder 中显示：意图交给 Rust，浮层关闭', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    await pump(tester, [_v('a'), _v('b')]);
-    await tester.tap(find.byKey(const Key('vault-trigger')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('info-b')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('vault-info-reveal')));
-    await tester.pumpAndSettle();
-    expect(api.submitted(AccessIntentKind.revealRecent), ['b']);
-    expect(find.byKey(const Key('vault-info-panel')), findsNothing);
-  });
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.windows]) {
+    testWidgets('$platform 文件管理器入口仍将意图交给 Rust', (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await pump(tester, [_v('a'), _v('b')]);
+      await tester.tap(find.byKey(const Key('vault-trigger')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('info-b')));
+      await tester.pumpAndSettle();
+      expect(find.text(fileManagerRevealLabel(platform)), findsOneWidget);
+      await tester.tap(find.byKey(const Key('vault-info-reveal')));
+      await tester.pumpAndSettle();
+      expect(api.submitted(AccessIntentKind.revealRecent), ['b']);
+      expect(find.byKey(const Key('vault-info-panel')), findsNothing);
+    });
+  }
 
   testWidgets('Android ⓘ 面板隐藏桌面显示入口，且空目录不展示目录行', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -1321,6 +1324,10 @@ void main() {
     final reselect = find.byKey(const Key('reselect'));
     expect(tester.widget<KButton>(reselect).kind, KButtonKind.primary);
     await tester.tap(reselect);
+    await tester.pumpAndSettle();
+    expect(api.intents, isEmpty);
+    expect(find.byKey(const Key('remote-manager')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('open-local-file')));
     await tester.pumpAndSettle();
     expect(api.intents.map((intent) => (intent.kind, intent.id)), [
       (AccessIntentKind.openFile, null),
