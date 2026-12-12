@@ -9,6 +9,7 @@
 
 #include "flutter_window.h"
 #include "platform_channel.h"
+#include "utils.h"
 
 namespace keelune::win {
 
@@ -37,6 +38,9 @@ WindowManager::~WindowManager() {
   }
   pending_reopens_.clear();
   drain_waiters_.clear();
+  while (!deferred_tasks_.empty()) {
+    deferred_tasks_.pop();
+  }
   termination_reply_ = nullptr;
   open_secondary_.clear();
   draining_secondary_.clear();
@@ -73,6 +77,30 @@ void WindowManager::FlushRetiredWindows() {
             return !win || win->GetHandle() == nullptr;
           }),
       retiring_secondary_.end());
+}
+
+void WindowManager::FlushDeferredTasks() {
+  std::queue<std::function<void()>> local;
+  std::swap(local, deferred_tasks_);
+  while (!local.empty()) {
+    auto task = std::move(local.front());
+    local.pop();
+    if (task) {
+      task();
+    }
+  }
+}
+
+void WindowManager::PostManagerTask(std::function<void()> task) {
+  if (!task || main_window_ == nullptr) {
+    return;
+  }
+  HWND main_hwnd = main_window_->GetHandle();
+  if (main_hwnd == nullptr) {
+    return;
+  }
+  deferred_tasks_.push(std::move(task));
+  ::PostMessageW(main_hwnd, kWmManagerWork, 0, 0);
 }
 
 void WindowManager::PostRetireFlush() {
@@ -128,6 +156,23 @@ void WindowManager::OpenSecondaryWindow(
   if (!reply) {
     return;
   }
+  if (main_window_ == nullptr || main_window_->GetHandle() == nullptr) {
+    reply("failed");
+    return;
+  }
+  auto shared_reply =
+      std::make_shared<std::function<void(std::optional<std::string>)>>(std::move(reply));
+  PostManagerTask([this, spec = std::move(spec), shared_reply]() mutable {
+    OpenSecondaryWindowNow(std::move(spec), *shared_reply);
+  });
+}
+
+void WindowManager::OpenSecondaryWindowNow(
+    OpenWindowSpec spec,
+    std::function<void(std::optional<std::string> error_code)> reply) {
+  if (!reply) {
+    return;
+  }
   if (termination_draining_) {
     reply("closing");
     return;
@@ -148,8 +193,9 @@ void WindowManager::OpenSecondaryWindow(
     return;
   }
 
-  flutter::DartProject project(L"data");
+  flutter::DartProject project(ExecutableDataDirectory());
   project.set_dart_entrypoint(spec.entrypoint);
+  project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
 
   auto window = std::make_unique<FlutterWindow>(project, spec.id, true, this);
   window->SetQuitOnClose(false);
@@ -169,12 +215,13 @@ void WindowManager::OpenSecondaryWindow(
     return;
   }
 
-  window->ApplyWindowPresentation(spec.title, spec.min_width, spec.min_height, spec.background_argb);
-  if (spec.argument.has_value() && window->channel() != nullptr) {
-    window->channel()->DeliverWindowArgument(*spec.argument);
-  }
-  window->ActivateWindow();
+  FlutterWindow* raw_window = window.get();
   open_secondary_.emplace(spec.id, std::move(window));
+  raw_window->ApplyWindowPresentation(
+      spec.title, spec.min_width, spec.min_height, spec.background_argb);
+  if (spec.argument.has_value() && raw_window->channel() != nullptr) {
+    raw_window->channel()->DeliverWindowArgument(*spec.argument);
+  }
   reply(std::nullopt);
 }
 
@@ -265,7 +312,7 @@ void WindowManager::DrainAndCloseSecondary(const std::string& id, std::function<
       }
     }
     for (auto& req : reopens) {
-      OpenSecondaryWindow(std::move(req.spec), std::move(req.reply));
+      OpenSecondaryWindowNow(std::move(req.spec), std::move(req.reply));
     }
   };
 

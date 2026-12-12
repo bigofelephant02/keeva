@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <queue>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -42,6 +43,7 @@ class WindowManager {
   void SetMainWindow(FlutterWindow* main_window);
   void OnWindowDestroyed(const std::string& id, FlutterWindow* window);
   void FlushRetiredWindows();
+  void FlushDeferredTasks();
 
   void OpenSecondaryWindow(
       OpenWindowSpec spec,
@@ -70,6 +72,10 @@ class WindowManager {
   };
 
   void DrainAndCloseSecondary(const std::string& id, std::function<void()> on_done);
+  void OpenSecondaryWindowNow(
+      OpenWindowSpec spec,
+      std::function<void(std::optional<std::string> error_code)> reply);
+  void PostManagerTask(std::function<void()> task);
   void PostRetireFlush();
   void FinishOneTerminationDrain();
 
@@ -79,6 +85,7 @@ class WindowManager {
   std::vector<std::unique_ptr<FlutterWindow>> retiring_secondary_;
   std::unordered_map<std::string, std::vector<PendingOpenRequest>> pending_reopens_;
   std::unordered_map<std::string, std::vector<std::function<void()>>> drain_waiters_;
+  std::queue<std::function<void()>> deferred_tasks_;
   std::unordered_set<std::string> close_prompt_in_flight_;
   HeldSecondaryWindows held_;
   bool termination_draining_ = false;

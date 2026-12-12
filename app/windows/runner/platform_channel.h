@@ -27,6 +27,7 @@ namespace keelune::win {
 constexpr UINT kWmChannelCallback = WM_APP + 101;
 constexpr UINT kWmApprovedClose = WM_APP + 102;
 constexpr UINT kWmRetireWindows = WM_APP + 103;
+constexpr UINT kWmManagerWork = WM_APP + 104;
 constexpr UINT_PTR kTerminationDrainTimerId = 1001;
 
 class PlatformWindowHost {
