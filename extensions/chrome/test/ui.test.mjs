@@ -78,10 +78,10 @@ test('a user selects a summary then explicitly confirms the destination returned
   assert.ok(root.text.includes('已填写'));
 });
 
-test('the code card waits for fill or a fresh copy-only candidate selection', async () => {
+test('the code card copies its selected entry in one gesture', async () => {
   const queries = [], releases = [];
   const { menu, root, button } = fixture({ fieldSet: 'totp',
-    query: async params => { queries.push(params); return ready([{ ...account, entryToken: 'copy-token' }]); },
+    query: async params => { queries.push(params); return ready(); },
     release: async params => { releases.push(params); return { status: 'copied' }; },
   });
   menu.show(ready([account, { ...account, title: 'No code', hasTotp: false }]));
@@ -92,11 +92,8 @@ test('the code card waits for fill or a fresh copy-only candidate selection', as
   assert.deepEqual(releases, []);
   button('复制验证码').emit('click');
   await settle();
-  assert.equal(queries[0].intent, 'copyTotp');
-  assert.deepEqual(releases, []);
-  button('Fixture').emit('click');
-  await settle();
-  assert.deepEqual(releases, [{ entryToken: 'copy-token', intent: 'copyTotp' }]);
+  assert.deepEqual(queries, []);
+  assert.deepEqual(releases, [{ entryToken: 'fixture-token', intent: 'copyTotp' }]);
   assert.ok(root.text.includes('已复制'));
 });
 
@@ -190,14 +187,26 @@ test('an approval that arrives before the opening response still updates the men
 test('users can request pairing from the unpaired and revoked menus', async () => {
   for (const [status, label] of [['unpaired', '连接 Keelune'], ['revoked', '重新连接']]) {
     const requests = [];
-    const { menu, button } = fixture({ retry: async params => { requests.push(params.pair); return ready(); } });
+    const { menu, button } = fixture({ retry: async params => { requests.push(params); return ready(); } });
     menu.show({ status });
     button(label).emit('click', { isTrusted: false });
     assert.deepEqual(requests, []);
     button(label).emit('click');
     await settle();
-    assert.deepEqual(requests, [true]);
+    assert.deepEqual(requests, [{ pair: true }]);
   }
+});
+
+test('hostChanged warns the user and requires explicit trusted click to reset and re-pair', async () => {
+  const requests = [];
+  const { menu, root, button } = fixture({ retry: async params => { requests.push(params); return ready(); } });
+  menu.show({ status: 'hostChanged' });
+  assert.ok(root.text.includes('Keelune 主机身份已变更'));
+  button('重置并重新配对').emit('click', { isTrusted: false });
+  assert.deepEqual(requests, []);
+  button('重置并重新配对').emit('click');
+  await settle();
+  assert.deepEqual(requests, [{ pair: true, resetHost: true }]);
 });
 
 test('a disconnected authorization shows the same retry action in either event order', async () => {
@@ -276,6 +285,108 @@ test('manual search waits for the completed text composition', async () => {
   assert.deepEqual(queries, [{ intent: 'fill', search: '示例' }]);
 });
 
+
+test('QR actions never compete with connection, release or confirmation actions', () => {
+  const { menu, root, button } = fixture({ surface: 'popup', webTotp() {} });
+  for (const status of ['connecting', 'unpaired', 'pairing', 'paired', 'locked', 'offline', 'revoked', 'hostChanged', 'busy', 'denied', 'confirmation', 'filled', 'copied']) {
+    menu.show({ status, candidates: [] });
+    assert.equal(Boolean(button('识别当前页二维码')), false, status);
+  }
+  menu.show({ status: 'unsupported', canWebTotp: false });
+  assert.equal(Boolean(button('识别当前页二维码')), false);
+  menu.show({ status: 'unsupported', canWebTotp: true });
+  assert.equal(button('识别当前页二维码').className, 'kl-primary');
+  menu.show(ready());
+  assert.ok(button('识别当前页二维码').className.includes('kl-action'));
+  assert.ok(!button('识别当前页二维码').className.includes('kl-primary'));
+  assert.equal(root.descendants().filter(el => el.className?.includes('kl-footer-divider')).length, 1);
+});
+
+test('state changes update headings, semantics and empty candidate labels', () => {
+  const { menu, root, button } = fixture({ surface: 'popup', webTotp() {} });
+  const heading = () => root.descendants().find(el => el.className === 'kl-heading').text;
+  menu.show({ status: 'locked' });
+  assert.equal(heading(), 'Keelune');
+  menu.show({ status: 'webTotpLocked' });
+  assert.equal(heading(), '绑定网页验证码');
+  menu.show({ status: 'hostChanged' });
+  assert.equal(button('重置并重新配对').className, 'kl-danger');
+  assert.equal(root.descendants().find(el => el.className === 'kl-notice').dataset.tone, 'warning');
+  menu.show(ready([{ ...account, title: '', matchLevel: 'host' }]));
+  assert.ok(button('（无标题）'));
+  assert.ok(root.text.includes('精确匹配'));
+  assert.ok(heading().includes('用户名和密码'));
+});
+
+test('arrow navigation and search clear keep focus inside the menu', async () => {
+  const queries = [];
+  const { menu, root, doc, button } = fixture({ query: async params => { queries.push(params); return ready(); } });
+  menu.show(ready([account, { ...account, title: 'Second', entryToken: 'second' }]));
+  const panel = root.children[0];
+  panel.emit('keydown', { key: 'ArrowDown' });
+  assert.equal(doc.activeElement, button('Second'));
+  panel.emit('keydown', { key: 'ArrowUp' });
+  assert.equal(doc.activeElement, button('Fixture'));
+  panel.emit('keydown', { key: 'End' });
+  assert.equal(doc.activeElement, button('Second'));
+  panel.emit('keydown', { key: 'Home' });
+  assert.equal(doc.activeElement, button('Fixture'));
+  const input = root.descendants().find(el => el.tag === 'input');
+  input.focus();
+  input.value = 'search';
+  input.emit('input');
+  assert.ok(root.text.includes('正在搜索…'));
+  const clear = button('清空搜索');
+  assert.equal(clear.hidden, false);
+  clear.emit('click');
+  await settle();
+  assert.equal(queries.length, 1);
+  assert.equal(input.value, '');
+  assert.equal(doc.activeElement, input);
+  assert.equal(clear.hidden, true);
+  assert.equal(clear.disabled, true);
+});
+
+test('cross-site copy confirmation identifies the selected account and requested action', async () => {
+  const releases = [];
+  const { menu, root, button, doc } = fixture({ fieldSet: 'totp', release: async params => {
+    releases.push(params);
+    return { status: 'confirmation', topOrigin: 'https://top.fixture', targetOrigin: 'https://target.fixture', confirmationToken: 'confirm', ...params };
+  } });
+  menu.show(ready());
+  button('Fixture').emit('click');
+  button('复制验证码').emit('click');
+  await settle();
+  assert.ok(root.text.includes('<img>Fixture · 复制验证码'));
+  assert.ok(root.text.includes('https://target.fixture'));
+  assert.equal(doc.activeElement, button('取消'));
+  assert.equal(releases.length, 1);
+  assert.equal(releases[0].intent, 'copyTotp');
+});
+
+test('search editing keys preserve native caret behavior and arrow navigation can return to search', () => {
+  const { menu, root, doc, button } = fixture();
+  menu.show(ready());
+  const panel = root.children[0];
+  const input = root.descendants().find(el => el.tag === 'input');
+  input.focus();
+  for (const key of ['Home', 'End', 'ArrowUp']) {
+    let prevented = false;
+    panel.emit('keydown', { key, preventDefault() { prevented = true; } });
+    assert.equal(doc.activeElement, input, key);
+    assert.equal(prevented, false, key);
+  }
+  panel.emit('keydown', { key: 'ArrowDown' });
+  assert.equal(doc.activeElement, button('Fixture'));
+  panel.emit('keydown', { key: 'ArrowUp' });
+  assert.equal(doc.activeElement, input);
+});
+
+test('empty account titles use a safe brand avatar instead of a punctuation glyph', () => {
+  const { menu, root } = fixture();
+  menu.show(ready([{ ...account, title: '' }]));
+  assert.equal(root.descendants().find(el => el.className === 'kl-avatar').text, 'K');
+});
 
 test('the toolbar can begin web OTP recognition when the page has no login form', async () => {
   let begins = 0;

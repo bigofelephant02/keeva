@@ -3,6 +3,37 @@ import { AutofillBroker } from './broker.mjs';
 import { createRouter } from './router.mjs';
 import { APPEARANCE_SETTINGS } from './protocol.mjs';
 
+const WEB_TOTP_TOASTS = {
+  webTotpLocked: { title: '扫码需要解锁', text: '请在 Keelune 中解锁密码库。', tone: 'warning' },
+  offline: { title: 'Keelune 未连接', text: '请打开 Keelune，然后重试扫码。', tone: 'warning' },
+  unpaired: { title: '扩展尚未配对', text: '请在扩展面板中连接 Keelune。', tone: 'warning' },
+  revoked: { title: '扩展授权已撤销', text: '请在扩展面板中重新连接 Keelune。', tone: 'warning' },
+  hostChanged: { title: 'Keelune 身份已变化', text: '仅在重装或重置 Keelune 后重新配对。', tone: 'warning' },
+  cancelled: { title: '扫码已取消', text: '请在支持的网页上重试扫码。', tone: 'info' },
+};
+const WEB_TOTP_ERRORS = {
+  readbackUncertain: ['保存结果待确认', '无法确认保存结果，未填入验证码。'],
+  readOnly: ['无法保存验证码', '密码库为只读，无法保存。'],
+  draftActive: ['无法保存验证码', '有未保存的编辑草稿，请先处理。'],
+  saveBlocked: ['无法保存验证码', '上次保存尚未恢复，请先处理。'],
+  saveFailed: ['无法保存验证码', '保存失败，修改尚未保存。'],
+  busy: ['Keelune 正忙', '正在处理，请稍后重试。'],
+  cancelled: ['已取消绑定', ''],
+  denied: ['无法绑定验证码', '没有权限绑定验证码。'],
+  unsupported: ['无法绑定验证码', '当前页面不支持绑定验证码。'],
+  timeout: ['无法绑定验证码', '请求已超时，请重新发起绑定。'],
+  unavailable: ['无法绑定验证码', '验证码服务暂不可用。'],
+  noQrFound: ['无法识别二维码', '未识别到二维码。'],
+  notOtpAuth: ['无法识别二维码', '不是验证码二维码。'],
+  unsupportedHotp: ['无法识别二维码', '不支持 HOTP 验证码。'],
+  multipleQrCodes: ['无法识别二维码', '不支持多个二维码。'],
+  invalidConfig: ['无法识别二维码', '验证码配置无效。'],
+  tooLarge: ['无法识别二维码', '图片过大，请缩小后重试。'],
+  invalidImage: ['无法识别二维码', '无法读取此二维码图片。'],
+  invalidUpload: ['无法识别二维码', '无法读取此二维码图片。'],
+  unsupportedFormat: ['无法识别二维码', '无法读取此二维码图片。'],
+};
+
 export function createWorkerHandlers(browser, broker, appearanceSettings = APPEARANCE_SETTINGS) {
   const storageReady = browser.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
   async function readAppearance() {
@@ -44,7 +75,65 @@ export function createWorkerHandlers(browser, broker, appearanceSettings = APPEA
         .catch(() => {});
     }
   }
-  return { readAppearance, broadcast, onEvent, invalidate };
+  let shortcutScan;
+  function toast(tabId, view) {
+    let message = WEB_TOTP_TOASTS[view?.status];
+    if (view?.status === 'webTotpError') {
+      const [title, text] = WEB_TOTP_ERRORS[view.code] || ['无法绑定验证码', '请在 Keelune 中检查本次请求。'];
+      message = { title, text, tone: view.code === 'cancelled' ? 'info' : 'error' };
+    } else if (view?.status === 'webTotpSaved') {
+      message = { title: view.filled === true ? '已保存并填入验证码' : '已保存到密码库',
+        text: view.filled === true ? '' : '可在条目详情中查看或复制验证码。', tone: 'success' };
+    }
+    if (!message || !Number.isInteger(tabId) || tabId < 0) return;
+    void browser.tabs.sendMessage(tabId, { action: 'toast', ...message }, { frameId: 0 }).catch(() => {});
+  }
+  function finishShortcut(attempt, view) {
+    if (shortcutScan !== attempt) return;
+    shortcutScan = undefined;
+    toast(attempt.tabId, view);
+  }
+  function onWebTotp(view) {
+    void browser.runtime.sendMessage({ action: 'webTotpChanged', view }).catch(() => {});
+    const attempt = shortcutScan;
+    if (!attempt) return;
+    attempt.view = view;
+    if (attempt.phase === 'starting') return;
+    if (view?.status === 'webTotpSaved' || view?.status === 'webTotpError') {
+      finishShortcut(attempt, view);
+    } else if (view?.status === 'cancelled') {
+      queueMicrotask(() => {
+        if (shortcutScan === attempt && attempt.view?.status === 'cancelled') shortcutScan = undefined;
+      });
+    }
+  }
+  async function scanTotp(tabId, router) {
+    void browser.action?.openPopup?.()?.catch?.(() => {});
+    const attempt = !shortcutScan && Number.isInteger(tabId) && tabId >= 0
+      ? { tabId, phase: 'starting' } : undefined;
+    if (attempt) shortcutScan = attempt;
+    let view;
+    try {
+      view = await router.scanTotp(tabId);
+    } catch (error) {
+      if (shortcutScan === attempt) shortcutScan = undefined;
+      throw error;
+    }
+    if (!attempt) {
+      toast(tabId, view);
+    } else if (view?.status !== 'webTotpPending') {
+      finishShortcut(attempt, view);
+    } else {
+      attempt.phase = 'pending';
+      if (attempt.view?.status === 'webTotpSaved' || attempt.view?.status === 'webTotpError') {
+        finishShortcut(attempt, attempt.view);
+      } else if (attempt.view?.status === 'cancelled' && shortcutScan === attempt) {
+        shortcutScan = undefined;
+      }
+    }
+    return view;
+  }
+  return { readAppearance, broadcast, onEvent, invalidate, onWebTotp, scanTotp };
 }
 
 if (globalThis.chrome?.runtime?.onMessage) {
@@ -63,7 +152,7 @@ if (globalThis.chrome?.runtime?.onMessage) {
     },
   });
   const broker = new AutofillBroker(chrome, channel, {
-    onWebTotp(view) { void chrome.runtime.sendMessage({ action: 'webTotpChanged', view }).catch(() => {}); },
+    onWebTotp(view) { handlers?.onWebTotp(view); },
   });
   handlers = createWorkerHandlers(chrome, broker);
   const router = createRouter(chrome, broker, channel, handlers.readAppearance);
@@ -84,7 +173,7 @@ if (globalThis.chrome?.runtime?.onMessage) {
   chrome.tabs.onReplaced.addListener((_, removed) => router.navigate(removed, 0, null));
   chrome.commands.onCommand.addListener((command, tab) => {
     if (command === 'open-accounts') void router.shortcut(tab?.id).catch(() => {});
-    if (command === 'scan-totp-qr') void router.scanTotp(tab?.id).catch(() => {});
+    if (command === 'scan-totp-qr') void handlers.scanTotp(tab?.id, router).catch(() => {});
   });
   // A known peer reconnects to receive settings and revocations while the vault is locked.
   void channel.connect().catch(() => {});

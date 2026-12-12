@@ -24,7 +24,7 @@ function setup({pin = remote, pair = false, savePin = async () => {}} = {}) {
 
 test('a changed host pin terminates the handshake before the client reveals its identity', async () => {
   const {connection, sent} = setup({pin: new Uint8Array(32), pair: true});
-  await assert.rejects(connection.receive(frame('handshake', Uint8Array.of(0, 0, 0, 15))));
+  await assert.rejects(connection.receive(frame('handshake', Uint8Array.of(0, 0, 0, 15))), /hostChanged/);
   assert.equal(sent.length, 1);
   assert.throws(() => connection.request({type: 'query', requestId: id}));
 });
@@ -403,13 +403,11 @@ test('NativeChannel enforces 15s connect timeout and 90s enrollment timeout', as
   assert.equal(onMessage, undefined);
 });
 
-test('NativeChannel enrollment pairing expires at 90s rather than 120s', async t => {
-  t.mock.timers.enable({apis: ['setTimeout']});
+async function createNoiseChannelHarness(t) {
   const nodeCrypto = await import('node:crypto');
   const {NativeChannel} = await import('../crypto/channel.mjs');
   const {readFile} = await import('node:fs/promises');
-  const wasmUrl = new URL('../crypto/noise.wasm', import.meta.url);
-  const wasmBytes = await readFile(wasmUrl);
+  const wasmBytes = await readFile(new URL('../crypto/noise.wasm', import.meta.url));
   const origChrome = globalThis.chrome;
   const origIndexedDB = globalThis.indexedDB;
   const origLocation = globalThis.location;
@@ -425,7 +423,6 @@ test('NativeChannel enrollment pairing expires at 90s rather than 120s', async t
     headers: {'Content-Type': 'application/wasm'},
   }));
 
-  // Minimal Noise_XX_25519_AESGCM_SHA256 responder using Node crypto to drive NativeChannel into pairing.
   const sha256 = data => nodeCrypto.createHash('sha256').update(data).digest();
   const hmacSha256 = (key, data) => nodeCrypto.createHmac('sha256', key).update(data).digest();
   const hkdf2 = (ck, ikm) => {
@@ -457,18 +454,9 @@ test('NativeChannel enrollment pairing expires at 90s rather than 120s', async t
 
   const origin = 'chrome-extension://ilbggiplepcnckedpafmnenhdgjobpab';
   const hostStatic = nodeCrypto.generateKeyPairSync('x25519');
-  const hostEphemeral = nodeCrypto.generateKeyPairSync('x25519');
-  const protocolName = Buffer.from('Noise_XX_25519_AESGCM_SHA256');
-  let ck = Buffer.alloc(32);
-  protocolName.copy(ck);
-  let h = sha256(Buffer.concat([ck, Buffer.from(`Keelune/Chrome/v1\n${origin}/`)]));
-  let step = 0;
-  let k;
-  let clientSendKey;
-  let hostSendKey;
-  let onMessage;
-
+  const seenClientPublicKeys = [];
   let storedRecord;
+  let dbExists = false;
   Object.defineProperty(globalThis, 'location', {
     configurable: true,
     value: {protocol: 'chrome-extension:', origin},
@@ -479,9 +467,7 @@ test('NativeChannel enrollment pairing expires at 90s rather than 120s', async t
       queueMicrotask(() => {
         const db = {
           close() {},
-          createObjectStore() {
-            return {put(val) { storedRecord = val; }};
-          },
+          createObjectStore() { return {put(val) { storedRecord = val; }}; },
           transaction() {
             const tx = {
               objectStore() {
@@ -495,6 +481,7 @@ test('NativeChannel enrollment pairing expires at 90s rather than 120s', async t
                     });
                     return getReq;
                   },
+                  put(val) { storedRecord = val; },
                 };
               },
             };
@@ -502,7 +489,12 @@ test('NativeChannel enrollment pairing expires at 90s rather than 120s', async t
           },
         };
         req.result = db;
-        req.onupgradeneeded?.({oldVersion: 0});
+        if (!dbExists) {
+          req.transaction = {abort() { req.error = new Error('Upgrade aborted'); }};
+          req.onupgradeneeded?.({oldVersion: 0});
+          if (req.error) return req.onerror?.();
+          dbExists = true;
+        }
         req.onsuccess?.();
       });
       return req;
@@ -512,47 +504,66 @@ test('NativeChannel enrollment pairing expires at 90s rather than 120s', async t
     runtime: {
       id: 'ilbggiplepcnckedpafmnenhdgjobpab',
       getURL: () => `${origin}/`,
-      connectNative: () => ({
-        postMessage(pkt) {
-          const msg = Buffer.from(pkt.body, 'base64url');
-          if (step === 0) {
-            step = 1;
-            const eClient = msg.subarray(0, 32);
-            const payload = msg.subarray(32);
-            h = sha256(Buffer.concat([h, eClient]));
-            h = sha256(Buffer.concat([h, payload]));
-            const eHost = rawX25519(hostEphemeral.publicKey);
-            h = sha256(Buffer.concat([h, eHost]));
-            [ck, k] = hkdf2(ck, dh(hostEphemeral.privateKey, eClient));
-            const encS = aead(true, k, 0, h, rawX25519(hostStatic.publicKey));
-            h = sha256(Buffer.concat([h, encS]));
-            [ck, k] = hkdf2(ck, dh(hostStatic.privateKey, eClient));
-            const encCap = aead(true, k, 0, h, Buffer.from([0, 0, 0, 31]));
-            h = sha256(Buffer.concat([h, encCap]));
-            queueMicrotask(() => onMessage(frame('handshake', Buffer.concat([eHost, encS, encCap]))));
-          } else if (step === 1) {
-            step = 2;
-            const sClient = aead(false, k, 1, h, msg.subarray(0, 48));
-            h = sha256(Buffer.concat([h, msg.subarray(0, 48)]));
-            [ck, k] = hkdf2(ck, dh(hostEphemeral.privateKey, sClient));
-            aead(false, k, 0, h, msg.subarray(48));
-            h = sha256(Buffer.concat([h, msg.subarray(48)]));
-            [clientSendKey, hostSendKey] = hkdf2(ck, Buffer.alloc(0));
-          } else if (step === 2) {
-            step = 3;
-            const req = JSON.parse(aead(false, clientSendKey, 0, Buffer.alloc(0), msg).toString('utf8'));
-            assert.deepEqual(req, {type: 'auth', pinned: false});
-            const reply = aead(true, hostSendKey, 0, Buffer.alloc(0), Buffer.from('{"type":"auth","pinned":false}'));
-            queueMicrotask(() => onMessage(frame('transport', reply)));
-          }
-        },
-        disconnect() {},
-        onDisconnect: {addListener() {}},
-        onMessage: {addListener(fn) { onMessage = fn; }},
-      }),
+      connectNative: () => {
+        const hostEphemeral = nodeCrypto.generateKeyPairSync('x25519');
+        const protocolName = Buffer.from('Noise_XX_25519_AESGCM_SHA256');
+        let ck = Buffer.alloc(32);
+        protocolName.copy(ck);
+        let h = sha256(Buffer.concat([ck, Buffer.from(`Keelune/Chrome/v1\n${origin}/`)]));
+        let step = 0;
+        let k;
+        let clientSendKey;
+        let hostSendKey;
+        let onMessage;
+        return {
+          postMessage(pkt) {
+            const msg = Buffer.from(pkt.body, 'base64url');
+            if (step === 0) {
+              step = 1;
+              const eClient = msg.subarray(0, 32);
+              const payload = msg.subarray(32);
+              h = sha256(Buffer.concat([h, eClient]));
+              h = sha256(Buffer.concat([h, payload]));
+              const eHost = rawX25519(hostEphemeral.publicKey);
+              h = sha256(Buffer.concat([h, eHost]));
+              [ck, k] = hkdf2(ck, dh(hostEphemeral.privateKey, eClient));
+              const encS = aead(true, k, 0, h, rawX25519(hostStatic.publicKey));
+              h = sha256(Buffer.concat([h, encS]));
+              [ck, k] = hkdf2(ck, dh(hostStatic.privateKey, eClient));
+              const encCap = aead(true, k, 0, h, Buffer.from([0, 0, 0, 31]));
+              h = sha256(Buffer.concat([h, encCap]));
+              queueMicrotask(() => onMessage(frame('handshake', Buffer.concat([eHost, encS, encCap]))));
+            } else if (step === 1) {
+              step = 2;
+              const sClient = aead(false, k, 1, h, msg.subarray(0, 48));
+              seenClientPublicKeys.push(Buffer.from(sClient));
+              h = sha256(Buffer.concat([h, msg.subarray(0, 48)]));
+              [ck, k] = hkdf2(ck, dh(hostEphemeral.privateKey, sClient));
+              aead(false, k, 0, h, msg.subarray(48));
+              h = sha256(Buffer.concat([h, msg.subarray(48)]));
+              [clientSendKey, hostSendKey] = hkdf2(ck, Buffer.alloc(0));
+            } else if (step === 2) {
+              step = 3;
+              const req = JSON.parse(aead(false, clientSendKey, 0, Buffer.alloc(0), msg).toString('utf8'));
+              assert.deepEqual(req, {type: 'auth', pinned: false});
+              const reply = aead(true, hostSendKey, 0, Buffer.alloc(0), Buffer.from('{"type":"auth","pinned":false}'));
+              queueMicrotask(() => onMessage(frame('transport', reply)));
+            }
+          },
+          disconnect() {},
+          onDisconnect: {addListener() {}},
+          onMessage: {addListener(fn) { onMessage = fn; }},
+        };
+      },
     },
     storage: {local: {async setAccessLevel() {}}},
   };
+  return {NativeChannel, seenClientPublicKeys};
+}
+
+test('NativeChannel enrollment pairing expires at 90s rather than 120s', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const {NativeChannel} = await createNoiseChannelHarness(t);
 
   const states = [];
   const channel = new NativeChannel({onState: s => states.push(s)});
@@ -568,6 +579,34 @@ test('NativeChannel enrollment pairing expires at 90s rather than 120s', async t
   assert.equal(channel.state.status, 'pairing');
   t.mock.timers.tick(1);
   assert.deepEqual(channel.state, {status: 'unavailable'});
+});
+
+test('NativeChannel reports hostChanged on host pin mismatch and only resets identity from hostChanged', async t => {
+  const {NativeChannel, seenClientPublicKeys} = await createNoiseChannelHarness(t);
+  const {loadIdentity, pinHost} = await import('../crypto/identity.mjs');
+  const oldHost = new Uint8Array(32).fill(11);
+  const initial = await loadIdentity();
+  await pinHost(initial.privateKey, oldHost);
+
+  const channel = new NativeChannel();
+  // Calling resetHost before observing hostChanged must NOT wipe the existing pin.
+  assert.deepEqual(await channel.connect({pair: true, resetHost: true}), {status: 'hostChanged'});
+  assert.deepEqual((await loadIdentity()).pin, oldHost);
+  assert.equal(seenClientPublicKeys.length, 0);
+
+  // Calling retry without resetHost from hostChanged must still fail closed.
+  assert.deepEqual(await channel.connect({pair: true}), {status: 'hostChanged'});
+  assert.deepEqual((await loadIdentity()).pin, oldHost);
+  assert.equal(seenClientPublicKeys.length, 0);
+
+  // Explicit resetHost from hostChanged rotates local identity and enters pairing.
+  const pairing = await channel.connect({pair: true, resetHost: true});
+  assert.equal(pairing.status, 'pairing');
+  assert.match(pairing.pairingId, /^[A-Za-z0-9_-]{22}$/);
+  assert.equal((await loadIdentity()).pin, null);
+  assert.ok(!Buffer.from((await loadIdentity()).privateKey).equals(initial.privateKey));
+  assert.equal(seenClientPublicKeys.length, 1);
+  channel.cancelPairing({pairingId: pairing.pairingId});
 });
 
 test('connection request() times out at 60s rather than 90s', async t => {

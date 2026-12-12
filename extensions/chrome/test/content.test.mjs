@@ -15,6 +15,7 @@ function documentPort() {
     constructor(tagName) {
       this.tagName = tagName.toUpperCase();
       this.style = {};
+      this.dataset = {};
       this.children = [];
       this.listeners = {};
       this.events = [];
@@ -116,6 +117,8 @@ function documentPort() {
       }
       observe() {}
     },
+    setTimeout: fn => { return { callback: fn }; },
+    clearTimeout() {},
     requestAnimationFrame: (fn) => {
       nextFrame = fn;
     },
@@ -138,7 +141,7 @@ function documentPort() {
             targets.push(m.marker);
             return { status: 'ready', candidates: [] };
           }
-          if (m.op === 'release') return { status: 'filled' };
+          if (m.op === 'release') return { status: m.intent === 'copyTotp' ? 'copied' : 'filled' };
           return { status: 'cancelled' };
         },
       },
@@ -199,6 +202,10 @@ function documentPort() {
       fn?.();
     },
     documentMessage,
+    toast(message, sender = { id: 'fixture' }) {
+      worker({ action: 'toast', ...message }, sender, () => {});
+      return host.shadow.children[1].children[2];
+    },
     deliver(message, sender = { id: 'fixture' }) {
       let response;
       worker({ action: 'document', ...message }, sender, value => { response = value; });
@@ -276,6 +283,41 @@ test('the single trigger follows editable fields; ordinary input hides it', asyn
   assert.equal(page.trigger.hidden, true);
 });
 
+test('hovering a non-login input does not hide the focused login trigger', () => {
+  const page = documentPort();
+  page.doc.emit('focusin', { target: page.password });
+  page.refresh();
+  const search = new page.ctx.HTMLInputElement('search', 'text');
+  page.fields.push(search);
+  page.doc.emit('pointerover', { target: search });
+  page.refresh();
+  assert.equal(page.trigger.hidden, false);
+});
+
+test('TOTP card can copy with the fill offer without writing to the page', async () => {
+  const page = documentPort();
+  page.doc.emit('focusin', { target: page.otp });
+  page.refresh();
+  page.trigger.emit('click');
+  await settle();
+  assert.equal((await page.options.release({ entryToken: 'pick', intent: 'copyTotp' })).status, 'copied');
+  assert.equal(page.sent.at(-1).intent, 'copyTotp');
+  assert.equal(page.sent.at(-1).fieldSet, 'totp');
+  assert.ok(page.fields.every(field => field.value === ''));
+});
+
+test('only worker messages can show non-sensitive shortcut feedback', () => {
+  const page = documentPort();
+  const toast = page.toast({ title: 'Not allowed' }, { id: 'page' });
+  assert.equal(toast.hidden, true);
+  page.toast({ title: 'Not allowed' }, { id: 'fixture', tab: { id: 1 } });
+  assert.equal(toast.hidden, true);
+  page.toast({ title: '已保存到密码库', tone: 'success' });
+  assert.equal(toast.hidden, false);
+  assert.equal(toast.dataset.tone, 'success');
+  assert.equal(toast.textContent, '已保存到密码库');
+});
+
 test('an already applied selection cannot write into a form again', async () => {
   const page = documentPort();
   page.trigger.emit('click');
@@ -292,11 +334,42 @@ test('only an explicit connection retry can request authorization after a shortc
   const page = documentPort();
   await page.documentMessage({ op: 'shortcut' });
   await settle();
-  await page.options.query({ search: 'fixture' });
+  await page.options.query({ search: 'fixture', pair: true, resetHost: true });
   await page.options.retry();
   await page.options.retry({ pair: true });
-  assert.deepEqual(page.sent.filter(message => message.op === 'query').map(message => message.pair),
-    [false, false, false, true]);
+  await page.options.retry({ pair: true, resetHost: true });
+  const queries = page.sent.filter(message => message.op === 'query');
+  assert.deepEqual(queries.map(message => message.pair), [false, true, false, true, true]);
+  assert.deepEqual(queries.map(message => message.resetHost), [false, false, false, false, true]);
+});
+
+test('popup retry with opening true initializes selection and preserves resetHost', async () => {
+  const page = documentPort();
+  await page.deliver({
+    op: 'popup',
+    command: 'retry',
+    opening: true,
+    pair: true,
+    resetHost: true,
+    contextKey: 'late-form',
+  });
+  const queries = page.sent.filter(message => message.op === 'query');
+  assert.equal(queries.length, 1);
+  assert.equal(queries[0].pair, true);
+  assert.equal(queries[0].resetHost, true);
+
+  await page.deliver({
+    op: 'popup',
+    command: 'open',
+    opening: true,
+    pair: true,
+    resetHost: true,
+    contextKey: 'open-cannot-reset',
+  });
+  const afterOpen = page.sent.filter(message => message.op === 'query');
+  assert.equal(afterOpen.length, 2);
+  assert.equal(afterOpen[1].pair, true);
+  assert.equal(afterOpen[1].resetHost, false);
 });
 
 

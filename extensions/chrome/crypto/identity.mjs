@@ -97,19 +97,22 @@ async function unseal({ key, iv, ciphertext }) {
   }
 }
 
+async function createSealedIdentity() {
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false,
+    ['encrypt', 'decrypt']);
+  const privateKey = crypto.getRandomValues(new Uint8Array(32));
+  try {
+    return await seal(key, privateKey);
+  } finally {
+    privateKey.fill(0);
+  }
+}
+
 export async function loadIdentity() {
   // Prepare a candidate before opening the database so creation and the first
   // record commit in the same version-change transaction. Only the creator's
   // candidate is used. A missing record in an existing database is an error.
-  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false,
-    ['encrypt', 'decrypt']);
-  const privateKey = crypto.getRandomValues(new Uint8Array(32));
-  let initial;
-  try {
-    initial = await seal(key, privateKey);
-  } finally {
-    privateKey.fill(0);
-  }
+  const initial = await createSealedIdentity();
   const db = await openDatabase(initial);
   try {
     return await unseal(await accessRecord(db));
@@ -176,6 +179,32 @@ export async function pinHost(expectedPrivateKey, remote, signal) {
     }
   } finally {
     expected.fill(0);
+    db?.close();
+  }
+}
+
+export async function resetIdentity(signal) {
+  signal?.throwIfAborted();
+  let db;
+  try {
+    db = await openDatabase(null);
+    const observed = await accessRecord(db, null, signal);
+    const current = await unseal(observed);
+    let hasPin;
+    try {
+      hasPin = current.pin !== null;
+    } finally {
+      current.privateKey.fill(0);
+    }
+    if (!hasPin) return;
+    signal?.throwIfAborted();
+    const replacement = await createSealedIdentity();
+    await accessRecord(db, record => {
+      if (sameBytes(record.iv, observed.iv) && sameBytes(record.ciphertext, observed.ciphertext)) {
+        return replacement;
+      }
+    }, signal);
+  } finally {
     db?.close();
   }
 }

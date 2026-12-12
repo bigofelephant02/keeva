@@ -183,6 +183,44 @@ test('switching origin clears an iframe relay even when the new top origin equal
   assert.equal(Object.hasOwn(f.sent.at(-1), 'relayRef'), false);
 });
 
+test('TOTP fill offers allow clipboard-only release without allowing the reverse', async () => {
+  const f = fixture();
+  f.native.request = async msg => {
+    f.sent.push(msg);
+    return msg.type === 'query'
+      ? { type: 'candidates', requestId: msg.requestId, items: [{ entryToken: 'code-only', hasTotp: true }] }
+      : { type: 'copied', requestId: msg.requestId };
+  };
+  const op = (name, intent, extra = {}) => f.operation(name, { fieldSet: 'totp', intent, ...extra });
+  await op('query', 'fill');
+  assert.equal((await op('release', 'copyTotp', { entryToken: 'code-only' })).status, 'copied');
+  assert.equal(f.sent.at(-1).intent, 'copyTotp');
+  assert.equal(f.deliveries.some(d => d.msg.op === 'apply'), false);
+  await op('query', 'copyTotp');
+  const count = f.sent.length;
+  assert.equal((await op('release', 'fill', { entryToken: 'code-only' })).status, 'cancelled');
+  assert.equal(f.sent.length, count);
+});
+
+test('a copy downgrade remains copy-only through cross-site confirmation', async () => {
+  const f = fixture();
+  f.native.request = async msg => {
+    f.sent.push(msg);
+    if (msg.type === 'query') return { type: 'candidates', requestId: msg.requestId, items: [{ entryToken: 'code', hasTotp: true }] };
+    return msg.confirmationToken
+      ? { type: 'copied', requestId: msg.requestId }
+      : { type: 'confirmOrigin', requestId: msg.requestId, confirmationToken: 'confirm-copy', ...msg.context };
+  };
+  const op = (name, intent, extra = {}) => f.operation(name, { fieldSet: 'totp', intent, ...extra });
+  await op('query', 'fill');
+  const confirmed = await op('release', 'copyTotp', { entryToken: 'code' });
+  assert.equal(confirmed.status, 'confirmation');
+  assert.equal(confirmed.intent, 'copyTotp');
+  assert.equal((await op('release', 'fill', { entryToken: 'code', confirmationToken: 'confirm-copy' })).status, 'cancelled');
+  assert.equal((await op('release', 'copyTotp', { entryToken: 'code', confirmationToken: 'confirm-copy' })).status, 'copied');
+  assert.equal(f.deliveries.some(d => d.msg.op === 'apply'), false);
+});
+
 test('copying a code sends no credential data to the page', async () => {
   const f = fixture();
   const op = (name, extra = {}) => f.operation(name, { fieldSet: 'totp', intent: 'copyTotp', ...extra });
@@ -235,8 +273,16 @@ test('the field trigger can authorize, while a normal query cannot open or cance
   f.native.cancelPairing = async request => calls.push(request);
   assert.deepEqual(await f.operation('query'), { status: 'unpaired' });
   assert.deepEqual(await f.operation('query', { pair: true }), waiting);
+  assert.deepEqual(await f.operation('query', { pair: true, resetHost: true }), waiting);
+  assert.deepEqual(await f.operation('query', { resetHost: true }), { status: 'unpaired' });
   await f.operation('cancelPairing', { pairingId: waiting.pairingId });
-  assert.deepEqual(calls, [{ pair: false }, { pair: true }, { pairingId: waiting.pairingId }]);
+  assert.deepEqual(calls, [
+    { pair: false },
+    { pair: true },
+    { pair: true, resetHost: true },
+    { pair: false },
+    { pairingId: waiting.pairingId },
+  ]);
   assert.deepEqual(f.sent, []);
 });
 

@@ -63,7 +63,7 @@ export class EncryptedConnection {
   handleHandshake(plain) {
     if (plain.length !== 4) { plain.fill(0); throw invalidChannelMessage(); }
     this.capabilities = new DataView(plain.buffer, plain.byteOffset, 4).getUint32(0) & CAPABILITY_MASK;
-    if (this.identity.pin && !equalBytes(this.identity.pin, this.noise.peer())) throw new Error('revoked');
+    if (this.identity.pin && !equalBytes(this.identity.pin, this.noise.peer())) throw new Error('hostChanged');
     this.write('handshake', new Uint8Array());
     this.binding = this.noise.finish();
     this.phase = 'auth';

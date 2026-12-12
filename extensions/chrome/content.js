@@ -29,14 +29,27 @@
   const mark = document.createElement('img');
   mark.src = KeeluneAssets.brandUrl;
   mark.alt = '';
-  mark.width = mark.height = 24;
+  mark.width = mark.height = 20;
   trigger.append(mark);
   const panel = document.createElement('div');
   panel.style.cssText =
     'position:fixed;pointer-events:auto;width:min(340px, 96vw);max-height:70vh;overflow:auto';
-  surface.append(trigger, panel);
+  const toast = document.createElement('div');
+  toast.className = 'kl-toast';
+  toast.hidden = true;
+  toast.setAttribute('role', 'status');
+  surface.append(trigger, panel, toast);
   root.append(sheet, surface);
-  let anchor, selection, menu, scheduled, appearance, cancelledTarget, hoverField;
+  let anchor, selection, menu, scheduled, appearance, cancelledTarget, hoverField, toastTimer;
+
+  function showToast(message) {
+    clearTimeout(toastTimer);
+    if (!host.isConnected) document.documentElement.append(host);
+    toast.textContent = [message.title, message.text].filter(Boolean).join(' ');
+    toast.dataset.tone = ['info', 'success', 'warning', 'error'].includes(message.tone) ? message.tone : 'info';
+    toast.hidden = false;
+    toastTimer = setTimeout(() => { toast.hidden = true; toast.textContent = ''; }, 3600);
+  }
 
   function fillWebTotp(code) {
     if (isOpaqueOrigin() || typeof code !== 'string' || !/^\d{6,8}$/.test(code)) return { filled: false };
@@ -82,9 +95,9 @@
     if (hoverField) {
       const hovered = hoverField;
       hoverField = null;
-      if (hovered.isConnected) {
-        cancelledTarget = !plan(collection, hovered);
-        if (!cancelledTarget) anchor = hovered;
+      if (hovered.isConnected && plan(collection, hovered)) {
+        cancelledTarget = false;
+        anchor = hovered;
       }
     }
     if (!plan(collection, anchor)) anchor = initialField(collection);
@@ -103,8 +116,10 @@
       return;
     }
     if (!host.isConnected) document.documentElement.append(host);
-    trigger.style.left = `${Math.max(0, Math.min(innerWidth - 26, rect.right - 30))}px`;
-    trigger.style.top = `${Math.max(0, Math.min(innerHeight - 26, rect.top + (rect.height - 26) / 2))}px`;
+    const size = Math.max(24, Math.min(30, Math.round(rect.height - 4)));
+    trigger.style.width = trigger.style.height = `${size}px`;
+    trigger.style.left = `${Math.max(0, Math.min(innerWidth - size, rect.right - size - 4))}px`;
+    trigger.style.top = `${Math.max(0, Math.min(innerHeight - size, rect.top + (rect.height - size) / 2))}px`;
     panel.style.left = `${Math.max(4, Math.min(rect.left, innerWidth - Math.min(340, innerWidth * 0.96) - 4))}px`;
     const below = innerHeight - rect.bottom;
     panel.style.top = below < 180 && rect.top > below ? 'auto' : `${Math.max(0, rect.bottom + 4)}px`;
@@ -142,21 +157,24 @@
   async function operate(op, params = {}, initialCollection) {
     const current = selection;
     if (!current || !valid(current.marker, current.plan.fieldSet, initialCollection)) return { status: 'cancelled' };
-    if (op === 'release' && params.intent !== current.intent) return { status: 'cancelled' };
+    const allowTotpCopy = op === 'release' && current.plan.fieldSet === 'totp' && current.intent === 'fill' && params.intent === 'copyTotp';
+    if (op === 'release' && params.intent !== current.intent && !allowTotpCopy) return { status: 'cancelled' };
     if (op === 'query' || op === 'retry') current.intent = params.intent ?? 'fill';
     const view = await send({
       action: 'field',
       op: op === 'retry' ? 'query' : op,
       marker: current.marker,
       fieldSet: current.plan.fieldSet,
-      intent: current.intent,
+      intent: allowTotpCopy ? 'copyTotp' : current.intent,
       pair: params.pair === true,
+      resetHost: op === 'retry' && params.pair === true && params.resetHost === true,
       pairingId: params.pairingId,
       search: params.search,
       entryToken: params.entryToken,
       confirmationToken: params.confirmationToken,
     });
     if (current !== selection) return { status: 'cancelled' };
+    if (view.status === 'confirmation' && view.intent === 'copyTotp') current.intent = 'copyTotp';
     if (view.status === 'filled') {
       const group = forms().find((form) => Object.values(form).includes(current.field));
       const next = current.plan.fieldSet !== 'totp' && group?.totp && !group.totp.value ? group.totp : null;
@@ -242,7 +260,8 @@
   }
 
   function handlePopupCommand(msg, respond) {
-    if (msg.command !== 'open' && (!selection || selection.contextKey !== msg.contextKey)) {
+    const isOpen = msg.command === 'open' || msg.opening === true;
+    if (!isOpen && (!selection || selection.contextKey !== msg.contextKey)) {
       respond({ status: 'cancelled' });
       return false;
     }
@@ -251,8 +270,8 @@
       respond({ status: 'cancelled' });
       return false;
     }
-    const collection = msg.command === 'open' ? begin(msg.contextKey) : undefined;
-    if (msg.command === 'open' && !collection) {
+    const collection = isOpen ? begin(msg.contextKey) : undefined;
+    if (isOpen && !collection) {
       respond({ status: 'unsupported' });
       return false;
     }
@@ -321,6 +340,7 @@
   });
   chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     if (sender.id !== chrome.runtime.id || sender.tab) return;
+    if (msg.action === 'toast') return showToast(msg);
     if (msg.action === 'appearanceChanged') return theme(msg.appearance);
     if (msg.action === 'pairingEnded') return menu?.pairingEnded(msg);
     if (msg.action === 'invalidate') return close();

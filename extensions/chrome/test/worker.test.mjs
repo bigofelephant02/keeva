@@ -25,12 +25,21 @@ test('toolbar actions stay attached to the document selected when the popup open
   const message = (op) => ({ action: 'popup', op, contextKey: 'fixture-context' });
   assert.equal((await router.message(message('open'), popup)).status, 'ready');
   assert.equal(calls.at(-1).msg.pair, true);
+  assert.equal(calls.at(-1).msg.resetHost, false);
   await router.message({ ...message('retry'), pair: true }, popup);
   assert.equal(calls.at(-1).msg.pair, true);
+  assert.equal(calls.at(-1).msg.resetHost, false);
+  await router.message({ ...message('retry'), pair: true, resetHost: true }, popup);
+  assert.equal(calls.at(-1).msg.command, 'retry');
+  assert.equal(calls.at(-1).msg.opening, false);
+  assert.equal(calls.at(-1).msg.pair, true);
+  assert.equal(calls.at(-1).msg.resetHost, true);
   await router.message(message('retry'), popup);
   assert.equal(calls.at(-1).msg.pair, false);
-  await router.message({ ...message('query'), pair: true }, popup);
+  assert.equal(calls.at(-1).msg.resetHost, false);
+  await router.message({ ...message('query'), pair: true, resetHost: true }, popup);
   assert.equal(calls.at(-1).msg.pair, false);
+  assert.equal(calls.at(-1).msg.resetHost, false);
   currentTab = 10;
   assert.equal((await router.message(message('release'), popup)).status, 'cancelled');
   assert.equal(
@@ -41,6 +50,44 @@ test('toolbar actions stay attached to the document selected when the popup open
     (await router.message(message('open'), { ...popup, tab: { id: 8 }, url: 'https://fixture.test' })).status,
     'cancelled',
   );
+});
+
+test('popup retry re-discovering a form preserves command retry and resetHost', async () => {
+  let hasForm = false;
+  const delivered = [];
+  const runtime = { id: 'test', getURL: (s) => `chrome-extension://test/${s}` };
+  const browser = {
+    runtime,
+    tabs: {
+      query: async () => [{ id: 8 }],
+      sendMessage: async (_id, msg) => {
+        if (msg.op === 'describe') return { supported: hasForm, focused: hasForm };
+        delivered.push(msg);
+        return { status: 'pairing', pairingId: 'fresh-pair' };
+      },
+    },
+    webNavigation: {
+      getAllFrames: async () => [
+        { frameId: 0, documentId: 'doc-1', documentLifecycle: 'active', url: 'https://fixture.test' },
+      ],
+    },
+  };
+  const channel = { connect: async () => ({ status: 'hostChanged' }) };
+  const router = createRouter(browser, {}, channel, async () => ({}));
+  const popup = { id: runtime.id, url: runtime.getURL('popup.html') };
+  const openView = await router.message({ action: 'popup', op: 'open', contextKey: 'late-form' }, popup);
+  assert.equal(openView.status, 'hostChanged');
+  hasForm = true;
+  const resetView = await router.message(
+    { action: 'popup', op: 'retry', pair: true, resetHost: true, contextKey: 'late-form' },
+    popup,
+  );
+  assert.equal(resetView.status, 'pairing');
+  assert.equal(delivered.length, 1);
+  assert.equal(delivered[0].command, 'retry');
+  assert.equal(delivered[0].opening, true);
+  assert.equal(delivered[0].pair, true);
+  assert.equal(delivered[0].resetHost, true);
 });
 
 
@@ -61,8 +108,17 @@ test('toolbar opening can authorize without a target page and cancellation uses 
   assert.deepEqual(view, { ...waiting, appearance: {} });
   assert.equal((await router.message({ ...message, op: 'retry' }, popup)).status, 'unpaired');
   assert.deepEqual(await router.message({ ...message, op: 'retry', pair: true }, popup), view);
+  assert.deepEqual(await router.message({ ...message, op: 'retry', pair: true, resetHost: true }, popup), view);
+  assert.deepEqual(await router.message({ ...message, op: 'open', resetHost: true }, popup), view);
   await router.message({ ...message, op: 'cancelPairing', pairingId: view.pairingId }, popup);
-  assert.deepEqual(calls, [{ pair: true }, { pair: false }, { pair: true }, { pairingId: waiting.pairingId }]);
+  assert.deepEqual(calls, [
+    { pair: true },
+    { pair: false },
+    { pair: true },
+    { pair: true, resetHost: true },
+    { pair: true },
+    { pairingId: waiting.pairingId },
+  ]);
 });
 
 
@@ -128,6 +184,28 @@ test('capture permission is activeTab, host_permissions and web_accessible_resou
     'content.js',
   ]);
   assert.ok(manifest.commands['scan-totp-qr']);
+});
+
+test('popup and scanning distinguish ordinary pages from protected browser pages', async () => {
+  const runtime = { id: 'fixture', getURL: name => `chrome-extension://fixture/${name}` };
+  for (const url of ['https://fixture.test/security', 'chrome://settings']) {
+    const browser = {
+      runtime,
+      tabs: { query: async () => [{ id: 7 }], sendMessage: async () => ({ supported: false, hasTotp: false }) },
+      webNavigation: { getAllFrames: async () => [{ frameId: 0, documentId: 'top', documentLifecycle: 'active', url }] },
+    };
+    const router = createRouter(browser, { beginWebTotp: async () => ({ status: 'webTotpPending' }) },
+      { connect: async () => ({ status: 'ready' }) }, async () => ({}));
+    const ordinary = url.startsWith('https:');
+    const view = await router.message({ action: 'popup', contextKey: 'popup', op: 'open' },
+      { id: runtime.id, url: runtime.getURL('popup.html') });
+    assert.equal(view.status, 'unsupported');
+    assert.equal(view.canWebTotp, ordinary);
+    assert.equal(view.origin, ordinary ? 'https://fixture.test' : undefined);
+    const scanned = await router.scanTotp(7);
+    assert.equal(scanned.status, ordinary ? 'webTotpPending' : 'webTotpError');
+    if (!ordinary) assert.equal(scanned.code, 'unsupported');
+  }
 });
 
 test('scan targets focused TOTP frame, unique TOTP child, or top fallback without guessing', async () => {
@@ -403,4 +481,217 @@ test('worker invalidate propagates preserveRequestId in popupChanged and uses ta
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.deepEqual(invalidatedArgs, ['keep-web-req', undefined]);
   assert.deepEqual(runtimeMessages.at(-1), { action: 'popupChanged', view: { status: 'cancelled' } });
+});
+
+test('pending shortcut feedback preserves save uncertainty and read-only causes', async t => {
+  const fixture = await shortcutWorker(t, () => ({ status: 'webTotpPending' }));
+  for (const code of ['readbackUncertain', 'readOnly']) {
+    fixture.command('scan-totp-qr', { id: 7 });
+    await settleShortcut();
+    fixture.emit({ status: 'webTotpError', code });
+    await settleShortcut();
+    const message = fixture.toasts.at(-1).message;
+    assert.ok(!message.title.includes('扫码'));
+    assert.ok(!message.text.includes('二维码'));
+    assert.ok(!message.text.includes('重试'));
+    if (code === 'readbackUncertain') {
+      assert.equal(message.title, '保存结果待确认');
+      assert.ok(message.text.includes('无法确认保存结果'));
+    } else {
+      assert.ok(message.text.includes('只读'));
+    }
+  }
+});
+
+test('shortcut and popup preserve the same error-code meaning', async t => {
+  await import('../ui_views.js');
+  const fixture = await shortcutWorker(t, () => ({ status: 'webTotpPending' }));
+  for (const code of ['readbackUncertain', 'readOnly', 'draftActive', 'saveBlocked', 'saveFailed', 'busy',
+    'cancelled', 'denied', 'unsupported', 'timeout', 'unavailable', 'noQrFound', 'notOtpAuth',
+    'unsupportedHotp', 'multipleQrCodes', 'invalidConfig', 'tooLarge', 'invalidImage', 'invalidUpload', 'unsupportedFormat']) {
+    fixture.command('scan-totp-qr', { id: 7 });
+    await settleShortcut();
+    const view = { status: 'webTotpError', code };
+    fixture.emit(view);
+    await settleShortcut();
+    const spec = KeeluneUIViews.resolveWebTotpSpec(view, true);
+    const message = fixture.toasts.at(-1).message;
+    assert.equal(message.title, spec.title, code);
+    assert.equal(message.text, spec.text || '', code);
+  }
+});
+
+test('shortcut completion distinguishes save from webpage fill', async t => {
+  const fixture = await shortcutWorker(t, () => ({ status: 'webTotpPending' }));
+  for (const filled of [true, false]) {
+    fixture.command('scan-totp-qr', { id: 7 });
+    await settleShortcut();
+    fixture.emit({ status: 'webTotpSaved', filled });
+    await settleShortcut();
+    const message = fixture.toasts.at(-1).message;
+    assert.equal(message.title, filled ? '已保存并填入验证码' : '已保存到密码库');
+    if (!filled) assert.ok(message.text.includes('条目详情'));
+  }
+});
+
+let shortcutFixtureId = 0;
+async function shortcutWorker(t, begin) {
+  const { AutofillBroker } = await import('../broker.mjs');
+  const originalChrome = globalThis.chrome;
+  const originalBegin = AutofillBroker.prototype.beginWebTotp;
+  const updates = [], toasts = [];
+  let command, messageListener, broker, opened = 0;
+  const event = () => ({ addListener() {} });
+  const top = { frameId: 0, documentId: 'top', url: 'https://fixture.test/security', documentLifecycle: 'active' };
+  AutofillBroker.prototype.beginWebTotp = async function(target, contextKey) {
+    broker = this;
+    return begin(this, target, contextKey);
+  };
+  globalThis.chrome = {
+    action: { openPopup: async () => { opened++; throw Error('Popup unavailable'); } },
+    runtime: { id: 'shortcut-fixture', getURL: name => `chrome-extension://shortcut-fixture/${name}`,
+      onMessage: { addListener(listener) { messageListener = listener; } }, sendMessage: async view => updates.push(view) },
+    storage: { local: { setAccessLevel: async () => {}, get: async () => ({}) } },
+    tabs: { query: async () => [{ id: 7 }], onRemoved: event(), onReplaced: event(),
+      sendMessage: async (tabId, message, options) => {
+        if (message.action === 'toast') toasts.push({ tabId, message, options });
+        return { hasTotp: false };
+      } },
+    webNavigation: { getAllFrames: async () => [top],
+      onBeforeNavigate: event(), onCommitted: event(), onHistoryStateUpdated: event(), onReferenceFragmentUpdated: event() },
+    commands: { onCommand: { addListener(listener) { command = listener; } } },
+  };
+  t.after(() => { globalThis.chrome = originalChrome; AutofillBroker.prototype.beginWebTotp = originalBegin; });
+  await import(`../worker.mjs?shortcut-notification-${shortcutFixtureId++}`);
+  return {
+    command, updates, toasts,
+    get opened() { return opened; },
+    emit(view) { broker.onWebTotp(view); },
+    popup(op) {
+      return new Promise(resolve => messageListener(
+        { action: 'popup', op, contextKey: 'popup-fixture' },
+        { id: 'shortcut-fixture', url: 'chrome-extension://shortcut-fixture/popup.html' }, resolve,
+      ));
+    },
+  };
+}
+const settleShortcut = () => new Promise(resolve => setImmediate(resolve));
+
+for (const status of ['webTotpLocked', 'webTotpError', 'offline', 'unpaired', 'revoked', 'hostChanged', 'cancelled']) {
+  test(`QR shortcut reports ${status} once to the original top frame`, async t => {
+    const fixture = await shortcutWorker(t, broker => {
+      broker.onWebTotp({ status: 'cancelled' });
+      broker.onWebTotp({ status });
+      return { status };
+    });
+    fixture.command('scan-totp-qr', { id: 7 });
+    await settleShortcut();
+    assert.equal(fixture.opened, 1);
+    assert.equal(fixture.toasts.length, 1);
+    assert.equal(fixture.toasts[0].tabId, 7);
+    assert.deepEqual(fixture.toasts[0].options, { frameId: 0 });
+    assert.deepEqual(Object.keys(fixture.toasts[0].message).sort(), ['action', 'text', 'title', 'tone']);
+    assert.ok(fixture.toasts[0].message.title.length > 0);
+    assert.ok(fixture.toasts[0].message.text.length > 0);
+    assert.ok(['info', 'warning', 'error'].includes(fixture.toasts[0].message.tone));
+    assert.ok(fixture.updates.some(message => message.action === 'webTotpChanged' && message.view.status === status));
+  });
+}
+
+test('pending QR shortcut reports saved once, with no popup-only notifications afterward', async t => {
+  const fixture = await shortcutWorker(t, broker => {
+    broker.onWebTotp({ status: 'webTotpPending' });
+    return { status: 'webTotpPending' };
+  });
+  fixture.command('scan-totp-qr', { id: 7 });
+  await settleShortcut();
+  assert.deepEqual(fixture.toasts, []);
+  fixture.emit({ status: 'webTotpSaved', filled: true });
+  fixture.emit({ status: 'webTotpSaved', filled: true });
+  await settleShortcut();
+  assert.equal(fixture.toasts.length, 1);
+  assert.equal(fixture.toasts[0].message.tone, 'success');
+  assert.equal(fixture.toasts[0].tabId, 7);
+  assert.deepEqual(fixture.toasts[0].options, { frameId: 0 });
+  await fixture.popup('webTotpBegin');
+  fixture.emit({ status: 'webTotpError', code: 'unavailable' });
+  await settleShortcut();
+  assert.equal(fixture.toasts.length, 1);
+  assert.equal(fixture.updates.at(-1).action, 'webTotpChanged');
+  assert.equal(fixture.updates.at(-1).view.status, 'webTotpError');
+});
+
+test('pending shortcut internal cancellation retains its error but not later popup errors', async t => {
+  const fixture = await shortcutWorker(t, () => ({ status: 'webTotpPending' }));
+  fixture.command('scan-totp-qr', { id: 7 });
+  await settleShortcut();
+  fixture.emit({ status: 'cancelled' });
+  fixture.emit({ status: 'webTotpError', code: 'unavailable' });
+  await settleShortcut();
+  assert.equal(fixture.toasts.length, 1);
+  assert.equal(fixture.toasts[0].message.tone, 'error');
+  fixture.command('scan-totp-qr', { id: 7 });
+  await settleShortcut();
+  fixture.emit({ status: 'cancelled' });
+  await settleShortcut();
+  await fixture.popup('webTotpBegin');
+  fixture.emit({ status: 'webTotpError', code: 'unavailable' });
+  await settleShortcut();
+  assert.equal(fixture.toasts.length, 1);
+});
+
+test('a fast QR terminal event before begin resolves is not lost or duplicated', async t => {
+  const fixture = await shortcutWorker(t, broker => {
+    broker.onWebTotp({ status: 'webTotpPending' });
+    broker.onWebTotp({ status: 'webTotpSaved', filled: false });
+    return { status: 'webTotpPending' };
+  });
+  fixture.command('scan-totp-qr', { id: 7 });
+  await settleShortcut();
+  assert.equal(fixture.toasts.length, 1);
+  assert.equal(fixture.toasts[0].message.tone, 'success');
+});
+
+test('invalid shortcut tabs and popup scans never receive shortcut toasts', async t => {
+  const fixture = await shortcutWorker(t, broker => {
+    broker.onWebTotp({ status: 'webTotpError', code: 'unavailable' });
+    return { status: 'webTotpError', code: 'unavailable' };
+  });
+  for (const id of [undefined, -1, 1.5]) {
+    fixture.command('scan-totp-qr', { id });
+    await settleShortcut();
+  }
+  await fixture.popup('webTotpBegin');
+  await settleShortcut();
+  assert.deepEqual(fixture.toasts, []);
+});
+
+test('a repeated QR shortcut cannot replace the pending shortcut original tab', async t => {
+  const fixture = await shortcutWorker(t, (broker, target) => {
+    broker.webTotp = { context: { tabId: target.tabId } };
+    broker.onWebTotp({ status: 'webTotpPending' });
+    return { status: 'webTotpPending' };
+  });
+  fixture.command('scan-totp-qr', { id: 7 });
+  await settleShortcut();
+  fixture.command('scan-totp-qr', { id: 9 });
+  await settleShortcut();
+  assert.equal(fixture.toasts.length, 1);
+  assert.equal(fixture.toasts[0].tabId, 9);
+  assert.equal(fixture.toasts[0].message.tone, 'error');
+  fixture.emit({ status: 'webTotpSaved', filled: false });
+  await settleShortcut();
+  assert.equal(fixture.toasts.length, 2);
+  assert.equal(fixture.toasts[1].tabId, 7);
+  assert.equal(fixture.toasts[1].message.tone, 'success');
+});
+
+test('QR shortcut still scans when the popup API is absent', async t => {
+  let began = 0;
+  const fixture = await shortcutWorker(t, () => { began++; return { status: 'offline' }; });
+  delete globalThis.chrome.action;
+  fixture.command('scan-totp-qr', { id: 7 });
+  await settleShortcut();
+  assert.equal(began, 1);
+  assert.equal(fixture.toasts.length, 1);
 });
