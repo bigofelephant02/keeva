@@ -588,3 +588,16 @@ fn cached_append_handle_reopens_on_inode_replacement_external_delete_rotation_an
         .collect();
     assert_eq!(ids, vec![70]);
 }
+
+#[test]
+fn clear_rejects_regular_file_at_diagnostics_dir_and_accepts_missing_dir() {
+    let dir = tempfile::tempdir().unwrap();
+    let diag_dir = dir.path().join(DIAGNOSTICS_DIR_NAME);
+    let logger = DiagnosticLogger::new();
+    logger.configure(diag_dir.clone(), false);
+
+    assert_eq!(logger.clear(), Ok(()));
+
+    fs::write(&diag_dir, b"not a directory").unwrap();
+    assert_eq!(logger.clear(), Err(DiagnosticClearError::Io));
+}
