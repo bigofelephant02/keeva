@@ -45,6 +45,17 @@ bool FlutterWindow::OnCreate() {
   if (!is_secondary_ && hwnd != nullptr) {
     ::DragAcceptFiles(hwnd, TRUE);
     wts_registered_ = ::WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) != FALSE;
+    tray_icon_.Attach(
+        hwnd,
+        keelune::win::kWmTrayIcon,
+        [this](const std::string& reference) {
+          if (platform_channel_) {
+            platform_channel_->EmitMenuSelected(reference);
+          }
+        },
+        [this]() {
+          return !platform_channel_ || platform_channel_->IsUiBlockedForTray();
+        });
   }
   if (!is_secondary_ && window_manager_ != nullptr) {
     window_manager_->SetMainWindow(this);
@@ -65,6 +76,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  tray_icon_.Remove();
   const HWND hwnd = GetHandle();
   if (wts_registered_ && hwnd != nullptr) {
     ::WTSUnRegisterSessionNotification(hwnd);
@@ -137,6 +149,14 @@ void FlutterWindow::RequestSecondaryClose() {
   }
 }
 
+bool FlutterWindow::SetStatusItem(
+    std::optional<keelune::win::TrayItemPresentation> presentation) {
+  if (is_secondary_) {
+    return false;
+  }
+  return tray_icon_.SetPresentation(std::move(presentation));
+}
+
 void FlutterWindow::HandleFileDrop(HDROP drop) {
   if (is_secondary_ || !platform_channel_ || drop == nullptr) {
     if (drop != nullptr) {
@@ -175,6 +195,11 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     ActivateWindow();
     return 0;
   }
+  const UINT taskbar_msg = tray_icon_.taskbar_created_message();
+  if (!is_secondary_ && taskbar_msg != 0 && message == taskbar_msg) {
+    tray_icon_.OnTaskbarCreated();
+    return 0;
+  }
 
   switch (message) {
     case keelune::win::kWmChannelCallback:
@@ -198,6 +223,12 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case keelune::win::kWmManagerWork:
       if (!is_secondary_ && window_manager_ != nullptr) {
         window_manager_->FlushDeferredTasks();
+      }
+      return 0;
+
+    case keelune::win::kWmTrayIcon:
+      if (!is_secondary_) {
+        tray_icon_.HandleTrayMessage(lparam);
       }
       return 0;
 

@@ -448,6 +448,9 @@ void WindowManager::CompleteTermination(
   }
   termination_draining_ = true;
   held_.RemoveAll();
+  if (main_window_ != nullptr) {
+    main_window_->ClearTrayIcon();
+  }
 
   for (auto& pair : pending_reopens_) {
     for (auto& pending : pair.second) {

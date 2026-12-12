@@ -14,6 +14,8 @@
 
 #include "clipboard_store.h"
 #include "file_store.h"
+#include "screen_capture.h"
+#include "tray_icon.h"
 
 namespace keelune::win {
 
@@ -77,6 +79,15 @@ void HandleClipboardClearCall(
 void HandleClipboardReadImageCall(
     HWND owner,
     const flutter::EncodableMap* args,
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+
+std::optional<TrayItemPresentation> ParseTrayItemPresentation(
+    const flutter::EncodableValue* value);
+
+void HandleCaptureScreenImageCall(
+    HWND owner,
+    const flutter::EncodableMap* args,
+    const AsyncRunner& run_async,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
 
 }  // namespace keelune::win

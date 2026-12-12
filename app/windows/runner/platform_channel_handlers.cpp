@@ -387,4 +387,111 @@ void HandleClipboardReadImageCall(
   }
 }
 
+std::optional<TrayItemPresentation> ParseTrayItemPresentation(
+    const flutter::EncodableValue* value) {
+  const auto* fields = AsArgMap(value);
+  if (fields == nullptr) {
+    return std::nullopt;
+  }
+  auto header = GetStringArg(fields, "header");
+  const auto* actions_val = FindArg(fields, "actions");
+  if (!header.has_value() || actions_val == nullptr) {
+    return std::nullopt;
+  }
+  const auto* actions_list = std::get_if<flutter::EncodableList>(actions_val);
+  if (actions_list == nullptr) {
+    return std::nullopt;
+  }
+  TrayItemPresentation presentation;
+  presentation.header = std::move(*header);
+  presentation.actions.reserve(actions_list->size());
+  for (const auto& entry_val : *actions_list) {
+    const auto* entry = AsArgMap(&entry_val);
+    if (entry == nullptr) {
+      return std::nullopt;
+    }
+    auto id = GetStringArg(entry, "id");
+    auto title = GetStringArg(entry, "title");
+    auto enabled = GetBoolArg(entry, "enabled");
+    auto reference = GetStringArg(entry, "reference");
+    if (!id.has_value() || !title.has_value() || !enabled.has_value() ||
+        !reference.has_value()) {
+      return std::nullopt;
+    }
+    if (*enabled && reference->empty()) {
+      return std::nullopt;
+    }
+    presentation.actions.push_back(TrayAction{
+        std::move(*id),
+        std::move(*title),
+        *enabled,
+        std::move(*reference),
+    });
+  }
+  if (!presentation.IsValid()) {
+    return std::nullopt;
+  }
+  return presentation;
+}
+
+void HandleCaptureScreenImageCall(
+    HWND owner,
+    const flutter::EncodableMap* args,
+    const AsyncRunner& run_async,
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+  auto max_edge = GetIntArg(args, "maxEdgePx");
+  auto max_bytes = GetIntArg(args, "maxBytes");
+  if (!max_edge.has_value() || *max_edge <= 0 || !max_bytes.has_value() || *max_bytes <= 0) {
+    result->Error("failed");
+    return;
+  }
+  auto exclude_self = GetBoolArg(args, "excludeSelf");
+  if (!exclude_self.has_value()) {
+    result->Error("invalidArgument");
+    return;
+  }
+  std::optional<uint32_t> display_id;
+  if (const auto* raw_display = FindArg(args, "displayId");
+      raw_display != nullptr && !raw_display->IsNull()) {
+    int64_t parsed_id = -1;
+    if (const auto* i32 = std::get_if<int32_t>(raw_display)) {
+      parsed_id = static_cast<int64_t>(*i32);
+    } else if (const auto* i64 = std::get_if<int64_t>(raw_display)) {
+      parsed_id = *i64;
+    } else {
+      result->Error("invalidArgument");
+      return;
+    }
+    if (parsed_id < 0 || parsed_id > static_cast<int64_t>(UINT32_MAX)) {
+      result->Error("invalidArgument");
+      return;
+    }
+    display_id = static_cast<uint32_t>(parsed_id);
+  }
+
+  const ScreenCaptureContext context = SnapshotScreenCaptureContext(owner, *exclude_self);
+  std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+  run_async([shared,
+             context,
+             display_id,
+             exclude_self = *exclude_self,
+             max_edge = *max_edge,
+             max_bytes = *max_bytes](auto post) {
+    auto captured = CaptureScreenImagePng(
+        context, display_id, exclude_self, max_edge, max_bytes);
+    post([shared, captured = std::move(captured)]() mutable {
+      if (!captured.ok()) {
+        ReplyFileOpError(shared.get(), *captured.error);
+        return;
+      }
+      flutter::EncodableValue reply_value(std::move(*captured.value));
+      SecureWipe(*captured.value);
+      shared->Success(reply_value);
+      if (auto* vec = std::get_if<std::vector<uint8_t>>(&reply_value)) {
+        SecureWipe(*vec);
+      }
+    });
+  });
+}
+
 }  // namespace keelune::win

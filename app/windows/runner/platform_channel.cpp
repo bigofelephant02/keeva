@@ -218,6 +218,13 @@ void PlatformChannel::EmitPeerStateChanged() {
   });
 }
 
+void PlatformChannel::EmitMenuSelected(const std::string& reference) {
+  EmitEventMap({
+      {flutter::EncodableValue("event"), flutter::EncodableValue("menuSelected")},
+      {flutter::EncodableValue("item"), flutter::EncodableValue(reference)},
+  });
+}
+
 void PlatformChannel::EmitWindowInsetsIfChanged() {
   if (host_ == nullptr) {
     return;
@@ -532,8 +539,7 @@ void PlatformChannel::DispatchMethod(
     // TODO(windows-stage2): Implement TPM-anchored envelope storage after security policy approval.
     result->Error("unavailable");
   } else if (method == "captureScreenImage") {
-    // TODO(windows-stage2): Implement Windows Graphics Capture single-frame PNG capture.
-    result->Error("unsupported");
+    HandleCaptureScreenImageCall(owner, args, async_runner, std::move(result));
   } else if (method == "pickPhotoImage") {
     result->Error("unsupported");
   } else if (method == "captureCameraImage") {
@@ -554,8 +560,24 @@ void PlatformChannel::DispatchMethod(
     // TODO(windows-stage3): Implement current-user Named Pipe IPC connection close.
     result->Error("unsupported");
   } else if (method == "setStatusItem") {
-    // TODO(windows-stage2): Implement Shell_NotifyIconW tray menu.
-    result->Error("unsupported");
+    if (host_ == nullptr || host_->IsSecondaryWindow()) {
+      result->Error("invalidArgument");
+      return;
+    }
+    if (arguments == nullptr || arguments->IsNull()) {
+      if (host_->SetStatusItem(std::nullopt)) {
+        result->Success();
+      } else {
+        result->Error("invalidArgument");
+      }
+      return;
+    }
+    auto parsed = ParseTrayItemPresentation(arguments);
+    if (!parsed.has_value() || !host_->SetStatusItem(std::move(*parsed))) {
+      result->Error("invalidArgument");
+      return;
+    }
+    result->Success();
   } else if (method == "activateWindow") {
     if (host_ != nullptr) {
       host_->ActivateMainWindow();
