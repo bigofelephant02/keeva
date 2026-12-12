@@ -464,6 +464,16 @@ def chrome_css_text(t, variants):
         ('on-accent', 'on-primary'),
         ('tint', 'primary-container'),
         ('on-tint', 'on-primary-container'),
+        ('error', 'error'),
+        ('on-error', 'on-error'),
+        ('error-container', 'error-container'),
+        ('on-error-container', 'on-error-container'),
+        ('orange', 'orange'),
+        ('orange-c', 'orange-c'),
+        ('on-orange-c', 'on-orange-c'),
+        ('teal', 'teal'),
+        ('teal-c', 'teal-c'),
+        ('on-teal-c', 'on-teal-c'),
     )
     palettes = theme_palettes(t, variants)
     lines = [CHROME_PALETTE_START]

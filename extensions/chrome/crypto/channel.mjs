@@ -5,7 +5,7 @@ import {
   NATIVE_HOST,
 } from '../protocol.mjs';
 import {EncryptedConnection} from './connection.mjs';
-import {loadIdentity, pinHost} from './identity.mjs';
+import {loadIdentity, pinHost, resetIdentity} from './identity.mjs';
 import {openNoise} from './noise.mjs';
 
 export class NativeChannel {
@@ -21,7 +21,7 @@ export class NativeChannel {
 
   get state() { return this.#state; }
 
-  async connect({pair = false} = {}) {
+  async connect({pair = false, resetHost = false} = {}) {
     const current = this.#attempt;
     if (current) {
       if (pair === true) {
@@ -31,7 +31,8 @@ export class NativeChannel {
       if (current.settled) return this.state;
       return current.result;
     }
-    const attempt = {pair: pair === true, queued: 0, queue: Promise.resolve()};
+    const shouldResetHost = pair === true && resetHost === true && this.#state.status === 'hostChanged';
+    const attempt = {pair: pair === true, resetHost: shouldResetHost, queued: 0, queue: Promise.resolve()};
     attempt.result = new Promise(resolve => { attempt.resolve = resolve; });
     this.#attempt = attempt;
     this.#timeout(attempt, CONNECT_TIMEOUT_MS);
@@ -43,6 +44,11 @@ export class NativeChannel {
     if (chrome.runtime.getURL('') !== EXTENSION_ORIGIN) throw new Error('Unexpected extension origin');
     await chrome.storage.local.setAccessLevel({accessLevel: 'TRUSTED_CONTEXTS'});
     if (this.#attempt !== attempt) return;
+    if (attempt.resetHost) {
+      attempt.resetAbort = new AbortController();
+      await resetIdentity(attempt.resetAbort.signal);
+      if (this.#attempt !== attempt) return;
+    }
     const identity = await loadIdentity();
     attempt.identity = identity;
     if (this.#attempt !== attempt) {
@@ -86,7 +92,10 @@ export class NativeChannel {
         if (this.#attempt !== attempt) return;
         attempt.queued--;
         await connection.receive(frame);
-      }).catch(error => this.#end(attempt, error.message === 'revoked' ? 'revoked' : 'unavailable'));
+      }).catch(error => this.#end(
+        attempt,
+        error.message === 'revoked' || error.message === 'hostChanged' ? error.message : 'unavailable',
+      ));
     });
     connection.start();
   }
@@ -114,6 +123,7 @@ export class NativeChannel {
     if (this.#attempt !== attempt) return;
     this.#attempt = undefined;
     clearTimeout(attempt.timer);
+    attempt.resetAbort?.abort();
     attempt.connection?.close();
     attempt.identity?.privateKey.fill(0);
     try { attempt.port?.disconnect(); } catch { /* Port already closed. */ }

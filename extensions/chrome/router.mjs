@@ -1,4 +1,5 @@
 import { cancelPairing, connectionView } from './broker.mjs';
+import { origin } from './broker_context.mjs';
 
 export function createRouter(browser, broker, channel, readAppearance) {
   const popups = new Map();
@@ -12,6 +13,13 @@ export function createRouter(browser, broker, channel, readAppearance) {
       { action: 'document', ...command },
       { documentId: target.documentId },
     );
+
+  async function activePageOrigin(tabId) {
+    if (!Number.isInteger(tabId)) return null;
+    const frames = await browser.webNavigation?.getAllFrames?.({ tabId });
+    const top = frames?.find(frame => frame.frameId === 0 && frame.documentLifecycle === 'active');
+    return origin(top?.url);
+  }
 
   async function choose(tabId) {
     if (!Number.isInteger(tabId)) return null;
@@ -72,7 +80,8 @@ export function createRouter(browser, broker, channel, readAppearance) {
       if (signal.aborted) return cancelled();
       attempt.tabId = tabId;
       const target = await chooseWebTotp(tabId, signal).catch(() => null);
-      if (signal.aborted || !target) return cancelled();
+      if (signal.aborted) return cancelled();
+      if (!target) return { status: 'webTotpError', code: 'unsupported' };
       const view = await broker.beginWebTotp(target, contextKey, { signal });
       return signal.aborted ? cancelled() : view;
     } finally {
@@ -105,14 +114,18 @@ export function createRouter(browser, broker, channel, readAppearance) {
     const tabId = await activeTab();
     let target = popups.get(key);
     const pair = msg.op === 'open' || (msg.op === 'retry' && msg.pair === true);
+    const resetHost = msg.op === 'retry' && msg.pair === true && msg.resetHost === true;
     const opening = msg.op === 'open' || (!target && msg.op === 'retry');
     if (opening) {
       if (target) popups.delete(key);
       target = await choose(tabId).catch(() => null);
       if (!target) {
-        const state = await channel.connect({ pair });
-        const view = state.status === 'ready' ? { status: 'unsupported' } : connectionView(state, pair);
-        return { ...view, appearance: await readAppearance() };
+        const pageOrigin = await activePageOrigin(tabId).catch(() => null);
+        const state = await channel.connect(resetHost ? { pair, resetHost: true } : { pair });
+        const view = state.status === 'ready'
+          ? { status: 'unsupported', canWebTotp: Boolean(pageOrigin) }
+          : connectionView(state, pair);
+        return { ...view, ...(pageOrigin ? { origin: pageOrigin } : {}), appearance: await readAppearance() };
       }
       for (const [oldKey, old] of popups) if (old.tabId === tabId) popups.delete(oldKey);
       popups.set(key, target);
@@ -126,8 +139,10 @@ export function createRouter(browser, broker, channel, readAppearance) {
     if (msg.op === 'close') popups.delete(key);
     return deliver(target, {
       op: 'popup',
-      command: opening ? 'open' : msg.op,
+      command: msg.op,
+      opening,
       pair,
+      resetHost,
       contextKey: key,
       intent: msg.intent,
       search: msg.search,

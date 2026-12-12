@@ -349,6 +349,48 @@ fn unlock_resumes_selected_library_once_and_requires_explicit_choice() {
 }
 
 #[test]
+fn totp_fill_offer_can_downgrade_to_copy_totp_but_copy_totp_cannot_escalate_to_fill() {
+    let db = database();
+    let v = open(&db);
+    let mut r = Client::default();
+    let q = query("totp");
+    let mut pick = choose(&mut r, &q, v, 1);
+    pick["intent"] = json!("copyTotp");
+    let Action::CopyTotp { operation, .. } = send(&mut r, &pick, v, 2) else {
+        panic!("TOTP fill permission must allow clipboard-only release");
+    };
+    assert!(body(r.copy_result(&operation, true, v, 2))["type"] == "copied");
+    assert!(response(&mut r, &pick, v, 3)["code"] == "denied");
+
+    let mut q = query("totp");
+    q["intent"] = json!("copyTotp");
+    let mut pick = choose(&mut r, &q, v, 4);
+    pick["intent"] = json!("fill");
+    assert!(response(&mut r, &pick, v, 5)["code"] == "denied");
+
+    let mut q = query("totp");
+    q["context"]["topOrigin"] = json!("https://other.example.org");
+    q["context"]["frameOrigin"] = q["context"]["topOrigin"].clone();
+    q["search"] = json!("fixture user");
+    let mut pick = choose(&mut r, &q, v, 6);
+    pick["intent"] = json!("copyTotp");
+    let challenge = response(&mut r, &pick, v, 7);
+    assert!(challenge["type"] == "confirmOrigin" && challenge.get("fields").is_none());
+    pick["confirmationToken"] = challenge["confirmationToken"].clone();
+    let Action::CopyTotp { operation, .. } = send(&mut r, &pick, v, 8) else {
+        panic!("confirmed downgrade must remain clipboard-only");
+    };
+    assert!(body(r.copy_result(&operation, true, locked(), 9))["code"] == "denied");
+
+    let mut pick = choose(&mut r, &q, v, 10);
+    pick["intent"] = json!("copyTotp");
+    let challenge = response(&mut r, &pick, v, 11);
+    pick["confirmationToken"] = challenge["confirmationToken"].clone();
+    pick["intent"] = json!("fill");
+    assert!(response(&mut r, &pick, v, 12)["code"] == "denied");
+}
+
+#[test]
 fn copy_receipt_requires_live_snapshot_and_unique_clipboard_operation() {
     let db = database();
     let v = open(&db);

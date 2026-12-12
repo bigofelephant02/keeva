@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadIdentity, pinHost } from '../crypto/identity.mjs';
+import { loadIdentity, pinHost, resetIdentity } from '../crypto/identity.mjs';
 
 // Node has WebCrypto but no IndexedDB. Serialize transactions and clone records
 // at the storage boundary, including the nonextractable CryptoKey.
@@ -177,4 +177,40 @@ test('cancelling immediately after commit preserves the confirmed host', async t
   await pinHost(privateKey, host, controller.signal);
   assert.equal(controller.signal.aborted, true);
   assert.deepEqual((await loadIdentity()).pin, host);
+});
+
+test('resetIdentity rotates private key and clears pin only when a host is pinned', async t => {
+  const records = extensionDatabase(t);
+  const initial = await loadIdentity();
+  await resetIdentity();
+  const stillUnpaired = await loadIdentity();
+  assert.deepEqual(stillUnpaired.privateKey, initial.privateKey);
+  assert.equal(stillUnpaired.pin, null);
+
+  const oldHost = new Uint8Array(32).fill(6);
+  const newHost = new Uint8Array(32).fill(7);
+  await pinHost(initial.privateKey, oldHost);
+  assert.deepEqual((await loadIdentity()).pin, oldHost);
+
+  await resetIdentity();
+  const rotated = await loadIdentity();
+  assert.equal(rotated.pin, null);
+  assert.equal(rotated.privateKey.length, 32);
+  assert.ok(!Buffer.from(rotated.privateKey).equals(initial.privateKey));
+  await assert.rejects(pinHost(initial.privateKey, newHost), /Extension identity changed/);
+  await pinHost(rotated.privateKey, newHost);
+  assert.deepEqual((await loadIdentity()).pin, newHost);
+
+  const [stored] = records.values();
+  stored.ciphertext[0] ^= 1;
+  await assert.rejects(resetIdentity());
+});
+
+test('resetIdentity rejects untrusted web origins', async t => {
+  extensionDatabase(t);
+  const { privateKey } = await loadIdentity();
+  await pinHost(privateKey, new Uint8Array(32).fill(8));
+  location.protocol = 'https:';
+  location.origin = 'https://fixture.test';
+  await assert.rejects(resetIdentity(), /trusted extension origin/);
 });

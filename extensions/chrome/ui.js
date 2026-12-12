@@ -43,10 +43,17 @@
       this.editing = false;
       this.relayCard = true;
       this.webTotpRow = null;
+      this.pageCanWebTotp = true;
+      this.selectedEntry = null;
       this.dom = this.views.buildPanelShell(this.doc, container, options, {
         applyAppearance,
         onClose: () => { if (!this.disposed) this.closeMenu(); },
         onSearch: (event) => this.changeSearch(event),
+        onClearSearch: () => {
+          this.dom.input.value = '';
+          this.changeSearch({ isTrusted: true });
+          this.views.focusElement(this.dom.input);
+        },
         isDisposed: () => this.disposed,
       });
     }
@@ -70,10 +77,12 @@
     webTotpAction() {
       this.webTotpRow?.remove();
       this.webTotpRow = null;
-      if (this.canWebTotp()) {
-        const trigger = this.button('识别当前页二维码', () => this.request('webTotp'), 'kl-primary');
-        this.webTotpRow = this.views.appendActions(this.doc, this.dom.body, trigger);
-      }
+      if (!this.canWebTotp() || !this.pageCanWebTotp || !['unsupported', 'ready', 'cancelled'].includes(this.displayedStatus)) return;
+      const primary = this.displayedStatus === 'unsupported';
+      const className = primary ? 'kl-primary' : this.displayedStatus === 'ready' ? 'kl-action kl-qr-footer' : 'kl-action';
+      const trigger = this.button('识别当前页二维码', () => this.request('webTotp'), className);
+      this.webTotpRow = this.views.appendActions(this.doc, this.dom.body, trigger);
+      if (this.displayedStatus === 'ready') this.webTotpRow.className += ' kl-footer-divider';
     }
 
     clearBody() {
@@ -96,7 +105,9 @@
       this.scene++;
       clearTimeout(this.timer);
       this.dom.results.replaceChildren();
+      this.views.updateClearSearch(this.dom);
       if (event.isComposing) return;
+      if (this.search) this.views.appendWaiting(this.doc, this.dom.results, '正在搜索…');
       if (this.search) this.timer = setTimeout(() => this.query(this.intent), 250);
       else this.query(this.intent);
     }
@@ -133,6 +144,7 @@
     }
 
     show(view) {
+      this.selectedEntry = null;
       this.intent = 'fill';
       this.search = '';
       this.editing = false;
@@ -146,6 +158,7 @@
     }
 
     destroy() {
+      this.selectedEntry = null;
       this.disposed = true;
       this.version++;
       clearTimeout(this.timer);
@@ -160,8 +173,9 @@
       this.displayedStatus = 'card';
       this.relayCard = false;
       this.clearBody();
+      this.selectedEntry = entry;
+      this.dom.heading.textContent = this.views.resolveHeading('card', this.intent, this.fieldSet);
       const fill = this.views.renderCardView(this, entry, view);
-      this.webTotpAction();
       this.views.focusElement(fill);
     }
 
@@ -201,13 +215,15 @@
         this.search = '';
       }
       if (view?.appearance) applyAppearance(this.dom.theme, view.appearance);
+      if (view?.canWebTotp !== undefined) this.pageCanWebTotp = view.canWebTotp === true;
+      if (view?.status === 'confirmation') this.intent = view.intent;
       if (view?.origin !== undefined) this.origin = view.origin;
       if (view?.fieldSet !== undefined) this.fieldSet = view.fieldSet;
-      this.dom.heading.textContent = this.views.resolveHeading(this.intent, this.fieldSet);
+      this.dom.heading.textContent = this.views.resolveHeading(view?.status, this.intent, this.fieldSet);
       this.dom.source.textContent = this.origin || '';
       const first = this.renderBody(view, keepSearch);
       if (first === null) return;
-      if (!view?.status?.startsWith('webTotp')) this.webTotpAction();
+      this.webTotpAction();
       if (!keepSearch) this.views.focusElement(first);
     }
   }

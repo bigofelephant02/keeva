@@ -161,7 +161,8 @@ export class AutofillBroker {
         : this.#prepareFollowUp(context, key, msg, intent);
     if (!prepared) return cancelled();
     const pair = msg.op === 'query' && msg.pair === true;
-    return this.#executeRequest(sender, context, key, prepared.req, prepared.payload, pair, msg, mark, timing);
+    const resetHost = pair && msg.resetHost === true;
+    return this.#executeRequest(sender, context, key, prepared.req, prepared.payload, pair, resetHost, msg, mark, timing);
   }
 
   #prepareQuery(context, key, msg, intent) {
@@ -202,13 +203,14 @@ export class AutofillBroker {
 
   #prepareFollowUp(context, key, msg, intent) {
     const req = this.requests.get(key);
+    const allowTotpCopy = msg.op === 'release' && req?.fieldSet === 'totp' && req.intent === 'fill' && intent === 'copyTotp';
     if (
       !req ||
       req.busy ||
       !sameContext(req.context, context) ||
       req.marker !== msg.marker ||
       req.fieldSet !== msg.fieldSet ||
-      req.intent !== intent
+      (req.intent !== intent && !allowTotpCopy)
     )
       return null;
     if (msg.op === 'unlock' && req.locked) return { req, payload: { type: 'unlock' } };
@@ -225,11 +227,11 @@ export class AutofillBroker {
     return null;
   }
 
-  async #executeRequest(sender, context, key, req, payload, pair, msg, mark, timing) {
+  async #executeRequest(sender, context, key, req, payload, pair, resetHost, msg, mark, timing) {
     req.busy = true;
     try {
       if (timing) timing.reconnected = this.channel.state?.status !== 'ready';
-      const state = await this.channel.connect({ pair });
+      const state = await this.channel.connect(resetHost ? { pair, resetHost: true } : { pair });
       mark?.('connectMs');
       if (state.status !== 'ready') {
         this.drop(req, false);
@@ -274,6 +276,7 @@ export class AutofillBroker {
       typeof reply.confirmationToken === 'string' &&
       reply.confirmationToken
     ) {
+      req.intent = payload.intent;
       req.confirm = { token: reply.confirmationToken, entry: msg.entryToken };
       return {
         status: 'confirmation',
@@ -284,11 +287,11 @@ export class AutofillBroker {
         intent: req.intent,
       };
     }
-    if (payload.type === 'release' && reply.type === 'copied' && req.intent === 'copyTotp') {
+    if (payload.type === 'release' && reply.type === 'copied' && payload.intent === 'copyTotp') {
       this.drop(req, false);
       return { status: 'copied' };
     }
-    if (payload.type === 'release' && reply.type === 'released' && req.intent === 'fill') {
+    if (payload.type === 'release' && reply.type === 'released' && payload.intent === 'fill') {
       const wanted = FIELDS_BY_SET[req.fieldSet];
       const fields = reply.fields;
       if (fields && Object.keys(fields).length === wanted.length && wanted.every((n) => typeof fields[n] === 'string')) {

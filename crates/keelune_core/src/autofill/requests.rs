@@ -244,11 +244,18 @@ impl Requests {
                 let Some(offer) = self.offers.remove(&request_id) else {
                     return error(&request_id, "denied");
                 };
+                let allow_totp_copy = offer.query.fields == FieldSet::Totp
+                    && offer.query.intent == Intent::Fill
+                    && intent == Intent::CopyTotp;
                 if offer.query.context != context
                     || offer.query.fields != field_set
-                    || offer.query.intent != intent
+                    || (offer.query.intent != intent && !allow_totp_copy)
                 {
                     return error(&request_id, "denied");
+                }
+                let mut offer = offer;
+                if allow_totp_copy {
+                    offer.query.intent = Intent::CopyTotp;
                 }
                 self.release_with_cache(
                     offer,
