@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.14)
+project(keelune_windows_tests LANGUAGES CXX)
+
+enable_testing()
+add_definitions(-DUNICODE -D_UNICODE)
+
+add_executable(keelune_windows_tests
+  "../runner/utils.cpp"
+  "../runner/file_store.cpp"
+  "../runner/clipboard_store.cpp"
+  "windows_host_test.cpp"
+)
+
+target_compile_features(keelune_windows_tests PUBLIC cxx_std_17)
+target_compile_options(keelune_windows_tests PRIVATE /W4 /WX /wd4100 /EHsc /utf-8)
+target_compile_definitions(keelune_windows_tests PRIVATE "_HAS_EXCEPTIONS=0" "NOMINMAX")
+target_include_directories(keelune_windows_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../runner")
+target_link_libraries(keelune_windows_tests PRIVATE
+  "crypt32.lib"
+  "ole32.lib"
+  "shell32.lib"
+  "shlwapi.lib"
+  "uuid.lib"
+  "windowscodecs.lib"
+)
+
+add_test(NAME keelune_windows_tests COMMAND keelune_windows_tests)

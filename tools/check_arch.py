@@ -51,10 +51,16 @@ DART_TEXT = (
 )
 RUST_TEXT = r'r(?P<hashes>\#*)".*?"(?P=hashes)|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])\''
 JS_TEXT = r"`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\""
+CPP_TEXT = (
+    r'R"(?P<cpp_delim>[^ ()\\\t\r\n]{0,16})\([\s\S]*?\)(?P=cpp_delim)"'
+    r'|"(?:\\.|[^"\\\n])*"'
+    r"|(?<![0-9a-fA-F_])'(?:\\.|[^'\\\n])+'"
+)
 COMMENTS = r'//[^\n]*|/\*.*?\*/'
 _MASK_DART = re.compile(DART_TEXT + '|' + COMMENTS, re.S)
 _MASK_RUST = re.compile(RUST_TEXT + '|' + COMMENTS, re.S)
 _MASK_JS = re.compile(JS_TEXT + '|' + COMMENTS, re.S)
+_MASK_CPP = re.compile(CPP_TEXT + '|' + COMMENTS, re.S)
 _TOML_COMMENT = re.compile(
     r"'''(?:\\.|(?!''').)*'''|\"\"\"(?:\\.|(?!\"\"\").)*\"\"\"|'[^'\n]*'|\"(?:\\.|[^\"\\\n])*\"|#[^\n]*",
     re.S,
@@ -71,6 +77,7 @@ DART_INTEGRATION_SKIP = re.compile(
 SWIFT_SKIP = re.compile(r'\bXCTSkip(?:If|Unless)?\b')
 KOTLIN_SKIP = re.compile(r'@\s*(?:org\.junit\.(?:jupiter\.api\.)?)?(?:Ignore|Disabled)\b')
 JS_SKIP = re.compile(r'\b(?:test|it|describe)\s*\.\s*skip\b|[{(,]\s*skip\s*:\s*true\b')
+CPP_SKIP = re.compile(r'\bGTEST_SKIP\b')
 ARCH_PATHS = (
     'app/lib/main.dart',
     'app/lib/host/',
@@ -84,6 +91,8 @@ ARCH_PATHS = (
     'app/macos/',
     'app/android/app/src/main/kotlin/',
     'app/android/app/src/test/',
+    'app/windows/runner/',
+    'app/windows/tests/',
     'extensions/chrome/',
     'extensions/chrome/crypto/wasm/',
 )
@@ -121,9 +130,9 @@ def _blank_preserving_newlines(value):
     return '\n'.join(' ' * len(part) for part in value.split('\n'))
 
 
-def mask(text, *, rust=False, js=False, strings=True):
+def mask(text, *, rust=False, js=False, cpp=False, strings=True):
     """Keep offsets/newlines; remove comments, optionally string/char literals."""
-    pattern = _MASK_RUST if rust else (_MASK_JS if js else _MASK_DART)
+    pattern = _MASK_RUST if rust else (_MASK_JS if js else (_MASK_CPP if cpp else _MASK_DART))
 
     def replace(match):
         value = match[0]
@@ -242,6 +251,13 @@ def test_skip_rule(rel_posix):
             {'js': True},
             ('skip',),
             '禁止在扩展测试中使用 test.skip / it.skip / describe.skip / { skip: true }；请直接修复或删除失效测试',
+        )
+    if suffix in {'.cpp', '.cc', '.cxx'} and posix.startswith('app/windows/tests/'):
+        return (
+            CPP_SKIP,
+            {'cpp': True},
+            ('GTEST_SKIP',),
+            '禁止在 Windows C++ 测试中使用 GTEST_SKIP 跳过用例；请直接修复或删除失效测试',
         )
     return None
 
@@ -370,6 +386,32 @@ def check_source(relative, raw):
     ):
         for match in re.finditer(r'\b(?:okhttp3(?:\.OkHttpClient)?|HttpURLConnection|OkHttpClient)\b', mask(raw)):
             report(match.start(), 'Android 原生层禁止使用 HttpURLConnection / OkHttpClient / okhttp3；网络传输统一走 keelune_facade 共享 Rust HTTPS 传输层')
+
+    if (
+        relative.startswith(('app/windows/runner/', 'app/windows/tests/'))
+        and relative.endswith(('.h', '.hpp', '.hxx', '.cpp', '.cc', '.cxx'))
+        and any(
+            k in raw
+            for k in (
+                'WinHttp',
+                'InternetOpen',
+                'InternetConnect',
+                'HttpOpenRequest',
+                'HttpSendRequest',
+                'URLDownloadTo',
+                'IXMLHTTPRequest',
+                'Windows::Web::Http',
+            )
+        )
+    ):
+        for match in re.finditer(
+            r'\b(?:WinHttp(?:Open|Connect|OpenRequest|SendRequest|ReceiveResponse|GetProxyForUrl)'
+            r'|InternetOpen(?:Url)?[AW]?|InternetConnect[AW]?'
+            r'|HttpOpenRequest[AW]?|HttpSendRequest[AW]?'
+            r'|URLDownloadTo(?:File|CacheFile)[AW]?|IXMLHTTPRequest[23]?|Windows::Web::Http)\b',
+            mask(raw, cpp=True),
+        ):
+            report(match.start(), 'Windows 原生层禁止私接 WinHTTP / WinINet / URLDownloadToFile 等网络请求；网络传输统一走 keelune_facade 共享 Rust HTTPS 传输层')
 
     if (
         relative.startswith('extensions/chrome/')
@@ -568,6 +610,8 @@ def code_targets(root=ROOT):
         ('app/macos', ('*.swift',)),
         ('app/android/app/src/main/kotlin', ('*.kt',)),
         ('app/android/app/src/test', ('*.kt',)),
+        ('app/windows/runner', ('*.h', '*.hpp', '*.hxx', '*.cpp', '*.cc', '*.cxx')),
+        ('app/windows/tests', ('*.h', '*.hpp', '*.hxx', '*.cpp', '*.cc', '*.cxx')),
         ('extensions/chrome', ('*.js', '*.mjs')),
         ('extensions/chrome/crypto/wasm', ('*.rs',)),
         ('extensions/chrome/test/interop', ('*.rs',)),
