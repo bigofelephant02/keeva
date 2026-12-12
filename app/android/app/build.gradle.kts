@@ -137,6 +137,7 @@ android {
 
     buildTypes {
         release {
+            proguardFile("proguard-rules.pro")
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
