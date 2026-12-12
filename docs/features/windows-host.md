@@ -46,8 +46,8 @@
 | `readFile` | 用同一打开句柄按 `maxBytes` 限读，返回字节、稳定文件身份与可写事实。文件身份考虑卷身份和 `FILE_ID_INFO`，不用大小或修改时间代替。 |
 | `atomicReplace` | 在同卷同目录写入暂存文件，`FlushFileBuffers` 后 `ReplaceFileW` 替换；返回替换后的新身份。失败结果未知时返回 `OutcomeUncertain`，不重试覆写。详见 §4。 |
 | `writeNewFile` / `discardSaveGrant` | `CREATE_NEW` 独占创建并刷盘，已存在则拒绝；释放未消费授权，不删除用户已有文件。 |
-| `keychainPut` / `keychainGet` / `keychainDelete` / `keychainList` | 计划采用设备绑定密钥封装信封；两种策略的限制见 §5。只枚举键名，不解密或触发认证。未满足策略时返回 `Unavailable`，不伪造成功。 |
-| `biometricCapability` | 阶段 1 返回无可用方式。不能仅凭 `UserConsentVerifier` 可用就声称支持 `BiometryCurrentSet`。 |
+| `keychainPut` / `keychainGet` / `keychainDelete` / `keychainList` | 采用 CNG `MS_PLATFORM_CRYPTO_PROVIDER` 本机 TPM 不可导出 KEK 封装 per-entry AES-256-GCM DEK 信封；支持 `whenUnlockedThisDeviceOnly` 与 `windowsHello`，拒绝 `biometryCurrentSet`。只枚举键名，不解密或触发认证。无 TPM 或未满足策略时返回 `Unavailable`。 |
+| `biometricCapability` | 当本机 TPM（`MS_PLATFORM_CRYPTO_PROVIDER`）与 Windows Hello（`UserConsentVerifier`）同时可用时返回 `windowsHello`，否则返回 `unavailable`。 |
 | `clipboardWrite` / `clipboardClearIfToken` | 敏感写入排除剪贴板历史与云同步，序列号作为所有权事实。持有剪贴板后再核对序列号并清除，区分 `Cleared`、`OwnerChanged`、`Failed`。须测试替换竞态与清除失败。 |
 | `clipboardReadImage` | 单次读取剪贴板图像，按边长与字节预算编码有界 PNG。不识别二维码，不落盘图片。 |
 | `captureScreenImage` | Windows Graphics Capture 只采一帧，按预算输出灰度 PNG，排除自身。权限、无屏幕、超限与取消均如实返回，不录制、不识码。 |
@@ -75,20 +75,23 @@
 
 ## 5. 安全存储策略不能同名弱化
 
-### 5.1 `biometryCurrentSet`
+### 5.1 `biometryCurrentSet` 与 `windowsHello`
 
 Windows Hello 允许 PIN，也不承诺指纹/人脸集合变更使应用密钥失效。`UserConsentVerifier` 只提供验证结果，不把验证与信封解密密码学绑定。`KeyCredentialManager` 主要提供签名，不是现有解密策略的等价实现。
 
-阶段 1 仅提供主密码与密钥文件解锁。快速解锁保持未接入。阶段 2 如需 Windows Hello，先修订共享策略契约并经用户批准，再证明密钥操作与用户验证的绑定、取消、失效与静默读取行为。不得用普通 DPAPI 解密加一个提示框冒充 `BiometryCurrentSet`。
+因此 Windows **不弱化并严禁实现 `biometryCurrentSet`**（收到该策略时明确返回 `Unavailable`），而在共享跨端契约中登记独立策略 `windowsHello`（`KeychainPolicy::WindowsHello`；macOS 与 Android 收到 `windowsHello` 时明确拒绝）：
+
+- 当 `biometricCapability` 返回 `windowsHello` 时，Rust Core 在快速解锁注册路径下发 `KeychainPolicy::WindowsHello`。
+- 写入（`keychainPut`）与交互读取（`keychainGet`）均要求非空提示语，先通过 `UserConsentVerifier` 人工确认（区分 `Cancelled`、`Unavailable`、`Failed`），再由本机 TPM KEK 封装/解封 AES-256-GCM 信封；静默读取（空提示语）直接返回 `Unavailable`，不触发验证 UI；`keychainList` 只读取未加密信封头枚举账户名，不触发 TPM 或 Hello UI。
 
 ### 5.2 `whenUnlockedThisDeviceOnly`
 
 普通用户域 DPAPI 可随漫游配置迁移，不能单独证明仅限本机。严禁 `CRYPTPROTECT_LOCAL_MACHINE`，因为它扩大至同机其他用户。
 
-目标方案以 CNG `MS_PLATFORM_CRYPTO_PROVIDER` 的本机 TPM 不可导出密钥锚定信封密钥。信封仍按用户隔离，原子更新并清零临时材料。没有 TPM、密钥失效或无法满足策略时明确拒绝，不能静默退化为弱策略。
+Windows 采用 CNG `MS_PLATFORM_CRYPTO_PROVIDER` 的本机 TPM 不可导出 RSA-2048 OAEP 密钥锚定每条目随机 256 位 AES-GCM DEK 信封（AAD 绑定版本、策略与账户名以防降级或替换）。信封目录与临时文件按当前用户 ACL 隔离，原子更新并清零临时材料。没有 TPM、密钥失效或无法满足策略时明确返回 `Unavailable`，绝不静默退化为普通 DPAPI 或本地机器密钥。
 
 > [!WARNING]
-> Windows 锁屏不撤销已运行用户进程的密钥句柄或 DPAPI 解密权。WTS 锁屏事件只能驱动 Rust 锁库、撤销在途结果并清零内存，不能代替 OS 加密访问控制。接通远端凭据或 Chrome 本地密钥前须证明该边界并更新契约；未证明时返回 `Unavailable`。
+> **Windows 锁屏边界**：Windows 锁屏不会撤销已运行用户进程的 TPM 密钥句柄或进程内访问权限。宿主通过 WTS 会话锁屏通知上报 `screenLocked`，由 Rust Core 立即锁库、撤销在途结果并清零密钥内存；此 OS 行为已明确登记在边界契约中，不得将锁屏误认为 Windows 提供了类似 macOS Keychain 的硬件锁定撤销。
 
 ## 6. 网页授权与系统代理
 

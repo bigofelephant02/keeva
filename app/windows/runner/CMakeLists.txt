@@ -10,6 +10,7 @@ add_executable(${BINARY_NAME} WIN32
   "platform_channel.cpp"
   "platform_channel_handlers.cpp"
   "screen_capture.cpp"
+  "secure_store.cpp"
   "single_instance.cpp"
   "tray_icon.cpp"
   "utils.cpp"
@@ -33,10 +34,14 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE
+  "advapi32.lib"
+  "bcrypt.lib"
   "comctl32.lib"
   "crypt32.lib"
   "dwmapi.lib"
+  "ncrypt.lib"
   "ole32.lib"
+  "runtimeobject.lib"
   "shell32.lib"
   "shlwapi.lib"
   "uuid.lib"

@@ -10,6 +10,7 @@ add_executable(keelune_windows_tests
   "../runner/clipboard_store.cpp"
   "../runner/held_windows.cpp"
   "../runner/screen_capture.cpp"
+  "../runner/secure_store.cpp"
   "../runner/single_instance.cpp"
   "../runner/tray_icon.cpp"
   "../runner/web_auth.cpp"
@@ -21,8 +22,12 @@ target_compile_options(keelune_windows_tests PRIVATE /W4 /WX /wd4100 /EHsc /utf-
 target_compile_definitions(keelune_windows_tests PRIVATE "_HAS_EXCEPTIONS=0" "NOMINMAX")
 target_include_directories(keelune_windows_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../runner")
 target_link_libraries(keelune_windows_tests PRIVATE
+  "advapi32.lib"
+  "bcrypt.lib"
   "crypt32.lib"
+  "ncrypt.lib"
   "ole32.lib"
+  "runtimeobject.lib"
   "shell32.lib"
   "shlwapi.lib"
   "uuid.lib"

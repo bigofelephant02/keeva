@@ -202,6 +202,7 @@ pub enum FileError {
 pub enum KeychainPolicy {
     BiometryCurrentSet,
     WhenUnlockedThisDeviceOnly,
+    WindowsHello,
 }
 
 impl KeychainPolicy {
@@ -209,6 +210,7 @@ impl KeychainPolicy {
         match self {
             Self::BiometryCurrentSet => "biometryCurrentSet",
             Self::WhenUnlockedThisDeviceOnly => "whenUnlockedThisDeviceOnly",
+            Self::WindowsHello => "windowsHello",
         }
     }
 }

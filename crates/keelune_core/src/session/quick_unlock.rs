@@ -73,9 +73,13 @@ impl Core {
             )
             .vault(Some(vault.id.clone())),
         );
+        let policy = match s.access.biometric {
+            Some(BiometricMethod::WindowsHello) => KeychainPolicy::WindowsHello,
+            _ => KeychainPolicy::BiometryCurrentSet,
+        };
         reply.effects.push(Effect::KeychainPut {
             account: quick.account.clone(),
-            policy: KeychainPolicy::BiometryCurrentSet,
+            policy,
             bytes: encode_quick(quick.version, &digest),
             token,
         });

@@ -75,6 +75,7 @@ PlatformChannel::PlatformChannel(flutter::BinaryMessenger* messenger, PlatformWi
     : host_(host),
       drops_(std::make_shared<DroppedFileHandles>()),
       grants_(std::make_shared<SaveGrantStore>()),
+      secure_store_(WindowsSecureStore::CreateDefault()),
       callback_state_(std::make_shared<ChannelCallbackState>()) {
   callback_state_->hwnd = host_ != nullptr ? host_->GetWindowHandle() : nullptr;
 
@@ -528,19 +529,118 @@ void PlatformChannel::DispatchMethod(
       result->Success();
     }
   } else if (method == "biometricCapability") {
-    result->Success(flutter::EncodableValue("unavailable"));
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+    auto store = secure_store_;
+    RunAsync([shared, store](auto post) {
+      std::string cap = store ? store->BiometricCapability() : std::string("unavailable");
+      post([shared, cap = std::move(cap)]() {
+        shared->Success(flutter::EncodableValue(cap));
+      });
+    });
   } else if (method == "keychainPut") {
-    // TODO(windows-stage2): Implement TPM-anchored envelope storage after security policy approval.
-    result->Error("unavailable");
+    auto account = GetStringArg(args, "account");
+    auto bytes = GetBytesArg(args, "bytes");
+    auto policy = GetStringArg(args, "policy");
+    auto prompt = GetStringArg(args, "prompt");
+    if (!account.has_value() || !bytes.has_value() || !policy.has_value() ||
+        !prompt.has_value()) {
+      if (bytes.has_value()) {
+        SecureWipe(*bytes);
+      }
+      result->Error("invalidArgument");
+      return;
+    }
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+    auto store = secure_store_;
+    RunAsync([shared,
+              store,
+              owner,
+              account = std::move(*account),
+              payload = std::move(*bytes),
+              policy = std::move(*policy),
+              prompt = std::move(*prompt)](auto post) mutable {
+      auto put_res = store
+          ? store->Put(owner, account, payload, policy, prompt)
+          : FileResult<bool>::Err("unavailable");
+      SecureWipe(payload);
+      post([shared, put_res = std::move(put_res)]() {
+        if (!put_res.ok()) {
+          ReplyFileOpError(shared.get(), *put_res.error);
+        } else {
+          shared->Success();
+        }
+      });
+    });
   } else if (method == "keychainGet") {
-    // TODO(windows-stage2): Implement TPM-anchored envelope storage after security policy approval.
-    result->Error("unavailable");
+    auto account = GetStringArg(args, "account");
+    auto prompt = GetStringArg(args, "prompt");
+    if (!account.has_value() || !prompt.has_value()) {
+      result->Error("invalidArgument");
+      return;
+    }
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+    auto store = secure_store_;
+    RunAsync([shared,
+              store,
+              owner,
+              account = std::move(*account),
+              prompt = std::move(*prompt)](auto post) mutable {
+      auto get_res = store
+          ? store->Get(owner, account, prompt)
+          : FileResult<std::vector<uint8_t>>::Err("unavailable");
+      post([shared, get_res = std::move(get_res)]() mutable {
+        if (!get_res.ok()) {
+          ReplyFileOpError(shared.get(), *get_res.error);
+          return;
+        }
+        flutter::EncodableValue reply_value(std::move(*get_res.value));
+        SecureWipe(*get_res.value);
+        shared->Success(reply_value);
+        if (auto* vec = std::get_if<std::vector<uint8_t>>(&reply_value)) {
+          SecureWipe(*vec);
+        }
+      });
+    });
   } else if (method == "keychainDelete") {
-    // TODO(windows-stage2): Implement TPM-anchored envelope storage after security policy approval.
-    result->Error("unavailable");
+    auto account = GetStringArg(args, "account");
+    if (!account.has_value()) {
+      result->Error("invalidArgument");
+      return;
+    }
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+    auto store = secure_store_;
+    RunAsync([shared, store, account = std::move(*account)](auto post) {
+      auto del_res = store
+          ? store->Delete(account)
+          : FileResult<bool>::Err("unavailable");
+      post([shared, del_res = std::move(del_res)]() {
+        if (!del_res.ok()) {
+          ReplyFileOpError(shared.get(), *del_res.error);
+        } else {
+          shared->Success();
+        }
+      });
+    });
   } else if (method == "keychainList") {
-    // TODO(windows-stage2): Implement TPM-anchored envelope storage after security policy approval.
-    result->Error("unavailable");
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+    auto store = secure_store_;
+    RunAsync([shared, store](auto post) {
+      auto list_res = store
+          ? store->List()
+          : FileResult<std::vector<std::string>>::Err("unavailable");
+      post([shared, list_res = std::move(list_res)]() {
+        if (!list_res.ok()) {
+          ReplyFileOpError(shared.get(), *list_res.error);
+          return;
+        }
+        flutter::EncodableList list;
+        list.reserve(list_res.value->size());
+        for (const auto& account : *list_res.value) {
+          list.emplace_back(account);
+        }
+        shared->Success(flutter::EncodableValue(std::move(list)));
+      });
+    });
   } else if (method == "captureScreenImage") {
     HandleCaptureScreenImageCall(owner, args, async_runner, std::move(result));
   } else if (method == "pickPhotoImage") {

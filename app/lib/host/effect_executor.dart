@@ -137,7 +137,7 @@ Future<OutcomeInput?> _executeKeychainEffect(
           account,
           bytes,
           policy,
-          prompt: policy == 'biometryCurrentSet'
+          prompt: policy == 'biometryCurrentSet' || policy == 'windowsHello'
               ? kEnableBiometricKeychainPrompt
               : '',
         );
