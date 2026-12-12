@@ -341,6 +341,17 @@ pub(super) fn write_line_with_rotation(
 }
 
 pub(super) fn remove_all_log_files(dir: &Path) -> io::Result<()> {
+    match fs::symlink_metadata(dir) {
+        Ok(meta) if meta.is_dir() => {}
+        Ok(_) => {
+            return Err(io::Error::new(
+                io::ErrorKind::NotADirectory,
+                "diagnostics path is not a directory",
+            ));
+        }
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(err) => return Err(err),
+    }
     for path in file_slots_oldest_to_newest(dir) {
         remove_file_if_exists(&path)?;
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """从 design/tokens.json（唯一 token 源）生成 Flutter tokens.g.dart 与 H5 的 --k-* CSS 变量。
 同时从 H5 母图生成 Flutter 图标。用法：python3 tools/gen_tokens.py [--check]"""
-import ast, base64, json, re, subprocess, sys
+import ast, base64, json, re, shutil, subprocess, sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,8 +136,9 @@ def dart(t, variants):
     return format_dart(raw), len(names)
 
 def format_dart(raw):
-    return subprocess.run(['dart', 'format', '--output=show'], input=raw, capture_output=True, text=True,
-                          check=True, cwd=OUT.parent).stdout
+    dart_bin = shutil.which('dart') or 'dart'
+    return subprocess.run([dart_bin, 'format', '--output=show'], input=raw, capture_output=True, text=True,
+                          encoding='utf-8', check=True, cwd=OUT.parent).stdout
 
 def shared_glyphs(html):
     # Match the H5 paintIcons() selection, including the command overrides.

@@ -86,6 +86,10 @@ def resolve_path(value, cwd=ROOT):
     return (path if path.is_absolute() else cwd / path).resolve()
 
 
+def is_applications_path(value, cwd=ROOT):
+    return resolve_path(value, cwd).is_relative_to(resolve_path('/Applications', cwd))
+
+
 def key_name(key):
     return key.replace('_', '').lower()
 
@@ -779,7 +783,7 @@ def command_requires_ask(tokens, cwd):
             if not cleaned:
                 continue
             try:
-                if resolve_path(cleaned, cwd).is_relative_to(Path('/Applications')):
+                if is_applications_path(cleaned, cwd):
                     return '写入 /Applications 需要用户确认。'
             except (OSError, ValueError, RuntimeError):
                 continue
@@ -1114,7 +1118,7 @@ def evaluate(payload):
                     }
                 if sensitive_outside(value, local):
                     return {'decision': 'deny', 'reason': '禁止访问仓库外的密码库、证书或密钥文件。'}
-                if is_write_tool and resolve_path(value, local).is_relative_to(Path('/Applications')):
+                if is_write_tool and is_applications_path(value, local):
                     ask_reason = ask_reason or '写入 /Applications 需要用户确认。'
             elif kind == 'command':
                 cmd_deny, cmd_ask = _evaluate_command(value, local)
