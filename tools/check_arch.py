@@ -612,6 +612,7 @@ def code_targets(root=ROOT):
         ('app/android/app/src/main/kotlin', ('*.kt',)),
         ('app/android/app/src/test', ('*.kt',)),
         ('app/windows/runner', ('*.h', '*.hpp', '*.hxx', '*.cpp', '*.cc', '*.cxx')),
+        ('app/windows/native_messaging_host', ('*.h', '*.hpp', '*.hxx', '*.cpp', '*.cc', '*.cxx')),
         ('app/windows/tests', ('*.h', '*.hpp', '*.hxx', '*.cpp', '*.cc', '*.cxx')),
         ('extensions/chrome', ('*.js', '*.mjs')),
         ('extensions/chrome/crypto/wasm', ('*.rs',)),

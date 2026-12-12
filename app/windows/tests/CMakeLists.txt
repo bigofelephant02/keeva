@@ -9,6 +9,8 @@ add_executable(keelune_windows_tests
   "../runner/file_store.cpp"
   "../runner/clipboard_store.cpp"
   "../runner/held_windows.cpp"
+  "../runner/local_ipc.cpp"
+  "../runner/local_ipc_transport.cpp"
   "../runner/screen_capture.cpp"
   "../runner/secure_store.cpp"
   "../runner/single_instance.cpp"
@@ -32,6 +34,7 @@ target_link_libraries(keelune_windows_tests PRIVATE
   "shlwapi.lib"
   "uuid.lib"
   "windowscodecs.lib"
+  "wintrust.lib"
 )
 
 add_test(NAME keelune_windows_tests COMMAND keelune_windows_tests)

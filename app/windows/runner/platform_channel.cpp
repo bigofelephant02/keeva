@@ -78,6 +78,19 @@ PlatformChannel::PlatformChannel(flutter::BinaryMessenger* messenger, PlatformWi
       secure_store_(WindowsSecureStore::CreateDefault()),
       callback_state_(std::make_shared<ChannelCallbackState>()) {
   callback_state_->hwnd = host_ != nullptr ? host_->GetWindowHandle() : nullptr;
+  if (host_ != nullptr && !host_->IsSecondaryWindow()) {
+    auto state = callback_state_;
+    local_ipc_ = std::make_shared<LocalIpcServer>(
+        [this, state](LocalIpcEventPayload payload) mutable {
+          auto shared_payload = std::make_shared<LocalIpcEventPayload>(std::move(payload));
+          PostCallbackToUi(state, [this, shared_payload]() {
+            if (shared_payload) {
+              EmitLocalIpcEvent(std::move(*shared_payload));
+              SecureWipe(shared_payload->bytes);
+            }
+          });
+        });
+  }
 
   methods_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       messenger, "keelune/platform", &flutter::StandardMethodCodec::GetInstance());
@@ -125,6 +138,10 @@ PlatformChannel::~PlatformChannel() {
 void PlatformChannel::Shutdown() {
   if (host_ != nullptr) {
     host_->CancelActiveWebAuth();
+  }
+  if (local_ipc_) {
+    local_ipc_->Shutdown();
+    local_ipc_.reset();
   }
   HWND hwnd = nullptr;
   {
@@ -227,6 +244,42 @@ void PlatformChannel::EmitMenuSelected(const std::string& reference) {
       {flutter::EncodableValue("event"), flutter::EncodableValue("menuSelected")},
       {flutter::EncodableValue("item"), flutter::EncodableValue(reference)},
   });
+}
+
+void PlatformChannel::EmitLocalIpcEvent(LocalIpcEventPayload payload) {
+  switch (payload.kind) {
+    case LocalIpcEventPayload::Kind::kConnected:
+      EmitEventMap({
+          {flutter::EncodableValue("event"), flutter::EncodableValue("localIpcConnected")},
+          {flutter::EncodableValue("connectionId"), flutter::EncodableValue(payload.connection_id)},
+          {flutter::EncodableValue("peer"), flutter::EncodableValue(payload.peer)},
+      });
+      break;
+    case LocalIpcEventPayload::Kind::kMessage: {
+      flutter::EncodableValue raw(flutter::EncodableMap{
+          {flutter::EncodableValue("event"), flutter::EncodableValue("localIpcMessage")},
+          {flutter::EncodableValue("connectionId"), flutter::EncodableValue(payload.connection_id)},
+          {flutter::EncodableValue("bytes"), flutter::EncodableValue(std::move(payload.bytes))},
+      });
+      SecureWipe(payload.bytes);
+      EmitRawEvent(raw);
+      if (auto* map = std::get_if<flutter::EncodableMap>(&raw)) {
+        auto it = map->find(flutter::EncodableValue("bytes"));
+        if (it != map->end()) {
+          if (auto* vec = std::get_if<std::vector<uint8_t>>(&it->second)) {
+            SecureWipe(*vec);
+          }
+        }
+      }
+      break;
+    }
+    case LocalIpcEventPayload::Kind::kDisconnected:
+      EmitEventMap({
+          {flutter::EncodableValue("event"), flutter::EncodableValue("localIpcDisconnected")},
+          {flutter::EncodableValue("connectionId"), flutter::EncodableValue(payload.connection_id)},
+      });
+      break;
+  }
 }
 
 void PlatformChannel::EmitWindowInsetsIfChanged() {
@@ -679,17 +732,104 @@ void PlatformChannel::DispatchMethod(
         });
     SecureWipe(*auth_url);
   } else if (method == "localIpcListen") {
-    // TODO(windows-stage3): Implement current-user Named Pipe IPC for Chrome native messaging.
-    result->Error("unsupported");
+    if (!local_ipc_) {
+      result->Error("unsupported");
+      return;
+    }
+    auto endpoint = GetStringArg(args, "endpoint");
+    if (!endpoint.has_value()) {
+      result->Error("io");
+      return;
+    }
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+    auto ipc = local_ipc_;
+    RunAsync([shared, ipc, endpoint = std::move(*endpoint)](auto post) {
+      auto res = ipc->Listen(endpoint);
+      post([shared, res = std::move(res)]() {
+        if (!res.ok()) {
+          ReplyFileOpError(shared.get(), *res.error);
+        } else {
+          shared->Success();
+        }
+      });
+    });
   } else if (method == "localIpcStop") {
-    // TODO(windows-stage3): Implement current-user Named Pipe IPC stop.
-    result->Error("unsupported");
+    if (!local_ipc_) {
+      result->Error("unsupported");
+      return;
+    }
+    auto endpoint = GetStringArg(args, "endpoint");
+    if (!endpoint.has_value()) {
+      result->Error("io");
+      return;
+    }
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+    auto ipc = local_ipc_;
+    RunAsync([shared, ipc, endpoint = std::move(*endpoint)](auto post) {
+      auto res = ipc->Stop(endpoint);
+      post([shared, res = std::move(res)]() {
+        if (!res.ok()) {
+          ReplyFileOpError(shared.get(), *res.error);
+        } else {
+          shared->Success();
+        }
+      });
+    });
   } else if (method == "localIpcSend") {
-    // TODO(windows-stage3): Implement current-user Named Pipe IPC frame send.
-    result->Error("unsupported");
+    auto bytes = GetBytesArg(args, "bytes");
+    auto connection_id = GetStringArg(args, "connectionId");
+    if (!local_ipc_) {
+      if (bytes.has_value()) {
+        SecureWipe(*bytes);
+      }
+      result->Error("unsupported");
+      return;
+    }
+    if (!connection_id.has_value() || !bytes.has_value()) {
+      if (bytes.has_value()) {
+        SecureWipe(*bytes);
+      }
+      result->Error("io");
+      return;
+    }
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+    auto ipc = local_ipc_;
+    RunAsync([shared,
+              ipc,
+              connection_id = std::move(*connection_id),
+              payload = std::move(*bytes)](auto post) mutable {
+      auto res = ipc->Send(connection_id, payload);
+      SecureWipe(payload);
+      post([shared, res = std::move(res)]() {
+        if (!res.ok()) {
+          ReplyFileOpError(shared.get(), *res.error);
+        } else {
+          shared->Success();
+        }
+      });
+    });
   } else if (method == "localIpcClose") {
-    // TODO(windows-stage3): Implement current-user Named Pipe IPC connection close.
-    result->Error("unsupported");
+    if (!local_ipc_) {
+      result->Error("unsupported");
+      return;
+    }
+    auto connection_id = GetStringArg(args, "connectionId");
+    if (!connection_id.has_value()) {
+      result->Error("io");
+      return;
+    }
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+    auto ipc = local_ipc_;
+    RunAsync([shared, ipc, connection_id = std::move(*connection_id)](auto post) {
+      auto res = ipc->Close(connection_id);
+      post([shared, res = std::move(res)]() {
+        if (!res.ok()) {
+          ReplyFileOpError(shared.get(), *res.error);
+        } else {
+          shared->Success();
+        }
+      });
+    });
   } else if (method == "setStatusItem") {
     if (host_ == nullptr || host_->IsSecondaryWindow()) {
       result->Error("invalidArgument");
