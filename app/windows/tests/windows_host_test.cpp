@@ -1,14 +1,19 @@
 #include <windows.h>
 
+#include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <vector>
 
 #include "clipboard_store.h"
 #include "file_store.h"
 #include "held_windows.h"
+#include "local_ipc.h"
+#include "local_ipc_transport.h"
 #include "screen_capture.h"
 #include "secure_store.h"
 #include "single_instance.h"
@@ -752,6 +757,175 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
   }
 }
 
+void TestLocalIpcNamedPipeLoopback() {
+  using keelune::win::FileResult;
+  using keelune::win::FrameReadStatus;
+  using keelune::win::kLocalIpcPeerHelper;
+  using keelune::win::kMaxLocalIpcFrameBytes;
+  using keelune::win::LocalIpcEventPayload;
+  using keelune::win::LocalIpcPeerRole;
+  using keelune::win::LocalIpcServer;
+  using keelune::win::ReadOverlappedFrame;
+  using keelune::win::ResolveNamedPipePath;
+  using keelune::win::ValidateLocalIpcEndpoint;
+  using keelune::win::VerifyPeerIdentityFields;
+  using keelune::win::WriteOverlappedFrame;
+
+  CHECK(ValidateLocalIpcEndpoint("ipc.sock"));
+  CHECK(ValidateLocalIpcEndpoint("test-1"));
+  CHECK(!ValidateLocalIpcEndpoint(""));
+  CHECK(!ValidateLocalIpcEndpoint("."));
+  CHECK(!ValidateLocalIpcEndpoint(".."));
+  CHECK(!ValidateLocalIpcEndpoint("a/b"));
+  CHECK(!ValidateLocalIpcEndpoint("a\\b"));
+  CHECK(!ValidateLocalIpcEndpoint("bad\ncfg"));
+
+  auto resolved_a = ResolveNamedPipePath("ipc.sock");
+  auto resolved_b = ResolveNamedPipePath("ipc.sock");
+  CHECK(resolved_a.ok() && resolved_b.ok() && *resolved_a.value == *resolved_b.value);
+  CHECK(resolved_a.value->rfind(L"\\\\.\\pipe\\Keelune.", 0) == 0);
+
+  // Pure peer verification identity checks.
+  const std::wstring app_exe = L"C:\\Program Files\\Keelune\\Keelune.exe";
+  const std::wstring helper_exe = L"C:\\Program Files\\Keelune\\KeeluneNativeMessagingHost.exe";
+  const std::wstring wrong_dir_helper = L"C:\\Temp\\KeeluneNativeMessagingHost.exe";
+  CHECK(VerifyPeerIdentityFields(
+      app_exe, helper_exe, LocalIpcPeerRole::kHelper, std::nullopt, std::nullopt, false));
+  CHECK(!VerifyPeerIdentityFields(
+      app_exe, wrong_dir_helper, LocalIpcPeerRole::kHelper, std::nullopt, std::nullopt, false));
+  CHECK(!VerifyPeerIdentityFields(
+      app_exe, app_exe, LocalIpcPeerRole::kHelper, std::nullopt, std::nullopt, false));
+  CHECK(VerifyPeerIdentityFields(
+      helper_exe, app_exe, LocalIpcPeerRole::kApp, std::nullopt, std::nullopt, false));
+
+  const std::string leaf1(40, 'a');
+  const std::string leaf2(40, 'b');
+  CHECK(VerifyPeerIdentityFields(
+      app_exe, helper_exe, LocalIpcPeerRole::kHelper, leaf1, leaf1, true));
+  CHECK(!VerifyPeerIdentityFields(
+      app_exe, helper_exe, LocalIpcPeerRole::kHelper, leaf1, leaf1, false));
+  CHECK(!VerifyPeerIdentityFields(
+      app_exe, helper_exe, LocalIpcPeerRole::kHelper, leaf1, leaf2, true));
+  CHECK(!VerifyPeerIdentityFields(
+      app_exe, helper_exe, LocalIpcPeerRole::kHelper, leaf1, std::nullopt, true));
+
+  // Real loopback Named Pipe test with injected pipe name & test peer verifier.
+  const std::wstring test_pipe =
+      L"\\\\.\\pipe\\Keelune.Test." + std::to_wstring(::GetCurrentProcessId());
+  struct EventCollector {
+    std::mutex mutex;
+    std::condition_variable cv;
+    std::vector<LocalIpcEventPayload> events;
+
+    void Push(LocalIpcEventPayload ev) {
+      std::lock_guard<std::mutex> lock(mutex);
+      events.push_back(std::move(ev));
+      cv.notify_all();
+    }
+
+    bool WaitForCount(size_t target) {
+      std::unique_lock<std::mutex> lock(mutex);
+      return cv.wait_for(
+          lock, std::chrono::milliseconds(3000), [&]() { return events.size() >= target; });
+    }
+  };
+
+  EventCollector collector;
+  LocalIpcServer server(
+      [&](LocalIpcEventPayload ev) { collector.Push(std::move(ev)); },
+      [&](std::string_view) { return FileResult<std::wstring>::Ok(test_pipe); },
+      [](HANDLE, std::string* out_peer) {
+        if (out_peer != nullptr) {
+          *out_peer = kLocalIpcPeerHelper;
+        }
+        return true;
+      });
+
+  CHECK(server.Listen("loopback").ok());
+  auto dup_listen = server.Listen("loopback");
+  CHECK(!dup_listen.ok() && dup_listen.error->code == "alreadyExists");
+
+  HANDLE client = ::CreateFileW(
+      test_pipe.c_str(),
+      GENERIC_READ | GENERIC_WRITE,
+      0,
+      nullptr,
+      OPEN_EXISTING,
+      FILE_FLAG_OVERLAPPED,
+      nullptr);
+  CHECK(client != INVALID_HANDLE_VALUE);
+  if (client != INVALID_HANDLE_VALUE) {
+    CHECK(collector.WaitForCount(1));
+    std::string conn_id;
+    {
+      std::lock_guard<std::mutex> lock(collector.mutex);
+      CHECK(collector.events[0].kind == LocalIpcEventPayload::Kind::kConnected);
+      CHECK(collector.events[0].peer == kLocalIpcPeerHelper);
+      conn_id = collector.events[0].connection_id;
+    }
+
+    const std::vector<uint8_t> client_msg = Bytes("hello-from-client");
+    CHECK(WriteOverlappedFrame(client, client_msg, 2000).ok());
+    CHECK(collector.WaitForCount(2));
+    {
+      std::lock_guard<std::mutex> lock(collector.mutex);
+      CHECK(collector.events[1].kind == LocalIpcEventPayload::Kind::kMessage);
+      CHECK(collector.events[1].connection_id == conn_id);
+      CHECK(collector.events[1].bytes == client_msg);
+    }
+
+    const std::vector<uint8_t> server_msg = Bytes("hello-from-server");
+    CHECK(server.Send(conn_id, server_msg).ok());
+    std::vector<uint8_t> client_rx;
+    CHECK(ReadOverlappedFrame(client, &client_rx, nullptr) == FrameReadStatus::kOk);
+    CHECK(client_rx == server_msg);
+
+    std::vector<uint8_t> oversized(kMaxLocalIpcFrameBytes + 1, 0x5A);
+    auto too_big = server.Send(conn_id, oversized);
+    CHECK(!too_big.ok() && too_big.error->code == "tooLarge");
+
+    ::CloseHandle(client);
+    CHECK(collector.WaitForCount(3));
+    {
+      std::lock_guard<std::mutex> lock(collector.mutex);
+      CHECK(collector.events[2].kind == LocalIpcEventPayload::Kind::kDisconnected);
+      CHECK(collector.events[2].connection_id == conn_id);
+    }
+  }
+  CHECK(server.Stop("loopback").ok());
+  auto stop_again = server.Stop("loopback");
+  CHECK(!stop_again.ok() && stop_again.error->code == "notFound");
+
+  // Rejected peer must receive zero events.
+  const std::wstring reject_pipe =
+      L"\\\\.\\pipe\\Keelune.Reject." + std::to_wstring(::GetCurrentProcessId());
+  EventCollector reject_collector;
+  LocalIpcServer reject_server(
+      [&](LocalIpcEventPayload ev) { reject_collector.Push(std::move(ev)); },
+      [&](std::string_view) { return FileResult<std::wstring>::Ok(reject_pipe); },
+      [](HANDLE, std::string*) { return false; });
+  CHECK(reject_server.Listen("reject").ok());
+  HANDLE rejected_client = ::CreateFileW(
+      reject_pipe.c_str(),
+      GENERIC_READ | GENERIC_WRITE,
+      0,
+      nullptr,
+      OPEN_EXISTING,
+      FILE_FLAG_OVERLAPPED,
+      nullptr);
+  if (rejected_client != INVALID_HANDLE_VALUE) {
+    std::vector<uint8_t> dummy;
+    const auto rx_status = ReadOverlappedFrame(rejected_client, &dummy, nullptr);
+    CHECK(rx_status != FrameReadStatus::kOk);
+    ::CloseHandle(rejected_client);
+  }
+  reject_server.Shutdown();
+  {
+    std::lock_guard<std::mutex> lock(reject_collector.mutex);
+    CHECK(reject_collector.events.empty());
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -768,6 +942,7 @@ int main() {
   TestScreenCaptureEncoderAndDisplaySelection();
   TestWebAuthValidationAndLifecycle();
   TestSecureStoreEnvelopesAndPolicies(dir);
+  TestLocalIpcNamedPipeLoopback();
   if (g_failures > 0) {
     std::fprintf(stderr, "Total failures: %d\n", g_failures);
     return 1;

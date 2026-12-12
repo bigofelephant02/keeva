@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "file_store.h"
+#include "local_ipc.h"
 #include "secure_store.h"
 #include "tray_icon.h"
 #include "web_auth.h"
@@ -89,6 +90,7 @@ class PlatformChannel {
   bool EmitSystemEvent(std::string_view event_name);
   void EmitPeerStateChanged();
   void EmitMenuSelected(const std::string& reference);
+  void EmitLocalIpcEvent(LocalIpcEventPayload payload);
   void EmitWindowInsetsIfChanged();
   void DeliverWindowArgument(std::string argument);
   void ReceiveFileDrop(std::wstring path);
@@ -123,6 +125,7 @@ class PlatformChannel {
   std::shared_ptr<DroppedFileHandles> drops_;
   std::shared_ptr<SaveGrantStore> grants_;
   std::shared_ptr<WindowsSecureStore> secure_store_;
+  std::shared_ptr<LocalIpcServer> local_ipc_;
   std::shared_ptr<ChannelCallbackState> callback_state_;
   bool termination_draining_ = false;
   std::function<void()> drain_timeout_callback_;
