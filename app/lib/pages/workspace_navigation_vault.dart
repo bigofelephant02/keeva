@@ -160,7 +160,7 @@ class _WorkspaceVaultInfo extends StatefulWidget {
 class _WorkspaceVaultInfoState extends State<_WorkspaceVaultInfo> {
   final _portal = OverlayPortalController();
   final _focus = FocusNode();
-  DialogRoute<void>? _route;
+  PopupRoute<void>? _route;
   bool _disposed = false;
 
   bool get _showing => _portal.isShowing || _route != null;
@@ -186,15 +186,12 @@ class _WorkspaceVaultInfoState extends State<_WorkspaceVaultInfo> {
   Future<void> _openCompactDialog() async {
     if (_route != null || !mounted || _disposed) return;
     final navigator = Navigator.of(context);
-    final route = DialogRoute<void>(
+    final route = KModalRoute<void>(
       context: context,
-      themes: InheritedTheme.capture(
-        from: context,
-        to: Navigator.of(context, rootNavigator: true).context,
-      ),
-      useSafeArea: false,
-      barrierColor: Colors.transparent,
-      barrierDismissible: false,
+      barrierDismissible: true,
+      barrierLabel: '关闭密码库信息',
+      scrimTapRegionGroupId: _portal,
+      sheetTransition: true,
       builder: (dialogContext) => VaultInfoPanel(
         vault: widget.vault,
         anchor: Rect.zero,

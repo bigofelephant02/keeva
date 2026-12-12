@@ -3782,7 +3782,7 @@ const vaultInfo = (() => {
       </div>
       <div class="review-notes">
         <span>未修改凭据的正常样本可用任意非空输入解锁。换密后请使用新凭据。</span>
-        <span>「打开密码库」统一提供本机文件…、已连接与可添加的远端来源（WebDAV / Dropbox）及可选自定义 Dropbox App Key；本机文件样本面板只用于演示系统返回结果。</span>
+        <span>「打开密码库」统一提供本机文件…、已连接与可添加的远端来源（WebDAV / Dropbox）。自定义 Dropbox App Key 仅在「设置 → 高级」配置；本机文件样本面板只用于演示系统返回结果。</span>
       </div>
       </div>
     </details>
@@ -3925,7 +3925,6 @@ const vaultInfo = (() => {
               <span class="remote-row-copy"><strong>Dropbox</strong><small id="remote-dropbox-subtitle">使用内置默认 App Key</small></span>
               <span class="remote-row-end"><svg aria-hidden="true"><use href="#icon-chevron-right"/></svg></span>
             </button>
-            <button type="button" class="remote-row-action" id="remote-dropbox-key-btn" aria-haspopup="dialog" aria-controls="dropbox-app-key-dialog">自定义 App Key</button>
           </li>
           <li>
             <button type="button" class="remote-row" id="remote-add-webdav">
@@ -4354,7 +4353,7 @@ function remoteManagerRender() {
   const customKey=config.customDropboxAppKey;
   const keySummary=customKey.length>8?`${customKey.slice(0,4)}…${customKey.slice(-4)}`:customKey;
   $('remote-dropbox-subtitle').textContent=customKey?`自定义 App Key · ${keySummary}`:config.hasBuiltinDropboxAppKey?'使用内置默认 App Key':'未配置内置 App Key，请先自定义';
-  for(const id of ['remote-open-local','remote-connect-dropbox','remote-add-webdav','remote-dropbox-key-btn'])$(id).disabled=remoteAuthorization;
+  for(const id of ['remote-open-local','remote-connect-dropbox','remote-add-webdav'])$(id).disabled=remoteAuthorization;
   const status=$('remote-dropbox-status');status.replaceChildren();status.hidden=!remoteAuthorization;status.classList.toggle('loading',remoteAuthorization);
   if(remoteAuthorization) {
     const spin=document.createElement('span');spin.className='k-spinner';spin.setAttribute('aria-hidden','true');
@@ -4631,7 +4630,7 @@ function syncDropboxKeyDialog() {
   $('dropbox-appkey-status').textContent=cfg.customDropboxAppKey?'当前使用自定义 App Key':cfg.hasBuiltinDropboxAppKey?'当前使用内置默认 App Key':'未配置内置 App Key，请输入自定义 App Key 以使用 Dropbox。';
   $('dropbox-appkey-reset').hidden=!cfg.customDropboxAppKey;
 }
-function openDropboxKeyDialog(trigger=$('remote-dropbox-key-btn')) {
+function openDropboxKeyDialog(trigger=null) {
   dropboxKeyTrigger=trigger;
   const cfg=window.reviewRemoteConfig.read();
   $('dropbox-appkey-input').value=cfg.customDropboxAppKey;
@@ -4650,7 +4649,6 @@ $('remote-open-local').onclick=()=>{
   $('picker').returnValue='';
   $('picker').showModal();
 };
-$('remote-dropbox-key-btn').onclick=()=>openDropboxKeyDialog($('remote-dropbox-key-btn'));
 $('dropbox-appkey-close').onclick=()=>$('dropbox-app-key-dialog').close();
 $('dropbox-app-key-dialog').addEventListener('close',()=>{
   remoteHostRelease();

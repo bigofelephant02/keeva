@@ -9,6 +9,7 @@ import '../glyphs.dart';
 import 'k_context.dart';
 import 'k_focus.dart';
 import 'k_surface.dart';
+import 'k_modal_route.dart';
 import 'k_tooltip.dart';
 
 part 'k_button.dart';

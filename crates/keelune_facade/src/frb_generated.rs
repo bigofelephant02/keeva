@@ -9307,10 +9307,12 @@ impl SseDecode for crate::api::menu::StatusActionView {
         let mut var_action = <crate::api::menu::MenuItemActionView>::sse_decode(deserializer);
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_enabled = <bool>::sse_decode(deserializer);
+        let mut var_reference = <String>::sse_decode(deserializer);
         return crate::api::menu::StatusActionView {
             action: var_action,
             id: var_id,
             enabled: var_enabled,
+            reference: var_reference,
         };
     }
 }
@@ -9323,11 +9325,13 @@ impl SseDecode for crate::api::session_views::StatusItemActionView {
             <Option<crate::api::menu::MenuItemActionView>>::sse_decode(deserializer);
         let mut var_title = <String>::sse_decode(deserializer);
         let mut var_enabled = <bool>::sse_decode(deserializer);
+        let mut var_reference = <String>::sse_decode(deserializer);
         return crate::api::session_views::StatusItemActionView {
             id: var_id,
             action: var_action,
             title: var_title,
             enabled: var_enabled,
+            reference: var_reference,
         };
     }
 }
@@ -9796,6 +9800,8 @@ impl SseDecode for crate::api::session_views::SystemErrorDomainView {
             5 => crate::api::session_views::SystemErrorDomainView::AndroidKeystore,
             6 => crate::api::session_views::SystemErrorDomainView::Http,
             7 => crate::api::session_views::SystemErrorDomainView::Tls,
+            8 => crate::api::session_views::SystemErrorDomainView::Win32,
+            9 => crate::api::session_views::SystemErrorDomainView::HResult,
             _ => unreachable!("Invalid variant for SystemErrorDomainView: {}", inner),
         };
     }
@@ -14766,6 +14772,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::menu::StatusActionView {
             self.action.into_into_dart().into_dart(),
             self.id.into_into_dart().into_dart(),
             self.enabled.into_into_dart().into_dart(),
+            self.reference.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -14789,6 +14796,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session_views::StatusItemActi
             self.action.into_into_dart().into_dart(),
             self.title.into_into_dart().into_dart(),
             self.enabled.into_into_dart().into_dart(),
+            self.reference.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -15447,6 +15455,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::session_views::SystemErrorDom
             Self::AndroidKeystore => 5.into_dart(),
             Self::Http => 6.into_dart(),
             Self::Tls => 7.into_dart(),
+            Self::Win32 => 8.into_dart(),
+            Self::HResult => 9.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -19988,6 +19998,7 @@ impl SseEncode for crate::api::menu::StatusActionView {
         <crate::api::menu::MenuItemActionView>::sse_encode(self.action, serializer);
         <String>::sse_encode(self.id, serializer);
         <bool>::sse_encode(self.enabled, serializer);
+        <String>::sse_encode(self.reference, serializer);
     }
 }
 
@@ -19998,6 +20009,7 @@ impl SseEncode for crate::api::session_views::StatusItemActionView {
         <Option<crate::api::menu::MenuItemActionView>>::sse_encode(self.action, serializer);
         <String>::sse_encode(self.title, serializer);
         <bool>::sse_encode(self.enabled, serializer);
+        <String>::sse_encode(self.reference, serializer);
     }
 }
 
@@ -20413,6 +20425,8 @@ impl SseEncode for crate::api::session_views::SystemErrorDomainView {
                 crate::api::session_views::SystemErrorDomainView::AndroidKeystore => 5,
                 crate::api::session_views::SystemErrorDomainView::Http => 6,
                 crate::api::session_views::SystemErrorDomainView::Tls => 7,
+                crate::api::session_views::SystemErrorDomainView::Win32 => 8,
+                crate::api::session_views::SystemErrorDomainView::HResult => 9,
                 _ => {
                     unimplemented!("");
                 }

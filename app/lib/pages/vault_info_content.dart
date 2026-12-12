@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../host/effect_host.dart' show fileManagerRevealLabel;
 import '../src/rust/api/access.dart';
 import '../src/rust/api/remote.dart';
 import '../src/rust/api/workspace.dart' show WriteRestrictionView;
@@ -86,7 +87,7 @@ class VaultInfoBody extends StatelessWidget {
         if (showFinder)
           KMenuRow(
             key: const Key('vault-info-reveal'),
-            label: '在 Finder 中显示',
+            label: fileManagerRevealLabel(Theme.of(context).platform),
             leading: GlyphIcon(
               Glyph.folder,
               size: ui.metrics.buttonIcon,

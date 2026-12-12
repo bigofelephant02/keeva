@@ -25,6 +25,141 @@ fn welcome_menu_opens_generator_once_and_disables_lock() {
 }
 
 #[test]
+fn status_item_references_execute_once_through_menu_execute() {
+    for window in ["main", "background"] {
+        for expected in STATUS_ACTIONS {
+            let core = Core::new();
+            let context = Context {
+                window: window.into(),
+                ..Default::default()
+            };
+            let snapshot = core.menu_snapshot(context.clone());
+            let [Effect::SetStatusItem { item: Some(item) }] = snapshot.reply.effects.as_slice()
+            else {
+                panic!("expected status item effect");
+            };
+            for action in &item.actions {
+                let bound = snapshot.items.iter().find(|i| i.id == action.id).unwrap();
+                let projected = snapshot
+                    .status
+                    .as_ref()
+                    .unwrap()
+                    .actions
+                    .iter()
+                    .find(|i| i.id == action.id)
+                    .unwrap();
+                assert_eq!(action.reference, bound.reference);
+                assert_eq!(projected.reference, action.reference);
+                assert_eq!(action.reference.is_empty(), !action.enabled);
+            }
+            let action = item.actions.iter().find(|a| a.id == expected.id()).unwrap();
+            let result = core.menu_execute(&action.reference, &context);
+            assert_eq!(result.command, action.enabled.then_some(expected));
+            if action.enabled {
+                match expected {
+                    MenuItemAction::OpenMain | MenuItemAction::Generator => {
+                        assert!(matches!(
+                            result.reply.effects.as_slice(),
+                            [Effect::ActivateWindow]
+                        ));
+                    }
+                    MenuItemAction::Quit => {
+                        assert!(matches!(
+                            result.reply.effects.as_slice(),
+                            [Effect::RequestApplicationTermination]
+                        ));
+                    }
+                    MenuItemAction::AppSettings => assert_eq!(result.action, Some("appSettings")),
+                    _ => unreachable!(),
+                }
+            } else {
+                assert!(result.reply.effects.is_empty());
+                assert!(result.action.is_none());
+            }
+            let consumed = core.menu_execute(&action.reference, &context);
+            assert!(consumed.command.is_none());
+            assert!(consumed.reply.effects.is_empty());
+            assert!(consumed.action.is_none());
+        }
+    }
+}
+
+#[test]
+fn status_item_references_fail_closed_after_projection_changes_and_lock() {
+    let core = Core::new();
+    let context = Context {
+        window: "background".into(),
+        ..Default::default()
+    };
+    let initial = core.menu_snapshot(context.clone());
+    let [Effect::SetStatusItem { item: Some(item) }] = initial.reply.effects.as_slice() else {
+        panic!("expected status item effect");
+    };
+    let generator = item.actions.iter().find(|a| a.id == "generator").unwrap();
+    let modal = Context {
+        modal: true,
+        ..context.clone()
+    };
+    let disabled = core.menu_snapshot(modal.clone());
+    let [Effect::SetStatusItem { item: Some(item) }] = disabled.reply.effects.as_slice() else {
+        panic!("expected disabled status item effect");
+    };
+    assert!(
+        item.actions
+            .iter()
+            .all(|a| !a.enabled && a.reference.is_empty())
+    );
+    for (reference, current) in [
+        (generator.reference.as_str(), &context),
+        (generator.reference.as_str(), &modal),
+        ("", &modal),
+    ] {
+        let result = core.menu_execute(reference, current);
+        assert!(result.command.is_none());
+        assert!(result.action.is_none());
+        assert!(result.reply.effects.is_empty());
+    }
+    let fresh = core.menu_snapshot(context.clone());
+    let [Effect::SetStatusItem { item: Some(item) }] = fresh.reply.effects.as_slice() else {
+        panic!("expected refreshed status item effect");
+    };
+    let generator = item.actions.iter().find(|a| a.id == "generator").unwrap();
+    assert!(generator.enabled && !generator.reference.is_empty());
+    assert_eq!(
+        core.menu_execute(&generator.reference, &context).command,
+        Some(MenuItemAction::Generator)
+    );
+
+    let unlocked = crate::session::tests::unlocked(0);
+    let snapshot = unlocked.menu_snapshot(main_window());
+    let [Effect::SetStatusItem { item: Some(item) }] = snapshot.reply.effects.as_slice() else {
+        panic!("expected unlocked status item effect");
+    };
+    let lock = item.actions.iter().find(|a| a.id == "lock").unwrap();
+    assert!(lock.enabled && !lock.reference.is_empty());
+    assert_eq!(
+        unlocked
+            .menu_execute(&lock.reference, &main_window())
+            .command,
+        Some(MenuItemAction::Lock)
+    );
+    let generator = item.actions.iter().find(|a| a.id == "generator").unwrap();
+    let stale = unlocked.menu_execute(&generator.reference, &main_window());
+    assert!(stale.command.is_none());
+    assert!(stale.action.is_none());
+    assert!(stale.reply.effects.is_empty());
+    let locked = unlocked.menu_snapshot(main_window());
+    let lock = locked
+        .status
+        .unwrap()
+        .actions
+        .into_iter()
+        .find(|a| a.action == MenuItemAction::Lock)
+        .unwrap();
+    assert!(!lock.enabled && lock.reference.is_empty());
+}
+
+#[test]
 fn menu_projection_does_not_expose_save_block_reload() {
     for core in [Core::new(), crate::session::tests::unlocked(0)] {
         for window in ["main", "settings", "generator", "background"] {

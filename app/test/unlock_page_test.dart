@@ -307,6 +307,49 @@ void main() {
     expect(intents, isEmpty);
   });
 
+  testWidgets('恢复卡片重新选择使用统一来源入口', (t) async {
+    final intents = <AccessIntent>[];
+    var sourceOpens = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: UnlockPage(
+            view: const AccessView(
+              phase: AccessPhase.locked,
+              target: target,
+              recent: [target],
+              recovery: AccessRecoveryView(
+                reason: UnavailableReasonView.notFound,
+                actions: [
+                  RecoveryActionView(
+                    kind: RecoveryActionKindView.chooseAnother(),
+                    enabled: true,
+                    isPrimary: true,
+                  ),
+                ],
+              ),
+              actions: [
+                AccessAction(kind: AccessIntentKind.openFile, enabled: true),
+              ],
+            ),
+            onIntent: intents.add,
+            onCreate: () {},
+            onRemoteSources: () => sourceOpens++,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(control('reselect'));
+    expect(sourceOpens, 1);
+    expect(
+      intents,
+      isEmpty,
+      reason: 'recovery does not bypass the source picker',
+    );
+  });
+
   testWidgets('开场标志经过密码框时仍可点入输入框', (t) async {
     await t.pumpWidget(
       MaterialApp(
@@ -972,6 +1015,49 @@ void main() {
     expect(passwordField().obscureText, isTrue);
   });
 
+  for (final platform in [TargetPlatform.android, TargetPlatform.macOS]) {
+    testWidgets('${platform.name} 启动焦点符合输入方式且动画后保留 Logo', (t) async {
+      t.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(390, 850);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: keeluneTheme(
+            brightness: Brightness.light,
+            platform: platform,
+          ).copyWith(platform: platform),
+          home: Scaffold(
+            resizeToAvoidBottomInset: false,
+            body: KAmbientCanvas(
+              child: UnlockPage(
+                view: const AccessView(
+                  phase: AccessPhase.locked,
+                  target: target,
+                  recent: [target],
+                  actions: [password],
+                ),
+                onIntent: (_) {},
+                onCreate: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pump();
+      await t.pump(KDurations.splashHold + const Duration(milliseconds: 20));
+      await t.pump();
+      expect(editor(t).focusNode.hasFocus, platform == TargetPlatform.macOS);
+      t.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await t.pump();
+      await t.pump(KDurations.logoTravel);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('splash')), findsNothing);
+      expect(find.byType(Image), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets('紧凑安卓解锁页无快速解锁时不保留底部空占位', (t) async {
     t.view
       ..devicePixelRatio = 1
@@ -1061,7 +1147,7 @@ void main() {
     );
     await t.pumpAndSettle();
 
-    expect(find.byType(Image), findsNothing);
+    expect(find.byType(Image), findsOneWidget);
     expect(
       t.getRect(find.byKey(const Key('password'))).bottom,
       lessThanOrEqualTo(550),

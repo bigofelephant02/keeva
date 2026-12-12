@@ -218,9 +218,9 @@ final class RunnerTests: XCTestCase {
     let presentation = try XCTUnwrap(StatusItemPresentation(arguments: [
       "header": "Synthetic",
       "actions": [
-        ["id": "lock", "title": "Lock", "enabled": true],
-        ["id": "openMain", "title": "Open", "enabled": false],
-        ["id": "appSettings", "title": "Settings", "enabled": true],
+        ["id": "lock", "title": "Lock", "enabled": true, "reference": "R-lock"],
+        ["id": "openMain", "title": "Open", "enabled": false, "reference": ""],
+        ["id": "appSettings", "title": "Settings", "enabled": true, "reference": "R-settings"],
       ],
     ]))
 
@@ -273,6 +273,27 @@ final class RunnerTests: XCTestCase {
       ),
       "settings"
     )
+  }
+
+  func testStatusItemPresentationCarriesReferencesWithoutMenuBindingTable() throws {
+    let presentation = try XCTUnwrap(StatusItemPresentation(arguments: [
+      "header": "Synthetic",
+      "actions": [
+        ["id": "openMain", "title": "Open", "enabled": true, "reference": "R-open"],
+        ["id": "lock", "title": "Lock", "enabled": false, "reference": ""],
+      ],
+    ]))
+    XCTAssertEqual(presentation.action("openMain")?.reference, "R-open")
+    XCTAssertEqual(presentation.action("lock")?.reference, "")
+    XCTAssertFalse(presentation.isActionEnabled("lock"))
+    XCTAssertNil(presentation.action("missing"))
+    let invalidActions: [[String: Any]] = [
+      ["id": "openMain", "title": "Open", "enabled": true],
+      ["id": "openMain", "title": "Open", "enabled": true, "reference": ""],
+    ]
+    for action in invalidActions {
+      XCTAssertNil(StatusItemPresentation(arguments: ["header": "Synthetic", "actions": [action]]))
+    }
   }
 
   func testMainMenuExposesTheApprovedCommandsAndShortcuts() throws {

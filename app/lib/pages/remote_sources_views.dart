@@ -152,6 +152,7 @@ class RemotePanelBody extends StatelessWidget {
     super.key,
     required this.controller,
     required this.compact,
+    required this.showCompactCancel,
     required this.pickFolderMode,
     required this.canCreateHere,
     required this.nameController,
@@ -178,11 +179,11 @@ class RemotePanelBody extends StatelessWidget {
     required this.onReauthorizeBrowser,
     required this.onOpenVault,
     this.onPickLocalFile,
-    this.onConfigureDropboxAppKey,
   });
 
   final RemoteSourcesController controller;
   final bool compact;
+  final bool showCompactCancel;
   final bool pickFolderMode;
   final bool canCreateHere;
   final TextEditingController nameController;
@@ -210,7 +211,6 @@ class RemotePanelBody extends StatelessWidget {
   final VoidCallback onReauthorizeBrowser;
   final ValueChanged<RemoteEntryView> onOpenVault;
   final VoidCallback? onPickLocalFile;
-  final VoidCallback? onConfigureDropboxAppKey;
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +224,6 @@ class RemotePanelBody extends StatelessWidget {
         busyConnectionId: controller.busyConnectionId,
         error: controller.error,
         onPickLocalFile: onPickLocalFile,
-        onConfigureDropboxAppKey: onConfigureDropboxAppKey,
         onBrowseConnection: (conn) => onBrowseFolder(conn, '/'),
         onReauthorizeConnection: onReauthorizeConnection,
         onDeleteConnection: onDeleteConnection,
@@ -234,6 +233,8 @@ class RemotePanelBody extends StatelessWidget {
       ),
       RemotePage.webdav => WebdavFormView(
         compact: compact,
+        showCompactCancel: showCompactCancel,
+        busyRecoveryAction: controller.busyRecoveryAction,
         reauthorizing: controller.reauthorizing,
         networkRecovery: controller.isNetworkRecovery,
         busy: busy,
@@ -322,18 +323,23 @@ class _RemoteDeleteConfirmationDialogState
   }
 
   @override
-  Widget build(BuildContext context) => KConfirmation(
-    key: const Key('remote-delete'),
-    title: '删除连接？',
-    subject: widget.connection.displayName,
-    detail: '只删除本机连接和缓存。远端密码库不受影响。',
-    error: _error == null ? null : remoteErrorText(_error!),
-    cancel: '取消',
-    action: _busy ? '正在删除…' : '删除连接',
-    danger: true,
-    cancelKey: const Key('delete-connection-cancel'),
-    actionKey: const Key('delete-connection-confirm'),
-    onCancel: () => widget.onClose(false),
-    onAction: _busy || _error == RemoteErrorView.busy ? null : _confirm,
+  Widget build(BuildContext context) => PopScope<bool>(
+    canPop: !_busy,
+    child: KConfirmation(
+      key: const Key('remote-delete'),
+      title: '删除连接？',
+      subject: widget.connection.displayName,
+      detail: '只删除本机连接和缓存。远端密码库不受影响。',
+      error: _error == null ? null : remoteErrorText(_error!),
+      cancel: '取消',
+      action: _busy ? '正在删除…' : '删除连接',
+      danger: true,
+      cancelKey: const Key('delete-connection-cancel'),
+      actionKey: const Key('delete-connection-confirm'),
+      onCancel: () {
+        if (!_busy) widget.onClose(false);
+      },
+      onAction: _busy || _error == RemoteErrorView.busy ? null : _confirm,
+    ),
   );
 }

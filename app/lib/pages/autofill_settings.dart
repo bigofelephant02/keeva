@@ -184,7 +184,7 @@ class _AutofillSettingsState extends State<AutofillSettings> {
   );
 
   String _issueText(AutofillIssueView issue) => switch (issue) {
-    AutofillIssueView.secureStore => '无法访问系统钥匙串。',
+    AutofillIssueView.secureStore => '无法访问系统安全存储。',
     AutofillIssueView.connection => '无法连接自动填充服务。',
   };
 }

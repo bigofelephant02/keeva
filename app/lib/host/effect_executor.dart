@@ -234,6 +234,7 @@ Map<String, Object?>? _encodeStatusItem(StatusItemView? item) => item == null
               'id': a.id,
               'title': a.action != null ? menuItemLabel(a.action!) : a.title,
               'enabled': a.enabled,
+              'reference': a.reference,
             },
         ],
       };

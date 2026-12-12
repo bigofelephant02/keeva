@@ -427,11 +427,13 @@ void main() {
                       action: MenuItemActionView.lock,
                       title: 'raw-lock',
                       enabled: true,
+                      reference: 'R-lock',
                     ),
                     StatusItemActionView(
                       id: 'custom',
                       title: 'Raw Action',
                       enabled: false,
+                      reference: '',
                     ),
                   ],
                 ),
@@ -444,6 +446,7 @@ void main() {
                       id: 'open',
                       title: 'Open',
                       enabled: true,
+                      reference: 'R-open',
                     ),
                   ],
                 ),
@@ -458,14 +461,29 @@ void main() {
           {
             'header': 'Work · 已解锁 · 只读',
             'actions': [
-              {'id': 'lock', 'title': '锁定密码库', 'enabled': true},
-              {'id': 'custom', 'title': 'Raw Action', 'enabled': false},
+              {
+                'id': 'lock',
+                'title': '锁定密码库',
+                'enabled': true,
+                'reference': 'R-lock',
+              },
+              {
+                'id': 'custom',
+                'title': 'Raw Action',
+                'enabled': false,
+                'reference': '',
+              },
             ],
           },
           {
             'header': 'fallback-header',
             'actions': [
-              {'id': 'open', 'title': 'Open', 'enabled': true},
+              {
+                'id': 'open',
+                'title': 'Open',
+                'enabled': true,
+                'reference': 'R-open',
+              },
             ],
           },
           null,

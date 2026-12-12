@@ -9,7 +9,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
 // 应用设置页交互测试（product.md §11、§2.5）。
 // 验证布局变化与焦点，以及 Rust 设置状态在界面中的呈现。
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart' show EventChannel, LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
@@ -19,6 +20,7 @@ import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/autofill.dart';
 import 'package:keelune/src/rust/api/close.dart';
 import 'package:keelune/src/rust/api/diagnostics.dart';
+import 'package:keelune/src/rust/api/menu.dart';
 import 'package:keelune/src/rust/api/session_views.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
@@ -44,6 +46,7 @@ class _FakeApi implements RustLibApi {
   String customDropboxAppKey = '';
   bool canChangeDropboxAppKey = true;
   DropboxSupportErrorView? dropboxError;
+  Completer<void>? dropboxSaveGate;
   final dropboxCalls = <String?>[];
   List<ConnectionSummaryView> connections = [];
   int beginAuthCalls = 0;
@@ -156,6 +159,7 @@ class _FakeApi implements RustLibApi {
     String? appKey,
   }) async {
     dropboxCalls.add(appKey);
+    await dropboxSaveGate?.future;
     if (dropboxError case final error?) throw error;
     final trimmed = appKey?.trim() ?? '';
     customDropboxAppKey = trimmed;
@@ -387,6 +391,22 @@ class _FakeApi implements RustLibApi {
   }
 
   @override
+  MenuSnapshotView crateApiMenuMenuSnapshot({
+    required MenuContextView context,
+  }) => const MenuSnapshotView(
+    items: [],
+    reply: ReplyView(changed: false, effects: [], events: []),
+  );
+
+  @override
+  MenuResultView crateApiMenuMenuExecute({
+    required String reference,
+    required MenuContextView context,
+  }) => const MenuResultView(
+    reply: ReplyView(changed: false, effects: [], events: []),
+  );
+
+  @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('fake api: ${invocation.memberName}');
 }
@@ -537,6 +557,20 @@ void main() {
       ..deletedIds.clear()
       ..saved.clear(),
   );
+
+  testWidgets('Windows 未接入自动填充时隐藏分类并保留高级设置', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await pump(
+      tester,
+      platform: TargetPlatform.windows,
+      quickUnlockMethod: null,
+    );
+    expect(keyed('settings-category-autofill'), findsNothing);
+    expect(keyed('settings-category-advanced'), findsOneWidget);
+    await select(tester, 'advanced');
+    expect(tester.takeException(), isNull);
+  });
 
   for (final compact in [false, true]) {
     testWidgets('六套主题卡片对齐且深浅色保持同一行（窄屏 $compact）', (tester) async {
@@ -1264,6 +1298,45 @@ void main() {
       ),
     );
     expect(title.textAlign, TextAlign.center);
+  });
+
+  testWidgets('Dropbox App Key 保存期间拦住遮罩与 Escape 取消', (tester) async {
+    api.canChangeDropboxAppKey = true;
+    api.dropboxSaveGate = Completer<void>();
+    final gate = api.dropboxSaveGate!;
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+      api.dropboxSaveGate = null;
+    });
+    await pump(
+      tester,
+      size: const Size(900, 600),
+      platform: TargetPlatform.macOS,
+    );
+    await select(tester, 'advanced');
+    await tester.ensureVisible(keyed('settings-dropbox-app-key-open'));
+    await tester.pumpAndSettle();
+    await tester.tap(keyed('settings-dropbox-app-key-open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      keyed('dropbox-app-key-input'),
+      'synthetic-pending-key',
+    );
+    await tester.tap(keyed('dropbox-app-key-save'));
+    await tester.pump();
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pump(KDurations.press);
+    await tester.pump();
+    expect(keyed('dropbox-app-key-dialog'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(KDurations.press);
+    await tester.pump();
+    expect(keyed('dropbox-app-key-dialog'), findsOneWidget);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(keyed('dropbox-app-key-dialog'), findsNothing);
+    expect(api.customDropboxAppKey, 'synthetic-pending-key');
+    expect(keyed('settings-detail-advanced'), findsOneWidget);
   });
 
   testWidgets('设置页可配置自定义 Dropbox App Key 并支持恢复默认和锁定提示', (tester) async {

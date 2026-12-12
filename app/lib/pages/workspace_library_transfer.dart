@@ -46,7 +46,7 @@ class _WorkspaceLibraryTransferState extends State<WorkspaceLibraryTransfer> {
   final _pickFocus = FocusNode();
   final _exportCsvFocus = FocusNode();
   late final WorkspaceTransferController _controller;
-  DialogRoute<ReplyView?>? _csvDialogRoute;
+  PopupRoute<ReplyView?>? _csvDialogRoute;
 
   @override
   void initState() {
@@ -148,6 +148,9 @@ class _WorkspaceLibraryTransferState extends State<WorkspaceLibraryTransfer> {
     final route = confirmationRoute<ReplyView?>(
       context,
       cancelled: null,
+      barrierDismissible: false,
+      barrierLabel: '关闭 CSV 导出确认',
+      sheetTransition: MediaQuery.sizeOf(context).width < KBreakpoint.medium,
       builder: (close) => CsvExportConfirmationDialog(
         onClose: close,
         onSubmitPassword: (password, onInlineError) {

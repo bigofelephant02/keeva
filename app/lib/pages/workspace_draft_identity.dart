@@ -79,7 +79,7 @@ class WorkspaceDraftIdentity extends StatelessWidget {
           key: const Key('workspace-draft-group'),
           label: '所属分组，$currentGroup',
           focusNode: focus.group,
-          onPressed: onPickGroup,
+          onPressed: controller.isBusy ? null : onPickGroup,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: KSpace.iconLabel,
@@ -100,9 +100,11 @@ class WorkspaceDraftIdentity extends StatelessWidget {
             focusNode: focus.template,
             value: template,
             options: templateLabels,
-            openOnArrow: true,
+            openOnArrow: !controller.isBusy,
             sheetTitle: '选择条目类型',
-            onChanged: onSelectTemplate,
+            onChanged: (choice) {
+              if (!controller.isBusy) onSelectTemplate(choice);
+            },
             builder: (_, menu, fieldFocus) => KButton(
               templateLabels[template]!,
               key: const Key('workspace-draft-template'),
@@ -110,7 +112,9 @@ class WorkspaceDraftIdentity extends StatelessWidget {
               textRole: ui.type.caption,
               kind: KButtonKind.quiet,
               trailingGlyph: Glyph.chevron,
-              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+              onPressed: controller.isBusy
+                  ? null
+                  : () => menu.isOpen ? menu.close() : menu.open(),
             ),
           ),
       ],

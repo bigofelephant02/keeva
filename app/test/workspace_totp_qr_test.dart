@@ -41,8 +41,17 @@ void main() {
   final candidateA = BigInt.parse('18446744073709551614');
   final candidateB = BigInt.parse('18446744073709551613');
 
-  setUp(api.resetDraft);
+  setUp(() {
+    api.resetDraft();
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .platformDispatcher
+        .accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      disableAnimations: true,
+    );
+  });
   tearDown(() {
+    TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher
+        .clearAccessibilityFeaturesTestValue();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
   });
@@ -195,6 +204,85 @@ void main() {
       expect(api.totpConfirmations, isEmpty);
       expect(api.updates, isEmpty);
       expect(workspaceKey('workspace-totp-close'), findsNothing);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+    });
+  }
+
+  for (final (platform, shortcut) in [
+    (TargetPlatform.macOS, '⌘V'),
+    (TargetPlatform.windows, 'Ctrl+V'),
+    (TargetPlatform.linux, 'Ctrl+V'),
+  ]) {
+    testWidgets('桌面剪贴板快捷键与 $platform 一致', (t) async {
+      await openSetup(t, inputPlatform: platform);
+      expect(
+        t.widget<KButton>(workspaceKey('workspace-totp-paste')).label,
+        '读取剪贴板（$shortcut）',
+      );
+      await tapWorkspace(t, 'workspace-totp-paste');
+      expect(
+        api.totpRequests.single.source,
+        TotpSetupSourceView.clipboardImage,
+      );
+      expect(api.totpConfirmations, isEmpty);
+      await tapWorkspace(t, 'workspace-totp-close');
+    });
+  }
+
+  for (final (key, source, message, platform) in [
+    (
+      'workspace-totp-paste',
+      TotpSetupSourceView.clipboardImage,
+      '正在读取剪贴板…',
+      TargetPlatform.macOS,
+    ),
+    (
+      'workspace-totp-screen',
+      TotpSetupSourceView.screenCapture,
+      '正在扫描屏幕…',
+      TargetPlatform.macOS,
+    ),
+    (
+      'workspace-totp-dropzone',
+      TotpSetupSourceView.pickImage,
+      '正在读取图片…',
+      TargetPlatform.macOS,
+    ),
+    (
+      'workspace-totp-mobile-scan',
+      TotpSetupSourceView.cameraImage,
+      '正在扫描二维码…',
+      TargetPlatform.android,
+    ),
+    (
+      'workspace-totp-mobile-album',
+      TotpSetupSourceView.photoImage,
+      '正在读取图片…',
+      TargetPlatform.android,
+    ),
+  ]) {
+    testWidgets('读取 $source 显示忙碌反馈并可取消', (t) async {
+      final pending = Completer<ReplyView>();
+      delayedReads({candidateA: pending});
+      await openSetup(
+        t,
+        size: platform == TargetPlatform.android
+            ? const Size(390, 844)
+            : const Size(1280, 1000),
+        inputPlatform: platform,
+      );
+      await tapWorkspace(t, key);
+      expect(api.totpRequests.single.source, source);
+      expect(find.text(message), findsOneWidget);
+      expect(workspaceKey('workspace-totp-reading-spinner'), findsOneWidget);
+      await tapWorkspace(t, 'workspace-totp-cancel-read');
+      expect(api.totpCancellations, ['fixture-session']);
+      expect(workspaceKey('workspace-totp-reading-spinner'), findsNothing);
+      pending.complete(totpReply(const TotpSetupStatusView.cancelled()));
+      await t.pumpAndSettle();
+      expect(api.totpConfirmations, isEmpty);
+      expect(workspaceKey('workspace-totp-preview'), findsNothing);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
     });

@@ -1369,6 +1369,103 @@ void main() {
     expect(workspaceKey('workspace-draft-prompt-input'), findsNothing);
   });
 
+  for (final (trigger, title) in [
+    ('workspace-draft-group', '所属分组'),
+    ('workspace-draft-totp', '设置验证码'),
+  ]) {
+    testWidgets('手机$title显示取消并允许外部取消，保留编辑草稿', (t) async {
+      await mountWorkspace(t, api, size: const Size(390, 844));
+      await tapWorkspace(t, 'entry-synthetic');
+      await tapWorkspace(t, 'workspace-edit-entry');
+      await t.enterText(field('workspace-draft-title'), '合成草稿');
+      await t.pump();
+      await t.scrollUntilVisible(
+        workspaceKey(trigger),
+        180,
+        scrollable: inside(
+          workspaceKey('workspace-draft-editor'),
+          find.byType(Scrollable),
+        ).first,
+      );
+      await tapWorkspace(t, trigger);
+      expect(find.text(title), findsOneWidget);
+      expect(find.widgetWithText(KButton, '取消').hitTestable(), findsOneWidget);
+      await t.tapAt(const Offset(2, 2));
+      await t.pumpAndSettle();
+      expect(find.text(title), findsNothing);
+      expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
+      await t.scrollUntilVisible(
+        workspaceKey('workspace-draft-title'),
+        -180,
+        scrollable: inside(
+          workspaceKey('workspace-draft-editor'),
+          find.byType(Scrollable),
+        ).first,
+      );
+      expect(
+        t.widget<EditableText>(field('workspace-draft-title')).controller.text,
+        '合成草稿',
+      );
+      expect(api.discarded, isEmpty);
+      if (trigger == 'workspace-draft-totp') {
+        expect(api.totpCancellations, hasLength(1));
+      }
+    });
+  }
+
+  testWidgets('保存忙碌时禁用分组、模板、验证码、附件移除和标签', (t) async {
+    api.initialAttachments = [
+      draftAttachment(
+        name: 'synthetic.txt',
+        size: BigInt.one,
+        state: DraftAttachmentStateView.added,
+      ),
+    ];
+    final request = Completer<ReplyView>();
+    api.saveReply = (_) => request.future;
+    await mountWorkspace(t, api, size: const Size(1280, 1500));
+    await tapWorkspace(t, 'workspace-new-entry');
+    await t.enterText(field('workspace-draft-title'), '合成登录');
+    await t.pump();
+    await tapWorkspace(t, 'workspace-draft-totp');
+    await tapWorkspace(t, 'workspace-totp-manual');
+    await t.enterText(field('workspace-draft-prompt-input'), 'synthetic-code');
+    await tapWorkspace(t, 'workspace-totp-manual-preview');
+    await tapWorkspace(t, 'workspace-totp-confirm');
+    await t.tap(workspaceKey('workspace-draft-save'));
+    await t.pump();
+    expect(
+      t.widget<KListAction>(workspaceKey('workspace-draft-group')).onPressed,
+      isNull,
+    );
+    expect(
+      t.widget<KListAction>(workspaceKey('workspace-draft-tags')).onPressed,
+      isNull,
+    );
+    expect(
+      t.widget<KButton>(workspaceKey('workspace-draft-template')).onPressed,
+      isNull,
+    );
+    expect(
+      t.widget<KButton>(workspaceKey('workspace-draft-totp')).onPressed,
+      isNull,
+    );
+    for (final label in ['移除验证码', '移除synthetic.txt']) {
+      expect(
+        t
+            .widget<KIconAction>(
+              find.byWidgetPredicate(
+                (w) => w is KIconAction && w.label == label,
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+    }
+    request.complete(const ReplyView(changed: false, effects: [], events: []));
+    await t.pumpAndSettle();
+  });
+
   testWidgets('等待实际保存回执，重复快捷键不提交，失败时保留输入', (t) async {
     final request = Completer<ReplyView>();
     api.saveReply = (_) => request.future;

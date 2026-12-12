@@ -16,7 +16,7 @@ class KListAction extends StatelessWidget {
 
   final String label;
   final Widget child;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final bool selected, liquidSelection;
   final double? cornerRadius, minHeight;
   final FocusNode? focusNode;
@@ -75,7 +75,10 @@ class KListAction extends StatelessWidget {
             constraints: BoxConstraints(
               minHeight: max(ui.metrics.target, minHeight ?? ui.actionExtent),
             ),
-            child: ExcludeSemantics(child: child),
+            child: Opacity(
+              opacity: onPressed == null ? KStateOpacity.disabled : 1,
+              child: ExcludeSemantics(child: child),
+            ),
           ),
         ),
       ),

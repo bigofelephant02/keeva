@@ -8,43 +8,37 @@ import 'k_action.dart';
 import 'k_chrome.dart';
 import 'k_context.dart';
 import 'k_surface.dart';
+import 'k_modal_route.dart';
 
 /// Calls that must revoke a pending confirmation keep this route handle.
-DialogRoute<T> confirmationRoute<T>(
+KModalRoute<T> confirmationRoute<T>(
   BuildContext context, {
   required T cancelled,
   required Widget Function(ValueChanged<T> close) builder,
-}) => DialogRoute<T>(
+  bool barrierDismissible = false,
+  String? barrierLabel,
+  bool sheetTransition = false,
+}) => KModalRoute<T>(
   context: context,
-  themes: InheritedTheme.capture(
-    from: context,
-    to: Navigator.of(context, rootNavigator: true).context,
-  ),
-  useSafeArea: false,
-  barrierColor: Colors.transparent,
-  barrierDismissible: false,
-  traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+  dismissResult: cancelled,
+  barrierDismissible: barrierDismissible,
+  barrierLabel: barrierLabel,
+  sheetTransition: sheetTransition,
   builder: (context) {
     void close(T result) => Navigator.of(context).pop(result);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const KModalScrim(dismissible: false),
-        CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): () =>
-                close(cancelled),
-          },
-          child: builder(close),
-        ),
-      ],
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).maybePop(cancelled),
+      },
+      child: builder(close),
     );
   },
 );
 
 /// Dismisses the confirmation when its owning page or session is disposed.
 class KConfirmationController {
-  DialogRoute<bool>? _route;
+  PopupRoute<bool>? _route;
   Completer<bool>? _cancel;
 
   Future<bool> ask(

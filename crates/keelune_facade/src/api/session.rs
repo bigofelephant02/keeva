@@ -604,6 +604,12 @@ mod tests {
                 SystemErrorDomain::AndroidKeystore,
                 2,
             ),
+            (SystemErrorDomainView::Win32, SystemErrorDomain::Win32, 5),
+            (
+                SystemErrorDomainView::HResult,
+                SystemErrorDomain::HResult,
+                -2147024891,
+            ),
         ];
         for (domain_view, domain_core, code) in cases {
             let outcome: Outcome = OutcomeInput::FileRead {

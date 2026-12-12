@@ -56,7 +56,7 @@ void main() {
     await mount(t);
     expect(find.text('允许新的浏览器扩展连接？'), findsOneWidget);
     expect(
-      find.text('仅在你刚在 Chrome 中点击 Keelune 扩展时允许。允许后，该客户端可在密码库解锁时请求自动填充。'),
+      find.text('仅在你刚在 Chrome 中点击 Keelune 扩展时允许。允许后，该扩展可在密码库解锁时请求自动填充。'),
       findsOneWidget,
     );
     expect(find.byType(KConfirmation), findsOneWidget);

@@ -110,6 +110,8 @@ pub enum SystemErrorDomain {
     AndroidKeystore,
     Http,
     Tls,
+    Win32,
+    HResult,
 }
 
 impl SystemErrorDomain {
@@ -132,6 +134,8 @@ impl SystemErrorDomain {
             }
             "http" | "Http" => Some(Self::Http),
             "tls" | "Tls" => Some(Self::Tls),
+            "win32" | "Win32" => Some(Self::Win32),
+            "hresult" | "HResult" | "h_result" => Some(Self::HResult),
             _ => None,
         }
     }
@@ -146,6 +150,8 @@ impl SystemErrorDomain {
             Self::AndroidKeystore => "android_keystore",
             Self::Http => "http",
             Self::Tls => "tls",
+            Self::Win32 => "win32",
+            Self::HResult => "h_result",
         }
     }
 }
@@ -277,6 +283,7 @@ pub struct StatusItemAction {
     pub id: String,
     pub title: String,
     pub enabled: bool,
+    pub reference: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

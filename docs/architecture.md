@@ -1,6 +1,6 @@
 # 第一原则与架构边界
 
-本文定义分层职责与平台原子能力清单，是能力契约的唯一事实源。产品范围与实现状态见 [产品清单](product.md)，视觉与交互见 [UI 标准](ui.md)，文档审查索引见 [规范索引](README.md)。单项功能契约见 [解锁界面](features/unlock.md)、[自动填充设计](features/autofill.md)、[Android 宿主设计](features/android-host.md)、[Android 自动填充设计](features/android-autofill.md)、[远端来源设计](features/remote-sources.md) 与 [诊断日志设计](features/diagnostic-logging.md)。
+本文定义分层职责与平台原子能力清单，是能力契约的唯一事实源。产品范围与实现状态见 [产品清单](product.md)，视觉与交互见 [UI 标准](ui.md)，文档审查索引见 [规范索引](README.md)。单项功能契约见 [解锁界面](features/unlock.md)、[自动填充设计](features/autofill.md)、[Android 宿主设计](features/android-host.md)、[Android 自动填充设计](features/android-autofill.md)、[远端来源设计](features/remote-sources.md)、[Windows 宿主设计](features/windows-host.md) 与 [诊断日志设计](features/diagnostic-logging.md)。
 
 ## 第一原则：UI 可替换，平台可扩展
 
@@ -49,7 +49,7 @@
 | --- | --- |
 | 文件选择 | `pickOpenFile` 返回文件引用。`pickSaveFile` 返回临时保存授权且不创建空文件；回执含系统 `displayName`（缺失时明确标记，不从路径截取）与可选不透明 `destinationIdentity`，供 Rust 判定目标去重。 |
 | 应用目录 | `applicationSupportDirectory` 返回系统应用支持目录；Android 映射为 `noBackupFilesDir`（配 `allowBackup="false"`）。 |
-| 本地进程通信 | `localIpcListen(endpoint)`、`localIpcStop(endpoint)` 启停本地监听；`localIpcSend(connectionId, bytes)` 发送一帧；`localIpcClose(connectionId)` 关闭连接。双方核验对端用户、程序标识与同叶证书 SHA-1 指纹（macOS 面向本地自签名分发关闭 App Sandbox、启用 Hardened Runtime，并核验对端的 Hardened Runtime 标志与 `~/Library/Caches/tech.taicheng.keelune.ipc/`（`0700`）目录权限）。宿主上报 `localIpcConnected`、`localIpcMessage`、`localIpcDisconnected`。 |
+| 本地进程通信 | `localIpcListen(endpoint)`、`localIpcStop(endpoint)` 启停本地监听；`localIpcSend(connectionId, bytes)` 发送一帧；`localIpcClose(connectionId)` 关闭连接。`endpoint` 是不透明逻辑名，不是文件路径或传输协议；Windows 计划映射为当前用户命名管道，双向核验用户与预期程序、固定发布者证书，拒绝远端客户端。Windows 实现与威胁边界见 [Windows 宿主设计](features/windows-host.md#7-chrome-本地桥接与安装器)。双方核验对端用户、程序标识与同叶证书 SHA-1 指纹（macOS 面向本地自签名分发关闭 App Sandbox、启用 Hardened Runtime，并核验对端的 Hardened Runtime 标志与 `~/Library/Caches/tech.taicheng.keelune.ipc/`（`0700`）目录权限）。宿主上报 `localIpcConnected`、`localIpcMessage`、`localIpcDisconnected`。 |
 | 文件引用与拖入 | `createReference` 为拖入句柄签发持久引用；`releaseReference` 释放引用；`discardHandle` 归还未消费拖入句柄。 |
 | 文件读写 | `readFile(ref, maxBytes)` 在同一打开句柄上限量读取并返回字节、文件身份与可写状态，上限只取 `maxBytes`。`atomicReplace(ref, bytes)` 在同卷暂存、同步（macOS `F_FULLFSYNC`）并原子替换原件、同步父目录后返回新文件身份；Android SAF 单文件句柄无父目录写权限，采用 `ParcelFileDescriptor` 写入加 `fd.sync()`（边界见 [Android 宿主设计](features/android-host.md#42-非原子写入边界与保护)）。 |
 | 新文件 | `writeNewFile(grant, bytes)` 用临时授权独占创建并同步新文件（目标已存在时拒绝，Android 核对 `ACTION_CREATE_DOCUMENT` 占位文件长度仍为 0），返回持久引用、身份与显示名。`discardSaveGrant(grant)` 释放未消费授权（Android 同时删除 0 字节空占位文件）。 |
@@ -58,7 +58,7 @@
 | 剪贴板 | `clipboardWrite(text, concealed)` 写入文本并返回所有权标识（敏感写入仅留本机，Android 附 `EXTRA_IS_SENSITIVE`）。`clipboardClearIfToken(token)` 仅在所有权仍匹配时清除，精确返回 `cleared`、`ownerChanged` 或 `failed`。`clipboardReadImage(maxEdgePx, maxBytes)` 单次读取剪贴板图片并返回有界 PNG，超限拒绝，不识别二维码。 |
 | 屏幕采集 | `captureScreenImage(displayId, excludeSelf, maxEdgePx, maxBytes)` 单次采集指定或当前屏幕一帧（macOS 15.0+ `SCScreenshotManager.captureImage`），按 `maxEdgePx` 向下取整等比缩小为有界灰度 PNG 并核对 `maxBytes`，区分未授权、取消、无屏幕、超限与失败，不录制、不识码。 |
 | 移动图像采集 | `pickPhotoImage(maxEdgePx, maxBytes)` 从系统相册选单张静态图（Android 14+ `PickVisualMedia` 无存储权限）并返回有界 PNG，超限拒绝。`captureCameraImage(maxEdgePx, maxBytes)` 通过系统相机预览把亮度帧交给共享 Rust 探测二维码存在性，探测命中后自动采集完整有界灰度 PNG 帧（不写临时文件、不设手动快门、不裁剪单码、不解析载荷）。 |
-| 常驻菜单与主窗口 | `setStatusItem` 按只读标题与动作列表（`id`、`title`、`enabled`）安装、更新或移除常驻菜单图标，点击复用 `menuSelected` 上报不透明引用。`activateWindow` 显示并置前主窗口；`hideWindow` 隐藏主窗口并保留引擎。 |
+| 常驻菜单与主窗口 | `setStatusItem` 按只读标题与动作列表（`id`、`title`、`enabled`、Rust 签发的 `reference`）安装、更新或移除常驻菜单图标，点击原样复用 `menuSelected(reference)` 上报不透明引用，不按 `id` 重建绑定或读取系统菜单旁路表。`activateWindow` 显示并置前主窗口；`hideWindow` 隐藏主窗口并保留引擎。 |
 | 退出与外部打开 | `requestApplicationTermination` 向系统发起退出请求。`openURL` 只接受 `http`/`https`；`revealInFileManager` 在文件管理器中显示并选中目标。 |
 | 交互式网页授权 | `openWebAuth(authUrl, callbackScheme)` 启动系统网页授权（macOS `ASWebAuthenticationSession`，Android Custom Tabs 配 `manifestPlaceholders` 协议回调），接受调用方 `callbackScheme` 并原样返回回调 URL、取消或失败，不解析或保存 OAuth 令牌。 |
 | 仅 UI 窗口与安全输入通道 | 不作为 Rust 效果指令，仅供已登记的顶层展示入口调用：`setSecureInputActive(active)` 配对开关系统安全键盘输入（macOS `EnableSecureEventInput`）；`openWindow`（可带不透明 `argument` 与几何参数）、`closeWindow`、`windowWillClose`、`setWindowPresentation`、`windowInsets`、`windowInsetsChanged`、`startWindowDrag`、`performTitlebarDoubleClick` 管理桌面窗口与沉浸顶栏；`stateChanged` 广播无载荷刷新通知；`setMenuItems`、`menuSelected`、`requestClose`、`coordinateTermination`、`promptWindowClose`、`hideSecondaryWindow`、`restoreSecondaryWindows`、`completeTermination` 配合 Rust `TerminationCoordinator` 执行菜单与多窗口关闭排空；宿主另上报锁屏、睡眠、唤醒、激活、失活与仅限文件的 `fileDropped` 系统事件。 |
@@ -84,13 +84,15 @@
 
 - **共享图像识别**：剪贴板、相册、屏幕与相机采集的有界 PNG 全部交由 Rust `totp::qr` 检查像素/内存预算、解码过滤、`NotOtpAuth` / `MultipleQrCodes` / `UnsupportedHotp` 判定与草稿修订绑定；Flutter 与原生宿主不解析条码或密钥。
 - **系统表单与凭据服务**：Android `AutofillService` 与 `CredentialProviderService` 无 Flutter 引擎，系统入口固定提示置于 `res/values/strings.xml`；宿主只提取字段提示与来源事实并构造 OS 响应，OS 来源信任只使用 Rust 内置的 Google 官方签名白名单，查询、排除自填充、两阶段确认与一次性令牌释放全部由 Rust 判定，可变 `PendingIntent` 不携带预确认布尔值。
-- **诊断日志**：Rust 独占持久开关、脱敏白名单、轮转、导出与清除；平台失败回执只传枚举化的 `SystemErrorDomain`（`Cocoa`、`Posix`、`LocalAuthentication`、`OsStatus`、`AndroidBiometric`、`AndroidKeystore`、`Http`、`Tls`）与数字错误码，严禁写入路径、URL、书签、请求头、令牌或原始异常文本。
+- **诊断日志**：Rust 独占持久开关、脱敏白名单、轮转、导出与清除；平台失败回执只传枚举化的 `SystemErrorDomain`（`Cocoa`、`Posix`、`LocalAuthentication`、`OsStatus`、`AndroidBiometric`、`AndroidKeystore`、`Http`、`Tls`、`Win32`、`HResult`）与数字错误码，严禁写入路径、URL、书签、请求头、令牌或原始异常文本。
 
 ### 远端密码库与共享 Rust 传输层
 
 - **HTTP 不进平台层**：`keelune_platform`、Dart 通道、Swift 与 Kotlin 均不承载密码库 HTTP 请求；`keelune_core` 定义 `HttpRequest` / `HttpTransport`、独占只允许 HTTPS（TLS 1.2+）、最多 5 跳重定向、跨源剥离 `Authorization`、`Accept-Encoding: identity`、32 MiB 流式下载上限、超时预算（连接 10 秒 / 读 30 秒 / 写 120 秒）、强 `ETag` / `rev` 条件写入与 `OutcomeUncertain` 读回核对。
 - **跨语言内存隔离**：`keelune_facade` 使用 `rustls-platform-verifier`（macOS Security.framework / Android TrustManager）在后台工作线程执行传输，传输期间不持 Core 状态锁；Flutter 只转交不透明 HTTP 任务标识，URL、OAuth 令牌与密文缓冲区（`Zeroizing`）不跨越 Dart FFI，锁库或切库时立即撤销释放。
 - **连接元数据与清理**：非敏感连接记录以 `0o600` 原子写入 `connections-v1.json`（损坏时停止清理，不当作空集）；凭据以 `WhenUnlockedThisDeviceOnly` 存入系统安全存储，`finish_sweep` 保留有效与在途连接账户。
+
+无法满足 Windows 的安全存储与快速解锁策略时必须拒绝，不能把 Windows Hello 或 DPAPI 视为现有策略的等价实现。具体待验证边界见 [Windows 宿主设计](features/windows-host.md#5-安全存储策略不能同名弱化)。
 
 ## 完成标准与目录运行流
 

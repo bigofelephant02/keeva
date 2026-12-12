@@ -274,6 +274,8 @@ impl From<SystemErrorDomainView> for SystemErrorDomain {
             SystemErrorDomainView::AndroidKeystore => Self::AndroidKeystore,
             SystemErrorDomainView::Http => Self::Http,
             SystemErrorDomainView::Tls => Self::Tls,
+            SystemErrorDomainView::Win32 => Self::Win32,
+            SystemErrorDomainView::HResult => Self::HResult,
         }
     }
 }

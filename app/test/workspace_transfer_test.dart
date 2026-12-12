@@ -570,6 +570,47 @@ void main() {
       expect(busyChanges, contains(true));
     });
 
+    for (final compact in [false, true]) {
+      testWidgets(
+        'CSV safety confirmation ignores outside taps (${compact ? 'compact' : 'desktop'})',
+        (tester) async {
+          await mountTransfer(
+            tester,
+            compact: compact,
+            size: compact ? const Size(390, 760) : const Size(900, 700),
+          );
+          await tester.tap(keyed('transfer-export-csv'));
+          await tester.pumpAndSettle();
+          final passwordInput = find.descendant(
+            of: keyed('transfer-export-csv-password'),
+            matching: find.byType(EditableText),
+          );
+          await tester.enterText(passwordInput, 'synthetic-master');
+
+          await tester.tapAt(const Offset(1, 1));
+          await tester.pumpAndSettle();
+
+          expect(keyed('transfer-export-csv-dialog'), findsOneWidget);
+          expect(
+            tester.widget<EditableText>(passwordInput).controller.text,
+            'synthetic-master',
+          );
+          expect(api.exportCalls, isEmpty);
+          await tester.tap(keyed('transfer-export-csv-cancel'));
+          await tester.pumpAndSettle();
+          expect(keyed('transfer-export-csv-dialog'), findsNothing);
+          expect(api.exportCalls, isEmpty);
+          expect(
+            tester
+                .widget<KButton>(keyed('transfer-export-csv'))
+                .focusNode!
+                .hasFocus,
+            isTrue,
+          );
+        },
+      );
+    }
+
     testWidgets(
       'CSV export dialog shows plaintext warning, Escape closes cleanly, wrongPassword stays open, and success proceeds',
       (tester) async {
@@ -592,6 +633,10 @@ void main() {
 
         expect(keyed('transfer-export-csv-dialog'), findsOneWidget);
         expect(keyed('transfer-export-csv-warning'), findsOneWidget);
+        expect(
+          find.text('CSV 文件不加密，会以明文保存密码。回收站、附件和历史版本不会包含在内。'),
+          findsOneWidget,
+        );
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(keyed('transfer-export-csv-dialog'), findsNothing);
@@ -765,9 +810,9 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('加密 KDBX 副本'), findsOneWidget);
-        expect(find.text('保留全部条目、分组、附件和历史。'), findsOneWidget);
+        expect(find.text('保留全部条目、分组、附件和历史版本。'), findsOneWidget);
         expect(find.text('明文 CSV'), findsOneWidget);
-        expect(find.text('未加密，不含回收站和附件，需验证主密码。'), findsOneWidget);
+        expect(find.text('未加密，不含回收站、附件和历史版本，需验证主密码。'), findsOneWidget);
 
         final pickBtn = tester.widget<KButton>(keyed('transfer-import-pick'));
         final kdbxBtn = tester.widget<KButton>(keyed('transfer-export-kdbx'));

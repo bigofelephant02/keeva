@@ -135,11 +135,20 @@ fn status_item_survives_window_visibility_changes_until_removed() {
     let mut host = FakePlatform::default();
     let menu = StatusItem {
         header: "synthetic".into(),
-        actions: vec![StatusItemAction {
-            id: "action-1".into(),
-            title: "Show".into(),
-            enabled: true,
-        }],
+        actions: vec![
+            StatusItemAction {
+                id: "action-1".into(),
+                title: "Show".into(),
+                enabled: true,
+                reference: "synthetic-action-reference".into(),
+            },
+            StatusItemAction {
+                id: "action-2".into(),
+                title: "Unavailable".into(),
+                enabled: false,
+                reference: String::new(),
+            },
+        ],
     };
     execute_effect(
         &mut host,
@@ -1461,6 +1470,32 @@ fn debug_output_omits_secret_buffers() {
     ] {
         assert!(!text.contains(sentinel));
         assert!(!text.contains(&numbers));
+    }
+}
+
+#[test]
+fn windows_error_domains_accept_only_the_registered_spellings() {
+    for (raw, canonical) in [
+        ("win32", "win32"),
+        ("Win32", "win32"),
+        ("hresult", "h_result"),
+        ("HResult", "h_result"),
+        ("h_result", "h_result"),
+    ] {
+        assert_eq!(
+            SystemErrorDomain::parse(raw).map(SystemErrorDomain::as_str),
+            Some(canonical)
+        );
+        let detail = SystemErrorDetail::from_whitelisted(raw, -2147024891)
+            .expect("registered Windows domain");
+        assert_eq!(detail.domain.as_str(), canonical);
+        assert_eq!(detail.code, -2147024891);
+    }
+    for raw in [
+        "WIN32", "HRESULT", "Hresult", "win32 ", " hresult", "hResult",
+    ] {
+        assert_eq!(SystemErrorDomain::parse(raw), None);
+        assert_eq!(SystemErrorDetail::from_whitelisted(raw, -2147024891), None);
     }
 }
 

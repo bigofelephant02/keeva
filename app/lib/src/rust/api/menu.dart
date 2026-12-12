@@ -188,15 +188,18 @@ class StatusActionView {
   final MenuItemActionView action;
   final String id;
   final bool enabled;
+  final String reference;
 
   const StatusActionView({
     required this.action,
     required this.id,
     required this.enabled,
+    required this.reference,
   });
 
   @override
-  int get hashCode => action.hashCode ^ id.hashCode ^ enabled.hashCode;
+  int get hashCode =>
+      action.hashCode ^ id.hashCode ^ enabled.hashCode ^ reference.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -205,7 +208,8 @@ class StatusActionView {
           runtimeType == other.runtimeType &&
           action == other.action &&
           id == other.id &&
-          enabled == other.enabled;
+          enabled == other.enabled &&
+          reference == other.reference;
 }
 
 class StatusProjectionView {

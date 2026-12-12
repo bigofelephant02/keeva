@@ -76,8 +76,8 @@ class _CloseFlowRunner {
   final bool Function() hasUnsubmittedInput;
   final bool Function({required String requestId}) isRequestActive;
 
-  DialogRoute<CloseDecisionView>? _dialog;
-  DialogRoute<void>? _savingDialog;
+  KModalRoute<CloseDecisionView>? _dialog;
+  KModalRoute<void>? _savingDialog;
   Completer<void>? _waiter;
   int _wakeSeq = 0;
   int _requestSeq = 0;
@@ -270,14 +270,14 @@ class _CloseFlowRunner {
 Future<T> _withCloseSavingDialog<T>(
   NavigatorState? nav,
   Future<T> Function() run, {
-  void Function(DialogRoute<void>)? onRouteCreated,
-  void Function(DialogRoute<void>)? onRouteCleared,
+  void Function(KModalRoute<void>)? onRouteCreated,
+  void Function(KModalRoute<void>)? onRouteCleared,
 }) async {
   final activeNav = nav != null && nav.mounted ? nav : null;
   final context = activeNav?.overlay?.context;
-  DialogRoute<void>? route;
+  KModalRoute<void>? route;
   if (activeNav != null && context != null && context.mounted) {
-    route = DialogRoute<void>(
+    route = KModalRoute<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) {
@@ -315,7 +315,7 @@ Future<T> _withCloseSavingDialog<T>(
   }
 }
 
-DialogRoute<CloseDecisionView> closeConfirmationRoute(
+KModalRoute<CloseDecisionView> closeConfirmationRoute(
   BuildContext context, {
   required CloseScopeView scope,
   required bool canSave,

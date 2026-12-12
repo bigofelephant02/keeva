@@ -190,7 +190,7 @@ void main() {
 
     expect(find.byType(UnlockPage), findsNothing);
     expect(find.text('Synthetic Login'), findsOneWidget);
-    expect(find.text('alice · 完全匹配'), findsOneWidget);
+    expect(find.text('alice · 精确匹配'), findsOneWidget);
     expect(api.systemAutofillQueries, hasLength(1));
   });
 
@@ -385,7 +385,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('autofill-candidate-tok-1')));
     await tester.pumpAndSettle();
 
-    expect(find.text('填充令牌已失效，已重新匹配。'), findsOneWidget);
+    expect(find.text('匹配结果已过期，已重新匹配。'), findsOneWidget);
     expect(find.text('Fresh 2'), findsOneWidget);
   });
 
@@ -1232,6 +1232,7 @@ void main() {
               ),
               (reply) => firstReply = reply,
             );
+        await tester.idle();
         await tester.pump();
         await firstPush;
         expect(codec.decodeEnvelope(firstReply!), isFalse);
@@ -1246,6 +1247,7 @@ void main() {
               ),
               (reply) => secondReply = reply,
             );
+        await tester.idle();
         await tester.pump();
         await secondPush;
         expect(codec.decodeEnvelope(secondReply!), isFalse);

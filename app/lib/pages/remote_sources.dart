@@ -8,7 +8,6 @@ import '../src/rust/api/remote.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
-import 'remote_settings.dart';
 import 'remote_sources_controller.dart';
 import 'remote_sources_views.dart';
 
@@ -28,6 +27,9 @@ Future<RemoteFolderPick?> showRemoteSources(
     confirmationRoute<RemoteFolderPick?>(
       context,
       cancelled: null,
+      barrierDismissible: true,
+      barrierLabel: '关闭打开密码库',
+      sheetTransition: MediaQuery.sizeOf(context).width < KBreakpoint.medium,
       builder: (close) => RemoteSourcesPanel(
         host: host,
         reauthorizeConnectionId: reauthorizeConnectionId,
@@ -138,6 +140,8 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         RemoteErrorView.insecureTransport => _urlFocus,
         RemoteErrorView.invalidConnection when !_controller.reauthorizing =>
           _nameFocus,
+        RemoteErrorView.authExpired ||
+        RemoteErrorView.invalidConnection => _passwordFocus,
         _ => null,
       };
 
@@ -238,13 +242,6 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     final outcome = await _controller.connectDropbox();
     if (!mounted) return;
     _showOutcomeToast(outcome);
-  }
-
-  Future<void> _configureDropboxAppKey() async {
-    if (_controller.busy) return;
-    await showDropboxAppKeyDialog(context, host: widget.host);
-    if (!mounted) return;
-    _controller.refresh();
   }
 
   Future<void> _recoverAccess(AccessAction action) async {
@@ -365,6 +362,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
       RemotePanelBody(
         controller: _controller,
         compact: compact,
+        showCompactCancel: widget.reauthorizeConnectionId != null,
         pickFolderMode: widget.pickFolderMode,
         canCreateHere: canCreateHere,
         nameController: _name,
@@ -397,9 +395,6 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
                 widget.onClose();
                 widget.onPickLocalFile!();
               },
-        onConfigureDropboxAppKey: widget.pickFolderMode
-            ? null
-            : () => unawaited(_configureDropboxAppKey()),
       );
 
   @override
@@ -415,43 +410,46 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         connection != null;
     final canCreateHere =
         !widget.pickFolderMode && widget.onCreateVaultHere != null;
-    return KDialogShell(
-      key: Key(
-        page == RemotePage.browser ? 'remote-browser' : 'remote-manager',
+    return PopScope<Object?>(
+      canPop: !_controller.busy,
+      child: KDialogShell(
+        key: Key(
+          page == RemotePage.browser ? 'remote-browser' : 'remote-manager',
+        ),
+        headerDivider: true,
+        footerDivider: showPickFooter,
+        scrollable: !hasBrowserEntries,
+        expandBody: hasBrowserEntries,
+        maxHeight: hasBrowserEntries
+            ? (compact ? KGenerator.compactHeight : KReadMedia.historyHeight)
+            : double.infinity,
+        footer: _buildFooter(showPickFooter, connection),
+        title: remoteDialogTitle(
+          page: page,
+          pickFolderMode: widget.pickFolderMode,
+          unifiedOpenMode: _unifiedOpenMode,
+          reauthorizing: _controller.reauthorizing,
+          connection: connection,
+        ),
+        subtitle: remoteDialogSubtitle(ui, page: page, connection: connection),
+        compact: compact,
+        maxWidth: KLayout.dialogMax,
+        onClose: _controller.busy ? null : widget.onClose,
+        closeKey: const Key('remote-close'),
+        closeLabel: '关闭远端连接',
+        focusClose: page == RemotePage.connections,
+        leading: _buildLeading(page, connection),
+        trailing: page == RemotePage.browser && connection != null
+            ? RemoteBrowserActionsMenu(
+                busy: _controller.busy,
+                canCreateHere: canCreateHere,
+                onCreateHere: _createHere,
+                onReauthorize: _reauthorizeBrowser,
+                onManageConnections: _back,
+              )
+            : null,
+        child: _buildBody(compact: compact, canCreateHere: canCreateHere),
       ),
-      headerDivider: true,
-      footerDivider: showPickFooter,
-      scrollable: !hasBrowserEntries,
-      expandBody: hasBrowserEntries,
-      maxHeight: hasBrowserEntries
-          ? (compact ? KGenerator.compactHeight : KReadMedia.historyHeight)
-          : double.infinity,
-      footer: _buildFooter(showPickFooter, connection),
-      title: remoteDialogTitle(
-        page: page,
-        pickFolderMode: widget.pickFolderMode,
-        unifiedOpenMode: _unifiedOpenMode,
-        reauthorizing: _controller.reauthorizing,
-        connection: connection,
-      ),
-      subtitle: remoteDialogSubtitle(ui, page: page, connection: connection),
-      compact: compact,
-      maxWidth: KLayout.dialogMax,
-      onClose: widget.onClose,
-      closeKey: const Key('remote-close'),
-      closeLabel: '关闭远端连接',
-      focusClose: page == RemotePage.connections,
-      leading: _buildLeading(page, connection),
-      trailing: page == RemotePage.browser && connection != null
-          ? RemoteBrowserActionsMenu(
-              busy: _controller.busy,
-              canCreateHere: canCreateHere,
-              onCreateHere: _createHere,
-              onReauthorize: _reauthorizeBrowser,
-              onManageConnections: _back,
-            )
-          : null,
-      child: _buildBody(compact: compact, canCreateHere: canCreateHere),
     );
   }
 

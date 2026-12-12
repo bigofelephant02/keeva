@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +8,7 @@ import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'draft_editor_controller.dart';
+import 'native_menu.dart';
 import 'shared/entry_visuals.dart';
 import 'workspace_draft_fields.dart';
 import 'workspace_draft_identity.dart';
@@ -37,6 +37,7 @@ class WorkspaceDraftShell extends StatelessWidget {
     required this.saveBlock,
     required this.history,
     required this.prompt,
+    this.promptDismissible = false,
     required this.fieldCallbacks,
     required this.onClosePrompt,
     required this.onCancel,
@@ -65,6 +66,7 @@ class WorkspaceDraftShell extends StatelessWidget {
   final SaveBlockKindView? saveBlock;
   final ({VoidCallback? undo, VoidCallback? redo}) history;
   final Widget Function(VoidCallback)? prompt;
+  final bool promptDismissible;
   final DraftFieldCallbacks fieldCallbacks;
   final VoidCallback onClosePrompt, onCancel, onSave, onDiscard, onReloadLatest;
   final VoidCallback onPickGroup, onOpenCustomField, onCloseCustomField;
@@ -326,18 +328,19 @@ class WorkspaceDraftShell extends StatelessWidget {
             excluding: activePrompt != null,
             child: CallbackShortcuts(
               bindings: {
-                if (defaultTargetPlatform != TargetPlatform.macOS)
-                  const SingleActivator(LogicalKeyboardKey.keyS, meta: true):
+                if (!NativeMenuHost.handlesShortcutsOf(context))
+                  const SingleActivator(LogicalKeyboardKey.keyS, control: true):
                       onSave,
-                const SingleActivator(LogicalKeyboardKey.keyS, control: true):
-                    onSave,
               },
               child: _buildMainBody(context, ui),
             ),
           ),
         ),
         if (activePrompt != null) ...[
-          const KModalScrim(dismissible: false),
+          KModalScrim(
+            dismissible: promptDismissible,
+            onDismiss: promptDismissible ? onClosePrompt : null,
+          ),
           CallbackShortcuts(
             bindings: {
               const SingleActivator(LogicalKeyboardKey.escape): onCancel,

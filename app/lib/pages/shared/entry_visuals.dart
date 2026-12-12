@@ -350,7 +350,7 @@ class SaveBlockBanner extends StatelessWidget {
               if (onDiscard != null)
                 KButton(
                   '放弃修改',
-                  kind: KButtonKind.quiet,
+                  kind: KButtonKind.danger,
                   onPressed: busy ? null : onDiscard,
                 ),
             ],

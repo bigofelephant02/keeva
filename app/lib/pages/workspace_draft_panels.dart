@@ -53,10 +53,11 @@ KConfirmation buildTemplateConfirmDialog({
 }) => KConfirmation(
   title: '更换模板？',
   detail:
-      '更换为$templateLabel会移除已填字段：'
+      '更换为「$templateLabel」会移除已填字段：'
       '${names.map((n) => orderedDraftFieldLabel(draft, n)).join('、')}。',
   cancel: '取消',
   action: '更换',
+  danger: true,
   onCancel: onCancel,
   onAction: onConfirm,
 );
@@ -174,14 +175,14 @@ class DraftDetailsPanel extends StatelessWidget {
         focusNode: totpFocus,
         kind: KButtonKind.tealTonal,
         layout: KButtonLayout.compact,
-        onPressed: onSetupTotp,
+        onPressed: busy ? null : onSetupTotp,
       ),
       if (draft.hasTotp)
         KIconAction(
           glyph: Glyph.removeItem,
           style: KIconActionStyle.round,
           label: '移除验证码',
-          onPressed: onRemoveTotp,
+          onPressed: busy ? null : onRemoveTotp,
         ),
     ],
   );
@@ -227,7 +228,7 @@ class DraftDetailsPanel extends StatelessWidget {
           glyph: Glyph.removeItem,
           style: KIconActionStyle.round,
           label: '移除${file.name}',
-          onPressed: () => onRemoveAttachment(file.name),
+          onPressed: busy ? null : () => onRemoveAttachment(file.name),
         ),
       ],
     );
@@ -242,7 +243,7 @@ class DraftDetailsPanel extends StatelessWidget {
         key: const Key('workspace-draft-tags'),
         label: '标签，$tags',
         focusNode: tagFocus,
-        onPressed: onPickTags,
+        onPressed: busy ? null : onPickTags,
         child: Padding(
           padding: const EdgeInsets.all(KSpace.md),
           child: Row(

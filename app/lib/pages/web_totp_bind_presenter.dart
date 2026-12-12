@@ -6,6 +6,7 @@ import '../host/effect_host.dart';
 import '../src/rust/api/autofill.dart';
 import '../src/rust/api/session_views.dart';
 import '../ui/ui.dart';
+import '../theme/theme.dart';
 import 'web_totp_bind.dart';
 
 /// Presents one pending Rust web TOTP bind via small callbacks and the Core
@@ -23,7 +24,7 @@ class WebTotpBindPresenter {
   final bool Function() _canPresent;
   final WebTotpBindView? Function() _readBind;
 
-  DialogRoute<void>? _route;
+  PopupRoute<void>? _route;
   String? _displayedId;
   bool _queued = false;
   bool _disposed = false;
@@ -47,7 +48,7 @@ class WebTotpBindPresenter {
     });
   }
 
-  void _removeRouteSafely(DialogRoute<void>? route) {
+  void _removeRouteSafely(PopupRoute<void>? route) {
     if (route == null || !route.isActive) return;
     final nav = route.navigator;
     if (nav != null && nav.mounted) nav.removeRoute(route);
@@ -83,32 +84,20 @@ class WebTotpBindPresenter {
     }
   }
 
-  DialogRoute<void> _buildDialogRoute(
+  KModalRoute<void> _buildDialogRoute(
     BuildContext context,
     WebTotpBindView view,
-  ) => DialogRoute<void>(
+  ) => KModalRoute<void>(
     context: context,
-    themes: InheritedTheme.capture(
-      from: context,
-      to: Navigator.of(context, rootNavigator: true).context,
-    ),
-    useSafeArea: false,
-    barrierColor: Colors.transparent,
     barrierDismissible: false,
-    traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
-    builder: (routeContext) => Stack(
-      fit: StackFit.expand,
-      children: [
-        const KModalScrim(dismissible: false),
-        WebTotpBindDialog(
-          initial: view,
-          host: _host,
-          readBind: _readBind,
-          onClose: () {
-            if (routeContext.mounted) Navigator.of(routeContext).pop();
-          },
-        ),
-      ],
+    sheetTransition: MediaQuery.sizeOf(context).width < KBreakpoint.medium,
+    builder: (routeContext) => WebTotpBindDialog(
+      initial: view,
+      host: _host,
+      readBind: _readBind,
+      onClose: () {
+        if (routeContext.mounted) Navigator.of(routeContext).pop();
+      },
     ),
   );
 

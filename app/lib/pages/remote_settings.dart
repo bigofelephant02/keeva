@@ -20,6 +20,9 @@ Future<bool> showDropboxAppKeyDialog(
     confirmationRoute<bool>(
       context,
       cancelled: false,
+      barrierDismissible: true,
+      barrierLabel: '关闭 Dropbox App Key 设置',
+      sheetTransition: MediaQuery.sizeOf(context).width < KBreakpoint.medium,
       builder: (close) => DropboxAppKeyDialog(host: host, onClose: close),
     ),
   );
@@ -269,17 +272,20 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
     final canEdit = !_saving && _settings.canChangeDropboxAppKey;
     final canReset = !_saving && _settings.canResetDropboxAppKey;
-    return KDialogShell(
-      key: const Key('dropbox-app-key-dialog'),
-      title: 'Dropbox App Key',
-      compact: compact,
-      maxWidth: KLayout.dialogMax,
-      leading: const KRemoteMark.provider(ConnectionKindView.dropbox),
-      closeKey: const Key('dropbox-app-key-close'),
-      closeLabel: '关闭 Dropbox App Key 设置',
-      onClose: _saving ? null : () => widget.onClose(false),
-      footer: _buildFooter(canEdit: canEdit, canReset: canReset),
-      child: _buildBody(ui, canEdit: canEdit),
+    return PopScope<bool>(
+      canPop: !_saving,
+      child: KDialogShell(
+        key: const Key('dropbox-app-key-dialog'),
+        title: 'Dropbox App Key',
+        compact: compact,
+        maxWidth: KLayout.dialogMax,
+        leading: const KRemoteMark.provider(ConnectionKindView.dropbox),
+        closeKey: const Key('dropbox-app-key-close'),
+        closeLabel: '关闭 Dropbox App Key 设置',
+        onClose: _saving ? null : () => widget.onClose(false),
+        footer: _buildFooter(canEdit: canEdit, canReset: canReset),
+        child: _buildBody(ui, canEdit: canEdit),
+      ),
     );
   }
 }

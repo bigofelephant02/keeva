@@ -23,6 +23,8 @@ import 'ui/ui.dart';
 
 ExternalLibrary _rustLibrary() => Platform.isAndroid
     ? ExternalLibrary.open('libkeelune_facade.so')
+    : Platform.isWindows
+    ? ExternalLibrary.open('keelune_facade.dll')
     : ExternalLibrary.process(iKnowHowToUseIt: true);
 
 Future<void> main() async {
@@ -274,7 +276,7 @@ class _KeeluneAppState extends State<KeeluneApp> with WidgetsBindingObserver {
     if (next != _appearance) {
       setState(() => _appearance = next);
       if (!widget.settingsWindow &&
-          defaultTargetPlatform == TargetPlatform.macOS) {
+          supportsBrowserAutofill(defaultTargetPlatform)) {
         unawaited(widget.host.run(autofill.autofillSyncAppearance()));
       }
     }

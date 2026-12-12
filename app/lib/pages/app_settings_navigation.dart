@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
+import '../host/effect_host.dart' show supportsSystemAutofillSettings;
 import '../src/rust/api/access.dart';
 import '../src/rust/api/diagnostics.dart';
 import '../src/rust/api/vault.dart' show SettingsProjectionView;
@@ -148,7 +149,7 @@ class SettingsNavigationPane extends StatelessWidget {
         final name = _vaultDisplayName(library!.name);
         final hist = library!.historyEnabled
             ? (library!.historyMaxItems != null
-                  ? '历史 ${library!.historyMaxItems} 条'
+                  ? '历史 ${library!.historyMaxItems} 个版本'
                   : '保留历史')
             : '不保留历史';
         return '$name · $hist';
@@ -174,9 +175,7 @@ class SettingsNavigationPane extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final hasAutofill =
-        defaultTargetPlatform == TargetPlatform.macOS ||
-        defaultTargetPlatform == TargetPlatform.android;
+    final hasAutofill = supportsSystemAutofillSettings(defaultTargetPlatform);
     final categories = Semantics(
       key: Key(
         compact ? 'settings-category-list' : 'settings-category-sidebar',

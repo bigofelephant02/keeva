@@ -482,9 +482,9 @@ void main() {
       matching: find.byType(EditableText),
     );
     expect(t.widget<EditableText>(input).controller.text, 'atlas');
-    await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await t.sendKeyEvent(LogicalKeyboardKey.keyF);
-    await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await t.pumpAndSettle();
     expect(t.widget<EditableText>(input).focusNode.hasFocus, isTrue);
   });

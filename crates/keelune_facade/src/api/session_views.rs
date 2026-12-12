@@ -150,6 +150,7 @@ pub struct StatusItemActionView {
     pub action: Option<MenuItemActionView>,
     pub title: String,
     pub enabled: bool,
+    pub reference: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -304,6 +305,8 @@ pub enum SystemErrorDomainView {
     AndroidKeystore,
     Http,
     Tls,
+    Win32,
+    HResult,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

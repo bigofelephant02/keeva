@@ -102,7 +102,7 @@ class UnlockFormCard extends StatelessWidget {
     focusNode: passwordFocusNode,
     sensitive: true,
     obscure: !revealPassword || !acceptsPassword,
-    autofocus: true,
+    autofocus: !touch,
     enabled: acceptsPassword,
     error: passwordError,
     trailing: KIconAction(

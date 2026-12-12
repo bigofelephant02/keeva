@@ -247,7 +247,7 @@ void main() {
         expect(find.text('未命名条目'), findsOneWidget);
         expect(find.text('HiddenTitleFallback'), findsNothing);
         expect(find.text('alice'), findsOneWidget);
-        expect(find.text('主域匹配 · 含验证码'), findsOneWidget);
+        expect(find.text('同注册域名 · 含验证码'), findsOneWidget);
 
         // Lock then unlock with showAppSearch == true.
         showSearch = true;
