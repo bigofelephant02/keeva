@@ -1492,7 +1492,10 @@ fn biometric_change_invalidates_material_and_allows_reenrollment() {
     let mut platform = FakePlatform::default();
     let policy = KeychainPolicy::BiometryCurrentSet;
     let device = KeychainPolicy::WhenUnlockedThisDeviceOnly;
+    let hello = KeychainPolicy::WindowsHello;
     assert_eq!(device.as_str(), "whenUnlockedThisDeviceOnly");
+    assert_eq!(hello.as_str(), "windowsHello");
+    assert_ne!(hello, policy);
     platform.keychain_put("device", b"one", device).unwrap();
     platform.keychain_put("device", b"two", device).unwrap();
     platform.keychain_put("fixture", b"old", policy).unwrap();

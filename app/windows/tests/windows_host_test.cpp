@@ -10,6 +10,7 @@
 #include "file_store.h"
 #include "held_windows.h"
 #include "screen_capture.h"
+#include "secure_store.h"
 #include "single_instance.h"
 #include "tray_icon.h"
 #include "utils.h"
@@ -557,6 +558,200 @@ void TestWebAuthValidationAndLifecycle() {
   CHECK(!controller.HandleCallbackUri("keelune://auth/dropbox?code=late2"));
 }
 
+struct FakeWrapperState {
+  bool available = true;
+  int wrap_calls = 0;
+  int unwrap_calls = 0;
+};
+
+class FakeKeyWrapper final : public keelune::win::KeyWrappingBackend {
+ public:
+  explicit FakeKeyWrapper(FakeWrapperState* state) : state_(state) {}
+
+  bool IsAvailable() override { return state_->available; }
+
+  keelune::win::FileResult<std::vector<uint8_t>> WrapKey(
+      const std::vector<uint8_t>& dek) override {
+    if (!state_->available) {
+      return keelune::win::FileResult<std::vector<uint8_t>>::Err("unavailable");
+    }
+    ++state_->wrap_calls;
+    std::vector<uint8_t> wrapped = dek;
+    for (uint8_t& b : wrapped) {
+      b ^= 0xA5;
+    }
+    return keelune::win::FileResult<std::vector<uint8_t>>::Ok(std::move(wrapped));
+  }
+
+  keelune::win::FileResult<std::vector<uint8_t>> UnwrapKey(
+      const std::vector<uint8_t>& wrapped) override {
+    if (!state_->available) {
+      return keelune::win::FileResult<std::vector<uint8_t>>::Err("unavailable");
+    }
+    ++state_->unwrap_calls;
+    std::vector<uint8_t> dek = wrapped;
+    for (uint8_t& b : dek) {
+      b ^= 0xA5;
+    }
+    return keelune::win::FileResult<std::vector<uint8_t>>::Ok(std::move(dek));
+  }
+
+ private:
+  FakeWrapperState* state_;
+};
+
+struct FakeHelloState {
+  bool available = true;
+  keelune::win::HelloVerifyStatus next_status = keelune::win::HelloVerifyStatus::kVerified;
+  int verify_calls = 0;
+};
+
+class FakeHelloVerifier final : public keelune::win::HelloVerifier {
+ public:
+  explicit FakeHelloVerifier(FakeHelloState* state) : state_(state) {}
+
+  bool IsAvailable() override { return state_->available; }
+
+  keelune::win::HelloVerifyStatus Verify(HWND, std::wstring_view) override {
+    ++state_->verify_calls;
+    return state_->next_status;
+  }
+
+ private:
+  FakeHelloState* state_;
+};
+
+void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
+  using keelune::win::HelloVerifyStatus;
+  using keelune::win::WindowsSecureStore;
+
+  const std::wstring env_dir = dir.path + L"\\envelopes";
+  FakeWrapperState wrap_state;
+  FakeHelloState hello_state;
+  WindowsSecureStore store(
+      env_dir,
+      std::make_unique<FakeKeyWrapper>(&wrap_state),
+      std::make_unique<FakeHelloVerifier>(&hello_state));
+
+  // BiometricCapability iff both TPM wrapper and Hello verifier are available.
+  CHECK(store.BiometricCapability() == "windowsHello");
+  wrap_state.available = false;
+  CHECK(store.BiometricCapability() == "unavailable");
+  wrap_state.available = true;
+  hello_state.available = false;
+  CHECK(store.BiometricCapability() == "unavailable");
+  hello_state.available = true;
+  CHECK(store.BiometricCapability() == "windowsHello");
+
+  // 1. whenUnlockedThisDeviceOnly roundtrip without Hello prompts.
+  const std::vector<uint8_t> secret1 = Bytes("synthetic-remote-secret");
+  CHECK(store.Put(nullptr, "conn-1", secret1, "whenUnlockedThisDeviceOnly", "").ok());
+  CHECK(hello_state.verify_calls == 0);
+  auto listed = store.List();
+  CHECK(listed.ok() && listed.value->size() == 1 && (*listed.value)[0] == "conn-1");
+  auto got1 = store.Get(nullptr, "conn-1", "");
+  CHECK(got1.ok() && *got1.value == secret1 && hello_state.verify_calls == 0);
+
+  // Overwrite works, Delete removes, repeat Get/Delete returns notFound.
+  const std::vector<uint8_t> secret2 = Bytes("synthetic-remote-secret-v2");
+  CHECK(store.Put(nullptr, "conn-1", secret2, "whenUnlockedThisDeviceOnly", "").ok());
+  auto got2 = store.Get(nullptr, "conn-1", "");
+  CHECK(got2.ok() && *got2.value == secret2);
+  CHECK(store.Delete("conn-1").ok());
+  auto missing_get = store.Get(nullptr, "conn-1", "");
+  CHECK(!missing_get.ok() && missing_get.error->code == "notFound");
+  auto missing_del = store.Delete("conn-1");
+  CHECK(!missing_del.ok() && missing_del.error->code == "notFound");
+
+  // 2. TPM unavailable fails explicitly without DPAPI fallback.
+  wrap_state.available = false;
+  auto no_tpm = store.Put(nullptr, "conn-no-tpm", secret1, "whenUnlockedThisDeviceOnly", "");
+  CHECK(!no_tpm.ok() && no_tpm.error->code == "unavailable");
+  wrap_state.available = true;
+
+  // 3. biometryCurrentSet is rejected explicitly on Windows.
+  auto bio_set = store.Put(nullptr, "quick-bad", secret1, "biometryCurrentSet", "Unlock");
+  CHECK(!bio_set.ok() && bio_set.error->code == "unavailable");
+
+  // 4. windowsHello policy enforcement.
+  auto empty_prompt = store.Put(nullptr, "quick-1", secret1, "windowsHello", "  \t ");
+  CHECK(!empty_prompt.ok() && empty_prompt.error->code == "invalidArgument");
+
+  hello_state.next_status = HelloVerifyStatus::kCancelled;
+  auto cancelled_put = store.Put(nullptr, "quick-1", secret1, "windowsHello", "Enable Hello");
+  CHECK(!cancelled_put.ok() && cancelled_put.error->code == "cancelled");
+  CHECK(!store.Get(nullptr, "quick-1", "Unlock").ok());
+
+  hello_state.next_status = HelloVerifyStatus::kVerified;
+  CHECK(store.Put(nullptr, "quick-1", secret1, "windowsHello", "Enable Hello").ok());
+
+  const int verify_before_list = hello_state.verify_calls;
+  const int unwrap_before_list = wrap_state.unwrap_calls;
+  auto list_after_put = store.List();
+  CHECK(list_after_put.ok() && list_after_put.value->size() == 1 &&
+        (*list_after_put.value)[0] == "quick-1");
+  CHECK(hello_state.verify_calls == verify_before_list);
+  CHECK(wrap_state.unwrap_calls == unwrap_before_list);
+
+  // Silent read must fail unavailable without invoking Hello.
+  auto silent_get = store.Get(nullptr, "quick-1", "   ");
+  CHECK(!silent_get.ok() && silent_get.error->code == "unavailable");
+  CHECK(hello_state.verify_calls == verify_before_list);
+
+  // Cancelled interactive read must fail before unwrapping DEK.
+  hello_state.next_status = HelloVerifyStatus::kCancelled;
+  auto cancelled_get = store.Get(nullptr, "quick-1", "Unlock");
+  CHECK(!cancelled_get.ok() && cancelled_get.error->code == "cancelled");
+  CHECK(wrap_state.unwrap_calls == unwrap_before_list);
+
+  // Verified interactive read succeeds.
+  hello_state.next_status = HelloVerifyStatus::kVerified;
+  auto verified_get = store.Get(nullptr, "quick-1", "Unlock");
+  CHECK(verified_get.ok() && *verified_get.value == secret1);
+
+  // 5. Tampering with policy byte (downgrade 2 -> 1) or ciphertext fails GCM AAD/tag check.
+  WIN32_FIND_DATAW fd{};
+  HANDLE find_h = ::FindFirstFileW((env_dir + L"\\*.env").c_str(), &fd);
+  CHECK(find_h != INVALID_HANDLE_VALUE);
+  if (find_h != INVALID_HANDLE_VALUE) {
+    const std::wstring file_path = env_dir + L"\\" + fd.cFileName;
+    ::FindClose(find_h);
+    HANDLE fh = ::CreateFileW(
+        file_path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    CHECK(fh != INVALID_HANDLE_VALUE);
+    if (fh != INVALID_HANDLE_VALUE) {
+      DWORD sz = ::GetFileSize(fh, nullptr);
+      std::vector<uint8_t> raw(sz, 0);
+      DWORD nr = 0;
+      CHECK(::ReadFile(fh, raw.data(), sz, &nr, nullptr) && nr == sz);
+      // Offset 8 is policy_byte: downgrade 2 -> 1.
+      CHECK(raw.size() > 16 && raw[8] == 2);
+      raw[8] = 1;
+      ::SetFilePointer(fh, 0, nullptr, FILE_BEGIN);
+      DWORD nw = 0;
+      CHECK(::WriteFile(fh, raw.data(), sz, &nw, nullptr) && nw == sz);
+      ::CloseHandle(fh);
+      auto downgrade = store.Get(nullptr, "quick-1", "");
+      CHECK(!downgrade.ok() && downgrade.error->code == "failed");
+
+      // Restore policy byte, flip last byte (ciphertext/tag).
+      raw[8] = 2;
+      raw.back() ^= 0xFF;
+      fh = ::CreateFileW(
+          file_path.c_str(), GENERIC_WRITE, 0, nullptr,
+          OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+      CHECK(fh != INVALID_HANDLE_VALUE);
+      if (fh != INVALID_HANDLE_VALUE) {
+        CHECK(::WriteFile(fh, raw.data(), sz, &nw, nullptr) && nw == sz);
+        ::CloseHandle(fh);
+      }
+      auto corrupt = store.Get(nullptr, "quick-1", "Unlock");
+      CHECK(!corrupt.ok() && corrupt.error->code == "failed");
+    }
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -572,6 +767,7 @@ int main() {
   TestTrayIconPresentation();
   TestScreenCaptureEncoderAndDisplaySelection();
   TestWebAuthValidationAndLifecycle();
+  TestSecureStoreEnvelopesAndPolicies(dir);
   if (g_failures > 0) {
     std::fprintf(stderr, "Total failures: %d\n", g_failures);
     return 1;

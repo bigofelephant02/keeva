@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "file_store.h"
+#include "secure_store.h"
 #include "tray_icon.h"
 #include "web_auth.h"
 #include "win32_window.h"
@@ -121,6 +122,7 @@ class PlatformChannel {
 
   std::shared_ptr<DroppedFileHandles> drops_;
   std::shared_ptr<SaveGrantStore> grants_;
+  std::shared_ptr<WindowsSecureStore> secure_store_;
   std::shared_ptr<ChannelCallbackState> callback_state_;
   bool termination_draining_ = false;
   std::function<void()> drain_timeout_callback_;

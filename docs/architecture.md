@@ -92,7 +92,7 @@
 - **跨语言内存隔离**：`keelune_facade` 使用 `rustls-platform-verifier`（macOS Security.framework / Android TrustManager）在后台工作线程执行传输，传输期间不持 Core 状态锁；Flutter 只转交不透明 HTTP 任务标识，URL、OAuth 令牌与密文缓冲区（`Zeroizing`）不跨越 Dart FFI，锁库或切库时立即撤销释放。
 - **连接元数据与清理**：非敏感连接记录以 `0o600` 原子写入 `connections-v1.json`（损坏时停止清理，不当作空集）；凭据以 `WhenUnlockedThisDeviceOnly` 存入系统安全存储，`finish_sweep` 保留有效与在途连接账户。
 
-无法满足 Windows 的安全存储与快速解锁策略时必须拒绝，不能把 Windows Hello 或 DPAPI 视为现有策略的等价实现。具体待验证边界见 [Windows 宿主设计](features/windows-host.md#5-安全存储策略不能同名弱化)。
+Windows 快速解锁注册独立策略 `windowsHello`（`KeychainPolicy::WindowsHello`），与 `biometryCurrentSet` 严格分离（Windows 拒绝 `biometryCurrentSet`，macOS/Android 拒绝 `windowsHello`）；`whenUnlockedThisDeviceOnly` 在 Windows 采用 CNG `MS_PLATFORM_CRYPTO_PROVIDER` 本机 TPM 密钥封装信封，无 TPM 或不满足策略时明确返回 `Unavailable`，不降级为普通 DPAPI 或 `CRYPTPROTECT_LOCAL_MACHINE`。具体边界与锁屏说明见 [Windows 宿主设计](features/windows-host.md#5-安全存储策略不能同名弱化)。
 
 ## 完成标准与目录运行流
 
