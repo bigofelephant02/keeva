@@ -1,8 +1,10 @@
 //! Epoch-bound Dropbox authorization. No platform adapter owns this state.
 use super::http::Receipt;
-use super::*;
+pub use super::*;
 use crate::http::{HttpError, HttpRequest, HttpResponse};
 use crate::remote::{DropboxSecret, dropbox};
+
+pub const DROPBOX_WEB_AUTH_TIMEOUT_MS: u64 = 10 * 60 * 1000;
 
 #[derive(Default)]
 pub(super) struct DropboxAuthState {
@@ -11,6 +13,7 @@ pub(super) struct DropboxAuthState {
 struct PendingAuth {
     token: Token,
     epoch: u64,
+    deadline_ms: Option<u64>,
     phase: AuthPhase,
     target: Option<ConnectionRecord>,
 }
@@ -26,23 +29,37 @@ impl DropboxAuthState {
     pub(super) fn active(&self) -> bool {
         self.pending.is_some()
     }
+    pub(super) fn wake_at_ms(&self) -> Option<u64> {
+        self.pending
+            .as_ref()
+            .and_then(|pending| pending.deadline_ms)
+    }
     pub(super) fn reauthorizing(&self, connection_id: &str) -> bool {
         self.pending
             .as_ref()
             .and_then(|pending| pending.target.as_ref())
             .is_some_and(|record| record.connection_id == connection_id)
     }
-    pub(super) fn revoke(&mut self, tokens: &mut TokenRegistry) {
-        if let Some(pending) = self.pending.take() {
-            tokens.remove(pending.token);
-        }
-    }
-    pub(super) fn revoke_disabled(&mut self, tokens: &mut TokenRegistry) -> Option<Token> {
+    pub(super) fn revoke(&mut self, tokens: &mut TokenRegistry) -> Option<Token> {
         let token = self.pending.take().map(|pending| pending.token);
         if let Some(token) = token {
             tokens.remove(token);
         }
         token
+    }
+    pub(super) fn expire_if_due(&mut self, tokens: &mut TokenRegistry, now_ms: u64) -> bool {
+        let due = self
+            .pending
+            .as_ref()
+            .and_then(|pending| pending.deadline_ms)
+            .is_some_and(|deadline| now_ms >= deadline);
+        if due {
+            self.revoke(tokens);
+        }
+        due
+    }
+    pub(super) fn revoke_disabled(&mut self, tokens: &mut TokenRegistry) -> Option<Token> {
+        self.revoke(tokens)
     }
 
     pub(super) fn owns(&self, outcome: &Outcome) -> bool {
@@ -135,19 +152,45 @@ impl Core {
             .transpose()?;
         let (authorization, auth_url) = dropbox::Authorization::new(client_id)?;
         let token = state.tokens.issue(TokenOwner::DropboxAuth);
+        let deadline_ms = self
+            .clock
+            .wall_ms()
+            .saturating_add(DROPBOX_WEB_AUTH_TIMEOUT_MS);
         state.connections.dropbox_auth.pending = Some(PendingAuth {
             token,
             epoch: state.epoch,
+            deadline_ms: Some(deadline_ms),
             phase: AuthPhase::Web(authorization),
             target,
         });
+        let mut effects = Vec::with_capacity(2);
+        if let Some(wake) = state.wake() {
+            effects.push(wake);
+        }
+        effects.push(Effect::OpenWebAuth {
+            token,
+            auth_url,
+            callback_scheme: "keelune".into(),
+        });
         Ok(Reply {
-            effects: vec![Effect::OpenWebAuth {
-                token,
-                auth_url,
-                callback_scheme: "keelune".into(),
-            }],
+            effects,
             ..Default::default()
+        })
+    }
+
+    pub fn cancel_dropbox_auth(&self) -> Reply {
+        self.track_access(|| {
+            self.with(|state| {
+                let Some(token) = state.connections.dropbox_auth.revoke(&mut state.tokens) else {
+                    return Reply::default();
+                };
+                state.connections.active_http_tasks.remove(&token);
+                Reply {
+                    events: vec![Event::DropboxAuthCancelled],
+                    effects: state.wake().into_iter().collect(),
+                    ..Default::default()
+                }
+            })
         })
     }
 
@@ -218,6 +261,12 @@ impl Core {
                             return Self::dropbox_auth_failure(RemoteError::AuthExpired, None);
                         }
                     };
+                    if pending
+                        .deadline_ms
+                        .is_some_and(|deadline| now_ms >= deadline)
+                    {
+                        return Self::dropbox_auth_failure(RemoteError::AuthExpired, None);
+                    }
                     let Some(client_id) = state.connections.dropbox_app_key.as_deref() else {
                         return Self::dropbox_auth_failure(RemoteError::DropboxNotConfigured, None);
                     };
@@ -335,6 +384,7 @@ impl Core {
         state.connections.dropbox_auth.pending = Some(PendingAuth {
             token,
             epoch,
+            deadline_ms: None,
             phase,
             target,
         });

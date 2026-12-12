@@ -44,6 +44,7 @@ use create::PendingCreate;
 pub use create::{
     CreateDestination, CreateValidationError, CreatedKeyFileState, validate_create_vault_input,
 };
+pub use dropbox_auth::DROPBOX_WEB_AUTH_TIMEOUT_MS;
 use keelune_platform::*;
 pub(in crate::session) use quick_unlock::PendingQuick;
 pub(in crate::session) use quick_unlock_sweep::password_digest;

@@ -12,6 +12,7 @@ add_executable(keelune_windows_tests
   "../runner/screen_capture.cpp"
   "../runner/single_instance.cpp"
   "../runner/tray_icon.cpp"
+  "../runner/web_auth.cpp"
   "windows_host_test.cpp"
 )
 

@@ -3,6 +3,9 @@
 
 #include <windows.h>
 
+#include <optional>
+#include <string_view>
+
 namespace keelune::win {
 
 inline constexpr wchar_t kMainWindowClassName[] = L"KEELUNE_MAIN_FLUTTER_WINDOW";
@@ -22,7 +25,8 @@ class SingleInstanceGuard {
   bool Acquire(const wchar_t* mutex_name = L"Local\\Keelune.SingleInstance.Mutex");
   void Release();
 
-  static bool NotifyExistingMainWindow();
+  static bool NotifyExistingMainWindow(
+      std::optional<std::string_view> callback_uri = std::nullopt);
 
  private:
   HANDLE mutex_ = nullptr;

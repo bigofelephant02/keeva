@@ -122,6 +122,9 @@ PlatformChannel::~PlatformChannel() {
 }
 
 void PlatformChannel::Shutdown() {
+  if (host_ != nullptr) {
+    host_->CancelActiveWebAuth();
+  }
   HWND hwnd = nullptr;
   {
     std::unique_lock<std::mutex> lock(callback_state_->mutex);
@@ -545,8 +548,36 @@ void PlatformChannel::DispatchMethod(
   } else if (method == "captureCameraImage") {
     result->Error("unsupported");
   } else if (method == "openWebAuth") {
-    // TODO(windows-stage2): Implement default browser + keelune:// single-instance callback.
-    result->Error("unsupported");
+    if (host_ == nullptr || host_->IsSecondaryWindow()) {
+      result->Error("unsupported");
+      return;
+    }
+    auto auth_url = GetStringArg(args, "authUrl");
+    auto callback_scheme = GetStringArg(args, "callbackScheme");
+    if (!auth_url.has_value() || !callback_scheme.has_value()) {
+      if (auth_url.has_value()) {
+        SecureWipe(*auth_url);
+      }
+      result->Error("invalidArgument");
+      return;
+    }
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+    host_->StartWebAuth(
+        *auth_url,
+        *callback_scheme,
+        [shared](WebAuthOutcome outcome) mutable {
+          if (outcome.ok) {
+            flutter::EncodableValue reply_value(std::move(outcome.callback_url));
+            SecureWipe(outcome.callback_url);
+            shared->Success(reply_value);
+            if (auto* text = std::get_if<std::string>(&reply_value)) {
+              SecureWipe(*text);
+            }
+          } else {
+            shared->Error(outcome.error_code);
+          }
+        });
+    SecureWipe(*auth_url);
   } else if (method == "localIpcListen") {
     // TODO(windows-stage3): Implement current-user Named Pipe IPC for Chrome native messaging.
     result->Error("unsupported");

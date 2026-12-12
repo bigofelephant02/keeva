@@ -13,6 +13,7 @@
 #include "single_instance.h"
 #include "tray_icon.h"
 #include "utils.h"
+#include "web_auth.h"
 
 namespace {
 
@@ -434,6 +435,128 @@ void TestScreenCaptureEncoderAndDisplaySelection() {
   CHECK(!bad_ptr.ok() && bad_ptr.error->code == "failed");
 }
 
+void TestWebAuthValidationAndLifecycle() {
+  using keelune::win::ExtractCallbackUriFromArgs;
+  using keelune::win::FilterOutCallbackUriArgs;
+  using keelune::win::IsValidCustomCallbackScheme;
+  using keelune::win::IsValidHttpsAuthUrl;
+  using keelune::win::kCopyDataWebAuthCallbackMagic;
+  using keelune::win::ParseWebAuthCopyData;
+  using keelune::win::WebAuthController;
+  using keelune::win::WebAuthOutcome;
+
+  CHECK(IsValidCustomCallbackScheme("keelune"));
+  CHECK(IsValidCustomCallbackScheme("keelune-auth+1.0"));
+  CHECK(!IsValidCustomCallbackScheme(""));
+  CHECK(!IsValidCustomCallbackScheme("1scheme"));
+  CHECK(!IsValidCustomCallbackScheme("https"));
+  CHECK(!IsValidCustomCallbackScheme("HTTP"));
+  CHECK(!IsValidCustomCallbackScheme("javascript"));
+
+  CHECK(IsValidHttpsAuthUrl("https://synthetic.invalid/oauth2/authorize?state=abc"));
+  CHECK(IsValidHttpsAuthUrl("HTTPS://synthetic.invalid:8443/auth"));
+  CHECK(!IsValidHttpsAuthUrl("http://synthetic.invalid/auth"));
+  CHECK(!IsValidHttpsAuthUrl("https:///missing-host"));
+  CHECK(!IsValidHttpsAuthUrl("https://:8443/missing-host"));
+  CHECK(!IsValidHttpsAuthUrl("https://synthetic.invalid/a b"));
+
+  const std::vector<std::string> argv{
+      "--flag",
+      "https://synthetic.invalid/ignored",
+      "keelune://auth/dropbox?code=123&state=xyz",
+      "--other",
+  };
+  CHECK(ExtractCallbackUriFromArgs(argv) ==
+        std::optional<std::string>("keelune://auth/dropbox?code=123&state=xyz"));
+  const auto filtered = FilterOutCallbackUriArgs(argv);
+  CHECK(filtered.size() == 3);
+  CHECK(filtered[0] == "--flag" && filtered[1] == "https://synthetic.invalid/ignored" &&
+        filtered[2] == "--other");
+
+  std::string valid_uri = "keelune://auth/dropbox?code=ok";
+  COPYDATASTRUCT valid_cds{};
+  valid_cds.dwData = kCopyDataWebAuthCallbackMagic;
+  valid_cds.cbData = static_cast<DWORD>(valid_uri.size());
+  valid_cds.lpData = valid_uri.data();
+  std::string parsed_uri;
+  CHECK(ParseWebAuthCopyData(&valid_cds, &parsed_uri) && parsed_uri == valid_uri);
+
+  COPYDATASTRUCT wrong_magic = valid_cds;
+  wrong_magic.dwData = 0x1234;
+  CHECK(!ParseWebAuthCopyData(&wrong_magic, &parsed_uri));
+
+  std::string http_uri = "https://synthetic.invalid/not-custom";
+  COPYDATASTRUCT blocked_scheme = valid_cds;
+  blocked_scheme.cbData = static_cast<DWORD>(http_uri.size());
+  blocked_scheme.lpData = http_uri.data();
+  CHECK(!ParseWebAuthCopyData(&blocked_scheme, &parsed_uri));
+
+  int launch_calls = 0;
+  bool next_launch_ok = true;
+  int timer_starts = 0;
+  int timer_stops = 0;
+  WebAuthController controller([&](std::string_view) {
+    ++launch_calls;
+    return next_launch_ok;
+  });
+  controller.AttachTimers(
+      [&](UINT) { ++timer_starts; },
+      [&]() { ++timer_stops; });
+
+  // 1. Invalid inputs do not invoke launcher.
+  std::optional<WebAuthOutcome> invalid_res;
+  controller.Start("http://synthetic.invalid", "keelune",
+                   [&](WebAuthOutcome o) { invalid_res = std::move(o); });
+  CHECK(invalid_res.has_value() && !invalid_res->ok && invalid_res->error_code == "invalid_request");
+  CHECK(launch_calls == 0);
+
+  // 2. Active lifecycle: concurrent rejected, mismatched scheme ignored, matching accepted.
+  std::optional<WebAuthOutcome> first_res;
+  controller.Start("https://synthetic.invalid/auth", "keelune",
+                   [&](WebAuthOutcome o) { first_res = std::move(o); });
+  CHECK(controller.has_active() && launch_calls == 1 && timer_starts == 1);
+
+  std::optional<WebAuthOutcome> concurrent_res;
+  controller.Start("https://synthetic.invalid/auth2", "keelune",
+                   [&](WebAuthOutcome o) { concurrent_res = std::move(o); });
+  CHECK(concurrent_res.has_value() && !concurrent_res->ok && concurrent_res->error_code == "failed");
+
+  CHECK(!controller.HandleCallbackUri("other://auth/dropbox?code=1"));
+  CHECK(controller.has_active());
+  CHECK(controller.HandleCallbackUri("KeElUnE://auth/dropbox?code=synthetic"));
+  CHECK(!controller.has_active() && timer_stops == 1);
+  CHECK(first_res.has_value() && first_res->ok &&
+        first_res->callback_url == "KeElUnE://auth/dropbox?code=synthetic");
+  CHECK(!controller.HandleCallbackUri("keelune://auth/dropbox?code=dup"));
+
+  // 3. Launcher failure completes with failed and stops timer.
+  next_launch_ok = false;
+  std::optional<WebAuthOutcome> fail_launch_res;
+  controller.Start("https://synthetic.invalid/auth", "keelune",
+                   [&](WebAuthOutcome o) { fail_launch_res = std::move(o); });
+  CHECK(!controller.has_active() && fail_launch_res.has_value() &&
+        !fail_launch_res->ok && fail_launch_res->error_code == "failed" && timer_stops == 2);
+
+  // 4. Timeout completes with failed and ignores late callback.
+  next_launch_ok = true;
+  std::optional<WebAuthOutcome> timeout_res;
+  controller.Start("https://synthetic.invalid/auth", "keelune",
+                   [&](WebAuthOutcome o) { timeout_res = std::move(o); });
+  controller.OnTimeout();
+  CHECK(!controller.has_active() && timeout_res.has_value() &&
+        !timeout_res->ok && timeout_res->error_code == "failed" && timer_stops == 3);
+  CHECK(!controller.HandleCallbackUri("keelune://auth/dropbox?code=late"));
+
+  // 5. Explicit cancel completes with cancelled and ignores late callback.
+  std::optional<WebAuthOutcome> cancel_res;
+  controller.Start("https://synthetic.invalid/auth", "keelune",
+                   [&](WebAuthOutcome o) { cancel_res = std::move(o); });
+  controller.CancelActive();
+  CHECK(!controller.has_active() && cancel_res.has_value() &&
+        !cancel_res->ok && cancel_res->error_code == "cancelled" && timer_stops == 4);
+  CHECK(!controller.HandleCallbackUri("keelune://auth/dropbox?code=late2"));
+}
+
 }  // namespace
 
 int main() {
@@ -448,6 +571,7 @@ int main() {
   TestSingleInstanceGuard();
   TestTrayIconPresentation();
   TestScreenCaptureEncoderAndDisplaySelection();
+  TestWebAuthValidationAndLifecycle();
   if (g_failures > 0) {
     std::fprintf(stderr, "Total failures: %d\n", g_failures);
     return 1;

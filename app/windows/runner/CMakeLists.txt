@@ -13,6 +13,7 @@ add_executable(${BINARY_NAME} WIN32
   "single_instance.cpp"
   "tray_icon.cpp"
   "utils.cpp"
+  "web_auth.cpp"
   "win32_window.cpp"
   "window_manager.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"

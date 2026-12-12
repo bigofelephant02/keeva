@@ -1,5 +1,7 @@
 #include "single_instance.h"
 
+#include "web_auth.h"
+
 namespace keelune::win {
 
 UINT ActivateExistingInstanceMessage() {
@@ -35,7 +37,8 @@ void SingleInstanceGuard::Release() {
   }
 }
 
-bool SingleInstanceGuard::NotifyExistingMainWindow() {
+bool SingleInstanceGuard::NotifyExistingMainWindow(
+    std::optional<std::string_view> callback_uri) {
   const UINT activate_msg = ActivateExistingInstanceMessage();
   if (activate_msg == 0) {
     return false;
@@ -47,6 +50,16 @@ bool SingleInstanceGuard::NotifyExistingMainWindow() {
       ::GetWindowThreadProcessId(hwnd, &pid);
       if (pid != 0) {
         ::AllowSetForegroundWindow(pid);
+      }
+      if (callback_uri.has_value() && !callback_uri->empty() &&
+          callback_uri->size() <= kMaxWebAuthUrlBytes) {
+        COPYDATASTRUCT cds{};
+        cds.dwData = kCopyDataWebAuthCallbackMagic;
+        cds.cbData = static_cast<DWORD>(callback_uri->size());
+        cds.lpData = const_cast<char*>(callback_uri->data());
+        ::SendMessageTimeoutW(
+            hwnd, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&cds),
+            SMTO_ABORTIFHUNG, 5000, nullptr);
       }
       return ::PostMessageW(hwnd, activate_msg, 0, 0) != FALSE;
     }

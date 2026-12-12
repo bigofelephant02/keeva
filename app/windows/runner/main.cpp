@@ -10,6 +10,7 @@
 #include "flutter_window.h"
 #include "single_instance.h"
 #include "utils.h"
+#include "web_auth.h"
 #include "window_manager.h"
 
 namespace {
@@ -40,15 +41,32 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return EXIT_FAILURE;
   }
 
+  auto raw_args = GetCommandLineArguments();
+  auto callback_uri = keelune::win::ExtractCallbackUriFromArgs(raw_args);
+  auto dart_args = keelune::win::FilterOutCallbackUriArgs(raw_args);
+  for (auto& arg : raw_args) {
+    SecureWipe(arg);
+  }
+  raw_args.clear();
+
   keelune::win::SingleInstanceGuard single_instance;
   if (!single_instance.Acquire()) {
-    keelune::win::SingleInstanceGuard::NotifyExistingMainWindow();
+    keelune::win::SingleInstanceGuard::NotifyExistingMainWindow(
+        callback_uri.has_value()
+            ? std::optional<std::string_view>(*callback_uri)
+            : std::nullopt);
+    if (callback_uri.has_value()) {
+      SecureWipe(*callback_uri);
+    }
     ::CoUninitialize();
     return EXIT_SUCCESS;
   }
+  if (callback_uri.has_value()) {
+    SecureWipe(*callback_uri);
+  }
 
   flutter::DartProject project(ExecutableDataDirectory());
-  project.set_dart_entrypoint_arguments(GetCommandLineArguments());
+  project.set_dart_entrypoint_arguments(dart_args);
   project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
 
   keelune::win::WindowManager window_manager;
