@@ -481,7 +481,7 @@ final class PlatformChannelHandlersTests: XCTestCase {
       XCTAssertEqual(read["bytes"] as? PlatformBytes, PlatformBytes(Data([1, 2, 3])))
 
       _ = try invoke(handler, method: "revealInFileManager", arguments: ["reference": ref]).get()
-      XCTAssertEqual(revealed, [newFileURL])
+      XCTAssertEqual(revealed.map { $0.resolvingSymlinksInPath() }, [newFileURL.resolvingSymlinksInPath()])
 
       // Multi-slot drop handles through channel handler.
       let secondFileURL = dir.appendingPathComponent("dropped-2.kdbx")

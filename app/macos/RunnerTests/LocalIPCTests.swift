@@ -16,9 +16,9 @@ final class LocalIPCTests: XCTestCase {
     try work(sockets[0], sockets[1])
   }
 
-  func testSignedTestHostWithoutProductionGroupCannotActAsEitherPeer() throws {
-    // The native test host has the app's code identifier, while its signed
-    // entitlements omit the production application group.
+  func testSignedTestHostWithoutHardenedRuntimeCannotActAsEitherPeer() throws {
+    // The native test host has the app's code identifier and signing identity,
+    // but it does not enable Hardened Runtime and cannot act as a production peer.
     try withSocketPair { sender, receiver in
       XCTAssertThrowsError(try LocalIPCTransport.verifyPeer(of: sender, expecting: .helper)) { error in
         XCTAssertEqual((error as? POSIXError)?.code, .EACCES)
@@ -48,7 +48,63 @@ final class LocalIPCTests: XCTestCase {
     XCTAssertNil(LocalIPCTransport.peerRequirementString(for: .helper, leafSHA1: String(repeating: "g", count: 40)))
   }
 
-  func testEndpointCannotEscapeGroupDirectory() {
+  func testHardenedRuntimeFlagPolicyEnforcesStaticDynamicAndDebugRules() {
+    let runtime = SecCodeSignatureFlags.runtime.rawValue
+    let validAndRuntime = SecCodeStatus.valid.rawValue | LocalIPCTransport.dynamicStatusRuntimeFlag
+    let debugged = validAndRuntime | SecCodeStatus.debugged.rawValue
+    let getTaskAllow = validAndRuntime | LocalIPCTransport.dynamicStatusGetTaskAllowFlag
+
+    XCTAssertTrue(LocalIPCTransport.hasActiveHardenedRuntime(
+      staticFlags: runtime, status: validAndRuntime, allowDebugged: false))
+    XCTAssertFalse(LocalIPCTransport.hasActiveHardenedRuntime(
+      staticFlags: 0, status: validAndRuntime, allowDebugged: false))
+    XCTAssertFalse(LocalIPCTransport.hasActiveHardenedRuntime(
+      staticFlags: runtime, status: LocalIPCTransport.dynamicStatusRuntimeFlag, allowDebugged: false))
+    XCTAssertFalse(LocalIPCTransport.hasActiveHardenedRuntime(
+      staticFlags: runtime, status: SecCodeStatus.valid.rawValue, allowDebugged: false))
+    XCTAssertFalse(LocalIPCTransport.hasActiveHardenedRuntime(
+      staticFlags: runtime, status: debugged, allowDebugged: false))
+    XCTAssertFalse(LocalIPCTransport.hasActiveHardenedRuntime(
+      staticFlags: runtime, status: getTaskAllow, allowDebugged: false))
+    XCTAssertTrue(LocalIPCTransport.hasActiveHardenedRuntime(
+      staticFlags: runtime, status: debugged, allowDebugged: true))
+    XCTAssertTrue(LocalIPCTransport.hasActiveHardenedRuntime(
+      staticFlags: runtime, status: getTaskAllow, allowDebugged: true))
+  }
+
+  func testEntitlementPolicyMatchesReleaseAndDebugAllowlists() {
+    let lvOnly: [String: Any] = ["com.apple.security.cs.disable-library-validation": true]
+    let debugApp: [String: Any] = [
+      "com.apple.security.get-task-allow": true,
+      "com.apple.security.cs.allow-jit": true,
+      "com.apple.security.cs.disable-library-validation": true,
+    ]
+    let debugHelper: [String: Any] = ["com.apple.security.get-task-allow": true]
+    let dyldEnv: [String: Any] = ["com.apple.security.cs.allow-dyld-environment-variables": true]
+
+    XCTAssertTrue(LocalIPCTransport.hasAllowedEntitlements(
+      for: .app, hasRawEntitlements: true, entitlements: lvOnly, allowDebugEntitlements: false))
+    XCTAssertTrue(LocalIPCTransport.hasAllowedEntitlements(
+      for: .app, hasRawEntitlements: false, entitlements: nil, allowDebugEntitlements: false))
+    XCTAssertTrue(LocalIPCTransport.hasAllowedEntitlements(
+      for: .helper, hasRawEntitlements: true, entitlements: [:], allowDebugEntitlements: false))
+    XCTAssertFalse(LocalIPCTransport.hasAllowedEntitlements(
+      for: .helper, hasRawEntitlements: true, entitlements: lvOnly, allowDebugEntitlements: false))
+    XCTAssertFalse(LocalIPCTransport.hasAllowedEntitlements(
+      for: .app, hasRawEntitlements: true, entitlements: debugApp, allowDebugEntitlements: false))
+    XCTAssertFalse(LocalIPCTransport.hasAllowedEntitlements(
+      for: .helper, hasRawEntitlements: true, entitlements: debugHelper, allowDebugEntitlements: false))
+    XCTAssertFalse(LocalIPCTransport.hasAllowedEntitlements(
+      for: .app, hasRawEntitlements: true, entitlements: nil, allowDebugEntitlements: false))
+    XCTAssertFalse(LocalIPCTransport.hasAllowedEntitlements(
+      for: .app, hasRawEntitlements: true, entitlements: dyldEnv, allowDebugEntitlements: true))
+    XCTAssertTrue(LocalIPCTransport.hasAllowedEntitlements(
+      for: .app, hasRawEntitlements: true, entitlements: debugApp, allowDebugEntitlements: true))
+    XCTAssertTrue(LocalIPCTransport.hasAllowedEntitlements(
+      for: .helper, hasRawEntitlements: true, entitlements: debugHelper, allowDebugEntitlements: true))
+  }
+
+  func testEndpointCannotEscapeIPCDirectory() {
     for endpoint in ["../outside", "/outside", ".", "..", "", "a/b", "a\\b", "a\u{0}b"] {
       XCTAssertThrowsError(try LocalIPCTransport.socketPath(endpoint: endpoint)) { error in
         XCTAssertEqual((error as? POSIXError)?.code, .EINVAL)

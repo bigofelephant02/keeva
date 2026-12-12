@@ -11,6 +11,12 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 import chrome_host
+from package import (
+    RELEASE_APP_ENTITLEMENTS,
+    RELEASE_HELPER_ENTITLEMENTS,
+    assert_hardened_runtime,
+    assert_release_entitlements,
+)
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -41,17 +47,15 @@ with tempfile.TemporaryDirectory() as temp:
     assert bundle['CFBundleIdentifier'] == 'tech.taicheng.keelune'
     assert os.access(app / 'Contents/MacOS' / bundle['CFBundleExecutable'], os.X_OK)
     helper = Path('/Applications/Keelune.app/Contents/Helpers/KeeluneNativeMessagingHost')
-    assert os.access(payload / helper.relative_to('/'), os.X_OK)
-    subprocess.run(['codesign', '--verify', '--strict', '--deep', app], check=True)
-    for binary in (app, payload / helper.relative_to('/')):
-        entitlements = plistlib.loads(subprocess.check_output(
-            ['codesign', '-d', '--entitlements', '-', '--xml', binary]))
-        assert entitlements['com.apple.security.app-sandbox'] is True
-        assert '/Library/Caches/tech.taicheng.keelune.ipc/' in entitlements[
-            'com.apple.security.temporary-exception.files.home-relative-path.read-write'
-        ]
-        assert 'com.apple.security.application-groups' not in entitlements
-        assert 'keychain-access-groups' not in entitlements
+    helper_bin = payload / helper.relative_to('/')
+    assert os.access(helper_bin, os.X_OK)
+    for binary, expected in (
+        (app, RELEASE_APP_ENTITLEMENTS),
+        (helper_bin, RELEASE_HELPER_ENTITLEMENTS),
+    ):
+        subprocess.run(['codesign', '--verify', '--strict', '--deep', binary], check=True)
+        assert_hardened_runtime(binary)
+        assert_release_entitlements(binary, expected)
     manifest = payload / 'Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keelune.json'
     check_manifest(manifest, helper)
 
