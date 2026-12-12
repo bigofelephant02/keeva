@@ -9,7 +9,9 @@
 #include "clipboard_store.h"
 #include "file_store.h"
 #include "held_windows.h"
+#include "screen_capture.h"
 #include "single_instance.h"
+#include "tray_icon.h"
 #include "utils.h"
 
 namespace {
@@ -329,6 +331,109 @@ void TestSingleInstanceGuard() {
   CHECK(g2.Acquire(mutex_name.c_str()));
 }
 
+void TestTrayIconPresentation() {
+  using keelune::win::EscapeMenuAmpersands;
+  using keelune::win::FormatTrayTooltip;
+  using keelune::win::TrayAction;
+  using keelune::win::TrayItemPresentation;
+
+  TrayItemPresentation valid{
+      "Keelune - Demo",
+      {
+          TrayAction{"show", "Show", true, "ref-show"},
+          TrayAction{"lock", "Lock", false, ""},
+      },
+  };
+  CHECK(valid.IsValid());
+  CHECK(valid.EnabledReferenceForIndex(0) == std::optional<std::string>("ref-show"));
+  CHECK(!valid.EnabledReferenceForIndex(1).has_value());
+  CHECK(!valid.EnabledReferenceForIndex(9).has_value());
+
+  TrayItemPresentation invalid{
+      "Keelune",
+      {TrayAction{"broken", "Broken", true, ""}},
+  };
+  CHECK(!invalid.IsValid());
+
+  CHECK(EscapeMenuAmpersands(L"Lock & Quit && More") == L"Lock && Quit &&&& More");
+  CHECK(FormatTrayTooltip(L"") == L"Keelune");
+  const std::wstring long_header(200, L'A');
+  CHECK(FormatTrayTooltip(long_header).size() == 127);
+}
+
+uint32_t ReadBigEndianU32(const std::vector<uint8_t>& bytes, size_t offset) {
+  return (static_cast<uint32_t>(bytes[offset]) << 24) |
+         (static_cast<uint32_t>(bytes[offset + 1]) << 16) |
+         (static_cast<uint32_t>(bytes[offset + 2]) << 8) |
+         static_cast<uint32_t>(bytes[offset + 3]);
+}
+
+void TestScreenCaptureEncoderAndDisplaySelection() {
+  using keelune::win::ComputeBoundedDimensions;
+  using keelune::win::DisplayMonitorInfo;
+  using keelune::win::EncodeBoundedGrayscalePng;
+  using keelune::win::SelectCaptureDisplay;
+
+  CHECK(ComputeBoundedDimensions(800, 600, 1024) == std::make_pair(800, 600));
+  CHECK(ComputeBoundedDimensions(3840, 2160, 1920) == std::make_pair(1920, 1080));
+  CHECK(ComputeBoundedDimensions(1080, 2400, 1200) == std::make_pair(540, 1200));
+  CHECK(ComputeBoundedDimensions(10000, 1, 100) == std::make_pair(100, 1));
+  CHECK(!ComputeBoundedDimensions(0, 100, 100).has_value());
+  CHECK(!ComputeBoundedDimensions(100, 100, 0).has_value());
+
+  const HMONITOR mon1 = reinterpret_cast<HMONITOR>(static_cast<uintptr_t>(0x101));
+  const HMONITOR mon2 = reinterpret_cast<HMONITOR>(static_cast<uintptr_t>(0x202));
+  const std::vector<DisplayMonitorInfo> monitors{
+      DisplayMonitorInfo{1, mon1, RECT{0, 0, 1920, 1080}, false},
+      DisplayMonitorInfo{2, mon2, RECT{1920, 0, 3840, 1080}, true},
+  };
+  const auto explicit_hit = SelectCaptureDisplay(monitors, 1, mon2);
+  CHECK(explicit_hit.has_value() && explicit_hit->id == 1);
+  CHECK(!SelectCaptureDisplay(monitors, 99, mon2).has_value());
+  const auto preferred_hit = SelectCaptureDisplay(monitors, std::nullopt, mon1);
+  CHECK(preferred_hit.has_value() && preferred_hit->id == 1);
+  const auto primary_hit = SelectCaptureDisplay(monitors, std::nullopt, nullptr);
+  CHECK(primary_hit.has_value() && primary_hit->id == 2);
+  CHECK(!SelectCaptureDisplay({}, std::nullopt, nullptr).has_value());
+
+  constexpr int kWidth = 64;
+  constexpr int kHeight = 32;
+  std::vector<uint8_t> bgra(static_cast<size_t>(kWidth * kHeight * 4), 0);
+  for (int y = 0; y < kHeight; ++y) {
+    for (int x = 0; x < kWidth; ++x) {
+      const size_t idx = static_cast<size_t>((y * kWidth + x) * 4);
+      bgra[idx + 0] = static_cast<uint8_t>((x * 4) & 0xFF);
+      bgra[idx + 1] = static_cast<uint8_t>((y * 8) & 0xFF);
+      bgra[idx + 2] = static_cast<uint8_t>(((x + y) * 3) & 0xFF);
+      bgra[idx + 3] = 255;
+    }
+  }
+
+  const auto encoded = EncodeBoundedGrayscalePng(
+      bgra.data(), kWidth, kHeight, kWidth * 4, 32, 65536);
+  CHECK(encoded.ok());
+  const auto& png = *encoded.value;
+  CHECK(png.size() >= 26);
+  CHECK(png[0] == 137 && png[1] == 80 && png[2] == 78 && png[3] == 71);
+  CHECK(png[4] == 13 && png[5] == 10 && png[6] == 26 && png[7] == 10);
+  CHECK(ReadBigEndianU32(png, 16) == 32);
+  CHECK(ReadBigEndianU32(png, 20) == 16);
+  CHECK(png[24] == 8);
+  CHECK(png[25] == 0);
+
+  const auto too_small = EncodeBoundedGrayscalePng(
+      bgra.data(), kWidth, kHeight, kWidth * 4, 32, 16);
+  CHECK(!too_small.ok() && too_small.error->code == "tooLarge");
+
+  const auto bad_edge = EncodeBoundedGrayscalePng(
+      bgra.data(), kWidth, kHeight, kWidth * 4, 0, 65536);
+  CHECK(!bad_edge.ok() && bad_edge.error->code == "failed");
+
+  const auto bad_ptr = EncodeBoundedGrayscalePng(
+      nullptr, kWidth, kHeight, kWidth * 4, 32, 65536);
+  CHECK(!bad_ptr.ok() && bad_ptr.error->code == "failed");
+}
+
 }  // namespace
 
 int main() {
@@ -341,6 +446,8 @@ int main() {
   TestClipboardTextAndImages();
   TestHeldSecondaryWindows();
   TestSingleInstanceGuard();
+  TestTrayIconPresentation();
+  TestScreenCaptureEncoderAndDisplaySelection();
   if (g_failures > 0) {
     std::fprintf(stderr, "Total failures: %d\n", g_failures);
     return 1;

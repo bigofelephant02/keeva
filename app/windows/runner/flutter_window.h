@@ -8,6 +8,7 @@
 #include <string>
 
 #include "platform_channel.h"
+#include "tray_icon.h"
 #include "win32_window.h"
 
 namespace keelune::win {
@@ -25,6 +26,7 @@ class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHos
 
   keelune::win::PlatformChannel* channel() const { return platform_channel_.get(); }
   void SuppressNextFrameShow() { suppress_show_ = true; }
+  void ClearTrayIcon() { tray_icon_.Remove(); }
 
   HWND GetWindowHandle() const override;
   bool IsSecondaryWindow() const override { return is_secondary_; }
@@ -41,6 +43,7 @@ class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHos
       std::optional<uint32_t> background_argb) override;
   void CompleteApprovedClose() override;
   void RequestSecondaryClose() override;
+  bool SetStatusItem(std::optional<keelune::win::TrayItemPresentation> presentation) override;
   keelune::win::WindowManager* GetWindowManager() const override { return window_manager_; }
 
  protected:
@@ -60,6 +63,7 @@ class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHos
   bool suppress_show_ = false;
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<keelune::win::PlatformChannel> platform_channel_;
+  keelune::win::TrayIconController tray_icon_;
   bool wts_registered_ = false;
 };
 

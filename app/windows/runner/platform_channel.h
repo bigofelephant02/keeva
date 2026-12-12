@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "file_store.h"
+#include "tray_icon.h"
 #include "win32_window.h"
 #include "window_manager.h"
 
@@ -29,6 +30,7 @@ constexpr UINT kWmChannelCallback = WM_APP + 101;
 constexpr UINT kWmApprovedClose = WM_APP + 102;
 constexpr UINT kWmRetireWindows = WM_APP + 103;
 constexpr UINT kWmManagerWork = WM_APP + 104;
+constexpr UINT kWmTrayIcon = WM_APP + 105;
 constexpr UINT_PTR kTerminationDrainTimerId = 1001;
 
 class PlatformWindowHost {
@@ -49,6 +51,7 @@ class PlatformWindowHost {
       std::optional<uint32_t> background_argb) = 0;
   virtual void CompleteApprovedClose() = 0;
   virtual void RequestSecondaryClose() = 0;
+  virtual bool SetStatusItem(std::optional<TrayItemPresentation> presentation) = 0;
   virtual WindowManager* GetWindowManager() const = 0;
 };
 
@@ -73,9 +76,11 @@ class PlatformChannel {
   void Shutdown();
 
   bool has_modal_dialog() const { return modal_dialog_depth_ > 0; }
+  bool IsUiBlockedForTray() const { return modal_dialog_depth_ > 0 || termination_draining_; }
 
   bool EmitSystemEvent(std::string_view event_name);
   void EmitPeerStateChanged();
+  void EmitMenuSelected(const std::string& reference);
   void EmitWindowInsetsIfChanged();
   void DeliverWindowArgument(std::string argument);
   void ReceiveFileDrop(std::wstring path);
