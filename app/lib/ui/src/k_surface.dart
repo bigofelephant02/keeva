@@ -203,7 +203,11 @@ class KGlassSurface extends StatelessWidget {
     bool enabled = true,
   }) => BackdropFilter(
     enabled: enabled,
-    filter: drawing.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+    filter: drawing.ImageFilter.blur(
+      sigmaX: blur,
+      sigmaY: blur,
+      tileMode: drawing.TileMode.clamp,
+    ),
     child: ColoredBox(color: fill, child: child),
   );
 
@@ -379,6 +383,7 @@ class KGlassSurface extends StatelessWidget {
                       filter: drawing.ImageFilter.blur(
                         sigmaX: blur,
                         sigmaY: blur,
+                        tileMode: drawing.TileMode.clamp,
                       ),
                       child: fillBox,
                     ),
@@ -492,7 +497,11 @@ class KModalScrim extends StatelessWidget {
     return ClipRect(
       child: BackdropFilter(
         enabled: sigma > 0,
-        filter: drawing.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        filter: drawing.ImageFilter.blur(
+          sigmaX: sigma,
+          sigmaY: sigma,
+          tileMode: drawing.TileMode.clamp,
+        ),
         child: barrier,
       ),
     );

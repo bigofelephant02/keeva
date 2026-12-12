@@ -4,12 +4,21 @@
 #include <wtsapi32.h>
 
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "window_manager.h"
 
-FlutterWindow::FlutterWindow(const flutter::DartProject& project)
-    : project_(project) {}
+FlutterWindow::FlutterWindow(
+    const flutter::DartProject& project,
+    std::string window_id,
+    bool is_secondary,
+    keelune::win::WindowManager* window_manager)
+    : project_(project),
+      window_id_(std::move(window_id)),
+      is_secondary_(is_secondary),
+      window_manager_(window_manager) {}
 
 FlutterWindow::~FlutterWindow() {}
 
@@ -31,13 +40,18 @@ bool FlutterWindow::OnCreate() {
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   const HWND hwnd = GetHandle();
-  if (hwnd != nullptr) {
+  if (!is_secondary_ && hwnd != nullptr) {
     ::DragAcceptFiles(hwnd, TRUE);
     wts_registered_ = ::WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) != FALSE;
   }
+  if (!is_secondary_ && window_manager_ != nullptr) {
+    window_manager_->SetMainWindow(this);
+  }
 
   flutter_controller_->engine()->SetNextFrameCallback([this]() {
-    this->Show();
+    if (!this->suppress_show_ && !this->closing_approved()) {
+      this->Show();
+    }
   });
   flutter_controller_->ForceRedraw();
 
@@ -57,6 +71,9 @@ void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
+  if (window_manager_ != nullptr) {
+    window_manager_->OnWindowDestroyed(window_id_, this);
+  }
 
   Win32Window::OnDestroy();
 }
@@ -66,6 +83,7 @@ HWND FlutterWindow::GetWindowHandle() const {
 }
 
 void FlutterWindow::ActivateMainWindow() {
+  suppress_show_ = false;
   ActivateWindow();
 }
 
@@ -93,8 +111,14 @@ void FlutterWindow::CompleteApprovedClose() {
   AllowCloseAndDestroy();
 }
 
+void FlutterWindow::RequestSecondaryClose() {
+  if (is_secondary_ && window_manager_ != nullptr) {
+    window_manager_->RequestSecondaryClose(window_id_);
+  }
+}
+
 void FlutterWindow::HandleFileDrop(HDROP drop) {
-  if (!platform_channel_ || drop == nullptr) {
+  if (is_secondary_ || !platform_channel_ || drop == nullptr) {
     if (drop != nullptr) {
       ::DragFinish(drop);
     }
@@ -139,6 +163,12 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       }
       return 0;
 
+    case keelune::win::kWmRetireWindows:
+      if (!is_secondary_ && window_manager_ != nullptr) {
+        window_manager_->FlushRetiredWindows();
+      }
+      return 0;
+
     case WM_TIMER:
       if (wparam == keelune::win::kTerminationDrainTimerId && platform_channel_) {
         platform_channel_->OnTerminationDrainTimeout();
@@ -147,20 +177,24 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       break;
 
     case WM_CLOSE:
-      if (!closing_approved() && platform_channel_) {
-        platform_channel_->BeginCloseCoordination("window");
+      if (!closing_approved() && window_manager_ != nullptr) {
+        if (is_secondary_) {
+          window_manager_->RequestSecondaryClose(window_id_);
+        } else {
+          window_manager_->BeginMainCloseCoordination("window");
+        }
         return 0;
       }
       break;
 
     case WM_WTSSESSION_CHANGE:
-      if (wparam == WTS_SESSION_LOCK && platform_channel_) {
+      if (!is_secondary_ && wparam == WTS_SESSION_LOCK && platform_channel_) {
         platform_channel_->EmitSystemEvent("screenLocked");
       }
       return 0;
 
     case WM_POWERBROADCAST:
-      if (platform_channel_) {
+      if (!is_secondary_ && platform_channel_) {
         if (wparam == PBT_APMSUSPEND) {
           platform_channel_->EmitSystemEvent("willSleep");
         } else if (wparam == PBT_APMRESUMEAUTOMATIC || wparam == PBT_APMRESUMESUSPEND) {
@@ -170,7 +204,7 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       return TRUE;
 
     case WM_ACTIVATEAPP:
-      if (platform_channel_) {
+      if (!is_secondary_ && platform_channel_) {
         platform_channel_->EmitSystemEvent(wparam != FALSE ? "appActivated" : "appDeactivated");
       }
       break;

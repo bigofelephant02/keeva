@@ -125,7 +125,8 @@ Win32Window::~Win32Window() {
 
 bool Win32Window::Create(const std::wstring& title,
                          const Point& origin,
-                         const Size& size) {
+                         const Size& size,
+                         HMONITOR preferred_monitor) {
   Destroy();
 
   const wchar_t* window_class =
@@ -133,7 +134,9 @@ bool Win32Window::Create(const std::wstring& title,
 
   const POINT target_point = {static_cast<LONG>(origin.x),
                               static_cast<LONG>(origin.y)};
-  HMONITOR monitor = ::MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
+  HMONITOR monitor = preferred_monitor != nullptr
+                         ? preferred_monitor
+                         : ::MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
@@ -188,6 +191,25 @@ void Win32Window::ActivateWindow() {
 void Win32Window::HideWindow() {
   if (window_handle_ != nullptr) {
     ::ShowWindow(window_handle_, SW_HIDE);
+  }
+}
+
+bool Win32Window::IsVisible() const {
+  return window_handle_ != nullptr && ::IsWindowVisible(window_handle_) != FALSE;
+}
+
+bool Win32Window::IsMinimized() const {
+  return window_handle_ != nullptr && ::IsIconic(window_handle_) != FALSE;
+}
+
+void Win32Window::RestoreWindow(bool visible, bool minimized) {
+  if (window_handle_ == nullptr) {
+    return;
+  }
+  if (minimized) {
+    ::ShowWindow(window_handle_, SW_SHOWMINNOACTIVE);
+  } else if (visible) {
+    ::ShowWindow(window_handle_, SW_SHOWNOACTIVATE);
   }
 }
 

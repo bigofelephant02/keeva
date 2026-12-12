@@ -17,19 +17,23 @@
 #include <queue>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "file_store.h"
+#include "window_manager.h"
 
 namespace keelune::win {
 
 constexpr UINT kWmChannelCallback = WM_APP + 101;
 constexpr UINT kWmApprovedClose = WM_APP + 102;
+constexpr UINT kWmRetireWindows = WM_APP + 103;
 constexpr UINT_PTR kTerminationDrainTimerId = 1001;
 
 class PlatformWindowHost {
  public:
   virtual ~PlatformWindowHost() = default;
   virtual HWND GetWindowHandle() const = 0;
+  virtual bool IsSecondaryWindow() const = 0;
   virtual void ActivateMainWindow() = 0;
   virtual void HideMainWindow() = 0;
   virtual void StartWindowDrag() = 0;
@@ -40,6 +44,8 @@ class PlatformWindowHost {
       std::optional<double> min_height,
       std::optional<uint32_t> background_argb) = 0;
   virtual void CompleteApprovedClose() = 0;
+  virtual void RequestSecondaryClose() = 0;
+  virtual WindowManager* GetWindowManager() const = 0;
 };
 
 struct ChannelCallbackState {
@@ -62,9 +68,19 @@ class PlatformChannel {
   void DrainPostedCallbacks();
   void Shutdown();
 
+  bool has_modal_dialog() const { return modal_dialog_depth_ > 0; }
+
   bool EmitSystemEvent(std::string_view event_name);
+  void EmitPeerStateChanged();
+  void DeliverWindowArgument(std::string argument);
   void ReceiveFileDrop(std::wstring path);
-  void BeginCloseCoordination(std::string_view kind);
+  void BeginCloseCoordination(
+      std::string_view kind, const std::vector<std::string>& secondary_window_ids);
+  void InvokeRequestClose(
+      const std::string& request_id,
+      const std::string& scope,
+      std::function<void(bool)> on_reply);
+  void BeginWindowDrain(const char* method_name, std::function<void()> on_done);
   void OnTerminationDrainTimeout();
   void OnApprovedCloseMessage();
 
@@ -77,7 +93,6 @@ class PlatformChannel {
   bool EmitEventMap(flutter::EncodableMap payload);
   bool EmitRawEvent(flutter::EncodableValue value);
   void RunAsync(std::function<void(std::function<void(std::function<void()>)>)> task);
-  void BeginTerminationDrain();
   void FinishModalDialog();
 
   PlatformWindowHost* host_ = nullptr;
@@ -85,11 +100,13 @@ class PlatformChannel {
   std::unique_ptr<flutter::EventChannel<flutter::EncodableValue>> events_;
   std::unique_ptr<flutter::EventSink<flutter::EncodableValue>> event_sink_;
   std::mutex sink_mutex_;
+  std::vector<std::string> pending_window_arguments_;
 
   std::shared_ptr<DroppedFileHandles> drops_;
   std::shared_ptr<SaveGrantStore> grants_;
   std::shared_ptr<ChannelCallbackState> callback_state_;
   bool termination_draining_ = false;
+  std::function<void()> drain_timeout_callback_;
   int modal_dialog_depth_ = 0;
   bool pending_approved_close_ = false;
 };

@@ -1,0 +1,92 @@
+#ifndef RUNNER_WINDOW_MANAGER_H_
+#define RUNNER_WINDOW_MANAGER_H_
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+#include "held_windows.h"
+
+class FlutterWindow;
+
+namespace keelune::win {
+
+class PlatformChannel;
+
+struct OpenWindowSpec {
+  std::string entrypoint;
+  std::string id;
+  std::optional<std::wstring> title;
+  std::optional<std::string> argument;
+  std::optional<double> initial_width;
+  std::optional<double> initial_height;
+  std::optional<double> min_width;
+  std::optional<double> min_height;
+  std::optional<uint32_t> background_argb;
+};
+
+// Coordinates main and secondary Win32/Flutter windows inside one process.
+class WindowManager {
+ public:
+  WindowManager();
+  ~WindowManager();
+
+  WindowManager(const WindowManager&) = delete;
+  WindowManager& operator=(const WindowManager&) = delete;
+
+  void SetMainWindow(FlutterWindow* main_window);
+  void OnWindowDestroyed(const std::string& id, FlutterWindow* window);
+  void FlushRetiredWindows();
+
+  void OpenSecondaryWindow(
+      OpenWindowSpec spec,
+      std::function<void(std::optional<std::string> error_code)> reply);
+  void RequestSecondaryClose(const std::string& id);
+
+  void BeginMainCloseCoordination(const std::string& kind);
+  void BroadcastStateChanged(PlatformChannel* sender);
+  std::vector<std::string> OrderedSecondaryIds() const;
+
+  void PromptWindowClose(
+      const std::string& request_id,
+      const std::string& window_id,
+      const std::string& scope,
+      std::function<void(std::optional<bool> approved, std::optional<std::string> error_code)> reply);
+  std::optional<std::string> HideSecondaryWindow(const std::string& window_id);
+  void RestoreSecondaryWindows(const std::vector<std::string>& window_ids);
+  void CompleteTermination(
+      const std::vector<std::string>& close_window_ids,
+      std::function<void(std::optional<std::string> error_code)> reply);
+
+ private:
+  struct PendingOpenRequest {
+    OpenWindowSpec spec;
+    std::function<void(std::optional<std::string> error_code)> reply;
+  };
+
+  void DrainAndCloseSecondary(const std::string& id, std::function<void()> on_done);
+  void PostRetireFlush();
+  void FinishOneTerminationDrain();
+
+  FlutterWindow* main_window_ = nullptr;
+  std::unordered_map<std::string, std::unique_ptr<FlutterWindow>> open_secondary_;
+  std::unordered_map<std::string, std::unique_ptr<FlutterWindow>> draining_secondary_;
+  std::vector<std::unique_ptr<FlutterWindow>> retiring_secondary_;
+  std::unordered_map<std::string, std::vector<PendingOpenRequest>> pending_reopens_;
+  std::unordered_map<std::string, std::vector<std::function<void()>>> drain_waiters_;
+  std::unordered_set<std::string> close_prompt_in_flight_;
+  HeldSecondaryWindows held_;
+  bool termination_draining_ = false;
+  int pending_termination_drains_ = 0;
+  std::function<void(std::optional<std::string> error_code)> termination_reply_;
+  uint64_t close_request_counter_ = 0;
+};
+
+}  // namespace keelune::win
+
+#endif  // RUNNER_WINDOW_MANAGER_H_

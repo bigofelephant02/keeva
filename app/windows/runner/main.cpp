@@ -9,6 +9,7 @@
 
 #include "flutter_window.h"
 #include "utils.h"
+#include "window_manager.h"
 
 namespace {
 
@@ -41,7 +42,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   flutter::DartProject project(L"data");
   project.set_dart_entrypoint_arguments(GetCommandLineArguments());
 
-  FlutterWindow window(project);
+  keelune::win::WindowManager window_manager;
+  FlutterWindow window(project, "main", false, &window_manager);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1120, 760);
   if (!window.Create(L"Keelune", origin, size)) {
