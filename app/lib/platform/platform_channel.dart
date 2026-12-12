@@ -11,17 +11,20 @@ class WindowInsets {
   const WindowInsets({
     required this.topInset,
     required this.extendsIntoTitlebar,
+    this.isMaximized = false,
     required this.controlRects,
   });
 
   static const zero = WindowInsets(
     topInset: 0,
     extendsIntoTitlebar: false,
+    isMaximized: false,
     controlRects: [],
   );
 
   final double topInset;
   final bool extendsIntoTitlebar;
+  final bool isMaximized;
   final List<Rect> controlRects;
 
   factory WindowInsets.fromPlatform(Map<Object?, Object?> raw) {
@@ -44,6 +47,7 @@ class WindowInsets {
     return WindowInsets(
       topInset: top > 0 ? top : 0,
       extendsIntoTitlebar: raw['extendsIntoTitlebar'] == true,
+      isMaximized: raw['isMaximized'] == true,
       controlRects: List.unmodifiable(rects),
     );
   }
@@ -54,11 +58,16 @@ class WindowInsets {
       other is WindowInsets &&
           topInset == other.topInset &&
           extendsIntoTitlebar == other.extendsIntoTitlebar &&
+          isMaximized == other.isMaximized &&
           listEquals(controlRects, other.controlRects);
 
   @override
-  int get hashCode =>
-      Object.hash(topInset, extendsIntoTitlebar, Object.hashAll(controlRects));
+  int get hashCode => Object.hash(
+    topInset,
+    extendsIntoTitlebar,
+    isMaximized,
+    Object.hashAll(controlRects),
+  );
 }
 
 /// Cleans up writable buffers without copying read-only views.
@@ -730,6 +739,16 @@ class PlatformChannel {
       await _methods.invokeMethod<void>('performTitlebarDoubleClick');
     } on MissingPluginException {
       // 未实现窗口外框端口的平台保持静默回退。
+    }
+  }
+
+  Future<void> performWindowControl(String action) async {
+    try {
+      await _methods.invokeMethod<void>('performWindowControl', {
+        'action': action,
+      });
+    } on MissingPluginException {
+      // 未实现自定义窗口控制按钮的平台保持静默回退。
     }
   }
 

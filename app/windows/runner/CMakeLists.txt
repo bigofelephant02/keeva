@@ -9,6 +9,7 @@ add_executable(${BINARY_NAME} WIN32
   "main.cpp"
   "platform_channel.cpp"
   "platform_channel_handlers.cpp"
+  "single_instance.cpp"
   "utils.cpp"
   "win32_window.cpp"
   "window_manager.cpp"
@@ -29,6 +30,7 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE
+  "comctl32.lib"
   "crypt32.lib"
   "dwmapi.lib"
   "ole32.lib"

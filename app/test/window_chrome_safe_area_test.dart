@@ -972,5 +972,98 @@ void main() {
       await mouseDrag(t, const Offset(820, 18), const Offset(845, 20));
       expect(calls, ['startWindowDrag', 'startWindowDrag', 'startWindowDrag']);
     });
+
+    testWidgets('Windows 沉浸式标题栏渲染最小化最大化关闭按钮并分发控制动作', (t) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      t.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(1120, 760)
+        ..padding = FakeViewPadding.zero
+        ..viewInsets = FakeViewPadding.zero;
+      addTearDown(t.view.reset);
+
+      var isMaximized = false;
+      final actions = <String>[];
+      final drags = <String>[];
+      const methodChannel = MethodChannel('keelune/platform');
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(methodChannel, (
+        call,
+      ) async {
+        if (call.method == 'windowInsets') {
+          return {
+            'topInset': 32.0,
+            'extendsIntoTitlebar': true,
+            'isMaximized': isMaximized,
+            'controlRects': [
+              {'x': 982.0, 'y': 0.0, 'width': 138.0, 'height': 32.0},
+            ],
+          };
+        }
+        if (call.method == 'performWindowControl') {
+          final args = call.arguments as Map<Object?, Object?>;
+          actions.add(args['action']! as String);
+        }
+        if (call.method == 'startWindowDrag') {
+          drags.add(call.method);
+        }
+        return null;
+      });
+      addTearDown(
+        () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          methodChannel,
+          null,
+        ),
+      );
+      t.binding.defaultBinaryMessenger.setMockStreamHandler(
+        const EventChannel('keelune/platform/events'),
+        MockStreamHandler.inline(onListen: (_, _) {}),
+      );
+
+      api
+        ..recent = const []
+        ..startup = null
+        ..phase = AccessPhase.welcome
+        ..settingsMode = AppearanceModeView.light;
+
+      const channel = PlatformChannel();
+      final host = EffectHost(channel, observeSystemEvents: false);
+      addTearDown(host.dispose);
+      await t.pumpWidget(KeeluneApp(host: host, platform: channel));
+      await t.pumpAndSettle();
+
+      expect(find.byKey(const Key('window-control-minimize')), findsOneWidget);
+      expect(find.byKey(const Key('window-control-maximize')), findsOneWidget);
+      expect(find.byKey(const Key('window-control-close')), findsOneWidget);
+      expect(find.bySemanticsLabel('最大化'), findsOneWidget);
+
+      await t.tap(find.byKey(const Key('window-control-minimize')));
+      await t.tap(find.byKey(const Key('window-control-maximize')));
+      await t.tap(find.byKey(const Key('window-control-close')));
+      await t.pumpAndSettle();
+      expect(actions, ['minimize', 'maximize', 'close']);
+      expect(drags, isEmpty);
+
+      isMaximized = true;
+      await t.pumpWidget(
+        MaterialApp(
+          theme: keeluneTheme(
+            brightness: Brightness.light,
+            platform: TargetPlatform.windows,
+          ),
+          home: KWindowChrome.host(
+            insets: const WindowInsets(
+              topInset: 32,
+              extendsIntoTitlebar: true,
+              isMaximized: true,
+              controlRects: [Rect.fromLTWH(982, 0, 138, 32)],
+            ),
+            onWindowControl: actions.add,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
+      expect(find.bySemanticsLabel('还原'), findsOneWidget);
+    });
   });
 }

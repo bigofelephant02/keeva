@@ -9,6 +9,7 @@
 #include "clipboard_store.h"
 #include "file_store.h"
 #include "held_windows.h"
+#include "single_instance.h"
 #include "utils.h"
 
 namespace {
@@ -313,6 +314,21 @@ void TestHeldSecondaryWindows() {
   CHECK(!held.TakeRestoreState("settings", kHandle1).has_value());
 }
 
+void TestSingleInstanceGuard() {
+  using keelune::win::ActivateExistingInstanceMessage;
+  using keelune::win::SingleInstanceGuard;
+
+  CHECK(ActivateExistingInstanceMessage() != 0);
+  const std::wstring mutex_name =
+      L"Local\\Keelune.Test.SingleInstance." + std::to_wstring(::GetCurrentProcessId());
+  SingleInstanceGuard g1;
+  SingleInstanceGuard g2;
+  CHECK(g1.Acquire(mutex_name.c_str()));
+  CHECK(!g2.Acquire(mutex_name.c_str()));
+  g1.Release();
+  CHECK(g2.Acquire(mutex_name.c_str()));
+}
+
 }  // namespace
 
 int main() {
@@ -324,6 +340,7 @@ int main() {
   TestDropHandlesAndUrlValidation(dir);
   TestClipboardTextAndImages();
   TestHeldSecondaryWindows();
+  TestSingleInstanceGuard();
   if (g_failures > 0) {
     std::fprintf(stderr, "Total failures: %d\n", g_failures);
     return 1;

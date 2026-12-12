@@ -27,6 +27,7 @@ protocol WindowChannelHost: AnyObject {
   func currentWindowChromeMetrics() -> WindowChromeMetrics?
   func startWindowDrag()
   func performTitlebarDoubleClick()
+  func performWindowControl(_ action: String) -> Bool
 }
 
 final class WindowChannelHandler: PlatformMethodHandling {
@@ -130,6 +131,14 @@ final class WindowChannelHandler: PlatformMethodHandling {
       reply(.success(nil))
     case "performTitlebarDoubleClick":
       host.performTitlebarDoubleClick()
+      reply(.success(nil))
+    case "performWindowControl":
+      guard let args = arguments as? [String: Any],
+            let action = args["action"] as? String,
+            host.performWindowControl(action) else {
+        reply(.failure(.invalidArgument))
+        return true
+      }
       reply(.success(nil))
     default:
       return false

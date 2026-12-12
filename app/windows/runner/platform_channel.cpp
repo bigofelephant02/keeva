@@ -50,6 +50,25 @@ void PostApprovedClose(const std::shared_ptr<ChannelCallbackState>& state) {
   ::PostMessageW(target_hwnd, kWmApprovedClose, 0, 0);
 }
 
+flutter::EncodableMap EncodeWindowInsets(const WindowChromeInsets& insets) {
+  flutter::EncodableList control_rects;
+  if (insets.control_width > 0.0 && insets.control_height > 0.0) {
+    control_rects.emplace_back(flutter::EncodableMap{
+        {flutter::EncodableValue("x"), flutter::EncodableValue(insets.control_x)},
+        {flutter::EncodableValue("y"), flutter::EncodableValue(insets.control_y)},
+        {flutter::EncodableValue("width"), flutter::EncodableValue(insets.control_width)},
+        {flutter::EncodableValue("height"), flutter::EncodableValue(insets.control_height)},
+    });
+  }
+  return flutter::EncodableMap{
+      {flutter::EncodableValue("topInset"), flutter::EncodableValue(insets.top_inset)},
+      {flutter::EncodableValue("extendsIntoTitlebar"),
+       flutter::EncodableValue(insets.extends_into_titlebar)},
+      {flutter::EncodableValue("isMaximized"), flutter::EncodableValue(insets.is_maximized)},
+      {flutter::EncodableValue("controlRects"), flutter::EncodableValue(std::move(control_rects))},
+  };
+}
+
 }  // namespace
 
 PlatformChannel::PlatformChannel(flutter::BinaryMessenger* messenger, PlatformWindowHost* host)
@@ -86,6 +105,7 @@ PlatformChannel::PlatformChannel(flutter::BinaryMessenger* messenger, PlatformWi
               {flutter::EncodableValue("argument"), flutter::EncodableValue(arg)},
           });
         }
+        EmitWindowInsetsIfChanged();
         return nullptr;
       },
       [this](const flutter::EncodableValue*)
@@ -196,6 +216,22 @@ void PlatformChannel::EmitPeerStateChanged() {
   EmitEventMap({
       {flutter::EncodableValue("event"), flutter::EncodableValue("stateChanged")},
   });
+}
+
+void PlatformChannel::EmitWindowInsetsIfChanged() {
+  if (host_ == nullptr) {
+    return;
+  }
+  const WindowChromeInsets current = host_->GetWindowChromeInsets();
+  if (last_insets_.has_value() && *last_insets_ == current) {
+    return;
+  }
+  if (EmitEventMap({
+          {flutter::EncodableValue("event"), flutter::EncodableValue("windowInsetsChanged")},
+          {flutter::EncodableValue("insets"), flutter::EncodableValue(EncodeWindowInsets(current))},
+      })) {
+    last_insets_ = current;
+  }
 }
 
 void PlatformChannel::DeliverWindowArgument(std::string argument) {
@@ -547,12 +583,10 @@ void PlatformChannel::DispatchMethod(
     }
     result->Success();
   } else if (method == "windowInsets") {
-    result->Success(flutter::EncodableValue(flutter::EncodableMap{
-        {flutter::EncodableValue("topInset"), flutter::EncodableValue(0.0)},
-        {flutter::EncodableValue("extendsIntoTitlebar"), flutter::EncodableValue(false)},
-        {flutter::EncodableValue("controlRects"),
-         flutter::EncodableValue(flutter::EncodableList{})},
-    }));
+    const WindowChromeInsets current =
+        host_ != nullptr ? host_->GetWindowChromeInsets() : WindowChromeInsets{};
+    last_insets_ = current;
+    result->Success(flutter::EncodableValue(EncodeWindowInsets(current)));
   } else if (method == "startWindowDrag") {
     if (host_ != nullptr) {
       host_->StartWindowDrag();
@@ -561,6 +595,13 @@ void PlatformChannel::DispatchMethod(
   } else if (method == "performTitlebarDoubleClick") {
     if (host_ != nullptr) {
       host_->PerformTitlebarDoubleClick();
+    }
+    result->Success();
+  } else if (method == "performWindowControl") {
+    auto action = GetStringArg(args, "action");
+    if (host_ == nullptr || !action.has_value() || !host_->PerformWindowControl(*action)) {
+      result->Error("invalidArgument");
+      return;
     }
     result->Success();
   } else if (method == "setSecureInputActive") {

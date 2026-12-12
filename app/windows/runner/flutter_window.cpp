@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "single_instance.h"
 #include "window_manager.h"
 
 FlutterWindow::FlutterWindow(
@@ -15,7 +16,8 @@ FlutterWindow::FlutterWindow(
     std::string window_id,
     bool is_secondary,
     keelune::win::WindowManager* window_manager)
-    : project_(project),
+    : Win32Window(is_secondary),
+      project_(project),
       window_id_(std::move(window_id)),
       is_secondary_(is_secondary),
       window_manager_(window_manager) {}
@@ -103,6 +105,20 @@ void FlutterWindow::PerformTitlebarDoubleClick() {
   Win32Window::PerformTitlebarDoubleClick();
 }
 
+bool FlutterWindow::PerformWindowControl(std::string_view action) {
+  return Win32Window::PerformWindowControl(action);
+}
+
+WindowChromeInsets FlutterWindow::GetWindowChromeInsets() const {
+  return Win32Window::ComputeChromeInsets();
+}
+
+void FlutterWindow::OnChromeInsetsChanged() {
+  if (platform_channel_) {
+    platform_channel_->EmitWindowInsetsIfChanged();
+  }
+}
+
 void FlutterWindow::ApplyWindowPresentation(
     const std::optional<std::wstring>& title,
     std::optional<double> min_width,
@@ -152,6 +168,12 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     if (result) {
       return *result;
     }
+  }
+
+  const UINT activate_msg = keelune::win::ActivateExistingInstanceMessage();
+  if (!is_secondary_ && activate_msg != 0 && message == activate_msg) {
+    ActivateWindow();
+    return 0;
   }
 
   switch (message) {

@@ -29,6 +29,7 @@ UI_CHANNEL_METHODS = frozenset({
     'windowInsets',
     'startWindowDrag',
     'performTitlebarDoubleClick',
+    'performWindowControl',
     'setSecureInputActive',
     'setMenuItems',
     'setWindowPresentation',

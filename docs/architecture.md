@@ -61,7 +61,7 @@
 | 常驻菜单与主窗口 | `setStatusItem` 按只读标题与动作列表（`id`、`title`、`enabled`、Rust 签发的 `reference`）安装、更新或移除常驻菜单图标，点击原样复用 `menuSelected(reference)` 上报不透明引用，不按 `id` 重建绑定或读取系统菜单旁路表。`activateWindow` 显示并置前主窗口；`hideWindow` 隐藏主窗口并保留引擎。 |
 | 退出与外部打开 | `requestApplicationTermination` 向系统发起退出请求。`openURL` 只接受 `http`/`https`；`revealInFileManager` 在文件管理器中显示并选中目标。 |
 | 交互式网页授权 | `openWebAuth(authUrl, callbackScheme)` 启动系统网页授权（macOS `ASWebAuthenticationSession`，Android Custom Tabs 配 `manifestPlaceholders` 协议回调），接受调用方 `callbackScheme` 并原样返回回调 URL、取消或失败，不解析或保存 OAuth 令牌。 |
-| 仅 UI 窗口与安全输入通道 | 不作为 Rust 效果指令，仅供已登记的顶层展示入口调用：`setSecureInputActive(active)` 配对开关系统安全键盘输入（macOS `EnableSecureEventInput`）；`openWindow`（可带不透明 `argument` 与几何参数）、`closeWindow`、`windowWillClose`、`setWindowPresentation`、`windowInsets`、`windowInsetsChanged`、`startWindowDrag`、`performTitlebarDoubleClick` 管理桌面窗口与沉浸顶栏；`stateChanged` 广播无载荷刷新通知；`setMenuItems`、`menuSelected`、`requestClose`、`coordinateTermination`、`promptWindowClose`、`hideSecondaryWindow`、`restoreSecondaryWindows`、`completeTermination` 配合 Rust `TerminationCoordinator` 执行菜单与多窗口关闭排空；宿主另上报锁屏、睡眠、唤醒、激活、失活与仅限文件的 `fileDropped` 系统事件。 |
+| 仅 UI 窗口与安全输入通道 | 不作为 Rust 效果指令，仅供已登记的顶层展示入口调用：`setSecureInputActive(active)` 配对开关系统安全键盘输入（macOS `EnableSecureEventInput`）；`openWindow`（可带不透明 `argument` 与几何参数）、`closeWindow`、`windowWillClose`、`setWindowPresentation`、`windowInsets`、`windowInsetsChanged`、`startWindowDrag`、`performTitlebarDoubleClick`、`performWindowControl` 管理桌面窗口与沉浸顶栏；`stateChanged` 广播无载荷刷新通知；`setMenuItems`、`menuSelected`、`requestClose`、`coordinateTermination`、`promptWindowClose`、`hideSecondaryWindow`、`restoreSecondaryWindows`、`completeTermination` 配合 Rust `TerminationCoordinator` 执行菜单与多窗口关闭排空；宿主另上报锁屏、睡眠、唤醒、激活、失活与仅限文件的 `fileDropped` 系统事件。 |
 
 ### 禁止出现在平台层的内容
 

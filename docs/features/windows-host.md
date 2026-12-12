@@ -28,7 +28,7 @@
 
 ## 2. 已确定的桌面方案
 
-1. 使用原生 DWM 着色标题栏，支持系统缩放、Snap Layouts、系统菜单与 DPI。非客户区不进入 Flutter 视口，`extendsIntoTitlebar=false`，不伪造固定顶部边距。
+1. 使用 Windows 11 沉浸式无边框标题栏（`WM_NCCALCSIZE`、`DwmExtendFrameIntoClientArea`），支持系统缩放、Snap Layouts、系统菜单、DPI 与每用户单实例置前激活。非客户区交由 Flutter 视口绘制，原生通过 `windowInsets`/`windowInsetsChanged` 上报 `extendsIntoTitlebar=true`、`topInset=32`、`isMaximized` 与 `controlRects`，按钮动作走 `performWindowControl`。
 2. 关闭主窗口先走共享 Rust 关闭协调器。草稿确认与保存完成后立即锁库，再隐藏至托盘。托盘「退出」走同一退出排空路径。原生不能自行批准关闭。
 3. 各 Flutter 引擎加载同一进程中的 `keelune_facade.dll`，共享同一个 Core。次级设置窗口不创建独立业务会话。
 4. 敏感窗口使用 `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`。它是系统采集限制，不承诺阻止所有截屏或同用户注入。

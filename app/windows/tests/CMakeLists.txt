@@ -9,6 +9,7 @@ add_executable(keelune_windows_tests
   "../runner/file_store.cpp"
   "../runner/clipboard_store.cpp"
   "../runner/held_windows.cpp"
+  "../runner/single_instance.cpp"
   "windows_host_test.cpp"
 )
 
