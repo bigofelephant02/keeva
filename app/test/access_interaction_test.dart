@@ -1880,8 +1880,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('app-generator')), findsNothing);
 
-    // 3. 桌面指针端不显示触控右上角入口。
+    // 3. macOS 有系统菜单栏，不显示右上角入口。
     await pumpTouch(TargetPlatform.macOS, [_v('a')]);
     expect(find.byKey(const Key('app-generator')), findsNothing);
+    expect(find.byKey(const Key('app-settings')), findsNothing);
+
+    // 4. Windows 无系统菜单栏，未解锁与欢迎页显示右上角「生成密码」与「设置」。
+    final calls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('keelune/platform'),
+      (call) async {
+        calls.add(call);
+        if (call.method == 'openWindow') return null;
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('keelune/platform'),
+        null,
+      ),
+    );
+    tester.view.physicalSize = const Size(1120, 760);
+    await pumpTouch(TargetPlatform.windows, [_v('a')]);
+    expect(find.byKey(const Key('app-generator')), findsOneWidget);
+    expect(find.byKey(const Key('app-settings')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('app-settings')));
+    await tester.pumpAndSettle();
+    final openCalls = calls.where((c) => c.method == 'openWindow').toList();
+    expect(openCalls, hasLength(1));
+    final args = openCalls.single.arguments as Map<Object?, Object?>;
+    expect(args['main'], 'settingsMain');
+    expect(args['id'], 'settings');
+
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('create-menu')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('app-generator')), findsNothing);
+    expect(find.byKey(const Key('app-settings')), findsNothing);
   });
 }

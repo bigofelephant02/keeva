@@ -25,7 +25,10 @@ class Win32Window {
   Win32Window();
   virtual ~Win32Window();
 
-  bool Create(const std::wstring& title, const Point& origin, const Size& size);
+  bool Create(const std::wstring& title,
+              const Point& origin,
+              const Size& size,
+              HMONITOR preferred_monitor = nullptr);
   bool Show();
   void Destroy();
   void SetChildContent(HWND content);
@@ -35,6 +38,9 @@ class Win32Window {
 
   void ActivateWindow();
   void HideWindow();
+  bool IsVisible() const;
+  bool IsMinimized() const;
+  void RestoreWindow(bool visible, bool minimized);
   void StartWindowDrag();
   void PerformTitlebarDoubleClick();
   void ApplyPresentation(

@@ -8,6 +8,7 @@
 
 #include "clipboard_store.h"
 #include "file_store.h"
+#include "held_windows.h"
 #include "utils.h"
 
 namespace {
@@ -270,6 +271,48 @@ void TestClipboardTextAndImages() {
   CHECK(!bad_png.ok() && bad_png.error->code == "failed");
 }
 
+void TestHeldSecondaryWindows() {
+  using keelune::win::HeldSecondaryWindows;
+  using keelune::win::SecondaryWindowVisibility;
+
+  const auto ordered = HeldSecondaryWindows::OrderedIds(
+      {"z", "a", "m", "a"},
+      {"m", "stale", "z", "m"});
+  CHECK(ordered.size() == 3);
+  CHECK(ordered[0] == "m" && ordered[1] == "z" && ordered[2] == "a");
+
+  HeldSecondaryWindows held;
+  constexpr uintptr_t kHandle1 = 0x1001;
+  constexpr uintptr_t kHandle2 = 0x2002;
+
+  held.BeginPrompt("req-1", "settings", kHandle1, {false, true});
+  held.BeginPrompt("req-1", "settings", kHandle1, {true, false});
+  held.FinishPrompt("req-1", "settings", false);
+  held.MarkHidden("settings", kHandle1, {true, false});
+  const auto after_abort = held.TakeRestoreState("settings", kHandle1);
+  CHECK(after_abort.has_value() && after_abort->visible && !after_abort->minimized);
+
+  held.BeginPrompt("req-2", "settings", kHandle1, {false, true});
+  held.FinishPrompt("req-2", "settings", true);
+  held.MarkHidden("settings", kHandle1, {true, false});
+  held.MarkHidden("settings", kHandle1, {false, false});
+  CHECK(!held.TakeRestoreState("settings", kHandle2).has_value());
+
+  held.BeginPrompt("req-3", "settings", kHandle1, {true, true});
+  held.MarkHidden("settings", kHandle1, {false, false});
+  const auto restored = held.TakeRestoreState("settings", kHandle1);
+  CHECK(restored.has_value() && restored->visible && restored->minimized);
+  CHECK(!held.TakeRestoreState("settings", kHandle1).has_value());
+
+  held.MarkHidden("settings", kHandle1, {true, false});
+  held.Remove("settings");
+  CHECK(!held.TakeRestoreState("settings", kHandle1).has_value());
+
+  held.MarkHidden("settings", kHandle1, {true, false});
+  held.RemoveAll();
+  CHECK(!held.TakeRestoreState("settings", kHandle1).has_value());
+}
+
 }  // namespace
 
 int main() {
@@ -280,6 +323,7 @@ int main() {
   TestWriteNewFileAndAtomicReplace(dir);
   TestDropHandlesAndUrlValidation(dir);
   TestClipboardTextAndImages();
+  TestHeldSecondaryWindows();
   if (g_failures > 0) {
     std::fprintf(stderr, "Total failures: %d\n", g_failures);
     return 1;

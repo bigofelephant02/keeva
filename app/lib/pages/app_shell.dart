@@ -274,7 +274,7 @@ class AppShellState extends State<AppShell> {
     if (usesDesktopWindows(Theme.of(context).platform)) {
       final ui = KUi.of(context);
       try {
-        // TODO: 接入 Windows 和 Linux Runner 的原生窗口端口。
+        // TODO: 接入 Linux Runner 的原生窗口端口。
         await widget.platform.openWindow(
           'settingsMain',
           'settings',
@@ -394,7 +394,9 @@ class AppShellState extends State<AppShell> {
   }
 
   Widget _buildContent(KUi ui, Widget page) {
-    if (!ui.touch || _coordinator.creating || _coordinator.isUnlocked) {
+    final showTopActions =
+        ui.touch || !hasSystemMenuBar(Theme.of(context).platform);
+    if (!showTopActions || _coordinator.creating || _coordinator.isUnlocked) {
       return page;
     }
     final chrome = KWindowChrome.directionalPaddingOf(context);

@@ -74,8 +74,18 @@ PlatformChannel::PlatformChannel(flutter::BinaryMessenger* messenger, PlatformWi
       [this](const flutter::EncodableValue*,
              std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&& sink)
           -> std::unique_ptr<flutter::StreamHandlerError<flutter::EncodableValue>> {
-        std::lock_guard<std::mutex> guard(sink_mutex_);
-        event_sink_ = std::move(sink);
+        std::vector<std::string> pending_args;
+        {
+          std::lock_guard<std::mutex> guard(sink_mutex_);
+          event_sink_ = std::move(sink);
+          pending_args.swap(pending_window_arguments_);
+        }
+        for (const auto& arg : pending_args) {
+          EmitEventMap({
+              {flutter::EncodableValue("event"), flutter::EncodableValue("windowArgument")},
+              {flutter::EncodableValue("argument"), flutter::EncodableValue(arg)},
+          });
+        }
         return nullptr;
       },
       [this](const flutter::EncodableValue*)
@@ -92,8 +102,10 @@ PlatformChannel::~PlatformChannel() {
 }
 
 void PlatformChannel::Shutdown() {
+  HWND hwnd = nullptr;
   {
     std::unique_lock<std::mutex> lock(callback_state_->mutex);
+    hwnd = callback_state_->hwnd;
     callback_state_->alive = false;
     callback_state_->hwnd = nullptr;
     while (!callback_state_->queue.empty()) {
@@ -102,9 +114,14 @@ void PlatformChannel::Shutdown() {
     callback_state_->workers_cv.wait(
         lock, [this]() { return callback_state_->active_workers == 0; });
   }
+  if (hwnd != nullptr) {
+    ::KillTimer(hwnd, kTerminationDrainTimerId);
+  }
+  drain_timeout_callback_ = nullptr;
   {
     std::lock_guard<std::mutex> guard(sink_mutex_);
     event_sink_.reset();
+    pending_window_arguments_.clear();
   }
   if (methods_) {
     methods_->SetMethodCallHandler(nullptr);
@@ -175,13 +192,29 @@ bool PlatformChannel::EmitSystemEvent(std::string_view event_name) {
   return false;
 }
 
+void PlatformChannel::EmitPeerStateChanged() {
+  EmitEventMap({
+      {flutter::EncodableValue("event"), flutter::EncodableValue("stateChanged")},
+  });
+}
+
+void PlatformChannel::DeliverWindowArgument(std::string argument) {
+  if (!EmitEventMap({
+          {flutter::EncodableValue("event"), flutter::EncodableValue("windowArgument")},
+          {flutter::EncodableValue("argument"), flutter::EncodableValue(argument)},
+      })) {
+    std::lock_guard<std::mutex> guard(sink_mutex_);
+    pending_window_arguments_.push_back(std::move(argument));
+  }
+}
+
 void PlatformChannel::ReceiveFileDrop(std::wstring path) {
   auto reg = drops_->RegisterDrop(std::move(path));
   if (!reg.ok()) {
     return;
   }
   const std::string handle = *reg.value;
-  if (!EmitEventMap(flutter::EncodableMap{
+  if (!EmitEventMap({
           {flutter::EncodableValue("event"), flutter::EncodableValue("fileDropped")},
           {flutter::EncodableValue("handle"), flutter::EncodableValue(handle)},
       })) {
@@ -189,7 +222,8 @@ void PlatformChannel::ReceiveFileDrop(std::wstring path) {
   }
 }
 
-void PlatformChannel::BeginCloseCoordination(std::string_view kind) {
+void PlatformChannel::BeginCloseCoordination(
+    std::string_view kind, const std::vector<std::string>& secondary_window_ids) {
   if (termination_draining_) {
     return;
   }
@@ -197,11 +231,16 @@ void PlatformChannel::BeginCloseCoordination(std::string_view kind) {
     PostApprovedClose(callback_state_);
     return;
   }
+  flutter::EncodableList secondary_list;
+  secondary_list.reserve(secondary_window_ids.size());
+  for (const auto& id : secondary_window_ids) {
+    secondary_list.emplace_back(id);
+  }
   auto state = callback_state_;
   auto args = std::make_unique<flutter::EncodableValue>(flutter::EncodableMap{
       {flutter::EncodableValue("kind"), flutter::EncodableValue(std::string(kind))},
       {flutter::EncodableValue("secondaryWindowIds"),
-       flutter::EncodableValue(flutter::EncodableList{})},
+       flutter::EncodableValue(std::move(secondary_list))},
   });
   auto reply_handler = std::make_unique<flutter::MethodResultFunctions<flutter::EncodableValue>>(
       [](const flutter::EncodableValue*) {},
@@ -212,31 +251,127 @@ void PlatformChannel::BeginCloseCoordination(std::string_view kind) {
   methods_->InvokeMethod("coordinateTermination", std::move(args), std::move(reply_handler));
 }
 
-void PlatformChannel::BeginTerminationDrain() {
+void PlatformChannel::InvokeRequestClose(
+    const std::string& request_id,
+    const std::string& scope,
+    std::function<void(bool)> on_reply) {
+  if (!on_reply) {
+    return;
+  }
+  if (!methods_) {
+    on_reply(false);
+    return;
+  }
+  auto state = callback_state_;
+  auto shared_cb = std::make_shared<std::function<void(bool)>>(std::move(on_reply));
+  auto req_args = std::make_unique<flutter::EncodableValue>(flutter::EncodableMap{
+      {flutter::EncodableValue("id"), flutter::EncodableValue(request_id)},
+      {flutter::EncodableValue("scope"), flutter::EncodableValue(scope)},
+  });
+  auto reply_handler = std::make_unique<flutter::MethodResultFunctions<flutter::EncodableValue>>(
+      [state, shared_cb](const flutter::EncodableValue* value) {
+        {
+          std::lock_guard<std::mutex> guard(state->mutex);
+          if (!state->alive) {
+            return;
+          }
+        }
+        const bool approved =
+            value != nullptr && std::holds_alternative<bool>(*value) && std::get<bool>(*value);
+        if (*shared_cb) {
+          (*shared_cb)(approved);
+        }
+      },
+      [state, shared_cb](const std::string&, const std::string&, const flutter::EncodableValue*) {
+        {
+          std::lock_guard<std::mutex> guard(state->mutex);
+          if (!state->alive) {
+            return;
+          }
+        }
+        if (*shared_cb) {
+          (*shared_cb)(false);
+        }
+      },
+      [state, shared_cb]() {
+        {
+          std::lock_guard<std::mutex> guard(state->mutex);
+          if (!state->alive) {
+            return;
+          }
+        }
+        if (*shared_cb) {
+          (*shared_cb)(false);
+        }
+      });
+  methods_->InvokeMethod("requestClose", std::move(req_args), std::move(reply_handler));
+}
+
+void PlatformChannel::BeginWindowDrain(const char* method_name, std::function<void()> on_done) {
+  auto settled = std::make_shared<bool>(false);
+  auto state = callback_state_;
+  auto complete_once = [state, settled, cb = std::move(on_done)]() mutable {
+    if (*settled) {
+      return;
+    }
+    *settled = true;
+    HWND hwnd = nullptr;
+    {
+      std::lock_guard<std::mutex> guard(state->mutex);
+      if (!state->alive) {
+        return;
+      }
+      hwnd = state->hwnd;
+    }
+    if (hwnd != nullptr) {
+      ::KillTimer(hwnd, kTerminationDrainTimerId);
+    }
+    if (cb) {
+      cb();
+    }
+  };
+
   if (termination_draining_) {
+    complete_once();
     return;
   }
   termination_draining_ = true;
-  auto state = callback_state_;
+  drain_timeout_callback_ = complete_once;
+
   HWND hwnd = host_ != nullptr ? host_->GetWindowHandle() : nullptr;
   if (hwnd != nullptr) {
     ::SetTimer(hwnd, kTerminationDrainTimerId, 10000, nullptr);
   }
   if (!methods_) {
-    PostApprovedClose(state);
+    drain_timeout_callback_ = nullptr;
+    complete_once();
     return;
   }
   auto reply_handler = std::make_unique<flutter::MethodResultFunctions<flutter::EncodableValue>>(
-      [state](const flutter::EncodableValue*) { PostApprovedClose(state); },
-      [state](const std::string&, const std::string&, const flutter::EncodableValue*) {
-        PostApprovedClose(state);
+      [this, complete_once](const flutter::EncodableValue*) mutable {
+        drain_timeout_callback_ = nullptr;
+        complete_once();
       },
-      [state]() { PostApprovedClose(state); });
-  methods_->InvokeMethod("applicationWillTerminate", nullptr, std::move(reply_handler));
+      [this, complete_once](
+          const std::string&, const std::string&, const flutter::EncodableValue*) mutable {
+        drain_timeout_callback_ = nullptr;
+        complete_once();
+      },
+      [this, complete_once]() mutable {
+        drain_timeout_callback_ = nullptr;
+        complete_once();
+      });
+  methods_->InvokeMethod(method_name, nullptr, std::move(reply_handler));
 }
 
 void PlatformChannel::OnTerminationDrainTimeout() {
   if (!termination_draining_) {
+    return;
+  }
+  if (drain_timeout_callback_) {
+    auto cb = std::move(drain_timeout_callback_);
+    drain_timeout_callback_ = nullptr;
+    cb();
     return;
   }
   PostApprovedClose(callback_state_);
@@ -400,12 +535,16 @@ void PlatformChannel::DispatchMethod(
       result->Error("invalidArgument");
     }
   } else if (method == "requestApplicationTermination") {
-    BeginCloseCoordination("termination");
+    WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
+    if (manager != nullptr) {
+      manager->BeginMainCloseCoordination("termination");
+    }
     result->Success();
   } else if (method == "stateChanged") {
-    EmitEventMap(flutter::EncodableMap{
-        {flutter::EncodableValue("event"), flutter::EncodableValue("stateChanged")},
-    });
+    WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
+    if (manager != nullptr) {
+      manager->BroadcastStateChanged(this);
+    }
     result->Success();
   } else if (method == "windowInsets") {
     result->Success(flutter::EncodableValue(flutter::EncodableMap{
@@ -444,50 +583,113 @@ void PlatformChannel::DispatchMethod(
     }
     result->Success();
   } else if (method == "openWindow") {
-    // TODO(windows-stage2): Implement standalone secondary window engine.
-    result->Error("unsupported");
+    WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
+    auto entrypoint = GetStringArg(args, "main");
+    auto id = GetStringArg(args, "id");
+    if (manager == nullptr || !entrypoint.has_value() || entrypoint->empty() ||
+        !id.has_value() || id->empty() || *id == "main") {
+      result->Error("invalidArgument");
+      return;
+    }
+    OpenWindowSpec spec;
+    spec.entrypoint = std::move(*entrypoint);
+    spec.id = std::move(*id);
+    if (auto title = GetStringArg(args, "title")) {
+      spec.title = Utf16FromUtf8(*title);
+    }
+    spec.argument = GetStringArg(args, "argument");
+    spec.initial_width = GetDoubleArg(args, "initialWidth");
+    spec.initial_height = GetDoubleArg(args, "initialHeight");
+    spec.min_width = GetDoubleArg(args, "minWidth");
+    spec.min_height = GetDoubleArg(args, "minHeight");
+    if (auto raw_argb = GetIntArg(args, "backgroundArgb")) {
+      spec.background_argb = static_cast<uint32_t>(*raw_argb);
+    }
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+    manager->OpenSecondaryWindow(std::move(spec), [shared](std::optional<std::string> err) {
+      if (err.has_value()) {
+        shared->Error(*err);
+      } else {
+        shared->Success();
+      }
+    });
   } else if (method == "closeWindow") {
-    result->Error("invalidArgument");
+    if (host_ == nullptr || !host_->IsSecondaryWindow()) {
+      result->Error("invalidArgument");
+      return;
+    }
+    host_->RequestSecondaryClose();
+    result->Success();
   } else if (method == "promptWindowClose") {
+    WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
+    if (host_ == nullptr || host_->IsSecondaryWindow() || manager == nullptr) {
+      result->Error("unsupported");
+      return;
+    }
     auto request_id = GetStringArg(args, "requestId");
     auto window_id = GetStringArg(args, "windowId");
     auto scope = GetStringArg(args, "scope");
-    if (!request_id.has_value() || !window_id.has_value() || *window_id != "main" ||
-        !scope.has_value() || (*scope != "window" && *scope != "process") || !methods_) {
+    if (!request_id.has_value() || request_id->empty() ||
+        !window_id.has_value() || window_id->empty() ||
+        !scope.has_value() || scope->empty()) {
       result->Error("invalidArgument");
       return;
     }
     std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
-    auto req_args = std::make_unique<flutter::EncodableValue>(flutter::EncodableMap{
-        {flutter::EncodableValue("id"), flutter::EncodableValue(*request_id)},
-        {flutter::EncodableValue("scope"), flutter::EncodableValue(*scope)},
-    });
-    auto reply_handler =
-        std::make_unique<flutter::MethodResultFunctions<flutter::EncodableValue>>(
-            [shared](const flutter::EncodableValue* value) {
-              const bool approved =
-                  value != nullptr && std::holds_alternative<bool>(*value) && std::get<bool>(*value);
-              shared->Success(flutter::EncodableValue(approved));
-            },
-            [shared](const std::string&, const std::string&, const flutter::EncodableValue*) {
-              shared->Success(flutter::EncodableValue(false));
-            },
-            [shared]() { shared->Success(flutter::EncodableValue(false)); });
-    methods_->InvokeMethod("requestClose", std::move(req_args), std::move(reply_handler));
+    manager->PromptWindowClose(
+        *request_id, *window_id, *scope,
+        [shared](std::optional<bool> approved, std::optional<std::string> err) {
+          if (err.has_value()) {
+            shared->Error(*err);
+          } else {
+            shared->Success(flutter::EncodableValue(approved.value_or(false)));
+          }
+        });
   } else if (method == "hideSecondaryWindow") {
-    result->Error("unsupported");
+    WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
+    if (host_ == nullptr || host_->IsSecondaryWindow() || manager == nullptr) {
+      result->Error("unsupported");
+      return;
+    }
+    auto window_id = GetStringArg(args, "windowId");
+    if (!window_id.has_value() || window_id->empty() || *window_id == "main") {
+      result->Error("invalidArgument");
+      return;
+    }
+    if (const auto err = manager->HideSecondaryWindow(*window_id)) {
+      result->Error(*err);
+    } else {
+      result->Success();
+    }
   } else if (method == "restoreSecondaryWindows") {
+    WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
+    if (host_ == nullptr || host_->IsSecondaryWindow() || manager == nullptr) {
+      result->Error("unsupported");
+      return;
+    }
+    const auto window_ids = GetStringListArg(args, "windowIds");
+    manager->RestoreSecondaryWindows(window_ids);
     result->Success();
   } else if (method == "completeTermination") {
-    result->Success();
-    PostCallbackToUi(callback_state_, [state = callback_state_, this]() {
-      {
-        std::lock_guard<std::mutex> guard(state->mutex);
-        if (!state->alive) {
-          return;
-        }
+    WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
+    if (host_ == nullptr || host_->IsSecondaryWindow() || manager == nullptr) {
+      result->Error("unsupported");
+      return;
+    }
+    const auto close_ids = GetStringListArg(args, "closeWindowIds");
+    for (const auto& id : close_ids) {
+      if (id.empty() || id == "main") {
+        result->Error("invalidArgument");
+        return;
       }
-      BeginTerminationDrain();
+    }
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+    manager->CompleteTermination(close_ids, [shared](std::optional<std::string> err) {
+      if (err.has_value()) {
+        shared->Error(*err);
+      } else {
+        shared->Success();
+      }
     });
   } else {
     result->NotImplemented();
