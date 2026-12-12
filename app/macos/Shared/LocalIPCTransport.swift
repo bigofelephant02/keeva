@@ -6,7 +6,10 @@ import Security
 /// The helper and the app use Chrome's four-byte, little-endian frame boundary.
 enum LocalIPCTransport {
   static let maxFrameSize = 96 * 1024
-  static let ipcHomeRelativeDirectory = "/Library/Caches/tech.taicheng.keelune.ipc/"
+  static let ipcHomeRelativeDirectory = "/Library/Caches/tech.taicheng.keelune.ipc"
+  // XNU kern/cs_blobs.h dynamic cs_flags exposed via kSecCodeInfoStatus.
+  static let dynamicStatusGetTaskAllowFlag: UInt32 = 0x0000_0004
+  static let dynamicStatusRuntimeFlag: UInt32 = 0x0001_0000
 
   enum Peer: String {
     case app = "tech.taicheng.keelune"
@@ -21,6 +24,53 @@ enum LocalIPCTransport {
           })
     else { return nil }
     return "identifier \"\(peer.rawValue)\" and certificate leaf = H\"\(normalized)\""
+  }
+
+  static func hasActiveHardenedRuntime(
+    staticFlags: UInt32,
+    status: UInt32,
+    allowDebugged: Bool
+  ) -> Bool {
+    guard SecCodeSignatureFlags(rawValue: staticFlags).contains(.runtime),
+          SecCodeStatus(rawValue: status).contains(.valid),
+          (status & dynamicStatusRuntimeFlag) != 0 else {
+      return false
+    }
+    if !allowDebugged {
+      guard !SecCodeStatus(rawValue: status).contains(.debugged),
+            (status & dynamicStatusGetTaskAllowFlag) == 0 else {
+        return false
+      }
+    }
+    return true
+  }
+
+  static func hasAllowedEntitlements(
+    for peer: Peer,
+    hasRawEntitlements: Bool,
+    entitlements: [String: Any]?,
+    allowDebugEntitlements: Bool
+  ) -> Bool {
+    if hasRawEntitlements && entitlements == nil {
+      return false
+    }
+    let actual = entitlements ?? [:]
+    let allowedKeys: Set<String>
+    switch (peer, allowDebugEntitlements) {
+    case (.helper, false):
+      allowedKeys = []
+    case (.app, false):
+      allowedKeys = ["com.apple.security.cs.disable-library-validation"]
+    case (.helper, true):
+      allowedKeys = ["com.apple.security.get-task-allow"]
+    case (.app, true):
+      allowedKeys = [
+        "com.apple.security.get-task-allow",
+        "com.apple.security.cs.allow-jit",
+        "com.apple.security.cs.disable-library-validation",
+      ]
+    }
+    return actual.allSatisfy { allowedKeys.contains($0.key) && ($0.value as? Bool) == true }
   }
 
   private static let cachedSelfLeafCertificateSHA1: String? = {
@@ -58,15 +108,36 @@ enum LocalIPCTransport {
           SecCodeCheckValidity(guest, [], requirement) == errSecSuccess else {
       throw POSIXError(.EACCES)
     }
-    // Query the running peer using the same kernel token as the signature check.
-    // The signing identity alone can also belong to a host outside this IPC directory.
-    let sandbox = "com.apple.security.app-sandbox"
-    let sharedHomePaths = "com.apple.security.temporary-exception.files.home-relative-path.read-write"
-    guard let task = SecTaskCreateWithAuditToken(nil, token),
-          let entitlements = SecTaskCopyValuesForEntitlements(task, [sandbox, sharedHomePaths] as CFArray, nil) as? [String: Any],
-          entitlements[sandbox] as? Bool == true,
-          let paths = entitlements[sharedHomePaths] as? [String],
-          paths.contains(ipcHomeRelativeDirectory) else { throw POSIXError(.EACCES) }
+    // SecCode.h documents passing SecCodeRef to SecCodeCopySigningInformation for
+    // kSecCSDynamicInformation even though the C prototype uses SecStaticCodeRef.
+    var infoRef: CFDictionary?
+    let dynamicFlags = SecCSFlags(rawValue: kSecCSDynamicInformation)
+    #if DEBUG || PROFILE
+    let allowDebugPeer = true
+    #else
+    let allowDebugPeer = false
+    #endif
+    guard SecCodeCopySigningInformation(
+            unsafeBitCast(guest, to: SecStaticCode.self),
+            dynamicFlags,
+            &infoRef
+          ) == errSecSuccess,
+          let info = infoRef as? [String: Any],
+          let staticFlags = (info[kSecCodeInfoFlags as String] as? NSNumber)?.uint32Value,
+          let status = (info[kSecCodeInfoStatus as String] as? NSNumber)?.uint32Value,
+          hasActiveHardenedRuntime(
+            staticFlags: staticFlags,
+            status: status,
+            allowDebugged: allowDebugPeer
+          ),
+          hasAllowedEntitlements(
+            for: peer,
+            hasRawEntitlements: info[kSecCodeInfoEntitlements as String] != nil,
+            entitlements: info[kSecCodeInfoEntitlementsDict as String] as? [String: Any],
+            allowDebugEntitlements: allowDebugPeer
+          ) else {
+      throw POSIXError(.EACCES)
+    }
   }
 
   static func validateEndpoint(_ name: String) throws {
@@ -85,7 +156,7 @@ enum LocalIPCTransport {
       throw POSIXError(.EACCES)
     }
     let realHome = String(cString: homePtr)
-    let dir = String(realHome + ipcHomeRelativeDirectory.dropLast())
+    let dir = realHome + ipcHomeRelativeDirectory
     return try socketPath(endpoint: name, in: dir)
   }
 

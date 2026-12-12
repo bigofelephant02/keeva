@@ -29,112 +29,99 @@ final class DroppedFileHandles {
   }
 }
 
-/// File descriptors and active bookmark scopes stay inside each operation.
+/// File descriptors stay inside each operation.
 final class ScopedFiles {
   private let outputsLock = NSLock()
-  private var outputs: [String: NewFileGrant] = [:]
+  private var outputs: [String: URL] = [:]
 
   func createReference(to url: URL) throws -> FileReference {
     let writable = try? url.resourceValues(forKeys: [.isWritableKey]).isWritable
-    let options: URL.BookmarkCreationOptions = writable == false
-      ? [.withSecurityScope, .securityScopeAllowOnlyReadAccess] : [.withSecurityScope]
     do {
-      let data = try url.bookmarkData(options: options, includingResourceValuesForKeys: nil, relativeTo: nil)
+      let data = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
       return FileReference(data: data, url: url, writable: writable)
     } catch { throw FileOperationError(error) }
   }
 
-  func withReference<T>(_ reference: Data, _ work: (URL) throws -> T) throws -> T {
+  func resolveReference(_ reference: Data) throws -> URL {
     var stale = false
-    let url: URL
     do {
-      url = try URL(resolvingBookmarkData: reference, options: [.withSecurityScope, .withoutUI],
-                    relativeTo: nil, bookmarkDataIsStale: &stale)
+      return try URL(resolvingBookmarkData: reference, options: [.withoutUI],
+                     relativeTo: nil, bookmarkDataIsStale: &stale)
     } catch { throw FileOperationError(error) }
-    guard url.startAccessingSecurityScopedResource() else { throw FileOperationError.permissionDenied }
-    defer { url.stopAccessingSecurityScopedResource() }
-    return try work(url)
   }
 
   func readFile(_ reference: Data, maxBytes: Int) throws -> ScopedFileRead {
     guard maxBytes >= 0 else { throw FileOperationError.io }
-    return try withReference(reference) { url in
-      let fd = try withFilePath(url) { Darwin.open($0, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW) }
-      return try Self.withDescriptor(fd) { fd in
-        let info = try Self.fileInfo(fd)
-        guard info.st_size >= 0, info.st_size <= maxBytes else { throw FileOperationError.tooLarge }
-        let identity = try Self.identity(of: fd, info: info)
-        let writable = Self.writable(fd)
-        var bytes = Data()
-        bytes.reserveCapacity(Int(info.st_size))
-        var completed = false
-        defer {
-          if !completed { bytes.resetBytes(in: bytes.indices) }
-        }
-        var buffer = [UInt8](repeating: 0, count: 64 * 1024)
-        defer {
-          buffer.withUnsafeMutableBytes { buffer in
-            _ = Darwin.memset_s(buffer.baseAddress!, buffer.count, 0, buffer.count)
-          }
-        }
-        while true {
-          // Probe at most one byte past the bound, including when the file grows.
-          let remaining = maxBytes - bytes.count
-          let limit = remaining < buffer.count ? remaining + 1 : buffer.count
-          let count = Darwin.read(fd, &buffer, limit)
-          if count < 0 {
-            if errno == EINTR { continue }
-            throw FileOperationError(posix: errno)
-          }
-          if count == 0 { break }
-          guard count <= remaining else { throw FileOperationError.tooLarge }
-          bytes.append(contentsOf: buffer.prefix(count))
-        }
-        completed = true
-        return ScopedFileRead(bytes: bytes, identity: identity, writable: writable)
+    let url = try resolveReference(reference)
+    let fd = try withFilePath(url) { Darwin.open($0, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW) }
+    return try Self.withDescriptor(fd) { fd in
+      let info = try Self.fileInfo(fd)
+      guard info.st_size >= 0, info.st_size <= maxBytes else { throw FileOperationError.tooLarge }
+      let identity = try Self.identity(of: fd, info: info)
+      let writable = Self.writable(fd)
+      var bytes = Data()
+      bytes.reserveCapacity(Int(info.st_size))
+      var completed = false
+      defer {
+        if !completed { bytes.resetBytes(in: bytes.indices) }
       }
+      var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+      defer {
+        buffer.withUnsafeMutableBytes { buffer in
+          _ = Darwin.memset_s(buffer.baseAddress!, buffer.count, 0, buffer.count)
+        }
+      }
+      while true {
+        // Probe at most one byte past the bound, including when the file grows.
+        let remaining = maxBytes - bytes.count
+        let limit = remaining < buffer.count ? remaining + 1 : buffer.count
+        let count = Darwin.read(fd, &buffer, limit)
+        if count < 0 {
+          if errno == EINTR { continue }
+          throw FileOperationError(posix: errno)
+        }
+        if count == 0 { break }
+        guard count <= remaining else { throw FileOperationError.tooLarge }
+        bytes.append(contentsOf: buffer.prefix(count))
+      }
+      completed = true
+      return ScopedFileRead(bytes: bytes, identity: identity, writable: writable)
     }
   }
 
   func atomicReplace(_ reference: Data, bytes: Data) throws -> OpenFileIdentity? {
-    try withReference(reference) { url in
-      try publish(at: url, bytes: bytes, exclusive: false) { candidate, identity in
-        try self.revalidate(reference, candidate: candidate)
-        return identity
-      }
+    let url = try resolveReference(reference)
+    return try publish(at: url, bytes: bytes, exclusive: false) { candidate, identity in
+      try self.revalidate(reference, candidate: candidate)
+      return identity
     }
   }
 
   /// A save panel URL grants access for one operation. Selection creates no file.
   func selectNewFile(_ url: URL) throws -> ScopedSaveGrant {
-    let grant = NewFileGrant(url)
     var info = stat()
     let status = try withFilePath(url) { lstat($0, &info) }
     if status == 0 { throw FileOperationError.alreadyExists }
     guard errno == ENOENT else { throw FileOperationError(posix: errno) }
     let destinationIdentity = Self.destinationIdentity(for: url)
     let id = UUID().uuidString
-    outputsLock.withLock { outputs[id] = grant }
+    outputsLock.withLock { outputs[id] = url }
     return ScopedSaveGrant(token: id, destinationIdentity: destinationIdentity)
   }
 
   func writeNewFile(_ grant: String, bytes: Data) throws -> ScopedCreatedFile {
-    guard let output = outputsLock.withLock({ outputs.removeValue(forKey: grant) }) else {
+    guard let destination = outputsLock.withLock({ outputs.removeValue(forKey: grant) }) else {
       throw FileOperationError.notFound
     }
-    // A save panel URL can carry implicit access. Keep any explicit scope until publication completes.
-    return try withExtendedLifetime(output) {
-      try publish(at: output.destination, bytes: bytes, exclusive: true) { candidate, identity in
-        let reference = try self.createReference(to: output.destination)
-        try self.revalidate(reference.data, candidate: candidate)
-        return ScopedCreatedFile(reference: reference, identity: identity)
-      }
+    return try publish(at: destination, bytes: bytes, exclusive: true) { candidate, identity in
+      let reference = try self.createReference(to: destination)
+      try self.revalidate(reference.data, candidate: candidate)
+      return ScopedCreatedFile(reference: reference, identity: identity)
     }
   }
 
   func discardSaveGrant(_ grant: String) {
-    let removed = outputsLock.withLock { outputs.removeValue(forKey: grant) }
-    _ = removed
+    _ = outputsLock.withLock { outputs.removeValue(forKey: grant) }
   }
 
   func publish<T>(at destination: URL, bytes: Data, exclusive: Bool,
@@ -198,16 +185,15 @@ final class ScopedFiles {
   }
 
   private func revalidate(_ reference: Data, candidate: stat) throws {
-    try withReference(reference) { url in
-      let fd = try withFilePath(url) { Darwin.open($0, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW) }
-      try Self.withDescriptor(fd) { fd in
-        let info = try Self.fileInfo(fd)
-        guard info.st_dev == candidate.st_dev, info.st_ino == candidate.st_ino,
-          info.st_gen == candidate.st_gen,
-          info.st_birthtimespec.tv_sec == candidate.st_birthtimespec.tv_sec,
-          info.st_birthtimespec.tv_nsec == candidate.st_birthtimespec.tv_nsec else {
-          throw FileOperationError.outcomeUncertain
-        }
+    let url = try resolveReference(reference)
+    let fd = try withFilePath(url) { Darwin.open($0, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW) }
+    try Self.withDescriptor(fd) { fd in
+      let info = try Self.fileInfo(fd)
+      guard info.st_dev == candidate.st_dev, info.st_ino == candidate.st_ino,
+        info.st_gen == candidate.st_gen,
+        info.st_birthtimespec.tv_sec == candidate.st_birthtimespec.tv_sec,
+        info.st_birthtimespec.tv_nsec == candidate.st_birthtimespec.tv_nsec else {
+        throw FileOperationError.outcomeUncertain
       }
     }
   }
@@ -342,19 +328,5 @@ private func withFilePath<T>(_ url: URL, _ work: (UnsafePointer<CChar>) -> T) th
   return try url.withUnsafeFileSystemRepresentation { path in
     guard let path else { throw FileOperationError.invalidReference }
     return work(path)
-  }
-}
-
-private final class NewFileGrant {
-  let destination: URL
-  private let scoped: Bool
-
-  init(_ url: URL) {
-    destination = url
-    scoped = url.startAccessingSecurityScopedResource()
-  }
-
-  deinit {
-    if scoped { destination.stopAccessingSecurityScopedResource() }
   }
 }

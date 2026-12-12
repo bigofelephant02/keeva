@@ -88,7 +88,7 @@ final class FileChannelHandler: PlatformMethodHandling {
         reply(.failure(.invalidReference))
         return true
       }
-      // Security-scoped bookmark data is held by the caller; no native handle needs release here.
+      // Ordinary bookmark data is held by the caller; no native handle needs release here.
       reply(.success(nil))
     case "revealInFileManager":
       handleRevealInFileManager(args, reply: reply)
@@ -205,33 +205,18 @@ final class FileChannelHandler: PlatformMethodHandling {
     guard let data = PlatformChannelArguments.referenceData(args) else {
       return reply(.failure(.invalidReference))
     }
-    readQueue.async { [revealURL] in
-      var stale = false
+    readQueue.async { [files, revealURL] in
       do {
-        let url = try URL(
-          resolvingBookmarkData: data,
-          options: [.withSecurityScope, .withoutUI],
-          relativeTo: nil,
-          bookmarkDataIsStale: &stale
-        )
-        guard url.startAccessingSecurityScopedResource() else {
-          throw FileOperationError.permissionDenied
+        let url = try files.resolveReference(data)
+        guard try url.checkResourceIsReachable() else {
+          throw FileOperationError.notFound
         }
-        do {
-          guard try url.checkResourceIsReachable() else {
-            throw FileOperationError.notFound
-          }
-          DispatchQueue.main.async {
-            defer { url.stopAccessingSecurityScopedResource() }
-            revealURL(url)
-            reply(.success(nil))
-          }
-        } catch {
-          url.stopAccessingSecurityScopedResource()
-          throw error
+        DispatchQueue.main.async {
+          revealURL(url)
+          reply(.success(nil))
         }
       } catch {
-        let failure = (error as? FileOperationError) ?? FileOperationError(error)
+        let failure = FileOperationError(error)
         let mapped = PlatformChannelError(code: failure.rawValue, systemError: failure.systemError)
         DispatchQueue.main.async { reply(.failure(mapped)) }
       }

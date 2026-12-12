@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import plistlib
+import re
 import subprocess
 import tempfile
 
@@ -28,6 +29,47 @@ def leaf_certificate_sha1(path: Path) -> str:
         return hashlib.sha1(leaf.read_bytes()).hexdigest()
 
 
+def assert_hardened_runtime(path: Path) -> None:
+    signature = subprocess.run(
+        ['codesign', '-dvv', path], check=True, capture_output=True, text=True
+    )
+    match = re.search(
+        r'^CodeDirectory\b.*\bflags=0x([0-9a-fA-F]+)\(([^)]*)\)',
+        signature.stderr,
+        re.MULTILINE,
+    )
+    if match is None:
+        raise SystemExit(f'Missing CodeDirectory flags on {path.name}.')
+    flags = int(match.group(1), 16)
+    names = {name.strip() for name in match.group(2).split(',') if name.strip()}
+    if (flags & 0x10000) == 0 or 'runtime' not in names:
+        raise SystemExit(f'Missing Hardened Runtime on {path.name}: flags=0x{flags:x}({match.group(2)})')
+    if (flags & 0x2) != 0 or 'adhoc' in names:
+        raise SystemExit(f'Ad-hoc signature not allowed on {path.name}: flags=0x{flags:x}({match.group(2)})')
+
+
+RELEASE_APP_ENTITLEMENTS = {'com.apple.security.cs.disable-library-validation': True}
+RELEASE_HELPER_ENTITLEMENTS = {}
+
+
+def assert_release_entitlements(path: Path, expected: dict[str, object]) -> None:
+    result = subprocess.run(
+        ['codesign', '-d', '--entitlements', '-', '--xml', path],
+        check=True,
+        capture_output=True,
+    )
+    stderr_text = result.stderr.decode('utf-8', errors='replace')
+    if 'warning:' in stderr_text.lower():
+        raise SystemExit(
+            f'codesign reported an entitlements warning on {path.name}: {stderr_text.strip()}'
+        )
+    entitlements = plistlib.loads(result.stdout) if result.stdout.strip() else {}
+    if entitlements != expected:
+        raise SystemExit(
+            f'Unexpected Release entitlements on {path.name}: {entitlements!r} (expected {expected!r})'
+        )
+
+
 def build(app, output, identity, profile):
     app = app.resolve(strict=True)
     if profile and not identity:
@@ -43,12 +85,17 @@ def build(app, output, identity, profile):
         raise SystemExit(
             f'App ({app_leaf}) and helper ({helper_leaf}) must share the same signing certificate.'
         )
-    for path, identifier in ((app, HOST), (helper_path, HOST + '.bridge')):
+    for path, identifier, expected_entitlements in (
+        (app, HOST, RELEASE_APP_ENTITLEMENTS),
+        (helper_path, HOST + '.bridge', RELEASE_HELPER_ENTITLEMENTS),
+    ):
         requirement = f'=identifier "{identifier}" and certificate leaf = H"{app_leaf}"'
         if identity:
             # A signed distribution package needs Developer ID Application signatures.
             requirement += ' and anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists'
         run('codesign', '--verify', '--deep', '--strict', '-R', requirement, path)
+        assert_hardened_runtime(path)
+        assert_release_entitlements(path, expected_entitlements)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         stage = Path(temp)
