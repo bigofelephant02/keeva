@@ -231,6 +231,9 @@ Widget buildAppWindowChrome({
       insets: insets,
       onStartWindowDrag: platform.startWindowDrag,
       onTitlebarDoubleClick: platform.performTitlebarDoubleClick,
+      onWindowControl: defaultTargetPlatform == TargetPlatform.windows
+          ? platform.performWindowControl
+          : null,
       child: defaultTargetPlatform == TargetPlatform.macOS
           ? KSecureInputScope(
               setActive: platform.setSecureInputActive,

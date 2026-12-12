@@ -1,5 +1,6 @@
 #include "win32_window.h"
 
+#include <commctrl.h>
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
@@ -7,6 +8,7 @@
 #include <cmath>
 
 #include "resource.h"
+#include "single_instance.h"
 
 namespace {
 
@@ -14,26 +16,44 @@ namespace {
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
-#ifndef DWMWA_CAPTION_COLOR
-#define DWMWA_CAPTION_COLOR 35
+#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
+#define DWMWA_WINDOW_CORNER_PREFERENCE 33
 #endif
 
-#ifndef DWMWA_TEXT_COLOR
-#define DWMWA_TEXT_COLOR 36
-#endif
-
-constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
+constexpr DWORD kDwmWindowCornerRound = 2;
+constexpr double kImmersiveTitlebarHeight = 32.0;
+constexpr double kImmersiveControlsWidth = 138.0;
+constexpr UINT_PTR kChildHitTestSubclassId = 1;
 
 constexpr const wchar_t kGetPreferredBrightnessRegKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 constexpr const wchar_t kGetPreferredBrightnessRegValue[] = L"AppsUseLightTheme";
 
-static int g_active_window_count = 0;
+static int g_active_main_window_count = 0;
+static int g_active_secondary_window_count = 0;
 
 using EnableNonClientDpiScaling = BOOL __stdcall(HWND hwnd);
 
 int Scale(double source, double scale_factor) {
   return static_cast<int>(std::lround(source * scale_factor));
+}
+
+int CursorX(LPARAM lparam) {
+  return static_cast<int>(static_cast<short>(LOWORD(lparam)));
+}
+
+int CursorY(LPARAM lparam) {
+  return static_cast<int>(static_cast<short>(HIWORD(lparam)));
+}
+
+UINT GetEffectiveDpi(HWND hwnd) {
+  if (hwnd != nullptr) {
+    const UINT dpi = ::GetDpiForWindow(hwnd);
+    if (dpi > 0) {
+      return dpi;
+    }
+  }
+  return 96;
 }
 
 void EnableFullDpiSupportIfAvailable(HWND hwnd) {
@@ -57,11 +77,12 @@ bool IsDarkArgb(uint32_t argb) {
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 128.0;
 }
 
-COLORREF ColorRefFromArgb(uint32_t argb) {
-  const BYTE r = static_cast<BYTE>((argb >> 16) & 0xFF);
-  const BYTE g = static_cast<BYTE>((argb >> 8) & 0xFF);
-  const BYTE b = static_cast<BYTE>(argb & 0xFF);
-  return RGB(r, g, b);
+int TopResizeBorderPx(HWND hwnd) {
+  const UINT dpi = GetEffectiveDpi(hwnd);
+  const int frame_y =
+      ::GetSystemMetricsForDpi(SM_CYFRAME, dpi) +
+      ::GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+  return std::max(frame_y, Scale(4.0, dpi / 96.0));
 }
 
 }  // namespace
@@ -77,23 +98,28 @@ class WindowClassRegistrar {
     return instance_;
   }
 
-  const wchar_t* GetWindowClass();
-  void UnregisterWindowClass();
+  const wchar_t* GetWindowClass(bool is_secondary);
+  void UnregisterWindowClass(bool is_secondary);
 
  private:
   WindowClassRegistrar() = default;
 
   static WindowClassRegistrar* instance_;
-  bool class_registered_ = false;
+  bool main_registered_ = false;
+  bool secondary_registered_ = false;
 };
 
 WindowClassRegistrar* WindowClassRegistrar::instance_ = nullptr;
 
-const wchar_t* WindowClassRegistrar::GetWindowClass() {
-  if (!class_registered_) {
+const wchar_t* WindowClassRegistrar::GetWindowClass(bool is_secondary) {
+  const wchar_t* class_name =
+      is_secondary ? keelune::win::kSecondaryWindowClassName
+                   : keelune::win::kMainWindowClassName;
+  bool& registered = is_secondary ? secondary_registered_ : main_registered_;
+  if (!registered) {
     WNDCLASS window_class{};
     window_class.hCursor = ::LoadCursor(nullptr, IDC_ARROW);
-    window_class.lpszClassName = kWindowClassName;
+    window_class.lpszClassName = class_name;
     window_class.style = CS_HREDRAW | CS_VREDRAW;
     window_class.cbClsExtra = 0;
     window_class.cbWndExtra = 0;
@@ -104,22 +130,37 @@ const wchar_t* WindowClassRegistrar::GetWindowClass() {
     window_class.lpszMenuName = nullptr;
     window_class.lpfnWndProc = Win32Window::WndProc;
     ::RegisterClass(&window_class);
-    class_registered_ = true;
+    registered = true;
   }
-  return kWindowClassName;
+  return class_name;
 }
 
-void WindowClassRegistrar::UnregisterWindowClass() {
-  ::UnregisterClass(kWindowClassName, nullptr);
-  class_registered_ = false;
+void WindowClassRegistrar::UnregisterWindowClass(bool is_secondary) {
+  const wchar_t* class_name =
+      is_secondary ? keelune::win::kSecondaryWindowClassName
+                   : keelune::win::kMainWindowClassName;
+  bool& registered = is_secondary ? secondary_registered_ : main_registered_;
+  if (registered) {
+    ::UnregisterClass(class_name, nullptr);
+    registered = false;
+  }
 }
 
-Win32Window::Win32Window() {
-  ++g_active_window_count;
+Win32Window::Win32Window(bool is_secondary)
+    : is_secondary_window_(is_secondary) {
+  if (is_secondary_window_) {
+    ++g_active_secondary_window_count;
+  } else {
+    ++g_active_main_window_count;
+  }
 }
 
 Win32Window::~Win32Window() {
-  --g_active_window_count;
+  if (is_secondary_window_) {
+    --g_active_secondary_window_count;
+  } else {
+    --g_active_main_window_count;
+  }
   Destroy();
 }
 
@@ -130,7 +171,7 @@ bool Win32Window::Create(const std::wstring& title,
   Destroy();
 
   const wchar_t* window_class =
-      WindowClassRegistrar::GetInstance()->GetWindowClass();
+      WindowClassRegistrar::GetInstance()->GetWindowClass(is_secondary_window_);
 
   const POINT target_point = {static_cast<LONG>(origin.x),
                               static_cast<LONG>(origin.y)};
@@ -166,7 +207,10 @@ bool Win32Window::Create(const std::wstring& title,
     return false;
   }
 
-  UpdateTheme(window);
+  ApplyDwmFrameAndTheme(window);
+  ::SetWindowPos(
+      window, nullptr, 0, 0, 0, 0,
+      SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
   ::SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE);
 
   return OnCreate();
@@ -234,6 +278,49 @@ void Win32Window::PerformTitlebarDoubleClick() {
       ::IsZoomed(window_handle_) ? SW_RESTORE : SW_MAXIMIZE);
 }
 
+bool Win32Window::PerformWindowControl(std::string_view action) {
+  if (window_handle_ == nullptr) {
+    return false;
+  }
+  if (action == "minimize") {
+    ::ShowWindow(window_handle_, SW_MINIMIZE);
+    return true;
+  }
+  if (action == "maximize") {
+    PerformTitlebarDoubleClick();
+    return true;
+  }
+  if (action == "close") {
+    ::PostMessageW(window_handle_, WM_CLOSE, 0, 0);
+    return true;
+  }
+  return false;
+}
+
+WindowChromeInsets Win32Window::ComputeChromeInsets() const {
+  WindowChromeInsets insets{};
+  insets.top_inset = kImmersiveTitlebarHeight;
+  insets.extends_into_titlebar = true;
+  insets.control_y = 0.0;
+  insets.control_height = kImmersiveTitlebarHeight;
+  if (window_handle_ == nullptr) {
+    insets.is_maximized = false;
+    insets.control_x = 0.0;
+    insets.control_width = kImmersiveControlsWidth;
+    return insets;
+  }
+  insets.is_maximized = ::IsZoomed(window_handle_) != FALSE;
+  RECT rect{};
+  ::GetClientRect(window_handle_, &rect);
+  const UINT dpi = GetEffectiveDpi(window_handle_);
+  const double scale = dpi / 96.0;
+  const double logical_w = std::max(0.0, (rect.right - rect.left) / scale);
+  const double controls_w = std::min(kImmersiveControlsWidth, logical_w);
+  insets.control_x = std::max(0.0, logical_w - controls_w);
+  insets.control_width = controls_w;
+  return insets;
+}
+
 void Win32Window::ApplyPresentation(
     const std::optional<std::wstring>& title,
     std::optional<double> min_width,
@@ -259,8 +346,8 @@ void Win32Window::ApplyPresentation(
     ApplyDwmPresentation(window_handle_);
   }
   if (min_changed) {
-    const UINT dpi = ::GetDpiForWindow(window_handle_);
-    const double scale = dpi > 0 ? (dpi / 96.0) : 1.0;
+    const UINT dpi = GetEffectiveDpi(window_handle_);
+    const double scale = dpi / 96.0;
     const int min_px_w = Scale(min_width_, scale);
     const int min_px_h = Scale(min_height_, scale);
     RECT rect{};
@@ -302,26 +389,98 @@ LRESULT CALLBACK Win32Window::WndProc(HWND const window,
   return ::DefWindowProc(window, message, wparam, lparam);
 }
 
+LRESULT CALLBACK Win32Window::ChildHitTestSubclassProc(
+    HWND hwnd,
+    UINT message,
+    WPARAM wparam,
+    LPARAM lparam,
+    UINT_PTR subclass_id,
+    DWORD_PTR ref_data) noexcept {
+  auto* parent = reinterpret_cast<Win32Window*>(ref_data);
+  if (message == WM_NCHITTEST && parent != nullptr &&
+      parent->window_handle_ != nullptr && !::IsZoomed(parent->window_handle_)) {
+    POINT pt{CursorX(lparam), CursorY(lparam)};
+    if (::ScreenToClient(parent->window_handle_, &pt)) {
+      const int top_border = TopResizeBorderPx(parent->window_handle_);
+      if (pt.y >= 0 && pt.y < top_border) {
+        return HTTRANSPARENT;
+      }
+    }
+  } else if (message == WM_NCDESTROY) {
+    ::RemoveWindowSubclass(hwnd, ChildHitTestSubclassProc, subclass_id);
+    if (parent != nullptr) {
+      parent->child_subclassed_ = false;
+    }
+  }
+  return ::DefSubclassProc(hwnd, message, wparam, lparam);
+}
+
 LRESULT Win32Window::MessageHandler(HWND hwnd,
                                     UINT const message,
                                     WPARAM const wparam,
                                     LPARAM const lparam) noexcept {
   switch (message) {
     case WM_DESTROY:
+      DetachChildSubclass();
       OnDestroy();
       window_handle_ = nullptr;
-      if (g_active_window_count == 0) {
-        WindowClassRegistrar::GetInstance()->UnregisterWindowClass();
+      if ((is_secondary_window_ ? g_active_secondary_window_count
+                                : g_active_main_window_count) == 0) {
+        WindowClassRegistrar::GetInstance()->UnregisterWindowClass(is_secondary_window_);
       }
       if (quit_on_close_) {
         ::PostQuitMessage(0);
       }
       return 0;
 
+    case WM_NCCALCSIZE:
+      if (wparam == TRUE) {
+        auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
+        const UINT dpi = GetEffectiveDpi(hwnd);
+        const int frame_x =
+            ::GetSystemMetricsForDpi(SM_CXFRAME, dpi) +
+            ::GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+        const int frame_y =
+            ::GetSystemMetricsForDpi(SM_CYFRAME, dpi) +
+            ::GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+        params->rgrc[0].left += frame_x;
+        params->rgrc[0].right -= frame_x;
+        params->rgrc[0].bottom -= frame_y;
+        if (::IsZoomed(hwnd)) {
+          params->rgrc[0].top += frame_y;
+        }
+        return 0;
+      }
+      break;
+
+    case WM_NCHITTEST:
+      if (!::IsZoomed(hwnd)) {
+        POINT pt{CursorX(lparam), CursorY(lparam)};
+        if (::ScreenToClient(hwnd, &pt)) {
+          const int top_border = TopResizeBorderPx(hwnd);
+          if (pt.y >= 0 && pt.y < top_border) {
+            const UINT dpi = GetEffectiveDpi(hwnd);
+            const int frame_x =
+                ::GetSystemMetricsForDpi(SM_CXFRAME, dpi) +
+                ::GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+            RECT client{};
+            ::GetClientRect(hwnd, &client);
+            if (pt.x < frame_x) {
+              return HTTOPLEFT;
+            }
+            if (pt.x >= client.right - frame_x) {
+              return HTTOPRIGHT;
+            }
+            return HTTOP;
+          }
+        }
+      }
+      break;
+
     case WM_GETMINMAXINFO: {
       auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
-      const UINT dpi = ::GetDpiForWindow(hwnd);
-      const double scale = dpi > 0 ? (dpi / 96.0) : 1.0;
+      const UINT dpi = GetEffectiveDpi(hwnd);
+      const double scale = dpi / 96.0;
       info->ptMinTrackSize.x = Scale(min_width_, scale);
       info->ptMinTrackSize.y = Scale(min_height_, scale);
       return 0;
@@ -334,6 +493,7 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
 
       ::SetWindowPos(hwnd, nullptr, newRectSize->left, newRectSize->top, newWidth,
                      newHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+      OnChromeInsetsChanged();
       return 0;
     }
 
@@ -343,6 +503,9 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
         ::MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
                      rect.bottom - rect.top, TRUE);
       }
+      if (wparam != SIZE_MINIMIZED) {
+        OnChromeInsetsChanged();
+      }
       return 0;
     }
 
@@ -350,6 +513,10 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
       if (child_content_ != nullptr) {
         ::SetFocus(child_content_);
       }
+      return 0;
+
+    case WM_DWMCOMPOSITIONCHANGED:
+      ApplyDwmFrameAndTheme(hwnd);
       return 0;
 
     case WM_DWMCOLORIZATIONCOLORCHANGED:
@@ -365,12 +532,21 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
 }
 
 void Win32Window::Destroy() {
+  DetachChildSubclass();
   if (window_handle_ != nullptr) {
     ::DestroyWindow(window_handle_);
     window_handle_ = nullptr;
   }
-  if (g_active_window_count == 0) {
-    WindowClassRegistrar::GetInstance()->UnregisterWindowClass();
+  if ((is_secondary_window_ ? g_active_secondary_window_count
+                            : g_active_main_window_count) == 0) {
+    WindowClassRegistrar::GetInstance()->UnregisterWindowClass(is_secondary_window_);
+  }
+}
+
+void Win32Window::DetachChildSubclass() {
+  if (child_subclassed_ && child_content_ != nullptr) {
+    ::RemoveWindowSubclass(child_content_, ChildHitTestSubclassProc, kChildHitTestSubclassId);
+    child_subclassed_ = false;
   }
 }
 
@@ -380,8 +556,14 @@ Win32Window* Win32Window::GetThisFromHandle(HWND const window) noexcept {
 }
 
 void Win32Window::SetChildContent(HWND content) {
+  DetachChildSubclass();
   child_content_ = content;
   ::SetParent(content, window_handle_);
+  if (content != nullptr) {
+    child_subclassed_ = ::SetWindowSubclass(
+        content, ChildHitTestSubclassProc, kChildHitTestSubclassId,
+        reinterpret_cast<DWORD_PTR>(this)) != FALSE;
+  }
   RECT frame = GetClientArea();
 
   ::MoveWindow(content, frame.left, frame.top, frame.right - frame.left,
@@ -410,6 +592,8 @@ bool Win32Window::OnCreate() {
 
 void Win32Window::OnDestroy() {}
 
+void Win32Window::OnChromeInsetsChanged() {}
+
 void Win32Window::UpdateTheme(HWND const window) {
   DWORD light_mode = 1;
   DWORD light_mode_size = sizeof(light_mode);
@@ -425,6 +609,18 @@ void Win32Window::UpdateTheme(HWND const window) {
   }
 }
 
+void Win32Window::ApplyDwmFrameAndTheme(HWND window) {
+  const MARGINS margins = {0, 0, 1, 0};
+  ::DwmExtendFrameIntoClientArea(window, &margins);
+  const DWORD corner = kDwmWindowCornerRound;
+  ::DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(corner));
+  if (presentation_argb_.has_value()) {
+    ApplyDwmPresentation(window);
+  } else {
+    UpdateTheme(window);
+  }
+}
+
 void Win32Window::ApplyDwmPresentation(HWND window) {
   if (!presentation_argb_.has_value()) {
     return;
@@ -432,8 +628,4 @@ void Win32Window::ApplyDwmPresentation(HWND window) {
   const uint32_t argb = *presentation_argb_;
   const BOOL dark = IsDarkArgb(argb) ? TRUE : FALSE;
   ::DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
-  const COLORREF caption = ColorRefFromArgb(argb);
-  ::DwmSetWindowAttribute(window, DWMWA_CAPTION_COLOR, &caption, sizeof(caption));
-  const COLORREF text = dark ? RGB(244, 246, 250) : RGB(24, 26, 30);
-  ::DwmSetWindowAttribute(window, DWMWA_TEXT_COLOR, &text, sizeof(text));
 }

@@ -176,13 +176,22 @@ abstract final class KWindowChrome {
     required WindowInsets insets,
     VoidCallback? onStartWindowDrag,
     VoidCallback? onTitlebarDoubleClick,
+    void Function(String action)? onWindowControl,
     required Widget child,
   }) => _KWindowChromeScope(
     key: key,
     insets: insets,
     onStartWindowDrag: onStartWindowDrag,
     onTitlebarDoubleClick: onTitlebarDoubleClick,
-    child: child,
+    child: onWindowControl != null &&
+            insets.extendsIntoTitlebar &&
+            insets.controlRects.isNotEmpty
+        ? _WindowCaptionOverlay(
+            insets: insets,
+            onWindowControl: onWindowControl,
+            child: child,
+          )
+        : child,
   );
 
   /// 在 `Stack` 最底层声明与宿主 `topInset` 等高的显式空白标题栏拖动区。
@@ -297,4 +306,219 @@ abstract final class KWindowChrome {
     value: overlayStyleFor(brightness),
     child: child,
   );
+}
+
+enum _WindowCaptionKind { minimize, maximize, close }
+
+class _WindowCaptionOverlay extends StatelessWidget {
+  const _WindowCaptionOverlay({
+    required this.insets,
+    required this.onWindowControl,
+    required this.child,
+  });
+
+  final WindowInsets insets;
+  final void Function(String action) onWindowControl;
+  final Widget child;
+
+  Rect _controlsBounds() {
+    var bounds = insets.controlRects.first;
+    for (final rect in insets.controlRects.skip(1)) {
+      bounds = bounds.expandToInclude(rect);
+    }
+    return bounds;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bounds = _controlsBounds();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        Positioned.fromRect(
+          rect: bounds,
+          child: ExcludeFocus(
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _WindowCaptionButton(
+                      key: const Key('window-control-minimize'),
+                      kind: _WindowCaptionKind.minimize,
+                      label: '最小化',
+                      isMaximized: insets.isMaximized,
+                      onPressed: () => onWindowControl('minimize'),
+                    ),
+                  ),
+                  Expanded(
+                    child: _WindowCaptionButton(
+                      key: const Key('window-control-maximize'),
+                      kind: _WindowCaptionKind.maximize,
+                      label: insets.isMaximized ? '还原' : '最大化',
+                      isMaximized: insets.isMaximized,
+                      onPressed: () => onWindowControl('maximize'),
+                    ),
+                  ),
+                  Expanded(
+                    child: _WindowCaptionButton(
+                      key: const Key('window-control-close'),
+                      kind: _WindowCaptionKind.close,
+                      label: '关闭',
+                      isMaximized: insets.isMaximized,
+                      onPressed: () => onWindowControl('close'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WindowCaptionButton extends StatefulWidget {
+  const _WindowCaptionButton({
+    super.key,
+    required this.kind,
+    required this.label,
+    required this.isMaximized,
+    required this.onPressed,
+  });
+
+  final _WindowCaptionKind kind;
+  final String label;
+  final bool isMaximized;
+  final VoidCallback onPressed;
+
+  @override
+  State<_WindowCaptionButton> createState() => _WindowCaptionButtonState();
+}
+
+class _WindowCaptionButtonState extends State<_WindowCaptionButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c =
+        Theme.of(context).extension<KeeluneTokens>()?.colors ??
+        keeluneColors(
+          brightness: Theme.of(context).brightness,
+          highContrast: MediaQuery.highContrastOf(context),
+        );
+    final isClose = widget.kind == _WindowCaptionKind.close;
+    final Color background;
+    final Color foreground;
+    if (isClose) {
+      if (_pressed) {
+        background = Color.lerp(c.error, c.onSurface, KStateOpacity.pressed)!;
+        foreground = c.onError;
+      } else if (_hovered) {
+        background = c.error;
+        foreground = c.onError;
+      } else {
+        background = Colors.transparent;
+        foreground = c.onSurface;
+      }
+    } else {
+      foreground = c.onSurface;
+      if (_pressed) {
+        background = c.onSurface.withValues(alpha: KStateOpacity.pressed);
+      } else if (_hovered) {
+        background = c.onSurface.withValues(alpha: KStateOpacity.hover);
+      } else {
+        background = Colors.transparent;
+      }
+    }
+
+    return Semantics(
+      button: true,
+      label: widget.label,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() {
+          _hovered = false;
+          _pressed = false;
+        }),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapUp: (_) => setState(() => _pressed = false),
+          onTapCancel: () => setState(() => _pressed = false),
+          onTap: widget.onPressed,
+          child: ColoredBox(
+            color: background,
+            child: CustomPaint(
+              painter: _WindowCaptionPainter(
+                kind: widget.kind,
+                isMaximized: widget.isMaximized,
+                color: foreground,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WindowCaptionPainter extends CustomPainter {
+  const _WindowCaptionPainter({
+    required this.kind,
+    required this.isMaximized,
+    required this.color,
+  });
+
+  final _WindowCaptionKind kind;
+  final bool isMaximized;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = KStroke.border
+      ..strokeCap = StrokeCap.square;
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    const r = 5.0;
+
+    switch (kind) {
+      case _WindowCaptionKind.minimize:
+        canvas.drawLine(Offset(cx - r, cy), Offset(cx + r, cy), paint);
+      case _WindowCaptionKind.maximize when !isMaximized:
+        canvas.drawRect(
+          Rect.fromCenter(center: Offset(cx, cy), width: r * 2, height: r * 2),
+          paint,
+        );
+      case _WindowCaptionKind.maximize:
+        canvas.drawRect(
+          Rect.fromLTRB(cx - r, cy - r + 2, cx + r - 2, cy + r),
+          paint,
+        );
+        final back = Path()
+          ..moveTo(cx - r + 2, cy - r + 2)
+          ..lineTo(cx - r + 2, cy - r)
+          ..lineTo(cx + r, cy - r)
+          ..lineTo(cx + r, cy + r - 2)
+          ..lineTo(cx + r - 2, cy + r - 2);
+        canvas.drawPath(back, paint);
+      case _WindowCaptionKind.close:
+        paint.strokeCap = StrokeCap.round;
+        canvas.drawLine(Offset(cx - r, cy - r), Offset(cx + r, cy + r), paint);
+        canvas.drawLine(Offset(cx + r, cy - r), Offset(cx - r, cy + r), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WindowCaptionPainter oldDelegate) =>
+      kind != oldDelegate.kind ||
+      isMaximized != oldDelegate.isMaximized ||
+      color != oldDelegate.color;
 }

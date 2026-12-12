@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "file_store.h"
+#include "win32_window.h"
 #include "window_manager.h"
 
 namespace keelune::win {
@@ -39,6 +40,8 @@ class PlatformWindowHost {
   virtual void HideMainWindow() = 0;
   virtual void StartWindowDrag() = 0;
   virtual void PerformTitlebarDoubleClick() = 0;
+  virtual bool PerformWindowControl(std::string_view action) = 0;
+  virtual WindowChromeInsets GetWindowChromeInsets() const = 0;
   virtual void ApplyWindowPresentation(
       const std::optional<std::wstring>& title,
       std::optional<double> min_width,
@@ -73,6 +76,7 @@ class PlatformChannel {
 
   bool EmitSystemEvent(std::string_view event_name);
   void EmitPeerStateChanged();
+  void EmitWindowInsetsIfChanged();
   void DeliverWindowArgument(std::string argument);
   void ReceiveFileDrop(std::wstring path);
   void BeginCloseCoordination(
@@ -108,6 +112,7 @@ class PlatformChannel {
   std::shared_ptr<ChannelCallbackState> callback_state_;
   bool termination_draining_ = false;
   std::function<void()> drain_timeout_callback_;
+  std::optional<WindowChromeInsets> last_insets_;
   int modal_dialog_depth_ = 0;
   bool pending_approved_close_ = false;
 };

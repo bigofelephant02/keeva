@@ -370,6 +370,23 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, WindowChannelHost {
     }
   }
 
+  func performWindowControl(_ action: String) -> Bool {
+    guard let window else { return false }
+    switch action {
+    case "minimize":
+      DispatchQueue.main.async { window.miniaturize(nil) }
+      return true
+    case "maximize":
+      DispatchQueue.main.async { window.performZoom(nil) }
+      return true
+    case "close":
+      DispatchQueue.main.async { window.performClose(nil) }
+      return true
+    default:
+      return false
+    }
+  }
+
   // MARK: FlutterStreamHandler
 
   func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {

@@ -32,6 +32,8 @@ class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHos
   void HideMainWindow() override;
   void StartWindowDrag() override;
   void PerformTitlebarDoubleClick() override;
+  bool PerformWindowControl(std::string_view action) override;
+  WindowChromeInsets GetWindowChromeInsets() const override;
   void ApplyWindowPresentation(
       const std::optional<std::wstring>& title,
       std::optional<double> min_width,
@@ -44,6 +46,7 @@ class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHos
  protected:
   bool OnCreate() override;
   void OnDestroy() override;
+  void OnChromeInsetsChanged() override;
   LRESULT MessageHandler(HWND window, UINT const message, WPARAM const wparam,
                          LPARAM const lparam) noexcept override;
 

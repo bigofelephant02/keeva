@@ -8,6 +8,7 @@
 #include <iostream>
 
 #include "flutter_window.h"
+#include "single_instance.h"
 #include "utils.h"
 #include "window_manager.h"
 
@@ -37,6 +38,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   if (FAILED(::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
     return EXIT_FAILURE;
+  }
+
+  keelune::win::SingleInstanceGuard single_instance;
+  if (!single_instance.Acquire()) {
+    keelune::win::SingleInstanceGuard::NotifyExistingMainWindow();
+    ::CoUninitialize();
+    return EXIT_SUCCESS;
   }
 
   flutter::DartProject project(ExecutableDataDirectory());

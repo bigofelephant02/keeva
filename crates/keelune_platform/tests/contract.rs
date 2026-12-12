@@ -642,6 +642,7 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
             "windowInsets",
             "startWindowDrag",
             "performTitlebarDoubleClick",
+            "performWindowControl",
             "setSecureInputActive",
             "setMenuItems",
             "setWindowPresentation",
