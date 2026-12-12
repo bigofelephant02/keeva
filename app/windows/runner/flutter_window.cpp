@@ -50,7 +50,11 @@ bool FlutterWindow::OnCreate() {
 
   flutter_controller_->engine()->SetNextFrameCallback([this]() {
     if (!this->suppress_show_ && !this->closing_approved()) {
-      this->Show();
+      if (this->is_secondary_) {
+        this->ActivateWindow();
+      } else {
+        this->Show();
+      }
     }
   });
   flutter_controller_->ForceRedraw();
@@ -166,6 +170,12 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case keelune::win::kWmRetireWindows:
       if (!is_secondary_ && window_manager_ != nullptr) {
         window_manager_->FlushRetiredWindows();
+      }
+      return 0;
+
+    case keelune::win::kWmManagerWork:
+      if (!is_secondary_ && window_manager_ != nullptr) {
+        window_manager_->FlushDeferredTasks();
       }
       return 0;
 

@@ -67,6 +67,30 @@ std::vector<std::string> GetCommandLineArguments() {
   return args;
 }
 
+std::wstring ExecutableDataDirectory() {
+  std::wstring buffer(MAX_PATH, L'\0');
+  for (;;) {
+    const DWORD len =
+        ::GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+    if (len == 0) {
+      return L"data";
+    }
+    if (len < buffer.size()) {
+      buffer.resize(len);
+      break;
+    }
+    if (buffer.size() >= 32768) {
+      return L"data";
+    }
+    buffer.resize(buffer.size() * 2, L'\0');
+  }
+  const size_t slash = buffer.find_last_of(L"\\/");
+  if (slash == std::wstring::npos) {
+    return L"data";
+  }
+  return buffer.substr(0, slash) + L"\\data";
+}
+
 void SecureWipe(std::vector<uint8_t>& buffer) {
   if (!buffer.empty()) {
     ::SecureZeroMemory(buffer.data(), buffer.size());

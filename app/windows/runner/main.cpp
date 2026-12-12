@@ -39,8 +39,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return EXIT_FAILURE;
   }
 
-  flutter::DartProject project(L"data");
+  flutter::DartProject project(ExecutableDataDirectory());
   project.set_dart_entrypoint_arguments(GetCommandLineArguments());
+  project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
 
   keelune::win::WindowManager window_manager;
   FlutterWindow window(project, "main", false, &window_manager);
