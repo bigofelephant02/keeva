@@ -252,8 +252,10 @@ impl State {
             .as_ref()
             .filter(|c| c.owner.is_some())
             .map(|c| c.clear_at_ms);
+        let dropbox_auth = self.connections.dropbox_auth.wake_at_ms();
         lock.into_iter()
             .chain(clear)
+            .chain(dropbox_auth)
             .min()
             .map(|at_ms| Effect::WakeAt { at_ms })
     }

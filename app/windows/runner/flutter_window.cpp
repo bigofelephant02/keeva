@@ -9,6 +9,7 @@
 
 #include "flutter/generated_plugin_registrant.h"
 #include "single_instance.h"
+#include "utils.h"
 #include "window_manager.h"
 
 FlutterWindow::FlutterWindow(
@@ -56,6 +57,13 @@ bool FlutterWindow::OnCreate() {
         [this]() {
           return !platform_channel_ || platform_channel_->IsUiBlockedForTray();
         });
+    web_auth_.AttachTimers(
+        [hwnd](UINT timeout_ms) {
+          ::SetTimer(hwnd, keelune::win::kWebAuthTimeoutTimerId, timeout_ms, nullptr);
+        },
+        [hwnd]() {
+          ::KillTimer(hwnd, keelune::win::kWebAuthTimeoutTimerId);
+        });
   }
   if (!is_secondary_ && window_manager_ != nullptr) {
     window_manager_->SetMainWindow(this);
@@ -76,8 +84,12 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
-  tray_icon_.Remove();
   const HWND hwnd = GetHandle();
+  if (!is_secondary_ && hwnd != nullptr) {
+    ::KillTimer(hwnd, keelune::win::kWebAuthTimeoutTimerId);
+  }
+  web_auth_.CancelActive();
+  tray_icon_.Remove();
   if (wts_registered_ && hwnd != nullptr) {
     ::WTSUnRegisterSessionNotification(hwnd);
     wts_registered_ = false;
@@ -155,6 +167,25 @@ bool FlutterWindow::SetStatusItem(
     return false;
   }
   return tray_icon_.SetPresentation(std::move(presentation));
+}
+
+void FlutterWindow::StartWebAuth(
+    std::string_view auth_url,
+    std::string_view callback_scheme,
+    std::function<void(keelune::win::WebAuthOutcome)> completion) {
+  if (is_secondary_) {
+    if (completion) {
+      completion(keelune::win::WebAuthOutcome{false, "", "unsupported"});
+    }
+    return;
+  }
+  web_auth_.Start(auth_url, callback_scheme, std::move(completion));
+}
+
+void FlutterWindow::CancelActiveWebAuth() {
+  if (!is_secondary_) {
+    web_auth_.CancelActive();
+  }
 }
 
 void FlutterWindow::HandleFileDrop(HDROP drop) {
@@ -236,6 +267,22 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       if (wparam == keelune::win::kTerminationDrainTimerId && platform_channel_) {
         platform_channel_->OnTerminationDrainTimeout();
         return 0;
+      }
+      if (!is_secondary_ && wparam == keelune::win::kWebAuthTimeoutTimerId) {
+        web_auth_.OnTimeout();
+        return 0;
+      }
+      break;
+
+    case WM_COPYDATA:
+      if (!is_secondary_) {
+        std::string uri;
+        if (keelune::win::ParseWebAuthCopyData(
+                reinterpret_cast<const COPYDATASTRUCT*>(lparam), &uri)) {
+          web_auth_.HandleCallbackUri(std::move(uri));
+          SecureWipe(uri);
+          return TRUE;
+        }
       }
       break;
 

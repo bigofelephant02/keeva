@@ -21,6 +21,7 @@
 
 #include "file_store.h"
 #include "tray_icon.h"
+#include "web_auth.h"
 #include "win32_window.h"
 #include "window_manager.h"
 
@@ -32,6 +33,7 @@ constexpr UINT kWmRetireWindows = WM_APP + 103;
 constexpr UINT kWmManagerWork = WM_APP + 104;
 constexpr UINT kWmTrayIcon = WM_APP + 105;
 constexpr UINT_PTR kTerminationDrainTimerId = 1001;
+constexpr UINT_PTR kWebAuthTimeoutTimerId = 1002;
 
 class PlatformWindowHost {
  public:
@@ -52,6 +54,11 @@ class PlatformWindowHost {
   virtual void CompleteApprovedClose() = 0;
   virtual void RequestSecondaryClose() = 0;
   virtual bool SetStatusItem(std::optional<TrayItemPresentation> presentation) = 0;
+  virtual void StartWebAuth(
+      std::string_view auth_url,
+      std::string_view callback_scheme,
+      std::function<void(WebAuthOutcome)> completion) = 0;
+  virtual void CancelActiveWebAuth() = 0;
   virtual WindowManager* GetWindowManager() const = 0;
 };
 

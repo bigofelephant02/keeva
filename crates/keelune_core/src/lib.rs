@@ -76,9 +76,9 @@ pub use session::transfer::{
 pub use session::workspace::DraftGroup;
 pub use session::{
     ClipboardCopyInfo, ClipboardField, ClipboardSource, Core, CreateDestination,
-    CreateValidationError, CreatedKeyFileState, DEFAULT_CLIPBOARD_MS, Event, HttpTaskSpec,
-    LockReason, OpenError, QuickUnlockError, RemoteSubmitError, RemoteSubmitKind,
-    RemoteSubmitNavigation, RemoteSubmitOutcome, Reply, SettingsProjection,
+    CreateValidationError, CreatedKeyFileState, DEFAULT_CLIPBOARD_MS, DROPBOX_WEB_AUTH_TIMEOUT_MS,
+    Event, HttpTaskSpec, LockReason, OpenError, QuickUnlockError, RemoteSubmitError,
+    RemoteSubmitKind, RemoteSubmitNavigation, RemoteSubmitOutcome, Reply, SettingsProjection,
     app_data_dir_from_support, remote_error_for_unavailable, validate_create_vault_input,
 };
 pub use session::{

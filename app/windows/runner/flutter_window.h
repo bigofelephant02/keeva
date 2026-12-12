@@ -9,6 +9,7 @@
 
 #include "platform_channel.h"
 #include "tray_icon.h"
+#include "web_auth.h"
 #include "win32_window.h"
 
 namespace keelune::win {
@@ -44,6 +45,11 @@ class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHos
   void CompleteApprovedClose() override;
   void RequestSecondaryClose() override;
   bool SetStatusItem(std::optional<keelune::win::TrayItemPresentation> presentation) override;
+  void StartWebAuth(
+      std::string_view auth_url,
+      std::string_view callback_scheme,
+      std::function<void(keelune::win::WebAuthOutcome)> completion) override;
+  void CancelActiveWebAuth() override;
   keelune::win::WindowManager* GetWindowManager() const override { return window_manager_; }
 
  protected:
@@ -64,6 +70,7 @@ class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHos
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<keelune::win::PlatformChannel> platform_channel_;
   keelune::win::TrayIconController tray_icon_;
+  keelune::win::WebAuthController web_auth_;
   bool wts_registered_ = false;
 };
 
