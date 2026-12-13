@@ -31,19 +31,18 @@ bool SecondaryFlutterWindow::OnCreate() {
   const RECT frame = GetClientArea();
   const FlutterDesktopViewControllerProperties properties{
       frame.right - frame.left, frame.bottom - frame.top};
-  controller_ = FlutterDesktopEngineCreateViewController(engine_, &properties);
+  controller_.reset(FlutterDesktopEngineCreateViewController(engine_, &properties));
   if (controller_ == nullptr) {
     return false;
   }
-  const auto view = FlutterDesktopViewControllerGetView(controller_);
+  const auto view = FlutterDesktopViewControllerGetView(controller_.get());
   if (view == nullptr) {
-    FlutterDesktopViewControllerDestroy(controller_);
-    controller_ = nullptr;
+    controller_.reset();
     return false;
   }
-  view_id_ = FlutterDesktopViewControllerGetViewId(controller_);
+  view_id_ = FlutterDesktopViewControllerGetViewId(controller_.get());
   SetChildContent(FlutterDesktopViewGetHWND(view));
-  FlutterDesktopViewControllerForceRedraw(controller_);
+  FlutterDesktopViewControllerForceRedraw(controller_.get());
   return true;
 }
 
@@ -55,11 +54,8 @@ void SecondaryFlutterWindow::ShowIfAllowed() {
 
 void SecondaryFlutterWindow::OnDestroy() {
   suppress_show_ = true;
-  if (controller_ != nullptr) {
-    FlutterDesktopViewControllerDestroy(controller_);
-    controller_ = nullptr;
-  }
   engine_ = nullptr;
+  controller_.reset();
   if (manager_ != nullptr) {
     manager_->OnSecondaryWindowDestroyed(window_id_, this);
   }
@@ -92,7 +88,7 @@ LRESULT SecondaryFlutterWindow::MessageHandler(
   }
   LRESULT result = 0;
   if (controller_ != nullptr && FlutterDesktopViewControllerHandleTopLevelWindowProc(
-          controller_, hwnd, message, wparam, lparam, &result) &&
+          controller_.get(), hwnd, message, wparam, lparam, &result) &&
       message != WM_DPICHANGED && message != WM_NCCALCSIZE) {
     return result;
   }

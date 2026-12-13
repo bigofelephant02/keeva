@@ -428,6 +428,7 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
   switch (message) {
     case WM_DESTROY:
       DetachChildSubclass();
+      child_content_ = nullptr;
       OnDestroy();
       ReleaseWindowIcons();
       window_handle_ = nullptr;

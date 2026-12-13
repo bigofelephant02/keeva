@@ -66,17 +66,16 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   const RECT frame = GetClientArea();
-  controller_ = FlutterDesktopViewControllerCreate(
-      frame.right - frame.left, frame.bottom - frame.top, engine_);
+  controller_.reset(FlutterDesktopViewControllerCreate(
+      frame.right - frame.left, frame.bottom - frame.top, engine_));
   if (controller_ == nullptr) {
     engine_ = nullptr;
     return false;
   }
-  const auto view = FlutterDesktopViewControllerGetView(controller_);
+  const auto view = FlutterDesktopViewControllerGetView(controller_.get());
   if (view == nullptr) {
-    FlutterDesktopViewControllerDestroy(controller_);
-    controller_ = nullptr;
     engine_ = nullptr;
+    controller_.reset();
     return false;
   }
   EnginePluginRegistry registry(engine_);
@@ -125,7 +124,7 @@ bool FlutterWindow::OnCreate() {
       state->owner->Show();
     }
   }, frame_callback_context_.get());
-  FlutterDesktopViewControllerForceRedraw(controller_);
+  FlutterDesktopViewControllerForceRedraw(controller_.get());
 
   return true;
 }
@@ -149,11 +148,8 @@ void FlutterWindow::OnDestroy() {
     window_manager_->OnMainWindowDestroyed(this);
   }
   platform_channel_.reset();
-  if (controller_ != nullptr) {
-    FlutterDesktopViewControllerDestroy(controller_);
-    controller_ = nullptr;
-    engine_ = nullptr;
-  }
+  engine_ = nullptr;
+  controller_.reset();
   frame_callback_context_.reset();
 
   Win32Window::OnDestroy();
@@ -262,7 +258,7 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
   LRESULT result = 0;
   if (controller_ != nullptr && FlutterDesktopViewControllerHandleTopLevelWindowProc(
-          controller_, hwnd, message, wparam, lparam, &result) &&
+          controller_.get(), hwnd, message, wparam, lparam, &result) &&
       message != WM_DPICHANGED && message != WM_NCCALCSIZE) {
     return result;
   }

@@ -5,8 +5,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "clipboard_store.h"
@@ -481,6 +483,69 @@ void TestWindowMinimizedSizingAndIcons() {
   ::SetWindowLongPtrW(window.GetHandle(), GWL_STYLE, style);
   CHECK(!window.IsVisible());
   window.Destroy();
+  CHECK(window.GetHandle() == nullptr);
+  CHECK(!::IsWindow(child));
+}
+
+void TestWindowReentrantChildDestroyDuringOnDestroy() {
+  class HostWindow : public Win32Window {
+   public:
+    int reentrant_messages = 0;
+
+    void OwnChild(HWND child) {
+      child_.reset(child);
+      SetChildContent(child);
+    }
+
+   protected:
+    void OnDestroy() override {
+      destroying_ = true;
+      RECT before{};
+      CHECK(::GetWindowRect(child_.get(), &before));
+      ::SendMessageW(GetHandle(), WM_SIZE, SIZE_RESTORED, 0);
+      RECT after{};
+      CHECK(::GetWindowRect(child_.get(), &after));
+      CHECK(::EqualRect(&before, &after));
+      child_.reset();
+      destroying_ = false;
+    }
+
+    LRESULT MessageHandler(HWND hwnd, UINT message, WPARAM wparam,
+                           LPARAM lparam) noexcept override {
+      if (destroying_ && message == WM_PARENTNOTIFY && LOWORD(wparam) == WM_DESTROY) {
+        ++reentrant_messages;
+        CHECK(child_ == nullptr);
+      }
+      return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+    }
+
+   private:
+    struct ChildDeleter {
+      void operator()(HWND child) const noexcept {
+        CHECK(::DestroyWindow(child));
+      }
+    };
+    std::unique_ptr<std::remove_pointer_t<HWND>, ChildDeleter> child_;
+    bool destroying_ = false;
+  };
+
+  HostWindow window;
+  CHECK(window.Create(L"Synthetic reentrant host", {0, 0}, {400, 300}));
+  if (window.GetHandle() == nullptr) {
+    return;
+  }
+  HWND child = ::CreateWindowExW(0, L"STATIC", L"", WS_CHILD, 0, 0, 120, 90,
+                                window.GetHandle(), nullptr, ::GetModuleHandleW(nullptr), nullptr);
+  CHECK(child != nullptr);
+  if (child == nullptr) {
+    window.Destroy();
+    return;
+  }
+  window.OwnChild(child);
+  CHECK(::MoveWindow(child, 0, 0, 120, 90, FALSE));
+  CHECK(!window.IsVisible());
+  window.Destroy();
+  CHECK(window.reentrant_messages > 0);
   CHECK(window.GetHandle() == nullptr);
   CHECK(!::IsWindow(child));
 }
@@ -1146,6 +1211,7 @@ int main() {
   TestIconResourceFrames(KEELUNE_WINDOWS_APP_ICON_PATH, {16, 24, 32, 48, 64, 256});
   TestIconResourceFrames(KEELUNE_WINDOWS_TRAY_ICON_PATH, {16, 20, 24, 32, 48});
   TestWindowMinimizedSizingAndIcons();
+  TestWindowReentrantChildDestroyDuringOnDestroy();
   TestTrayIconPresentation();
   TestScreenCaptureEncoderAndDisplaySelection();
   TestWebAuthValidationAndLifecycle();
