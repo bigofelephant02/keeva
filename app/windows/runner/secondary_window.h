@@ -5,6 +5,7 @@
 
 #include <string>
 
+#include "view_controller_ptr.h"
 #include "win32_window.h"
 
 namespace keelune::win {
@@ -32,7 +33,7 @@ class SecondaryFlutterWindow : public Win32Window {
 
  private:
   FlutterDesktopEngineRef engine_;
-  FlutterDesktopViewControllerRef controller_ = nullptr;
+  keelune::win::ViewControllerPtr controller_;
   int64_t view_id_ = -1;
   std::string window_id_;
   keelune::win::WindowManager* manager_;

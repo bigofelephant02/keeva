@@ -9,6 +9,7 @@
 
 #include "platform_channel.h"
 #include "tray_icon.h"
+#include "view_controller_ptr.h"
 #include "web_auth.h"
 #include "win32_window.h"
 
@@ -72,7 +73,7 @@ class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHos
     bool alive = true;
   };
   FlutterDesktopEngineRef engine_ = nullptr;
-  FlutterDesktopViewControllerRef controller_ = nullptr;
+  keelune::win::ViewControllerPtr controller_;
   std::shared_ptr<FrameShowState> frame_show_state_ =
       std::make_shared<FrameShowState>(FrameShowState{this});
   std::unique_ptr<std::shared_ptr<FrameShowState>> frame_callback_context_;
