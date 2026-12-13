@@ -181,7 +181,7 @@ final class RunnerTests: XCTestCase {
   @MainActor
   func testStatusBarIconHasMenuBarSizeAndUsesSystemTint() {
     let icon = MenuWindow.statusBarIcon()
-    XCTAssertEqual(icon.size, NSSize(width: 18, height: 18))
+    XCTAssertEqual(icon.size, NSSize(width: 20, height: 20))
     XCTAssertTrue(icon.isTemplate)
   }
 
@@ -279,21 +279,56 @@ final class RunnerTests: XCTestCase {
     let presentation = try XCTUnwrap(StatusItemPresentation(arguments: [
       "header": "Synthetic",
       "actions": [
-        ["id": "openMain", "title": "Open", "enabled": true, "reference": "R-open"],
-        ["id": "lock", "title": "Lock", "enabled": false, "reference": ""],
+        ["id": "openMain", "title": "Open", "enabled": true, "reference": "R-open", "separatorBefore": true],
+        ["id": "lock", "title": "Lock", "enabled": false, "reference": "", "separatorBefore": false],
+        ["id": "opaque", "title": "Other", "enabled": true, "reference": "R-other"],
+        ["id": "opaque-disabled", "title": "Disabled", "enabled": false, "reference": "R-disabled"],
       ],
     ]))
     XCTAssertEqual(presentation.action("openMain")?.reference, "R-open")
     XCTAssertEqual(presentation.action("lock")?.reference, "")
+    XCTAssertEqual(presentation.actions.map(\.separatorBefore), [true, false, false, false])
+    XCTAssertEqual(presentation.action("opaque")?.reference, "R-other")
+    XCTAssertEqual(presentation.action("opaque-disabled")?.reference, "R-disabled")
     XCTAssertFalse(presentation.isActionEnabled("lock"))
     XCTAssertNil(presentation.action("missing"))
     let invalidActions: [[String: Any]] = [
       ["id": "openMain", "title": "Open", "enabled": true],
       ["id": "openMain", "title": "Open", "enabled": true, "reference": ""],
+      ["id": "opaque", "title": "Other", "enabled": true, "reference": "R-other", "separatorBefore": 1],
+      ["id": "opaque", "title": "Other", "enabled": true, "reference": "R-other", "separatorBefore": "true"],
+      ["id": "opaque", "title": "Other", "enabled": 1, "reference": "R-other"],
     ]
     for action in invalidActions {
       XCTAssertNil(StatusItemPresentation(arguments: ["header": "Synthetic", "actions": [action]]))
     }
+  }
+
+  @MainActor
+  func testVisibleMenuSeparatorsCollapseWithoutBusinessIdentifiers() {
+    let menu = NSMenu()
+    let leading = NSMenuItem.separator()
+    let first = NSMenuItem(title: "First", action: nil, keyEquivalent: "")
+    let middle = NSMenuItem.separator()
+    let repeated = NSMenuItem.separator()
+    let hidden = NSMenuItem(title: "Hidden", action: nil, keyEquivalent: "")
+    let second = NSMenuItem(title: "Second", action: nil, keyEquivalent: "")
+    let trailing = NSMenuItem.separator()
+    hidden.isHidden = true
+    for item in [leading, first, middle, hidden, repeated, second, trailing] { menu.addItem(item) }
+    MenuWindow.collapseSeparators(in: menu)
+    XCTAssertTrue(leading.isHidden)
+    XCTAssertFalse(middle.isHidden)
+    XCTAssertTrue(repeated.isHidden)
+    XCTAssertTrue(trailing.isHidden)
+    XCTAssertTrue(hidden.isHidden)
+    second.isHidden = true
+    MenuWindow.collapseSeparators(in: menu)
+    XCTAssertTrue(middle.isHidden)
+    XCTAssertTrue(repeated.isHidden)
+    second.isHidden = false
+    MenuWindow.collapseSeparators(in: menu)
+    XCTAssertFalse(middle.isHidden)
   }
 
   func testMainMenuExposesTheApprovedCommandsAndShortcuts() throws {

@@ -1432,6 +1432,7 @@ void main() {
         mockApi.onMenuSnapshot = (_) => const MenuSnapshotView(
           items: [
             BoundMenuItemView(
+              visible: true,
               id: 'copy',
               action: MenuItemActionView.copy,
               enabled: true,

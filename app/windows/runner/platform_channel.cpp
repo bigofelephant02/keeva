@@ -107,7 +107,7 @@ PlatformChannel::PlatformChannel(flutter::BinaryMessenger* messenger, PlatformWi
       [this](const flutter::EncodableValue*,
              std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&& sink)
           -> std::unique_ptr<flutter::StreamHandlerError<flutter::EncodableValue>> {
-        std::vector<std::string> pending_args;
+        std::vector<std::pair<std::string, std::string>> pending_args;
         {
           std::lock_guard<std::mutex> guard(sink_mutex_);
           event_sink_ = std::move(sink);
@@ -116,7 +116,8 @@ PlatformChannel::PlatformChannel(flutter::BinaryMessenger* messenger, PlatformWi
         for (const auto& arg : pending_args) {
           EmitEventMap({
               {flutter::EncodableValue("event"), flutter::EncodableValue("windowArgument")},
-              {flutter::EncodableValue("argument"), flutter::EncodableValue(arg)},
+              {flutter::EncodableValue("windowId"), flutter::EncodableValue(arg.first)},
+              {flutter::EncodableValue("argument"), flutter::EncodableValue(arg.second)},
           });
         }
         EmitWindowInsetsIfChanged();
@@ -159,6 +160,13 @@ void PlatformChannel::Shutdown() {
     ::KillTimer(hwnd, kTerminationDrainTimerId);
   }
   drain_timeout_callback_ = nullptr;
+  for (auto& [_, drain] : secondary_drains_) {
+    *drain.settled = true;
+    if (host_ != nullptr) {
+      ::KillTimer(host_->GetWindowHandle(), drain.timer);
+    }
+  }
+  secondary_drains_.clear();
   {
     std::lock_guard<std::mutex> guard(sink_mutex_);
     event_sink_.reset();
@@ -293,18 +301,29 @@ void PlatformChannel::EmitWindowInsetsIfChanged() {
   if (EmitEventMap({
           {flutter::EncodableValue("event"), flutter::EncodableValue("windowInsetsChanged")},
           {flutter::EncodableValue("insets"), flutter::EncodableValue(EncodeWindowInsets(current))},
+          {flutter::EncodableValue("windowId"), flutter::EncodableValue("main")},
       })) {
     last_insets_ = current;
   }
 }
 
-void PlatformChannel::DeliverWindowArgument(std::string argument) {
+void PlatformChannel::EmitSecondaryWindowInsets(
+    const std::string& window_id, const WindowChromeInsets& insets) {
+  EmitEventMap({
+      {flutter::EncodableValue("event"), flutter::EncodableValue("windowInsetsChanged")},
+      {flutter::EncodableValue("windowId"), flutter::EncodableValue(window_id)},
+      {flutter::EncodableValue("insets"), flutter::EncodableValue(EncodeWindowInsets(insets))},
+  });
+}
+
+void PlatformChannel::DeliverWindowArgument(std::string window_id, std::string argument) {
   if (!EmitEventMap({
           {flutter::EncodableValue("event"), flutter::EncodableValue("windowArgument")},
+          {flutter::EncodableValue("windowId"), flutter::EncodableValue(window_id)},
           {flutter::EncodableValue("argument"), flutter::EncodableValue(argument)},
       })) {
     std::lock_guard<std::mutex> guard(sink_mutex_);
-    pending_window_arguments_.push_back(std::move(argument));
+    pending_window_arguments_.emplace_back(std::move(window_id), std::move(argument));
   }
 }
 
@@ -354,7 +373,7 @@ void PlatformChannel::BeginCloseCoordination(
 void PlatformChannel::InvokeRequestClose(
     const std::string& request_id,
     const std::string& scope,
-    std::function<void(bool)> on_reply) {
+    std::function<void(bool)> on_reply, std::optional<std::string> window_id) {
   if (!on_reply) {
     return;
   }
@@ -364,10 +383,14 @@ void PlatformChannel::InvokeRequestClose(
   }
   auto state = callback_state_;
   auto shared_cb = std::make_shared<std::function<void(bool)>>(std::move(on_reply));
-  auto req_args = std::make_unique<flutter::EncodableValue>(flutter::EncodableMap{
+  flutter::EncodableMap fields{
       {flutter::EncodableValue("id"), flutter::EncodableValue(request_id)},
       {flutter::EncodableValue("scope"), flutter::EncodableValue(scope)},
-  });
+  };
+  if (window_id.has_value()) {
+    fields.emplace(flutter::EncodableValue("windowId"), flutter::EncodableValue(*window_id));
+  }
+  auto req_args = std::make_unique<flutter::EncodableValue>(std::move(fields));
   auto reply_handler = std::make_unique<flutter::MethodResultFunctions<flutter::EncodableValue>>(
       [state, shared_cb](const flutter::EncodableValue* value) {
         {
@@ -405,6 +428,67 @@ void PlatformChannel::InvokeRequestClose(
         }
       });
   methods_->InvokeMethod("requestClose", std::move(req_args), std::move(reply_handler));
+}
+
+void PlatformChannel::CancelSecondaryWindowDrain(const std::string& window_id) {
+  auto found = secondary_drains_.find(window_id);
+  if (found == secondary_drains_.end()) {
+    return;
+  }
+  *found->second.settled = true;
+  ::KillTimer(host_->GetWindowHandle(), found->second.timer);
+  secondary_drains_.erase(found);
+}
+
+bool PlatformChannel::OnSecondaryWindowDrainTimeout(UINT_PTR timer) {
+  for (const auto& [_, drain] : secondary_drains_) {
+    if (drain.timer == timer) {
+      auto complete = drain.complete;
+      complete();
+      return true;
+    }
+  }
+  return false;
+}
+
+void PlatformChannel::BeginSecondaryWindowDrain(
+    const std::string& window_id, int64_t view_id, std::function<void()> finish) {
+  if (secondary_drains_.count(window_id) != 0) {
+    return;
+  }
+  auto state = callback_state_;
+  auto settled = std::make_shared<bool>(false);
+  const UINT_PTR timer = ++next_secondary_timer_;
+  auto complete = [this, state, settled, window_id, timer, finish = std::move(finish)]() mutable {
+    {
+      std::lock_guard<std::mutex> guard(state->mutex);
+      if (!state->alive || *settled) {
+        return;
+      }
+    }
+    *settled = true;
+    ::KillTimer(host_->GetWindowHandle(), timer);
+    secondary_drains_.erase(window_id);
+    if (finish) {
+      finish();
+    }
+  };
+  secondary_drains_.emplace(window_id, SecondaryDrain{timer, settled, complete});
+  if (::SetTimer(host_->GetWindowHandle(), timer, 10000, nullptr) == 0 || !methods_) {
+    complete();
+    return;
+  }
+  auto args = std::make_unique<flutter::EncodableValue>(flutter::EncodableMap{
+      {flutter::EncodableValue("windowId"), flutter::EncodableValue(window_id)},
+      {flutter::EncodableValue("viewId"), flutter::EncodableValue(view_id)},
+  });
+  auto reply = std::make_unique<flutter::MethodResultFunctions<flutter::EncodableValue>>(
+      [complete](const flutter::EncodableValue*) mutable { complete(); },
+      [complete](const std::string&, const std::string&, const flutter::EncodableValue*) mutable {
+        complete();
+      },
+      [complete]() mutable { complete(); });
+  methods_->InvokeMethod("windowWillClose", std::move(args), std::move(reply));
 }
 
 void PlatformChannel::BeginWindowDrain(const char* method_name, std::function<void()> on_done) {
@@ -507,6 +591,17 @@ void PlatformChannel::DispatchMethod(
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
   const auto* args = AsArgMap(arguments);
   const HWND owner = host_ != nullptr ? host_->GetWindowHandle() : nullptr;
+  auto target_window_id = GetStringArg(args, "windowId");
+  if (args != nullptr) {
+    const auto raw = args->find(flutter::EncodableValue("windowId"));
+    if (raw != args->end() && !raw->second.IsNull() &&
+        (!target_window_id.has_value() || target_window_id->empty())) {
+      result->Error("invalidArgument");
+      return;
+    }
+  }
+  WindowManager* window_manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
+  const bool secondary_target = target_window_id.has_value() && *target_window_id != "main";
   AsyncRunner async_runner = [this](AsyncTask task) { RunAsync(std::move(task)); };
 
   if (method == "applicationSupportDirectory") {
@@ -876,23 +971,49 @@ void PlatformChannel::DispatchMethod(
     }
     result->Success();
   } else if (method == "windowInsets") {
-    const WindowChromeInsets current =
-        host_ != nullptr ? host_->GetWindowChromeInsets() : WindowChromeInsets{};
+    if (secondary_target) {
+      const auto insets = window_manager != nullptr
+                              ? window_manager->GetSecondaryChromeInsets(*target_window_id) : std::nullopt;
+      if (!insets.has_value()) {
+        result->Error("notFound");
+        return;
+      }
+      result->Success(flutter::EncodableValue(EncodeWindowInsets(*insets)));
+      return;
+    }
+    const auto current = host_ != nullptr ? host_->GetWindowChromeInsets() : WindowChromeInsets{};
     last_insets_ = current;
     result->Success(flutter::EncodableValue(EncodeWindowInsets(current)));
   } else if (method == "startWindowDrag") {
-    if (host_ != nullptr) {
+    if (secondary_target) {
+      if (window_manager == nullptr || !window_manager->StartSecondaryWindowDrag(*target_window_id)) {
+        result->Error("notFound");
+        return;
+      }
+    } else if (host_ != nullptr) {
       host_->StartWindowDrag();
     }
     result->Success();
   } else if (method == "performTitlebarDoubleClick") {
-    if (host_ != nullptr) {
+    if (secondary_target) {
+      if (window_manager == nullptr || !window_manager->PerformSecondaryTitlebarDoubleClick(*target_window_id)) {
+        result->Error("notFound");
+        return;
+      }
+    } else if (host_ != nullptr) {
       host_->PerformTitlebarDoubleClick();
     }
     result->Success();
   } else if (method == "performWindowControl") {
     auto action = GetStringArg(args, "action");
-    if (host_ == nullptr || !action.has_value() || !host_->PerformWindowControl(*action)) {
+    if (!action.has_value()) {
+      result->Error("invalidArgument");
+      return;
+    }
+    const bool performed = secondary_target
+        ? window_manager != nullptr && window_manager->PerformSecondaryWindowControl(*target_window_id, *action)
+        : host_ != nullptr && host_->PerformWindowControl(*action);
+    if (!performed) {
       result->Error("invalidArgument");
       return;
     }
@@ -912,21 +1033,24 @@ void PlatformChannel::DispatchMethod(
     if (auto raw_argb = GetIntArg(args, "backgroundArgb")) {
       argb = static_cast<uint32_t>(*raw_argb);
     }
-    if (host_ != nullptr) {
+    if (secondary_target) {
+      if (window_manager == nullptr ||
+          !window_manager->ApplySecondaryPresentation(*target_window_id, title_w, min_w, min_h, argb)) {
+        result->Error("notFound");
+        return;
+      }
+    } else if (host_ != nullptr) {
       host_->ApplyWindowPresentation(title_w, min_w, min_h, argb);
     }
     result->Success();
   } else if (method == "openWindow") {
     WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
-    auto entrypoint = GetStringArg(args, "main");
     auto id = GetStringArg(args, "id");
-    if (manager == nullptr || !entrypoint.has_value() || entrypoint->empty() ||
-        !id.has_value() || id->empty() || *id == "main") {
+    if (manager == nullptr || !id.has_value() || id->empty() || *id == "main") {
       result->Error("invalidArgument");
       return;
     }
     OpenWindowSpec spec;
-    spec.entrypoint = std::move(*entrypoint);
     spec.id = std::move(*id);
     if (auto title = GetStringArg(args, "title")) {
       spec.title = Utf16FromUtf8(*title);
@@ -940,19 +1064,33 @@ void PlatformChannel::DispatchMethod(
       spec.background_argb = static_cast<uint32_t>(*raw_argb);
     }
     std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
-    manager->OpenSecondaryWindow(std::move(spec), [shared](std::optional<std::string> err) {
+    manager->OpenSecondaryWindow(std::move(spec), [shared](std::optional<int64_t> view_id, std::optional<std::string> err) {
       if (err.has_value()) {
         shared->Error(*err);
+      } else if (view_id.has_value()) {
+        shared->Success(flutter::EncodableValue(*view_id));
       } else {
-        shared->Success();
+        shared->Error("failed");
       }
     });
   } else if (method == "closeWindow") {
-    if (host_ == nullptr || !host_->IsSecondaryWindow()) {
-      result->Error("invalidArgument");
+    if (secondary_target) {
+      if (window_manager == nullptr || !window_manager->GetSecondaryChromeInsets(*target_window_id).has_value()) {
+        result->Error("notFound");
+        return;
+      }
+      window_manager->RequestSecondaryClose(*target_window_id);
+    } else if (host_ != nullptr) {
+      host_->RequestSecondaryClose();
+    }
+    result->Success();
+  } else if (method == "closeSecondaryWindows") {
+    WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
+    if (host_ == nullptr || host_->IsSecondaryWindow() || manager == nullptr) {
+      result->Error("unsupported");
       return;
     }
-    host_->RequestSecondaryClose();
+    manager->CloseAllSecondaryWindows();
     result->Success();
   } else if (method == "promptWindowClose") {
     WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;

@@ -5359,11 +5359,13 @@ impl SseDecode for crate::api::menu::BoundMenuItemView {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_action = <crate::api::menu::MenuItemActionView>::sse_decode(deserializer);
+        let mut var_visible = <bool>::sse_decode(deserializer);
         let mut var_enabled = <bool>::sse_decode(deserializer);
         let mut var_reference = <String>::sse_decode(deserializer);
         return crate::api::menu::BoundMenuItemView {
             id: var_id,
             action: var_action,
+            visible: var_visible,
             enabled: var_enabled,
             reference: var_reference,
         };
@@ -9308,11 +9310,13 @@ impl SseDecode for crate::api::menu::StatusActionView {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_enabled = <bool>::sse_decode(deserializer);
         let mut var_reference = <String>::sse_decode(deserializer);
+        let mut var_separatorBefore = <bool>::sse_decode(deserializer);
         return crate::api::menu::StatusActionView {
             action: var_action,
             id: var_id,
             enabled: var_enabled,
             reference: var_reference,
+            separator_before: var_separatorBefore,
         };
     }
 }
@@ -9326,12 +9330,14 @@ impl SseDecode for crate::api::session_views::StatusItemActionView {
         let mut var_title = <String>::sse_decode(deserializer);
         let mut var_enabled = <bool>::sse_decode(deserializer);
         let mut var_reference = <String>::sse_decode(deserializer);
+        let mut var_separatorBefore = <bool>::sse_decode(deserializer);
         return crate::api::session_views::StatusItemActionView {
             id: var_id,
             action: var_action,
             title: var_title,
             enabled: var_enabled,
             reference: var_reference,
+            separator_before: var_separatorBefore,
         };
     }
 }
@@ -9340,6 +9346,7 @@ impl SseDecode for crate::api::session_views::StatusItemView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_header = <String>::sse_decode(deserializer);
+        let mut var_primaryReference = <String>::sse_decode(deserializer);
         let mut var_titleKind =
             <Option<crate::api::menu::StatusTitleKindView>>::sse_decode(deserializer);
         let mut var_vaultName = <Option<String>>::sse_decode(deserializer);
@@ -9347,6 +9354,7 @@ impl SseDecode for crate::api::session_views::StatusItemView {
             <Vec<crate::api::session_views::StatusItemActionView>>::sse_decode(deserializer);
         return crate::api::session_views::StatusItemView {
             header: var_header,
+            primary_reference: var_primaryReference,
             title_kind: var_titleKind,
             vault_name: var_vaultName,
             actions: var_actions,
@@ -11352,6 +11360,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::menu::BoundMenuItemView {
         [
             self.id.into_into_dart().into_dart(),
             self.action.into_into_dart().into_dart(),
+            self.visible.into_into_dart().into_dart(),
             self.enabled.into_into_dart().into_dart(),
             self.reference.into_into_dart().into_dart(),
         ]
@@ -14773,6 +14782,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::menu::StatusActionView {
             self.id.into_into_dart().into_dart(),
             self.enabled.into_into_dart().into_dart(),
             self.reference.into_into_dart().into_dart(),
+            self.separator_before.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -14797,6 +14807,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session_views::StatusItemActi
             self.title.into_into_dart().into_dart(),
             self.enabled.into_into_dart().into_dart(),
             self.reference.into_into_dart().into_dart(),
+            self.separator_before.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -14817,6 +14828,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session_views::StatusItemView
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.header.into_into_dart().into_dart(),
+            self.primary_reference.into_into_dart().into_dart(),
             self.title_kind.into_into_dart().into_dart(),
             self.vault_name.into_into_dart().into_dart(),
             self.actions.into_into_dart().into_dart(),
@@ -16506,6 +16518,7 @@ impl SseEncode for crate::api::menu::BoundMenuItemView {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.id, serializer);
         <crate::api::menu::MenuItemActionView>::sse_encode(self.action, serializer);
+        <bool>::sse_encode(self.visible, serializer);
         <bool>::sse_encode(self.enabled, serializer);
         <String>::sse_encode(self.reference, serializer);
     }
@@ -19999,6 +20012,7 @@ impl SseEncode for crate::api::menu::StatusActionView {
         <String>::sse_encode(self.id, serializer);
         <bool>::sse_encode(self.enabled, serializer);
         <String>::sse_encode(self.reference, serializer);
+        <bool>::sse_encode(self.separator_before, serializer);
     }
 }
 
@@ -20010,6 +20024,7 @@ impl SseEncode for crate::api::session_views::StatusItemActionView {
         <String>::sse_encode(self.title, serializer);
         <bool>::sse_encode(self.enabled, serializer);
         <String>::sse_encode(self.reference, serializer);
+        <bool>::sse_encode(self.separator_before, serializer);
     }
 }
 
@@ -20017,6 +20032,7 @@ impl SseEncode for crate::api::session_views::StatusItemView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.header, serializer);
+        <String>::sse_encode(self.primary_reference, serializer);
         <Option<crate::api::menu::StatusTitleKindView>>::sse_encode(self.title_kind, serializer);
         <Option<String>>::sse_encode(self.vault_name, serializer);
         <Vec<crate::api::session_views::StatusItemActionView>>::sse_encode(

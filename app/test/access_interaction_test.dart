@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart' show KeeluneApp;
 import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:keelune/ui/glyphs.dart';
 import 'package:keelune/platform/platform_channel.dart';
@@ -1909,9 +1910,9 @@ void main() {
     await tester.pumpAndSettle();
     final openCalls = calls.where((c) => c.method == 'openWindow').toList();
     expect(openCalls, hasLength(1));
-    final args = openCalls.single.arguments as Map<Object?, Object?>;
-    expect(args['main'], 'settingsMain');
-    expect(args['id'], 'settings');
+    expect((openCalls.single.arguments as Map)['main'], 'settingsMain');
+    expect((openCalls.single.arguments as Map)['id'], 'settings');
+    expect(find.byType(AppSettingsPage), findsNothing);
 
     await tester.tap(find.byKey(const Key('vault-trigger')));
     await tester.pumpAndSettle();

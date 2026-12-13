@@ -4,7 +4,7 @@ import Foundation
 protocol WindowChannelHost: AnyObject {
   var isMainWindow: Bool { get }
   func setSecureInputActive(_ active: Bool) -> OSStatus?
-  func updateMenuReferences(_ references: [String: String]) -> Bool
+  func updateMenuItems(references: [String: String], hiddenIds: Set<String>) -> Bool
   func setStatusItem(_ arguments: Any?) -> Bool
   func activateMainWindow() -> Bool
   func hideMainWindow() -> Bool
@@ -20,6 +20,7 @@ protocol WindowChannelHost: AnyObject {
     reply: @escaping PlatformReply
   )
   func closeSecondaryWindow() -> Bool
+  func closeSecondaryWindows() -> Bool
   func promptWindowClose(requestId: String, windowId: String, scope: String, reply: @escaping PlatformReply)
   func hideSecondaryWindow(_ windowId: String) -> PlatformChannelError?
   func restoreSecondaryWindows(_ windowIds: [String])
@@ -114,6 +115,12 @@ final class WindowChannelHandler: PlatformMethodHandling {
         return true
       }
       reply(.success(nil))
+    case "closeSecondaryWindows":
+      guard host.isMainWindow, host.closeSecondaryWindows() else {
+        reply(.failure(.unsupported))
+        return true
+      }
+      reply(.success(nil))
     case "promptWindowClose":
       handlePromptWindowClose(arguments, host: host, reply: reply)
     case "hideSecondaryWindow":
@@ -167,17 +174,20 @@ final class WindowChannelHandler: PlatformMethodHandling {
       return
     }
     var references: [String: String] = [:]
+    var hiddenIds = Set<String>()
     for item in items {
       guard let id = item["id"] as? String,
-            let enabled = PlatformChannelArguments.strictBool(item["enabled"]) else {
+            let enabled = PlatformChannelArguments.strictBool(item["enabled"]),
+            let visible = PlatformChannelArguments.strictBool(item["visible"]) else {
         reply(.failure(.invalidArgument))
         return
       }
+      if !visible { hiddenIds.insert(id) }
       if enabled, let reference = item["reference"] as? String {
         references[id] = reference
       }
     }
-    guard host.updateMenuReferences(references) else {
+    guard host.updateMenuItems(references: references, hiddenIds: hiddenIds) else {
       reply(.failure(.invalidArgument))
       return
     }

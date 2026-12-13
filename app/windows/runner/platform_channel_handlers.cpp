@@ -404,6 +404,14 @@ std::optional<TrayItemPresentation> ParseTrayItemPresentation(
   }
   TrayItemPresentation presentation;
   presentation.header = std::move(*header);
+  if (const auto* primary = FindArg(fields, "primaryReference");
+      primary != nullptr && !primary->IsNull()) {
+    auto reference = GetStringArg(fields, "primaryReference");
+    if (!reference.has_value()) {
+      return std::nullopt;
+    }
+    presentation.primary_reference = std::move(*reference);
+  }
   presentation.actions.reserve(actions_list->size());
   for (const auto& entry_val : *actions_list) {
     const auto* entry = AsArgMap(&entry_val);
@@ -421,11 +429,21 @@ std::optional<TrayItemPresentation> ParseTrayItemPresentation(
     if (*enabled && reference->empty()) {
       return std::nullopt;
     }
+    bool separator_before = false;
+    if (const auto* separator = FindArg(entry, "separatorBefore");
+        separator != nullptr && !separator->IsNull()) {
+      auto parsed = GetBoolArg(entry, "separatorBefore");
+      if (!parsed.has_value()) {
+        return std::nullopt;
+      }
+      separator_before = *parsed;
+    }
     presentation.actions.push_back(TrayAction{
         std::move(*id),
         std::move(*title),
         *enabled,
         std::move(*reference),
+        separator_before,
     });
   }
   if (!presentation.IsValid()) {

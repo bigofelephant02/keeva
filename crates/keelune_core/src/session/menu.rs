@@ -76,6 +76,22 @@ impl MenuItemAction {
         }
     }
 
+    pub const fn requires_unlocked(self) -> bool {
+        matches!(
+            self,
+            Self::Lock
+                | Self::NewEntry
+                | Self::EditEntry
+                | Self::RecycleEntry
+                | Self::Save
+                | Self::VaultSettings
+                | Self::ImportVault
+                | Self::ExportVault
+                | Self::Search
+                | Self::ToggleSidebar
+        )
+    }
+
     const fn execution_id(self, focused: bool) -> &'static str {
         if !focused {
             return self.id();
@@ -118,6 +134,7 @@ pub struct StatusAction {
     pub id: &'static str,
     pub enabled: bool,
     pub reference: String,
+    pub separator_before: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -131,6 +148,7 @@ pub struct StatusProjection {
 pub struct Item {
     pub id: &'static str,
     pub action: MenuItemAction,
+    pub visible: bool,
     pub enabled: bool,
     pub reference: String,
 }
@@ -159,6 +177,7 @@ pub(super) struct Binding {
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct BoundAction {
     item: MenuItemAction,
+    visible: bool,
     enabled: Option<MenuItemAction>,
     focused_text: bool,
 }
@@ -220,6 +239,7 @@ impl Projection {
         let (undo, redo) = Self::history_flags(s, writable, draft.as_ref(), workspace);
         let mut actions = Self::command_actions(
             window,
+            interactive,
             ready,
             lifecycle,
             may_close,
@@ -240,8 +260,8 @@ impl Projection {
             ctx,
             interactive,
             window != "background",
-            undo,
-            redo,
+            vault.is_some(),
+            (undo, redo),
         );
         Self {
             epoch: s.epoch,
@@ -314,6 +334,7 @@ impl Projection {
     #[allow(clippy::too_many_arguments)]
     fn command_actions(
         window: &str,
+        interactive: bool,
         ready: bool,
         lifecycle: bool,
         may_close: bool,
@@ -330,7 +351,7 @@ impl Projection {
         _in_recycle: bool,
     ) -> Vec<BoundAction> {
         [
-            (MenuItemAction::OpenMain, ready),
+            (MenuItemAction::OpenMain, interactive),
             (MenuItemAction::Generator, ready),
             (MenuItemAction::Lock, lifecycle && has_vault),
             (MenuItemAction::AppSettings, ready),
@@ -357,6 +378,7 @@ impl Projection {
         .into_iter()
         .map(|(item, enabled)| BoundAction {
             item,
+            visible: !item.requires_unlocked() || has_vault,
             enabled: enabled.then_some(item),
             focused_text: false,
         })
@@ -368,8 +390,8 @@ impl Projection {
         ctx: &Context,
         interactive: bool,
         can_close_window: bool,
-        undo: bool,
-        redo: bool,
+        has_vault: bool,
+        (undo, redo): (bool, bool),
     ) {
         let focused = ctx.focus.is_some();
         for (item, history) in [
@@ -389,6 +411,9 @@ impl Projection {
             };
             actions.push(BoundAction {
                 item,
+                visible: !matches!(item, MenuItemAction::Undo | MenuItemAction::Redo)
+                    || focused
+                    || has_vault,
                 enabled,
                 focused_text: focused,
             });
@@ -421,6 +446,7 @@ fn status_projection(s: &State, items: &[Item]) -> Option<StatusProjection> {
     };
     let actions = STATUS_ACTIONS
         .into_iter()
+        .filter(|action| !action.requires_unlocked() || s.unlocked.is_some())
         .map(|action| {
             let item = items.iter().find(|i| i.action == action && i.enabled);
             StatusAction {
@@ -428,6 +454,7 @@ fn status_projection(s: &State, items: &[Item]) -> Option<StatusProjection> {
                 id: action.id(),
                 enabled: item.is_some(),
                 reference: item.map(|i| i.reference.clone()).unwrap_or_default(),
+                separator_before: action == MenuItemAction::AppSettings,
             }
         })
         .collect();
@@ -456,9 +483,20 @@ fn status_item(status: &StatusProjection) -> StatusItem {
             title: action.id.into(),
             enabled: action.enabled,
             reference: action.reference.clone(),
+            separator_before: action.separator_before,
         })
         .collect();
-    StatusItem { header, actions }
+    let primary_reference = status
+        .actions
+        .iter()
+        .find(|action| action.action == MenuItemAction::OpenMain)
+        .map(|action| action.reference.clone())
+        .unwrap_or_default();
+    StatusItem {
+        header,
+        primary_reference,
+        actions,
+    }
 }
 
 impl Core {
@@ -489,6 +527,7 @@ impl Core {
                     .map(|bound| Item {
                         id: bound.item.id(),
                         action: bound.item,
+                        visible: bound.visible,
                         enabled: bound.enabled.is_some(),
                         reference: String::new(),
                     })
@@ -497,7 +536,7 @@ impl Core {
                 refs.context = context;
             }
             for item in &mut refs.items {
-                if item.enabled && item.reference.is_empty() {
+                if item.visible && item.enabled && item.reference.is_empty() {
                     item.reference = uuid::Uuid::new_v4().to_string();
                 }
             }
@@ -540,6 +579,9 @@ impl Core {
                 return result;
             }
             let bound = projection.actions[index];
+            if !bound.visible {
+                return result;
+            }
             let Some(command) = bound.enabled else {
                 return result;
             };

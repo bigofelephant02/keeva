@@ -135,18 +135,21 @@ fn status_item_survives_window_visibility_changes_until_removed() {
     let mut host = FakePlatform::default();
     let menu = StatusItem {
         header: "synthetic".into(),
+        primary_reference: "synthetic-action-reference".into(),
         actions: vec![
             StatusItemAction {
                 id: "action-1".into(),
                 title: "Show".into(),
                 enabled: true,
                 reference: "synthetic-action-reference".into(),
+                separator_before: false,
             },
             StatusItemAction {
                 id: "action-2".into(),
                 title: "Unavailable".into(),
                 enabled: false,
                 reference: String::new(),
+                separator_before: true,
             },
         ],
     };
@@ -649,6 +652,7 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
             "promptWindowClose",
             "hideSecondaryWindow",
             "restoreSecondaryWindows",
+            "closeSecondaryWindows",
             "completeTermination",
         ])
         .collect();

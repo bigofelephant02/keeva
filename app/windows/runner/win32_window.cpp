@@ -117,19 +117,24 @@ const wchar_t* WindowClassRegistrar::GetWindowClass(bool is_secondary) {
                    : keelune::win::kMainWindowClassName;
   bool& registered = is_secondary ? secondary_registered_ : main_registered_;
   if (!registered) {
-    WNDCLASS window_class{};
+    WNDCLASSEXW window_class{};
+    window_class.cbSize = sizeof(window_class);
     window_class.hCursor = ::LoadCursor(nullptr, IDC_ARROW);
     window_class.lpszClassName = class_name;
     window_class.style = CS_HREDRAW | CS_VREDRAW;
     window_class.cbClsExtra = 0;
     window_class.cbWndExtra = 0;
     window_class.hInstance = ::GetModuleHandle(nullptr);
-    window_class.hIcon =
-        ::LoadIcon(window_class.hInstance, MAKEINTRESOURCE(IDI_APP_ICON));
+    window_class.hIcon = static_cast<HICON>(::LoadImageW(
+        window_class.hInstance, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+        ::GetSystemMetrics(SM_CXICON), ::GetSystemMetrics(SM_CYICON), LR_SHARED));
+    window_class.hIconSm = static_cast<HICON>(::LoadImageW(
+        window_class.hInstance, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+        ::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON), LR_SHARED));
     window_class.hbrBackground = 0;
     window_class.lpszMenuName = nullptr;
     window_class.lpfnWndProc = Win32Window::WndProc;
-    ::RegisterClass(&window_class);
+    ::RegisterClassExW(&window_class);
     registered = true;
   }
   return class_name;
@@ -207,6 +212,7 @@ bool Win32Window::Create(const std::wstring& title,
     return false;
   }
 
+  RefreshWindowIcons();
   ApplyDwmFrameAndTheme(window);
   ::SetWindowPos(
       window, nullptr, 0, 0, 0, 0,
@@ -423,6 +429,7 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
     case WM_DESTROY:
       DetachChildSubclass();
       OnDestroy();
+      ReleaseWindowIcons();
       window_handle_ = nullptr;
       if ((is_secondary_window_ ? g_active_secondary_window_count
                                 : g_active_main_window_count) == 0) {
@@ -434,6 +441,9 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
       return 0;
 
     case WM_NCCALCSIZE:
+      if (::IsIconic(hwnd)) {
+        break;
+      }
       if (wparam == TRUE) {
         auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
         const UINT dpi = GetEffectiveDpi(hwnd);
@@ -493,19 +503,22 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
 
       ::SetWindowPos(hwnd, nullptr, newRectSize->left, newRectSize->top, newWidth,
                      newHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+      RefreshWindowIcons();
+      OnDpiChanged();
       OnChromeInsetsChanged();
       return 0;
     }
 
     case WM_SIZE: {
+      if (wparam == SIZE_MINIMIZED) {
+        return 0;
+      }
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
         ::MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
                      rect.bottom - rect.top, TRUE);
       }
-      if (wparam != SIZE_MINIMIZED) {
-        OnChromeInsetsChanged();
-      }
+      OnChromeInsetsChanged();
       return 0;
     }
 
@@ -537,6 +550,7 @@ void Win32Window::Destroy() {
     ::DestroyWindow(window_handle_);
     window_handle_ = nullptr;
   }
+  ReleaseWindowIcons();
   if ((is_secondary_window_ ? g_active_secondary_window_count
                             : g_active_main_window_count) == 0) {
     WindowClassRegistrar::GetInstance()->UnregisterWindowClass(is_secondary_window_);
@@ -593,6 +607,57 @@ bool Win32Window::OnCreate() {
 void Win32Window::OnDestroy() {}
 
 void Win32Window::OnChromeInsetsChanged() {}
+
+void Win32Window::OnDpiChanged() {}
+
+void Win32Window::RefreshWindowIcons() {
+  if (window_handle_ == nullptr) {
+    return;
+  }
+  const UINT dpi = GetEffectiveDpi(window_handle_);
+  const HINSTANCE instance = ::GetModuleHandleW(nullptr);
+  HICON large = static_cast<HICON>(::LoadImageW(
+      instance, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+      ::GetSystemMetricsForDpi(SM_CXICON, dpi),
+      ::GetSystemMetricsForDpi(SM_CYICON, dpi), 0));
+  if (large != nullptr) {
+    ::SendMessageW(window_handle_, WM_SETICON, ICON_BIG,
+                   reinterpret_cast<LPARAM>(large));
+    if (large_icon_ != nullptr) {
+      ::DestroyIcon(large_icon_);
+    }
+    large_icon_ = large;
+  } else if (large_icon_ == nullptr) {
+    ::SendMessageW(window_handle_, WM_SETICON, ICON_BIG,
+                   reinterpret_cast<LPARAM>(::LoadIconW(nullptr, IDI_APPLICATION)));
+  }
+  HICON small_icon = static_cast<HICON>(::LoadImageW(
+      instance, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+      ::GetSystemMetricsForDpi(SM_CXSMICON, dpi),
+      ::GetSystemMetricsForDpi(SM_CYSMICON, dpi), 0));
+  if (small_icon != nullptr) {
+    ::SendMessageW(window_handle_, WM_SETICON, ICON_SMALL,
+                   reinterpret_cast<LPARAM>(small_icon));
+    if (small_icon_ != nullptr) {
+      ::DestroyIcon(small_icon_);
+    }
+    small_icon_ = small_icon;
+  } else if (small_icon_ == nullptr) {
+    ::SendMessageW(window_handle_, WM_SETICON, ICON_SMALL,
+                   reinterpret_cast<LPARAM>(::LoadIconW(nullptr, IDI_APPLICATION)));
+  }
+}
+
+void Win32Window::ReleaseWindowIcons() {
+  if (large_icon_ != nullptr) {
+    ::DestroyIcon(large_icon_);
+    large_icon_ = nullptr;
+  }
+  if (small_icon_ != nullptr) {
+    ::DestroyIcon(small_icon_);
+    small_icon_ = nullptr;
+  }
+}
 
 void Win32Window::UpdateTheme(HWND const window) {
   DWORD light_mode = 1;

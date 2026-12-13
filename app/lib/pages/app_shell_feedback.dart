@@ -11,6 +11,41 @@ import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'password_generator.dart';
 
+class ShellRouteTracker extends NavigatorObserver {
+  final _overlays = <Route<dynamic>>[];
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute != null) _overlays.add(route);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (oldRoute == null) return;
+    final index = _overlays.indexOf(oldRoute);
+    if (index < 0) return;
+    if (newRoute == null) {
+      _overlays.removeAt(index);
+    } else {
+      _overlays[index] = newRoute;
+    }
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _overlays.remove(route);
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _overlays.remove(route);
+
+  void dismissOverlays() {
+    for (final route in _overlays.reversed.toList(growable: false)) {
+      dismissRouteSafely(route);
+    }
+  }
+}
+
 void dismissRouteSafely(Route<Object?>? route) {
   if (route == null || !route.isActive) return;
   final nav = route.navigator;

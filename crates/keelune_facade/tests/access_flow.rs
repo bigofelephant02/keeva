@@ -230,6 +230,36 @@ fn reauthorize_preserves_file_identity_and_compound_unlock_survives_history_remo
         focus: None,
         text_actions: Vec::new(),
     });
+    assert!(
+        menu.items
+            .iter()
+            .find(|item| item.action == MenuItemActionView::Lock)
+            .unwrap()
+            .visible
+    );
+    let [
+        EffectView::SetStatusItem {
+            item: Some(status_item),
+        },
+    ] = menu.reply.effects.as_slice()
+    else {
+        panic!("expected status item");
+    };
+    assert!(
+        status_item.primary_reference
+            == menu
+                .items
+                .iter()
+                .find(|item| item.action == MenuItemActionView::OpenMain)
+                .unwrap()
+                .reference
+    );
+    for action in &status_item.actions {
+        assert_eq!(
+            action.separator_before,
+            action.action == Some(MenuItemActionView::AppSettings)
+        );
+    }
     assert!(matches!(
         menu.reply.effects.as_slice(),
         [EffectView::SetStatusItem {

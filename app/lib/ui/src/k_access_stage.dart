@@ -39,7 +39,12 @@ class KAccessStage extends StatelessWidget {
       final horizontal = topBar != null
           ? ui.metrics.pageInset
           : ui.metrics.stageInset;
-      final topPad = keyboardOpen ? KSpace.sm : KSpace.md;
+      final topSafe = topBar != null
+          ? 0
+          : reserveTopAction
+          ? chrome.top + KSpace.sm + ui.actionExtent + KSpace.sm
+          : chrome.top;
+      final topPad = topSafe + (keyboardOpen ? KSpace.sm : KSpace.md);
       final bottomPad = bottomSafe + KSpace.lg;
       Widget buildScrollBody() => LayoutBuilder(
         builder: (context, viewport) {
@@ -84,17 +89,7 @@ class KAccessStage extends StatelessWidget {
           body: buildScrollBody(),
         );
       }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: reserveTopAction
-                ? chrome.top + KSpace.sm + ui.actionExtent + KSpace.sm
-                : chrome.top,
-          ),
-          Expanded(child: buildScrollBody()),
-        ],
-      );
+      return buildScrollBody();
     }
 
     final topSafe = reserveTopAction

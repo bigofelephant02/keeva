@@ -84,6 +84,7 @@ class Win32Window {
   virtual bool OnCreate();
   virtual void OnDestroy();
   virtual void OnChromeInsetsChanged();
+  virtual void OnDpiChanged();
   void DetachChildSubclass();
   void AllowCloseAndDestroy();
   bool closing_approved() const { return closing_approved_; }
@@ -105,6 +106,8 @@ class Win32Window {
   static void UpdateTheme(HWND const window);
   void ApplyDwmFrameAndTheme(HWND window);
   void ApplyDwmPresentation(HWND window);
+  void RefreshWindowIcons();
+  void ReleaseWindowIcons();
 
   bool is_secondary_window_ = false;
   bool quit_on_close_ = false;
@@ -115,6 +118,8 @@ class Win32Window {
   std::optional<uint32_t> presentation_argb_;
   HWND window_handle_ = nullptr;
   HWND child_content_ = nullptr;
+  HICON large_icon_ = nullptr;
+  HICON small_icon_ = nullptr;
 };
 
 #endif  // RUNNER_WIN32_WINDOW_H_

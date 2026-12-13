@@ -227,6 +227,7 @@ fn ui_effect(value: Effect) -> EffectView {
                 let (title_kind, vault_name) = StatusTitleKindView::parse_header(&item.header);
                 StatusItemView {
                     header: item.header,
+                    primary_reference: item.primary_reference,
                     title_kind,
                     vault_name,
                     actions: item
@@ -238,6 +239,7 @@ fn ui_effect(value: Effect) -> EffectView {
                             title: action.title,
                             enabled: action.enabled,
                             reference: action.reference,
+                            separator_before: action.separator_before,
                         })
                         .collect(),
                 }

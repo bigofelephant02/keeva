@@ -385,6 +385,7 @@ void main() {
   testWidgets('Windows 整理菜单和快捷键使用同一结构历史', (t) async {
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'undo',
         action: MenuItemActionView.undo,
         enabled: true,

@@ -3,6 +3,7 @@ import Cocoa
 /// Give the application menu its Command shortcuts before Flutter's text input system.
 class MenuWindow: NSWindow {
   var menuReferences: [String: String] = [:]
+  var hiddenMenuIds: Set<String> = []
 
   #if DEBUG
   private(set) static var debugScreenCaptureAllowed = ProcessInfo.processInfo.environment["KEELUNE_ALLOW_SCREEN_CAPTURE"] == "1"
@@ -35,30 +36,45 @@ class MenuWindow: NSWindow {
   }
 
   static func statusBarIcon() -> NSImage {
-    let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+    let image = NSImage(size: NSSize(width: 20, height: 20), flipped: false) { _ in
       guard let context = NSGraphicsContext.current?.cgContext else { return false }
       context.beginTransparencyLayer(auxiliaryInfo: nil)
       context.setFillColor(NSColor.black.cgColor)
-      let tile = CGRect(x: 1, y: 1, width: 16, height: 16)
-      context.addPath(CGPath(roundedRect: tile, cornerWidth: 4, cornerHeight: 4, transform: nil))
+      let tile = CGRect(x: 1, y: 1, width: 18, height: 18)
+      context.addPath(CGPath(roundedRect: tile, cornerWidth: 4.5, cornerHeight: 4.5, transform: nil))
       context.fillPath()
 
       context.setBlendMode(.destinationOut)
       context.setStrokeColor(NSColor.black.cgColor)
-      context.setLineWidth(2.2)
+      context.setLineWidth(2.5)
       context.setLineCap(.round)
       context.setLineJoin(.round)
-      context.move(to: CGPoint(x: 7.5, y: 13.5))
-      context.addLine(to: CGPoint(x: 5.5, y: 4.5))
-      context.move(to: CGPoint(x: 12.5, y: 12.5))
-      context.addLine(to: CGPoint(x: 7, y: 9))
-      context.addLine(to: CGPoint(x: 12, y: 4.5))
+      context.move(to: CGPoint(x: 8.3125, y: 15.0625))
+      context.addLine(to: CGPoint(x: 6.0625, y: 4.9375))
+      context.move(to: CGPoint(x: 13.9375, y: 13.9375))
+      context.addLine(to: CGPoint(x: 7.75, y: 10))
+      context.addLine(to: CGPoint(x: 13.375, y: 4.9375))
       context.strokePath()
       context.endTransparencyLayer()
       return true
     }
     image.isTemplate = true
     return image
+  }
+
+  static func collapseSeparators(in menu: NSMenu) {
+    var hasVisibleItem = false
+    var pendingSeparator: NSMenuItem?
+    for item in menu.items {
+      if item.isSeparatorItem {
+        item.isHidden = true
+        if hasVisibleItem, pendingSeparator == nil { pendingSeparator = item }
+      } else if !item.isHidden {
+        pendingSeparator?.isHidden = false
+        pendingSeparator = nil
+        hasVisibleItem = true
+      }
+    }
   }
 
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -92,6 +108,7 @@ struct StatusItemPresentation: Equatable {
     let title: String
     let enabled: Bool
     let reference: String
+    let separatorBefore: Bool
   }
 
   let header: String
@@ -105,10 +122,17 @@ struct StatusItemPresentation: Equatable {
     for entry in input {
       guard let id = entry["id"] as? String,
             let title = entry["title"] as? String,
-            let enabled = entry["enabled"] as? Bool,
+            let enabled = PlatformChannelArguments.strictBool(entry["enabled"]),
             let reference = entry["reference"] as? String,
             !enabled || !reference.isEmpty else { return nil }
-      parsed.append(Action(id: id, title: title, enabled: enabled, reference: reference))
+      let separatorBefore: Bool
+      if let value = entry["separatorBefore"] {
+        guard let parsed = PlatformChannelArguments.strictBool(value) else { return nil }
+        separatorBefore = parsed
+      } else {
+        separatorBefore = false
+      }
+      parsed.append(Action(id: id, title: title, enabled: enabled, reference: reference, separatorBefore: separatorBefore))
     }
     self.header = header
     self.actions = parsed

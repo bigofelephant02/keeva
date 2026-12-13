@@ -95,43 +95,68 @@ Widget buildWorkspaceBannerColumn({
   final showSaveBlock = block != null && controller.draft == null;
   final hasBanner = showSaveBlock || offlineCache;
   final chrome = KWindowChrome.directionalPaddingOf(context);
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (offlineCache)
-        Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            KSpace.md + chrome.start,
-            KWindowChrome.topBarSpacing(context, fallback: KSpace.md),
-            KSpace.md + chrome.end,
-            0,
+  return LayoutBuilder(
+    builder: (context, viewport) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (hasBanner)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: viewport.maxHeight),
+            child: SingleChildScrollView(
+              primary: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (offlineCache)
+                    Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(
+                        KSpace.md + chrome.start,
+                        KWindowChrome.topBarSpacing(
+                          context,
+                          fallback: KSpace.md,
+                        ),
+                        KSpace.md + chrome.end,
+                        0,
+                      ),
+                      child: const KOfflineCacheBanner(
+                        key: Key('offline-banner'),
+                      ),
+                    ),
+                  if (showSaveBlock) ...[
+                    if (chrome.top > 0)
+                      SizedBox(
+                        height: chrome.top,
+                        child: const KWindowDragArea(),
+                      ),
+                    Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(
+                        KSpace.md + chrome.start,
+                        KWindowChrome.topBarSpacing(
+                              context,
+                              fallback: KSpace.md,
+                            ) -
+                            chrome.top,
+                        KSpace.md + chrome.end,
+                        0,
+                      ),
+                      child: SaveBlockBanner(
+                        kind: block,
+                        onReload: () => unawaited(controller.reloadLatest()),
+                        busy: controller.reloading,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
-          child: const KOfflineCacheBanner(key: Key('offline-banner')),
-        ),
-      if (showSaveBlock) ...[
-        if (chrome.top > 0)
-          SizedBox(height: chrome.top, child: const KWindowDragArea()),
-        Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            KSpace.md + chrome.start,
-            KWindowChrome.topBarSpacing(context, fallback: KSpace.md) -
-                chrome.top,
-            KSpace.md + chrome.end,
-            0,
-          ),
-          child: SaveBlockBanner(
-            kind: block,
-            onReload: () => unawaited(controller.reloadLatest()),
-            busy: controller.reloading,
-          ),
+        Expanded(
+          child: hasBanner
+              ? KWindowChrome.consume(top: true, child: workspaceStack)
+              : workspaceStack,
         ),
       ],
-      Expanded(
-        child: hasBanner
-            ? KWindowChrome.consume(top: true, child: workspaceStack)
-            : workspaceStack,
-      ),
-    ],
+    ),
   );
 }
 

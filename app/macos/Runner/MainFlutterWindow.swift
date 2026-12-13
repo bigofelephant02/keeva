@@ -135,6 +135,7 @@ enum ChildWindows {
   private static var observers: [String: NSObjectProtocol] = [:]
 
   private static var draining: [String: DispatchGroup] = [:]
+  private static var pendingOpens: [UUID: FlutterResult] = [:]
   private static let closing = DispatchGroup()
   private static var terminationDraining = false
   private static var held = HeldSecondaryWindows()
@@ -171,6 +172,15 @@ enum ChildWindows {
     held.restore(ids: ids, windowForId: { open[$0] })
   }
 
+  static func closeAllOpenWindows() {
+    let pending = pendingOpens
+    pendingOpens.removeAll()
+    for result in pending.values {
+      result(FlutterError(code: "closing", message: nil, details: nil))
+    }
+    closeWindows(ids: orderedOpenIds()) {}
+  }
+
   static func closeWindows(ids: [String], completion: @escaping () -> Void) {
     held.removeAll()
     for id in ids {
@@ -189,7 +199,10 @@ enum ChildWindows {
   ) {
     guard !terminationDraining else { return result(FlutterError(code: "closing", message: nil, details: nil)) }
     if let pending = draining[id] {
+      let requestId = UUID()
+      pendingOpens[requestId] = result
       pending.notify(queue: .main) {
+        guard let result = pendingOpens.removeValue(forKey: requestId) else { return }
         open(main: main, id: id, title: title, argument: argument, presentation: presentation, result: result)
       }
       return

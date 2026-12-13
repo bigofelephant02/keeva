@@ -16,6 +16,9 @@ import 'local_ipc_relay.dart';
 
 BigInt _now() => BigInt.from(DateTime.now().millisecondsSinceEpoch);
 
+bool usesSeparateSettingsWindow(TargetPlatform platform) =>
+    platform == TargetPlatform.macOS || platform == TargetPlatform.windows;
+
 bool usesDesktopWindows(TargetPlatform platform) => switch (platform) {
   TargetPlatform.macOS ||
   TargetPlatform.windows ||

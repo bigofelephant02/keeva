@@ -825,6 +825,7 @@ void main() {
       };
       api.menuItems = [
         BoundMenuItemView(
+          visible: true,
           id: id,
           action: action,
           enabled: true,
@@ -897,6 +898,7 @@ void main() {
       };
       api.menuItems = [
         BoundMenuItemView(
+          visible: true,
           id: id,
           action: menuAction,
           enabled: true,

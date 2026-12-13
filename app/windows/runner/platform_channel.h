@@ -18,6 +18,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <unordered_map>
+#include <utility>
 
 #include "file_store.h"
 #include "local_ipc.h"
@@ -92,14 +94,18 @@ class PlatformChannel {
   void EmitMenuSelected(const std::string& reference);
   void EmitLocalIpcEvent(LocalIpcEventPayload payload);
   void EmitWindowInsetsIfChanged();
-  void DeliverWindowArgument(std::string argument);
+  void DeliverWindowArgument(std::string window_id, std::string argument);
+  void EmitSecondaryWindowInsets(const std::string& window_id, const WindowChromeInsets& insets);
+  void BeginSecondaryWindowDrain(const std::string& window_id, int64_t view_id, std::function<void()> finish);
+  void CancelSecondaryWindowDrain(const std::string& window_id);
+  bool OnSecondaryWindowDrainTimeout(UINT_PTR timer);
   void ReceiveFileDrop(std::wstring path);
   void BeginCloseCoordination(
       std::string_view kind, const std::vector<std::string>& secondary_window_ids);
   void InvokeRequestClose(
       const std::string& request_id,
       const std::string& scope,
-      std::function<void(bool)> on_reply);
+      std::function<void(bool)> on_reply, std::optional<std::string> window_id = std::nullopt);
   void BeginWindowDrain(const char* method_name, std::function<void()> on_done);
   void OnTerminationDrainTimeout();
   void OnApprovedCloseMessage();
@@ -120,13 +126,20 @@ class PlatformChannel {
   std::unique_ptr<flutter::EventChannel<flutter::EncodableValue>> events_;
   std::unique_ptr<flutter::EventSink<flutter::EncodableValue>> event_sink_;
   std::mutex sink_mutex_;
-  std::vector<std::string> pending_window_arguments_;
+  std::vector<std::pair<std::string, std::string>> pending_window_arguments_;
 
   std::shared_ptr<DroppedFileHandles> drops_;
   std::shared_ptr<SaveGrantStore> grants_;
   std::shared_ptr<WindowsSecureStore> secure_store_;
   std::shared_ptr<LocalIpcServer> local_ipc_;
   std::shared_ptr<ChannelCallbackState> callback_state_;
+  struct SecondaryDrain {
+    UINT_PTR timer;
+    std::shared_ptr<bool> settled;
+    std::function<void()> complete;
+  };
+  std::unordered_map<std::string, SecondaryDrain> secondary_drains_;
+  UINT_PTR next_secondary_timer_ = 1002;
   bool termination_draining_ = false;
   std::function<void()> drain_timeout_callback_;
   std::optional<WindowChromeInsets> last_insets_;

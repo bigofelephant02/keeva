@@ -160,6 +160,7 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   (bool, bool)? _textKey;
   Map<String, bool>? _published;
   Map<String, String>? _publishedReferences;
+  Map<String, bool>? _publishedVisibility;
   bool? _isCurrentRoute;
   bool get _desktop => usesDesktopWindows(defaultTargetPlatform);
   bool get _hasMenuBar => hasSystemMenuBar(defaultTargetPlatform);
@@ -288,14 +289,23 @@ class NativeMenuHostState extends State<NativeMenuHost> {
     final references = {
       for (final item in snapshot.items) item.id: item.reference,
     };
+    final visibility = {
+      for (final item in snapshot.items) item.id: item.visible,
+    };
     final unchanged =
         mapEquals(_published, enabled) &&
-        mapEquals(_publishedReferences, references);
+        mapEquals(_publishedReferences, references) &&
+        mapEquals(_publishedVisibility, visibility);
     _published = enabled;
     _publishedReferences = references;
+    _publishedVisibility = visibility;
     final publish = !_hasMenuBar || unchanged
         ? Future<void>.value()
-        : widget.platform.setMenuItems(enabled, references: references);
+        : widget.platform.setMenuItems(
+            enabled,
+            references: references,
+            visibility: visibility,
+          );
     try {
       await Future.wait([publish, widget.host.run(snapshot.reply)]);
     } on MissingPluginException {
@@ -312,6 +322,7 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   void _clearPublished() {
     _published = null;
     _publishedReferences = null;
+    _publishedVisibility = null;
   }
 
   Future<void> _triggerShortcut(MenuItemActionView command) async {

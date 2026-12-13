@@ -71,15 +71,20 @@ private final class StubWindowHost: WindowChannelHost {
   var secureInputStatus: OSStatus? = noErr
   var secureInputTransitions: [Bool] = []
   var updatedMenuReferences: [String: String]?
+  var updatedHiddenMenuIds: Set<String>?
+  var updateMenuItemsResult = true
   var statusItemResult = true
   var lastStatusItemArguments: Any?
   var activateResult = true
   var hideResult = true
   var terminationResult = true
   var closeSecondaryResult = true
+  var closeSecondaryWindowsResult = true
+  var closeSecondaryWindowsCount = 0
   var stateNotifyCount = 0
   var dragCount = 0
   var doubleClickCount = 0
+  var windowControlActions: [String] = []
   var appliedPresentations: [WindowPresentation] = []
   var openSecondaryRequests: [(main: String, id: String, title: String, argument: String?, presentation: WindowPresentation)] = []
   var promptWindowCloseRequests: [(requestId: String, windowId: String, scope: String)] = []
@@ -96,9 +101,10 @@ private final class StubWindowHost: WindowChannelHost {
     return secureInputStatus
   }
 
-  func updateMenuReferences(_ references: [String: String]) -> Bool {
+  func updateMenuItems(references: [String: String], hiddenIds: Set<String>) -> Bool {
     updatedMenuReferences = references
-    return true
+    updatedHiddenMenuIds = hiddenIds
+    return updateMenuItemsResult
   }
 
   func setStatusItem(_ arguments: Any?) -> Bool {
@@ -126,6 +132,10 @@ private final class StubWindowHost: WindowChannelHost {
     reply(.success(nil))
   }
   func closeSecondaryWindow() -> Bool { closeSecondaryResult }
+  func closeSecondaryWindows() -> Bool {
+    closeSecondaryWindowsCount += 1
+    return closeSecondaryWindowsResult
+  }
   func promptWindowClose(requestId: String, windowId: String, scope: String, reply: @escaping PlatformReply) {
     promptWindowCloseRequests.append((requestId, windowId, scope))
     switch promptWindowCloseOutcome {
@@ -153,6 +163,10 @@ private final class StubWindowHost: WindowChannelHost {
   func currentWindowChromeMetrics() -> WindowChromeMetrics? { metrics }
   func startWindowDrag() { dragCount += 1 }
   func performTitlebarDoubleClick() { doubleClickCount += 1 }
+  func performWindowControl(_ action: String) -> Bool {
+    windowControlActions.append(action)
+    return ["minimize", "maximize", "close"].contains(action)
+  }
 }
 
 private final class StubBiometricContext: BiometricAuthContext {
@@ -605,7 +619,7 @@ final class PlatformChannelHandlersTests: XCTestCase {
     _ = try invoke(windowHandler, method: "setSecureInputActive", arguments: ["active": true]).get()
     XCTAssertEqual(windowHost.secureInputTransitions, [true])
     _ = try invoke(windowHandler, method: "setMenuItems", arguments: [
-      "items": [["id": "save", "enabled": true, "reference": "ref-1"]],
+      "items": [["id": "save", "enabled": true, "visible": true, "reference": "ref-1"]],
     ]).get()
     XCTAssertEqual(windowHost.updatedMenuReferences, ["save": "ref-1"])
     _ = try invoke(windowHandler, method: "setStatusItem", arguments: nil).get()
@@ -692,8 +706,8 @@ final class PlatformChannelHandlersTests: XCTestCase {
       "captureScreenImage", "pickPhotoImage", "captureCameraImage", "setStatusItem", "activateWindow",
       "hideWindow", "requestApplicationTermination", "openURL", "openWebAuth", "revealInFileManager",
       "openWindow", "closeWindow", "stateChanged", "windowInsets", "startWindowDrag",
-      "performTitlebarDoubleClick", "setSecureInputActive", "setMenuItems", "setWindowPresentation",
-      "promptWindowClose", "hideSecondaryWindow", "restoreSecondaryWindows", "completeTermination",
+      "performTitlebarDoubleClick", "performWindowControl", "setSecureInputActive", "setMenuItems", "setWindowPresentation",
+      "promptWindowClose", "hideSecondaryWindow", "restoreSecondaryWindows", "completeTermination", "closeSecondaryWindows",
     ]
     for method in expectedMethods {
       let claimedBy = allHandlers.filter { handler in
@@ -771,6 +785,73 @@ final class PlatformChannelHandlersTests: XCTestCase {
       "prompt": "Unlock vault",
     ]).get() as? PlatformBytes
     XCTAssertEqual(read, PlatformBytes(Data([5, 6])))
+  }
+
+  func testMenuItemsForwardVisibilityAndReferencesWithoutInferringBusinessState() throws {
+    let host = StubWindowHost()
+    let handler = WindowChannelHandler(host: host)
+    _ = try invoke(handler, method: "setMenuItems", arguments: [
+      "items": [
+        ["id": "opaque-a", "enabled": true, "visible": true, "reference": "ref-a"],
+        ["id": "opaque-b", "enabled": false, "visible": false, "reference": "ref-b"],
+        ["id": "opaque-c", "enabled": true, "visible": false, "reference": "ref-c"],
+        ["id": "opaque-d", "enabled": false, "visible": true],
+      ],
+    ]).get()
+    XCTAssertEqual(host.updatedMenuReferences, ["opaque-a": "ref-a", "opaque-c": "ref-c"])
+    XCTAssertEqual(host.updatedHiddenMenuIds, Set(["opaque-b", "opaque-c"]))
+
+    _ = try invoke(handler, method: "setMenuItems", arguments: ["items": []]).get()
+    XCTAssertEqual(host.updatedMenuReferences, [:])
+    XCTAssertEqual(host.updatedHiddenMenuIds, Set<String>())
+  }
+
+  func testMenuItemsRejectLegacyMapAndNonBooleanVisibilityAtomically() throws {
+    let host = StubWindowHost()
+    let handler = WindowChannelHandler(host: host)
+    for invalid: Any? in [
+      nil,
+      ["items": ["opaque": true]],
+      ["items": [["id": "opaque", "enabled": true, "reference": "ref"]]],
+      ["items": [["id": "opaque", "enabled": true, "visible": 1, "reference": "ref"]]],
+      ["items": [["id": "opaque", "enabled": true, "visible": "true", "reference": "ref"]]],
+      ["items": [
+        ["id": "good", "enabled": true, "visible": false, "reference": "ref"],
+        ["id": "bad", "enabled": true],
+      ]],
+    ] {
+      guard case .failure(let error) = try invoke(handler, method: "setMenuItems", arguments: invalid) else {
+        return XCTFail("Malformed menu projection must fail")
+      }
+      XCTAssertEqual(error, .invalidArgument)
+      XCTAssertNil(host.updatedMenuReferences)
+      XCTAssertNil(host.updatedHiddenMenuIds)
+    }
+    host.updateMenuItemsResult = false
+    guard case .failure(let error) = try invoke(handler, method: "setMenuItems", arguments: ["items": []]) else {
+      return XCTFail("Missing menu host must fail")
+    }
+    XCTAssertEqual(error, .invalidArgument)
+  }
+
+  func testCloseSecondaryWindowsRequiresMainHostAndReturnsUnsupported() throws {
+    let host = StubWindowHost()
+    let handler = WindowChannelHandler(host: host)
+    _ = try invoke(handler, method: "closeSecondaryWindows").get()
+    XCTAssertEqual(host.closeSecondaryWindowsCount, 1)
+    host.isMainWindow = false
+    guard case .failure(let secondaryError) = try invoke(handler, method: "closeSecondaryWindows") else {
+      return XCTFail("Secondary host must not close peer windows")
+    }
+    XCTAssertEqual(secondaryError, .unsupported)
+    XCTAssertEqual(host.closeSecondaryWindowsCount, 1)
+    host.isMainWindow = true
+    host.closeSecondaryWindowsResult = false
+    guard case .failure(let unavailableError) = try invoke(handler, method: "closeSecondaryWindows") else {
+      return XCTFail("Unavailable main host must fail")
+    }
+    XCTAssertEqual(unavailableError, .unsupported)
+    XCTAssertEqual(host.closeSecondaryWindowsCount, 2)
   }
 
   func testWindowHandlerCloseCoordinationForwardsAndRejectsInvalidOrMissingHandlerWithoutFallback() throws {

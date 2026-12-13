@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14)
-project(keelune_windows_tests LANGUAGES CXX)
+project(keelune_windows_tests LANGUAGES CXX RC)
 
 enable_testing()
 add_definitions(-DUNICODE -D_UNICODE)
@@ -16,6 +16,8 @@ add_executable(keelune_windows_tests
   "../runner/single_instance.cpp"
   "../runner/tray_icon.cpp"
   "../runner/web_auth.cpp"
+  "../runner/win32_window.cpp"
+  "../runner/Runner.rc"
   "windows_host_test.cpp"
 )
 
@@ -25,8 +27,18 @@ target_compile_definitions(keelune_windows_tests PRIVATE
   "_HAS_EXCEPTIONS=0"
   "NOMINMAX"
   "KEELUNE_WINDOWS_APP_ICON_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/../runner/resources/app_icon.ico\""
+  "KEELUNE_WINDOWS_TRAY_ICON_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/../runner/resources/tray_icon.ico\""
 )
-target_include_directories(keelune_windows_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../runner")
+set(KEELUNE_FLUTTER_EPHEMERAL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../flutter/ephemeral"
+  CACHE PATH "Flutter Windows engine headers and import library")
+target_include_directories(keelune_windows_tests PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../runner" "${KEELUNE_FLUTTER_EPHEMERAL_DIR}")
+target_link_libraries(keelune_windows_tests PRIVATE
+  "${KEELUNE_FLUTTER_EPHEMERAL_DIR}/flutter_windows.dll.lib" "comctl32.lib" "dwmapi.lib")
+add_custom_command(TARGET keelune_windows_tests POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${KEELUNE_FLUTTER_EPHEMERAL_DIR}/flutter_windows.dll"
+    "$<TARGET_FILE_DIR:keelune_windows_tests>/flutter_windows.dll")
 target_link_libraries(keelune_windows_tests PRIVATE
   "advapi32.lib"
   "bcrypt.lib"
