@@ -162,7 +162,7 @@ class KButton extends StatelessWidget {
         final glass = ui.liquid && enabled;
         final inverted =
             glass && kind == KButtonKind.tonal && invertOnHover && hovered;
-        final face = glass ? _liquidFace(ui, fill, ink, inverted) : null;
+        final face = glass ? _liquidFace(ui, fill, inverted) : null;
         final surface = _surface(
           ui: ui,
           fill: inverted ? c.primary : fill,
@@ -210,11 +210,11 @@ class KButton extends StatelessWidget {
           : _actionGradient(
               invertOnHover
                   ? Color.lerp(fill, accent, KStateOpacity.tonalAccentTop)!
-                  : Color.lerp(fill, c.surface, KStateOpacity.buttonTop)!,
+                  : Color.lerp(fill, c.highlight, ui.liquidTone.tonalTopAlpha)!,
               Color.lerp(
                 fill,
-                accent,
-                invertOnHover
+                ui.dark ? c.surface : accent,
+                invertOnHover && !ui.dark
                     ? KStateOpacity.tonalAccentBottom
                     : ui.liquidTone.tonalBottomAlpha,
               )!,
@@ -227,23 +227,27 @@ class KButton extends StatelessWidget {
       ),
       boxShadow: [
         KShadow.tonalButton.resolve(
-          accent.withValues(alpha: ui.liquidTone.tonalShadowAlpha),
+          ui
+              .buttonShadow(accent)
+              .withValues(alpha: ui.liquidTone.tonalShadowAlpha),
         ),
       ],
     );
   }
 
-  BoxDecoration? _liquidFace(KUi ui, Color fill, Color ink, bool inverted) {
+  BoxDecoration? _liquidFace(KUi ui, Color fill, bool inverted) {
     final c = ui.colors;
     if (kind == KButtonKind.primary || kind == KButtonKind.destructive) {
       return BoxDecoration(
         gradient: _actionGradient(
-          Color.lerp(fill, ink, KStateOpacity.buttonTop)!,
+          Color.lerp(fill, c.highlight, KStateOpacity.buttonTop)!,
           fill,
         ),
         boxShadow: [
           KShadow.button.resolve(
-            fill.withValues(alpha: ui.liquidTone.buttonShadowAlpha),
+            ui
+                .buttonShadow(fill)
+                .withValues(alpha: ui.liquidTone.buttonShadowAlpha),
           ),
         ],
       );

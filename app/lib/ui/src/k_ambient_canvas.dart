@@ -53,7 +53,13 @@ class KAmbientCanvas extends StatelessWidget {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     return RepaintBoundary(
       child: CustomPaint(
-        painter: _AmbientPainter(ui.colors, ui.liquidTone, _kind, ui.liquid),
+        painter: _AmbientPainter(
+          ui.colors,
+          ui.liquidTone,
+          _kind,
+          ui.liquid,
+          ui.dark,
+        ),
         child: Padding(
           padding: EdgeInsets.only(bottom: bottomInset),
           child: MediaQuery.removeViewInsets(
@@ -68,9 +74,15 @@ class KAmbientCanvas extends StatelessWidget {
 }
 
 class _AmbientPainter extends CustomPainter {
-  const _AmbientPainter(this.colors, this.tone, this.kind, this.liquid);
+  const _AmbientPainter(
+    this.colors,
+    this.tone,
+    this.kind,
+    this.liquid,
+    this.dark,
+  );
   final _CanvasKind kind;
-  final bool liquid;
+  final bool liquid, dark;
   final KColors colors;
   final KLiquidTone tone;
 
@@ -99,10 +111,12 @@ class _AmbientPainter extends CustomPainter {
       case _CanvasKind.workspace when liquid:
         base.shader = KSurfaceGradient(
           KLiquid.workspaceCanvasAngle,
-          colors: [colors.surface, colors.container],
+          colors: dark
+              ? [colors.container, colors.canvasBase]
+              : [colors.surface, colors.container],
         ).createShader(bounds);
       case _CanvasKind.workspace || _CanvasKind.access:
-        base.color = liquid ? colors.containerHigh : colors.container;
+        base.color = liquid ? colors.canvasBase : colors.container;
     }
     canvas.drawRect(bounds, base);
   }
@@ -115,26 +129,46 @@ class _AmbientPainter extends CustomPainter {
         1,
         .09,
         .57,
-        colors.rose.withValues(alpha: tone.orbRose),
+        colors.orb3.withValues(alpha: tone.orbRose),
       );
       _drawWash(
         canvas,
         .27,
         1.05,
         .53,
-        colors.teal.withValues(alpha: tone.orbTeal),
+        colors.orb2.withValues(alpha: tone.orbTeal),
       );
       _drawWash(
         canvas,
         .01,
         .06,
         .43,
-        colors.primary.withValues(alpha: tone.orbPrimary),
+        colors.orb1.withValues(alpha: tone.orbPrimary),
       );
     } else if (kind == _CanvasKind.settings) {
-      _drawWash(canvas, .18, 1, .58, colors.tealC);
-      _drawWash(canvas, .92, .18, .52, colors.roseC);
-      _drawWash(canvas, .06, 0, .62, colors.primaryContainer);
+      _drawWash(
+        canvas,
+        .18,
+        1,
+        .58,
+        dark ? colors.orb2.withValues(alpha: tone.orbTeal) : colors.tealC,
+      );
+      _drawWash(
+        canvas,
+        .92,
+        .18,
+        .52,
+        dark ? colors.orb3.withValues(alpha: tone.orbRose) : colors.roseC,
+      );
+      _drawWash(
+        canvas,
+        .06,
+        0,
+        .62,
+        dark
+            ? colors.orb1.withValues(alpha: tone.orbPrimary)
+            : colors.primaryContainer,
+      );
     } else {
       _drawEllipse(
         canvas,
@@ -142,7 +176,7 @@ class _AmbientPainter extends CustomPainter {
         .83,
         .55,
         .66,
-        colors.orange.withValues(alpha: tone.secondary),
+        colors.orb4.withValues(alpha: tone.secondary),
         .75,
       );
       _drawEllipse(
@@ -151,7 +185,7 @@ class _AmbientPainter extends CustomPainter {
         .89,
         .68,
         .69,
-        colors.rose.withValues(alpha: tone.secondary),
+        colors.orb3.withValues(alpha: tone.secondary),
         .77,
       );
       _drawEllipse(
@@ -160,7 +194,7 @@ class _AmbientPainter extends CustomPainter {
         .34,
         .63,
         .70,
-        colors.teal.withValues(alpha: tone.secondary),
+        colors.orb2.withValues(alpha: tone.secondary),
         .80,
       );
       _drawEllipse(
@@ -169,7 +203,7 @@ class _AmbientPainter extends CustomPainter {
         .18,
         .69,
         .83,
-        colors.primary.withValues(alpha: tone.ambient),
+        colors.orb1.withValues(alpha: tone.ambient),
         .76,
       );
     }
@@ -208,5 +242,6 @@ class _AmbientPainter extends CustomPainter {
       colors != oldDelegate.colors ||
       tone != oldDelegate.tone ||
       kind != oldDelegate.kind ||
-      liquid != oldDelegate.liquid;
+      liquid != oldDelegate.liquid ||
+      dark != oldDelegate.dark;
 }

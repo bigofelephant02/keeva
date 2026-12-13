@@ -227,9 +227,16 @@ class _KInputSurfaceState extends State<KInputSurface> {
           : KRadius.control,
     );
     final restingFill = ui.liquid
-        ? Color.lerp(c.container, c.surface, ui.liquidTone.input)!
+        ? ui.dark
+              ? c.glassInput.withValues(alpha: ui.liquidTone.input)
+              : Color.lerp(c.container, c.surface, ui.liquidTone.input)!
         : c.container;
-    final searchFill = c.surface.withValues(alpha: ui.liquidTone.searchFill);
+    final focusedFill = ui.liquid && ui.dark
+        ? c.glassInput.withValues(alpha: ui.liquidTone.inputFocus)
+        : c.surface;
+    final searchFill = c.glassSurface.withValues(
+      alpha: ui.liquidTone.searchFill,
+    );
     final field = Container(
       key: const Key('k-input-surface'),
       height: growing ? null : extent,
@@ -250,7 +257,7 @@ class _KInputSurfaceState extends State<KInputSurface> {
               color: liquidPill && widget.enabled
                   ? null
                   : focused
-                  ? c.surface
+                  ? focusedFill
                   : widget.enabled
                   ? restingFill
                   : c.containerHigh,
