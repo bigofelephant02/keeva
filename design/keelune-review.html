@@ -818,6 +818,14 @@ body[data-liquid=high]:not([data-contrast=high]) #generator .gen-types label:has
 #standards-view .standard-rules dt {font-weight:600}
 #standards-view .standard-rules dd {margin-top:2px;color:var(--k-on-surface-variant)}
 #standards-view .standard-note {margin-top:var(--k-space-lg);font-size:13px;color:var(--k-on-surface-variant)}
+#standards-view .standard-tray-controls {display:flex;flex-wrap:wrap;gap:var(--k-space-sm);margin-block:var(--k-space-md)}
+#standards-view .standard-tray-controls button {width:auto}
+#standards-view .standard-tray-controls [aria-pressed=true] {outline:var(--k-stroke-border) solid var(--k-primary)}
+#standards-view .standard-tray-menu {display:grid;inline-size:fit-content;max-inline-size:100%;padding:var(--k-space-xs);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-control);background:var(--k-container);color:var(--k-on-surface)}
+#standards-view .standard-tray-menu p {padding:var(--k-space-xs) var(--k-space-md);color:var(--k-on-surface-variant)}
+#standards-view .standard-tray-menu button {min-height:var(--review-hit);padding:var(--k-space-xs) var(--k-space-md);text-align:start;border-radius:var(--k-radius-control);border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+#standards-view .standard-tray-menu button:is(:hover,:focus-visible) {background:var(--k-primary-container);color:var(--k-on-primary-container)}
+#standards-view .standard-tray-menu hr {width:100%;border:0;border-top:var(--k-stroke-border) solid var(--k-outline);margin-block:var(--k-space-xs)}
 @media(max-width:700px) {
   #standards-view {padding:var(--k-space-xl) var(--k-space-lg)}
   #standards-view .standard-grid {grid-template-columns:minmax(0,1fr)}
@@ -3269,6 +3277,7 @@ body[data-device=desktop] #workspace {position:relative}
       <a href="#dashboard" data-review-page="dashboard">Dashboard 与条目编辑</a>
       <a href="#settings" data-review-page="settings">设置</a>
       <a href="#autofill" data-review-page="autofill">自动填充</a>
+      <a href="#installer" data-review-page="installer">安装器</a>
     </nav>
     <div class="review-viewport-controls">
       <div class="review-platform-bar" role="group" aria-label="评审平台切换（仅设计走查）">
@@ -3427,7 +3436,7 @@ Package: @iconify-json/hugeicons@1.2.36.
     <h1 id="standards-title">界面设计标准</h1>
     <p class="standard-intro">使用合成数据评审打开与解锁、工作区、设置和自动填充。正式客户端的接入状态见<a href="../docs/product.md">产品清单</a>。</p>
     <nav class="standard-links" aria-label="设计标准的参考页面">
-      <a href="#access">打开与解锁</a><a href="#dashboard">工作区与条目</a><a href="#settings">设置</a><a href="#autofill">自动填充</a><a href="../docs/ui.md">正式 UI 标准</a>
+      <a href="#access">打开与解锁</a><a href="#dashboard">工作区与条目</a><a href="#settings">设置</a><a href="#autofill">自动填充</a><a href="#installer">安装器</a><a href="../docs/ui.md">正式 UI 标准</a>
     </nav>
   </header>
   <div class="standard-grid">
@@ -3490,6 +3499,26 @@ Package: @iconify-json/hugeicons@1.2.36.
         <div><dt>跨页保持同一状态</dt><dd>解锁进入该库的工作区。从「文件」菜单或通过 ⌘, 打开设置。输入区只撤销文字；工具菜单撤销结构操作。复制倒计时采用应用设置的时长。</dd></div>
         <div><dt>窄屏先保留主操作</dt><dd>布局按 600、840、1200 的可用宽度分档。手机详情可返回原分类。手机首页可关闭设置。桌面可点关闭或按 Esc。编辑条目时，保存位于顶栏。长文本折行后纵向滚动，不横向撑开页面。</dd></div>
       </dl>
+    </article>
+    <article aria-labelledby="std-tray-title">
+      <h2 id="std-tray-title">Windows 托盘右键菜单</h2>
+      <p>左键或双击直接打开主窗口。右键打开系统菜单。</p>
+      <div class="standard-tray-controls" aria-label="托盘预览状态">
+        <button type="button" class="secondary" data-tray-state="locked" aria-pressed="true">已锁定</button>
+        <button type="button" class="secondary" data-tray-state="unlocked" aria-pressed="false">已解锁</button>
+        <button type="button" class="secondary" id="std-tray-activate">模拟左键</button>
+      </div>
+      <div class="standard-tray-menu" role="menu" aria-label="Windows 托盘右键菜单预览">
+        <p id="std-tray-header">示例密码库 · 已锁定</p>
+        <hr role="separator">
+        <button type="button" role="menuitem" data-tray-command="open">打开主窗口</button>
+        <button type="button" role="menuitem" data-tray-command="generator">生成密码</button>
+        <button type="button" role="menuitem" data-tray-command="lock" hidden>锁定密码库</button>
+        <hr role="separator">
+        <button type="button" role="menuitem" data-tray-command="settings">应用设置…</button>
+        <button type="button" role="menuitem" data-tray-command="quit">退出 Keelune</button>
+      </div>
+      <p class="standard-note" id="std-tray-feedback" role="status">合成预览。正式菜单外观由系统决定。</p>
     </article>
     <article>
       <h2>确认、冲突与反馈</h2>
@@ -3845,7 +3874,7 @@ const vaultInfo = (() => {
       </div>
       <div class="review-notes">
         <span>未修改凭据的正常样本可用任意非空输入解锁。换密后请使用新凭据。</span>
-        <span>「打开密码库」统一提供本机文件…、已连接与可添加的远端来源（WebDAV / Dropbox）。自定义 Dropbox App Key 仅在「设置 → 高级」配置；本机文件样本面板只用于演示系统返回结果。</span>
+        <span>「打开密码库」可选本机或远端来源。自定义 Dropbox App Key 位于「设置 → 高级」。</span>
       </div>
       </div>
     </details>
@@ -4069,7 +4098,7 @@ const vaultInfo = (() => {
   </header>
   <form class="remote-form" id="dropbox-appkey-form" novalidate autocomplete="off">
     <div class="remote-body">
-      <p id="dropbox-appkey-status" role="status">当前使用内置默认 App Key</p>
+      <p id="dropbox-appkey-status" role="status">当前：内置 App Key</p>
       <div class="remote-field-card">
         <div class="remote-field">
           <label for="dropbox-appkey-input">自定义 App Key</label>
@@ -4415,7 +4444,7 @@ function remoteManagerRender() {
   $('remote-webdav-submit').textContent=reauth?'更新授权':remoteContext==='settings'?'添加连接':'连接并浏览';
   const customKey=config.customDropboxAppKey;
   const keySummary=customKey.length>8?`${customKey.slice(0,4)}…${customKey.slice(-4)}`:customKey;
-  $('remote-dropbox-subtitle').textContent=customKey?`自定义 App Key · ${keySummary}`:config.hasBuiltinDropboxAppKey?'使用内置默认 App Key':'未配置内置 App Key，请先自定义';
+  $('remote-dropbox-subtitle').textContent=customKey?`自定义 App Key · ${keySummary}`:config.hasBuiltinDropboxAppKey?'内置 App Key':'未配置 App Key';
   for(const id of ['remote-open-local','remote-connect-dropbox','remote-add-webdav'])$(id).disabled=remoteAuthorization;
   const status=$('remote-dropbox-status');status.replaceChildren();status.hidden=!remoteAuthorization;status.classList.toggle('loading',remoteAuthorization);
   if(remoteAuthorization) {
@@ -4690,7 +4719,7 @@ window.reviewRemoteConfig.subscribe(()=>{
 let dropboxKeyTrigger=null;
 function syncDropboxKeyDialog() {
   const cfg=window.reviewRemoteConfig.read();
-  $('dropbox-appkey-status').textContent=cfg.customDropboxAppKey?'当前使用自定义 App Key':cfg.hasBuiltinDropboxAppKey?'当前使用内置默认 App Key':'未配置内置 App Key，请输入自定义 App Key 以使用 Dropbox。';
+  $('dropbox-appkey-status').textContent=cfg.customDropboxAppKey?'当前：自定义 App Key':cfg.hasBuiltinDropboxAppKey?'当前：内置 App Key':'当前：未配置 App Key';
   $('dropbox-appkey-reset').hidden=!cfg.customDropboxAppKey;
 }
 function openDropboxKeyDialog(trigger=null) {
@@ -10299,9 +10328,320 @@ const Panels = (() => {
 
 </script>
 <!-- AutoFill review end -->
+<!-- Installer review start -->
+<style>
+#installer-view {color:var(--k-on-surface);background:var(--k-container);min-height:80vh}
+body[data-device=phone] #installer-view .inst-review {max-width:390px}
+body[data-device=tablet] #installer-view .inst-review {max-width:768px}
+@scope (#installer-view) {
+  *,*::before,*::after {box-sizing:border-box}
+  h1,h2,h3,p {margin:0}
+  button,input,summary {font:inherit;color:inherit}
+  button {cursor:pointer}
+  button:disabled {opacity:var(--k-opacity-disabled);cursor:default}
+  :is(button,input,summary,a):focus-visible {outline:var(--k-stroke-focus) solid var(--k-primary);outline-offset:var(--k-space-xs)}
+  .inst-review {container-type:inline-size;max-width:calc(var(--k-layout-editorMax) + var(--k-space-xxl));margin:auto;padding:var(--k-space-xl)}
+  .inst-toolbar {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--k-space-md);margin-bottom:var(--k-space-xl)}
+  .inst-switch {display:flex;gap:var(--k-space-xs);padding:var(--k-space-xs);border-radius:var(--k-radius-control);background:color-mix(in srgb,var(--k-surface) var(--k-opacity-choiceFill),transparent)}
+  .inst-switch button,.inst-reset {border:0;border-radius:var(--k-radius-chip);background:transparent;padding:var(--k-space-sm) var(--k-space-md);font-size:var(--k-type-infoLabel-size);min-height:var(--k-control-tonalFace)}
+  .inst-switch button[aria-pressed=true] {background:var(--k-primary-container);color:var(--k-on-primary-container);font-weight:var(--k-type-weight-medium)}
+  .inst-reset {display:flex;align-items:center;gap:var(--k-space-xs);color:var(--k-on-surface-variant)}
+  .inst-reset:hover {background:var(--k-hover)}
+  .inst-glyph {width:var(--k-icon-md);height:var(--k-icon-md);flex:none;fill:none;stroke:currentColor;stroke-width:var(--k-icon-stroke);stroke-linecap:round;stroke-linejoin:round}
+  .inst-stage {min-width:0;display:grid;place-items:center;padding-block:var(--k-space-sm) var(--k-space-lg)}
+  .inst-window {width:100%;max-width:680px;overflow:hidden;position:relative;border:var(--k-stroke-border) solid color-mix(in srgb,var(--k-outline) var(--k-opacity-settingsRim),transparent);border-radius:var(--k-radius-dialog);background:var(--k-surface);box-shadow:var(--k-shadow-liquidDialog) color-mix(in srgb,var(--k-shadow-neutral) var(--k-opacity-dialogShadow),transparent);font-size:var(--k-type-entrySubtitle-size);line-height:var(--k-type-entrySubtitle-height)}
+  .inst-window.inst-scope-window {max-width:440px}
+  .inst-titlebar {height:var(--k-control-target);display:flex;align-items:center;justify-content:space-between;padding-inline:var(--k-space-md);gap:var(--k-space-sm);background:color-mix(in srgb,var(--k-container) var(--k-opacity-tonalFill),var(--k-surface));position:relative}
+  .inst-caption {display:flex;align-items:center;gap:var(--k-space-sm);font-size:var(--k-type-infoLabel-size);color:var(--k-on-surface-variant)}
+  .inst-caption img {width:var(--k-icon-sm);height:var(--k-icon-sm)}
+  .inst-close {border:0;background:transparent;display:grid;place-items:center;width:var(--k-control-target);height:var(--k-control-target);border-radius:var(--k-radius-check);color:var(--k-on-surface-variant)}
+  .inst-close:hover {background:var(--k-error-container);color:var(--k-on-error-container)}
+  .inst-traffic {display:flex;gap:var(--k-space-sm);align-items:center}
+  .inst-traffic button,.inst-traffic i {display:block;width:var(--k-icon-sm);height:var(--k-icon-sm);border:0;border-radius:var(--k-radius-pill)}
+  .inst-traffic button {background:var(--k-rose);cursor:pointer}
+  .inst-traffic i:nth-child(2) {background:var(--k-orange)}
+  .inst-traffic i:nth-child(3) {background:var(--k-teal)}
+  .inst-mac-caption {position:absolute;inset-inline:var(--k-control-target);text-align:center;pointer-events:none;font-size:var(--k-type-infoLabel-size);font-weight:var(--k-type-weight-medium)}
+  .inst-layout {display:grid;grid-template-columns:228px minmax(0,1fr);min-height:400px}
+  .inst-layout.inst-plain {grid-template-columns:minmax(0,1fr)}
+  .inst-window[data-os=macos] .inst-layout:not(.inst-plain) {grid-template-columns:196px minmax(0,1fr)}
+  .inst-art {position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(var(--k-liquid-verticalAngle),var(--k-container),var(--k-primary-container));padding:var(--k-space-xl);border-inline-end:var(--k-stroke-border) solid color-mix(in srgb,var(--k-highlight) var(--k-opacity-settingsRim),transparent)}
+  .inst-art::before,.inst-art::after {content:'';position:absolute;z-index:-1;border-radius:var(--k-radius-pill);filter:blur(var(--k-liquid-cardBlur));pointer-events:none}
+  .inst-art::before {width:220px;height:280px;top:-80px;left:-90px;background:color-mix(in srgb,var(--k-orb-1) var(--k-liquid-orbPrimary),transparent);transform:rotate(-25deg)}
+  .inst-art::after {width:260px;height:200px;bottom:-70px;right:-100px;background:color-mix(in srgb,var(--k-orb-2) var(--k-liquid-orbTeal),transparent)}
+  .inst-orbit {position:absolute;width:320px;height:320px;border:var(--k-stroke-border) solid color-mix(in srgb,var(--k-highlight) var(--k-opacity-settingsRim),transparent);border-radius:var(--k-radius-pill);transform:rotate(-25deg) scaleX(.65);pointer-events:none}
+  .inst-orbit + .inst-orbit {transform:rotate(25deg) scaleX(.65)}
+  .inst-mark-wrap {width:124px;height:124px;display:grid;place-items:center;border-radius:var(--k-radius-authCard);background:linear-gradient(var(--k-liquid-actionAngle),color-mix(in srgb,var(--k-highlight) var(--k-opacity-iconHighlight),transparent),color-mix(in srgb,var(--k-glass-surface) var(--k-opacity-subtleTop),transparent));border:var(--k-stroke-border) solid color-mix(in srgb,var(--k-highlight) var(--k-opacity-settingsRim),transparent);box-shadow:var(--k-shadow-liquidCard) color-mix(in srgb,var(--k-shadow-tint) var(--k-opacity-dialogShadow),transparent)}
+  .inst-mark-wrap img {width:var(--k-brand-markSplash);height:var(--k-brand-markSplash);object-fit:contain}
+  .inst-art-name {margin-top:var(--k-space-xl);font-size:var(--k-type-dialogTitle-size);font-weight:var(--k-type-weight-semibold);letter-spacing:.02em;color:var(--k-on-primary-container)}
+  .inst-rail {justify-content:flex-start;align-items:stretch;padding-top:var(--k-space-xxl)}
+  .inst-rail .inst-mark-wrap {width:var(--k-brand-markForm);height:var(--k-brand-markForm);align-self:center;border-radius:var(--k-radius-control)}
+  .inst-rail .inst-mark-wrap img {width:var(--k-brand-markFormCompact);height:var(--k-brand-markFormCompact)}
+  .inst-track {list-style:none;padding:0;margin:var(--k-space-xxl) 0;display:grid;gap:var(--k-space-xl);position:relative}
+  .inst-track li {display:flex;align-items:center;gap:var(--k-space-md);font-size:var(--k-type-infoLabel-size);color:var(--k-on-surface-variant);position:relative}
+  .inst-track li:not(:last-child)::after {content:'';position:absolute;top:var(--k-icon-fieldMark);left:calc(var(--k-icon-fieldMark) / 2);height:var(--k-space-xl);width:var(--k-stroke-border);background:var(--k-outline)}
+  .inst-track span {display:grid;place-items:center;width:var(--k-icon-fieldMark);height:var(--k-icon-fieldMark);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-pill);background:color-mix(in srgb,var(--k-surface) var(--k-opacity-choiceSelected),transparent);font-size:var(--k-type-infoLabel-size);z-index:1}
+  .inst-track li[aria-current=step] {font-weight:var(--k-type-weight-medium);color:var(--k-primary)}
+  .inst-track li[aria-current=step] span {background:var(--k-primary);color:var(--k-on-primary);border-color:var(--k-primary);box-shadow:var(--k-shadow-fieldFocus) color-mix(in srgb,var(--k-primary) var(--k-opacity-subtleTop),transparent)}
+  .inst-track li.inst-past span {color:var(--k-teal);border-color:var(--k-teal)}
+  .inst-main {min-width:0;display:flex;flex-direction:column;background:var(--k-surface)}
+  .inst-content {flex:1;min-width:0;padding:var(--k-space-xxl);display:flex;flex-direction:column;justify-content:center;gap:var(--k-space-xl);animation:inst-enter var(--k-motion-press) ease-out}
+  .inst-content h2 {font-size:var(--k-type-pageTitle-size);line-height:var(--k-type-pageTitle-height);font-weight:var(--k-type-weight-semibold);letter-spacing:-.02em}
+  .inst-subtitle {color:var(--k-on-surface-variant);font-size:var(--k-type-entrySubtitle-size);line-height:var(--k-type-entrySubtitle-height)}
+  .inst-titlegroup {display:grid;gap:var(--k-space-sm)}
+  .inst-badge {display:inline-flex;align-items:center;gap:var(--k-space-sm);align-self:flex-start;padding:var(--k-space-xs) var(--k-space-sm);border-radius:var(--k-radius-pill);background:var(--k-container);color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size);font-variant-numeric:tabular-nums}
+  .inst-facts {display:flex;flex-wrap:wrap;gap:var(--k-space-md);font-size:var(--k-type-infoLabel-size);color:var(--k-on-surface-variant)}
+  .inst-facts span {display:flex;align-items:center;gap:var(--k-space-xs)}
+  .inst-facts .inst-glyph {width:var(--k-icon-sm);height:var(--k-icon-sm);color:var(--k-primary)}
+  .inst-footer {display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:var(--k-space-sm);padding:var(--k-space-lg) var(--k-space-xl);border-top:var(--k-stroke-border) solid color-mix(in srgb,var(--k-outline) var(--k-opacity-settingsRim),transparent)}
+  .inst-button {display:inline-flex;justify-content:center;align-items:center;gap:var(--k-space-sm);min-width:var(--k-control-buttonMinWidth);min-height:var(--k-control-field);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-control);background:var(--k-surface);padding:var(--k-space-sm) var(--k-space-lg);font-size:var(--k-type-entrySubtitle-size);font-weight:var(--k-type-weight-medium);transition:background var(--k-motion-feedback),transform var(--k-motion-feedback)}
+  .inst-button:hover:not(:disabled) {background:var(--k-hover)}
+  .inst-button:active:not(:disabled) {transform:scale(var(--k-control-pressScale))}
+  .inst-primary {background:var(--k-primary);color:var(--k-on-primary);border-color:var(--k-primary);box-shadow:var(--k-shadow-button) color-mix(in srgb,var(--k-shadow-tint) var(--k-opacity-dialogShadow),transparent)}
+  .inst-primary:hover:not(:disabled) {background:color-mix(in srgb,var(--k-primary) 90%,var(--k-on-primary))}
+  .inst-quiet {border-color:transparent;background:transparent;color:var(--k-on-surface-variant)}
+  .inst-danger {background:var(--k-error);color:var(--k-on-error);border-color:var(--k-error)}
+  .inst-danger:hover:not(:disabled) {background:color-mix(in srgb,var(--k-error) 90%,var(--k-on-error))}
+  .inst-spacer {flex:1}
+  .inst-choices {display:grid;gap:var(--k-space-md)}
+  .inst-choice {display:flex;align-items:center;gap:var(--k-space-md);padding:var(--k-space-lg);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-row);cursor:pointer;transition:background var(--k-motion-feedback),border-color var(--k-motion-feedback)}
+  .inst-choice:hover {background:var(--k-hover)}
+  .inst-choice:has(input:checked) {border-color:var(--k-primary);background:color-mix(in srgb,var(--k-primary-container) var(--k-opacity-choiceSelected),var(--k-surface));box-shadow:var(--k-shadow-fieldFocus) color-mix(in srgb,var(--k-primary) var(--k-opacity-subtleTop),transparent)}
+  .inst-choice > .inst-glyph {width:var(--k-icon-lg);height:var(--k-icon-lg);color:var(--k-primary)}
+  .inst-choice strong {display:block;font-weight:var(--k-type-weight-medium)}
+  .inst-choice small {display:block;color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size);margin-top:var(--k-space-xs)}
+  .inst-choice input {margin-inline-start:auto;accent-color:var(--k-primary);flex:none}
+  .inst-field {display:grid;gap:var(--k-space-sm)}
+  .inst-field > label {font-size:var(--k-type-infoLabel-size);color:var(--k-on-surface-variant)}
+  .inst-pathrow {display:flex;align-items:center;gap:var(--k-space-sm);padding:var(--k-space-sm) var(--k-space-md);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-control);background:var(--k-container)}
+  .inst-pathrow input {min-width:0;flex:1;border:0;background:transparent;font-size:var(--k-type-infoLabel-size);padding-block:var(--k-space-sm)}
+  .inst-pathrow button {display:grid;place-items:center;border:0;background:transparent;color:var(--k-on-surface-variant);min-width:var(--k-control-tonalFace);min-height:var(--k-control-tonalFace);border-radius:var(--k-radius-chip)}
+  .inst-toggle {display:flex;justify-content:space-between;align-items:center;gap:var(--k-space-lg);min-height:var(--k-control-settingsRow);font-size:var(--k-type-infoLabel-size);cursor:pointer}
+  .inst-toggle input {appearance:none;flex:none;width:var(--k-control-switchTrackWidth);height:var(--k-control-switchTrackHeight);border-radius:var(--k-radius-pill);background:var(--k-outline);position:relative;border:var(--k-stroke-border) solid transparent;transition:background var(--k-motion-feedback);cursor:pointer}
+  .inst-toggle input::after {content:'';position:absolute;width:var(--k-control-switchThumb);height:var(--k-control-switchThumb);inset-block-start:var(--k-control-switchPad);inset-inline-start:var(--k-control-switchPad);border-radius:var(--k-radius-pill);background:var(--k-surface);box-shadow:var(--k-shadow-switchThumb) color-mix(in srgb,var(--k-shadow-neutral) var(--k-opacity-switchThumbShadow),transparent);transition:transform var(--k-motion-feedback)}
+  .inst-toggle input:checked {background:var(--k-primary)}
+  .inst-toggle input:checked::after {transform:translateX(calc(var(--k-control-switchTrackWidth) - var(--k-control-switchThumb) - var(--k-control-switchPad) * 2 - var(--k-stroke-border) * 2));background:var(--k-on-primary)}
+  .inst-code {display:block;overflow-wrap:anywhere;font-size:var(--k-type-infoLabel-size);font-family:ui-monospace,Consolas,monospace;color:var(--k-on-surface-variant)}
+  .inst-target {display:flex;align-items:center;gap:var(--k-space-lg);padding:var(--k-space-lg);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-row);background:var(--k-container)}
+  .inst-target > .inst-glyph {width:var(--k-icon-lg);height:var(--k-icon-lg);color:var(--k-primary)}
+  .inst-target div {min-width:0;flex:1;display:grid;gap:var(--k-space-xs)}
+  .inst-target strong {font-weight:var(--k-type-weight-medium)}
+  .inst-state-mark {align-self:flex-start;width:var(--k-icon-entrySlotDetail);height:var(--k-icon-entrySlotDetail);display:grid;place-items:center;border-radius:var(--k-radius-emptyMark);color:var(--k-teal);background:var(--k-teal-c);box-shadow:var(--k-shadow-fieldFocus) color-mix(in srgb,var(--k-teal) var(--k-opacity-subtleTop),transparent)}
+  .inst-state-mark .inst-glyph {width:var(--k-icon-lg);height:var(--k-icon-lg)}
+  .inst-state-mark.inst-amber {color:var(--k-orange);background:var(--k-orange-c);box-shadow:none}
+  .inst-state-mark.inst-rose {color:var(--k-error);background:var(--k-error-container);box-shadow:none}
+  .inst-progress {width:100%;height:var(--k-control-sliderTrack);border:0;appearance:none;border-radius:var(--k-radius-pill);overflow:hidden;background:var(--k-container-high);accent-color:var(--k-primary)}
+  .inst-progress::-webkit-progress-bar {background:var(--k-container-high);border-radius:var(--k-radius-pill)}
+  .inst-progress::-webkit-progress-value {background:linear-gradient(90deg,var(--k-primary),var(--k-teal));border-radius:var(--k-radius-pill);transition:width var(--k-motion-repeatGuard) ease}
+  .inst-progress-line {display:flex;align-items:center;justify-content:space-between;font-size:var(--k-type-infoLabel-size);color:var(--k-on-surface-variant);margin-bottom:var(--k-space-md);font-variant-numeric:tabular-nums}
+  .inst-progress-steps {list-style:none;padding:0;margin:var(--k-space-xl) 0 0;display:flex;gap:var(--k-space-sm);justify-content:space-between}
+  .inst-progress-steps li {display:grid;justify-items:center;gap:var(--k-space-sm);color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size)}
+  .inst-progress-steps li::before {content:'';width:var(--k-icon-passwordDot);height:var(--k-icon-passwordDot);border-radius:var(--k-radius-pill);background:var(--k-outline)}
+  .inst-progress-steps li[data-lit=true] {color:var(--k-primary)}
+  .inst-progress-steps li[data-lit=true]::before {background:var(--k-primary);box-shadow:var(--k-shadow-fieldFocus) color-mix(in srgb,var(--k-primary) var(--k-opacity-subtleTop),transparent)}
+  .inst-simple-list {display:grid;gap:var(--k-space-md);font-size:var(--k-type-infoLabel-size)}
+  .inst-simple-list span,.inst-safe {display:flex;align-items:center;gap:var(--k-space-sm)}
+  .inst-simple-list .inst-glyph {color:var(--k-on-surface-variant)}
+  .inst-safe {font-size:var(--k-type-infoLabel-size);color:var(--k-teal)}
+  .inst-safe .inst-glyph {width:var(--k-icon-sm);height:var(--k-icon-sm)}
+  .inst-stepnav {display:flex;flex-wrap:wrap;justify-content:center;gap:var(--k-space-md);margin:var(--k-space-md) 0}
+  .inst-stepnav button {border:0;background:transparent;color:var(--k-on-surface-variant);padding:var(--k-space-xs);font-size:var(--k-type-infoLabel-size)}
+  .inst-stepnav button[aria-pressed=true] {color:var(--k-primary);font-weight:var(--k-type-weight-medium)}
+  .inst-review-extra {display:flex;align-items:center;justify-content:flex-end;gap:var(--k-space-sm);font-size:var(--k-type-infoLabel-size);color:var(--k-on-surface-variant)}
+  .inst-drawer {margin-top:var(--k-space-lg);border-top:var(--k-stroke-border) solid var(--k-outline);padding-top:var(--k-space-md);font-size:var(--k-type-infoLabel-size);color:var(--k-on-surface-variant)}
+  .inst-drawer summary {cursor:pointer;min-height:var(--k-control-target);display:list-item;align-content:center}
+  .inst-audit {padding:var(--k-space-lg) 0;display:grid;gap:var(--k-space-md)}
+  .inst-audit dl {display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--k-space-sm) var(--k-space-lg);margin:0}
+  .inst-audit dd {margin:0;overflow-wrap:anywhere}
+  .inst-audit dt {font-weight:var(--k-type-weight-medium)}
+  .inst-dialog {width:min(calc(100% - var(--k-space-xxl)),var(--k-layout-dialogMax));border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-dialog);background:var(--k-surface);color:var(--k-on-surface);padding:var(--k-space-xl);box-shadow:var(--k-shadow-liquidDialog) color-mix(in srgb,var(--k-shadow-neutral) var(--k-opacity-dialogShadow),transparent)}
+  .inst-dialog::backdrop {background:var(--k-scrim);backdrop-filter:blur(var(--k-liquid-backdropBlur))}
+  .inst-dialog h2 {font-size:var(--k-type-dialogTitle-size);line-height:var(--k-type-dialogTitle-height);font-weight:var(--k-type-weight-semibold)}
+  .inst-dialog p {margin-top:var(--k-space-sm);font-size:var(--k-type-entrySubtitle-size);color:var(--k-on-surface-variant)}
+  .inst-dialog-actions {display:flex;justify-content:flex-end;gap:var(--k-space-sm);margin-top:var(--k-space-xl)}
+  .inst-permission {padding:var(--k-space-xxl);animation:inst-enter var(--k-motion-press) ease-out}
+  .inst-permission-head {display:flex;align-items:center;gap:var(--k-space-lg);margin-bottom:var(--k-space-xl)}
+  .inst-permission-head > .inst-glyph {width:var(--k-icon-lg);height:var(--k-icon-lg);color:var(--k-primary)}
+  @keyframes inst-enter {from {opacity:0;transform:translateY(var(--k-brand-introRise))}to {opacity:1;transform:translateY(0)}}
+  @container (max-width:560px) {
+    .inst-layout,.inst-window[data-os=macos] .inst-layout:not(.inst-plain) {grid-template-columns:minmax(0,1fr)}
+    .inst-art:not(.inst-rail) {flex-direction:row;gap:var(--k-space-lg);padding:var(--k-space-lg);border-inline-end:0;border-bottom:var(--k-stroke-border) solid var(--k-outline)}
+    .inst-art:not(.inst-rail) .inst-mark-wrap {width:var(--k-brand-markForm);height:var(--k-brand-markForm);border-radius:var(--k-radius-control)}
+    .inst-art:not(.inst-rail) .inst-mark-wrap img {width:var(--k-brand-markFormCompact);height:var(--k-brand-markFormCompact)}
+    .inst-art-name {margin:0;font-size:var(--k-type-infoTitle-size)}
+    .inst-rail {display:none}
+    .inst-layout {min-height:0}
+    .inst-content {padding:var(--k-space-xl);min-height:320px}
+    .inst-window[data-os=macos] .inst-content {min-height:0;justify-content:flex-start;gap:var(--k-space-lg)}
+    .inst-content h2 {font-size:var(--k-type-dialogTitle-size)}
+    .inst-footer {padding:var(--k-space-md);gap:var(--k-space-xs)}
+    .inst-button {padding-inline:var(--k-space-md)}
+    .inst-audit dl {grid-template-columns:minmax(0,1fr)}
+    .inst-audit dd {margin-bottom:var(--k-space-sm)}
+  }
+  @media(max-width:600px) {.inst-review {padding:var(--k-space-lg)}.inst-toolbar {justify-content:flex-start}}
+  @media(prefers-reduced-motion:reduce) {*,*::before,*::after {animation:none!important;transition:none!important}}
+  @media(forced-colors:active) {.inst-art,.inst-mark-wrap,.inst-state-mark,.inst-choice {background:Canvas;color:CanvasText}.inst-primary,.inst-danger {background:Highlight;color:HighlightText}.inst-toggle input {appearance:auto}.inst-toggle input::after {display:none}}
+}
+</style>
+<section id="installer-view" hidden aria-label="安装器交互设计稿">
+  <div class="inst-review">
+    <div class="inst-toolbar">
+      <div class="inst-switch" role="group" aria-label="安装器平台"><button type="button" data-inst-platform="windows">Windows</button><button type="button" data-inst-platform="macos">macOS</button></div>
+      <div class="inst-switch" role="group" aria-label="安装器场景"><button type="button" data-inst-scene="install">安装</button><button type="button" data-inst-scene="upgrade">升级</button><button type="button" data-inst-scene="conflict">冲突</button><button type="button" data-inst-scene="uninstall">卸载</button></div>
+      <button type="button" class="inst-reset" data-inst-action="reset" aria-label="重置当前场景">↻ 重置</button>
+    </div>
+    <div class="inst-stage"></div>
+    <nav class="inst-stepnav" aria-label="评审步骤"></nav>
+    <label class="inst-review-extra" hidden><input type="checkbox" data-inst-field="exited">模拟已退出</label>
+    <details class="inst-drawer"><summary>系统写入与平台边界</summary><div class="inst-audit"></div></details>
+    <dialog class="inst-dialog" aria-labelledby="inst-cancel-title"><h2 id="inst-cancel-title">取消安装？</h2><p>退出当前安装向导。</p><div class="inst-dialog-actions"><button type="button" class="inst-button" data-inst-action="keep">继续安装</button><button type="button" class="inst-button inst-quiet" data-inst-action="confirm-cancel">取消安装</button></div></dialog>
+    <dialog class="inst-dialog inst-permission" aria-label="系统授权流程示意"><div class="inst-permission-head"></div><div class="inst-dialog-actions"></div></dialog>
+  </div>
+</section>
 <script>
 (() => {
-  const views = Object.fromEntries(['standards','access','dashboard','settings','autofill'].map(key=>[key,document.getElementById(key+'-view')]));
+  'use strict';
+  const root = document.getElementById('installer-view');
+  const stage = root.querySelector('.inst-stage'), audit = root.querySelector('.inst-audit'), stepnav = root.querySelector('.inst-stepnav');
+  const cancelDialog = root.querySelector('.inst-dialog:not(.inst-permission)'), permission = root.querySelector('.inst-permission');
+  const state = {platform:'macos',scene:'install',step:'welcome',scope:'user',path:'',shortcut:false,launch:false,exited:false,progress:0};
+  const macSteps = [['welcome','介绍'],['options','位置'],['progress','安装'],['done','完成']];
+  const winSteps = [['scope','范围'],['welcome','安装'],['options','选项'],['progress','进度'],['done','完成']];
+  let timer=null,opener=null;
+  const escape = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const isMac = () => state.platform==='macos';
+  const verb = () => state.scene==='upgrade'?'更新':state.scene==='uninstall'?'卸载':'安装';
+  const defaultPath = () => isMac()?'/Applications/Keeva.app':state.scope==='all'?'C:\\Program Files\\Keeva':'%LocalAppData%\\Programs\\Keeva';
+  const paths = {user:'<circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M16 5a3 3 0 0 1 0 6M22 21v-2a6 6 0 0 0-4-6"/>',shield:'<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/><path d="m8 12 3 3 5-6"/>',check:'<path d="m5 12 4 4L19 6"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>',trash:'<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>',drive:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18M7 17h.01M11 17h.01"/>',key:'<circle cx="8" cy="8" r="4"/><path d="m11 11 10 10M16 16l3-3M19 19l3-3"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',reset:'<path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/>',arrow:'<path d="M4 12h16m-5-5 5 5-5 5"/>',box:'<path d="m12 3 9 5v10l-9 4-9-4V8zM3 8l9 5 9-5M12 13v9"/>'};
+  const glyph = name => `<svg class="inst-glyph" viewBox="0 0 24 24" aria-hidden="true">${paths[name]}</svg>`;
+  const button = (text,action,kind='',disabled=false) => `<button type="button" class="inst-button ${kind}" data-inst-action="${action}" ${disabled?'disabled':''}>${text}</button>`;
+  const toggle = (field,text) => `<label class="inst-toggle"><span>${text}</span><input type="checkbox" role="switch" data-inst-field="${field}" ${state[field]?'checked':''}></label>`;
+  const title = (heading,subtitle='') => `<div class="inst-titlegroup"><h2>${heading}</h2>${subtitle?`<p class="inst-subtitle">${subtitle}</p>`:''}</div>`;
+  const mark = (name,tone='') => `<div class="inst-state-mark ${tone}">${glyph(name)}</div>`;
+  const safe = `<p class="inst-safe">${glyph('shield')}密码库与密钥文件不会被删除。</p>`;
+  function stop() {if(timer!==null)clearInterval(timer);timer=null;}
+  function closeDialogs() {if(cancelDialog.open)cancelDialog.close();if(permission.open)permission.close();}
+  function reset() {
+    stop();closeDialogs();
+    Object.assign(state,{step:state.scene==='conflict'?'blocked':state.scene==='uninstall'?'uninstall':!isMac()&&state.scene==='install'?'scope':'welcome',scope:'user',shortcut:false,launch:false,exited:false,progress:0});
+    state.path=defaultPath();root.querySelector('[data-inst-field=exited]').checked=false;render();
+  }
+  function art() {
+    const image='<div class="inst-mark-wrap"><img src="keeplune-mark.png" alt=""></div>';
+    if(!isMac()) return `<aside class="inst-art"><i class="inst-orbit"></i><i class="inst-orbit"></i>${image}<div class="inst-art-name">Keeva</div></aside>`;
+    const current=Math.max(0,macSteps.findIndex(([key])=>key===state.step));
+    return `<aside class="inst-art inst-rail">${image}<ol class="inst-track">${macSteps.map(([key,label],i)=>`<li ${i===current?'aria-current="step"':''} class="${i<current?'inst-past':''}"><span>${i<current?'✓':i+1}</span>${label}</li>`).join('')}</ol></aside>`;
+  }
+  function caption() {
+    const label=`${verb()} Keeva`;
+    return isMac()?`<header class="inst-titlebar"><div class="inst-traffic"><button type="button" data-inst-action="cancel" aria-label="关闭安装器"></button><i aria-hidden="true"></i><i aria-hidden="true"></i></div><span class="inst-mac-caption">${label}</span></header>`:`<header class="inst-titlebar"><span class="inst-caption"><img src="keeplune-mark.png" alt="">${label}</span><button type="button" class="inst-close" data-inst-action="cancel" aria-label="关闭安装器">${glyph('close')}</button></header>`;
+  }
+  function content() {
+    switch(state.step) {
+      case 'scope': return title('为谁安装？')+`<div class="inst-choices"><label class="inst-choice">${glyph('user')}<span><strong>仅为我安装</strong><small>推荐 · 免管理员权限</small></span><input type="radio" name="inst-scope" value="user" ${state.scope==='user'?'checked':''}></label><label class="inst-choice">${glyph('users')}<span><strong>为所有用户安装</strong><small>需要管理员权限</small></span><input type="radio" name="inst-scope" value="all" ${state.scope==='all'?'checked':''}></label></div>`;
+      case 'welcome': return state.scene==='upgrade'?`<span class="inst-badge">1.0.0 ${glyph('arrow')} 1.1.0</span>${title('更新 Keeva','保留现有位置与设置。')}<div class="inst-target">${glyph('box')}<div><strong>Keeva</strong><code class="inst-code">${escape(state.path)}</code></div></div>`:`<span class="inst-badge">v1.1.0 · ${isMac()?'Apple 芯片':'x64'}</span>${title('安装 Keeva','本地 KeePass 密码库。')}<div class="inst-facts"><span>${glyph(isMac()?'drive':state.scope==='all'?'users':'user')}${isMac()?'应用程序':state.scope==='all'?'所有用户':'当前用户'}</span></div>`;
+      case 'options': return isMac()?`${title('安装位置')}<div class="inst-target">${glyph('drive')}<div><strong>应用程序</strong><code class="inst-code">/Applications/Keeva.app</code></div></div><span class="inst-badge">120 MB</span>`:`${title('安装选项')}<div class="inst-field"><label for="inst-path">安装位置</label><div class="inst-pathrow"><input id="inst-path" data-inst-field="path" type="text" value="${escape(state.path)}"><button type="button" data-inst-action="default" aria-label="恢复默认位置" title="恢复默认位置">${glyph('reset')}</button></div></div><div>${toggle('shortcut','创建桌面快捷方式')}</div>`;
+      case 'progress': return `${title(`正在${verb()}`)}<div><div class="inst-progress-line"><span data-inst-progress-text>${state.scene==='uninstall'?'移除程序':'写入程序'}</span><span data-inst-progress-value>${state.progress}%</span></div><progress class="inst-progress" max="100" value="${state.progress}" aria-label="安装进度"></progress><ol class="inst-progress-steps"><li data-lit="true">程序</li><li data-lit="false">配置</li><li data-lit="false">完成</li></ol></div>`;
+      case 'done': return `${mark('check')}${title(state.scene==='uninstall'?'已卸载':isMac()?'安装完成':'Keeva 已就绪',isMac()&&state.scene!=='uninstall'?'从「应用程序」打开 Keeva。':'')}${state.scene==='uninstall'?'':`<code class="inst-code">${escape(state.path)}</code>${isMac()?'':toggle('launch','打开 Keeva')}`}`;
+      case 'blocked': return `${mark('clock','inst-amber')}${title('Keeva 正在运行','请先保存修改并退出应用，再重试。')}`;
+      case 'uninstall': return `${mark('trash','inst-rose')}${title('卸载 Keeva')}<div class="inst-simple-list"><span>${glyph('box')}移除 Keeva 程序</span><span>${glyph('shield')}清理系统关联</span></div>${safe}${isMac()?'<div class="inst-pathrow"><code class="inst-code">make uninstall-macos</code><button type="button" data-inst-action="copy" aria-label="复制卸载命令" title="复制命令">'+glyph('box')+'</button></div>':''}`;
+      case 'cancelled': return `${title('已取消')}<p class="inst-subtitle">可随时重新开始。</p>`;
+      case 'closed': return `${mark('check')}${title('已完成')}`;
+    }
+  }
+  function footer() {
+    switch(state.step) {
+      case 'scope': return button('取消','cancel','inst-quiet')+button('继续','scope-next','inst-primary');
+      case 'welcome': return button('取消','cancel','inst-quiet')+'<span class="inst-spacer"></span>'+(!isMac()&&state.scene==='install'?button('自定义位置…','options','inst-quiet'):'')+button(state.scene==='upgrade'?'更新':isMac()?'继续':'安装',state.scene==='upgrade'||!isMac()?'install':'options','inst-primary');
+      case 'options': return button('返回','welcome','inst-quiet')+'<span class="inst-spacer"></span>'+button('安装','install','inst-primary');
+      case 'progress': return '<span class="inst-subtitle">'+verb()+'中…</span>';
+      case 'done': return button(isMac()||state.scene==='uninstall'?'关闭':'完成','finish','inst-primary');
+      case 'blocked': return button('取消','cancel','inst-quiet')+button('重试','retry','inst-primary');
+      case 'uninstall': return button('取消','cancel')+button(isMac()?'关闭':'卸载',isMac()?'finish':'uninstall-go',isMac()?'inst-quiet':'inst-danger');
+      case 'cancelled': case 'closed': return button('重新开始','reset','inst-primary');
+    }
+  }
+  function renderAudit() {
+    const registry=state.scope==='all'?'HKLM':'HKCU';
+    audit.innerHTML=`<dl><dt>目标</dt><dd><code>${escape(state.path)}</code></dd><dt>系统关联</dt><dd>安装时自动配置，卸载时按归属清理，无用户开关。</dd><dt>目标协议</dt><dd><code>keeva://</code>${isMac()?'':` · <code>${registry}\\Software\\Classes\\keeva</code>`}</dd><dt>目标主机</dt><dd>${isMac()?'<code>/Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keeva.json</code>':`<code>${registry}\\Software\\Google\\Chrome\\NativeMessagingHosts\\tech.taicheng.keeva</code>`}</dd><dt>可定制</dt><dd>品牌侧幅、介绍与完成内容、安装选项。</dd><dt>原生控制</dt><dd>窗口框架、模式选择、系统授权与安装进度。</dd></dl><p>现行原生代码仍用 <code>keelune://</code> 与 <code>tech.taicheng.keelune</code>，目标标识待整体改名。Chrome 或扩展未安装不影响登记；登记不等于安装扩展或完成配对。</p><p>本页仅为交互设计，授权浮层不是真实系统弹窗。版本、空间与进度为合成样本；原生素材尺寸与裁切须另行验证。macOS 卸载为独立流程，不是 PKG 页面。</p><p>未签名 Windows 包不保证发布者身份。缺失运行库可能需要系统授权。<a href="../docs/features/installer.md">设计与实现速查</a></p>`;
+  }
+  function render() {
+    const plain=['scope','blocked','uninstall','cancelled','closed'].includes(state.step)||state.step==='options'&&!isMac();
+    stage.innerHTML=`<article class="inst-window ${state.step==='scope'?'inst-scope-window':''}" data-os="${state.platform}" aria-label="${state.platform==='windows'?'Windows':'macOS'} 安装器">${caption()}<div class="inst-layout ${plain?'inst-plain':''}">${plain?'':art()}<div class="inst-main"><div class="inst-content">${content()}</div><footer class="inst-footer">${footer()}</footer></div></div></article>`;
+    const steps=state.scene==='install'?(isMac()?macSteps:winSteps):[['welcome','确认'],['progress',verb()],['done','完成']];
+    stepnav.hidden=['conflict','uninstall'].includes(state.scene);
+    stepnav.innerHTML=steps.map(([key,label])=>`<button type="button" data-inst-step="${key}" aria-pressed="${state.step===key}">${label}</button>`).join('');
+    for(const node of root.querySelectorAll('[data-inst-platform]'))node.setAttribute('aria-pressed',String(node.dataset.instPlatform===state.platform));
+    for(const node of root.querySelectorAll('[data-inst-scene]'))node.setAttribute('aria-pressed',String(node.dataset.instScene===state.scene));
+    root.querySelector('.inst-review-extra').hidden=state.step!=='blocked';renderAudit();
+    if(state.step==='uninstall')stage.querySelector('.inst-footer [data-inst-action=cancel]').focus({preventScroll:true});
+  }
+  function setStep(next) {stop();closeDialogs();state.step=next;render();}
+  function startProgress() {
+    stop();closeDialogs();state.step='progress';state.progress=0;render();
+    const phases=state.scene==='uninstall'?['移除程序','清理系统关联','完成卸载']:['写入程序','完成系统配置','校验完成'];
+    timer=setInterval(()=>{
+      state.progress=Math.min(100,state.progress+5);
+      stage.querySelector('progress').value=state.progress;
+      stage.querySelector('[data-inst-progress-value]').textContent=state.progress+'%';
+      stage.querySelector('[data-inst-progress-text]').textContent=phases[Math.min(2,Math.floor(state.progress/35))];
+      for(const [i,node] of [...stage.querySelectorAll('.inst-progress-steps li')].entries())node.dataset.lit=String(state.progress>=i*35);
+      if(state.progress===100){stop();state.step='done';render();stage.querySelector('[data-inst-action=finish]').focus({preventScroll:true});}
+    },140);
+  }
+  function authorize(kind,source) {
+    opener=source;permission.dataset.kind=kind;
+    permission.querySelector('.inst-permission-head').innerHTML=`${glyph('key')}<div>${title(kind==='uac'?'允许安装 Keeva？':'安装 Keeva',kind==='uac'?'为所有用户安装。':'「安装器」正在尝试安装新软件。')}</div>`;
+    permission.querySelector('.inst-dialog-actions').innerHTML=button(kind==='uac'?'否':'取消','deny')+button(kind==='uac'?'是':'继续安装','permit','inst-primary');
+    permission.showModal();permission.querySelector('[data-inst-action=deny]').focus();
+  }
+  function cancel(source) {
+    if(state.step==='progress')return;
+    if(['uninstall','done','closed','cancelled'].includes(state.step)){setStep(state.step==='uninstall'?'cancelled':'closed');return;}
+    opener=source;cancelDialog.querySelector('h2').textContent=`取消${verb()}？`;
+    cancelDialog.querySelector('[data-inst-action=keep]').textContent=`继续${verb()}`;
+    cancelDialog.querySelector('[data-inst-action=confirm-cancel]').textContent=`取消${verb()}`;
+    cancelDialog.showModal();cancelDialog.querySelector('[data-inst-action=keep]').focus();
+  }
+  for(const modal of [cancelDialog,permission])modal.addEventListener('cancel',event=>{event.preventDefault();modal.close();opener?.focus();});
+  root.addEventListener('click',async event=>{
+    const node=event.target.closest('button');if(!node||node.disabled)return;
+    if(node.dataset.instPlatform){state.platform=node.dataset.instPlatform;reset();window.reviewPlatform?.set(state.platform);return;}
+    if(node.dataset.instScene){state.scene=node.dataset.instScene;reset();return;}
+    if(node.dataset.instStep){node.dataset.instStep==='progress'?startProgress():setStep(node.dataset.instStep);return;}
+    switch(node.dataset.instAction){
+      case 'reset':reset();break;
+      case 'scope-next':state.scope==='all'?authorize('uac',node):setStep('welcome');break;
+      case 'options':case 'welcome':setStep(node.dataset.instAction);break;
+      case 'default':state.path=defaultPath();render();break;
+      case 'install':isMac()?authorize('mac',node):startProgress();break;
+      case 'permit':permission.dataset.kind==='uac'?setStep('welcome'):startProgress();break;
+      case 'deny':permission.close();opener?.focus();break;
+      case 'uninstall-go':startProgress();break;
+      case 'retry':if(state.exited)setStep(isMac()?'welcome':'scope');else{stage.querySelector('.inst-subtitle').textContent='应用仍在运行，请退出后重试。';stage.querySelector('.inst-subtitle').setAttribute('role','status');}break;
+      case 'cancel':cancel(node);break;
+      case 'keep':cancelDialog.close();opener?.focus();break;
+      case 'confirm-cancel':setStep('cancelled');break;
+      case 'finish':setStep('closed');break;
+      case 'copy':try{await navigator.clipboard.writeText('make uninstall-macos');node.title='已复制';node.innerHTML=glyph('check');}catch{node.title='请选择命令后复制';}break;
+    }
+  });
+  root.addEventListener('input',event=>{
+    const field=event.target.dataset.instField;
+    if(field){state[field]=event.target.type==='checkbox'?event.target.checked:event.target.value;renderAudit();}
+    if(event.target.name==='inst-scope'){state.scope=event.target.value;state.path=defaultPath();renderAudit();}
+  });
+  function syncPlatform(){const next=window.reviewPlatform?.read();if(['windows','macos'].includes(next)&&state.platform!==next){state.platform=next;reset();}}
+  window.reviewInstaller=Object.freeze({enter(){syncPlatform();render();},leave(){stop();closeDialogs();if(state.step==='progress'){state.step=state.scene==='uninstall'?'uninstall':'welcome';state.progress=0;}},syncPlatform});
+  window.addEventListener('pagehide',()=>window.reviewInstaller.leave());state.path=defaultPath();
+})();
+</script>
+<!-- Installer review end -->
+
+<script>
+(() => {
+  const views = Object.fromEntries(['standards','access','dashboard','settings','autofill','installer'].map(key=>[key,document.getElementById(key+'-view')]));
   const links = document.querySelectorAll('[data-review-page]');
   const presetGroup = document.getElementById('global-presets');
   const presetButtons = reviewTheme.presets.map(([id,label,light,dark]) => {
@@ -10393,6 +10733,7 @@ const Panels = (() => {
     else lastPhonePlatform = next;
     writePref('platform', next);
     syncPlatformControls();
+    window.reviewInstaller?.syncPlatform?.();
     if (syncDevice) {
       applyDevice(desktopPlatforms.includes(next) ? 'desktop' : 'phone', {syncSettings, syncPlatform:false});
     } else if (syncSettings) {
@@ -11055,6 +11396,7 @@ const Panels = (() => {
   function display(page, category) {
     if (shown === 'settings' && page !== shown) window.reviewSettings.leave();
     if (shown === 'autofill' && page !== shown) window.reviewAutofill.leave();
+    if (shown === 'installer' && page !== shown) window.reviewInstaller.leave();
     if (shown === 'dashboard' && page !== shown) window.dispatchEvent(new CustomEvent('review-workspace-leave',{detail:{to:page}}));
     if (page === 'settings' && shown !== page) {
       settingsOrigin = shown ?? (window.reviewWorkspace.locked ? 'access' : 'dashboard');
@@ -11076,6 +11418,7 @@ const Panels = (() => {
     if (page === 'settings') window.reviewSettings.enter(category, settingsOrigin === 'access');
     if (page === 'dashboard') window.reviewStructure?.sync();
     if (page === 'autofill') window.reviewAutofill.enter();
+    if (page === 'installer') window.reviewInstaller.enter();
     window.dispatchEvent(new Event('review-route'));
     window.dispatchEvent(new Event('resize'));
     if (leavingSettings) {
@@ -11151,7 +11494,7 @@ const Panels = (() => {
     文件:['newEntry','save','-','newVault','openVault','vaultSettings','reload','-','lock','close'],
     编辑:['undo','redo','-','cut','copy','paste','delete','selectAll','-','edit','trash','search'],
     显示:['sidebar','-','fullscreen'],窗口:['minimize','zoom','front'],帮助:['help'],
-    常驻:['open','generate','lock','settings','-','quit']};
+    常驻:['open','generate','lock','-','settings','quit']};
   let mainState='visible',settingsInFront=false,trigger=null,textTarget=null;
   const modal=()=>Boolean(document.querySelector('dialog[open]'));
   const viewingMain=()=>nav.page==='dashboard' && mainState==='visible';
@@ -11244,6 +11587,8 @@ const Panels = (() => {
     if(unlocked()) return workspace.name+' · '+(draft()?'已解锁 · 正在编辑':byId('access').value==='read'?'已解锁 · 只读':'已解锁');
     return window.reviewAccess.name?window.reviewAccess.name+' · 已锁定':'未打开密码库';
   }
+  const vaultActions=new Set(['newEntry','save','vaultSettings','reload','lock','edit','trash','search','sidebar']);
+  const visible=id=>unlocked() || (['undo','redo'].includes(id)?hasText():!vaultActions.has(id));
   function addItem(id){
     if(id==='-'){menu.append(document.createElement('hr'));return;}
     const item=document.createElement('button');item.type='button';item.setAttribute('role','menuitem');item.dataset.command=id;
@@ -11254,14 +11599,15 @@ const Panels = (() => {
     openMenu(groups.lastElementChild,'帮助',true);
     const input=document.createElement('input');input.type='search';input.placeholder='搜索菜单命令';input.setAttribute('aria-label',input.placeholder);
     menu.replaceChildren(input);
-    const update=()=>{while(input.nextSibling) input.nextSibling.remove();const value=input.value.trim();if(value)for(const id of Object.keys(actions))if(id!=='help' && actions[id][0].includes(value))addItem(id);};
+    const update=()=>{while(input.nextSibling) input.nextSibling.remove();const value=input.value.trim();if(value)for(const id of Object.keys(actions))if(id!=='help' && visible(id) && actions[id][0].includes(value))addItem(id);};
     input.oninput=update;input.focus();
   }
   function openMenu(source,name,force=false){
     if(menu.matches(':popover-open')) {const same=source===trigger;menu.hidePopover();if(same && !force)return;}
     window.reviewStructure.sync();trigger=source;menu.replaceChildren();
     if(name==='常驻'){const line=document.createElement('p');line.className='mac-status-line';line.textContent=stateLine();menu.append(line);addItem('-');}
-    for(const id of menus[name])addItem(id);
+    const items=menus[name].filter(id=>id==='-' || visible(id));
+    for(let i=0;i<items.length;i++)if(items[i]!=='-' || i>0 && i<items.length-1 && items[i-1]!=='-')addItem(items[i]);
     menu.setAttribute('aria-label',name);menu.showPopover();source.setAttribute('aria-expanded','true');
     const rect=source.getBoundingClientRect();menu.style.left=Math.max(6,Math.min(rect.left,innerWidth-menu.offsetWidth-6))+'px';menu.style.top=(rect.bottom+2)+'px';
     menu.querySelector('button:enabled')?.focus({preventScroll:true});
@@ -11286,6 +11632,38 @@ const Panels = (() => {
     event.preventDefault();event.stopPropagation();if(enabled(id))actions[id][2]();
   },true);
   window.reviewDesktop=Object.freeze({available,requestClose});redraw();
+})();
+</script>
+<script>
+(() => {
+  const view=document.getElementById('standards-view');
+  const menu=view.querySelector('.standard-tray-menu');
+  const feedback=document.getElementById('std-tray-feedback');
+  let unlocked=false;
+  function render() {
+    document.getElementById('std-tray-header').textContent='示例密码库 · '+(unlocked?'已解锁':'已锁定');
+    menu.querySelector('[data-tray-command=lock]').hidden=!unlocked;
+    for(const button of view.querySelectorAll('[data-tray-state]'))button.setAttribute('aria-pressed',String((button.dataset.trayState==='unlocked')===unlocked));
+  }
+  view.addEventListener('click',event=>{
+    const stateButton=event.target.closest('[data-tray-state]');
+    if(stateButton) {unlocked=stateButton.dataset.trayState==='unlocked';render();feedback.textContent=unlocked?'显示锁定密码库命令。':'隐藏依赖密码库的命令。';return;}
+    const command=event.target.closest('[data-tray-command]')?.dataset.trayCommand;
+    if(!command)return;
+    if(command==='lock') {unlocked=false;render();menu.querySelector('[data-tray-command=open]').focus();}
+    feedback.textContent={open:'主窗口已激活。',generator:'已打开密码生成器。',lock:'密码库已锁定，主窗口返回锁定页。',settings:'已打开应用设置。',quit:'已请求退出。'}[command];
+  });
+  document.getElementById('std-tray-activate').onclick=()=>{feedback.textContent='主窗口已激活，不打开托盘菜单。';};
+  menu.addEventListener('keydown',event=>{
+    if(!['ArrowUp','ArrowDown','Home','End','Escape'].includes(event.key))return;
+    event.preventDefault();
+    if(event.key==='Escape') {document.getElementById('std-tray-activate').focus();return;}
+    const items=[...menu.querySelectorAll('button:not([hidden])')];
+    const index=items.indexOf(document.activeElement);
+    const next=event.key==='Home'?0:event.key==='End'?items.length-1:(index+(event.key==='ArrowDown'?1:-1)+items.length)%items.length;
+    items[next].focus();
+  });
+  render();
 })();
 </script>
 </body>
