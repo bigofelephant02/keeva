@@ -1,6 +1,6 @@
 # H5 设计稿说明
 
-项目只维护一份统一 [H5 设计稿](../../design/keelune-review.html)。顶部提供五个页签：[设计标准](../../design/keelune-review.html#standards)、[打开与解锁](../../design/keelune-review.html#access)、[Dashboard 与条目编辑](../../design/keelune-review.html#dashboard)、[设置](../../design/keelune-review.html#settings)、[自动填充](../../design/keelune-review.html#autofill)。
+项目只维护一份统一 [H5 设计稿](../../design/keelune-review.html)。顶部提供六个页签：[设计标准](../../design/keelune-review.html#standards)、[打开与解锁](../../design/keelune-review.html#access)、[Dashboard 与条目编辑](../../design/keelune-review.html#dashboard)、[设置](../../design/keelune-review.html#settings)、[自动填充](../../design/keelune-review.html#autofill)、[安装器](../../design/keelune-review.html#installer)。
 
 顶部外观栏可切换桌面、平板与[手机预览](../../design/keelune-review.html?device=phone#access)，并切换六套主题、四套图标与两种材质。「预览设置」位于产品窗口外，仅用合成样本模拟只读、读库失败与保存冲突，不进入正式产品。设计定稿后，数值写入 [tokens.json](../../design/tokens.json)，规则同步到 [UI 标准](../ui.md)，流程遵循 [规范索引](../README.md)。
 
@@ -28,3 +28,16 @@
 ## Chrome 自动填充走查
 
 打开 [自动填充页](../../design/keelune-review.html#autofill)，核对六类登录表单候选、跨域名确认、HTTPS 降级拦截、[设置配对确认](../../design/keelune-review.html#settings)、锁库唤起解锁及同源跨页接力。填写规则以 [产品清单 §12](../product.md#12-chrome-自动填充) 为准。
+
+## 安装器走查
+
+打开 [安装器页](../../design/keelune-review.html#installer)，切换 Windows 与 macOS，核对以下场景。原生可定制范围见[桌面安装器规范](../features/installer.md)。
+
+| 场景 | 核对重点 |
+| --- | --- |
+| 首次安装 | Windows 启动范围选择、所有用户的前置 UAC、默认路径与附加项；macOS 固定路径与系统认证边界。 |
+| 覆盖升级 | 保留目录与安装范围、不改密码库、旧清单归属核对。 |
+| 运行中冲突 | 先保存并正常退出应用，再重试；不提供强制关闭。 |
+| 卸载确认 | 明确移除对象，不删密码库与密钥文件，取消为安全默认项。 |
+
+进度、授权与版本均为合成演示。macOS 卸载是独立流程示意，不属于原生 PKG 向导。H5 不能证明真实安装、系统授权或 Chrome 配对可用。
