@@ -21,7 +21,11 @@ add_executable(keelune_windows_tests
 
 target_compile_features(keelune_windows_tests PUBLIC cxx_std_17)
 target_compile_options(keelune_windows_tests PRIVATE /W4 /WX /wd4100 /EHsc /utf-8)
-target_compile_definitions(keelune_windows_tests PRIVATE "_HAS_EXCEPTIONS=0" "NOMINMAX")
+target_compile_definitions(keelune_windows_tests PRIVATE
+  "_HAS_EXCEPTIONS=0"
+  "NOMINMAX"
+  "KEELUNE_WINDOWS_APP_ICON_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/../runner/resources/app_icon.ico\""
+)
 target_include_directories(keelune_windows_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../runner")
 target_link_libraries(keelune_windows_tests PRIVATE
   "advapi32.lib"

@@ -366,6 +366,29 @@ void TestTrayIconPresentation() {
   CHECK(FormatTrayTooltip(L"") == L"Keelune");
   const std::wstring long_header(200, L'A');
   CHECK(FormatTrayTooltip(long_header).size() == 127);
+
+  const auto icon_path = ::Utf16FromUtf8(KEELUNE_WINDOWS_APP_ICON_PATH);
+  CHECK(icon_path.has_value());
+  HICON loaded_ico = static_cast<HICON>(::LoadImageW(
+      nullptr, icon_path->c_str(), IMAGE_ICON,
+      ::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE));
+  CHECK(loaded_ico != nullptr);
+  if (loaded_ico != nullptr) {
+    ::DestroyIcon(loaded_ico);
+  }
+
+  HWND tray_hwnd = ::CreateWindowExW(
+      0, L"STATIC", L"KeeluneTrayTest", 0, 0, 0, 0, 0,
+      nullptr, nullptr, ::GetModuleHandleW(nullptr), nullptr);
+  CHECK(tray_hwnd != nullptr);
+  if (tray_hwnd != nullptr) {
+    keelune::win::TrayIconController tray;
+    tray.Attach(tray_hwnd, WM_APP + 42, [](const std::string&) {}, []() { return false; });
+    CHECK(tray.SetPresentation(valid));
+    CHECK(tray.SetPresentation(std::nullopt));
+    tray.Remove();
+    ::DestroyWindow(tray_hwnd);
+  }
 }
 
 uint32_t ReadBigEndianU32(const std::vector<uint8_t>& bytes, size_t offset) {

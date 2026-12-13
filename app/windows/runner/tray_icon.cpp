@@ -73,9 +73,19 @@ void TrayIconController::Attach(
   on_select_ = std::move(on_select);
   is_blocked_ = std::move(is_blocked);
   taskbar_created_msg_ = ::RegisterWindowMessageW(L"TaskbarCreated");
+  const int small_cx = ::GetSystemMetrics(SM_CXSMICON);
+  const int small_cy = ::GetSystemMetrics(SM_CYSMICON);
   icon_handle_ = static_cast<HICON>(::LoadImageW(
-      ::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON, 0, 0,
-      LR_DEFAULTSIZE | LR_SHARED));
+      ::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+      small_cx, small_cy, LR_SHARED));
+  if (icon_handle_ == nullptr) {
+    icon_handle_ = static_cast<HICON>(::LoadImageW(
+        ::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON, 0, 0,
+        LR_DEFAULTSIZE | LR_SHARED));
+  }
+  if (icon_handle_ == nullptr) {
+    icon_handle_ = ::LoadIconW(nullptr, IDI_APPLICATION);
+  }
 }
 
 bool TrayIconController::SetPresentation(std::optional<TrayItemPresentation> presentation) {
