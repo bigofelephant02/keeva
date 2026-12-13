@@ -175,12 +175,12 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
 
   String _statusSummary() {
     if ((_settings.customDropboxAppKey ?? '').isNotEmpty) {
-      return '当前使用自定义 App Key';
+      return '当前：自定义';
     }
     if (_settings.hasBuiltinDropboxAppKey) {
-      return '当前使用内置默认 App Key';
+      return '当前：内置';
     }
-    return '未配置内置 App Key，请输入自定义 App Key 以使用 Dropbox。';
+    return '当前：未配置';
   }
 
   Widget _buildFooter({required bool canEdit, required bool canReset}) {
@@ -240,7 +240,7 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
       if (!_settings.canChangeDropboxAppKey)
         const KRemoteStatus(
           key: Key('dropbox-app-key-locked-notice'),
-          message: '请先锁定当前 Dropbox 密码库后再修改 App Key。',
+          message: '锁定当前密码库后可修改',
           error: false,
         ),
       KField(
