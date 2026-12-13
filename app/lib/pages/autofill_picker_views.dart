@@ -153,39 +153,55 @@ class AutofillCandidatePickerView extends StatelessWidget {
 
   Widget _buildBody(KUi ui, EdgeInsetsDirectional chrome) {
     final c = ui.colors;
-    return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        KSpace.compactSettingsInset + chrome.start,
-        KSpace.sm,
-        KSpace.compactSettingsInset + chrome.end,
-        0,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SettingsSection(
-            title: '目标来源',
-            child: SettingsRows(children: [SettingsActionRow(title: target)]),
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            KSpace.compactSettingsInset + chrome.start,
+            KSpace.sm,
+            KSpace.compactSettingsInset + chrome.end,
+            KSpace.xl + chrome.bottom,
           ),
-          if (showAppSearch) ...[
-            const SizedBox(height: KSpace.lg),
-            _buildSearchInput(ui, c),
-          ],
-          const SizedBox(height: KSpace.lg),
-          Semantics(
-            header: true,
-            child: Text(
-              searchController.text.trim().isEmpty ? '匹配条目' : '搜索结果',
-              style: ui.style(
-                KTypeTokens.settingsSection,
-                color: c.onSurfaceVariant,
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              SliverToBoxAdapter(
+                child: SettingsSection(
+                  title: '目标来源',
+                  child: SettingsRows(
+                    children: [SettingsActionRow(title: target)],
+                  ),
+                ),
               ),
-            ),
+              if (showAppSearch)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: KSpace.lg),
+                    child: _buildSearchInput(ui, c),
+                  ),
+                ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    top: KSpace.lg,
+                    bottom: KSpace.sm,
+                  ),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      searchController.text.trim().isEmpty ? '匹配条目' : '搜索结果',
+                      style: ui.style(
+                        KTypeTokens.settingsSection,
+                        color: c.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              _buildCandidateList(),
+            ],
           ),
-          const SizedBox(height: KSpace.sm),
-          Expanded(child: _buildCandidateList(chrome)),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -213,11 +229,10 @@ class AutofillCandidatePickerView extends StatelessWidget {
           ),
   );
 
-  Widget _buildCandidateList(EdgeInsetsDirectional chrome) {
+  Widget _buildCandidateList() {
     if (candidates.isEmpty) {
-      return SingleChildScrollView(
-        padding: EdgeInsets.only(bottom: KSpace.xl + chrome.bottom),
-        child: const SettingsRows(
+      return const SliverToBoxAdapter(
+        child: SettingsRows(
           children: [
             SettingsActionRow(
               key: Key('autofill-empty'),
@@ -227,8 +242,7 @@ class AutofillCandidatePickerView extends StatelessWidget {
         ),
       );
     }
-    return ListView.builder(
-      padding: EdgeInsets.only(bottom: KSpace.xl + chrome.bottom),
+    return SliverList.builder(
       itemCount: candidates.length,
       itemBuilder: (context, index) => _PickerCandidateRow(
         item: candidates[index],

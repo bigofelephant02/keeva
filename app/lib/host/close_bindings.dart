@@ -16,7 +16,11 @@ void attachMainCloseHandler({
   required GlobalKey<NavigatorState> navigator,
   required bool Function() canRequestClose,
   required bool Function() hasUnsubmittedInput,
+  Future<bool> Function(Future<bool> Function() request)? runCloseRequest,
   bool Function({required String requestId})? isRequestActive,
+  Future<bool> Function(String id, String scope, String windowId)?
+  onSecondaryRequest,
+  Future<void> Function(String windowId, int? viewId)? onSecondaryWillClose,
 }) {
   final coordinator = CloseCoordinator(
     platform: platform,
@@ -39,7 +43,7 @@ void attachMainCloseHandler({
         _ => null,
       };
       if (target == null) return false;
-      return handleCloseRequest(
+      Future<bool> run() => handleCloseRequest(
         host,
         navigator,
         platform,
@@ -49,8 +53,11 @@ void attachMainCloseHandler({
         hasUnsubmittedInput: hasUnsubmittedInput,
         isRequestActive: isRequestActive,
       );
+      return runCloseRequest != null ? runCloseRequest(run) : run();
     },
     onCoordinateTermination: coordinator.coordinate,
+    onSecondaryRequest: onSecondaryRequest,
+    onSecondaryWillClose: onSecondaryWillClose,
   );
 }
 

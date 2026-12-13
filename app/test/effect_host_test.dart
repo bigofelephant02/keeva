@@ -794,7 +794,12 @@ void main() {
     expect(calls[1].arguments['argument'], 'vault-general');
     expect(calls[2].arguments, {
       'items': [
-        {'id': 'save', 'enabled': true, 'reference': 'synthetic-ref'},
+        {
+          'id': 'save',
+          'enabled': true,
+          'visible': true,
+          'reference': 'synthetic-ref',
+        },
       ],
     });
   });
@@ -806,9 +811,11 @@ void main() {
       return null;
     });
     const item = StatusItemView(
+      primaryReference: 'R-primary',
       header: 'synthetic',
       actions: [
         StatusItemActionView(
+          separatorBefore: false,
           id: 'opaque',
           title: 'Open',
           enabled: true,
@@ -832,12 +839,14 @@ void main() {
     ]);
     expect(calls.first.arguments, {
       'header': 'synthetic',
+      'primaryReference': 'R-primary',
       'actions': [
         {
           'id': 'opaque',
           'title': 'Open',
           'enabled': true,
           'reference': 'R-open',
+          'separatorBefore': false,
         },
       ],
     });

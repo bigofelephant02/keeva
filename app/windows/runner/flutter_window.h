@@ -2,7 +2,7 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
-#include <flutter/flutter_view_controller.h>
+#include <flutter_windows.h>
 
 #include <memory>
 #include <string>
@@ -20,17 +20,17 @@ class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHos
  public:
   FlutterWindow(
       const flutter::DartProject& project,
-      std::string window_id,
-      bool is_secondary,
+      std::wstring data_dir,
       keelune::win::WindowManager* window_manager);
   virtual ~FlutterWindow();
 
   keelune::win::PlatformChannel* channel() const { return platform_channel_.get(); }
   void SuppressNextFrameShow() { suppress_show_ = true; }
   void ClearTrayIcon() { tray_icon_.Remove(); }
+  FlutterDesktopEngineRef engine_ref() const { return engine_; }
 
   HWND GetWindowHandle() const override;
-  bool IsSecondaryWindow() const override { return is_secondary_; }
+  bool IsSecondaryWindow() const override { return false; }
   void ActivateMainWindow() override;
   void HideMainWindow() override;
   void StartWindowDrag() override;
@@ -56,6 +56,7 @@ class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHos
   bool OnCreate() override;
   void OnDestroy() override;
   void OnChromeInsetsChanged() override;
+  void OnDpiChanged() override;
   LRESULT MessageHandler(HWND window, UINT const message, WPARAM const wparam,
                          LPARAM const lparam) noexcept override;
 
@@ -63,11 +64,18 @@ class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHos
   void HandleFileDrop(HDROP drop);
 
   flutter::DartProject project_;
-  std::string window_id_;
-  bool is_secondary_ = false;
+  std::wstring data_dir_;
   keelune::win::WindowManager* window_manager_ = nullptr;
   bool suppress_show_ = false;
-  std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+  struct FrameShowState {
+    FlutterWindow* owner;
+    bool alive = true;
+  };
+  FlutterDesktopEngineRef engine_ = nullptr;
+  FlutterDesktopViewControllerRef controller_ = nullptr;
+  std::shared_ptr<FrameShowState> frame_show_state_ =
+      std::make_shared<FrameShowState>(FrameShowState{this});
+  std::unique_ptr<std::shared_ptr<FrameShowState>> frame_callback_context_;
   std::unique_ptr<keelune::win::PlatformChannel> platform_channel_;
   keelune::win::TrayIconController tray_icon_;
   keelune::win::WebAuthController web_auth_;

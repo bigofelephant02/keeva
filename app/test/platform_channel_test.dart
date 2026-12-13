@@ -220,8 +220,9 @@ void main() {
         windowIds: const ['settings', 'gen'],
       );
       await channel.completeTermination(closeWindowIds: const ['settings']);
+      await channel.closeSecondaryWindows();
 
-      expect(calls, hasLength(6));
+      expect(calls, hasLength(7));
       expect(calls[0].method, 'promptWindowClose');
       expect(calls[0].arguments, {
         'requestId': 'req-1',
@@ -246,6 +247,8 @@ void main() {
       expect(calls[4].arguments, {
         'windowIds': ['settings', 'gen'],
       });
+      expect(calls[6].method, 'closeSecondaryWindows');
+      expect(calls[6].arguments, isNull);
       expect(calls[5].method, 'completeTermination');
       expect(calls[5].arguments, {
         'closeWindowIds': ['settings'],

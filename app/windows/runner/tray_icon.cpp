@@ -61,6 +61,7 @@ std::wstring FormatTrayTooltip(std::wstring_view header) {
 
 TrayIconController::~TrayIconController() {
   Remove();
+  ReleaseIcon();
 }
 
 void TrayIconController::Attach(
@@ -73,18 +74,37 @@ void TrayIconController::Attach(
   on_select_ = std::move(on_select);
   is_blocked_ = std::move(is_blocked);
   taskbar_created_msg_ = ::RegisterWindowMessageW(L"TaskbarCreated");
-  const int small_cx = ::GetSystemMetrics(SM_CXSMICON);
-  const int small_cy = ::GetSystemMetrics(SM_CYSMICON);
-  icon_handle_ = static_cast<HICON>(::LoadImageW(
-      ::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
-      small_cx, small_cy, LR_SHARED));
-  if (icon_handle_ == nullptr) {
-    icon_handle_ = static_cast<HICON>(::LoadImageW(
-        ::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON, 0, 0,
-        LR_DEFAULTSIZE | LR_SHARED));
+  RefreshIcon();
+}
+
+void TrayIconController::ReleaseIcon() {
+  if (owns_icon_ && icon_handle_ != nullptr) {
+    ::DestroyIcon(icon_handle_);
   }
-  if (icon_handle_ == nullptr) {
-    icon_handle_ = ::LoadIconW(nullptr, IDI_APPLICATION);
+  icon_handle_ = nullptr;
+  owns_icon_ = false;
+}
+
+void TrayIconController::RefreshIcon() {
+  const UINT window_dpi = hwnd_ != nullptr ? ::GetDpiForWindow(hwnd_) : 0;
+  const UINT dpi = window_dpi != 0 ? window_dpi : 96;
+  HICON next = static_cast<HICON>(::LoadImageW(
+      ::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_TRAY_ICON), IMAGE_ICON,
+      ::GetSystemMetricsForDpi(SM_CXSMICON, dpi),
+      ::GetSystemMetricsForDpi(SM_CYSMICON, dpi), 0));
+  const bool owned = next != nullptr;
+  if (!owned) {
+    next = ::LoadIconW(nullptr, IDI_APPLICATION);
+  }
+  HICON previous = icon_handle_;
+  const bool previous_owned = owns_icon_;
+  icon_handle_ = next;
+  owns_icon_ = owned;
+  if (installed_) {
+    ApplyToShell();
+  }
+  if (previous_owned && previous != nullptr) {
+    ::DestroyIcon(previous);
   }
 }
 
@@ -153,6 +173,10 @@ void TrayIconController::Remove() {
   presentation_.reset();
 }
 
+void TrayIconController::OnDpiChanged() {
+  RefreshIcon();
+}
+
 void TrayIconController::OnTaskbarCreated() {
   if (presentation_.has_value() && hwnd_ != nullptr) {
     installed_ = false;
@@ -160,42 +184,73 @@ void TrayIconController::OnTaskbarCreated() {
   }
 }
 
+HMENU CreateTrayPopupMenu(const TrayItemPresentation& snapshot) {
+  HMENU menu = ::CreatePopupMenu();
+  if (menu == nullptr) {
+    return nullptr;
+  }
+  bool has_item = false;
+  bool last_separator = false;
+  if (!snapshot.header.empty()) {
+    auto header_w = Utf16FromUtf8(snapshot.header);
+    if (header_w.has_value()) {
+      const std::wstring escaped_header = EscapeMenuAmpersands(*header_w);
+      ::AppendMenuW(menu, MF_STRING | MF_DISABLED | MF_GRAYED, 0, escaped_header.c_str());
+      has_item = true;
+      if (!snapshot.actions.empty()) {
+        ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        last_separator = true;
+      }
+    }
+  }
+  for (size_t i = 0; i < snapshot.actions.size(); ++i) {
+    const auto& action = snapshot.actions[i];
+    if (action.separator_before && has_item && !last_separator) {
+      ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    }
+    auto title_w = Utf16FromUtf8(action.title);
+    const std::wstring escaped_title =
+        title_w.has_value() ? EscapeMenuAmpersands(*title_w) : std::wstring(L"");
+    const UINT flags = MF_STRING | (action.enabled ? MF_ENABLED : (MF_DISABLED | MF_GRAYED));
+    ::AppendMenuW(menu, flags, kMenuCommandBase + static_cast<UINT>(i), escaped_title.c_str());
+    has_item = true;
+    last_separator = false;
+  }
+  return menu;
+}
+
+bool DispatchTrayPrimary(
+    const TrayItemPresentation& presentation,
+    UINT message,
+    bool blocked,
+    const std::function<void(const std::string&)>& on_select) {
+  if (message != WM_LBUTTONUP && message != WM_LBUTTONDBLCLK) {
+    return false;
+  }
+  if (!blocked && !presentation.primary_reference.empty() && on_select) {
+    on_select(presentation.primary_reference);
+  }
+  return true;
+}
+
 void TrayIconController::HandleTrayMessage(LPARAM lparam) {
   const UINT msg = static_cast<UINT>(LOWORD(lparam));
-  if (msg != WM_RBUTTONUP && msg != WM_LBUTTONUP && msg != WM_CONTEXTMENU) {
+  if (msg != WM_RBUTTONUP && msg != WM_LBUTTONUP && msg != WM_LBUTTONDBLCLK &&
+      msg != WM_CONTEXTMENU) {
     return;
   }
   if (menu_open_ || hwnd_ == nullptr || !presentation_.has_value() ||
       (is_blocked_ && is_blocked_())) {
     return;
   }
-
   const TrayItemPresentation snapshot = *presentation_;
-  HMENU menu = ::CreatePopupMenu();
+  if (DispatchTrayPrimary(snapshot, msg, false, on_select_)) {
+    return;
+  }
+  HMENU menu = CreateTrayPopupMenu(snapshot);
   if (menu == nullptr) {
     return;
   }
-
-  if (!snapshot.header.empty()) {
-    auto header_w = Utf16FromUtf8(snapshot.header);
-    if (header_w.has_value()) {
-      const std::wstring escaped_header = EscapeMenuAmpersands(*header_w);
-      ::AppendMenuW(menu, MF_STRING | MF_DISABLED | MF_GRAYED, 0, escaped_header.c_str());
-      if (!snapshot.actions.empty()) {
-        ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-      }
-    }
-  }
-
-  for (size_t i = 0; i < snapshot.actions.size(); ++i) {
-    const auto& action = snapshot.actions[i];
-    auto title_w = Utf16FromUtf8(action.title);
-    const std::wstring escaped_title =
-        title_w.has_value() ? EscapeMenuAmpersands(*title_w) : std::wstring(L"");
-    const UINT flags = MF_STRING | (action.enabled ? MF_ENABLED : (MF_DISABLED | MF_GRAYED));
-    ::AppendMenuW(menu, flags, kMenuCommandBase + static_cast<UINT>(i), escaped_title.c_str());
-  }
-
   POINT pt{};
   ::GetCursorPos(&pt);
   ::SetForegroundWindow(hwnd_);
@@ -206,7 +261,6 @@ void TrayIconController::HandleTrayMessage(LPARAM lparam) {
   menu_open_ = false;
   ::PostMessageW(hwnd_, WM_NULL, 0, 0);
   ::DestroyMenu(menu);
-
   if (chosen >= kMenuCommandBase && presentation_.has_value() &&
       !(is_blocked_ && is_blocked_())) {
     const size_t idx = static_cast<size_t>(chosen - kMenuCommandBase);

@@ -359,12 +359,21 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       },
       child: CallbackShortcuts(
         bindings: {
-          if (widget.standaloneWindow)
-            const SingleActivator(LogicalKeyboardKey.escape): _closeWindow
-          else if (!_settingsBusy && (detailOnly || routeCanPop))
+          if (widget.standaloneWindow) ...{
+            const SingleActivator(LogicalKeyboardKey.escape): _closeWindow,
+            const SingleActivator(LogicalKeyboardKey.keyW, control: true):
+                _closeWindow,
+          } else if (!_settingsBusy && (detailOnly || routeCanPop))
             const SingleActivator(LogicalKeyboardKey.escape): detailOnly
                 ? _returnToCategories
                 : _leaveRoute,
+          if (!widget.standaloneWindow &&
+              !_settingsBusy &&
+              routeCanPop &&
+              !ui.touch &&
+              !hasSystemMenuBar(Theme.of(context).platform))
+            const SingleActivator(LogicalKeyboardKey.keyW, control: true):
+                _leaveRoute,
         },
         child: _buildPanes(
           context,
@@ -398,7 +407,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
           visible: !detailOnly,
           child: FocusScope(
             node: _focus.navScope,
-            autofocus: widget.standaloneWindow,
+            autofocus: widget.standaloneWindow || routeCanPop,
             child: SettingsNavigationPane(
               compact: compact,
               selected: _selected,

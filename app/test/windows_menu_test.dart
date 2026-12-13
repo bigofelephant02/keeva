@@ -32,10 +32,12 @@ class WindowsMenuFixture extends WorkspaceStructureFixture {
         effects: [
           EffectView.setStatusItem(
             item: StatusItemView(
+              primaryReference: 'R-primary',
               header: 'synthetic',
               actions: [
                 for (final item in snapshot.items)
                   StatusItemActionView(
+                    separatorBefore: false,
                     id: item.id,
                     title: item.id,
                     enabled: item.enabled,
@@ -65,13 +67,17 @@ void main() {
     actions = [];
   });
 
-  BoundMenuItemView item(MenuItemActionView action, {bool enabled = true}) =>
-      BoundMenuItemView(
-        id: action.name,
-        action: action,
-        enabled: enabled,
-        reference: 'R-${action.name}',
-      );
+  BoundMenuItemView item(
+    MenuItemActionView action, {
+    bool enabled = true,
+    bool visible = true,
+  }) => BoundMenuItemView(
+    visible: visible,
+    id: action.name,
+    action: action,
+    enabled: enabled,
+    reference: 'R-${action.name}',
+  );
 
   void resolve(MenuItemActionView action) {
     api.menuResults['R-${action.name}'] = () =>
@@ -100,19 +106,23 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
   }
 
-  Future<void> mount(WidgetTester t, {Widget? child}) async {
-    channels(t);
-    const platform = PlatformChannel();
-    final host = EffectHost(platform, observeSystemEvents: false);
+  Future<void> mount(
+    WidgetTester t, {
+    Widget? child,
+    TargetPlatform platform = TargetPlatform.windows,
+  }) async {
+    channels(t, platform: platform);
+    const native = PlatformChannel();
+    final host = EffectHost(native, observeSystemEvents: false);
     addTearDown(host.dispose);
     await t.pumpWidget(
       MaterialApp(
         theme: keeluneTheme(brightness: Brightness.light)
-            .copyWith(platform: TargetPlatform.windows),
+            .copyWith(platform: platform),
         home: Scaffold(
           body: NativeMenuHost(
             host: host,
-            platform: platform,
+            platform: native,
             contextForMenu: () => const NativeMenuContext(window: 'main'),
             onCommand: (action) async => actions.add(action),
             child:
@@ -151,6 +161,7 @@ void main() {
         'title': 'appSettings',
         'enabled': true,
         'reference': 'R-appSettings',
+        'separatorBefore': false,
       },
     ]);
     expect(calls.where((c) => c.method == 'setMenuItems'), isEmpty);
@@ -158,6 +169,20 @@ void main() {
     await t.pumpAndSettle();
     expect(api.menuExecutions.single.reference, 'R-appSettings');
     expect(actions, [MenuItemActionView.appSettings]);
+  });
+
+  testWidgets('仅可见性变化也重发 macOS 菜单', (t) async {
+    api.menuItems = [item(MenuItemActionView.save)];
+    await mount(t, platform: TargetPlatform.macOS);
+    final before = calls.where((call) => call.method == 'setMenuItems').length;
+    api.menuItems = [item(MenuItemActionView.save, visible: false)];
+    events.success({'event': 'menuSelected', 'item': 'menuOpened'});
+    await t.pumpAndSettle();
+    final published = calls.where((call) => call.method == 'setMenuItems');
+    expect(published.length, before + 1);
+    expect((published.last.arguments as Map)['items'], [
+      {'id': 'save', 'enabled': true, 'visible': false, 'reference': 'R-save'},
+    ]);
   });
 
   testWidgets('Windows 快捷键每次读取最新引用并只执行一次', (t) async {

@@ -65,12 +65,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     SecureWipe(*callback_uri);
   }
 
-  flutter::DartProject project(ExecutableDataDirectory());
+  const std::wstring data_dir = ExecutableDataDirectory();
+  flutter::DartProject project(data_dir);
   project.set_dart_entrypoint_arguments(dart_args);
   project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
 
   keelune::win::WindowManager window_manager;
-  FlutterWindow window(project, "main", false, &window_manager);
+  FlutterWindow window(project, data_dir, &window_manager);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1120, 760);
   if (!window.Create(L"Keelune", origin, size)) {

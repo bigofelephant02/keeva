@@ -88,6 +88,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, WindowChannelHost {
   ])
 
   var menuReferences: [String: String] { window?.menuReferences ?? [:] }
+  var hiddenMenuIds: Set<String> { window?.hiddenMenuIds ?? [] }
   var isMainWindow: Bool { window is MainFlutterWindow }
 
   init(messenger: FlutterBinaryMessenger, window: MenuWindow) {
@@ -234,10 +235,11 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, WindowChannelHost {
     return SecureKeyboardGuard.shared.setActive(active, for: window)
   }
 
-  func updateMenuReferences(_ references: [String: String]) -> Bool {
+  func updateMenuItems(references: [String: String], hiddenIds: Set<String>) -> Bool {
     guard let window else { return false }
-    if window.menuReferences != references {
+    if window.menuReferences != references || window.hiddenMenuIds != hiddenIds {
       window.menuReferences = references
+      window.hiddenMenuIds = hiddenIds
       (NSApp.delegate as? AppDelegate)?.refreshMenus()
     }
     return true
@@ -293,6 +295,12 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, WindowChannelHost {
   func closeSecondaryWindow() -> Bool {
     guard let child = window as? SettingsWindow else { return false }
     DispatchQueue.main.async { child.performClose(nil) }
+    return true
+  }
+
+  func closeSecondaryWindows() -> Bool {
+    guard isMainWindow else { return false }
+    ChildWindows.closeAllOpenWindows()
     return true
   }
 

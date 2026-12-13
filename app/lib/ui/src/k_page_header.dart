@@ -132,30 +132,55 @@ class _KScrollUnderBarState extends State<KScrollUnderBar> {
         ),
       ],
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        headerBar,
-        Expanded(
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (notification) {
-              if (notification.depth == 0) {
-                _updateScrolled(notification.metrics);
-              }
-              return false;
-            },
-            child: NotificationListener<ScrollMetricsNotification>(
+    return ClipRect(
+      child: CustomMultiChildLayout(
+        delegate: _KScrollUnderBarLayout(),
+        children: [
+          LayoutId(id: _ScrollUnderBarSlot.header, child: headerBar),
+          LayoutId(
+            id: _ScrollUnderBarSlot.body,
+            child: NotificationListener<ScrollNotification>(
               onNotification: (notification) {
                 if (notification.depth == 0) {
                   _updateScrolled(notification.metrics);
                 }
                 return false;
               },
-              child: widget.body,
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: (notification) {
+                  if (notification.depth == 0) {
+                    _updateScrolled(notification.metrics);
+                  }
+                  return false;
+                },
+                child: widget.body,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
+}
+
+enum _ScrollUnderBarSlot { header, body }
+
+class _KScrollUnderBarLayout extends MultiChildLayoutDelegate {
+  @override
+  void performLayout(Size size) {
+    final headerSize = layoutChild(
+      _ScrollUnderBarSlot.header,
+      BoxConstraints.tightFor(width: size.width),
+    );
+    final headerHeight = headerSize.height.clamp(0.0, size.height);
+    layoutChild(
+      _ScrollUnderBarSlot.body,
+      BoxConstraints.tight(Size(size.width, size.height - headerHeight)),
+    );
+    positionChild(_ScrollUnderBarSlot.header, Offset.zero);
+    positionChild(_ScrollUnderBarSlot.body, Offset(0, headerHeight));
+  }
+
+  @override
+  bool shouldRelayout(_KScrollUnderBarLayout oldDelegate) => false;
 }

@@ -35,8 +35,9 @@ fn item<'a>(snapshot: &'a Snapshot, id: &str) -> &'a keelune_core::menu::Item {
 #[test]
 fn readonly_library_exposes_its_state_and_only_browsing_commands() {
     let (f, ctx) = workspace(false);
-    let menu = f.core.menu_snapshot(ctx);
+    let menu = f.core.menu_snapshot(ctx.clone());
     for id in ["lock", "vaultSettings", "search", "toggleSidebar"] {
+        assert!(item(&menu, id).visible, "{id}");
         assert!(item(&menu, id).enabled, "{id}");
     }
     for id in [
@@ -47,6 +48,7 @@ fn readonly_library_exposes_its_state_and_only_browsing_commands() {
         "undo",
         "redo",
     ] {
+        assert!(item(&menu, id).visible, "{id}");
         assert!(!item(&menu, id).enabled, "{id}");
     }
     let status = menu.status.as_ref().expect("expected status projection");
@@ -66,12 +68,45 @@ fn readonly_library_exposes_its_state_and_only_browsing_commands() {
         panic!("expected status item")
     };
     assert_eq!(status_item.header, "menu.kdbx · unlockedReadOnly");
+    assert!(status_item.primary_reference == item(&menu, "openMain").reference);
+    for action in &status_item.actions {
+        assert_eq!(action.separator_before, action.id == "appSettings");
+    }
     let actions: Vec<_> = status_item.actions.iter().map(|a| a.id.as_str()).collect();
     assert_eq!(
         actions,
         ["openMain", "generator", "lock", "appSettings", "quit"]
     );
     assert!(!menu.reply.changed());
+    f.core.lock();
+    let locked = f.core.menu_snapshot(ctx.clone());
+    for id in [
+        "lock",
+        "vaultSettings",
+        "search",
+        "toggleSidebar",
+        "newEntry",
+        "save",
+        "editEntry",
+        "recycleEntry",
+    ] {
+        assert!(!item(&locked, id).visible, "{id}");
+    }
+    assert!(
+        locked
+            .status
+            .as_ref()
+            .unwrap()
+            .actions
+            .iter()
+            .all(|action| action.id != "lock")
+    );
+    assert!(
+        f.core
+            .menu_execute(&status_item.primary_reference, &ctx)
+            .command
+            .is_none()
+    );
 }
 
 #[test]

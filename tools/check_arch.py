@@ -36,6 +36,7 @@ UI_CHANNEL_METHODS = frozenset({
     'promptWindowClose',
     'hideSecondaryWindow',
     'restoreSecondaryWindows',
+    'closeSecondaryWindows',
     'completeTermination',
 })
 ANDROID_FILL_METHODS = frozenset({

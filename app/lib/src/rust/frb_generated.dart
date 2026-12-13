@@ -5551,13 +5551,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BoundMenuItemView dco_decode_bound_menu_item_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return BoundMenuItemView(
       id: dco_decode_String(arr[0]),
       action: dco_decode_menu_item_action_view(arr[1]),
-      enabled: dco_decode_bool(arr[2]),
-      reference: dco_decode_String(arr[3]),
+      visible: dco_decode_bool(arr[2]),
+      enabled: dco_decode_bool(arr[3]),
+      reference: dco_decode_String(arr[4]),
     );
   }
 
@@ -8440,13 +8441,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   StatusActionView dco_decode_status_action_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return StatusActionView(
       action: dco_decode_menu_item_action_view(arr[0]),
       id: dco_decode_String(arr[1]),
       enabled: dco_decode_bool(arr[2]),
       reference: dco_decode_String(arr[3]),
+      separatorBefore: dco_decode_bool(arr[4]),
     );
   }
 
@@ -8454,14 +8456,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   StatusItemActionView dco_decode_status_item_action_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return StatusItemActionView(
       id: dco_decode_String(arr[0]),
       action: dco_decode_opt_box_autoadd_menu_item_action_view(arr[1]),
       title: dco_decode_String(arr[2]),
       enabled: dco_decode_bool(arr[3]),
       reference: dco_decode_String(arr[4]),
+      separatorBefore: dco_decode_bool(arr[5]),
     );
   }
 
@@ -8469,13 +8472,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   StatusItemView dco_decode_status_item_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return StatusItemView(
       header: dco_decode_String(arr[0]),
-      titleKind: dco_decode_opt_box_autoadd_status_title_kind_view(arr[1]),
-      vaultName: dco_decode_opt_String(arr[2]),
-      actions: dco_decode_list_status_item_action_view(arr[3]),
+      primaryReference: dco_decode_String(arr[1]),
+      titleKind: dco_decode_opt_box_autoadd_status_title_kind_view(arr[2]),
+      vaultName: dco_decode_opt_String(arr[3]),
+      actions: dco_decode_list_status_item_action_view(arr[4]),
     );
   }
 
@@ -9384,11 +9388,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_id = sse_decode_String(deserializer);
     var var_action = sse_decode_menu_item_action_view(deserializer);
+    var var_visible = sse_decode_bool(deserializer);
     var var_enabled = sse_decode_bool(deserializer);
     var var_reference = sse_decode_String(deserializer);
     return BoundMenuItemView(
       id: var_id,
       action: var_action,
+      visible: var_visible,
       enabled: var_enabled,
       reference: var_reference,
     );
@@ -13359,11 +13365,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_id = sse_decode_String(deserializer);
     var var_enabled = sse_decode_bool(deserializer);
     var var_reference = sse_decode_String(deserializer);
+    var var_separatorBefore = sse_decode_bool(deserializer);
     return StatusActionView(
       action: var_action,
       id: var_id,
       enabled: var_enabled,
       reference: var_reference,
+      separatorBefore: var_separatorBefore,
     );
   }
 
@@ -13379,12 +13387,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_title = sse_decode_String(deserializer);
     var var_enabled = sse_decode_bool(deserializer);
     var var_reference = sse_decode_String(deserializer);
+    var var_separatorBefore = sse_decode_bool(deserializer);
     return StatusItemActionView(
       id: var_id,
       action: var_action,
       title: var_title,
       enabled: var_enabled,
       reference: var_reference,
+      separatorBefore: var_separatorBefore,
     );
   }
 
@@ -13392,6 +13402,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   StatusItemView sse_decode_status_item_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_header = sse_decode_String(deserializer);
+    var var_primaryReference = sse_decode_String(deserializer);
     var var_titleKind = sse_decode_opt_box_autoadd_status_title_kind_view(
       deserializer,
     );
@@ -13399,6 +13410,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_actions = sse_decode_list_status_item_action_view(deserializer);
     return StatusItemView(
       header: var_header,
+      primaryReference: var_primaryReference,
       titleKind: var_titleKind,
       vaultName: var_vaultName,
       actions: var_actions,
@@ -14440,6 +14452,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
     sse_encode_menu_item_action_view(self.action, serializer);
+    sse_encode_bool(self.visible, serializer);
     sse_encode_bool(self.enabled, serializer);
     sse_encode_String(self.reference, serializer);
   }
@@ -18062,6 +18075,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.id, serializer);
     sse_encode_bool(self.enabled, serializer);
     sse_encode_String(self.reference, serializer);
+    sse_encode_bool(self.separatorBefore, serializer);
   }
 
   @protected
@@ -18075,6 +18089,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.title, serializer);
     sse_encode_bool(self.enabled, serializer);
     sse_encode_String(self.reference, serializer);
+    sse_encode_bool(self.separatorBefore, serializer);
   }
 
   @protected
@@ -18084,6 +18099,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.header, serializer);
+    sse_encode_String(self.primaryReference, serializer);
     sse_encode_opt_box_autoadd_status_title_kind_view(
       self.titleKind,
       serializer,

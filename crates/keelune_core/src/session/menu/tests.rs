@@ -9,6 +9,219 @@ fn main_window() -> Context {
 }
 
 #[test]
+fn locked_menu_hides_vault_commands_and_status_omits_lock() {
+    let core = crate::session::tests::unlocked(0);
+    core.lock();
+    for window in ["main", "settings", "generator", "background"] {
+        let snapshot = core.menu_snapshot(Context {
+            window: window.into(),
+            ..Default::default()
+        });
+        for id in [
+            "lock",
+            "newEntry",
+            "editEntry",
+            "recycleEntry",
+            "save",
+            "vaultSettings",
+            "importVault",
+            "exportVault",
+            "search",
+            "toggleSidebar",
+        ] {
+            let item = snapshot.items.iter().find(|item| item.id == id).unwrap();
+            assert!(!item.visible, "locked command {id} must be hidden");
+            assert!(!item.enabled && item.reference.is_empty());
+        }
+        if let Some(status) = snapshot.status {
+            assert!(
+                status
+                    .actions
+                    .iter()
+                    .all(|action| action.action != MenuItemAction::Lock)
+            );
+        }
+    }
+}
+
+#[test]
+fn unlocked_menu_keeps_vault_commands_visible_during_modal_and_busy() {
+    let core = crate::session::tests::unlocked(0);
+    for context in [
+        main_window(),
+        Context {
+            modal: true,
+            busy: true,
+            ..main_window()
+        },
+    ] {
+        let snapshot = core.menu_snapshot(context);
+        for id in [
+            "lock",
+            "newEntry",
+            "editEntry",
+            "recycleEntry",
+            "save",
+            "vaultSettings",
+            "importVault",
+            "exportVault",
+            "search",
+            "toggleSidebar",
+        ] {
+            assert!(
+                snapshot
+                    .items
+                    .iter()
+                    .find(|item| item.id == id)
+                    .unwrap()
+                    .visible,
+                "{id}"
+            );
+        }
+    }
+}
+
+#[test]
+fn undo_and_redo_visibility_requires_text_focus_or_unlocked_vault() {
+    let core = Core::new();
+    let unfocused = core.menu_snapshot(main_window());
+    for item in unfocused
+        .items
+        .iter()
+        .filter(|item| matches!(item.action, MenuItemAction::Undo | MenuItemAction::Redo))
+    {
+        assert!(
+            !item.visible,
+            "unfocused history command {} must be hidden",
+            item.id
+        );
+    }
+    let focused = core.menu_snapshot(Context {
+        focus: Some("control".into()),
+        ..main_window()
+    });
+    for item in focused
+        .items
+        .iter()
+        .filter(|item| matches!(item.action, MenuItemAction::Undo | MenuItemAction::Redo))
+    {
+        assert!(item.visible);
+    }
+    let unlocked = crate::session::tests::unlocked(0).menu_snapshot(main_window());
+    for item in unlocked
+        .items
+        .iter()
+        .filter(|item| matches!(item.action, MenuItemAction::Undo | MenuItemAction::Redo))
+    {
+        assert!(item.visible);
+    }
+}
+
+#[test]
+fn modal_status_primary_reference_opens_main_once() {
+    let core = Core::new();
+    let context = Context {
+        modal: true,
+        busy: true,
+        window: "background".into(),
+        ..Default::default()
+    };
+    let snapshot = core.menu_snapshot(context.clone());
+    let main = snapshot
+        .items
+        .iter()
+        .find(|item| item.action == MenuItemAction::OpenMain)
+        .unwrap();
+    assert!(
+        main.enabled,
+        "opening the main window must remain enabled during a modal"
+    );
+    let [Effect::SetStatusItem { item: Some(item) }] = snapshot.reply.effects.as_slice() else {
+        panic!("status item expected");
+    };
+    assert!(item.primary_reference == main.reference);
+    let result = core.menu_execute(&item.primary_reference, &context);
+    assert_eq!(result.command, Some(MenuItemAction::OpenMain));
+    assert!(matches!(
+        result.reply.effects.as_slice(),
+        [Effect::ActivateWindow]
+    ));
+    assert!(
+        core.menu_execute(&item.primary_reference, &context)
+            .command
+            .is_none()
+    );
+}
+
+#[test]
+fn status_primary_reference_reuses_open_main_binding() {
+    let core = Core::new();
+    let snapshot = core.menu_snapshot(main_window());
+    let main = snapshot
+        .items
+        .iter()
+        .find(|item| item.action == MenuItemAction::OpenMain)
+        .unwrap();
+    let [Effect::SetStatusItem { item: Some(item) }] = snapshot.reply.effects.as_slice() else {
+        panic!("status item expected");
+    };
+    assert!(
+        item.primary_reference == main.reference,
+        "primary activation must reuse the Rust-issued binding"
+    );
+}
+
+#[test]
+fn status_separates_app_settings_without_platform_business_rules() {
+    let snapshot = Core::new().menu_snapshot(main_window());
+    let [Effect::SetStatusItem { item: Some(item) }] = snapshot.reply.effects.as_slice() else {
+        panic!("status item expected");
+    };
+    for action in &item.actions {
+        assert_eq!(
+            action.separator_before,
+            action.id == "appSettings",
+            "{} separation",
+            action.id
+        );
+    }
+}
+
+#[test]
+fn status_primary_reference_is_revoked_after_lock_and_shutdown() {
+    for stop in [false, true] {
+        let core = crate::session::tests::unlocked(0);
+        let context = main_window();
+        let snapshot = core.menu_snapshot(context.clone());
+        let [Effect::SetStatusItem { item: Some(item) }] = snapshot.reply.effects.as_slice() else {
+            panic!("status item expected");
+        };
+        if stop {
+            core.shutdown();
+        } else {
+            core.lock();
+        }
+        let result = core.menu_execute(&item.primary_reference, &context);
+        assert!(result.command.is_none());
+        assert!(result.reply.effects.is_empty());
+        let current = core.menu_snapshot(context);
+        if stop {
+            assert!(current.status.is_none());
+            assert!(current.items.iter().all(|item| !item.enabled));
+        } else {
+            assert!(
+                current
+                    .items
+                    .iter()
+                    .find(|item| item.action == MenuItemAction::OpenMain)
+                    .unwrap()
+                    .enabled
+            );
+        }
+    }
+}
+
+#[test]
 fn welcome_menu_opens_generator_once_and_disables_lock() {
     let core = Core::new();
     let context = main_window();
@@ -27,7 +240,10 @@ fn welcome_menu_opens_generator_once_and_disables_lock() {
 #[test]
 fn status_item_references_execute_once_through_menu_execute() {
     for window in ["main", "background"] {
-        for expected in STATUS_ACTIONS {
+        for expected in STATUS_ACTIONS
+            .into_iter()
+            .filter(|action| !action.requires_unlocked())
+        {
             let core = Core::new();
             let context = Context {
                 window: window.into(),
@@ -107,6 +323,7 @@ fn status_item_references_fail_closed_after_projection_changes_and_lock() {
     assert!(
         item.actions
             .iter()
+            .filter(|action| action.id != "openMain")
             .all(|a| !a.enabled && a.reference.is_empty())
     );
     for (reference, current) in [
@@ -149,14 +366,14 @@ fn status_item_references_fail_closed_after_projection_changes_and_lock() {
     assert!(stale.action.is_none());
     assert!(stale.reply.effects.is_empty());
     let locked = unlocked.menu_snapshot(main_window());
-    let lock = locked
-        .status
-        .unwrap()
-        .actions
-        .into_iter()
-        .find(|a| a.action == MenuItemAction::Lock)
-        .unwrap();
-    assert!(!lock.enabled && lock.reference.is_empty());
+    assert!(
+        locked
+            .status
+            .unwrap()
+            .actions
+            .into_iter()
+            .all(|action| action.action != MenuItemAction::Lock)
+    );
 }
 
 #[test]
@@ -298,7 +515,7 @@ fn busy_settings_window_suppresses_window_and_resident_actions() {
         .filter(|item| item.enabled)
         .map(|item| item.id)
         .collect();
-    assert_eq!(enabled, ["copy"]);
+    assert_eq!(enabled, ["openMain", "copy"]);
 }
 
 #[test]
@@ -368,12 +585,16 @@ fn menu_snapshot_exposes_semantic_status_title_and_actions_without_hardcoded_chi
         [
             MenuItemAction::OpenMain,
             MenuItemAction::Generator,
-            MenuItemAction::Lock,
             MenuItemAction::AppSettings,
             MenuItemAction::Quit,
         ]
     );
-    assert!(!status.actions[2].enabled);
+    assert!(
+        status
+            .actions
+            .iter()
+            .all(|action| action.action != MenuItemAction::Lock)
+    );
     assert!(status.actions[1].enabled);
 
     let [Effect::SetStatusItem { item: Some(item) }] = no_vault.reply.effects.as_slice() else {

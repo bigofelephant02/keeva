@@ -286,11 +286,14 @@ pub struct StatusItemAction {
     pub title: String,
     pub enabled: bool,
     pub reference: String,
+    pub separator_before: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusItem {
     pub header: String,
+    /// Rust-issued reference returned unchanged for a primary icon activation.
+    pub primary_reference: String,
     pub actions: Vec<StatusItemAction>,
 }
 

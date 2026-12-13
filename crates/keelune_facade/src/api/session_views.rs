@@ -151,11 +151,13 @@ pub struct StatusItemActionView {
     pub title: String,
     pub enabled: bool,
     pub reference: String,
+    pub separator_before: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StatusItemView {
     pub header: String,
+    pub primary_reference: String,
     pub title_kind: Option<StatusTitleKindView>,
     pub vault_name: Option<String>,
     pub actions: Vec<StatusItemActionView>,

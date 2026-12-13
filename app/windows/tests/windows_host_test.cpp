@@ -20,6 +20,8 @@
 #include "tray_icon.h"
 #include "utils.h"
 #include "web_auth.h"
+#include "win32_window.h"
+#include "resource.h"
 
 namespace {
 
@@ -338,6 +340,151 @@ void TestSingleInstanceGuard() {
   CHECK(g2.Acquire(mutex_name.c_str()));
 }
 
+void TestIconResourceFrames(const char* path, const std::vector<int>& expected_sizes) {
+  FILE* input = nullptr;
+  CHECK(::fopen_s(&input, path, "rb") == 0);
+  if (input == nullptr) {
+    return;
+  }
+  std::fseek(input, 0, SEEK_END);
+  const long length = std::ftell(input);
+  std::rewind(input);
+  std::vector<uint8_t> bytes(static_cast<size_t>(length));
+  CHECK(std::fread(bytes.data(), 1, bytes.size(), input) == bytes.size());
+  std::fclose(input);
+  const auto u16 = [&bytes](size_t offset) {
+    return static_cast<uint16_t>(bytes[offset] | bytes[offset + 1] << 8);
+  };
+  const auto u32 = [&bytes](size_t offset) {
+    return static_cast<uint32_t>(bytes[offset]) |
+           static_cast<uint32_t>(bytes[offset + 1]) << 8 |
+           static_cast<uint32_t>(bytes[offset + 2]) << 16 |
+           static_cast<uint32_t>(bytes[offset + 3]) << 24;
+  };
+  CHECK(bytes.size() >= 6 + expected_sizes.size() * 16);
+  CHECK(u16(0) == 0 && u16(2) == 1);
+  CHECK(u16(4) == expected_sizes.size());
+  for (size_t i = 0; i < expected_sizes.size(); ++i) {
+    const size_t entry = 6 + i * 16;
+    const int size = expected_sizes[i];
+    CHECK(bytes[entry] == (size == 256 ? 0 : size));
+    CHECK(bytes[entry + 1] == bytes[entry]);
+    CHECK(u16(entry + 4) == 1 && u16(entry + 6) == 32);
+    const size_t frame_size = u32(entry + 8);
+    const size_t offset = u32(entry + 12);
+    CHECK(offset + frame_size <= bytes.size());
+    if (offset + frame_size > bytes.size()) {
+      continue;
+    }
+    if (size == 256) {
+      const uint8_t signature[] = {137, 80, 78, 71, 13, 10, 26, 10};
+      CHECK(std::memcmp(bytes.data() + offset, signature, sizeof(signature)) == 0);
+    } else {
+      const size_t stride = (size + 31) / 32 * 4;
+      const size_t mask_offset = offset + 40 + size * size * 4;
+      CHECK(u32(offset) == 40);
+      CHECK(u32(offset + 4) == static_cast<uint32_t>(size));
+      CHECK(u32(offset + 8) == static_cast<uint32_t>(size * 2));
+      CHECK(u16(offset + 12) == 1 && u16(offset + 14) == 32);
+      CHECK(u32(offset + 16) == BI_RGB);
+      CHECK(frame_size == 40 + size * size * 4 + stride * size);
+      bool has_visible = false;
+      bool has_transparent = false;
+      for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+          const uint8_t alpha = bytes[offset + 40 + (y * size + x) * 4 + 3];
+          const bool mask = (bytes[mask_offset + y * stride + x / 8] & (0x80 >> (x % 8))) != 0;
+          CHECK(mask == (alpha == 0));
+          has_visible |= alpha != 0;
+          has_transparent |= alpha == 0;
+        }
+      }
+      CHECK(has_visible && has_transparent);
+    }
+    auto wide_path = ::Utf16FromUtf8(path);
+    CHECK(wide_path.has_value());
+    HICON loaded = static_cast<HICON>(::LoadImageW(
+        nullptr, wide_path->c_str(), IMAGE_ICON, size, size, LR_LOADFROMFILE));
+    CHECK(loaded != nullptr);
+    if (loaded != nullptr) {
+      ICONINFO info{};
+      CHECK(::GetIconInfo(loaded, &info));
+      BITMAP bitmap{};
+      CHECK(::GetObjectW(info.hbmColor, sizeof(bitmap), &bitmap) == sizeof(bitmap));
+      CHECK(bitmap.bmWidth == size && bitmap.bmHeight == size);
+      ::DeleteObject(info.hbmColor);
+      ::DeleteObject(info.hbmMask);
+      ::DestroyIcon(loaded);
+    }
+  }
+}
+
+void TestWindowMinimizedSizingAndIcons() {
+  class HostWindow : public Win32Window {
+   public:
+    int dpi_changes = 0;
+    LRESULT Dispatch(UINT message, WPARAM wparam, LPARAM lparam) {
+      return MessageHandler(GetHandle(), message, wparam, lparam);
+    }
+   protected:
+    void OnDpiChanged() override { ++dpi_changes; }
+  };
+  HostWindow window;
+  CHECK(window.Create(L"Synthetic host", {0, 0}, {400, 300}));
+  if (window.GetHandle() == nullptr) {
+    return;
+  }
+  CHECK(!window.IsVisible());
+  CHECK(::SendMessageW(window.GetHandle(), WM_GETICON, ICON_BIG, 0) != 0);
+  CHECK(::SendMessageW(window.GetHandle(), WM_GETICON, ICON_SMALL, 0) != 0);
+  const LPARAM default_icon = reinterpret_cast<LPARAM>(::LoadIconW(nullptr, IDI_APPLICATION));
+  CHECK(::SendMessageW(window.GetHandle(), WM_GETICON, ICON_BIG, 0) != default_icon);
+  CHECK(::SendMessageW(window.GetHandle(), WM_GETICON, ICON_SMALL, 0) != default_icon);
+  WNDCLASSEXW registered{};
+  registered.cbSize = sizeof(registered);
+  CHECK(::GetClassInfoExW(::GetModuleHandleW(nullptr),
+                         keelune::win::kMainWindowClassName, &registered));
+  CHECK(registered.hIcon != nullptr);
+  CHECK(registered.hIconSm != nullptr);
+  HWND child = ::CreateWindowExW(0, L"STATIC", L"", WS_CHILD, 0, 0, 120, 90,
+                                window.GetHandle(), nullptr, ::GetModuleHandleW(nullptr), nullptr);
+  CHECK(child != nullptr);
+  window.SetChildContent(child);
+  ::MoveWindow(child, 0, 0, 120, 90, FALSE);
+  RECT before{};
+  ::GetWindowRect(child, &before);
+  CHECK(window.Dispatch(WM_SIZE, SIZE_MINIMIZED, 0) == 0);
+  RECT after{};
+  ::GetWindowRect(child, &after);
+  CHECK(::EqualRect(&before, &after));
+  RECT suggested{};
+  ::GetWindowRect(window.GetHandle(), &suggested);
+  const HICON old_icon = reinterpret_cast<HICON>(
+      ::SendMessageW(window.GetHandle(), WM_GETICON, ICON_BIG, 0));
+  window.Dispatch(WM_DPICHANGED, MAKELONG(96, 96), reinterpret_cast<LPARAM>(&suggested));
+  CHECK(window.dpi_changes == 1);
+  CHECK(::SendMessageW(window.GetHandle(), WM_GETICON, ICON_BIG, 0) != 0);
+  ICONINFO released{};
+  CHECK(!::GetIconInfo(old_icon, &released));
+  const LONG_PTR style = ::GetWindowLongPtrW(window.GetHandle(), GWL_STYLE);
+  ::SetWindowLongPtrW(window.GetHandle(), GWL_STYLE, style | WS_MINIMIZE);
+  CHECK(::IsIconic(window.GetHandle()));
+  NCCALCSIZE_PARAMS actual{};
+  actual.rgrc[0] = suggested;
+  NCCALCSIZE_PARAMS expected = actual;
+  const LRESULT expected_result = ::DefWindowProcW(
+      window.GetHandle(), WM_NCCALCSIZE, TRUE, reinterpret_cast<LPARAM>(&expected));
+  const LRESULT actual_result = window.Dispatch(
+      WM_NCCALCSIZE, TRUE, reinterpret_cast<LPARAM>(&actual));
+  CHECK(actual_result == expected_result);
+  CHECK(::EqualRect(&actual.rgrc[0], &expected.rgrc[0]));
+  ::SetWindowLongPtrW(window.GetHandle(), GWL_STYLE, style);
+  CHECK(!window.IsVisible());
+  window.Destroy();
+  CHECK(window.GetHandle() == nullptr);
+  CHECK(!::IsWindow(child));
+}
+
 void TestTrayIconPresentation() {
   using keelune::win::EscapeMenuAmpersands;
   using keelune::win::FormatTrayTooltip;
@@ -351,7 +498,27 @@ void TestTrayIconPresentation() {
           TrayAction{"lock", "Lock", false, ""},
       },
   };
+  valid.primary_reference = "opaque-primary";
+  valid.actions[0].separator_before = true;
+  valid.actions.push_back(TrayAction{"quit", "Quit", true, "ref-quit", true});
   CHECK(valid.IsValid());
+  HMENU menu = keelune::win::CreateTrayPopupMenu(valid);
+  CHECK(menu != nullptr);
+  if (menu != nullptr) {
+    CHECK(::GetMenuItemCount(menu) == 6);
+    CHECK((::GetMenuState(menu, 1, MF_BYPOSITION) & MF_SEPARATOR) != 0);
+    CHECK((::GetMenuState(menu, 2, MF_BYPOSITION) & MF_SEPARATOR) == 0);
+    CHECK((::GetMenuState(menu, 4, MF_BYPOSITION) & MF_SEPARATOR) != 0);
+    ::DestroyMenu(menu);
+  }
+  HMENU headerless = keelune::win::CreateTrayPopupMenu(
+      TrayItemPresentation{"", {TrayAction{"one", "One", true, "opaque", true}}, ""});
+  CHECK(headerless != nullptr);
+  if (headerless != nullptr) {
+    CHECK(::GetMenuItemCount(headerless) == 1);
+    CHECK((::GetMenuState(headerless, 0, MF_BYPOSITION) & MF_SEPARATOR) == 0);
+    ::DestroyMenu(headerless);
+  }
   CHECK(valid.EnabledReferenceForIndex(0) == std::optional<std::string>("ref-show"));
   CHECK(!valid.EnabledReferenceForIndex(1).has_value());
   CHECK(!valid.EnabledReferenceForIndex(9).has_value());
@@ -383,9 +550,24 @@ void TestTrayIconPresentation() {
   CHECK(tray_hwnd != nullptr);
   if (tray_hwnd != nullptr) {
     keelune::win::TrayIconController tray;
-    tray.Attach(tray_hwnd, WM_APP + 42, [](const std::string&) {}, []() { return false; });
-    CHECK(tray.SetPresentation(valid));
+    std::vector<std::string> selected;
+    const auto on_select = [&selected](const std::string& reference) { selected.push_back(reference); };
+    tray.Attach(tray_hwnd, WM_APP + 42, on_select, []() { return false; });
+    CHECK(keelune::win::DispatchTrayPrimary(valid, WM_LBUTTONUP, false, on_select));
+    CHECK(keelune::win::DispatchTrayPrimary(valid, WM_LBUTTONDBLCLK, false, on_select));
+    CHECK(selected == std::vector<std::string>({"opaque-primary", "opaque-primary"}));
+    CHECK(keelune::win::DispatchTrayPrimary(valid, WM_LBUTTONUP, true, on_select));
+    CHECK(!keelune::win::DispatchTrayPrimary(valid, WM_RBUTTONUP, false, on_select));
+    CHECK(!keelune::win::DispatchTrayPrimary(valid, WM_CONTEXTMENU, false, on_select));
+    CHECK(selected.size() == 2);
+    valid.primary_reference.clear();
+    CHECK(keelune::win::DispatchTrayPrimary(valid, WM_LBUTTONUP, false, on_select));
+    CHECK(selected.size() == 2);
+    CHECK(!tray.SetPresentation(invalid));
+    tray.OnDpiChanged();
     CHECK(tray.SetPresentation(std::nullopt));
+    tray.HandleTrayMessage(WM_LBUTTONUP);
+    CHECK(selected.size() == 2);
     tray.Remove();
     ::DestroyWindow(tray_hwnd);
   }
@@ -961,6 +1143,9 @@ int main() {
   TestClipboardTextAndImages();
   TestHeldSecondaryWindows();
   TestSingleInstanceGuard();
+  TestIconResourceFrames(KEELUNE_WINDOWS_APP_ICON_PATH, {16, 24, 32, 48, 64, 256});
+  TestIconResourceFrames(KEELUNE_WINDOWS_TRAY_ICON_PATH, {16, 20, 24, 32, 48});
+  TestWindowMinimizedSizingAndIcons();
   TestTrayIconPresentation();
   TestScreenCaptureEncoderAndDisplaySelection();
   TestWebAuthValidationAndLifecycle();

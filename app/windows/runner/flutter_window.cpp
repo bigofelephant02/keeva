@@ -7,43 +7,91 @@
 #include <utility>
 #include <vector>
 
+#include <flutter/plugin_registrar_windows.h>
+
 #include "flutter/generated_plugin_registrant.h"
 #include "single_instance.h"
 #include "utils.h"
 #include "window_manager.h"
 
+namespace {
+class EnginePluginRegistry : public flutter::PluginRegistry {
+ public:
+  explicit EnginePluginRegistry(FlutterDesktopEngineRef engine) : engine_(engine) {}
+  FlutterDesktopPluginRegistrarRef GetRegistrarForPlugin(const std::string& name) override {
+    return FlutterDesktopEngineGetPluginRegistrar(engine_, name.c_str());
+  }
+ private:
+  FlutterDesktopEngineRef engine_;
+};
+}  // namespace
+
 FlutterWindow::FlutterWindow(
-    const flutter::DartProject& project,
-    std::string window_id,
-    bool is_secondary,
+    const flutter::DartProject& project, std::wstring data_dir,
     keelune::win::WindowManager* window_manager)
-    : Win32Window(is_secondary),
-      project_(project),
-      window_id_(std::move(window_id)),
-      is_secondary_(is_secondary),
+    : Win32Window(false), project_(project), data_dir_(std::move(data_dir)),
       window_manager_(window_manager) {}
 
-FlutterWindow::~FlutterWindow() {}
+FlutterWindow::~FlutterWindow() {
+  Destroy();
+}
 
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
     return false;
   }
 
-  RECT frame = GetClientArea();
-  flutter_controller_ = std::make_unique<flutter::FlutterViewController>(
-      frame.right - frame.left, frame.bottom - frame.top, project_);
-  if (!flutter_controller_->engine() || !flutter_controller_->view()) {
+  const std::wstring assets_path = data_dir_ + L"\\flutter_assets";
+  const std::wstring icu_data_path = data_dir_ + L"\\icudtl.dat";
+  const std::wstring aot_library_path = data_dir_ + L"\\app.so";
+  FlutterDesktopEngineProperties properties{};
+  properties.assets_path = assets_path.c_str();
+  properties.icu_data_path = icu_data_path.c_str();
+  properties.aot_library_path = aot_library_path.c_str();
+  properties.dart_entrypoint = project_.dart_entrypoint().c_str();
+  properties.gpu_preference = static_cast<FlutterDesktopGpuPreference>(project_.gpu_preference());
+  properties.ui_thread_policy = static_cast<FlutterDesktopUIThreadPolicy>(project_.ui_thread_policy());
+  properties.accessibility_mode =
+      static_cast<FlutterDesktopAccessibilityMode>(project_.accessibility_mode());
+  properties.impeller_switch = static_cast<FlutterDesktopImpellerSwitch>(project_.impeller_switch());
+  properties.enable_flutter_gpu = project_.enable_flutter_gpu();
+  std::vector<const char*> arguments;
+  for (const auto& argument : project_.dart_entrypoint_arguments()) {
+    arguments.push_back(argument.c_str());
+  }
+  properties.dart_entrypoint_argc = static_cast<int>(arguments.size());
+  properties.dart_entrypoint_argv = arguments.empty() ? nullptr : arguments.data();
+  engine_ = FlutterDesktopEngineCreate(&properties);
+  if (engine_ == nullptr) {
     return false;
   }
-  RegisterPlugins(flutter_controller_->engine());
-  platform_channel_ = std::make_unique<keelune::win::PlatformChannel>(
-      flutter_controller_->engine()->messenger(), this);
-
-  SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  const RECT frame = GetClientArea();
+  controller_ = FlutterDesktopViewControllerCreate(
+      frame.right - frame.left, frame.bottom - frame.top, engine_);
+  if (controller_ == nullptr) {
+    engine_ = nullptr;
+    return false;
+  }
+  const auto view = FlutterDesktopViewControllerGetView(controller_);
+  if (view == nullptr) {
+    FlutterDesktopViewControllerDestroy(controller_);
+    controller_ = nullptr;
+    engine_ = nullptr;
+    return false;
+  }
+  EnginePluginRegistry registry(engine_);
+  RegisterPlugins(&registry);
+  const auto registrar_ref = registry.GetRegistrarForPlugin("KeelunePlatform");
+  if (registrar_ref == nullptr) {
+    return false;
+  }
+  auto* registrar = flutter::PluginRegistrarManager::GetInstance()
+                        ->GetRegistrar<flutter::PluginRegistrarWindows>(registrar_ref);
+  platform_channel_ = std::make_unique<keelune::win::PlatformChannel>(registrar->messenger(), this);
+  SetChildContent(FlutterDesktopViewGetHWND(view));
 
   const HWND hwnd = GetHandle();
-  if (!is_secondary_ && hwnd != nullptr) {
+  if (hwnd != nullptr) {
     ::DragAcceptFiles(hwnd, TRUE);
     wts_registered_ = ::WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) != FALSE;
     tray_icon_.Attach(
@@ -65,27 +113,27 @@ bool FlutterWindow::OnCreate() {
           ::KillTimer(hwnd, keelune::win::kWebAuthTimeoutTimerId);
         });
   }
-  if (!is_secondary_ && window_manager_ != nullptr) {
+  if (window_manager_ != nullptr) {
     window_manager_->SetMainWindow(this);
   }
 
-  flutter_controller_->engine()->SetNextFrameCallback([this]() {
-    if (!this->suppress_show_ && !this->closing_approved()) {
-      if (this->is_secondary_) {
-        this->ActivateWindow();
-      } else {
-        this->Show();
-      }
+  frame_show_state_->alive = true;
+  frame_callback_context_ = std::make_unique<std::shared_ptr<FrameShowState>>(frame_show_state_);
+  FlutterDesktopEngineSetNextFrameCallback(engine_, [](void* data) {
+    const auto state = *static_cast<std::shared_ptr<FrameShowState>*>(data);
+    if (state->alive && !state->owner->suppress_show_ && !state->owner->closing_approved()) {
+      state->owner->Show();
     }
-  });
-  flutter_controller_->ForceRedraw();
+  }, frame_callback_context_.get());
+  FlutterDesktopViewControllerForceRedraw(controller_);
 
   return true;
 }
 
 void FlutterWindow::OnDestroy() {
+  frame_show_state_->alive = false;
   const HWND hwnd = GetHandle();
-  if (!is_secondary_ && hwnd != nullptr) {
+  if (hwnd != nullptr) {
     ::KillTimer(hwnd, keelune::win::kWebAuthTimeoutTimerId);
   }
   web_auth_.CancelActive();
@@ -96,14 +144,17 @@ void FlutterWindow::OnDestroy() {
   }
   if (platform_channel_) {
     platform_channel_->Shutdown();
-    platform_channel_.reset();
-  }
-  if (flutter_controller_) {
-    flutter_controller_ = nullptr;
   }
   if (window_manager_ != nullptr) {
-    window_manager_->OnWindowDestroyed(window_id_, this);
+    window_manager_->OnMainWindowDestroyed(this);
   }
+  platform_channel_.reset();
+  if (controller_ != nullptr) {
+    FlutterDesktopViewControllerDestroy(controller_);
+    controller_ = nullptr;
+    engine_ = nullptr;
+  }
+  frame_callback_context_.reset();
 
   Win32Window::OnDestroy();
 }
@@ -143,6 +194,10 @@ void FlutterWindow::OnChromeInsetsChanged() {
   }
 }
 
+void FlutterWindow::OnDpiChanged() {
+  tray_icon_.OnDpiChanged();
+}
+
 void FlutterWindow::ApplyWindowPresentation(
     const std::optional<std::wstring>& title,
     std::optional<double> min_width,
@@ -156,16 +211,13 @@ void FlutterWindow::CompleteApprovedClose() {
 }
 
 void FlutterWindow::RequestSecondaryClose() {
-  if (is_secondary_ && window_manager_ != nullptr) {
-    window_manager_->RequestSecondaryClose(window_id_);
+  if (window_manager_ != nullptr) {
+    window_manager_->BeginMainCloseCoordination("window");
   }
 }
 
 bool FlutterWindow::SetStatusItem(
     std::optional<keelune::win::TrayItemPresentation> presentation) {
-  if (is_secondary_) {
-    return false;
-  }
   return tray_icon_.SetPresentation(std::move(presentation));
 }
 
@@ -173,23 +225,15 @@ void FlutterWindow::StartWebAuth(
     std::string_view auth_url,
     std::string_view callback_scheme,
     std::function<void(keelune::win::WebAuthOutcome)> completion) {
-  if (is_secondary_) {
-    if (completion) {
-      completion(keelune::win::WebAuthOutcome{false, "", "unsupported"});
-    }
-    return;
-  }
   web_auth_.Start(auth_url, callback_scheme, std::move(completion));
 }
 
 void FlutterWindow::CancelActiveWebAuth() {
-  if (!is_secondary_) {
-    web_auth_.CancelActive();
-  }
+  web_auth_.CancelActive();
 }
 
 void FlutterWindow::HandleFileDrop(HDROP drop) {
-  if (is_secondary_ || !platform_channel_ || drop == nullptr) {
+  if (!platform_channel_ || drop == nullptr) {
     if (drop != nullptr) {
       ::DragFinish(drop);
     }
@@ -213,21 +257,23 @@ void FlutterWindow::HandleFileDrop(HDROP drop) {
 LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                                       WPARAM const wparam,
                                       LPARAM const lparam) noexcept {
-  if (flutter_controller_) {
-    std::optional<LRESULT> result =
-        flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam, lparam);
-    if (result) {
-      return *result;
-    }
+  if (message == WM_DESTROY || (message == WM_SIZE && wparam == SIZE_MINIMIZED)) {
+    return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+  }
+  LRESULT result = 0;
+  if (controller_ != nullptr && FlutterDesktopViewControllerHandleTopLevelWindowProc(
+          controller_, hwnd, message, wparam, lparam, &result) &&
+      message != WM_DPICHANGED && message != WM_NCCALCSIZE) {
+    return result;
   }
 
   const UINT activate_msg = keelune::win::ActivateExistingInstanceMessage();
-  if (!is_secondary_ && activate_msg != 0 && message == activate_msg) {
+  if (activate_msg != 0 && message == activate_msg) {
     ActivateWindow();
     return 0;
   }
   const UINT taskbar_msg = tray_icon_.taskbar_created_message();
-  if (!is_secondary_ && taskbar_msg != 0 && message == taskbar_msg) {
+  if (taskbar_msg != 0 && message == taskbar_msg) {
     tray_icon_.OnTaskbarCreated();
     return 0;
   }
@@ -246,36 +292,37 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       return 0;
 
     case keelune::win::kWmRetireWindows:
-      if (!is_secondary_ && window_manager_ != nullptr) {
+      if (window_manager_ != nullptr) {
         window_manager_->FlushRetiredWindows();
       }
       return 0;
 
     case keelune::win::kWmManagerWork:
-      if (!is_secondary_ && window_manager_ != nullptr) {
+      if (window_manager_ != nullptr) {
         window_manager_->FlushDeferredTasks();
       }
       return 0;
 
     case keelune::win::kWmTrayIcon:
-      if (!is_secondary_) {
-        tray_icon_.HandleTrayMessage(lparam);
-      }
+      tray_icon_.HandleTrayMessage(lparam);
       return 0;
 
     case WM_TIMER:
+      if (platform_channel_ && platform_channel_->OnSecondaryWindowDrainTimeout(wparam)) {
+        return 0;
+      }
       if (wparam == keelune::win::kTerminationDrainTimerId && platform_channel_) {
         platform_channel_->OnTerminationDrainTimeout();
         return 0;
       }
-      if (!is_secondary_ && wparam == keelune::win::kWebAuthTimeoutTimerId) {
+      if (wparam == keelune::win::kWebAuthTimeoutTimerId) {
         web_auth_.OnTimeout();
         return 0;
       }
       break;
 
     case WM_COPYDATA:
-      if (!is_secondary_) {
+      {
         std::string uri;
         if (keelune::win::ParseWebAuthCopyData(
                 reinterpret_cast<const COPYDATASTRUCT*>(lparam), &uri)) {
@@ -288,23 +335,19 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
     case WM_CLOSE:
       if (!closing_approved() && window_manager_ != nullptr) {
-        if (is_secondary_) {
-          window_manager_->RequestSecondaryClose(window_id_);
-        } else {
-          window_manager_->BeginMainCloseCoordination("window");
-        }
+        window_manager_->BeginMainCloseCoordination("window");
         return 0;
       }
       break;
 
     case WM_WTSSESSION_CHANGE:
-      if (!is_secondary_ && wparam == WTS_SESSION_LOCK && platform_channel_) {
+      if (wparam == WTS_SESSION_LOCK && platform_channel_) {
         platform_channel_->EmitSystemEvent("screenLocked");
       }
       return 0;
 
     case WM_POWERBROADCAST:
-      if (!is_secondary_ && platform_channel_) {
+      if (platform_channel_) {
         if (wparam == PBT_APMSUSPEND) {
           platform_channel_->EmitSystemEvent("willSleep");
         } else if (wparam == PBT_APMRESUMEAUTOMATIC || wparam == PBT_APMRESUMESUSPEND) {
@@ -314,7 +357,7 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       return TRUE;
 
     case WM_ACTIVATEAPP:
-      if (!is_secondary_ && platform_channel_) {
+      if (platform_channel_) {
         platform_channel_->EmitSystemEvent(wparam != FALSE ? "appActivated" : "appDeactivated");
       }
       break;
@@ -324,8 +367,8 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       return 0;
 
     case WM_FONTCHANGE:
-      if (flutter_controller_ && flutter_controller_->engine()) {
-        flutter_controller_->engine()->ReloadSystemFonts();
+      if (engine_ != nullptr) {
+        FlutterDesktopEngineReloadSystemFonts(engine_);
       }
       break;
   }
