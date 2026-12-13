@@ -27,6 +27,8 @@ class KUi {
   KColors get colors => _tokens.colors;
   KIconPack get iconPack => _tokens.iconPack;
   bool get liquid => _tokens.surfaceMaterial == KSurfaceMaterial.liquid;
+  bool get dark => Theme.of(context).brightness == Brightness.dark;
+  Color buttonShadow(Color accent) => dark ? colors.shadowNeutral : accent;
   KLiquidTone get liquidTone => Theme.of(context).brightness == Brightness.light
       ? KLiquidTone.light
       : KLiquidTone.dark;
@@ -34,10 +36,16 @@ class KUi {
       colors.highlight.withValues(alpha: liquidTone.rimAlpha);
   Color get liquidSheen =>
       colors.highlight.withValues(alpha: liquidTone.sheenAlpha);
+  Color get liquidRimBottom =>
+      colors.highlight.withValues(alpha: liquidTone.rimBottomAlpha);
+  Color get liquidCardBottomSheen =>
+      colors.highlight.withValues(alpha: liquidTone.cardBottomSheenAlpha);
 
   Color _workspaceHighlight(double alpha) =>
       colors.workspaceHighlight.withValues(alpha: alpha);
   Color get workspaceRim => _workspaceHighlight(liquidTone.workspaceRimAlpha);
+  Color get workspaceRimBottom =>
+      _workspaceHighlight(liquidTone.rimBottomAlpha);
   Color get workspaceSheen =>
       _workspaceHighlight(liquidTone.workspaceSheenAlpha);
 

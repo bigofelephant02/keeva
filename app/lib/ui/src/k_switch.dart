@@ -327,7 +327,7 @@ class _SwitchTrack extends StatelessWidget {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Color.lerp(active, c.onPrimary, KStateOpacity.switchTop)!,
+              Color.lerp(active, c.highlight, KStateOpacity.switchTop)!,
               active,
             ],
           )
@@ -358,11 +358,11 @@ class _SwitchTrack extends StatelessWidget {
             : AlignmentDirectional.centerStart,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: value || liquid ? c.onPrimary : inactive,
+            color: value ? c.onPrimary : (liquid ? c.highlight : inactive),
             boxShadow: liquid
                 ? [
                     KShadow.switchThumb.resolve(
-                      c.onSurface.withValues(
+                      c.shadowNeutral.withValues(
                         alpha: KStateOpacity.switchThumbShadow,
                       ),
                     ),

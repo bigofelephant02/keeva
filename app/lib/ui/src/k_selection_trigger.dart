@@ -214,7 +214,9 @@ class KSelectionTrigger extends StatelessWidget {
     final fill = switch ((fieldStyle, tinted, liquidTrigger)) {
       (true, _, _) => open ? c.containerHigh : c.surface,
       (_, true, _) => c.primaryContainer,
-      (_, _, true) => c.surface.withValues(alpha: ui.liquidTone.trigger),
+      (_, _, true) => (ui.dark ? c.containerHigh : c.surface).withValues(
+        alpha: ui.liquidTone.trigger,
+      ),
       _ => c.containerHigh,
     };
     final surface = _surface(

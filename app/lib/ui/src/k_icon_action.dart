@@ -115,7 +115,7 @@ class KIconAction extends StatelessWidget {
     );
     final shadow = [
       KShadow.iconButton.resolve(
-        (tinted ? c.primary : c.onSurface).withValues(
+        (tinted ? c.shadowTint : c.shadowNeutral).withValues(
           alpha: KStateOpacity.iconButtonShadow,
         ),
       ),

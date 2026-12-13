@@ -50,12 +50,12 @@ class KListAction extends StatelessWidget {
                   colors: [
                     Color.lerp(
                       c.primaryContainer,
-                      c.surface,
+                      c.highlight,
                       KStateOpacity.selectedRowStart,
                     )!,
                     Color.lerp(
                       c.primaryContainer,
-                      c.primary,
+                      ui.dark ? c.surface : c.primary,
                       KStateOpacity.selectedRowEnd,
                     )!,
                   ],
@@ -65,8 +65,8 @@ class KListAction extends StatelessWidget {
           shadow: glass
               ? [
                   KShadow.selectedRow.resolve(
-                    c.primary.withValues(
-                      alpha: KStateOpacity.selectedRowShadow,
+                    c.shadowTint.withValues(
+                      alpha: ui.liquidTone.selectedRowShadowAlpha,
                     ),
                   ),
                 ]

@@ -68,24 +68,27 @@ void main() {
       ]) {
         final liquid = material == KSurfaceMaterial.liquid && !highContrast;
         await tester.pumpWidget(
-          MediaQuery(
-            data: MediaQueryData(highContrast: highContrast),
-            child: Theme(
-              data: keeluneTheme(
-                brightness: brightness,
-                highContrast: highContrast,
-                surfaceMaterial: material,
-                iconPack: KIconPack.phosphor,
-              ),
-              child: KAmbientCanvas(
-                child: Column(
-                  children: [
-                    for (final kind in KGlassKind.values)
-                      KGlassSurface(
-                        kind: kind,
-                        child: const SizedBox(width: 100, height: 44),
-                      ),
-                  ],
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: MediaQuery(
+              data: MediaQueryData(highContrast: highContrast),
+              child: Theme(
+                data: keeluneTheme(
+                  brightness: brightness,
+                  highContrast: highContrast,
+                  surfaceMaterial: material,
+                  iconPack: KIconPack.phosphor,
+                ),
+                child: KAmbientCanvas(
+                  child: Column(
+                    children: [
+                      for (final kind in KGlassKind.values)
+                        KGlassSurface(
+                          kind: kind,
+                          child: const SizedBox(width: 100, height: 44),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -122,7 +125,7 @@ void main() {
               KGlassKind.toast => ui.liquidTone.toast,
               KGlassKind.dialog => ui.liquidTone.dialog,
             };
-            expect(fill.color, base.withValues(alpha: alpha));
+            expect(fill.color, ui.colors.glassSurface.withValues(alpha: alpha));
           } else {
             final fill = tester.widget<DecoratedBox>(
               find.descendant(of: surface, matching: find.byType(DecoratedBox)),
@@ -231,6 +234,72 @@ void main() {
         highContrast: hc,
         style: style,
       );
+
+      if (brightness == Brightness.dark && !hc) {
+        test('深色玻璃投影沉底且文字保持 AA 对比', () {
+          expect(colors.shadowTint.computeLuminance(), lessThan(0.05));
+          expect(colors.shadowNeutral.computeLuminance(), lessThan(0.05));
+          for (final background in [colors.glassSurface, colors.glassInput]) {
+            for (final foreground in [
+              colors.onSurface,
+              colors.onSurfaceVariant,
+            ]) {
+              expect(
+                _contrast(foreground, background),
+                greaterThanOrEqualTo(4.5),
+              );
+            }
+          }
+          if (const [
+            KColorStyle.terracotta,
+            KColorStyle.amber,
+            KColorStyle.berry,
+          ].contains(style)) {
+            expect(
+              colors.workspaceHighlight.r,
+              greaterThan(colors.workspaceHighlight.b),
+            );
+          }
+        });
+
+        testWidgets('深色液态主按钮顶光不倒反', (tester) async {
+          for (final (label, kind, invertOnHover) in [
+            ('解锁', KButtonKind.primary, false),
+            ('新建', KButtonKind.tonal, true),
+          ]) {
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: theme,
+                home: Scaffold(
+                  body: Center(
+                    child: KButton(
+                      label,
+                      kind: kind,
+                      invertOnHover: invertOnHover,
+                      onPressed: () {},
+                    ),
+                  ),
+                ),
+              ),
+            );
+            final face = tester.widget<DecoratedBox>(
+              find.byKey(const Key('k-action-surface')),
+            );
+            final decoration = face.decoration as BoxDecoration;
+            final gradient = decoration.gradient! as LinearGradient;
+            expect(
+              gradient.colors.first.computeLuminance(),
+              greaterThanOrEqualTo(gradient.colors.last.computeLuminance()),
+              reason: label,
+            );
+            expect(
+              decoration.boxShadow!.single.color.computeLuminance(),
+              lessThan(0.05),
+              reason: label,
+            );
+          }
+        });
+      }
 
       test('颜色角色取自生成的 token', () {
         expect(theme.colorScheme.primary, colors.primary);

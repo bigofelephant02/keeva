@@ -96,7 +96,7 @@ class _CheckMark extends StatelessWidget {
               ? KSurfaceGradient(
                   KLiquid.checkAngle,
                   colors: [
-                    Color.lerp(stroke, c.onPrimary, KStateOpacity.checkTop)!,
+                    Color.lerp(stroke, c.highlight, KStateOpacity.checkTop)!,
                     stroke,
                   ],
                 )
@@ -296,12 +296,12 @@ class KToggleChoice extends StatelessWidget {
                     colors: [
                       Color.lerp(
                         c.primaryContainer,
-                        c.surface,
+                        c.highlight,
                         KStateOpacity.selectionTop,
                       )!,
                       Color.lerp(
                         c.primaryContainer,
-                        c.primary,
+                        ui.dark ? c.surface : c.primary,
                         KStateOpacity.selectionBottom,
                       )!,
                     ],
@@ -398,7 +398,12 @@ class _KSliderState extends State<KSlider> {
             showValueIndicator: ShowValueIndicator.never,
             trackHeight: KControlShared.sliderTrack,
             trackShape: _SliderTrack(c.outline),
-            thumbShape: _SliderThumb(c.surface, c.primary, liquid: ui.liquid),
+            thumbShape: _SliderThumb(
+              c.surface,
+              c.primary,
+              shadowColor: c.shadowTint,
+              liquid: ui.liquid,
+            ),
             overlayShape: SliderComponentShape.noOverlay,
             tickMarkShape: SliderTickMarkShape.noTickMark,
           ),
@@ -479,11 +484,16 @@ class _SliderTrack extends SliderTrackShape with BaseSliderTrackShape {
 }
 
 class _SliderThumb extends SliderComponentShape {
-  const _SliderThumb(this.fill, this.outline, {required this.liquid});
+  const _SliderThumb(
+    this.fill,
+    this.outline, {
+    required this.shadowColor,
+    required this.liquid,
+  });
 
   final bool liquid;
 
-  final Color fill, outline;
+  final Color fill, outline, shadowColor;
 
   @override
   Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
@@ -507,7 +517,7 @@ class _SliderThumb extends SliderComponentShape {
     const radius = KControlShared.sliderThumb / 2;
     if (liquid) {
       final shadow = KShadow.sliderThumb.resolve(
-        outline.withValues(alpha: KStateOpacity.sliderThumbShadow),
+        shadowColor.withValues(alpha: KStateOpacity.sliderThumbShadow),
       );
       context.canvas.drawCircle(
         center + shadow.offset,
