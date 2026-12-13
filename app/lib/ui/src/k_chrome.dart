@@ -183,7 +183,8 @@ abstract final class KWindowChrome {
     insets: insets,
     onStartWindowDrag: onStartWindowDrag,
     onTitlebarDoubleClick: onTitlebarDoubleClick,
-    child: onWindowControl != null &&
+    child:
+        onWindowControl != null &&
             insets.extendsIntoTitlebar &&
             insets.controlRects.isNotEmpty
         ? _WindowCaptionOverlay(
