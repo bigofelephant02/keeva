@@ -1493,7 +1493,7 @@ void main() {
     expect(keyed('settings-detail-advanced'), findsOneWidget);
     expect(keyed('diagnostics-enabled'), findsOneWidget);
     expect(keyed('settings-dropbox-app-key-open'), findsOneWidget);
-    expect(find.text('当前使用自定义 App Key'), findsOneWidget);
+    expect(find.text('自定义'), findsOneWidget);
   });
 
   testWidgets('紧凑首页保持安全内联，其余分类均进入二级详情页且常规包含条目历史', (tester) async {

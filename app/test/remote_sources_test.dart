@@ -1633,8 +1633,15 @@ void main() {
       await tester.pumpAndSettle();
       await tapRemote(tester, 'app-settings');
       await tapRemote(tester, 'settings-category-advanced');
+      expect(find.text('未配置'), findsOneWidget);
       await tapRemote(tester, 'settings-dropbox-app-key-open');
       expect(remoteKey('dropbox-app-key-dialog'), findsOneWidget);
+      expect(
+        tester.widget<Text>(remoteKey('dropbox-app-key-status')).data,
+        '当前：未配置',
+      );
+      expect(remoteKey('dropbox-app-key-locked-notice'), findsNothing);
+      expect(find.text('keelune://auth/dropbox'), findsOneWidget);
 
       await tester.enterText(
         remoteKey('dropbox-app-key-input'),
