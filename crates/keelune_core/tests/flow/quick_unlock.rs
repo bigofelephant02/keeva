@@ -251,3 +251,43 @@ fn forgetting_a_recent_vault_keeps_its_registered_reference() {
     );
     assert!(fixture.platform.references().contains_key(&reference));
 }
+
+#[test]
+fn windows_hello_quick_unlock_enrolls_with_distinct_windows_hello_policy() {
+    use keelune_core::{BiometricMethod, KeychainPolicy, SystemEvent};
+
+    let mut fixture = Fixture::new();
+    let id = fixture.open("/syn/a.kdbx");
+    fixture.unlock(&id, PASSWORD);
+    let reply = fixture.core.system_event(SystemEvent::AppActivated);
+    support::drive_with(&fixture.core, &mut fixture.platform, reply, 0, |effect| {
+        if let Effect::BiometricCapability { token } = effect {
+            Some(Outcome::BiometricCapability {
+                token: *token,
+                method: Some(BiometricMethod::WindowsHello),
+            })
+        } else {
+            None
+        }
+    });
+    assert_eq!(
+        fixture.core.access_view().biometric,
+        Some(BiometricMethod::WindowsHello)
+    );
+
+    let enroll = fixture.core.set_quick_unlock(&id, true, 0);
+    let [Effect::KeychainPut { policy, .. }] = enroll.effects.as_slice() else {
+        panic!("enrolling quick unlock must emit KeychainPut");
+    };
+    assert_eq!(*policy, KeychainPolicy::WindowsHello);
+    fixture.run(enroll);
+    assert!(configured(&fixture, &id));
+
+    fixture.run(fixture.core.lock());
+    fixture.run(
+        fixture
+            .core
+            .submit_access_at(AccessIntent::QuickUnlock(id), 0),
+    );
+    assert_eq!(fixture.core.access_view().phase, AccessPhase::Unlocked);
+}

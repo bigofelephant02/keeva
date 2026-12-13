@@ -137,7 +137,7 @@ Future<OutcomeInput?> _executeKeychainEffect(
           account,
           bytes,
           policy,
-          prompt: policy == 'biometryCurrentSet'
+          prompt: policy == 'biometryCurrentSet' || policy == 'windowsHello'
               ? kEnableBiometricKeychainPrompt
               : '',
         );
@@ -228,6 +228,7 @@ Map<String, Object?>? _encodeStatusItem(StatusItemView? item) => item == null
         'header': item.titleKind != null
             ? statusTitleLabel(item.titleKind!, item.vaultName)
             : item.header,
+        'primaryReference': item.primaryReference,
         'actions': [
           for (final a in item.actions)
             {
@@ -235,6 +236,7 @@ Map<String, Object?>? _encodeStatusItem(StatusItemView? item) => item == null
               'title': a.action != null ? menuItemLabel(a.action!) : a.title,
               'enabled': a.enabled,
               'reference': a.reference,
+              'separatorBefore': a.separatorBefore,
             },
         ],
       };

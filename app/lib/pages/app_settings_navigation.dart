@@ -318,25 +318,30 @@ class SettingsNavigationPane extends StatelessWidget {
         ),
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (chrome.top > 0)
-          SizedBox(height: chrome.top, child: const KWindowDragArea()),
-        Expanded(
-          child: ListView(
-            key: const PageStorageKey('settings-category-scroll'),
-            primary: false,
-            padding: EdgeInsetsDirectional.fromSTEB(
-              horizontal + chrome.start,
-              topBar - chrome.top,
-              horizontal + endInset,
-              vertical + chrome.bottom,
+    return LayoutBuilder(
+      builder: (context, viewport) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (chrome.top > 0)
+            SizedBox(
+              height: chrome.top.clamp(0.0, viewport.maxHeight),
+              child: const KWindowDragArea(),
             ),
-            children: [categories],
+          Expanded(
+            child: ListView(
+              key: const PageStorageKey('settings-category-scroll'),
+              primary: false,
+              padding: EdgeInsetsDirectional.fromSTEB(
+                horizontal + chrome.start,
+                topBar - chrome.top,
+                horizontal + endInset,
+                vertical + chrome.bottom,
+              ),
+              children: [categories],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

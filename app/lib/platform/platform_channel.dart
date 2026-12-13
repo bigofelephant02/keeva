@@ -11,17 +11,20 @@ class WindowInsets {
   const WindowInsets({
     required this.topInset,
     required this.extendsIntoTitlebar,
+    this.isMaximized = false,
     required this.controlRects,
   });
 
   static const zero = WindowInsets(
     topInset: 0,
     extendsIntoTitlebar: false,
+    isMaximized: false,
     controlRects: [],
   );
 
   final double topInset;
   final bool extendsIntoTitlebar;
+  final bool isMaximized;
   final List<Rect> controlRects;
 
   factory WindowInsets.fromPlatform(Map<Object?, Object?> raw) {
@@ -44,6 +47,7 @@ class WindowInsets {
     return WindowInsets(
       topInset: top > 0 ? top : 0,
       extendsIntoTitlebar: raw['extendsIntoTitlebar'] == true,
+      isMaximized: raw['isMaximized'] == true,
       controlRects: List.unmodifiable(rects),
     );
   }
@@ -54,11 +58,16 @@ class WindowInsets {
       other is WindowInsets &&
           topInset == other.topInset &&
           extendsIntoTitlebar == other.extendsIntoTitlebar &&
+          isMaximized == other.isMaximized &&
           listEquals(controlRects, other.controlRects);
 
   @override
-  int get hashCode =>
-      Object.hash(topInset, extendsIntoTitlebar, Object.hashAll(controlRects));
+  int get hashCode => Object.hash(
+    topInset,
+    extendsIntoTitlebar,
+    isMaximized,
+    Object.hashAll(controlRects),
+  );
 }
 
 /// Cleans up writable buffers without copying read-only views.
@@ -238,7 +247,17 @@ class _PlatformEventHub {
 }
 
 class PlatformChannel {
-  const PlatformChannel();
+  const PlatformChannel({this.windowId});
+
+  final String? windowId;
+
+  PlatformChannel forWindow(String id) => PlatformChannel(windowId: id);
+
+  Map<String, Object?>? get _windowTarget =>
+      windowId == null ? null : {'windowId': windowId};
+
+  bool _matchesWindow(Map event) =>
+      (event['windowId'] ?? 'main') == (windowId ?? 'main');
 
   static const _methods = MethodChannel('keelune/platform');
   static const _events = EventChannel('keelune/platform/events');
@@ -322,12 +341,14 @@ class PlatformChannel {
   Future<void> setMenuItems(
     Map<String, bool> items, {
     Map<String, String> references = const {},
+    Map<String, bool> visibility = const {},
   }) => _methods.invokeMethod<void>('setMenuItems', {
     'items': [
       for (final item in items.entries)
         {
           'id': item.key,
           'enabled': item.value,
+          'visible': visibility[item.key] ?? true,
           'reference': ?references[item.key],
         },
     ],
@@ -341,8 +362,13 @@ class PlatformChannel {
 
   Future<void> hideWindow() => _methods.invokeMethod<void>('hideWindow');
 
+  Future<void> closeSecondaryWindows() =>
+      _methods.invokeMethod<void>('closeSecondaryWindows');
+
   Stream<String> windowArguments() => _stream
-      .where((e) => e is Map && e['event'] == 'windowArgument')
+      .where(
+        (e) => e is Map && e['event'] == 'windowArgument' && _matchesWindow(e),
+      )
       .map((e) => (e! as Map)['argument']! as String);
 
   Future<void> requestApplicationTermination() =>
@@ -352,12 +378,28 @@ class PlatformChannel {
     String method,
     Future<void> Function() handler, {
     Future<bool> Function(String id, String scope)? onRequest,
+    Future<bool> Function(String id, String scope, String windowId)?
+    onSecondaryRequest,
+    Future<void> Function(String windowId, int? viewId)? onSecondaryWillClose,
     Future<void> Function(String kind, List<String> secondaryWindowIds)?
     onCoordinateTermination,
   }) {
+    if (windowId != null && windowId != 'main') {
+      throw StateError('Only the main window can install the close dispatcher');
+    }
     _methods.setMethodCallHandler((call) async {
-      if (call.method == 'requestClose' && onRequest != null) {
+      if (call.method == 'requestClose') {
         final arguments = call.arguments as Map<Object?, Object?>;
+        final target = arguments['windowId'] as String?;
+        if (target != null && target != 'main') {
+          return await onSecondaryRequest?.call(
+                arguments['id']! as String,
+                arguments['scope']! as String,
+                target,
+              ) ??
+              false;
+        }
+        if (onRequest == null) return false;
         return onRequest(
           arguments['id']! as String,
           arguments['scope']! as String,
@@ -371,6 +413,13 @@ class PlatformChannel {
         final secondaryWindowIds = [for (final id in rawIds) id! as String];
         await onCoordinateTermination(kind, secondaryWindowIds);
         return null;
+      }
+      if (call.method == 'windowWillClose' && onSecondaryWillClose != null) {
+        final arguments = call.arguments as Map<Object?, Object?>;
+        final target = arguments['windowId'] as String?;
+        if (target == null || target == 'main') return false;
+        await onSecondaryWillClose(target, arguments['viewId'] as int?);
+        return true;
       }
       if (call.method != method) throw MissingPluginException(call.method);
       await handler();
@@ -386,6 +435,7 @@ class PlatformChannel {
     double? minHeight,
     int? backgroundArgb,
   }) => _methods.invokeMethod<void>('setWindowPresentation', {
+    'windowId': ?windowId,
     'title': ?title,
     'initialWidth': ?initialWidth,
     'initialHeight': ?initialHeight,
@@ -394,8 +444,8 @@ class PlatformChannel {
     'backgroundArgb': ?backgroundArgb,
   });
 
-  /// 打开或聚焦由 Dart 入口 [main] 驱动的窗口；同一 [id] 只开一个。桌面可选能力。
-  Future<void> openWindow(
+  /// 打开或聚焦窗口。同一 [id] 只开一个；Windows 返回 Flutter view ID。
+  Future<int?> openWindow(
     String main,
     String id, {
     String? title,
@@ -405,7 +455,7 @@ class PlatformChannel {
     double? minWidth,
     double? minHeight,
     int? backgroundArgb,
-  }) => _methods.invokeMethod<void>('openWindow', {
+  }) => _methods.invokeMethod<int>('openWindow', {
     'main': main,
     'id': id,
     'title': ?title,
@@ -417,8 +467,9 @@ class PlatformChannel {
     'backgroundArgb': ?backgroundArgb,
   });
 
-  /// 关闭发起调用的附加窗口。
-  Future<void> closeWindow() => _methods.invokeMethod<void>('closeWindow');
+  /// 关闭当前窗口，或由 [windowId] 指定的附加窗口。
+  Future<void> closeWindow() =>
+      _methods.invokeMethod<void>('closeWindow', _windowTarget);
 
   Future<bool> promptWindowClose({
     required String requestId,
@@ -702,6 +753,7 @@ class PlatformChannel {
     try {
       final raw = await _methods.invokeMapMethod<Object?, Object?>(
         'windowInsets',
+        _windowTarget,
       );
       return raw == null ? WindowInsets.zero : WindowInsets.fromPlatform(raw);
     } on MissingPluginException {
@@ -710,7 +762,12 @@ class PlatformChannel {
   }
 
   Stream<WindowInsets> windowInsetsChanges() => _stream
-      .where((e) => e is Map && e['event'] == 'windowInsetsChanged')
+      .where(
+        (e) =>
+            e is Map &&
+            e['event'] == 'windowInsetsChanged' &&
+            _matchesWindow(e),
+      )
       .map((e) {
         final raw = (e! as Map)['insets'];
         return raw is Map ? WindowInsets.fromPlatform(raw) : WindowInsets.zero;
@@ -719,7 +776,7 @@ class PlatformChannel {
 
   Future<void> startWindowDrag() async {
     try {
-      await _methods.invokeMethod<void>('startWindowDrag');
+      await _methods.invokeMethod<void>('startWindowDrag', _windowTarget);
     } on MissingPluginException {
       // 未实现窗口外框端口的平台保持静默回退。
     }
@@ -727,9 +784,23 @@ class PlatformChannel {
 
   Future<void> performTitlebarDoubleClick() async {
     try {
-      await _methods.invokeMethod<void>('performTitlebarDoubleClick');
+      await _methods.invokeMethod<void>(
+        'performTitlebarDoubleClick',
+        _windowTarget,
+      );
     } on MissingPluginException {
       // 未实现窗口外框端口的平台保持静默回退。
+    }
+  }
+
+  Future<void> performWindowControl(String action) async {
+    try {
+      await _methods.invokeMethod<void>('performWindowControl', {
+        'windowId': ?windowId,
+        'action': action,
+      });
+    } on MissingPluginException {
+      // 未实现自定义窗口控制按钮的平台保持静默回退。
     }
   }
 

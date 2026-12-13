@@ -194,16 +194,19 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
     guard menu !== trackingMenu else { return }
     let status = statusItem?.menu === menu
     let foreground = foregroundPlatform
+    let hiddenIds = (foreground ?? mainPlatform)?.hiddenMenuIds ?? []
     for item in menu.items {
       guard let id = item.identifier?.rawValue,
             item.action == #selector(selectCommand(_:)) || Self.nativeTextActions.contains(id) else { continue }
       // Native panels retain the system responder chain for their own text fields.
       if !status, foreground == nil, NSApp.keyWindow != nil, Self.nativeTextActions.contains(id) {
+        item.isHidden = false
         item.target = nil
         item.action = NSSelectorFromString(id + ":")
         item.representedObject = nil
         continue
       }
+      if !status { item.isHidden = hiddenIds.contains(id) }
       var selection: Selection?
       if status, let action = statusPresentation?.action(id), let platform = platform(for: item) {
         selection = Selection(platform, action.reference)
@@ -215,6 +218,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
       item.representedObject = selection
       if status { item.isEnabled = selection != nil }
     }
+    MenuWindow.collapseSeparators(in: menu)
   }
 
   func menuNeedsUpdate(_ menu: NSMenu) { bind(menu) }
@@ -233,7 +237,9 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
     DispatchQueue.main.async { [weak self] in
       guard let self, self.trackingMenu === menu else { return }
       self.trackingMenu = nil
-      if self.statusItem?.menu === menu { self.refreshStatusMenu() }
+      if self.statusItem?.menu === menu {
+        if self.statusPresentation == nil { self.removeStatusItem() } else { self.refreshStatusMenu() }
+      }
       self.refreshMenus()
     }
   }
@@ -266,7 +272,11 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   }
 
   func setStatusItem(_ arguments: Any?) -> Bool {
-    guard let arguments, !(arguments is NSNull) else { removeStatusItem(); return true }
+    guard let arguments, !(arguments is NSNull) else {
+      statusPresentation = nil
+      if statusItem?.menu !== trackingMenu { removeStatusItem() }
+      return true
+    }
     guard let presentation = StatusItemPresentation(arguments: arguments) else { return false }
     guard presentation != statusPresentation else { return true }
     statusPresentation = presentation
@@ -290,6 +300,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
     menu.addItem(withTitle: presentation.header, action: nil, keyEquivalent: "").isEnabled = false
     menu.addItem(.separator())
     for action in presentation.actions {
+      if action.separatorBefore { menu.addItem(.separator()) }
       let item = menu.addItem(withTitle: action.title, action: #selector(selectCommand(_:)), keyEquivalent: "")
       item.identifier = .init(action.id)
     }

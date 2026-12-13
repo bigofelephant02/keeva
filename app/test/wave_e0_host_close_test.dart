@@ -418,11 +418,13 @@ void main() {
             effects: [
               EffectView.setStatusItem(
                 item: StatusItemView(
+                  primaryReference: 'R-primary',
                   header: 'raw-header',
                   titleKind: StatusTitleKindView.unlockedReadOnly,
                   vaultName: 'Work',
                   actions: [
                     StatusItemActionView(
+                      separatorBefore: false,
                       id: 'lock',
                       action: MenuItemActionView.lock,
                       title: 'raw-lock',
@@ -430,6 +432,7 @@ void main() {
                       reference: 'R-lock',
                     ),
                     StatusItemActionView(
+                      separatorBefore: false,
                       id: 'custom',
                       title: 'Raw Action',
                       enabled: false,
@@ -440,9 +443,11 @@ void main() {
               ),
               EffectView.setStatusItem(
                 item: StatusItemView(
+                  primaryReference: 'R-primary',
                   header: 'fallback-header',
                   actions: [
                     StatusItemActionView(
+                      separatorBefore: false,
                       id: 'open',
                       title: 'Open',
                       enabled: true,
@@ -460,29 +465,34 @@ void main() {
         expect(calls, [
           {
             'header': 'Work · 已解锁 · 只读',
+            'primaryReference': 'R-primary',
             'actions': [
               {
                 'id': 'lock',
                 'title': '锁定密码库',
                 'enabled': true,
                 'reference': 'R-lock',
+                'separatorBefore': false,
               },
               {
                 'id': 'custom',
                 'title': 'Raw Action',
                 'enabled': false,
                 'reference': '',
+                'separatorBefore': false,
               },
             ],
           },
           {
             'header': 'fallback-header',
+            'primaryReference': 'R-primary',
             'actions': [
               {
                 'id': 'open',
                 'title': 'Open',
                 'enabled': true,
                 'reference': 'R-open',
+                'separatorBefore': false,
               },
             ],
           },

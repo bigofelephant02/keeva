@@ -8,9 +8,11 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
 
 import 'host/close_bindings.dart';
 import 'host/effect_host.dart';
+import 'host/multi_view_host.dart';
 import 'host/window_presentation.dart';
 import 'pages/app_settings.dart';
 import 'pages/app_shell.dart';
+import 'pages/app_shell_feedback.dart';
 import 'pages/autofill_picker.dart';
 import 'platform/android_fill_bridge.dart';
 import 'platform/platform_channel.dart';
@@ -35,11 +37,38 @@ Future<void> main() async {
   final host = EffectHost(platform);
   final support = await platform.applicationSupportDirectory();
   final reply = await access.startAccess(supportDir: support);
-  runApp(bindMainWindow(host, platform));
+  if (Platform.isWindows) {
+    final windows = MultiViewWindowRegistry(
+      host: host,
+      platform: platform,
+      settingsBuilder: (entry) => KeeluneApp.settings(
+        key: entry.appKey,
+        host: host,
+        platform: entry.platform,
+        navigatorKey: entry.navigator,
+        settingsPageKey: entry.page,
+        windowArguments: entry.arguments,
+        initialArgument: entry.initialArgument,
+      ),
+    );
+    runWidget(
+      MultiViewAppHost(
+        registry: windows,
+        mainView: WidgetsBinding.instance.platformDispatcher.implicitView!,
+        mainApp: bindMainWindow(host, platform, windows: windows),
+      ),
+    );
+  } else {
+    runApp(bindMainWindow(host, platform));
+  }
   WidgetsBinding.instance.addPostFrameCallback((_) => host.run(reply));
 }
 
-KeeluneApp bindMainWindow(EffectHost host, PlatformChannel platform) {
+KeeluneApp bindMainWindow(
+  EffectHost host,
+  PlatformChannel platform, {
+  MultiViewWindowRegistry? windows,
+}) {
   final navigator = GlobalKey<NavigatorState>();
   final shell = GlobalKey<AppShellState>();
   attachMainCloseHandler(
@@ -48,12 +77,19 @@ KeeluneApp bindMainWindow(EffectHost host, PlatformChannel platform) {
     navigator: navigator,
     canRequestClose: () => shell.currentState?.canRequestClose ?? false,
     hasUnsubmittedInput: () => shell.currentState?.hasUnsubmittedInput ?? false,
+    runCloseRequest: (request) =>
+        shell.currentState?.runCloseRequest(request) ?? request(),
+    onSecondaryRequest: windows?.requestClose,
+    onSecondaryWillClose: windows == null
+        ? null
+        : (windowId, viewId) => windows.closeView(windowId, viewId: viewId),
   );
   return KeeluneApp(
     host: host,
     platform: platform,
     navigatorKey: navigator,
     shellKey: shell,
+    windows: windows,
   );
 }
 
@@ -205,7 +241,9 @@ class KeeluneApp extends StatefulWidget {
     required this.platform,
     this.navigatorKey,
     this.shellKey,
+    this.windows,
   }) : settingsWindow = false,
+       initialArgument = null,
        windowArguments = null,
        settingsPageKey = null,
        fillBridge = null,
@@ -219,7 +257,9 @@ class KeeluneApp extends StatefulWidget {
     this.navigatorKey,
     this.settingsPageKey,
     this.windowArguments,
+    this.initialArgument,
   }) : settingsWindow = true,
+       windows = null,
        shellKey = null,
        fillBridge = null,
        fillController = null,
@@ -235,6 +275,8 @@ class KeeluneApp extends StatefulWidget {
     this.autofillHomeKey,
     this.navigatorObservers = const [],
   }) : settingsWindow = false,
+       initialArgument = null,
+       windows = null,
        windowArguments = null,
        settingsPageKey = null,
        shellKey = null;
@@ -244,6 +286,8 @@ class KeeluneApp extends StatefulWidget {
   final GlobalKey<AppSettingsPageState>? settingsPageKey;
   final bool settingsWindow;
   final Stream<String>? windowArguments;
+  final String? initialArgument;
+  final MultiViewWindowRegistry? windows;
   final GlobalKey<AppShellState>? shellKey;
   final GlobalKey<NavigatorState>? navigatorKey;
   final AndroidFillBridge? fillBridge;
@@ -262,6 +306,7 @@ class _KeeluneAppState extends State<KeeluneApp> with WidgetsBindingObserver {
     if (mounted) setState(() {});
   });
   final _presentation = WindowPresentationSync();
+  final _mainRoutes = ShellRouteTracker();
   var _prefs = vault.appSettings();
   late var _appearance = readAppearance(_prefs);
 
@@ -348,12 +393,15 @@ class _KeeluneAppState extends State<KeeluneApp> with WidgetsBindingObserver {
         platform: widget.platform,
         standaloneWindow: true,
         windowArguments: widget.windowArguments,
+        initialArgument: widget.initialArgument,
       );
     }
     return AppShell(
       key: widget.shellKey,
       host: widget.host,
       platform: widget.platform,
+      dismissOverlays: _mainRoutes.dismissOverlays,
+      windows: widget.windows,
     );
   }
 
@@ -383,7 +431,11 @@ class _KeeluneAppState extends State<KeeluneApp> with WidgetsBindingObserver {
     );
     return MaterialApp(
       navigatorKey: widget.navigatorKey,
-      navigatorObservers: widget.navigatorObservers,
+      navigatorObservers: [
+        if (!widget.settingsWindow && widget.fillController == null)
+          _mainRoutes,
+        ...widget.navigatorObservers,
+      ],
       title: widget.settingsWindow ? '设置' : 'Keelune',
       debugShowCheckedModeBanner: false,
       themeMode: _appearance.mode,

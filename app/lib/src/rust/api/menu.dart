@@ -33,19 +33,25 @@ MenuResultView menuExecute({
 class BoundMenuItemView {
   final String id;
   final MenuItemActionView action;
+  final bool visible;
   final bool enabled;
   final String reference;
 
   const BoundMenuItemView({
     required this.id,
     required this.action,
+    required this.visible,
     required this.enabled,
     required this.reference,
   });
 
   @override
   int get hashCode =>
-      id.hashCode ^ action.hashCode ^ enabled.hashCode ^ reference.hashCode;
+      id.hashCode ^
+      action.hashCode ^
+      visible.hashCode ^
+      enabled.hashCode ^
+      reference.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -54,6 +60,7 @@ class BoundMenuItemView {
           runtimeType == other.runtimeType &&
           id == other.id &&
           action == other.action &&
+          visible == other.visible &&
           enabled == other.enabled &&
           reference == other.reference;
 }
@@ -189,17 +196,23 @@ class StatusActionView {
   final String id;
   final bool enabled;
   final String reference;
+  final bool separatorBefore;
 
   const StatusActionView({
     required this.action,
     required this.id,
     required this.enabled,
     required this.reference,
+    required this.separatorBefore,
   });
 
   @override
   int get hashCode =>
-      action.hashCode ^ id.hashCode ^ enabled.hashCode ^ reference.hashCode;
+      action.hashCode ^
+      id.hashCode ^
+      enabled.hashCode ^
+      reference.hashCode ^
+      separatorBefore.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -209,7 +222,8 @@ class StatusActionView {
           action == other.action &&
           id == other.id &&
           enabled == other.enabled &&
-          reference == other.reference;
+          reference == other.reference &&
+          separatorBefore == other.separatorBefore;
 }
 
 class StatusProjectionView {

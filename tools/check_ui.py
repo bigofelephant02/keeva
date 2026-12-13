@@ -133,7 +133,7 @@ def check(path, *, pages_dir=PAGES, ui_dir=UI, root=ROOT):
         aliases[decl[1]].append((pos, block_start, block_end, text[decl.end():end]))
 
     out = []
-    rel = path.relative_to(root) if path.is_relative_to(root) else path
+    rel = (path.relative_to(root) if path.is_relative_to(root) else path).as_posix()
 
     def report(pos, message):
         line = text.count('\n', 0, pos) + 1
@@ -222,7 +222,7 @@ def default_targets():
     for directory in (PAGES, UI, ROOT / 'app/lib/theme'):
         files = sorted(p for p in directory.rglob('*.dart') if not p.name.endswith('.g.dart'))
         if not files:
-            sys.exit(f'{directory.relative_to(ROOT)} 下没有 Dart 文件')
+            sys.exit(f'{directory.relative_to(ROOT).as_posix()} 下没有 Dart 文件')
         targets.extend(files)
     return targets
 

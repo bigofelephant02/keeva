@@ -132,6 +132,14 @@ impl Core {
                 {
                     s.retire_clip(DiagnosticReason::ClipboardTimeout, &mut reply.effects);
                 }
+                if s.connections
+                    .dropbox_auth
+                    .expire_if_due(&mut s.tokens, now_ms)
+                {
+                    reply
+                        .events
+                        .push(Event::ConnectionFailed(RemoteError::AuthExpired));
+                }
                 reply.effects.extend(s.wake());
             });
         }

@@ -305,9 +305,14 @@ mod tests {
             Some("synthetic-build-client-id")
         );
         let auth = core.begin_dropbox_auth().unwrap();
-        let [keelune_platform::Effect::OpenWebAuth { auth_url, .. }] = auth.effects.as_slice()
+        let [
+            keelune_platform::Effect::WakeAt { .. },
+            keelune_platform::Effect::OpenWebAuth { auth_url, .. },
+        ] = auth.effects.as_slice()
         else {
-            panic!("Dropbox auth must open a web auth session with the built-in client_id");
+            panic!(
+                "Dropbox auth must schedule a wake timer before opening web auth with the built-in client_id"
+            );
         };
         let parsed = url::Url::parse(auth_url).unwrap();
         assert_eq!(

@@ -154,6 +154,7 @@ pub struct StatusActionView {
     pub id: String,
     pub enabled: bool,
     pub reference: String,
+    pub separator_before: bool,
 }
 
 impl From<menu::StatusAction> for StatusActionView {
@@ -163,6 +164,7 @@ impl From<menu::StatusAction> for StatusActionView {
             id: value.id.into(),
             enabled: value.enabled,
             reference: value.reference,
+            separator_before: value.separator_before,
         }
     }
 }
@@ -217,6 +219,7 @@ impl From<MenuContextView> for menu::Context {
 pub struct BoundMenuItemView {
     pub id: String,
     pub action: MenuItemActionView,
+    pub visible: bool,
     pub enabled: bool,
     pub reference: String,
 }
@@ -242,6 +245,7 @@ pub(crate) fn menu_snapshot_with(target: &Core, context: MenuContextView) -> Men
             .map(|item| BoundMenuItemView {
                 id: item.id.into(),
                 action: item.action.into(),
+                visible: item.visible,
                 enabled: item.enabled,
                 reference: item.reference,
             })
@@ -330,13 +334,16 @@ mod tests {
             [
                 MenuItemActionView::OpenMain,
                 MenuItemActionView::Generator,
-                MenuItemActionView::Lock,
                 MenuItemActionView::AppSettings,
                 MenuItemActionView::Quit,
             ]
         );
-        assert!(!status.actions[2].enabled);
-        assert!(status.actions[2].reference.is_empty());
+        assert!(
+            status
+                .actions
+                .iter()
+                .all(|action| action.action != MenuItemActionView::Lock)
+        );
         for action in &status.actions {
             let bound = snapshot
                 .items
@@ -351,6 +358,7 @@ mod tests {
             .iter()
             .find(|item| item.action == MenuItemActionView::Lock)
             .expect("lock item");
+        assert!(!lock_item.visible);
         assert!(!lock_item.enabled);
         let gen_item = status
             .actions
@@ -380,11 +388,25 @@ mod tests {
         else {
             panic!("expected SetStatusItem effect");
         };
+        assert!(
+            item.primary_reference
+                == snapshot
+                    .items
+                    .iter()
+                    .find(|item| item.action == MenuItemActionView::OpenMain)
+                    .unwrap()
+                    .reference
+        );
         assert_eq!(item.title_kind, Some(StatusTitleKindView::NoVault));
         assert_eq!(item.vault_name, None);
         for action in &item.actions {
             let projected = status.actions.iter().find(|a| a.id == action.id).unwrap();
             assert_eq!(action.reference, projected.reference);
+            assert_eq!(action.separator_before, projected.separator_before);
+            assert_eq!(
+                action.separator_before,
+                action.action == Some(MenuItemActionView::AppSettings)
+            );
             assert_eq!(action.reference.is_empty(), !action.enabled);
         }
         assert!(
@@ -401,7 +423,6 @@ mod tests {
             [
                 Some(MenuItemActionView::OpenMain),
                 Some(MenuItemActionView::Generator),
-                Some(MenuItemActionView::Lock),
                 Some(MenuItemActionView::AppSettings),
                 Some(MenuItemActionView::Quit),
             ]

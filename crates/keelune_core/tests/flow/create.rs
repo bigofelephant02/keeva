@@ -727,12 +727,13 @@ fn dropbox_create_fixture() -> (Fixture, support::FakeHttp, String) {
     fixture.run(settings);
     let auth = fixture.core.begin_dropbox_auth().unwrap();
     let [
+        Effect::WakeAt { .. },
         Effect::OpenWebAuth {
             token, auth_url, ..
         },
     ] = auth.effects.as_slice()
     else {
-        panic!("Dropbox authorization must request the atomic web authorization capability");
+        panic!("Dropbox authorization must schedule wake timer before OpenWebAuth");
     };
     let url = url::Url::parse(auth_url).unwrap();
     let state = url.query_pairs().find(|(key, _)| key == "state").unwrap().1;

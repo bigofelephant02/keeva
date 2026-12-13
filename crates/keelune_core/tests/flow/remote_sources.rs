@@ -2704,14 +2704,16 @@ fn restart_auth_expired_target(
 fn dropbox_authorization(fixture: &Fixture) -> (keelune_platform::Token, url::Url) {
     let reply = fixture.core.begin_dropbox_auth().unwrap();
     assert!(reply.events.is_empty());
-    assert_eq!(reply.effects.len(), 1);
-    let Effect::OpenWebAuth {
-        token,
-        auth_url,
-        callback_scheme,
-    } = &reply.effects[0]
+    let [
+        Effect::WakeAt { .. },
+        Effect::OpenWebAuth {
+            token,
+            auth_url,
+            callback_scheme,
+        },
+    ] = reply.effects.as_slice()
     else {
-        panic!("Dropbox authorization must use the atomic web authorization capability");
+        panic!("Dropbox authorization must schedule wake timer before OpenWebAuth");
     };
     assert_eq!(callback_scheme, "keelune");
     let url = url::Url::parse(auth_url).unwrap();
@@ -3670,11 +3672,14 @@ fn dropbox_reauthorization_store(
         .core
         .reauthorize_dropbox_connection(connection)
         .unwrap();
-    let Effect::OpenWebAuth {
-        token, auth_url, ..
-    } = &reply.effects[0]
+    let [
+        Effect::WakeAt { .. },
+        Effect::OpenWebAuth {
+            token, auth_url, ..
+        },
+    ] = reply.effects.as_slice()
     else {
-        panic!("reauthorization must use fresh system web authentication");
+        panic!("reauthorization must schedule wake timer before system web authentication");
     };
     let token = *token;
     let authorization = url::Url::parse(auth_url).unwrap();
@@ -4000,7 +4005,7 @@ fn remote_connection_reauthorization_access_intent_does_not_open_a_local_file_fo
         if dropbox {
             assert!(matches!(
                 reply.effects.as_slice(),
-                [Effect::OpenWebAuth { .. }]
+                [Effect::WakeAt { .. }, Effect::OpenWebAuth { .. }]
             ));
         } else {
             assert!(reply.effects.is_empty());
@@ -4090,12 +4095,13 @@ fn dropbox_target_reauthorize_tracks_checking_phase_through_failure_and_retry() 
         "recovery actions must be disabled while Checking"
     );
     let [
+        Effect::WakeAt { .. },
         Effect::OpenWebAuth {
             token, auth_url, ..
         },
     ] = reauth_fail.effects.as_slice()
     else {
-        panic!("Dropbox target reauthorization must request OpenWebAuth");
+        panic!("Dropbox target reauthorization must schedule wake timer before OpenWebAuth");
     };
     let callback = dropbox_callback(&url::Url::parse(auth_url).unwrap());
     let exchange_fail = fixture.core.report(
@@ -4134,12 +4140,13 @@ fn dropbox_target_reauthorize_tracks_checking_phase_through_failure_and_retry() 
     assert!(reauth_ok.events.contains(&Event::AccessChanged));
     assert_eq!(fixture.core.access_view().phase, AccessPhase::Checking);
     let [
+        Effect::WakeAt { .. },
         Effect::OpenWebAuth {
             token, auth_url, ..
         },
     ] = reauth_ok.effects.as_slice()
     else {
-        panic!("Dropbox target reauthorization must request OpenWebAuth");
+        panic!("Dropbox target reauthorization must schedule wake timer before OpenWebAuth");
     };
     let callback = dropbox_callback(&url::Url::parse(auth_url).unwrap());
     let exchange = fixture.core.report(
@@ -4308,11 +4315,14 @@ fn disabled_dropbox_hides_access_and_connection_records_without_deleting_them() 
         keelune_core::remote::RemoteEntryKind::Folder
     );
     let pending = fixture.core.begin_dropbox_auth().unwrap();
-    let Effect::OpenWebAuth {
-        token, auth_url, ..
-    } = &pending.effects[0]
+    let [
+        Effect::WakeAt { .. },
+        Effect::OpenWebAuth {
+            token, auth_url, ..
+        },
+    ] = pending.effects.as_slice()
     else {
-        panic!("Dropbox authorization must request a web session");
+        panic!("Dropbox authorization must schedule wake timer before a web session");
     };
     let old_token = *token;
     let callback = dropbox_callback(&url::Url::parse(auth_url).unwrap());
@@ -4471,12 +4481,13 @@ fn changing_effective_dropbox_app_key_clears_cached_tokens_and_revokes_inflight_
     ) -> (keelune_platform::Token, url::Url) {
         let reply = fixture.core.begin_dropbox_auth().unwrap();
         let [
+            Effect::WakeAt { .. },
             Effect::OpenWebAuth {
                 token, auth_url, ..
             },
         ] = reply.effects.as_slice()
         else {
-            panic!("Dropbox authorization must request OpenWebAuth");
+            panic!("Dropbox authorization must schedule wake timer before OpenWebAuth");
         };
         let parsed = url::Url::parse(auth_url).unwrap();
         assert_eq!(
@@ -6051,12 +6062,13 @@ fn connection_and_remote_lifecycle_events_track_add_update_reauthorize_and_open(
         .reauthorize_dropbox_connection(&db_conn)
         .unwrap();
     let [
+        Effect::WakeAt { .. },
         Effect::OpenWebAuth {
             token, auth_url, ..
         },
     ] = reauth.effects.as_slice()
     else {
-        panic!("expected OpenWebAuth");
+        panic!("expected WakeAt then OpenWebAuth");
     };
     let parsed_auth = url::Url::parse(auth_url).unwrap();
     db_http.push(Ok(http_response(
@@ -6142,4 +6154,107 @@ fn remote_keychain_get_disables_interactive_prompt_for_silent_read() {
         let _ = super::support::run_effect(&fixture.core, &mut fixture.platform, effect);
         assert_eq!(fixture.platform.last_interactive, Some(false));
     }
+}
+
+#[test]
+fn dropbox_authorization_times_out_via_wake_and_revokes_late_callback() {
+    let fixture = dropbox_fixture();
+    let reply = fixture.core.begin_dropbox_auth().unwrap();
+    let [
+        Effect::WakeAt { at_ms },
+        Effect::OpenWebAuth {
+            token, auth_url, ..
+        },
+    ] = reply.effects.as_slice()
+    else {
+        panic!("Dropbox authorization must schedule WakeAt before OpenWebAuth");
+    };
+    let at_ms = *at_ms;
+    assert_eq!(at_ms, keelune_core::DROPBOX_WEB_AUTH_TIMEOUT_MS);
+    let callback = dropbox_callback(&url::Url::parse(auth_url).unwrap());
+
+    let before_deadline = fixture.core.report(Outcome::Woke, at_ms - 1);
+    assert!(before_deadline.events.is_empty());
+    assert!(matches!(
+        fixture.core.begin_dropbox_auth(),
+        Err(RemoteError::Busy)
+    ));
+
+    let timed_out = fixture.core.report(Outcome::Woke, at_ms);
+    assert_eq!(
+        timed_out.events,
+        vec![Event::ConnectionFailed(RemoteError::AuthExpired)]
+    );
+
+    let late = fixture.core.report(
+        Outcome::WebAuthOpened {
+            token: *token,
+            result: Ok(Zeroizing::new(callback)),
+        },
+        at_ms + 1,
+    );
+    assert!(late.effects.is_empty() && late.http_tasks.is_empty() && late.events.is_empty());
+    assert!(fixture.core.begin_dropbox_auth().is_ok());
+}
+
+#[test]
+fn dropbox_authorization_explicit_cancel_revokes_pending_and_ignores_late_callback() {
+    let fixture = dropbox_fixture();
+    let reply = fixture.core.begin_dropbox_auth().unwrap();
+    let [
+        Effect::WakeAt { .. },
+        Effect::OpenWebAuth {
+            token, auth_url, ..
+        },
+    ] = reply.effects.as_slice()
+    else {
+        panic!("Dropbox authorization must schedule WakeAt before OpenWebAuth");
+    };
+    let callback = dropbox_callback(&url::Url::parse(auth_url).unwrap());
+
+    let cancelled = fixture.core.cancel_dropbox_auth();
+    assert_eq!(cancelled.events, vec![Event::DropboxAuthCancelled]);
+
+    let second = fixture.core.cancel_dropbox_auth();
+    assert!(second.events.is_empty() && second.effects.is_empty());
+
+    let late = fixture.core.report(
+        Outcome::WebAuthOpened {
+            token: *token,
+            result: Ok(Zeroizing::new(callback)),
+        },
+        10,
+    );
+    assert!(late.effects.is_empty() && late.http_tasks.is_empty() && late.events.is_empty());
+    assert!(fixture.core.begin_dropbox_auth().is_ok());
+}
+
+#[test]
+fn dropbox_authorization_rejects_callback_arriving_at_or_after_deadline() {
+    let fixture = dropbox_fixture();
+    let reply = fixture.core.begin_dropbox_auth().unwrap();
+    let [
+        Effect::WakeAt { at_ms },
+        Effect::OpenWebAuth {
+            token, auth_url, ..
+        },
+    ] = reply.effects.as_slice()
+    else {
+        panic!("Dropbox authorization must schedule WakeAt before OpenWebAuth");
+    };
+    let callback = dropbox_callback(&url::Url::parse(auth_url).unwrap());
+
+    let expired = fixture.core.report(
+        Outcome::WebAuthOpened {
+            token: *token,
+            result: Ok(Zeroizing::new(callback)),
+        },
+        *at_ms,
+    );
+    assert_eq!(
+        expired.events,
+        vec![Event::ConnectionFailed(RemoteError::AuthExpired)]
+    );
+    assert!(expired.effects.is_empty() && expired.http_tasks.is_empty());
+    assert!(fixture.core.begin_dropbox_auth().is_ok());
 }

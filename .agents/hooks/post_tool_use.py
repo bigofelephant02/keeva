@@ -38,11 +38,11 @@ def edited_paths(args, cwd=ROOT):
 
 
 def applicable_checks(paths, include_tokens=True):
-    existing = sorted({
-        p.resolve() for p in paths
+    relative = sorted({
+        p.resolve().relative_to(ROOT).as_posix()
+        for p in paths
         if p.is_file() and p.resolve().is_relative_to(ROOT)
     })
-    relative = [p.relative_to(ROOT).as_posix() for p in existing]
     checks = []
     if include_tokens and any(p in TOKEN_FILES for p in relative):
         checks.append(('tokens', [sys.executable, '-B', 'tools/gen_tokens.py', '--check']))

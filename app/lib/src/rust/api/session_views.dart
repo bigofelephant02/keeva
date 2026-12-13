@@ -632,6 +632,7 @@ class StatusItemActionView {
   final String title;
   final bool enabled;
   final String reference;
+  final bool separatorBefore;
 
   const StatusItemActionView({
     required this.id,
@@ -639,6 +640,7 @@ class StatusItemActionView {
     required this.title,
     required this.enabled,
     required this.reference,
+    required this.separatorBefore,
   });
 
   @override
@@ -647,7 +649,8 @@ class StatusItemActionView {
       action.hashCode ^
       title.hashCode ^
       enabled.hashCode ^
-      reference.hashCode;
+      reference.hashCode ^
+      separatorBefore.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -658,17 +661,20 @@ class StatusItemActionView {
           action == other.action &&
           title == other.title &&
           enabled == other.enabled &&
-          reference == other.reference;
+          reference == other.reference &&
+          separatorBefore == other.separatorBefore;
 }
 
 class StatusItemView {
   final String header;
+  final String primaryReference;
   final StatusTitleKindView? titleKind;
   final String? vaultName;
   final List<StatusItemActionView> actions;
 
   const StatusItemView({
     required this.header,
+    required this.primaryReference,
     this.titleKind,
     this.vaultName,
     required this.actions,
@@ -677,6 +683,7 @@ class StatusItemView {
   @override
   int get hashCode =>
       header.hashCode ^
+      primaryReference.hashCode ^
       titleKind.hashCode ^
       vaultName.hashCode ^
       actions.hashCode;
@@ -687,6 +694,7 @@ class StatusItemView {
       other is StatusItemView &&
           runtimeType == other.runtimeType &&
           header == other.header &&
+          primaryReference == other.primaryReference &&
           titleKind == other.titleKind &&
           vaultName == other.vaultName &&
           actions == other.actions;

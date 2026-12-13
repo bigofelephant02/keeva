@@ -133,12 +133,14 @@ void main() {
 
         api.menuItems = const [
           BoundMenuItemView(
+            visible: true,
             id: 'appSettings',
             action: MenuItemActionView.appSettings,
             enabled: true,
             reference: 'R-settings',
           ),
           BoundMenuItemView(
+            visible: true,
             id: 'lock',
             action: MenuItemActionView.lock,
             enabled: true,
@@ -183,8 +185,18 @@ void main() {
         expect(menuCalls, hasLength(1));
         expect(menuCalls.single.arguments, {
           'items': [
-            {'id': 'appSettings', 'enabled': true, 'reference': 'R-settings'},
-            {'id': 'lock', 'enabled': true, 'reference': 'R-lock'},
+            {
+              'id': 'appSettings',
+              'enabled': true,
+              'visible': true,
+              'reference': 'R-settings',
+            },
+            {
+              'id': 'lock',
+              'enabled': true,
+              'visible': true,
+              'reference': 'R-lock',
+            },
           ],
         });
 
@@ -229,6 +241,7 @@ void main() {
 
         api.menuItems = const [
           BoundMenuItemView(
+            visible: true,
             id: 'appSettings',
             action: MenuItemActionView.appSettings,
             enabled: true,

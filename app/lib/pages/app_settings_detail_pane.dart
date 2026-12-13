@@ -220,10 +220,10 @@ class DropboxAppKeySettingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final summary = (projection.customDropboxAppKey ?? '').isNotEmpty
-        ? '当前使用自定义 App Key'
+        ? '自定义'
         : projection.hasBuiltinDropboxAppKey
-        ? '当前使用内置默认 App Key'
-        : '未配置内置 App Key，可填写自定义值。';
+        ? '内置'
+        : '未配置';
     return SettingsSection(
       title: '远端连接',
       child: SettingsRows(

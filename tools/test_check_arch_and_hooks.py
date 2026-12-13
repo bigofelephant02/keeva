@@ -219,6 +219,20 @@ class CheckArchTest(unittest.TestCase):
         self.assertEqual(len(check_arch.check_source('extensions/chrome/background.js', js_bad)), 2)
         self.assertEqual(check_arch.check_source('extensions/chrome/test/background.test.mjs', js_bad), [])
 
+        win_bad = (
+            'const int budget = 1\'000\'000;\n'
+            'HINTERNET s = WinHttpOpen(L"Keelune", 0, nullptr, nullptr, 0);\n'
+            'WinHttpSendRequest(s, nullptr, 0, nullptr, 0, 0, 0);\n'
+            'URLDownloadToFileW(nullptr, L"https://a", L"b", 0, nullptr);\n'
+            '// WinHttpConnect ignored in comment\n'
+            'const char* lit = "WinHttpOpen";\n'
+            'const int end = 2\'000;\n'
+        )
+        win_problems = check_arch.check_source('app/windows/runner/net.cxx', win_bad)
+        self.assertEqual(len(win_problems), 3, win_problems)
+        self.assertIn('keelune_facade', win_problems[0])
+        self.assertEqual(len(check_arch.check_source('app/windows/runner/net.hxx', 'InternetConnectW(0);\n')), 1)
+
     def test_five_platform_zero_skip_static_gate(self):
         # 1. Rust
         rs_bad = (
@@ -260,6 +274,10 @@ class CheckArchTest(unittest.TestCase):
             'test("d", { skip: true }, () => {});\n'
         )
         self.assertEqual(len(check_arch.check_source('extensions/chrome/test/a.test.mjs', mjs_bad)), 4)
+
+        # 6. Windows C++ native tests
+        cpp_bad = 'const int n = 1\'000\'000;\nTEST(Host, Case) { GTEST_SKIP() << "todo"; }\nconst int m = 2\'000;\n// GTEST_SKIP()\n'
+        self.assertEqual(len(check_arch.check_source('app/windows/tests/host_test.cxx', cpp_bad)), 1)
 
     def test_check_inventory_strict_capabilities_and_whitelists(self):
         with tempfile.TemporaryDirectory() as td:

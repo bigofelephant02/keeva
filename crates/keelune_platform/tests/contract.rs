@@ -135,18 +135,21 @@ fn status_item_survives_window_visibility_changes_until_removed() {
     let mut host = FakePlatform::default();
     let menu = StatusItem {
         header: "synthetic".into(),
+        primary_reference: "synthetic-action-reference".into(),
         actions: vec![
             StatusItemAction {
                 id: "action-1".into(),
                 title: "Show".into(),
                 enabled: true,
                 reference: "synthetic-action-reference".into(),
+                separator_before: false,
             },
             StatusItemAction {
                 id: "action-2".into(),
                 title: "Unavailable".into(),
                 enabled: false,
                 reference: String::new(),
+                separator_before: true,
             },
         ],
     };
@@ -477,6 +480,74 @@ fn extract_kotlin_when_methods<'a>(sources: &[(&str, &'a str)]) -> BTreeSet<&'a 
     all_calls
 }
 
+/// Parses top-level `if (method == "...")` / `} else if (method == "...")` branches inside DispatchMethod.
+fn extract_cpp_channel_methods(source: &str) -> BTreeSet<&str> {
+    let (_, after_dispatch) = source
+        .split_once("void PlatformChannel::DispatchMethod(")
+        .expect("platform_channel.cpp missing `void PlatformChannel::DispatchMethod(`");
+    let (_, after_open) = after_dispatch
+        .split_once('{')
+        .expect("DispatchMethod missing opening brace");
+    let mut brace_depth = 1usize;
+    let mut in_block_comment = false;
+    let mut expecting_method_literal = false;
+    let mut all_calls = BTreeSet::new();
+    for raw_line in after_open.lines() {
+        let no_line_comment = strip_line_comment(raw_line);
+        let cleaned = if in_block_comment {
+            match no_line_comment.split_once("*/") {
+                Some((_, after)) => {
+                    in_block_comment = false;
+                    after
+                }
+                None => "",
+            }
+        } else if let Some((before, rest)) = no_line_comment.split_once("/*") {
+            if !rest.contains("*/") {
+                in_block_comment = true;
+            }
+            before
+        } else {
+            no_line_comment
+        };
+        let trimmed = cleaned.trim();
+        let branch_depth = if trimmed.starts_with('}') {
+            brace_depth.saturating_sub(1)
+        } else {
+            brace_depth
+        };
+        if branch_depth == 1 || expecting_method_literal {
+            let branch = trimmed.strip_prefix('}').unwrap_or(trimmed).trim_start();
+            if branch_depth == 1
+                && (branch.starts_with("if (method ==") || branch.starts_with("else if (method =="))
+            {
+                expecting_method_literal = true;
+            }
+            if expecting_method_literal {
+                let slice = branch
+                    .split_once("method ==")
+                    .map_or(branch, |(_, rhs)| rhs);
+                if let Some(method_name) = extract_quoted_literals(slice).into_iter().next() {
+                    assert!(
+                        all_calls.insert(method_name),
+                        "duplicate Windows channel method {method_name}"
+                    );
+                    expecting_method_literal = false;
+                }
+            }
+        }
+        update_brace_depth(cleaned, &mut brace_depth);
+        if brace_depth == 0 {
+            break;
+        }
+    }
+    assert!(
+        !all_calls.is_empty(),
+        "platform_channel.cpp yielded no methods in `DispatchMethod`"
+    );
+    all_calls
+}
+
 /// Extracts literal single-quoted method names invoked on a Flutter MethodChannel.
 fn extract_dart_channel_methods(dart: &str) -> BTreeSet<&str> {
     [".invokeMethod", ".invokeMapMethod", ".invokeListMethod"]
@@ -574,12 +645,14 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
             "windowInsets",
             "startWindowDrag",
             "performTitlebarDoubleClick",
+            "performWindowControl",
             "setSecureInputActive",
             "setMenuItems",
             "setWindowPresentation",
             "promptWindowClose",
             "hideSecondaryWindow",
             "restoreSecondaryWindows",
+            "closeSecondaryWindows",
             "completeTermination",
         ])
         .collect();
@@ -592,6 +665,76 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
         "coordinateTermination",
     ] {
         assert!(!flutter_calls.contains(callback));
+    }
+}
+
+#[test]
+fn windows_cpp_channel_methods_and_events_match_the_capability_inventory() {
+    let platform_cpp = include_str!("../../../app/windows/runner/platform_channel.cpp");
+    assert!(platform_cpp.contains("\"keelune/platform\""));
+    assert!(platform_cpp.contains("\"keelune/platform/events\""));
+
+    let dart = include_str!("../../../app/lib/platform/platform_channel.dart");
+    let windows_calls = extract_cpp_channel_methods(platform_cpp);
+    let flutter_calls = extract_dart_channel_methods(dart);
+    assert_eq!(windows_calls, flutter_calls);
+
+    let (_, after_events) = platform_cpp
+        .split_once("kSystemEvents = {")
+        .expect("platform_channel.cpp missing `kSystemEvents`");
+    let (events_block, _) = after_events
+        .split_once('}')
+        .expect("platform_channel.cpp missing `kSystemEvents` closing brace");
+    let windows_events: BTreeSet<_> = events_block
+        .lines()
+        .flat_map(|line| extract_quoted_literals(strip_line_comment(line)))
+        .collect();
+    let expected_events: BTreeSet<_> = [
+        "screenLocked",
+        "willSleep",
+        "didWake",
+        "appActivated",
+        "appDeactivated",
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(windows_events, expected_events);
+    assert_effect_host_handles_system_events(&windows_events);
+
+    let flutter_map_events: BTreeSet<_> = dart
+        .match_indices("e['event'] == '")
+        .map(|(index, prefix)| {
+            let rest = &dart[index + prefix.len()..];
+            rest.split_once('\'').unwrap().0
+        })
+        .collect();
+    let mut windows_map_events = BTreeSet::new();
+    for (index, prefix) in platform_cpp.match_indices("EncodableValue(\"event\")") {
+        let rest = &platform_cpp[index + prefix.len()..];
+        let (_, after_val) = rest
+            .split_once("EncodableValue(")
+            .expect("EmitEventMap missing event value");
+        let name = extract_quoted_literals(after_val)
+            .into_iter()
+            .next()
+            .expect("EmitEventMap missing event literal");
+        windows_map_events.insert(name);
+    }
+    assert!(!windows_map_events.is_empty());
+    assert!(
+        windows_map_events.is_subset(&flutter_map_events),
+        "unknown Windows map event: {windows_map_events:?}"
+    );
+    for name in windows_calls
+        .iter()
+        .chain(windows_events.iter())
+        .chain(windows_map_events.iter())
+    {
+        let lower = name.to_ascii_lowercase();
+        assert!(
+            BANNED_WORDS.iter().all(|word| !lower.contains(word)),
+            "Windows channel identifier `{name}` contains banned word"
+        );
     }
 }
 
@@ -1353,7 +1496,10 @@ fn biometric_change_invalidates_material_and_allows_reenrollment() {
     let mut platform = FakePlatform::default();
     let policy = KeychainPolicy::BiometryCurrentSet;
     let device = KeychainPolicy::WhenUnlockedThisDeviceOnly;
+    let hello = KeychainPolicy::WindowsHello;
     assert_eq!(device.as_str(), "whenUnlockedThisDeviceOnly");
+    assert_eq!(hello.as_str(), "windowsHello");
+    assert_ne!(hello, policy);
     platform.keychain_put("device", b"one", device).unwrap();
     platform.keychain_put("device", b"two", device).unwrap();
     platform.keychain_put("fixture", b"old", policy).unwrap();

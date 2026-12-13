@@ -13,6 +13,7 @@ import 'package:flutter/services.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/pages/native_menu.dart';
 import 'package:keelune/pages/workspace_view.dart';
 import 'package:keelune/platform/platform_channel.dart';
@@ -96,12 +97,14 @@ void main() {
   testWidgets('菜单原样发布 Rust 引用，设置入口传入当前库分类', (t) async {
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'appSettings',
         action: MenuItemActionView.appSettings,
         enabled: true,
         reference: 'R-41',
       ),
       BoundMenuItemView(
+        visible: true,
         id: 'vaultSettings',
         action: MenuItemActionView.vaultSettings,
         enabled: true,
@@ -123,8 +126,18 @@ void main() {
     await select(t, await openItem(t, 'appSettings'));
     await select(t, await openItem(t, 'vaultSettings'));
     expect(reports.last['items'], [
-      {'id': 'appSettings', 'enabled': true, 'reference': 'R-41'},
-      {'id': 'vaultSettings', 'enabled': true, 'reference': 'R-16'},
+      {
+        'id': 'appSettings',
+        'enabled': true,
+        'visible': true,
+        'reference': 'R-41',
+      },
+      {
+        'id': 'vaultSettings',
+        'enabled': true,
+        'visible': true,
+        'reference': 'R-16',
+      },
     ]);
     expect(api.menuExecutions.map((e) => e.reference), ['R-41', 'R-16']);
     final window = {
@@ -150,6 +163,7 @@ void main() {
   testWidgets('排序菜单不阻塞设置，设置命令先关闭浮层', (t) async {
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'appSettings',
         action: MenuItemActionView.appSettings,
         enabled: true,
@@ -186,27 +200,21 @@ void main() {
     testWidgets('$platform 保留工作区设置入口', (t) async {
       await setupMenu(t, platform: platform);
       await tapWorkspace(t, 'workspace-settings');
-      expect(calls.where((c) => c.method == 'openWindow').single.arguments, {
-        'main': 'settingsMain',
-        'id': 'settings',
-        'title': '设置',
-        'initialWidth': KWindow.settingsWidth,
-        'initialHeight': KWindow.settingsHeight,
-        'minWidth': KWindow.settingsMinWidth,
-        'minHeight': KWindow.settingsMinHeight,
-        'backgroundArgb': KColors.light.surface.toARGB32(),
-      });
+      if (platform == TargetPlatform.windows) {
+        expect(calls.where((c) => c.method == 'openWindow'), hasLength(1));
+        expect(find.byType(AppSettingsPage), findsNothing);
+        expect(workspaceKey('entry-synthetic'), findsOneWidget);
+      } else {
+        expect(calls.where((c) => c.method == 'openWindow'), isEmpty);
+        expect(find.byType(AppSettingsPage), findsOneWidget);
+      }
       expect(api.menuContexts, isNotEmpty);
       expect(reports, isEmpty);
     });
   }
 
   testWidgets('桌面窗口端口缺失时报告失败，保留工作区', (t) async {
-    await setupMenu(
-      t,
-      platform: TargetPlatform.windows,
-      windowUnavailable: true,
-    );
+    await setupMenu(t, platform: TargetPlatform.macOS, windowUnavailable: true);
     await tapWorkspace(t, 'workspace-settings');
     expect(find.text('此平台暂不支持设置窗口'), findsOneWidget);
     expect(workspaceKey('entry-synthetic').hitTestable(), findsOneWidget);
@@ -241,6 +249,7 @@ void main() {
   testWidgets('旧条目引用携带新选择，新引用编辑当前条目', (t) async {
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'editEntry',
         action: MenuItemActionView.editEntry,
         enabled: true,
@@ -263,6 +272,7 @@ void main() {
     expect(api.began, isEmpty);
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'editEntry',
         action: MenuItemActionView.editEntry,
         enabled: true,
@@ -303,6 +313,7 @@ void main() {
     expect(reports, isEmpty);
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'generator',
         action: MenuItemActionView.generator,
         enabled: true,
@@ -322,6 +333,7 @@ void main() {
     api.phase = AccessPhase.locked;
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'generator',
         action: MenuItemActionView.generator,
         enabled: true,
@@ -354,12 +366,14 @@ void main() {
   testWidgets('前台生成器阻止后台命令，锁定后释放面板和选择', (t) async {
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'generator',
         action: MenuItemActionView.generator,
         enabled: true,
         reference: 'R-34',
       ),
       BoundMenuItemView(
+        visible: true,
         id: 'editEntry',
         action: MenuItemActionView.editEntry,
         enabled: true,
@@ -399,6 +413,7 @@ void main() {
   testWidgets('新建密码库接收锁定结果，创建后清除工作区和表单', (t) async {
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'newVault',
         action: MenuItemActionView.newVault,
         enabled: true,
@@ -451,6 +466,7 @@ void main() {
   testWidgets('安全输入框选区禁止拷贝和剪切', (t) async {
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'lock',
         action: MenuItemActionView.lock,
         enabled: true,
@@ -482,12 +498,14 @@ void main() {
     api.undoAvailable = true;
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'undo',
         action: MenuItemActionView.undo,
         enabled: true,
         reference: 'R-31',
       ),
       BoundMenuItemView(
+        visible: true,
         id: 'redo',
         action: MenuItemActionView.redo,
         enabled: true,
@@ -519,6 +537,7 @@ void main() {
     expect(input.controller.text, 'atlas');
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'undo',
         action: MenuItemActionView.undo,
         enabled: true,
@@ -543,6 +562,7 @@ void main() {
     expect(api.undoRequests, isEmpty);
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'undo',
         action: MenuItemActionView.undo,
         enabled: true,
@@ -613,6 +633,7 @@ void main() {
 
     api.menuItems = const [
       BoundMenuItemView(
+        visible: true,
         id: 'copy',
         action: MenuItemActionView.copy,
         enabled: true,

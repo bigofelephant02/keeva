@@ -7,6 +7,7 @@ import 'package:flutter/services.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
+import '../host/multi_view_host.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/autofill.dart';
@@ -34,9 +35,17 @@ import 'workspace_view.dart';
 export 'access_feedback.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.host, required this.platform});
+  const AppShell({
+    super.key,
+    required this.host,
+    required this.platform,
+    this.dismissOverlays,
+    this.windows,
+  });
   final EffectHost host;
   final PlatformChannel platform;
+  final VoidCallback? dismissOverlays;
+  final MultiViewWindowRegistry? windows;
 
   @override
   State<AppShell> createState() => AppShellState();
@@ -53,7 +62,9 @@ class AppShellState extends State<AppShell> {
   late final PairingConfirmationPresenter _pairing;
   late final WebTotpBindPresenter _bind;
   MaterialPageRoute<void>? _settingsRoute;
+  GlobalKey<AppSettingsPageState>? _settingsPageKey;
   bool? _isCurrentRoute;
+  bool _secondaryClosedOnLock = false;
 
   @override
   void initState() {
@@ -73,12 +84,13 @@ class AppShellState extends State<AppShell> {
     _updates = widget.host.changes.listen((_) {
       if (!mounted) return;
       final lockedFromUnlocked = _coordinator.refreshAccess();
+      if (_coordinator.isUnlocked) _secondaryClosedOnLock = false;
       if (supportsBrowserAutofill(defaultTargetPlatform)) {
         _pairing.refresh(autofillView().pairing);
       }
       _bind.schedule();
       if (lockedFromUnlocked) {
-        _dismissSettings();
+        _dismissLockedUi();
         _paintWhileHidden();
       }
       _nativeMenu.currentState?.queueRefresh();
@@ -121,8 +133,12 @@ class AppShellState extends State<AppShell> {
   WorkspaceMenuPort? get _activeWorkspace =>
       _coordinator.isUnlocked ? _workspaceKey.currentState : null;
 
+  AppSettingsPageState? get _currentSettingsPage =>
+      _settingsRoute?.isCurrent == true ? _settingsPageKey?.currentState : null;
+
   bool get hasUnsubmittedInput =>
-      _activeWorkspace?.hasUnsubmittedInput ?? false;
+      _activeWorkspace?.hasUnsubmittedInput == true ||
+      _currentSettingsPage?.hasUnsubmittedInput == true;
 
   bool get _composing =>
       _coordinator.isComposing(_activeWorkspace, focusedEditField);
@@ -130,12 +146,24 @@ class AppShellState extends State<AppShell> {
   NativeMenuContext _menuContext() =>
       _coordinator.buildMenuContext(_activeWorkspace, isComposing: _composing);
 
-  bool get canRequestClose => _coordinator.canRequestCloseFor(
-    mounted: mounted,
-    isCurrentRoute: ModalRoute.of(context)?.isCurrent == true,
-    workspace: _activeWorkspace,
-    isComposing: _composing,
-  );
+  bool get canRequestClose {
+    final settings = _currentSettingsPage;
+    if (settings != null) {
+      return mounted &&
+          settings.canRequestClose &&
+          _activeWorkspace?.isMenuBusy != true &&
+          !_coordinator.creatingBusy;
+    }
+    return _coordinator.canRequestCloseFor(
+      mounted: mounted,
+      isCurrentRoute: ModalRoute.of(context)?.isCurrent == true,
+      workspace: _activeWorkspace,
+      isComposing: _composing,
+    );
+  }
+
+  Future<bool> runCloseRequest(Future<bool> Function() request) =>
+      _currentSettingsPage?.runCloseRequest(request) ?? request();
 
   void _queueMenuItems() {
     _nativeMenu.currentState?.queueRefresh();
@@ -254,8 +282,9 @@ class AppShellState extends State<AppShell> {
         _coordinator.handleCreateFailedEvent(error, keyFile);
       case EventView_Locked(:final reason):
         KStatusToast.dismiss(context);
-        _dismissSettings();
         _coordinator.handleLockedEvent();
+        if (_coordinator.isUnlocked) _secondaryClosedOnLock = false;
+        _dismissLockedUi();
         _paintWhileHidden();
         _nativeMenu.currentState?.queueRefresh();
         final message = lockReasonText(reason);
@@ -271,11 +300,12 @@ class AppShellState extends State<AppShell> {
   }
 
   Future<void> _settings([String? argument]) async {
-    if (usesDesktopWindows(Theme.of(context).platform)) {
+    final targetPlatform = Theme.of(context).platform;
+    if (usesSeparateSettingsWindow(targetPlatform)) {
+      _secondaryClosedOnLock = false;
       final ui = KUi.of(context);
       try {
-        // TODO: 接入 Windows 和 Linux Runner 的原生窗口端口。
-        await widget.platform.openWindow(
+        final viewId = await widget.platform.openWindow(
           'settingsMain',
           'settings',
           title: '设置',
@@ -286,6 +316,12 @@ class AppShellState extends State<AppShell> {
           minHeight: KWindow.settingsMinHeight,
           backgroundArgb: ui.colors.surface.toARGB32(),
         );
+        if (targetPlatform == TargetPlatform.windows) {
+          if (viewId == null || widget.windows == null) {
+            throw PlatformException(code: 'unsupportedWindow');
+          }
+          widget.windows!.openSettings(viewId, argument: argument);
+        }
       } on MissingPluginException {
         if (mounted) {
           KStatusToast.show(context, '此平台暂不支持设置窗口', tone: KToastTone.error);
@@ -300,25 +336,59 @@ class AppShellState extends State<AppShell> {
     if (_settingsRoute != null || ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
+    final pageKey = GlobalKey<AppSettingsPageState>();
     final route = MaterialPageRoute<void>(
-      builder: (_) =>
-          AppSettingsPage(host: widget.host, initialArgument: argument),
+      builder: (_) => AppSettingsPage(
+        key: pageKey,
+        host: widget.host,
+        platform: widget.platform,
+        initialArgument: argument,
+      ),
     );
     _settingsRoute = route;
+    _settingsPageKey = pageKey;
     _coordinator.setSettingsOpen(true);
     _queueMenuItems();
     try {
       await Navigator.of(context).push(route);
     } finally {
-      if (identical(_settingsRoute, route)) _settingsRoute = null;
+      if (identical(_settingsRoute, route)) {
+        _settingsRoute = null;
+        _settingsPageKey = null;
+      }
       _coordinator.setSettingsOpen(false);
       if (mounted) _queueMenuItems();
+    }
+  }
+
+  void _dismissLockedUi() {
+    _dismissSettings();
+    widget.dismissOverlays?.call();
+    if (usesSeparateSettingsWindow(Theme.of(context).platform) &&
+        !_secondaryClosedOnLock) {
+      _secondaryClosedOnLock = true;
+      unawaited(_closeSecondaryWindows());
+    }
+  }
+
+  Future<void> _closeSecondaryWindows() async {
+    try {
+      await widget.platform.closeSecondaryWindows();
+    } on MissingPluginException {
+      if (mounted) {
+        KStatusToast.show(context, '此平台暂不支持关闭设置窗口', tone: KToastTone.error);
+      }
+    } on PlatformException {
+      if (mounted) {
+        KStatusToast.show(context, '无法关闭设置窗口', tone: KToastTone.error);
+      }
     }
   }
 
   void _dismissSettings() {
     final route = _settingsRoute;
     _settingsRoute = null;
+    _settingsPageKey = null;
     dismissRouteSafely(route);
   }
 
@@ -337,6 +407,7 @@ class AppShellState extends State<AppShell> {
   void dispose() {
     final settingsRoute = _settingsRoute;
     _settingsRoute = null;
+    _settingsPageKey = null;
     if (settingsRoute != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         dismissRouteSafely(settingsRoute);
@@ -394,7 +465,9 @@ class AppShellState extends State<AppShell> {
   }
 
   Widget _buildContent(KUi ui, Widget page) {
-    if (!ui.touch || _coordinator.creating || _coordinator.isUnlocked) {
+    final showTopActions =
+        ui.touch || !hasSystemMenuBar(Theme.of(context).platform);
+    if (!showTopActions || _coordinator.creating || _coordinator.isUnlocked) {
       return page;
     }
     final chrome = KWindowChrome.directionalPaddingOf(context);
