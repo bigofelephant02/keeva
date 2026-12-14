@@ -15,7 +15,7 @@
 
 | 文档 | 内容 |
 | --- | --- |
-| [仓库 README](../README.md)、[用户指南](user-guide.zh-CN.md) | 快速起步、日常使用、自动填充启用与安装包升级卸载 |
+| [仓库 README](../README.md)、[中文 README](../README.zh-CN.md)、[用户指南](user-guide.zh-CN.md) | 快速起步、日常使用、自动填充启用与安装包升级卸载 |
 | [Flutter 应用说明](../app/README.md) | Flutter 目录分层、平台通道、macOS 与 Android 宿主接入位置 |
 | [统一 H5](../design/keelune-review.html)、[设计稿说明](design/README.md) | 跨页交互设计基线与走查路径 |
 | [解锁界面](features/unlock.md) | 打开、解锁、恢复卡片与状态流转 |
