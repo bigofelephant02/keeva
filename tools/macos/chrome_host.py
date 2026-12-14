@@ -10,7 +10,6 @@ from installer.spec import load_spec
 
 SPEC = load_spec()
 HOST = SPEC.host_id
-ORIGIN = SPEC.chrome_extension_origin
 HELPER = Path(SPEC.macos.helper_rel_path)
 USER_MANIFEST = Path(SPEC.macos.user_manifest_rel_path)
 SYSTEM_MANIFEST = Path(SPEC.macos.system_manifest_path).relative_to('/')

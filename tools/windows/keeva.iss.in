@@ -1,5 +1,5 @@
-#if VER < EncodeVer(6,6,0,0)
-  #error Inno Setup 6.6.0 or newer is required
+#if VER < EncodeVer(@INNO_MIN_VER@)
+  #error Inno Setup @INNO_MIN_VER_LABEL@ or newer is required
 #endif
 
 [Setup]
@@ -8,9 +8,9 @@ AppName=@APP_NAME@
 AppVersion=@VERSION@
 AppVerName=@APP_NAME@ @VERSION@
 VersionInfoVersion=@VERSION@.@BUILD_NUMBER@
-DefaultDirName={autopf}\Keeva
+DefaultDirName={autopf}\@APP_NAME@
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+PrivilegesRequiredOverridesAllowed=dialog commandline
 ArchitecturesAllowed=@ARCHITECTURE@
 ArchitecturesInstallIn64BitMode=@ARCHITECTURE@
 WizardStyle=modern dynamic
@@ -31,7 +31,7 @@ OutputDir=@OUTPUT_DIR@
 OutputBaseFilename=@OUTPUT_BASENAME@
 Compression=lzma2
 SolidCompression=yes
-UninstallDisplayIcon={app}\Keeva.exe
+UninstallDisplayIcon={app}\@APP_EXE@
 
 [Messages]
 SetupAppTitle=@INSTALL_TITLE@
@@ -41,10 +41,10 @@ PrivilegesRequiredOverrideTitle=@SCOPE_TITLE@
 PrivilegesRequiredOverrideInstruction=@SCOPE_TITLE@
 PrivilegesRequiredOverrideText1=
 PrivilegesRequiredOverrideText2=
-PrivilegesRequiredOverrideAllUsers=@SCOPE_ALL@
-PrivilegesRequiredOverrideAllUsersRecommended=@SCOPE_ALL@
-PrivilegesRequiredOverrideCurrentUser=@SCOPE_USER@
-PrivilegesRequiredOverrideCurrentUserRecommended=@SCOPE_USER@（推荐）
+PrivilegesRequiredOverrideAllUsers=@SCOPE_ALL@（@SCOPE_ALL_HINT@）
+PrivilegesRequiredOverrideAllUsersRecommended=@SCOPE_ALL@（@SCOPE_ALL_HINT@）
+PrivilegesRequiredOverrideCurrentUser=@SCOPE_USER@（@SCOPE_USER_HINT@）
+PrivilegesRequiredOverrideCurrentUserRecommended=@SCOPE_USER@（@SCOPE_USER_HINT@）
 WelcomeLabel1=@INSTALL_TITLE@
 WelcomeLabel2=@INSTALL_SUBTITLE@%n%n@VERSION@ · @ARCH@
 WizardSelectDir=@OPTIONS_TITLE@
@@ -69,22 +69,22 @@ ButtonBrowse=浏览…
 @CUSTOM_MESSAGES@
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:windows_shortcut_label}"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:windows_shortcut_label}"; Flags: @DESKTOP_TASK_FLAGS@
 
 [Files]
 Source: "@BUNDLE_DIR@\*"; DestDir: "{app}"; Excludes: "@MANIFEST_FILENAME@"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Keeva"; Filename: "{app}\Keeva.exe"
-Name: "{autodesktop}\Keeva"; Filename: "{app}\Keeva.exe"; Tasks: desktopicon
+Name: "{autoprograms}\@APP_NAME@"; Filename: "{app}\@APP_EXE@"
+Name: "{autodesktop}\@APP_NAME@"; Filename: "{app}\@APP_EXE@"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Keeva.exe"; Description: "{cm:windows_launch_label}"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\@APP_EXE@"; Description: "{cm:windows_launch_label}"; Flags: @LAUNCH_RUN_FLAGS@
 
 [Registry]
-Root: HKA; Subkey: "@URI_REGISTRY@"; ValueType: string; ValueName: ""; ValueData: "URL:Keeva"; Flags: uninsdeletekey
+Root: HKA; Subkey: "@URI_REGISTRY@"; ValueType: string; ValueName: ""; ValueData: "URL:@APP_NAME@"; Flags: uninsdeletekey
 Root: HKA; Subkey: "@URI_REGISTRY@"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKA; Subkey: "@URI_REGISTRY@\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Keeva.exe"" ""%1"""
+Root: HKA; Subkey: "@URI_REGISTRY@\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\@APP_EXE@"" ""%1"""
 Root: HKA; Subkey: "@CHROME_REGISTRY@"; ValueType: string; ValueName: ""; ValueData: "{app}\@MANIFEST_FILENAME@"; Flags: uninsdeletekey
 
 [UninstallDelete]
@@ -93,9 +93,10 @@ Type: files; Name: "{app}\@MANIFEST_FILENAME@"
 [Code]
 var
   Customize: Boolean;
+  IsUpgrade: Boolean;
   CustomizeButton: TNewButton;
 
-function MoveFileEx(ExistingFile, NewFile: String; Flags: Cardinal): Boolean;
+function MoveFileEx(ExistingFile, NewFile: String; Flags: Cardinal): LongBool;
   external 'MoveFileExW@kernel32.dll stdcall';
 
 function CrossScopeExists: Boolean;
@@ -117,7 +118,8 @@ begin
   try
     Locator := CreateOleObject('WbemScripting.SWbemLocator');
     Services := Locator.ConnectServer('', 'root\CIMV2');
-    Processes := Services.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name = ''Keeva.exe''');
+    Processes := Services.ExecQuery(
+      'SELECT ProcessId FROM Win32_Process WHERE Name = ''@APP_EXE@'' OR Name = ''@HELPER_EXE@''');
     Result := Processes.Count > 0;
   except
     RaiseException(CustomMessage('process_check_error'));
@@ -197,7 +199,7 @@ begin
     Temporary := Destination + '.tmp';
     SetArrayLength(Lines, 1);
     Lines[0] := '{"name":@HOST_JSON@,"description":@NAME_JSON@,"path":"' +
-      JsonEscape(ExpandConstant('{app}\KeevaNativeMessagingHost.exe')) +
+      JsonEscape(ExpandConstant('{app}\@HELPER_EXE@')) +
       '","type":"stdio","allowed_origins":[@ORIGIN_JSON@]}';
     try
       if not SaveStringsToUTF8FileWithoutBOM(Temporary, Lines, False) then
@@ -219,7 +221,7 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
     if not WaitForKeevaExit then
-      RaiseException(CustomMessage('conflict_title') + #13#10 + CustomMessage('conflict_message'));
+      Abort;
 end;
 
 procedure CustomizeClick(Sender: TObject);
@@ -244,13 +246,17 @@ begin
   CustomizeButton.Height := WizardForm.NextButton.Height;
   CustomizeButton.Left := WizardForm.NextButton.Left - CustomizeButton.Width - ScaleX(8);
   CustomizeButton.Top := WizardForm.NextButton.Top;
+  CustomizeButton.Anchors := WizardForm.NextButton.Anchors;
   CustomizeButton.Caption := '自定义位置…';
   CustomizeButton.OnClick := @CustomizeClick;
   if IsAdminInstallMode then CurrentRoot := HKLM64 else CurrentRoot := HKCU64;
-  if RegKeyExists(CurrentRoot, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\@APP_ID@_is1') then begin
+  IsUpgrade := RegKeyExists(CurrentRoot,
+    'Software\Microsoft\Windows\CurrentVersion\Uninstall\@APP_ID@_is1');
+  if IsUpgrade then begin
     WizardForm.Caption := CustomMessage('upgrade_title');
     WizardForm.WelcomeLabel1.Caption := CustomMessage('upgrade_title');
-    WizardForm.WelcomeLabel2.Caption := CustomMessage('upgrade_subtitle') + #13#10 + '@VERSION@ · @ARCH@';
+    WizardForm.WelcomeLabel2.Caption :=
+      CustomMessage('upgrade_subtitle') + #13#10#13#10 + '@VERSION@ · @ARCH@';
   end;
 end;
 
@@ -258,7 +264,8 @@ procedure CurPageChanged(CurPageID: Integer);
 begin
   CustomizeButton.Visible := CurPageID = wpWelcome;
   if CurPageID = wpWelcome then begin
-    if WizardForm.WelcomeLabel1.Caption = CustomMessage('upgrade_title') then
+    Customize := False;
+    if IsUpgrade then
       WizardForm.NextButton.Caption := '更新'
     else
       WizardForm.NextButton.Caption := '安装';

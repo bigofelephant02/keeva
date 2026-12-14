@@ -51,10 +51,10 @@ class WindowsInstallerTest(unittest.TestCase):
         )
         if os.name == 'nt':
             wrapper = root / 'fake iscc.cmd'
-            wrapper.write_text(f'@"{sys.executable}" "{script}" %*\r\n')
+            wrapper.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding='utf-8', newline='')
         else:
             wrapper = root / 'fake iscc'
-            wrapper.write_text(f'#!{sys.executable}\n' + script.read_text())
+            wrapper.write_text(f'#!{sys.executable}\n' + script.read_text(encoding='utf-8'), encoding='utf-8', newline='\n')
             wrapper.chmod(0o755)
         return wrapper
 
@@ -73,9 +73,11 @@ class WindowsInstallerTest(unittest.TestCase):
         for arch in load_spec().windows.arches:
             with self.subTest(arch=arch), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
-                bundle, output = self.bundle(root), root / '合成 output'
+                bundle, output = self.bundle(root), root / '合成 {output}'
                 result = self.run_package(bundle, output, arch, '--render-only', '--iscc', str(root / 'absent'))
                 self.assertEqual(result.returncode, 0, result.stderr)
+                iss = (output / 'staging' / 'keeva.iss').read_text(encoding='utf-8-sig')
+                self.assertIn(f'OutputDir={output.resolve()}\n', iss)
                 self.assertEqual(len(list((output / 'staging').iterdir())), 10)
                 self.assertFalse(list(output.glob('*.exe')))
                 self.assertFalse((output / 'SHA256SUMS.txt').exists())
@@ -95,12 +97,13 @@ class WindowsInstallerTest(unittest.TestCase):
                 check_package(output / 'staging', arch)
                 artifact = next(output.glob('*.exe'))
                 sums = output / 'SHA256SUMS.txt'
-                content = sums.read_text()
-                self.assertIn(artifact.name, content)
+                raw = sums.read_bytes()
+                self.assertNotIn(b'\r\n', raw)
+                self.assertIn(artifact.name.encode('utf-8'), raw)
                 sums.unlink()
                 with self.assertRaises(OSError):
                     check_package(output / 'staging', arch)
-                sums.write_text(content)
+                sums.write_bytes(raw)
                 artifact.write_bytes(b'tampered synthetic installer')
                 with self.assertRaisesRegex(ValueError, 'SHA-256 mismatch'):
                     check_package(output / 'staging', arch)
@@ -168,20 +171,22 @@ class WindowsInstallerTest(unittest.TestCase):
                 ('install_title=安装 Keeva', 'install_title=Chrome'),
                 ('Installed = 1', 'Installed = 0'),
                 ('MoveFileEx(Temporary, Destination, 9)', 'RenameFile(Temporary, Destination)'),
+                ('): LongBool;', '): Boolean;'),
+                ('if not WaitForKeevaExit then\n      Abort;', 'if not WaitForKeevaExit then\n      RaiseException(\'x\');'),
                 ('Type: files; Name: "{app}\\tech.taicheng.keeva.json"', 'Type: filesandordirs; Name: "{userappdata}\\Keeva"'),
             ):
                 with self.subTest(after=after):
                     self.assertIn(before, original)
-                    script.write_text(original.replace(before, after), encoding='utf-8-sig')
+                    script.write_text(original.replace(before, after), encoding='utf-8-sig', newline='\n')
                     with self.assertRaises(ValueError):
                         check_package(staging, 'x64')
-            script.write_text(original, encoding='utf-8-sig')
+            script.write_text(original, encoding='utf-8-sig', newline='\n')
             manifest = staging / 'tech.taicheng.keeva.json'
-            content = manifest.read_text()
-            manifest.write_text(content.replace('KeevaNativeMessagingHost.exe', 'wrong.exe'))
+            content = manifest.read_text(encoding='utf-8')
+            manifest.write_text(content.replace('KeevaNativeMessagingHost.exe', 'wrong.exe'), encoding='utf-8', newline='\n')
             with self.assertRaisesRegex(ValueError, 'manifest differs'):
                 check_package(staging, 'x64')
-            manifest.write_text(content)
+            manifest.write_text(content, encoding='utf-8', newline='\n')
             bitmap = staging / 'wizard-light-100.bmp'
             content = bitmap.read_bytes()
             bitmap.write_bytes(content[:28] + b'\x20\x00' + content[30:])

@@ -33,7 +33,7 @@ class InstallerSpecTest(unittest.TestCase):
         spec = load_spec()
         self.assertEqual(spec.app_name, 'Keeva')
         self.assertIn(f'version: {spec.version_short}+{spec.build_number}\n',
-                      (ROOT / 'app/pubspec.yaml').read_text())
+                      (ROOT / 'app/pubspec.yaml').read_text(encoding='utf-8'))
         self.assertEqual(spec.windows.arches, ('x64', 'arm64'))
         self.assertFalse(spec.windows.desktop_shortcut_default)
         self.assertFalse(spec.windows.launch_after_install_default)
@@ -46,12 +46,12 @@ class InstallerSpecTest(unittest.TestCase):
                 root = Path(temp)
                 self.fixture(root)
                 path = root / ('installer/spec.json' if drift == 'origin' else 'extensions/chrome/manifest.json')
-                data = json.loads(path.read_text())
+                data = json.loads(path.read_text(encoding='utf-8'))
                 if drift == 'origin':
                     data['chrome_extension_origin'] = 'chrome-extension://' + 'a' * 32 + '/'
                 else:
                     data['key'] = 'c3ludGhldGlj' if drift == 'key' else '@invalid!'
-                path.write_text(json.dumps(data))
+                path.write_text(json.dumps(data), encoding='utf-8', newline='\n')
                 with self.assertRaises(ValueError):
                     load_spec(root)
 
@@ -62,9 +62,9 @@ class InstallerSpecTest(unittest.TestCase):
                 root = Path(temp)
                 self.fixture(root)
                 path = root / 'installer/spec.json'
-                data = json.loads(path.read_text())
+                data = json.loads(path.read_text(encoding='utf-8'))
                 data['copy']['install_title'] += term.upper()
-                path.write_text(json.dumps(data))
+                path.write_text(json.dumps(data), encoding='utf-8', newline='\n')
                 with self.assertRaises(ValueError):
                     load_spec(root)
                 with self.assertRaises(ValueError):
@@ -109,17 +109,21 @@ class ChromeManifestTest(unittest.TestCase):
                 self.assertEqual(list(destination.parent.iterdir()), [destination])
                 with self.assertRaises(ValueError):
                     verify_manifest(destination, spec, helper + '.wrong')
-                data = json.loads(destination.read_text())
+                data = json.loads(destination.read_text(encoding='utf-8'))
                 data['extra'] = True
-                destination.write_text(json.dumps(data))
+                destination.write_text(json.dumps(data), encoding='utf-8', newline='\n')
                 with self.assertRaises(ValueError):
                     verify_manifest(destination, spec, helper)
-                destination.write_text(json.dumps(build_manifest(spec, helper))[:-1] + ', "type":"stdio"}')
+                destination.write_text(
+                    json.dumps(build_manifest(spec, helper))[:-1] + ', "type":"stdio"}',
+                    encoding='utf-8', newline='\n',
+                )
                 with self.assertRaises(ValueError):
                     verify_manifest(destination, spec, helper)
 
     def test_unsafe_paths_are_rejected_before_writing(self):
         invalid = ('helper', '../helper', r'C:helper.exe', r'\Keeva\helper.exe',
+                   '//server/share/KeevaNativeMessagingHost.exe',
                    '/Applications/../helper', r'C:\Keeva\..\helper.exe',
                    '/helper\n', '/helper\t', '/helper\x00', '/helper\x7f', '/helper\x85')
         for helper in invalid:
@@ -176,7 +180,7 @@ class InstallerAssetsTest(unittest.TestCase):
                 with Image.open(light) as light_image, Image.open(dark) as dark_image:
                     self.assertGreater(ImageStat.Stat(light_image.convert('L')).mean[0],
                                        ImageStat.Stat(dark_image.convert('L')).mean[0])
-            tokens = json.loads((ROOT / 'design/tokens.json').read_text())
+            tokens = json.loads((ROOT / 'design/tokens.json').read_text(encoding='utf-8'))
             for name, keys in (
                 ('welcome.html', ('install_title', 'install_subtitle', 'macos_arch_label')),
                 ('conclusion.html', ('macos_done_title', 'macos_done_subtitle')),
@@ -201,7 +205,10 @@ class InstallerChecksumsTest(unittest.TestCase):
             second.write_bytes(b'synthetic Windows package')
             sums = root / 'SHA256SUMS.txt'
             self.assertEqual(write_sha256sums(iter((second, first)), sums), sums)
-            self.assertEqual(sums.read_text(), f'{sha256_file(first)}  a.pkg\n{sha256_file(second)}  b.exe\n')
+            self.assertEqual(
+                sums.read_bytes(),
+                f'{sha256_file(first)}  a.pkg\n{sha256_file(second)}  b.exe\n'.encode('utf-8'),
+            )
             self.assertEqual(verify_sha256sums(sums, root), ['a.pkg', 'b.exe'])
             first.write_bytes(b'tampered')
             with self.assertRaises(ValueError):
@@ -237,7 +244,7 @@ class InstallerChecksumsTest(unittest.TestCase):
             sums = root / 'SHA256SUMS.txt'
             for content in invalid:
                 with self.subTest(content=content):
-                    sums.write_text(content)
+                    sums.write_text(content, encoding='utf-8', newline='\n')
                     with self.assertRaises(ValueError):
                         verify_sha256sums(sums, root)
 
@@ -248,7 +255,7 @@ class InstallerChecksumsTest(unittest.TestCase):
             target.write_bytes(b'synthetic')
             (root / 'linked.pkg').symlink_to(target)
             sums = root / 'SHA256SUMS.txt'
-            sums.write_text(f'{sha256_file(target)}  linked.pkg\n')
+            sums.write_text(f'{sha256_file(target)}  linked.pkg\n', encoding='utf-8', newline='\n')
             with self.assertRaises(ValueError):
                 verify_sha256sums(sums, root)
 

@@ -22,11 +22,27 @@ TEMPLATE = Path(__file__).with_name('keeva.iss.in')
 PREVIEW_HELPER = r'C:\Users\合成用户\AppData\Local\Programs\Keeva\KeevaNativeMessagingHost.exe'
 
 
-def inno_literal(value: str) -> str:
-    """Escape literal values before they enter Inno directives or quoted fields."""
+def reject_control_chars(value: str) -> str:
     if any(unicodedata.category(char) == 'Cc' for char in value):
         raise ValueError('Installer input contains control characters')
-    return value.replace('"', '""').replace('{', '{{')
+    return value
+
+
+def inno_compile_path(value: str) -> str:
+    """Validate compile-time Inno paths that do not expand {constants}."""
+    reject_control_chars(value)
+    if '"' in value:
+        raise ValueError('Installer path cannot contain double quotes')
+    return value
+
+
+def inno_encode_version(version: str) -> str:
+    parts = version.split('.')
+    if len(parts) not in (3, 4) or any(not part.isdigit() for part in parts):
+        raise ValueError(f'Invalid Inno Setup minimum version: {version}')
+    if len(parts) == 3:
+        parts.append('0')
+    return ','.join(parts)
 
 
 def validate_bundle(bundle: Path, spec) -> None:
@@ -52,18 +68,29 @@ def render(bundle: Path, output: Path, arch: str, spec) -> Path:
     )
     for text in messages.values():
         assert_no_forbidden_ui_terms(text, spec)
-        inno_literal(text)
+        reject_control_chars(text)
+    desktop_flags = 'checkedonce' if spec.windows.desktop_shortcut_default else 'unchecked'
+    launch_flags = (
+        'nowait postinstall skipifsilent'
+        if spec.windows.launch_after_install_default
+        else 'nowait postinstall skipifsilent unchecked'
+    )
     values = {
+        'INNO_MIN_VER': inno_encode_version(spec.windows.inno_min_version),
+        'INNO_MIN_VER_LABEL': spec.windows.inno_min_version,
         'APP_ID': spec.windows.app_id, 'APP_NAME': spec.app_name,
+        'APP_EXE': spec.windows.app_exe, 'HELPER_EXE': spec.windows.helper_exe,
         'VERSION': spec.version_short, 'BUILD_NUMBER': spec.build_number,
         'ARCH': arch, 'ARCHITECTURE': 'x64compatible' if arch == 'x64' else 'arm64',
         'VC_ARCH': arch.upper(), 'VC_URL': f'https://aka.ms/vs/17/release/vc_redist.{arch}.exe',
-        'OUTPUT_DIR': inno_literal(str(output)),
-        'OUTPUT_BASENAME': f'Keeva-{spec.version_short}-{arch}-setup',
-        'BUNDLE_DIR': inno_literal(str(bundle)),
+        'OUTPUT_DIR': inno_compile_path(str(output)),
+        'OUTPUT_BASENAME': f'{spec.app_name}-{spec.version_short}-{arch}-setup',
+        'BUNDLE_DIR': inno_compile_path(str(bundle)),
         'URI_REGISTRY': spec.windows.uri_registry_subkey,
         'CHROME_REGISTRY': spec.windows.chrome_registry_subkey,
         'MANIFEST_FILENAME': spec.windows.chrome_manifest_filename,
+        'DESKTOP_TASK_FLAGS': desktop_flags,
+        'LAUNCH_RUN_FLAGS': launch_flags,
         'CUSTOM_MESSAGES': '\n'.join(f'{key}={value}' for key, value in messages.items()),
         'HOST_JSON': json.dumps(spec.host_id).replace("'", "''"),
         'NAME_JSON': json.dumps(spec.app_name).replace("'", "''"),
@@ -72,7 +99,8 @@ def render(bundle: Path, output: Path, arch: str, spec) -> Path:
     for placeholder, key in (
         ('INSTALL_TITLE', 'install_title'), ('INSTALL_SUBTITLE', 'install_subtitle'),
         ('UNINSTALL_TITLE', 'uninstall_title'), ('SCOPE_TITLE', 'windows_scope_title'),
-        ('SCOPE_ALL', 'windows_scope_all'), ('SCOPE_USER', 'windows_scope_user'),
+        ('SCOPE_ALL', 'windows_scope_all'), ('SCOPE_ALL_HINT', 'windows_scope_all_hint'),
+        ('SCOPE_USER', 'windows_scope_user'), ('SCOPE_USER_HINT', 'windows_scope_user_hint'),
         ('OPTIONS_TITLE', 'windows_options_title'), ('DONE_TITLE', 'windows_done_title'),
         ('KEEP_VAULTS', 'uninstall_keep_vaults'),
     ):
@@ -83,7 +111,7 @@ def render(bundle: Path, output: Path, arch: str, spec) -> Path:
     generate_windows_assets(staging, spec)
     write_manifest_atomic(staging / spec.windows.chrome_manifest_filename, spec, PREVIEW_HELPER)
     script = staging / 'keeva.iss'
-    script.write_text(text, encoding='utf-8-sig')
+    script.write_text(text, encoding='utf-8-sig', newline='\n')
     return script
 
 
@@ -107,9 +135,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     try:
         bundle, output = args.bundle_dir.resolve(), args.output_dir.resolve()
-        validate_bundle(bundle, spec)
         compiler = None if args.render_only else find_iscc(args.iscc)
-        artifact = output / f'Keeva-{spec.version_short}-{args.arch}-setup.exe'
+        artifact = output / f'{spec.app_name}-{spec.version_short}-{args.arch}-setup.exe'
         if compiler is not None and artifact.exists():
             raise ValueError('Installer output already exists; use a fresh output directory')
         script = render(bundle, output, args.arch, spec)
