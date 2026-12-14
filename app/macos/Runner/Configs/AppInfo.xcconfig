@@ -13,7 +13,6 @@ PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keeva
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 tech.taicheng.keeva. All rights reserved.
 
-// Rust facade static library (built by `make build-macos`).
 OTHER_LDFLAGS = $(inherited) -Wl,-force_load,"$(SRCROOT)/../../target/release/libkeeva_facade.a"
 ARCHS = arm64
 EXCLUDED_ARCHS = x86_64

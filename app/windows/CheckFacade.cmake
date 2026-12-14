@@ -1,0 +1,12 @@
+# Verify PE COFF Machine matches the Flutter target architecture (little-endian uint16).
+file(READ "${KEEVA_FACADE_DLL}" _PE_DOS_HEX OFFSET 60 LIMIT 4 HEX)
+string(SUBSTRING "${_PE_DOS_HEX}" 0 2 _PE_B0)
+string(SUBSTRING "${_PE_DOS_HEX}" 2 2 _PE_B1)
+string(SUBSTRING "${_PE_DOS_HEX}" 4 2 _PE_B2)
+string(SUBSTRING "${_PE_DOS_HEX}" 6 2 _PE_B3)
+math(EXPR _PE_OFFSET "0x${_PE_B3}${_PE_B2}${_PE_B1}${_PE_B0}")
+math(EXPR _PE_MACHINE_OFFSET "${_PE_OFFSET} + 4")
+file(READ "${KEEVA_FACADE_DLL}" _PE_MACHINE_HEX OFFSET ${_PE_MACHINE_OFFSET} LIMIT 2 HEX)
+if(NOT "${_PE_MACHINE_HEX}" STREQUAL "${_KEEVA_EXPECTED_PE_MACHINE}")
+  message(FATAL_ERROR "keeva_facade.dll architecture mismatch at ${KEEVA_FACADE_DLL}: PE Machine=${_PE_MACHINE_HEX}, expected=${_KEEVA_EXPECTED_PE_MACHINE} for ${FLUTTER_TARGET_PLATFORM}")
+endif()
