@@ -94,9 +94,6 @@ flowchart TD
 
 ## Build from Source
 
-> [!NOTE]
-> **Rename transition**: The product display name is **Keeva**, while internal package/crate identifiers (`crates/keelune_*`, `KEELUNE_*` env vars, bundle IDs) are still being migrated from `keelune` to `keeva` (tracked in [rename-keelune-to-keeva.md](handoff/rename-keelune-to-keeva.md)). Every path and command below matches the current repository and works as written.
-
 ### Prerequisites
 
 - **Rust** `1.92.0` (`rust-toolchain.toml` includes `rustfmt` and `clippy`)
@@ -104,7 +101,7 @@ flowchart TD
 - **Python 3** (for architecture checks, UI lints, token generation, and packaging scripts)
 - **Platform SDKs**: Xcode (for macOS), Android SDK/NDK API 34+ (for Android), Node.js + `wasm32-unknown-unknown` target (for Chrome extension)
 - **Synthetic vaults only**: Always use locally generated synthetic KDBX fixtures during development and testing—never open real vaults.
-- **Mirror config (Mainland China)**: Export `KEELUNE_CARGO_ARGS='--config config/cargo-china.toml'` if needed.
+- **Mirror config (Mainland China)**: Export `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'` if needed.
 
 ### Quick Start & Gates
 

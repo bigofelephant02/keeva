@@ -9,7 +9,7 @@
 #include "resource.h"
 #include "utils.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 namespace {
 
@@ -53,7 +53,7 @@ std::wstring EscapeMenuAmpersands(std::wstring_view text) {
 
 std::wstring FormatTrayTooltip(std::wstring_view header) {
   if (header.empty()) {
-    return L"Keelune";
+    return L"Keeva";
   }
   const size_t count = std::min(header.size(), kMaxTrayTooltipChars);
   return std::wstring(header.substr(0, count));
@@ -272,4 +272,4 @@ void TrayIconController::HandleTrayMessage(LPARAM lparam) {
   }
 }
 
-}  // namespace keelune::win
+}  // namespace keeva::win

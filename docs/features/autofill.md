@@ -15,7 +15,7 @@
 
 macOS Chrome 扩展采用 Manifest V3。`content_scripts` 匹配 `http://*/*` 与 `https://*/*`（`all_frames: true`）。`permissions` 仅声明 `activeTab`、`webNavigation`、`storage` 与 `nativeMessaging`，不申请 `<all_urls>`，也不声明 `host_permissions` 或 `web_accessible_resources`。注入控件通过生成产物 `ui_assets.g.js` 内联样式与品牌图标，不向宿主网页暴露静态资源路径。
 
-Chrome 通过原生消息通道启动应用包 `Contents/Helpers/` 内的桥接进程。桥接进程以四字节长度帧转发 `stdin/stdout` 与共享 IPC 目录（`~/Library/Caches/tech.taicheng.keelune.ipc/`，权限 `0700`）Unix 域套接字之间的密文字节；主应用与桥接进程均启用 Hardened Runtime 并采用同一叶证书签名。
+Chrome 通过原生消息通道启动应用包 `Contents/Helpers/` 内的桥接进程。桥接进程以四字节长度帧转发 `stdin/stdout` 与共享 IPC 目录（`~/Library/Caches/tech.taicheng.keeva.ipc/`，权限 `0700`）Unix 域套接字之间的密文字节；主应用与桥接进程均启用 Hardened Runtime 并采用同一叶证书签名。
 
 ## 2. 层级边界
 
@@ -47,7 +47,7 @@ Chrome 自动填充仅使用 `localIpcListen`、`localIpcStop`、`localIpcSend`�
 
 - macOS 平台层在接受本地套接字连接时核验桥接进程的用户 UID、程序标识、Hardened Runtime 标志、共享 IPC 目录权限及同叶证书 SHA-1 指纹。
 - 仅当用户主动点击扩展操作时，扩展才发起首次配对；主窗口弹窗提示用户确认（意外弹窗须拒绝）。
-- 确认后，Rust 与扩展基于 `X25519` + AEAD（Noise `v1` 协议与扩展侧 WASM）双向固定对端静态公钥；后续重连双向核对公钥。若主应用静态公钥变更（例如重装或重置安全存储），扩展在握手第 2 步立即终止并提示「Keelune 主机身份已变更」，仅在用户显式点击「重置并重新配对」后轮换本地密钥并重新在主窗口确认配对。
+- 确认后，Rust 与扩展基于 `X25519` + AEAD（Noise `v1` 协议与扩展侧 WASM）双向固定对端静态公钥；后续重连双向核对公钥。若主应用静态公钥变更（例如重装或重置安全存储），扩展在握手第 2 步立即终止并提示「Keeva 主机身份已变更」，仅在用户显式点击「重置并重新配对」后轮换本地密钥并重新在主窗口确认配对。
 - 配对密钥仅存入本机安全存储，不写入 KDBX。用户可在设置中单独撤销任一客户端，Rust 立即拒绝已撤销公钥的新请求。
 
 ### 4.2 协议能力位协商
@@ -90,7 +90,7 @@ Rust 独立核对声明字节与累计分片，拒绝乱序、重片、缺片与
 - **嵌入式框架（`iframe`）**：扩展同时上报 `topOrigin` 与 `frameOrigin`；两者同源或同属一个 `eTLD+1` 时按 `frameOrigin` 自动匹配，跨站 `iframe` 必须拒绝或经用户显式确认目标来源。
 - **手动搜索与同源接力**：手动搜索匹配非保护标题与用户名，跨域名选择须经用户二次确认（确认仍不可绕过 HTTPS→HTTP 防降级）。两步登录时，扩展仅在当前标签页内存短时保留绑定 `origin` 的不透明条目标识用于下一页候选排序，不缓存密码或免验授权；切源、关页、锁库、切库或超时即清除。
 - **验证码复制与解锁续接**：复制验证码时由 Rust 请求 `clipboardWrite(concealed: true)` 并在到期后执行 `clipboardClearIfToken`。锁库收到请求时，Rust 保留单个挂起请求并调用 `activateWindow`，解锁后重验客户端与来源再返回候选摘要。
-- **主机清单登记**：macOS 安装包向 `/Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keelune.json` 写入允许的扩展来源与桥接进程绝对路径，应用内开关仅启停本地 IPC 监听；升级与卸载处理见[用户指南](../user-guide.zh-CN.md#升级与卸载)。
+- **主机清单登记**：macOS 安装包向 `/Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keeva.json` 写入允许的扩展来源与桥接进程绝对路径，应用内开关仅启停本地 IPC 监听；升级与卸载处理见[用户指南](../user-guide.zh-CN.md#升级与卸载)。
 
 ## 6. 验收门禁
 

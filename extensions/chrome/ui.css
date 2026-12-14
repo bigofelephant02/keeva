@@ -1,5 +1,5 @@
 /* Palette and glyph sources: design/tokens.json and the autofill review. */
-/* ===== Keelune Chrome palette (GENERATED from design/tokens.json by tools/gen_tokens.py; do not edit) ===== */
+/* ===== Keeva Chrome palette (GENERATED from design/tokens.json by tools/gen_tokens.py; do not edit) ===== */
 [data-kl-color="ocean"] {
   --kl-light-surface: #ffffff; --kl-dark-surface: #141c2c;
   --kl-light-container: #eef4fc; --kl-dark-container: #0d1320;
@@ -132,7 +132,7 @@
   --kl-light-teal-c: #ccf4ef; --kl-dark-teal-c: #0b4a44;
   --kl-light-on-teal-c: #004740; --kl-dark-on-teal-c: #c4f5f0;
 }
-/* ===== End Keelune Chrome palette ===== */
+/* ===== End Keeva Chrome palette ===== */
 [data-kl-theme] {
   color-scheme: light;
   --kl-surface: var(--kl-light-surface);

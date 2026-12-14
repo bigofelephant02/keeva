@@ -9,8 +9,8 @@ final class LocalIPC {
   }
 
   static let maxConnections: Int32 = 8
-  private let state = DispatchQueue(label: "tech.taicheng.keelune.ipc.state")
-  private let acceptQueue = DispatchQueue(label: "tech.taicheng.keelune.ipc.accept", qos: .userInitiated)
+  private let state = DispatchQueue(label: "tech.taicheng.keeva.ipc.state")
+  private let acceptQueue = DispatchQueue(label: "tech.taicheng.keeva.ipc.accept", qos: .userInitiated)
   private let emitQueue: DispatchQueue
   private let resolveSocketPath: (String) throws -> String
   private let verifyPeer: (Int32) throws -> Void
@@ -22,7 +22,7 @@ final class LocalIPC {
   init(
     resolveSocketPath: @escaping (String) throws -> String = { try LocalIPCTransport.socketPath(endpoint: $0) },
     verifyPeer: @escaping (Int32) throws -> Void = { try LocalIPCTransport.verifyPeer(of: $0, expecting: .helper) },
-    emitQueue: DispatchQueue = DispatchQueue(label: "tech.taicheng.keelune.ipc.events", qos: .userInitiated),
+    emitQueue: DispatchQueue = DispatchQueue(label: "tech.taicheng.keeva.ipc.events", qos: .userInitiated),
     emit: @escaping (Event) -> Void
   ) {
     self.resolveSocketPath = resolveSocketPath

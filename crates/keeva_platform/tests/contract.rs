@@ -22,13 +22,13 @@ use zeroize::Zeroizing;
 fn web_auth_forwards_parameters_and_returns_the_callback_with_the_token() {
     let mut platform = FakePlatform::default();
     let auth_url = "https://synthetic.invalid/auth?state=synthetic-state";
-    let callback = "keelune-test://callback?code=synthetic-code";
+    let callback = "keeva-test://callback?code=synthetic-code";
     platform.next_web_auth = Some(Ok(callback.into()));
     platform.inject_raw_system_error("NSCocoaErrorDomain", 22);
     let effect = Effect::OpenWebAuth {
         token: u64::MAX,
         auth_url: Zeroizing::new(auth_url.into()),
-        callback_scheme: "keelune-test".into(),
+        callback_scheme: "keeva-test".into(),
     };
     assert!(CAPABILITIES.contains(&"openWebAuth"));
     assert_eq!(effect.capability_name(), Some("openWebAuth"));
@@ -45,7 +45,7 @@ fn web_auth_forwards_parameters_and_returns_the_callback_with_the_token() {
         platform
             .web_auth_requests
             .iter()
-            .any(|(url, scheme)| { url == auth_url && scheme == "keelune-test" })
+            .any(|(url, scheme)| { url == auth_url && scheme == "keeva-test" })
     );
 }
 
@@ -71,7 +71,7 @@ fn web_auth_preserves_each_failure_kind_token_and_whitelisted_detail() {
                 Effect::OpenWebAuth {
                     token,
                     auth_url: Zeroizing::new("https://synthetic.invalid/auth".into()),
-                    callback_scheme: "keelune-test".into(),
+                    callback_scheme: "keeva-test".into(),
                 },
             );
             assert_eq!(wake, None);
@@ -87,7 +87,7 @@ fn web_auth_preserves_each_failure_kind_token_and_whitelisted_detail() {
         }
     }
     let mut platform = FakePlatform::default();
-    let result = platform.open_web_auth("https://synthetic.invalid/auth", "keelune-test");
+    let result = platform.open_web_auth("https://synthetic.invalid/auth", "keeva-test");
     assert!(matches!(result, Err(WebAuthError::Unsupported)));
 }
 
@@ -741,38 +741,38 @@ fn windows_cpp_channel_methods_and_events_match_the_capability_inventory() {
 #[test]
 fn android_kotlin_channel_methods_and_events_match_the_capability_inventory() {
     let platform_handler = include_str!(
-        "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/PlatformChannelHandler.kt"
+        "../../../app/android/app/src/main/kotlin/tech/taicheng/keeva/PlatformChannelHandler.kt"
     );
     let kotlin_dispatch_sources = [
         ("PlatformChannelHandler.kt", platform_handler),
         (
             "FileChannelDispatch.kt",
             include_str!(
-                "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/FileChannelDispatch.kt"
+                "../../../app/android/app/src/main/kotlin/tech/taicheng/keeva/FileChannelDispatch.kt"
             ),
         ),
         (
             "SecureStoreChannelDispatch.kt",
             include_str!(
-                "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/SecureStoreChannelDispatch.kt"
+                "../../../app/android/app/src/main/kotlin/tech/taicheng/keeva/SecureStoreChannelDispatch.kt"
             ),
         ),
         (
             "ClipboardChannelDispatch.kt",
             include_str!(
-                "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/ClipboardChannelDispatch.kt"
+                "../../../app/android/app/src/main/kotlin/tech/taicheng/keeva/ClipboardChannelDispatch.kt"
             ),
         ),
         (
             "ImageCaptureChannelDispatch.kt",
             include_str!(
-                "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/ImageCaptureChannelDispatch.kt"
+                "../../../app/android/app/src/main/kotlin/tech/taicheng/keeva/ImageCaptureChannelDispatch.kt"
             ),
         ),
         (
             "ExternalNavigationChannelDispatch.kt",
             include_str!(
-                "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/ExternalNavigationChannelDispatch.kt"
+                "../../../app/android/app/src/main/kotlin/tech/taicheng/keeva/ExternalNavigationChannelDispatch.kt"
             ),
         ),
     ];
@@ -827,7 +827,7 @@ fn android_kotlin_channel_methods_and_events_match_the_capability_inventory() {
 #[test]
 fn android_system_fill_channel_methods_match_bidirectionally() {
     let kotlin = include_str!(
-        "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/SystemFillBridge.kt"
+        "../../../app/android/app/src/main/kotlin/tech/taicheng/keeva/SystemFillBridge.kt"
     );
     let dart = include_str!("../../../app/lib/platform/android_fill_bridge.dart");
 

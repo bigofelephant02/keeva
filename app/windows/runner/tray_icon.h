@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-namespace keelune::win {
+namespace keeva::win {
 
 struct TrayAction {
   std::string id;
@@ -86,6 +86,6 @@ class TrayIconController {
   std::function<bool()> is_blocked_;
 };
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_TRAY_ICON_H_

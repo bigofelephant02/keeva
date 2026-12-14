@@ -29,7 +29,7 @@ void main() {
     final compound = base64Decode(
       const String.fromEnvironment('COMPOUND_FIXTURE_B64'),
     );
-    final dir = await Directory.systemTemp.createTemp('keelune-unlock-');
+    final dir = await Directory.systemTemp.createTemp('keeva-unlock-');
     addTearDown(() => dir.delete(recursive: true));
     final alpha = await File('${dir.path}/alpha.kdbx').writeAsBytes(plain);
     final beta = await File('${dir.path}/beta.kdbx').writeAsBytes(compound);

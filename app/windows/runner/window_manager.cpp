@@ -11,7 +11,7 @@
 #include "secondary_window.h"
 #include "utils.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 namespace {
 
@@ -293,7 +293,7 @@ void WindowManager::OpenSecondaryWindowNow(
 
   const unsigned int width = ClampWindowExtent(spec.initial_width, kDefaultSecondaryWidth);
   const unsigned int height = ClampWindowExtent(spec.initial_height, kDefaultSecondaryHeight);
-  const std::wstring window_title = spec.title.value_or(L"Keelune");
+  const std::wstring window_title = spec.title.value_or(L"Keeva");
   HMONITOR preferred_monitor = nullptr;
   if (main_window_ != nullptr && main_window_->GetHandle() != nullptr) {
     preferred_monitor = ::MonitorFromWindow(main_window_->GetHandle(), MONITOR_DEFAULTTONEAREST);
@@ -599,4 +599,4 @@ void WindowManager::CompleteTermination(
   FinishOneTerminationDrain();
 }
 
-}  // namespace keelune::win
+}  // namespace keeva::win

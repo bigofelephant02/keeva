@@ -8,7 +8,7 @@
 #include "utils.h"
 #include "win_com.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 namespace {
 
@@ -425,4 +425,4 @@ FileResult<std::vector<uint8_t>> ReadClipboardImage(
   return result;
 }
 
-}  // namespace keelune::win
+}  // namespace keeva::win

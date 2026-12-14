@@ -26,6 +26,12 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   override func applicationWillFinishLaunching(_ notification: Notification) {
     super.applicationWillFinishLaunching(notification)
     residentWindow = mainFlutterWindow as? MainFlutterWindow
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(windowDidBecomeKey(_:)),
+      name: NSWindow.didBecomeKeyNotification,
+      object: nil
+    )
     for menu in NSApp.mainMenu?.items.compactMap(\.submenu) ?? []
       where menu.items.contains(where: { $0.action == #selector(selectCommand(_:)) }) {
       menu.delegate = self
@@ -39,6 +45,10 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
       item.state = MenuWindow.debugScreenCaptureAllowed ? .on : .off
     }
     #endif
+  }
+
+  @objc private func windowDidBecomeKey(_ notification: Notification) {
+    refreshMenus()
   }
 
   #if DEBUG
@@ -210,7 +220,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
       var selection: Selection?
       if status, let action = statusPresentation?.action(id), let platform = platform(for: item) {
         selection = Selection(platform, action.reference)
-      } else if !status, let platform = platform(for: item), let reference = platform.menuReferences[id] {
+      } else if !status, !item.isHidden, let platform = platform(for: item), let reference = platform.menuReferences[id] {
         selection = Selection(platform, reference)
       }
       item.target = self
@@ -261,7 +271,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
     }
     #endif
     guard item.action == #selector(selectCommand(_:)) else { return true }
-    guard let source = (item.representedObject as? Selection)?.platform else { return false }
+    guard !item.isHidden, let source = (item.representedObject as? Selection)?.platform else { return false }
     return source === platform(for: item)
   }
 
@@ -283,8 +293,8 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
     if statusItem == nil {
       let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
       item.button?.image = MenuWindow.statusBarIcon()
-      item.button?.setAccessibilityLabel("Keelune")
-      let menu = NSMenu(title: "Keelune")
+      item.button?.setAccessibilityLabel("Keeva")
+      let menu = NSMenu(title: "Keeva")
       menu.delegate = self
       menu.autoenablesItems = false
       item.menu = menu

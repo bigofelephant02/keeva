@@ -10,7 +10,7 @@
 
 #include "file_store.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 struct DisplayMonitorInfo {
   uint32_t id = 0;
@@ -49,6 +49,6 @@ FileResult<std::vector<uint8_t>> CaptureScreenImagePng(
     int64_t max_edge_px,
     int64_t max_bytes);
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_SCREEN_CAPTURE_H_

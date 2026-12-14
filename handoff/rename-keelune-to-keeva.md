@@ -1,16 +1,19 @@
 # Keelune → Keeva 改名交接
 
-## 1. 已定范围
+## 1. 已定范围与迁移状态
 
 - 产品展示名为 Keeva，不设中文副名。
-- 当前仅双语 README、H5 安装器与[安装器规范](../docs/features/installer.md)改用 Keeva 展示。
-- 尚未执行全仓改名。Rust、原生、Flutter 与扩展代码保持现状。
+- 全仓 Rust、FRB、Flutter、macOS、Android、Windows、Chrome 扩展、脚本与文档标识已迁移至 `keeva` / `Keeva` / `KEEVA_*`。
+- 有意保留的兼容性与历史标识：
+  - Noise v1 协议域分隔符 `Keelune/Chrome/v1` 与固定扩展 ID `ilbggiplepcnckedpafmnenhdgjobpab`（保留独立 Python KAT 校验）。
+  - KDBX 持久化条目自定义字段键 `Keeplune.Type` / `Keeplune.Icon` 与 `vendor/keepass/` 历史补丁文件名。
+  - `.agents/skills/keelune-mode/` 技能目录名与 `.agents/hooks.json` 钩子组名。
 - 安装器方案仍待实现。H5 不证明安装、登记、配对或签名可用。
 - 本交接不保证商标或域名可用性。
 
 ## 2. 已核实的旧名与目标
 
-| 范围 | 现行标识 → 目标标识 | 现存来源 |
+| 范围 | 旧标识 → 新标识 | 迁移后位置 |
 | --- | --- | --- |
 | Rust crates | `keelune_core` / `keelune_facade` / `keelune_platform` → `keeva_core` / `keeva_facade` / `keeva_platform` | [Cargo.toml](../Cargo.toml) |
 | Rust 库 | `libkeelune_facade.a` / `libkeelune_facade.so` / `keelune_facade.dll` → 对应 `keeva_facade` 库 | [AppInfo.xcconfig](../app/macos/Runner/Configs/AppInfo.xcconfig)、[CMakeLists.txt](../app/windows/CMakeLists.txt)、[Makefile](../Makefile) |
@@ -21,11 +24,11 @@
 | 环境变量 | `KEELUNE_*` → `KEEVA_*`，含构建、签名与测试配置 | [Makefile](../Makefile)、[sync_signing.py](../tools/macos/sync_signing.py)、[CMakeLists.txt](../app/windows/tests/CMakeLists.txt) |
 | Bundle / 主机 ID | `tech.taicheng.keelune` → `tech.taicheng.keeva` | [AppInfo.xcconfig](../app/macos/Runner/Configs/AppInfo.xcconfig)、[protocol_constants.rs](../crates/keeva_core/src/autofill/protocol_constants.rs) |
 | macOS 派生 ID | `tech.taicheng.keelune.bridge` / `.installer` / `.ipc` → 对应 `tech.taicheng.keeva` 前缀 | [LocalIPCTransport.swift](../app/macos/Shared/LocalIPCTransport.swift)、[package.py](../tools/macos/package.py) |
-| Android 实际 ID | namespace、applicationId、Kotlin 包 `tech.taicheng.keelune` → `tech.taicheng.keeva` | [build.gradle.kts](../app/android/app/build.gradle.kts)、[SystemAutofillNative.kt](../app/android/app/src/main/kotlin/tech/taicheng/keelune/SystemAutofillNative.kt) |
-| Android 实际库 / JNI | `LIBRARY_NAME=keelune_facade` → `keeva_facade`；`Java_tech_taicheng_keelune_*` → `Java_tech_taicheng_keeva_*` | [SystemAutofillNative.kt](../app/android/app/src/main/kotlin/tech/taicheng/keelune/SystemAutofillNative.kt)、[android_autofill_jni.rs](../crates/keeva_facade/src/android_autofill_jni.rs)、[android_tls.rs](../crates/keeva_facade/src/android_tls.rs) |
+| Android 实际 ID | namespace、applicationId、Kotlin 包 `tech.taicheng.keelune` → `tech.taicheng.keeva` | [build.gradle.kts](../app/android/app/build.gradle.kts)、[SystemAutofillNative.kt](../app/android/app/src/main/kotlin/tech/taicheng/keeva/SystemAutofillNative.kt) |
+| Android 实际库 / JNI | `LIBRARY_NAME=keelune_facade` → `keeva_facade`；`Java_tech_taicheng_keelune_*` → `Java_tech_taicheng_keeva_*` | [SystemAutofillNative.kt](../app/android/app/src/main/kotlin/tech/taicheng/keeva/SystemAutofillNative.kt)、[android_autofill_jni.rs](../crates/keeva_facade/src/android_autofill_jni.rs)、[android_tls.rs](../crates/keeva_facade/src/android_tls.rs) |
 | 数据目录 | `Keelune` → `Keeva`，包括 LocalAppData 与信封目录 | [file_store.cpp](../app/windows/runner/file_store.cpp)、[secure_store.cpp](../app/windows/runner/secure_store.cpp) |
 | IPC / 通道 | `Keelune.` 管道、`keelune/platform[/events]` → Keeva 对应名称 | [local_ipc_transport.cpp](../app/windows/runner/local_ipc_transport.cpp)、[platform_channel.cpp](../app/windows/runner/platform_channel.cpp) |
-| URI / Dropbox | `keelune://`、`keelune://auth/dropbox` → `keeva://`、`keeva://auth/dropbox` | [auth.rs](../crates/keeva_core/src/remote/dropbox/auth.rs)、[Info.plist](../app/macos/Runner/Info.plist)、[web_auth.cpp](../app/windows/runner/web_auth.cpp) |
+| URI / Dropbox | `keelune://`、`keelune://auth/dropbox` → `keeva://`、`keeva://auth/dropbox` | [auth.rs](../crates/keeva_core/src/remote/dropbox/auth.rs)、[build.gradle.kts](../app/android/app/build.gradle.kts)、[web_auth.cpp](../app/windows/runner/web_auth.cpp) |
 
 ## 3. 执行顺序
 
@@ -43,7 +46,7 @@
 - 外部 Dropbox 控制台同步登记 `keeva://auth/dropbox`。
 - 同步本机环境变量与签名配置。不得提交秘密或读取真实密码库。
 - 迁移 Bundle / Android ID 会影响签名、授权与应用身份，须独立验收。
-- 先决定旧合成数据重建还是迁移。核对信封目录及 `Keelune.EnvelopeKek.v1` 密钥名。
+- 先决定旧合成数据重建还是迁移。Windows 信封 KEK 密钥名已迁移为 `Keeva.EnvelopeKek.v1`。
 - 涉及真实旧数据兼容或覆盖写入时，先获用户授权并补恢复验证。
 - 固定扩展 ID 为 `ilbggiplepcnckedpafmnenhdgjobpab`，当前不更换。
 - 若更换扩展 ID，同步清单来源、配对身份与发布配置，重新配对并验收。
@@ -63,4 +66,4 @@
 | 旧名残留 | 检索 `Keelune`、`keelune`、`KEELUNE`；核对路径、登记、生成产物和脚本。交接中的旧名需单列。 |
 | 人工验收 | 双范围安装、升级、卸载、旧登记归属、新协议冷启动与重复回调、真实 Chrome 配对。只用合成库。 |
 
-记录实际退出码与未覆盖项。门禁不能代替真机、签名与系统服务验收，边界见[测试规则](../docs/testing.md)。本轮未执行上述全仓迁移门禁。
+记录实际退出码与未覆盖项。门禁不能代替真机、签名与系统服务验收，边界见[测试规则](../docs/testing.md)。本轮已在 macOS 完成 `make frb`、`make tokens`、`make check`、`make test`、`make test-swift`、`make test-extension` 与 `make build-macos`；Android、Windows 构建与真机/签名人工验收待对应环境执行。

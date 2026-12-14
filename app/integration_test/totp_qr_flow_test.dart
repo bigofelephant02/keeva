@@ -165,7 +165,7 @@ void main() {
 
   Future<void> start(WidgetTester t) async {
     WidgetController.hitTestWarningShouldBeFatal = true;
-    dir = await Directory.systemTemp.createTemp('keelune-totp-qr-');
+    dir = await Directory.systemTemp.createTemp('keeva-totp-qr-');
     addTearDown(() => dir.delete(recursive: true));
     file = File('${dir.path}/fixture.kdbx');
     await file.writeAsBytes(base64Decode(vaultB64));

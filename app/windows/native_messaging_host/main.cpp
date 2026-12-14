@@ -54,7 +54,7 @@ int wmain() {
   (void)_setmode(_fileno(stdin), _O_BINARY);
   (void)_setmode(_fileno(stdout), _O_BINARY);
 
-  auto pipe_path = keelune::win::ResolveNamedPipePath(keelune::win::kDefaultLocalIpcEndpoint);
+  auto pipe_path = keeva::win::ResolveNamedPipePath(keeva::win::kDefaultLocalIpcEndpoint);
   if (!pipe_path.ok()) {
     return EXIT_FAILURE;
   }
@@ -64,8 +64,8 @@ int wmain() {
     return EXIT_FAILURE;
   }
 
-  if (!keelune::win::VerifyNamedPipePeer(
-          pipe.handle, false, keelune::win::LocalIpcPeerRole::kApp)) {
+  if (!keeva::win::VerifyNamedPipePeer(
+          pipe.handle, false, keeva::win::LocalIpcPeerRole::kApp)) {
     return EXIT_FAILURE;
   }
 
@@ -86,17 +86,17 @@ int wmain() {
     std::vector<uint8_t> frame;
     for (;;) {
       const auto status =
-          keelune::win::ReadOverlappedFrame(pipe.handle, &frame, stop_event.handle);
-      if (status == keelune::win::FrameReadStatus::kEof ||
-          status == keelune::win::FrameReadStatus::kCancelled) {
+          keeva::win::ReadOverlappedFrame(pipe.handle, &frame, stop_event.handle);
+      if (status == keeva::win::FrameReadStatus::kEof ||
+          status == keeva::win::FrameReadStatus::kCancelled) {
         SecureWipe(frame);
         ::ExitProcess(EXIT_SUCCESS);
       }
-      if (status != keelune::win::FrameReadStatus::kOk) {
+      if (status != keeva::win::FrameReadStatus::kOk) {
         SecureWipe(frame);
         ::ExitProcess(EXIT_FAILURE);
       }
-      auto written = keelune::win::WriteSyncFrame(h_stdout, frame);
+      auto written = keeva::win::WriteSyncFrame(h_stdout, frame);
       SecureWipe(frame);
       if (!written.ok()) {
         ::ExitProcess(EXIT_FAILURE);
@@ -106,17 +106,17 @@ int wmain() {
 
   std::vector<uint8_t> stdin_frame;
   for (;;) {
-    const auto status = keelune::win::ReadSyncFrame(h_stdin, &stdin_frame);
-    if (status == keelune::win::FrameReadStatus::kEof) {
+    const auto status = keeva::win::ReadSyncFrame(h_stdin, &stdin_frame);
+    if (status == keeva::win::FrameReadStatus::kEof) {
       SecureWipe(stdin_frame);
       break;
     }
-    if (status != keelune::win::FrameReadStatus::kOk) {
+    if (status != keeva::win::FrameReadStatus::kOk) {
       SecureWipe(stdin_frame);
       exit_code = EXIT_FAILURE;
       break;
     }
-    auto written = keelune::win::WriteOverlappedFrame(
+    auto written = keeva::win::WriteOverlappedFrame(
         pipe.handle, stdin_frame, kPipeWriteTimeoutMs, stop_event.handle);
     SecureWipe(stdin_frame);
     if (!written.ok()) {

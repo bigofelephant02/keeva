@@ -6,18 +6,18 @@ from pathlib import Path
 import tempfile
 import unicodedata
 
-HOST = 'tech.taicheng.keelune'
+HOST = 'tech.taicheng.keeva'
 ORIGIN = 'chrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/'
-HELPER = Path('Contents/Helpers/KeeluneNativeMessagingHost')
+HELPER = Path('Contents/Helpers/KeevaNativeMessagingHost')
 USER_MANIFEST = Path('Library/Application Support/Google/Chrome/NativeMessagingHosts') / f'{HOST}.json'
 SYSTEM_MANIFEST = Path('Library/Google/Chrome/NativeMessagingHosts') / f'{HOST}.json'
-INSTALLED_APP = Path('/Applications/Keelune.app')
+INSTALLED_APP = Path('/Applications/Keeva.app')
 
 
 def write_manifest(destination, app):
     if not app.is_absolute() or '..' in app.parts or any(unicodedata.category(char) == 'Cc' for char in str(app)):
         raise ValueError('Expected an absolute application path without control characters or ..')
-    manifest = {'name': HOST, 'description': 'Keelune', 'path': str(app / HELPER),
+    manifest = {'name': HOST, 'description': 'Keeva', 'path': str(app / HELPER),
                 'type': 'stdio', 'allowed_origins': [ORIGIN]}
     destination.parent.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(dir=destination.parent)

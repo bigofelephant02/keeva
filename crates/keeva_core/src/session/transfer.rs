@@ -902,8 +902,8 @@ impl Core {
                 .vault(vault_id.clone()),
             );
             let (suggested_name, extensions) = match format {
-                ExportFormat::Kdbx => ("keelune-export.kdbx".to_owned(), vec!["kdbx".into()]),
-                ExportFormat::Csv => ("keelune-export.csv".to_owned(), vec!["csv".into()]),
+                ExportFormat::Kdbx => ("keeva-export.kdbx".to_owned(), vec!["kdbx".into()]),
+                ExportFormat::Csv => ("keeva-export.csv".to_owned(), vec!["csv".into()]),
             };
             let (tx, effect) = ExportTx::begin(
                 state,
@@ -2129,7 +2129,7 @@ mod tests {
             &mut platform,
             Effect::PickSaveFile {
                 token: *token,
-                suggested_name: "keelune-export.kdbx".into(),
+                suggested_name: "keeva-export.kdbx".into(),
                 extensions: vec!["kdbx".into()],
             },
         );
@@ -2353,7 +2353,7 @@ mod tests {
             &mut platform,
             Effect::PickSaveFile {
                 token: *exp_pick_tok,
-                suggested_name: "keelune-export.kdbx".into(),
+                suggested_name: "keeva-export.kdbx".into(),
                 extensions: vec!["kdbx".into()],
             },
         );

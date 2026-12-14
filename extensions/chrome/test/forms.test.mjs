@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../forms.js';
-const { inspectForm, planFor, initialField } = globalThis.KeeluneForms;
+const { inspectForm, planFor, initialField } = globalThis.KeevaForms;
 const field = (autocomplete, type = 'text', props = {}) => ({ autocomplete, type, ...props });
 const user = field('username');
 const password = field('current-password', 'password');
@@ -53,10 +53,10 @@ test('a recognizable login can use common unannotated fields', () => {
 test('replacing a field or form owner while waiting invalidates a selection', () => {
   const first = inspectForm([user, password]);
   const snapshot = planFor(first, password);
-  assert.equal(globalThis.KeeluneForms.samePlan(snapshot, planFor(first, user)), true);
+  assert.equal(globalThis.KeevaForms.samePlan(snapshot, planFor(first, user)), true);
   const replaced = inspectForm([user, { ...password }]);
-  assert.equal(globalThis.KeeluneForms.samePlan(snapshot, planFor(replaced, user)), false);
-  assert.equal(globalThis.KeeluneForms.samePlan(snapshot, planFor(replaced, otp)), false);
+  assert.equal(globalThis.KeevaForms.samePlan(snapshot, planFor(replaced, user)), false);
+  assert.equal(globalThis.KeevaForms.samePlan(snapshot, planFor(replaced, otp)), false);
 });
 
 test('checkout and subscription fields on a login page cannot inherit its login role', () => {

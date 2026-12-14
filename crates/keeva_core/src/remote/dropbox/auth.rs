@@ -9,7 +9,7 @@ use zeroize::Zeroizing;
 use super::super::{DropboxSecret, RemoteError};
 
 pub(crate) const MAX_METADATA_BYTES: usize = 4 * 1024 * 1024;
-pub const REDIRECT_URI: &str = "keelune://auth/dropbox";
+pub const REDIRECT_URI: &str = "keeva://auth/dropbox";
 const TOKEN_URL: &str = "https://api.dropboxapi.com/oauth2/token";
 
 pub(crate) struct Authorization {
@@ -58,7 +58,7 @@ impl Authorization {
         }
         // Check the raw target before parsing can normalize userinfo, ports or paths.
         let query = callback
-            .strip_prefix("keelune://auth/dropbox?")
+            .strip_prefix("keeva://auth/dropbox?")
             .ok_or(RemoteError::InvalidResponse)?;
         let mut state = None;
         let mut code = None;

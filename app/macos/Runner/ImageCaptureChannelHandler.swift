@@ -25,7 +25,7 @@ final class ImageCaptureChannelHandler: PlatformMethodHandling {
   private let makeScreenCapturer: () -> ScreenImageCapturing
 
   init(
-    workQueue: DispatchQueue = DispatchQueue(label: "tech.taicheng.keelune.image-capture", qos: .userInitiated),
+    workQueue: DispatchQueue = DispatchQueue(label: "tech.taicheng.keeva.image-capture", qos: .userInitiated),
     makeClipboardReader: @escaping () -> ClipboardImageReading = { ClipboardImageReader() },
     processPasteboardBytes: @escaping ((png: Data?, tiff: Data?), Int, Int) -> Result<Data, PlatformImageError> = {
       ClipboardImageReader.processPasteboardBytes($0, maxEdgePx: $1, maxBytes: $2)

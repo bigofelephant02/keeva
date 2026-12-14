@@ -28,7 +28,7 @@ class EnginePluginRegistry : public flutter::PluginRegistry {
 
 FlutterWindow::FlutterWindow(
     const flutter::DartProject& project, std::wstring data_dir,
-    keelune::win::WindowManager* window_manager)
+    keeva::win::WindowManager* window_manager)
     : Win32Window(false), project_(project), data_dir_(std::move(data_dir)),
       window_manager_(window_manager) {}
 
@@ -80,13 +80,13 @@ bool FlutterWindow::OnCreate() {
   }
   EnginePluginRegistry registry(engine_);
   RegisterPlugins(&registry);
-  const auto registrar_ref = registry.GetRegistrarForPlugin("KeelunePlatform");
+  const auto registrar_ref = registry.GetRegistrarForPlugin("KeevaPlatform");
   if (registrar_ref == nullptr) {
     return false;
   }
   auto* registrar = flutter::PluginRegistrarManager::GetInstance()
                         ->GetRegistrar<flutter::PluginRegistrarWindows>(registrar_ref);
-  platform_channel_ = std::make_unique<keelune::win::PlatformChannel>(registrar->messenger(), this);
+  platform_channel_ = std::make_unique<keeva::win::PlatformChannel>(registrar->messenger(), this);
   SetChildContent(FlutterDesktopViewGetHWND(view));
 
   const HWND hwnd = GetHandle();
@@ -95,7 +95,7 @@ bool FlutterWindow::OnCreate() {
     wts_registered_ = ::WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) != FALSE;
     tray_icon_.Attach(
         hwnd,
-        keelune::win::kWmTrayIcon,
+        keeva::win::kWmTrayIcon,
         [this](const std::string& reference) {
           if (platform_channel_) {
             platform_channel_->EmitMenuSelected(reference);
@@ -106,10 +106,10 @@ bool FlutterWindow::OnCreate() {
         });
     web_auth_.AttachTimers(
         [hwnd](UINT timeout_ms) {
-          ::SetTimer(hwnd, keelune::win::kWebAuthTimeoutTimerId, timeout_ms, nullptr);
+          ::SetTimer(hwnd, keeva::win::kWebAuthTimeoutTimerId, timeout_ms, nullptr);
         },
         [hwnd]() {
-          ::KillTimer(hwnd, keelune::win::kWebAuthTimeoutTimerId);
+          ::KillTimer(hwnd, keeva::win::kWebAuthTimeoutTimerId);
         });
   }
   if (window_manager_ != nullptr) {
@@ -133,7 +133,7 @@ void FlutterWindow::OnDestroy() {
   frame_show_state_->alive = false;
   const HWND hwnd = GetHandle();
   if (hwnd != nullptr) {
-    ::KillTimer(hwnd, keelune::win::kWebAuthTimeoutTimerId);
+    ::KillTimer(hwnd, keeva::win::kWebAuthTimeoutTimerId);
   }
   web_auth_.CancelActive();
   tray_icon_.Remove();
@@ -213,14 +213,14 @@ void FlutterWindow::RequestSecondaryClose() {
 }
 
 bool FlutterWindow::SetStatusItem(
-    std::optional<keelune::win::TrayItemPresentation> presentation) {
+    std::optional<keeva::win::TrayItemPresentation> presentation) {
   return tray_icon_.SetPresentation(std::move(presentation));
 }
 
 void FlutterWindow::StartWebAuth(
     std::string_view auth_url,
     std::string_view callback_scheme,
-    std::function<void(keelune::win::WebAuthOutcome)> completion) {
+    std::function<void(keeva::win::WebAuthOutcome)> completion) {
   web_auth_.Start(auth_url, callback_scheme, std::move(completion));
 }
 
@@ -263,7 +263,7 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     return result;
   }
 
-  const UINT activate_msg = keelune::win::ActivateExistingInstanceMessage();
+  const UINT activate_msg = keeva::win::ActivateExistingInstanceMessage();
   if (activate_msg != 0 && message == activate_msg) {
     ActivateWindow();
     return 0;
@@ -275,31 +275,31 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   switch (message) {
-    case keelune::win::kWmChannelCallback:
+    case keeva::win::kWmChannelCallback:
       if (platform_channel_) {
         platform_channel_->DrainPostedCallbacks();
       }
       return 0;
 
-    case keelune::win::kWmApprovedClose:
+    case keeva::win::kWmApprovedClose:
       if (platform_channel_) {
         platform_channel_->OnApprovedCloseMessage();
       }
       return 0;
 
-    case keelune::win::kWmRetireWindows:
+    case keeva::win::kWmRetireWindows:
       if (window_manager_ != nullptr) {
         window_manager_->FlushRetiredWindows();
       }
       return 0;
 
-    case keelune::win::kWmManagerWork:
+    case keeva::win::kWmManagerWork:
       if (window_manager_ != nullptr) {
         window_manager_->FlushDeferredTasks();
       }
       return 0;
 
-    case keelune::win::kWmTrayIcon:
+    case keeva::win::kWmTrayIcon:
       tray_icon_.HandleTrayMessage(lparam);
       return 0;
 
@@ -307,11 +307,11 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       if (platform_channel_ && platform_channel_->OnSecondaryWindowDrainTimeout(wparam)) {
         return 0;
       }
-      if (wparam == keelune::win::kTerminationDrainTimerId && platform_channel_) {
+      if (wparam == keeva::win::kTerminationDrainTimerId && platform_channel_) {
         platform_channel_->OnTerminationDrainTimeout();
         return 0;
       }
-      if (wparam == keelune::win::kWebAuthTimeoutTimerId) {
+      if (wparam == keeva::win::kWebAuthTimeoutTimerId) {
         web_auth_.OnTimeout();
         return 0;
       }
@@ -320,7 +320,7 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_COPYDATA:
       {
         std::string uri;
-        if (keelune::win::ParseWebAuthCopyData(
+        if (keeva::win::ParseWebAuthCopyData(
                 reinterpret_cast<const COPYDATASTRUCT*>(lparam), &uri)) {
           web_auth_.HandleCallbackUri(std::move(uri));
           SecureWipe(uri);

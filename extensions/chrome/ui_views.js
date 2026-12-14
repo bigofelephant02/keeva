@@ -1,4 +1,4 @@
-// View builders and DOM shell shared by KeeluneUI across the popup and content shadow root.
+// View builders and DOM shell shared by KeevaUI across the popup and content shadow root.
 (() => {
   'use strict';
   const fieldNames = { username: '用户名', password: '密码', usernamePassword: '用户名和密码', totp: '验证码' };
@@ -29,7 +29,7 @@
     { codes: new Set(['readbackUncertain']), title: '保存结果待确认', retry: false },
     { codes: new Set(['readOnly', 'draftActive', 'saveBlocked']), title: '无法保存验证码', retry: false },
     { codes: new Set(['saveFailed']), title: '无法保存验证码', retry: true },
-    { codes: new Set(['busy']), title: 'Keelune 正忙', retry: true },
+    { codes: new Set(['busy']), title: 'Keeva 正忙', retry: true },
     { codes: new Set(['denied', 'unsupported']), title: '无法绑定验证码', retry: false },
     { codes: new Set(['timeout', 'unavailable']), title: '无法绑定验证码', retry: true },
     {
@@ -43,42 +43,42 @@
   ];
   const webTotpSpecs = {
     webTotpUploading: { title: '正在识别二维码…', busy: true, buttons: [['取消识别', 'cancelWebTotp']] },
-    webTotpUnlocking: { title: '正在等待 Keelune 解锁…', busy: true, buttons: [['取消', 'cancelWebTotp']] },
-    webTotpPending: { title: '请在 Keelune 主窗口确认保存', icon: 'qr', buttons: [['取消', 'cancelWebTotp']] },
+    webTotpUnlocking: { title: '正在等待 Keeva 解锁…', busy: true, buttons: [['取消', 'cancelWebTotp']] },
+    webTotpPending: { title: '请在 Keeva 主窗口确认保存', icon: 'qr', buttons: [['取消', 'cancelWebTotp']] },
     webTotpLocked: {
       title: '密码库已锁定',
       tone: 'warning', icon: 'lock',
-      buttons: [['打开 Keelune', 'unlockWebTotp', 'kl-primary'], ['取消', 'cancelWebTotp']],
+      buttons: [['打开 Keeva', 'unlockWebTotp', 'kl-primary'], ['取消', 'cancelWebTotp']],
     },
   };
   const statusSpecs = {
     unpaired: {
       title: 'Chrome 扩展尚未连接',
       tone: 'warning', icon: 'key',
-      text: '发起请求后，请在 Keelune 中允许连接。',
-      button: ['连接 Keelune', 'retry', { pair: true }, 'kl-primary'],
+      text: '发起请求后，请在 Keeva 中允许连接。',
+      button: ['连接 Keeva', 'retry', { pair: true }, 'kl-primary'],
     },
     paired: { title: 'Chrome 扩展已连接', tone: 'success', icon: 'check', button: ['查看账号', 'retry', undefined, 'kl-primary'] },
-    locked: { title: '密码库已锁定', tone: 'warning', icon: 'lock', button: ['打开 Keelune', 'unlock', undefined, 'kl-primary'] },
+    locked: { title: '密码库已锁定', tone: 'warning', icon: 'lock', button: ['打开 Keeva', 'unlock', undefined, 'kl-primary'] },
     revoked: {
       title: '连接授权已撤销',
       tone: 'warning', icon: 'key',
-      text: '发起新请求后，请在 Keelune 中允许连接。',
+      text: '发起新请求后，请在 Keeva 中允许连接。',
       button: ['重新连接', 'retry', { pair: true }, 'kl-primary'],
     },
     hostChanged: {
-      title: 'Keelune 主机身份已变更',
-      text: '仅在重装或重置 Keelune 后继续；否则请勿重新配对。',
+      title: 'Keeva 主机身份已变更',
+      text: '仅在重装或重置 Keeva 后继续；否则请勿重新配对。',
       tone: 'warning', icon: 'warning',
       button: ['重置并重新配对', 'retry', { pair: true, resetHost: true }, 'kl-danger'],
     },
-    busy: { title: 'Keelune 正忙', button: ['重试', 'retry'] },
-    denied: { title: '已阻止填充', text: 'Keelune 未允许此次填充请求。', tone: 'error', icon: 'error' },
+    busy: { title: 'Keeva 正忙', button: ['重试', 'retry'] },
+    denied: { title: '已阻止填充', text: 'Keeva 未允许此次填充请求。', tone: 'error', icon: 'error' },
     cancelled: { title: '本次请求已取消', text: '请重新打开菜单。' },
     copied: { title: '已复制验证码', text: '验证码已复制到剪贴板，稍后将自动清除。', tone: 'success', icon: 'check' },
     filled: { title: '已填写', tone: 'success', icon: 'check' },
   };
-  const fallbackStatusSpec = { title: '自动填充未就绪', text: '请在 Keelune 设置中检查浏览器连接。' };
+  const fallbackStatusSpec = { title: '自动填充未就绪', text: '请在 Keeva 设置中检查浏览器连接。' };
 
   function createNode(doc, tag, className, text) {
     const el = doc.createElement(tag);
@@ -141,8 +141,8 @@
   }
 
   function resolveWaitingText(op, status, params) {
-    if (op === 'unlock') return '正在等待 Keelune 解锁…';
-    if (params?.pair) return '正在连接 Keelune…';
+    if (op === 'unlock') return '正在等待 Keeva 解锁…';
+    if (params?.pair) return '正在连接 Keeva…';
     if (status === 'paired') return '正在获取账号…';
     return '正在重试…';
   }
@@ -202,12 +202,12 @@
     const theme = container.closest?.('[data-kl-theme]') || panel;
     if (options.appearance || theme === panel) handlers.applyAppearance(theme, options.appearance);
     panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-label', 'Keelune 自动填充');
+    panel.setAttribute('aria-label', 'Keeva 自动填充');
     const heading = createNode(doc, 'strong', 'kl-heading');
     const source = createNode(doc, 'bdi', 'kl-origin');
     source.dir = 'ltr';
     const brand = createNode(doc, 'img', 'kl-brand');
-    brand.src = globalThis.KeeluneAssets?.brandUrl || globalThis.chrome?.runtime?.getURL('brand.png') || 'brand.png';
+    brand.src = globalThis.KeevaAssets?.brandUrl || globalThis.chrome?.runtime?.getURL('brand.png') || 'brand.png';
     brand.alt = '';
     const labels = createNode(doc, 'div', 'kl-labels');
     labels.append(heading, source);
@@ -267,9 +267,9 @@
 
   function resolveHeading(status, intent, fieldSet) {
     if (status?.startsWith('webTotp')) return '绑定网页验证码';
-    if (!['ready', 'card', 'confirmation'].includes(status)) return 'Keelune';
+    if (!['ready', 'card', 'confirmation'].includes(status)) return 'Keeva';
     if (intent === 'copyTotp') return '选择账号以复制验证码';
-    return fieldNames[fieldSet] ? `填写${fieldNames[fieldSet]}` : 'Keelune';
+    return fieldNames[fieldSet] ? `填写${fieldNames[fieldSet]}` : 'Keeva';
   }
 
   function resolveWebTotpSpec(view, canRetry) {
@@ -298,19 +298,19 @@
   function resolveStatusSpec(view, pendingPairingId, host) {
     if (view?.status === 'unsupported') {
       return host.canWebTotp() && host.pageCanWebTotp
-        ? { title: '当前页没有可填充的登录表单', text: '如果页面显示了两步验证二维码，可直接识别并保存到 Keelune。', icon: 'qr' }
+        ? { title: '当前页没有可填充的登录表单', text: '如果页面显示了两步验证二维码，可直接识别并保存到 Keeva。', icon: 'qr' }
         : { title: '此页面不支持填充', text: '仅支持普通网页（http/https）。' };
     }
     if (view?.status === 'pairing') {
       return {
-        title: '请在 Keelune 中允许连接',
+        title: '请在 Keeva 中允许连接',
         button: pendingPairingId ? ['取消连接请求', 'cancelPairing', { pairingId: view.pairingId }] : undefined,
       };
     }
     if (view?.status === 'offline') {
       return {
-        title: view.pairingId ? '连接未获允许或已断开' : '无法连接到 Keelune',
-        text: view.pairingId ? undefined : '请确认已打开 Keelune，并在「设置 → 自动填充」中启用服务后重试。',
+        title: view.pairingId ? '连接未获允许或已断开' : '无法连接到 Keeva',
+        text: view.pairingId ? undefined : '请确认已打开 Keeva，并在「设置 → 自动填充」中启用服务后重试。',
         tone: 'error', icon: 'error',
         button: ['重试连接', 'retry', { pair: true }],
       };
@@ -400,7 +400,7 @@
   function renderStatusView(host, view, pendingPairingId) {
     if (view?.status === 'connecting') {
       host.dom.panel.setAttribute('aria-busy', 'true');
-      appendWaiting(host.doc, host.dom.body, '正在连接 Keelune…');
+      appendWaiting(host.doc, host.dom.body, '正在连接 Keeva…');
       return host.dom.close;
     }
     const spec = resolveStatusSpec(view, pendingPairingId, host);
@@ -412,7 +412,7 @@
     return first;
   }
 
-  globalThis.KeeluneUIViews = Object.freeze({
+  globalThis.KeevaUIViews = Object.freeze({
     focusElement,
     updateClearSearch,
     appendActions,

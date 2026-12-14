@@ -13,7 +13,7 @@
 
 #include "utils.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 namespace {
 
@@ -470,7 +470,7 @@ FileResult<std::wstring> ResolveNamedPipePath(std::string_view endpoint) {
   if (!hash_hex.ok()) {
     return FileResult<std::wstring>::Err("io", hash_hex.error->system);
   }
-  return FileResult<std::wstring>::Ok(L"\\\\.\\pipe\\Keelune." + *hash_hex.value);
+  return FileResult<std::wstring>::Ok(L"\\\\.\\pipe\\Keeva." + *hash_hex.value);
 }
 
 FileResult<std::wstring> BuildCurrentUserPipeSddl() {
@@ -498,8 +498,8 @@ bool VerifyPeerIdentityFields(
     return false;
   }
   const std::wstring_view expected_name = expected_role == LocalIpcPeerRole::kHelper
-      ? std::wstring_view(L"KeeluneNativeMessagingHost.exe")
-      : std::wstring_view(L"Keelune.exe");
+      ? std::wstring_view(L"KeevaNativeMessagingHost.exe")
+      : std::wstring_view(L"Keeva.exe");
   if (!EqualsIgnoreCaseAscii(peer_name, expected_name)) {
     return false;
   }
@@ -683,4 +683,4 @@ FileResult<bool> WriteSyncFrame(HANDLE handle, const std::vector<uint8_t>& bytes
   return FileResult<bool>::Ok(true);
 }
 
-}  // namespace keelune::win
+}  // namespace keeva::win

@@ -21,7 +21,7 @@ async function popup({ begin } = {}) {
   const code = await readFile(new URL('../popup.js', import.meta.url), 'utf8');
   runInNewContext(code, { chrome: { runtime }, crypto: { randomUUID: () => 'fixture-context' },
     document: { getElementById: () => ({}) }, window,
-    KeeluneUI: { applyAppearance: (_, value) => themes.push(value), mount: (_, config) => {
+    KeevaUI: { applyAppearance: (_, value) => themes.push(value), mount: (_, config) => {
       options = config;
       return { show: view => views.push(view), destroy() {} };
     } },

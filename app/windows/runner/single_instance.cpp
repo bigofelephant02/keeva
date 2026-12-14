@@ -2,10 +2,10 @@
 
 #include "web_auth.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 UINT ActivateExistingInstanceMessage() {
-  static const UINT kMessage = ::RegisterWindowMessageW(L"Keelune.ActivateMainWindow");
+  static const UINT kMessage = ::RegisterWindowMessageW(L"Keeva.ActivateMainWindow");
   return kMessage;
 }
 
@@ -68,4 +68,4 @@ bool SingleInstanceGuard::NotifyExistingMainWindow(
   return false;
 }
 
-}  // namespace keelune::win
+}  // namespace keeva::win

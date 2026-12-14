@@ -12,12 +12,12 @@
 
 #include "file_store.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 inline constexpr size_t kMaxLocalIpcFrameBytes = 96 * 1024;
 inline constexpr char kDefaultLocalIpcEndpoint[] = "ipc.sock";
-inline constexpr char kLocalIpcPeerApp[] = "tech.taicheng.keelune";
-inline constexpr char kLocalIpcPeerHelper[] = "tech.taicheng.keelune.bridge";
+inline constexpr char kLocalIpcPeerApp[] = "tech.taicheng.keeva";
+inline constexpr char kLocalIpcPeerHelper[] = "tech.taicheng.keeva.bridge";
 
 enum class LocalIpcPeerRole {
   kApp,
@@ -58,6 +58,6 @@ FileResult<bool> WriteOverlappedFrame(
 FrameReadStatus ReadSyncFrame(HANDLE handle, std::vector<uint8_t>* out_bytes);
 FileResult<bool> WriteSyncFrame(HANDLE handle, const std::vector<uint8_t>& bytes);
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_LOCAL_IPC_TRANSPORT_H_

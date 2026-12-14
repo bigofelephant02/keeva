@@ -27,7 +27,7 @@ void main() {
     expect(compound[8] | (compound[9] << 8), 0);
     WidgetController.hitTestWarningShouldBeFatal = true;
     await initTestRustLib();
-    final dir = await Directory.systemTemp.createTemp('keelune-recovery-');
+    final dir = await Directory.systemTemp.createTemp('keeva-recovery-');
     addTearDown(() => dir.delete(recursive: true));
     final a = File('${dir.path}/a/name.kdbx');
     final b = File('${dir.path}/b/name.kdbx');

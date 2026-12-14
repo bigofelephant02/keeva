@@ -2,7 +2,7 @@
 
 #include "utils.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 namespace {
 
@@ -512,4 +512,4 @@ void HandleCaptureScreenImageCall(
   });
 }
 
-}  // namespace keelune::win
+}  // namespace keeva::win

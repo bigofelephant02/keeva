@@ -100,7 +100,7 @@ extension LocalIPC {
       self.endpoint = endpoint
       self.fd = fd
       self.generation = generation
-      self.writeQueue = DispatchQueue(label: "tech.taicheng.keelune.ipc.write.\(id)", qos: .userInitiated)
+      self.writeQueue = DispatchQueue(label: "tech.taicheng.keeva.ipc.write.\(id)", qos: .userInitiated)
     }
 
     var isAuthenticated: Bool {

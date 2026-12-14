@@ -4,7 +4,7 @@ import test from 'node:test';
 import '../forms.js';
 import * as protocol from '../protocol.mjs';
 
-const { inspectForm } = globalThis.KeeluneForms;
+const { inspectForm } = globalThis.KeevaForms;
 const wasmUrl = new URL('../crypto/noise.wasm', import.meta.url);
 const utf8 = new TextEncoder();
 const decodeUtf8 = new TextDecoder('utf-8', { fatal: true });

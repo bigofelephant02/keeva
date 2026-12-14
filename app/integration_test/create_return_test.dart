@@ -16,7 +16,7 @@ void main() {
   testWidgets('取消新建回到原目标，创建成功选中实际写入的库', (t) async {
     WidgetController.hitTestWarningShouldBeFatal = true;
     await initTestRustLib();
-    final dir = await Directory.systemTemp.createTemp('keelune-create-');
+    final dir = await Directory.systemTemp.createTemp('keeva-create-');
     addTearDown(() => dir.delete(recursive: true));
     final a = File('${dir.path}/a.kdbx');
     await a.writeAsBytes(

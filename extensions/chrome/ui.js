@@ -10,7 +10,7 @@
 
   function applyAppearance(element, appearance = {}) {
     const pick = (key) => {
-      const assetChoices = globalThis.KeeluneAssets?.appearance?.[key];
+      const assetChoices = globalThis.KeevaAssets?.appearance?.[key];
       const choices = Array.isArray(assetChoices) && assetChoices.length ? assetChoices : defaultAppearance[key];
       return choices.includes(appearance?.[key]) ? appearance[key] : choices[0];
     };
@@ -28,7 +28,7 @@
 
   class MenuController {
     constructor(container, options) {
-      this.views = globalThis.KeeluneUIViews;
+      this.views = globalThis.KeevaUIViews;
       this.doc = container.ownerDocument;
       this.options = options;
       this.priorFocus = container.getRootNode().activeElement;
@@ -236,5 +236,5 @@
       pairingEnded: (result) => controller.pairingEnded(result),
     };
   }
-  globalThis.KeeluneUI = Object.freeze({ mount, applyAppearance });
+  globalThis.KeevaUI = Object.freeze({ mount, applyAppearance });
 })();

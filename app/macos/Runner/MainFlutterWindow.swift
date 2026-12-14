@@ -19,7 +19,7 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
     flutterViewController.backgroundColor = surface
     presentationController.configure(
       window: self,
-      autosaveName: "KeeluneMainWindow",
+      autosaveName: "KeevaMainWindow",
       forceAutosave: false
     ) { [weak flutterViewController] color in
       flutterViewController?.backgroundColor = color
@@ -236,7 +236,7 @@ enum ChildWindows {
     window.collectionBehavior = [.fullScreenNone]
     window.title = presentation.title ?? title
     window.configureGeometry(
-      using: "Keelune-\(id)",
+      using: "Keeva-\(id)",
       presentation: presentation,
       fallbackContentSize: initialSize,
       controller: controller

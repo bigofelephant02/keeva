@@ -12,7 +12,7 @@
 #include "utils.h"
 #include "win_com.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 namespace {
 
@@ -448,4 +448,4 @@ FileResult<std::vector<uint8_t>> CaptureScreenImagePng(
       max_bytes);
 }
 
-}  // namespace keelune::win
+}  // namespace keeva::win

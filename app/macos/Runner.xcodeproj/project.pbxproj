@@ -94,7 +94,7 @@
 		01B49DB4591B4EF0B4BBDF0D /* LocalIPCTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EB8B0183A6D4C9DBB07740A /* LocalIPCTests.swift */; };
 		3AC2159CF32E434E9E867BD2 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 330907B6AC354684A40080D6 /* main.swift */; };
 		2740DC5B9E71414CA5497E65 /* LocalIPCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5C9FE34E5341AFAB34C269 /* LocalIPCTransport.swift */; };
-		CB7FAC32797E4A40BD5452B0 /* KeeluneNativeMessagingHost in Embed Helper */ = {isa = PBXBuildFile; fileRef = A64C4742EE5D42B09AA94F77 /* KeeluneNativeMessagingHost */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		CB7FAC32797E4A40BD5452B0 /* KeevaNativeMessagingHost in Embed Helper */ = {isa = PBXBuildFile; fileRef = A64C4742EE5D42B09AA94F77 /* KeevaNativeMessagingHost */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -117,7 +117,7 @@
 			containerPortal = 33CC10E52044A3C60003C045 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 4BF654F0EC6D44E9A08A93A8;
-			remoteInfo = KeeluneNativeMessagingHost;
+			remoteInfo = KeevaNativeMessagingHost;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -138,7 +138,7 @@
 			dstPath = Contents/Helpers;
 			dstSubfolderSpec = 1;
 			files = (
-				CB7FAC32797E4A40BD5452B0 /* KeeluneNativeMessagingHost in Embed Helper */,
+				CB7FAC32797E4A40BD5452B0 /* KeevaNativeMessagingHost in Embed Helper */,
 			);
 			name = "Embed Helper";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -172,7 +172,7 @@
 		F8417B03A6E1426D81819210 /* SecureKeyboardGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureKeyboardGuardTests.swift; sourceTree = "<group>"; };
 		333000ED22D3DE5D00554162 /* Warnings.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Warnings.xcconfig; sourceTree = "<group>"; };
 		335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeneratedPluginRegistrant.swift; sourceTree = "<group>"; };
-		33CC10ED2044A3C60003C045 /* keelune.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = keelune.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		33CC10ED2044A3C60003C045 /* Keeva.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Keeva.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		33CC10F02044A3C60003C045 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		4DAF5943473A43DE91EC1653 /* AppCloseRequests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCloseRequests.swift; sourceTree = "<group>"; };
 		9D2BF851C55E46A6A5771045 /* MenuWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuWindow.swift; sourceTree = "<group>"; };
@@ -197,7 +197,7 @@
 		EDB5FDA3457BA1959B337931 /* SecureStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SecureStore.swift; sourceTree = "<group>"; };
 		F02305428C799134C7EC00D1 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
 		F86814F07F40BCBDFE9BB588 /* ScopedFiles.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScopedFiles.swift; sourceTree = "<group>"; };
-		A64C4742EE5D42B09AA94F77 /* KeeluneNativeMessagingHost */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = KeeluneNativeMessagingHost; sourceTree = BUILT_PRODUCTS_DIR; };
+		A64C4742EE5D42B09AA94F77 /* KeevaNativeMessagingHost */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = KeevaNativeMessagingHost; sourceTree = BUILT_PRODUCTS_DIR; };
 		EBF5894B41D94AC7A2A792E0 /* LocalIPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalIPC.swift; sourceTree = "<group>"; };
 		0D5C9FE34E5341AFAB34C269 /* LocalIPCTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalIPCTransport.swift; sourceTree = "<group>"; };
 		5EB8B0183A6D4C9DBB07740A /* LocalIPCTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalIPCTests.swift; sourceTree = "<group>"; };
@@ -278,9 +278,9 @@
 		33CC10EE2044A3C60003C045 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				33CC10ED2044A3C60003C045 /* keelune.app */,
+				33CC10ED2044A3C60003C045 /* Keeva.app */,
 				331C80D5294CF71000263BE5 /* RunnerTests.xctest */,
-				A64C4742EE5D42B09AA94F77 /* KeeluneNativeMessagingHost */,
+				A64C4742EE5D42B09AA94F77 /* KeevaNativeMessagingHost */,
 				54F154773308130C3F0729E7 /* PlatformTestHost.app */,
 			);
 			name = Products;
@@ -434,7 +434,7 @@
 				78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */,
 			);
 			productName = Runner;
-			productReference = 33CC10ED2044A3C60003C045 /* keelune.app */;
+			productReference = 33CC10ED2044A3C60003C045 /* Keeva.app */;
 			productType = "com.apple.product-type.application";
 		};
 		76AABA64DB8F36122CC6C2F5 /* PlatformTestHost */ = {
@@ -454,9 +454,9 @@
 			productReference = 54F154773308130C3F0729E7 /* PlatformTestHost.app */;
 			productType = "com.apple.product-type.application";
 		};
-		4BF654F0EC6D44E9A08A93A8 /* KeeluneNativeMessagingHost */ = {
+		4BF654F0EC6D44E9A08A93A8 /* KeevaNativeMessagingHost */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 61D2CF2073DC4B3BB22BC3DE /* Build configuration list for PBXNativeTarget "KeeluneNativeMessagingHost" */;
+			buildConfigurationList = 61D2CF2073DC4B3BB22BC3DE /* Build configuration list for PBXNativeTarget "KeevaNativeMessagingHost" */;
 			buildPhases = (
 				0A2E3C530EF54F61A416BF2D /* Sources */,
 			);
@@ -464,9 +464,9 @@
 			);
 			dependencies = (
 			);
-			name = KeeluneNativeMessagingHost;
-			productName = KeeluneNativeMessagingHost;
-			productReference = A64C4742EE5D42B09AA94F77 /* KeeluneNativeMessagingHost */;
+			name = KeevaNativeMessagingHost;
+			productName = KeevaNativeMessagingHost;
+			productReference = A64C4742EE5D42B09AA94F77 /* KeevaNativeMessagingHost */;
 			productType = "com.apple.product-type.tool";
 		};
 /* End PBXNativeTarget section */
@@ -514,7 +514,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				4BF654F0EC6D44E9A08A93A8 /* KeeluneNativeMessagingHost */,
+				4BF654F0EC6D44E9A08A93A8 /* KeevaNativeMessagingHost */,
 				33CC10EC2044A3C60003C045 /* Runner */,
 				331C80D4294CF70F00263BE5 /* RunnerTests */,
 				33CC111A2044C6BA0003C045 /* Flutter Assemble */,
@@ -698,7 +698,7 @@
 		};
 		487120B04900423999AF1FB1 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 4BF654F0EC6D44E9A08A93A8 /* KeeluneNativeMessagingHost */;
+			target = 4BF654F0EC6D44E9A08A93A8 /* KeevaNativeMessagingHost */;
 			targetProxy = A57B231F39DB4D74A811CA86 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -730,7 +730,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keeva;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -745,7 +745,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keeva.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PlatformTestHost.app/Contents/MacOS/PlatformTestHost";
@@ -759,7 +759,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keeva.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PlatformTestHost.app/Contents/MacOS/PlatformTestHost";
@@ -773,7 +773,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keeva.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PlatformTestHost.app/Contents/MacOS/PlatformTestHost";
@@ -1026,7 +1026,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keeva;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -1048,7 +1048,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keeva;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -1064,7 +1064,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				OTHER_LDFLAGS = "";
-				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune.bridge;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keeva.bridge;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -1080,7 +1080,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				OTHER_LDFLAGS = "";
-				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune.bridge;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keeva.bridge;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -1095,7 +1095,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				OTHER_LDFLAGS = "";
-				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune.bridge;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keeva.bridge;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -1155,7 +1155,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		61D2CF2073DC4B3BB22BC3DE /* Build configuration list for PBXNativeTarget "KeeluneNativeMessagingHost" */ = {
+		61D2CF2073DC4B3BB22BC3DE /* Build configuration list for PBXNativeTarget "KeevaNativeMessagingHost" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				5E6167F19CF8423DB4A2E11D /* Debug */,

@@ -707,7 +707,7 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   final systemAutofillQueries = <SystemAutofillQueryView>[];
 
   @override
-  String crateApiVaultDropboxRedirectUri() => 'keelune://auth/dropbox';
+  String crateApiVaultDropboxRedirectUri() => 'keeva://auth/dropbox';
 
   @override
   ReplyView crateApiVaultCopyDropboxRedirectUri() => unchanged;

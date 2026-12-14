@@ -12,7 +12,7 @@
 
 #include "file_store.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 enum class HelloVerifyStatus {
   kVerified,
@@ -71,6 +71,6 @@ class WindowsSecureStore {
   std::mutex io_mutex_;
 };
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_SECURE_STORE_H_

@@ -5,7 +5,7 @@ description: "Keelune 实证验证与基准测试驱动器：按静态检查、�
 
 # 实证验证与基准核验驱动器（Verify）
 
-所有完成声明与性能数字都必须在匹配的真实运行表面采集证据。运行 Cargo 相关命令统一携带 `KEELUNE_CARGO_ARGS='--config config/cargo-china.toml'`。错配验证表面、管道截断输出或口头自报一律判定为未通过。
+所有完成声明与性能数字都必须在匹配的真实运行表面采集证据。运行 Cargo 相关命令统一携带 `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'`。错配验证表面、管道截断输出或口头自报一律判定为未通过。
 
 ## 1. Keelune 五级证明阶梯（Surfaces & Drivers）
 

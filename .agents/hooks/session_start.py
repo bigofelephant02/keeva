@@ -28,7 +28,7 @@ def main():
     try:
         result = evaluate(json.load(sys.stdin))
     except Exception as error:  # noqa: BLE001
-        print(f'keelune session_start hook: {type(error).__name__}', file=sys.stderr)
+        print(f'keeva session_start hook: {type(error).__name__}', file=sys.stderr)
         result = {}
     print(json.dumps(result, ensure_ascii=False))
 

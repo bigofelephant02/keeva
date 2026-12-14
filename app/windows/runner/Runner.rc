@@ -73,12 +73,12 @@ VS_VERSION_INFO VERSIONINFO
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "tech.taicheng" "\0"
-            VALUE "FileDescription", "Keelune" "\0"
+            VALUE "FileDescription", "Keeva" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "Keelune" "\0"
+            VALUE "InternalName", "Keeva" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 tech.taicheng. All rights reserved." "\0"
-            VALUE "OriginalFilename", "Keelune.exe" "\0"
-            VALUE "ProductName", "Keelune" "\0"
+            VALUE "OriginalFilename", "Keeva.exe" "\0"
+            VALUE "ProductName", "Keeva" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -133,7 +133,7 @@ fn unowned_web_auth_receipts_and_http_tasks_produce_no_effects_or_events() {
     for outcome in [
         Outcome::WebAuthOpened {
             token: u64::MAX,
-            result: Ok(Zeroizing::new("keelune-test://synthetic-callback".into())),
+            result: Ok(Zeroizing::new("keeva-test://synthetic-callback".into())),
         },
         Outcome::WebAuthOpened {
             token: 0,
@@ -677,7 +677,7 @@ fn diagnostic_export_survives_lock_and_retires_only_on_shutdown() {
             token: pick_token,
             result: Ok(Some(SaveGrant {
                 token: "diag-export-grant".into(),
-                display_name: Some("keelune-diagnostics.jsonl".into()),
+                display_name: Some("keeva-diagnostics.jsonl".into()),
                 directory: None,
                 destination_identity: None,
             })),
@@ -700,7 +700,7 @@ fn diagnostic_export_survives_lock_and_retires_only_on_shutdown() {
             token: write_token,
             result: Ok(CreatedFile {
                 reference: "late-diag-ref".into(),
-                display_name: Some("keelune-diagnostics.jsonl".into()),
+                display_name: Some("keeva-diagnostics.jsonl".into()),
                 directory: None,
                 identity: None,
             }),
@@ -740,7 +740,7 @@ fn diagnostic_export_unclaimed_grant_discards_on_shutdown_and_rejects_duplicate_
             token: pick_token,
             result: Ok(Some(SaveGrant {
                 token: "diag-unclaimed-grant".into(),
-                display_name: Some("keelune-diagnostics.jsonl".into()),
+                display_name: Some("keeva-diagnostics.jsonl".into()),
                 directory: None,
                 destination_identity: None,
             })),
@@ -1369,21 +1369,15 @@ fn clock_current_wrappers_use_core_clock_while_preserving_explicit_now_apis() {
 }
 
 #[test]
-fn start_access_in_support_dir_joins_keelune_subdirectory_without_breaking_start() {
+fn start_access_in_support_dir_joins_keeva_subdirectory_without_breaking_start() {
     let support = tempfile::tempdir().unwrap();
-    assert!(app_data_dir_from_support(support.path()) == support.path().join("keelune"));
+    assert!(app_data_dir_from_support(support.path()) == support.path().join("keeva"));
 
     let via_support = Core::new();
     let reply = via_support.start_access_in_support_dir(support.path().to_owned());
     assert!(!reply.effects.is_empty());
     assert!(via_support.set_color_style(crate::ColorStyle::Berry));
-    assert!(
-        support
-            .path()
-            .join("keelune")
-            .join("settings.json")
-            .exists()
-    );
+    assert!(support.path().join("keeva").join("settings.json").exists());
     assert!(!support.path().join("settings.json").exists());
 
     // Existing direct `Core::start` keeps writing straight into `dir` for fixtures.
@@ -1392,7 +1386,7 @@ fn start_access_in_support_dir_joins_keelune_subdirectory_without_breaking_start
     direct.start(direct_dir.path().to_owned());
     assert!(direct.set_color_style(crate::ColorStyle::Ocean));
     assert!(direct_dir.path().join("settings.json").exists());
-    assert!(!direct_dir.path().join("keelune").exists());
+    assert!(!direct_dir.path().join("keeva").exists());
 }
 
 #[test]

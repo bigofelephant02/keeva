@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace keelune::win {
+namespace keeva::win {
 
 struct SecondaryWindowVisibility {
   bool visible = false;
@@ -64,6 +64,6 @@ class HeldSecondaryWindows {
   std::unordered_map<std::string, HeldEntry> held_;
 };
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_HELD_WINDOWS_H_

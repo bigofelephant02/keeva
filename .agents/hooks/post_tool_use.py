@@ -125,7 +125,7 @@ def main():
     try:
         result = evaluate(json.load(sys.stdin))
     except (OSError, ValueError, TypeError, RuntimeError) as error:
-        print(f'keelune post hook: {type(error).__name__}', file=sys.stderr)
+        print(f'keeva post hook: {type(error).__name__}', file=sys.stderr)
         result = {}
     print(json.dumps(result, ensure_ascii=False))
 

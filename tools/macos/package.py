@@ -1,4 +1,4 @@
-"""Package an existing signed Keelune application without changing its bundle."""
+"""Package an existing signed Keeva application without changing its bundle."""
 import argparse
 import hashlib
 import os
@@ -23,7 +23,7 @@ def leaf_certificate_sha1(path: Path) -> str:
         if not leaf.is_file():
             raise SystemExit(
                 f'Missing signing certificate on {path}. '
-                'Set KEELUNE_MACOS_SIGN_IDENTITY in .signing.env (or run tools/macos/setup_signing.sh) '
+                'Set KEEVA_MACOS_SIGN_IDENTITY in .signing.env (or run tools/macos/setup_signing.sh) '
                 'and rebuild with make build-macos-release before packaging.'
             )
         return hashlib.sha1(leaf.read_bytes()).hexdigest()
@@ -77,7 +77,7 @@ def build(app, output, identity, profile):
     with (app / 'Contents/Info.plist').open('rb') as stream:
         info = plistlib.load(stream)
     if info['CFBundleIdentifier'] != HOST or not os.access(app / HELPER, os.X_OK):
-        raise SystemExit('Expected the Keelune application with its executable native host.')
+        raise SystemExit('Expected the Keeva application with its executable native host.')
     helper_path = app / HELPER
     app_leaf = leaf_certificate_sha1(app)
     helper_leaf = leaf_certificate_sha1(helper_path)
@@ -110,7 +110,7 @@ def build(app, output, identity, profile):
             plistlib.dump([{'RootRelativeBundlePath': str(INSTALLED_APP.relative_to('/')),
                             'BundleIsRelocatable': False, 'BundleIsVersionChecked': True,
                             'BundleHasStrictIdentifier': True, 'BundleOverwriteAction': 'upgrade'}], stream)
-        package = stage / 'Keelune.pkg'
+        package = stage / 'Keeva.pkg'
         signing = ['--sign', identity, '--timestamp'] if identity else []
         run('pkgbuild', '--root', payload, '--component-plist', components, '--install-location', '/',
             '--ownership', 'recommended', '--identifier', HOST + '.installer',

@@ -1,4 +1,4 @@
-//! Keelune 业务核心：规则、会话、epoch/generation 撤销。
+//! Keeva 业务核心：规则、会话、epoch/generation 撤销。
 //! 使用 keepass-rs 模型。加密候选只接受能验证无损往返的内容。
 
 pub mod autofill;

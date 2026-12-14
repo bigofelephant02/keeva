@@ -59,7 +59,7 @@ async function startPairing() {
   return {...endpoint, saved};
 }
 
-test('an explicit request waits for Keelune to authorize and acknowledge the connection', async () => {
+test('an explicit request waits for Keeva to authorize and acknowledge the connection', async () => {
   const {connection, saved, sent, states} = await startPairing();
   const waiting = states.at(-1);
   assert.deepEqual(payloadOf(sent.at(-1)), {type: 'pairRequest'});

@@ -335,7 +335,7 @@ final class RunnerTests: XCTestCase {
     let runner = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     let document = try XMLDocument(contentsOf: runner.appendingPathComponent("Runner/Base.lproj/MainMenu.xib"))
     let menus = try XCTUnwrap(document.nodes(forXPath: "//menu[@systemMenu='main']/items/menuItem/menu") as? [XMLElement])
-    XCTAssertEqual(menus.map { $0.attribute(forName: "title")?.stringValue }, ["Keelune", "文件", "编辑", "显示", "窗口"])
+    XCTAssertEqual(menus.map { $0.attribute(forName: "title")?.stringValue }, ["Keeva", "文件", "编辑", "显示", "窗口"])
     XCTAssertTrue(try document.nodes(forXPath: "//menu[@systemMenu='services']").isEmpty)
     let file = try XCTUnwrap(menus.first { $0.attribute(forName: "title")?.stringValue == "文件" })
     let items = try XCTUnwrap(file.nodes(forXPath: "items/menuItem[@title]") as? [XMLElement])
@@ -376,6 +376,15 @@ final class RunnerTests: XCTestCase {
     item.isHidden = true
     XCTAssertTrue(window.performKeyEquivalent(with: event))
     XCTAssertEqual(action.count, 1)
+    final class UnhideDelegate: NSObject, NSMenuDelegate {
+      func menuNeedsUpdate(_ menu: NSMenu) {
+        for item in menu.items { item.isHidden = false }
+      }
+    }
+    let delegate = UnhideDelegate()
+    file.delegate = delegate
+    XCTAssertTrue(window.performKeyEquivalent(with: event))
+    XCTAssertEqual(action.count, 2)
   }
 
   func testSettingsWindowRestoresUserSizeAndPosition() {
@@ -971,7 +980,7 @@ final class RunnerTests: XCTestCase {
   }
 
   func testHidingWindowAllowsAnotherProtectedReadAfterCancellation() async throws {
-    let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
+    let store = SecureStore(service: "tech.taicheng.keeva.contracts." + UUID().uuidString)
     store.cancelAuthentication()
     do {
       _ = try await store.get("absent", prompt: "Synthetic contract read")
@@ -982,7 +991,7 @@ final class RunnerTests: XCTestCase {
   }
 
   func testClosingChannelCancelsProtectedReadsAndStillAllowsCleanup() async throws {
-    let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
+    let store = SecureStore(service: "tech.taicheng.keeva.contracts." + UUID().uuidString)
     store.cancelAuthentication(closingStore: true)
     do {
       _ = try await store.get("absent", prompt: "Synthetic contract read")
@@ -1001,7 +1010,7 @@ final class RunnerTests: XCTestCase {
     var suspendNextContext = false
     var pendingContext: RecordingBiometricContext?
     let store = SecureStore(
-      service: "tech.taicheng.keelune.contracts." + UUID().uuidString,
+      service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
       makeContext: {
         let context = RecordingBiometricContext(domainState: Data([1, 2, 3]))
         if suspendNextContext {
@@ -1046,7 +1055,7 @@ final class RunnerTests: XCTestCase {
   }
 
   func testListingAndDeletingAnAccountAreScopedToItsService() throws {
-    let service = "tech.taicheng.keelune.contracts." + UUID().uuidString
+    let service = "tech.taicheng.keeva.contracts." + UUID().uuidString
     let store = SecureStore(service: service)
     let other = SecureStore(service: service + ".other")
     let account = "synthetic"
@@ -1065,7 +1074,7 @@ final class RunnerTests: XCTestCase {
   }
 
   func testPuttingDuplicateAccountRecreatesItWithTheRequestedAccessPolicy() async throws {
-    let service = "tech.taicheng.keelune.contracts." + UUID().uuidString
+    let service = "tech.taicheng.keeva.contracts." + UUID().uuidString
     let store = SecureStore(
       service: service,
       makeContext: { RecordingBiometricContext(domainState: Data([1, 2, 3])) }
@@ -1094,7 +1103,7 @@ final class RunnerTests: XCTestCase {
   }
 
   func testSilentKeychainReadReportsInteractionRequiredWithoutOpeningAuthentication() async throws {
-    let service = "tech.taicheng.keelune.contracts." + UUID().uuidString
+    let service = "tech.taicheng.keeva.contracts." + UUID().uuidString
     var createdContexts: [RecordingBiometricContext] = []
     let store = SecureStore(
       service: service,
@@ -1119,7 +1128,7 @@ final class RunnerTests: XCTestCase {
   }
 
   func testDeviceUnlockedPolicyUpdatesTheSameLocalKeychainItem() async throws {
-    let service = "tech.taicheng.keelune.contracts." + UUID().uuidString
+    let service = "tech.taicheng.keeva.contracts." + UUID().uuidString
     let store = SecureStore(service: service)
     let account = "synthetic-device-only"
     defer { try? store.delete(account) }
@@ -1167,7 +1176,7 @@ final class RunnerTests: XCTestCase {
   }
 
   func testTamperedPolicyAttributeIsRejectedWithoutReturningSecret() async throws {
-    let service = "tech.taicheng.keelune.contracts." + UUID().uuidString
+    let service = "tech.taicheng.keeva.contracts." + UUID().uuidString
     let store = SecureStore(service: service)
     let account = "tampered-policy"
     let envelope = try XCTUnwrap(SecureStore.Envelope(
@@ -1194,7 +1203,7 @@ final class RunnerTests: XCTestCase {
   }
 
   func testBiometryDomainStateChangeDeletesInvalidatedItemAndReportsNotFound() throws {
-    let service = "tech.taicheng.keelune.contracts." + UUID().uuidString
+    let service = "tech.taicheng.keeva.contracts." + UUID().uuidString
     let store = SecureStore(service: service)
     let account = "stale-biometry"
     let envelope = try XCTUnwrap(SecureStore.Envelope(
@@ -1223,7 +1232,7 @@ final class RunnerTests: XCTestCase {
   }
 
   func testPutRejectsAnUnknownAccessPolicyWithoutFallingBack() async throws {
-    let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
+    let store = SecureStore(service: "tech.taicheng.keeva.contracts." + UUID().uuidString)
     do {
       try await store.put("unknown-policy", Data([7]), policy: "not-a-policy")
       XCTFail("An unknown policy must not be replaced by a platform default")
@@ -1237,7 +1246,7 @@ final class RunnerTests: XCTestCase {
     let storage = RecordingKeychainStorage()
     var createdContexts: [RecordingBiometricContext] = []
     let store = SecureStore(
-      service: "tech.taicheng.keelune.contracts." + UUID().uuidString,
+      service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
       storage: storage,
       makeContext: {
         let context = RecordingBiometricContext(
@@ -1292,7 +1301,7 @@ final class RunnerTests: XCTestCase {
   }
 
   func testSilentKeychainReadStillReportsInteractionRequiredWhenBiometryIsUnavailable() async throws {
-    let service = "tech.taicheng.keelune.contracts." + UUID().uuidString
+    let service = "tech.taicheng.keeva.contracts." + UUID().uuidString
     let account = "synthetic-silent-unavailable"
     let storage = RecordingKeychainStorage()
     let envelope = try XCTUnwrap(SecureStore.Envelope(
@@ -1343,7 +1352,7 @@ final class RunnerTests: XCTestCase {
   func testKeychainPutSetsWhenUnlockedThisDeviceOnlyAccessibilityOnBothPolicies() async throws {
     let storage = RecordingKeychainStorage()
     let store = SecureStore(
-      service: "tech.taicheng.keelune.contracts." + UUID().uuidString,
+      service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
       storage: storage,
       makeContext: { RecordingBiometricContext(domainState: Data([9, 8, 7])) }
     )
@@ -1363,7 +1372,7 @@ final class RunnerTests: XCTestCase {
     let storage = RecordingKeychainStorage()
     var createdContexts: [RecordingBiometricContext] = []
     let store = SecureStore(
-      service: "tech.taicheng.keelune.contracts." + UUID().uuidString,
+      service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
       storage: storage,
       makeContext: {
         let context = RecordingBiometricContext(domainState: Data([1, 2, 3]))
@@ -1401,7 +1410,7 @@ final class RunnerTests: XCTestCase {
     storage.onMutate = { trace.append("storage:\($0)") }
     var createdContexts: [RecordingBiometricContext] = []
     let store = SecureStore(
-      service: "tech.taicheng.keelune.contracts." + UUID().uuidString,
+      service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
       storage: storage,
       makeContext: {
         let context = RecordingBiometricContext(
@@ -1452,7 +1461,7 @@ final class RunnerTests: XCTestCase {
     var nextEvaluateResult: Result<Bool, Error> = .success(true)
     var createdContexts: [RecordingBiometricContext] = []
     let store = SecureStore(
-      service: "tech.taicheng.keelune.contracts." + UUID().uuidString,
+      service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
       storage: storage,
       makeContext: {
         let context = RecordingBiometricContext(domainState: Data([1, 2, 3]))
@@ -1520,7 +1529,7 @@ final class RunnerTests: XCTestCase {
     var createdContexts: [RecordingBiometricContext] = []
     var startedExpectation: XCTestExpectation?
     let store = SecureStore(
-      service: "tech.taicheng.keelune.contracts." + UUID().uuidString,
+      service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
       storage: storage,
       makeContext: {
         let context = RecordingBiometricContext(domainState: Data([5, 6, 7]))
@@ -1621,7 +1630,7 @@ final class RunnerTests: XCTestCase {
     let storage = RecordingKeychainStorage()
     var createdContexts: [RecordingBiometricContext] = []
     let store = SecureStore(
-      service: "tech.taicheng.keelune.contracts." + UUID().uuidString,
+      service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
       storage: storage,
       makeContext: {
         let context = RecordingBiometricContext(domainState: Data([1]))
@@ -1639,7 +1648,7 @@ final class RunnerTests: XCTestCase {
   }
 
   func testKeychainListAndDeleteDistinguishMissingFromSystemErrors() async throws {
-    let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
+    let store = SecureStore(service: "tech.taicheng.keeva.contracts." + UUID().uuidString)
     XCTAssertEqual(try store.list(), [])
     do {
       _ = try await store.get("absent", prompt: "Synthetic contract read")
@@ -1978,7 +1987,7 @@ final class RunnerTests: XCTestCase {
 final class ClipboardImageTests: XCTestCase {
   @MainActor
   func testH02TIFFRejectsByteAndPixelLimitsBeforeDecoding() throws {
-    let board = NSPasteboard(name: .init("keelune-image-test-\(UUID().uuidString)"))
+    let board = NSPasteboard(name: .init("keeva-image-test-\(UUID().uuidString)"))
     defer { board.releaseGlobally() }
     let reader = ClipboardImageReader(pasteboard: board)
     let tiff = try syntheticImageData(width: 2, height: 65, type: .tiff)
@@ -1992,7 +2001,7 @@ final class ClipboardImageTests: XCTestCase {
 
   @MainActor
   func testH02TIFFConvertsToPNG() throws {
-    let board = NSPasteboard(name: .init("keelune-image-test-\(UUID().uuidString)"))
+    let board = NSPasteboard(name: .init("keeva-image-test-\(UUID().uuidString)"))
     defer { board.releaseGlobally() }
     board.setData(try syntheticImageData(width: 3, height: 2, type: .tiff), forType: .tiff)
     let png = try imageSuccess(ClipboardImageReader(pasteboard: board)
@@ -2006,7 +2015,7 @@ final class ClipboardImageTests: XCTestCase {
 
   @MainActor
   func testH02PNGRejectsByteAndPixelLimitsBeforeDecoding() throws {
-    let board = NSPasteboard(name: .init("keelune-image-test-\(UUID().uuidString)"))
+    let board = NSPasteboard(name: .init("keeva-image-test-\(UUID().uuidString)"))
     defer { board.releaseGlobally() }
     let reader = ClipboardImageReader(pasteboard: board)
     let png = try syntheticImageData(width: 65, height: 2, type: .png)
@@ -2029,7 +2038,7 @@ final class ClipboardImageTests: XCTestCase {
 
   @MainActor
   func testH02PNGIsReturnedWithoutReencoding() throws {
-    let board = NSPasteboard(name: .init("keelune-image-test-\(UUID().uuidString)"))
+    let board = NSPasteboard(name: .init("keeva-image-test-\(UUID().uuidString)"))
     defer { board.releaseGlobally() }
     let png = try syntheticImageData(width: 3, height: 2, type: .png)
     board.setData(png, forType: .png)
@@ -2040,7 +2049,7 @@ final class ClipboardImageTests: XCTestCase {
 
   @MainActor
   func testH02EmptyAndTextClipboardHaveNoImage() {
-    let board = NSPasteboard(name: .init("keelune-image-test-\(UUID().uuidString)"))
+    let board = NSPasteboard(name: .init("keeva-image-test-\(UUID().uuidString)"))
     defer { board.releaseGlobally() }
     let reader = ClipboardImageReader(pasteboard: board)
     assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .empty)

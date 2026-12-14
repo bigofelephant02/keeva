@@ -28,7 +28,7 @@ def check_manifest(file, helper):
     digest = hashlib.sha256(base64.b64decode(key)).hexdigest()[:32]
     extension = ''.join(chr(ord('a') + int(char, 16)) for char in digest)
     assert json.loads(file.read_text()) == {
-        'name': 'tech.taicheng.keelune', 'description': 'Keelune', 'type': 'stdio',
+        'name': 'tech.taicheng.keeva', 'description': 'Keeva', 'type': 'stdio',
         'path': str(helper), 'allowed_origins': [f'chrome-extension://{extension}/'],
     }
 
@@ -41,12 +41,12 @@ with tempfile.TemporaryDirectory() as temp:
     assert info.get('install-location') == '/'
     assert info.find('./relocate/bundle') is None
     payload = expanded / 'Payload'
-    app = payload / 'Applications/Keelune.app'
+    app = payload / 'Applications/Keeva.app'
     with (app / 'Contents/Info.plist').open('rb') as stream:
         bundle = plistlib.load(stream)
-    assert bundle['CFBundleIdentifier'] == 'tech.taicheng.keelune'
+    assert bundle['CFBundleIdentifier'] == 'tech.taicheng.keeva'
     assert os.access(app / 'Contents/MacOS' / bundle['CFBundleExecutable'], os.X_OK)
-    helper = Path('/Applications/Keelune.app/Contents/Helpers/KeeluneNativeMessagingHost')
+    helper = Path('/Applications/Keeva.app/Contents/Helpers/KeevaNativeMessagingHost')
     helper_bin = payload / helper.relative_to('/')
     assert os.access(helper_bin, os.X_OK)
     for binary, expected in (
@@ -56,13 +56,13 @@ with tempfile.TemporaryDirectory() as temp:
         subprocess.run(['codesign', '--verify', '--strict', '--deep', binary], check=True)
         assert_hardened_runtime(binary)
         assert_release_entitlements(binary, expected)
-    manifest = payload / 'Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keelune.json'
+    manifest = payload / 'Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keeva.json'
     check_manifest(manifest, helper)
 
     home = root / 'synthetic home'
-    dev_manifest = home / 'Library/Application Support/Google/Chrome/NativeMessagingHosts/tech.taicheng.keelune.json'
+    dev_manifest = home / 'Library/Application Support/Google/Chrome/NativeMessagingHosts/tech.taicheng.keeva.json'
     chrome_host.register(home, app)
-    check_manifest(dev_manifest, app / 'Contents/Helpers/KeeluneNativeMessagingHost')
+    check_manifest(dev_manifest, app / 'Contents/Helpers/KeevaNativeMessagingHost')
     for invalid_app in (Path('relative.app'), Path('/dir/../app'), Path('/path\nline.app'), Path('/tab\t.app'), Path('/control\x7f.app')):
         try:
             chrome_host.write_manifest(dev_manifest, invalid_app)
@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as temp:
             pass
         else:
             raise AssertionError(f'Accepted invalid app path {invalid_app!r}')
-    check_manifest(dev_manifest, app / 'Contents/Helpers/KeeluneNativeMessagingHost')
+    check_manifest(dev_manifest, app / 'Contents/Helpers/KeevaNativeMessagingHost')
     chrome_host.unregister(home)
     chrome_host.unregister(home)
     assert not dev_manifest.exists()

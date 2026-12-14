@@ -41,14 +41,14 @@ final class WebAuthTests: XCTestCase {
     var secondResults: [Result<String, PlatformWebAuthError>] = []
     let authURL = "https://auth.example.test/authorize?state=synthetic-first"
 
-    authenticator.open(authURL: authURL, callbackScheme: "keelune") { firstResults.append($0) }
+    authenticator.open(authURL: authURL, callbackScheme: "keeva") { firstResults.append($0) }
     XCTAssertFalse(first.prefersEphemeralWebBrowserSession)
     XCTAssertEqual(first.startCount, 1)
     XCTAssertEqual(requestedURLs, [authURL])
-    XCTAssertEqual(requestedSchemes, ["keelune"])
+    XCTAssertEqual(requestedSchemes, ["keeva"])
     XCTAssertTrue(firstResults.isEmpty)
 
-    authenticator.open(authURL: authURL, callbackScheme: "keelune") { competingResults.append($0) }
+    authenticator.open(authURL: authURL, callbackScheme: "keeva") { competingResults.append($0) }
     XCTAssertEqual(competingResults, [.failure(.failed)])
     XCTAssertEqual(requestedURLs.count, 1)
 
@@ -57,15 +57,15 @@ final class WebAuthTests: XCTestCase {
     XCTAssertEqual(first.cancelCount, 1)
     XCTAssertEqual(firstResults, [.failure(.cancelled)])
 
-    authenticator.open(authURL: authURL, callbackScheme: "keelune") { secondResults.append($0) }
+    authenticator.open(authURL: authURL, callbackScheme: "keeva") { secondResults.append($0) }
     XCTAssertFalse(second.prefersEphemeralWebBrowserSession)
     XCTAssertEqual(second.startCount, 1)
-    first.completion?(URL(string: "keelune://callback?code=synthetic-stale&state=synthetic-first"), nil)
+    first.completion?(URL(string: "keeva://callback?code=synthetic-stale&state=synthetic-first"), nil)
     XCTAssertEqual(firstResults, [.failure(.cancelled)])
     XCTAssertTrue(secondResults.isEmpty)
 
     // The platform forwards the opaque URL. Rust owns query and state validation.
-    let callback = "keelune://callback?code=synthetic-current&state=synthetic-second"
+    let callback = "keeva://callback?code=synthetic-current&state=synthetic-second"
     second.completion?(URL(string: callback), nil)
     second.completion?(nil, NSError(domain: "synthetic.failure", code: 1))
     XCTAssertEqual(secondResults, [.success(callback)])
@@ -80,10 +80,10 @@ final class WebAuthTests: XCTestCase {
       return SyntheticWebAuthSession()
     })
     let invalidInputs = [
-      ("http://auth.example.test/authorize", "keelune"),
-      ("file:///synthetic/authorize", "keelune"),
-      ("https://", "keelune"),
-      ("", "keelune"),
+      ("http://auth.example.test/authorize", "keeva"),
+      ("file:///synthetic/authorize", "keeva"),
+      ("https://", "keeva"),
+      ("", "keeva"),
       ("https://auth.example.test/authorize", "http"),
       ("https://auth.example.test/authorize", "https"),
       ("https://auth.example.test/authorize", "HTTPS"),
@@ -91,8 +91,8 @@ final class WebAuthTests: XCTestCase {
       ("https://auth.example.test/authorize", "1invalid"),
       ("https://auth.example.test/authorize", "bad_scheme"),
       ("https://auth.example.test/authorize", "bad scheme"),
-      ("https://auth.example.test/authorize\n", "keelune"),
-      ("https://auth.example.test/authorize", "keelune://"),
+      ("https://auth.example.test/authorize\n", "keeva"),
+      ("https://auth.example.test/authorize", "keeva://"),
       ("https://auth.example.test/authorize", ""),
     ]
     for (url, scheme) in invalidInputs {
@@ -115,7 +115,7 @@ final class WebAuthTests: XCTestCase {
       return session
     })
 
-    for (index, scheme) in ["keelune-test", "com.example.auth+v1"].enumerated() {
+    for (index, scheme) in ["keeva-test", "com.example.auth+v1"].enumerated() {
       var results: [Result<String, PlatformWebAuthError>] = []
       authenticator.open(
         authURL: "https://auth.example.test/authorize?state=synthetic-\(index)",
@@ -125,7 +125,7 @@ final class WebAuthTests: XCTestCase {
       sessions[index].completion?(URL(string: callback), nil)
       XCTAssertEqual(results, [.success(callback)])
     }
-    XCTAssertEqual(requestedSchemes, ["keelune-test", "com.example.auth+v1"])
+    XCTAssertEqual(requestedSchemes, ["keeva-test", "com.example.auth+v1"])
   }
 
   @MainActor
@@ -141,7 +141,7 @@ final class WebAuthTests: XCTestCase {
     })
     var failedResults: [Result<String, PlatformWebAuthError>] = []
     var nextResults: [Result<String, PlatformWebAuthError>] = []
-    authenticator.open(authURL: "https://auth.example.test/authorize", callbackScheme: "keelune") {
+    authenticator.open(authURL: "https://auth.example.test/authorize", callbackScheme: "keeva") {
       failedResults.append($0)
     }
     XCTAssertEqual(failedResults, [.failure(.failed)])
@@ -149,14 +149,14 @@ final class WebAuthTests: XCTestCase {
     authenticator.cancelActive()
     XCTAssertEqual(failed.cancelCount, 1)
 
-    authenticator.open(authURL: "https://auth.example.test/authorize", callbackScheme: "keelune") {
+    authenticator.open(authURL: "https://auth.example.test/authorize", callbackScheme: "keeva") {
       nextResults.append($0)
     }
-    failed.completion?(URL(string: "keelune://callback?code=synthetic-stale"), nil)
+    failed.completion?(URL(string: "keeva://callback?code=synthetic-stale"), nil)
     XCTAssertTrue(nextResults.isEmpty)
     XCTAssertEqual(next.startCount, 1)
-    next.completion?(URL(string: "keelune://callback?code=synthetic-next"), nil)
-    XCTAssertEqual(nextResults, [.success("keelune://callback?code=synthetic-next")])
+    next.completion?(URL(string: "keeva://callback?code=synthetic-next"), nil)
+    XCTAssertEqual(nextResults, [.success("keeva://callback?code=synthetic-next")])
     XCTAssertEqual(failedResults, [.failure(.failed)])
   }
 
@@ -169,7 +169,7 @@ final class WebAuthTests: XCTestCase {
         code: ASWebAuthenticationSessionError.Code.presentationContextNotProvided.rawValue), .failed),
       (nil, NSError(domain: ASWebAuthenticationSessionError.errorDomain,
         code: ASWebAuthenticationSessionError.Code.presentationContextInvalid.rawValue), .failed),
-      (URL(string: "keelune://callback?code=synthetic-rejected"),
+      (URL(string: "keeva://callback?code=synthetic-rejected"),
         NSError(domain: "synthetic.failure", code: 1), .failed),
       (nil, nil, .failed),
     ]
@@ -180,11 +180,11 @@ final class WebAuthTests: XCTestCase {
         return session
       })
       var results: [Result<String, PlatformWebAuthError>] = []
-      authenticator.open(authURL: "https://auth.example.test/authorize", callbackScheme: "keelune") {
+      authenticator.open(authURL: "https://auth.example.test/authorize", callbackScheme: "keeva") {
         results.append($0)
       }
       session.completion?(callback, error)
-      session.completion?(URL(string: "keelune://callback?code=synthetic-late"), nil)
+      session.completion?(URL(string: "keeva://callback?code=synthetic-late"), nil)
       authenticator.cancelActive()
       XCTAssertEqual(results, [.failure(expected)])
       XCTAssertEqual(session.cancelCount, 0)
@@ -197,14 +197,14 @@ final class WebAuthTests: XCTestCase {
       throw PlatformWebAuthError.unsupported
     })
     var unsupportedResults: [Result<String, PlatformWebAuthError>] = []
-    unsupported.open(authURL: "https://auth.example.test/authorize", callbackScheme: "keelune") {
+    unsupported.open(authURL: "https://auth.example.test/authorize", callbackScheme: "keeva") {
       unsupportedResults.append($0)
     }
     XCTAssertEqual(unsupportedResults, [.failure(.unsupported)])
 
     let missingWindow = WebAuthenticator(presentationAnchor: { nil })
     var missingResults: [Result<String, PlatformWebAuthError>] = []
-    missingWindow.open(authURL: "https://auth.example.test/authorize", callbackScheme: "keelune") {
+    missingWindow.open(authURL: "https://auth.example.test/authorize", callbackScheme: "keeva") {
       missingResults.append($0)
     }
     XCTAssertEqual(missingResults, [.failure(.failed)])

@@ -19,7 +19,7 @@ export const TOTP_MAX_DIGITS = 8;
 export const MAX_PENDING_REQUESTS = 64;
 
 export const EXTENSION_ORIGIN = 'chrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/';
-export const NATIVE_HOST = 'tech.taicheng.keelune';
+export const NATIVE_HOST = 'tech.taicheng.keeva';
 
 export const APPEARANCE_SETTINGS = Object.freeze({
   colorStyle: Object.freeze(['ocean', 'violet', 'emerald', 'terracotta', 'amber', 'berry']),

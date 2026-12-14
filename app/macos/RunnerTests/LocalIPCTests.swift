@@ -34,7 +34,7 @@ final class LocalIPCTests: XCTestCase {
     let requirementString = LocalIPCTransport.peerRequirementString(for: .helper, leafSHA1: hash.uppercased())
     XCTAssertEqual(
       requirementString,
-      "identifier \"tech.taicheng.keelune.bridge\" and certificate leaf = H\"\(hash)\""
+      "identifier \"tech.taicheng.keeva.bridge\" and certificate leaf = H\"\(hash)\""
     )
     var requirement: SecRequirement?
     XCTAssertEqual(

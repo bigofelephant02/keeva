@@ -6,7 +6,7 @@
 
 #include "utils.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 namespace {
 
@@ -510,4 +510,4 @@ void LocalIpcServer::JoinThreads(std::vector<std::thread>& threads) {
   threads.clear();
 }
 
-}  // namespace keelune::win
+}  // namespace keeva::win

@@ -150,7 +150,7 @@ class GeneratorFixture extends AccessFixture {
     // UI fixtures are visible samples. Rust tests cover real randomness.
     return GeneratorCandidateView(
       id: BigInt.from(++_serial),
-      value: 'Keelune·合成示例',
+      value: 'Keeva·合成示例',
       entropyBits: 24,
     );
   }

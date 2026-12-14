@@ -3,6 +3,6 @@ Copyright (c) Xiaomi Inc. All rights reserved.
 
 MiSans Latin is licensed for free personal and commercial use under the
 Xiaomi MiSans Font Intellectual Property License Agreement.
-Included in Keelune as an unmodified-glyph UI Latin asset without altering
+Included in Keeva as an unmodified-glyph UI Latin asset without altering
 any glyph outlines or metrics; OS/2 usWeightClass values are normalized to
 400 (Regular), 500 (Medium), and 600 (SemiBold) for Flutter weight matching.

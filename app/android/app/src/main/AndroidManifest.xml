@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="Keelune"
+        android:label="Keeva"
         android:name="${applicationName}"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
@@ -65,9 +65,9 @@
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize" />
         <service
-            android:name=".KeeluneAutofillService"
+            android:name=".KeevaAutofillService"
             android:exported="true"
-            android:label="Keelune"
+            android:label="Keeva"
             android:permission="android.permission.BIND_AUTOFILL_SERVICE">
             <intent-filter>
                 <action android:name="android.service.autofill.AutofillService" />
@@ -77,9 +77,9 @@
                 android:resource="@xml/autofill_service_config" />
         </service>
         <service
-            android:name=".KeeluneCredentialProviderService"
+            android:name=".KeevaCredentialProviderService"
             android:exported="true"
-            android:label="Keelune"
+            android:label="Keeva"
             android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.credentials.CredentialProviderService" />

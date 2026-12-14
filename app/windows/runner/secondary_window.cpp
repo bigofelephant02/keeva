@@ -17,7 +17,7 @@ FLUTTER_EXPORT FlutterDesktopViewControllerRef FlutterDesktopEngineCreateViewCon
 }
 
 SecondaryFlutterWindow::SecondaryFlutterWindow(
-    FlutterDesktopEngineRef engine, std::string window_id, keelune::win::WindowManager* manager)
+    FlutterDesktopEngineRef engine, std::string window_id, keeva::win::WindowManager* manager)
     : Win32Window(true), engine_(engine), window_id_(std::move(window_id)), manager_(manager) {}
 
 SecondaryFlutterWindow::~SecondaryFlutterWindow() {
@@ -73,7 +73,7 @@ LRESULT SecondaryFlutterWindow::MessageHandler(
   if (message == WM_DESTROY) {
     return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
   }
-  if (message == keelune::win::kWmApprovedClose) {
+  if (message == keeva::win::kWmApprovedClose) {
     CompleteApprovedClose();
     return 0;
   }

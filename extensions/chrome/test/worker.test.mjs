@@ -514,7 +514,7 @@ test('shortcut and popup preserve the same error-code meaning', async t => {
     const view = { status: 'webTotpError', code };
     fixture.emit(view);
     await settleShortcut();
-    const spec = KeeluneUIViews.resolveWebTotpSpec(view, true);
+    const spec = KeevaUIViews.resolveWebTotpSpec(view, true);
     const message = fixture.toasts.at(-1).message;
     assert.equal(message.title, spec.title, code);
     assert.equal(message.text, spec.text || '', code);

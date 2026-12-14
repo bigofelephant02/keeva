@@ -57,9 +57,9 @@ class CheckArchTest(unittest.TestCase):
             "import 'dart:io';\n"
             "import 'dart:ffi';\n"
             "import 'package:http/http.dart' as http;\n"
-            "final ch = MethodChannel('keelune');\n"
-            "final ev = EventChannel('keelune/events');\n"
-            "final bm = BasicMessageChannel('keelune/msg', StringCodec());\n"
+            "final ch = MethodChannel('keeva');\n"
+            "final ev = EventChannel('keeva/events');\n"
+            "final bm = BasicMessageChannel('keeva/msg', StringCodec());\n"
             "final client = HttpClient();\n"
         )
         problems = check_arch.check_source('app/lib/pages/sample.dart', raw)
@@ -84,7 +84,7 @@ class CheckArchTest(unittest.TestCase):
         after_raw_backslash = (
             "const backslash = r'\\';\n"
             "const tripleRaw = r'''\\''';\n"
-            "final leaked = MethodChannel('keelune');\n"
+            "final leaked = MethodChannel('keeva');\n"
         )
         raw_problems = check_arch.check_source('app/lib/pages/sample.dart', after_raw_backslash)
         self.assertEqual(len(raw_problems), 1, raw_problems)
@@ -212,7 +212,7 @@ class CheckArchTest(unittest.TestCase):
             'import java.net.HttpURLConnection\n'
             'val c = OkHttpClient()\n'
         )
-        kt_problems = check_arch.check_source('app/android/app/src/main/kotlin/tech/taicheng/keelune/Net.kt', kt_bad)
+        kt_problems = check_arch.check_source('app/android/app/src/main/kotlin/tech/taicheng/keeva/Net.kt', kt_bad)
         self.assertEqual(len(kt_problems), 3)
 
         js_bad = 'console.log("secret");\nconsole.error(err);\n// console.warn("ok")\n'
@@ -221,7 +221,7 @@ class CheckArchTest(unittest.TestCase):
 
         win_bad = (
             'const int budget = 1\'000\'000;\n'
-            'HINTERNET s = WinHttpOpen(L"Keelune", 0, nullptr, nullptr, 0);\n'
+            'HINTERNET s = WinHttpOpen(L"Keeva", 0, nullptr, nullptr, 0);\n'
             'WinHttpSendRequest(s, nullptr, 0, nullptr, 0, 0, 0);\n'
             'URLDownloadToFileW(nullptr, L"https://a", L"b", 0, nullptr);\n'
             '// WinHttpConnect ignored in comment\n'
@@ -338,7 +338,7 @@ class CheckArchTest(unittest.TestCase):
                 tmp,
                 'AGENTS.md',
                 (
-                    '旧变量 KEEPLUNE_CARGO_ARGS 应报错。\n'
+                    '旧变量 KEEPLUNE_CARGO_ARGS 与 KEELUNE_CARGO_ARGS 应报错。\n'
                     '正常链接 [测试](docs/testing.md#门禁) 与 [H5](design/keeva-review.html?device=phone#access)。\n'
                     '断链 [不存在](docs/missing.md)。\n'
                     '行内代码 `[伪链接](not/real.md)` 与代码块：\n'
@@ -350,9 +350,10 @@ class CheckArchTest(unittest.TestCase):
             )
             _write(tmp, 'README.zh-CN.md', '断链 [中文不存在](docs/missing-zh.md)。\n')
             doc_problems = check_arch.check_docs(tmp)
-            self.assertEqual(len(doc_problems), 4, doc_problems)
+            self.assertEqual(len(doc_problems), 5, doc_problems)
             joined = '\n'.join(doc_problems)
             self.assertIn('KEEPLUNE_CARGO_ARGS', joined)
+            self.assertIn('KEELUNE_CARGO_ARGS', joined)
             self.assertIn('docs/missing.md', joined)
             self.assertIn('docs/missing-zh.md', joined)
             self.assertIn('secret-unregistered', joined)
@@ -406,7 +407,7 @@ class CheckArchTest(unittest.TestCase):
         self.assertLess(elapsed, 2.0, f'check_arch code scan took {elapsed:.3f}s')
 
     def test_main_rejects_missing_or_outside_file(self):
-        for arg in ('nonexistent_arch_target.dart', '/tmp/outside_keelune_arch.dart'):
+        for arg in ('nonexistent_arch_target.dart', '/tmp/outside_keeva_arch.dart'):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 code = check_arch.main([arg])
@@ -664,7 +665,7 @@ class PreToolUseHookTest(unittest.TestCase):
                     {'decision': 'allow'},
                 )
                 self.assertEqual(
-                    self._eval('mcp_agy-fast_fast_batch_search', {'queries': [{'type': 'text', 'glob': pat, 'pattern': 'Keelune'}]}),
+                    self._eval('mcp_agy-fast_fast_batch_search', {'queries': [{'type': 'text', 'glob': pat, 'pattern': 'Keeva'}]}),
                     {'decision': 'allow'},
                 )
 
@@ -719,7 +720,7 @@ class PreToolUseHookTest(unittest.TestCase):
                 {
                     'ServerName': 'agy-fast_fast',
                     'ToolName': 'apply_edits',
-                    'Arguments': json.dumps({'edits': [{'path': '/Applications/Keelune.app/Contents/Info.plist', 'create': 'x'}]}),
+                    'Arguments': json.dumps({'edits': [{'path': '/Applications/Keeva.app/Contents/Info.plist', 'create': 'x'}]}),
                 },
             )['decision'],
             'force_ask',
@@ -765,20 +766,20 @@ class PreToolUseHookTest(unittest.TestCase):
             'flutter -d macos run',
             'FOO=bar fenv exec flutter --device-id=macos install',
             'adb -s emulator-5554 install app.apk',
-            'adb uninstall tech.taicheng.keelune',
-            'adb -d shell am start -n tech.taicheng.keelune/.MainActivity',
+            'adb uninstall tech.taicheng.keeva',
+            'adb -d shell am start -n tech.taicheng.keeva/.MainActivity',
             'make test-ui',
             'make register-chrome-dev',
             'make unregister-chrome-dev',
             'make uninstall-macos',
-            'python3 tools/macos/chrome_host.py register /tmp/Keelune.app',
+            'python3 tools/macos/chrome_host.py register /tmp/Keeva.app',
             './tools/macos/uninstall.sh',
-            'installer -pkg target/package/Keelune.pkg -target /',
+            'installer -pkg target/package/Keeva.pkg -target /',
             'install -m 755 a b',
             'uninstall foo',
             'open -a Safari',
-            'open Keelune.app',
-            'open target/package/Keelune.pkg',
+            'open Keeva.app',
+            'open target/package/Keeva.pkg',
             'git -C app rm lib/main.dart',
             'git rm docs/foo.md',
             'rm Makefile',

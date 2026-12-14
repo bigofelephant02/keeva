@@ -6,7 +6,7 @@ class MenuWindow: NSWindow {
   var hiddenMenuIds: Set<String> = []
 
   #if DEBUG
-  private(set) static var debugScreenCaptureAllowed = ProcessInfo.processInfo.environment["KEELUNE_ALLOW_SCREEN_CAPTURE"] == "1"
+  private(set) static var debugScreenCaptureAllowed = ProcessInfo.processInfo.environment["KEEVA_ALLOW_SCREEN_CAPTURE"] == "1"
 
   static func setDebugScreenCaptureAllowed(_ allowed: Bool, in windows: [NSWindow] = NSApp?.windows ?? []) {
     debugScreenCaptureAllowed = allowed
@@ -80,6 +80,11 @@ class MenuWindow: NSWindow {
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     guard attachedSheet == nil, event.modifierFlags.contains(.command), let menu = NSApp.mainMenu else {
       return super.performKeyEquivalent(with: event)
+    }
+    for item in menu.items {
+      guard let submenu = item.submenu else { continue }
+      submenu.delegate?.menuNeedsUpdate?(submenu)
+      submenu.update()
     }
     let characters = event.charactersIgnoringModifiers
     let matchesMenuItem: ((NSMenuItem) -> Bool) -> Bool = { predicate in

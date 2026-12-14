@@ -13,19 +13,19 @@
 #include "web_auth.h"
 #include "win32_window.h"
 
-namespace keelune::win {
+namespace keeva::win {
 class WindowManager;
 }
 
-class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHost {
+class FlutterWindow : public Win32Window, public keeva::win::PlatformWindowHost {
  public:
   FlutterWindow(
       const flutter::DartProject& project,
       std::wstring data_dir,
-      keelune::win::WindowManager* window_manager);
+      keeva::win::WindowManager* window_manager);
   virtual ~FlutterWindow();
 
-  keelune::win::PlatformChannel* channel() const { return platform_channel_.get(); }
+  keeva::win::PlatformChannel* channel() const { return platform_channel_.get(); }
   void SuppressNextFrameShow() { suppress_show_ = true; }
   void ClearTrayIcon() { tray_icon_.Remove(); }
   FlutterDesktopEngineRef engine_ref() const { return engine_; }
@@ -45,13 +45,13 @@ class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHos
       std::optional<uint32_t> background_argb) override;
   void CompleteApprovedClose() override;
   void RequestSecondaryClose() override;
-  bool SetStatusItem(std::optional<keelune::win::TrayItemPresentation> presentation) override;
+  bool SetStatusItem(std::optional<keeva::win::TrayItemPresentation> presentation) override;
   void StartWebAuth(
       std::string_view auth_url,
       std::string_view callback_scheme,
-      std::function<void(keelune::win::WebAuthOutcome)> completion) override;
+      std::function<void(keeva::win::WebAuthOutcome)> completion) override;
   void CancelActiveWebAuth() override;
-  keelune::win::WindowManager* GetWindowManager() const override { return window_manager_; }
+  keeva::win::WindowManager* GetWindowManager() const override { return window_manager_; }
 
  protected:
   bool OnCreate() override;
@@ -66,20 +66,20 @@ class FlutterWindow : public Win32Window, public keelune::win::PlatformWindowHos
 
   flutter::DartProject project_;
   std::wstring data_dir_;
-  keelune::win::WindowManager* window_manager_ = nullptr;
+  keeva::win::WindowManager* window_manager_ = nullptr;
   bool suppress_show_ = false;
   struct FrameShowState {
     FlutterWindow* owner;
     bool alive = true;
   };
   FlutterDesktopEngineRef engine_ = nullptr;
-  keelune::win::ViewControllerPtr controller_;
+  keeva::win::ViewControllerPtr controller_;
   std::shared_ptr<FrameShowState> frame_show_state_ =
       std::make_shared<FrameShowState>(FrameShowState{this});
   std::unique_ptr<std::shared_ptr<FrameShowState>> frame_callback_context_;
-  std::unique_ptr<keelune::win::PlatformChannel> platform_channel_;
-  keelune::win::TrayIconController tray_icon_;
-  keelune::win::WebAuthController web_auth_;
+  std::unique_ptr<keeva::win::PlatformChannel> platform_channel_;
+  keeva::win::TrayIconController tray_icon_;
+  keeva::win::WebAuthController web_auth_;
   bool wts_registered_ = false;
 };
 

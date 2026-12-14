@@ -35,8 +35,8 @@
     menu.destroy();
     void send('close');
   }
-  KeeluneUI.applyAppearance(container);
-  const menu = KeeluneUI.mount(container, {
+  KeevaUI.applyAppearance(container);
+  const menu = KeevaUI.mount(container, {
     surface: 'popup',
     webTotp: () => webOperation('webTotpBegin'),
     cancelWebTotp: () => webOperation('webTotpCancel'),
@@ -63,7 +63,7 @@
     } else if (message?.action === 'pairingEnded') {
       menu.pairingEnded(message);
     } else if (message?.action === 'appearanceChanged') {
-      KeeluneUI.applyAppearance(container, message.appearance);
+      KeevaUI.applyAppearance(container, message.appearance);
     }
   }
   chrome.runtime.onMessage.addListener(changed);

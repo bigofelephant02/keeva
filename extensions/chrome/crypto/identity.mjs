@@ -1,6 +1,6 @@
 const STORE = 'identity';
 const RECORD = 'static';
-const CONTEXT = new TextEncoder().encode('Keelune Chrome identity v1');
+const CONTEXT = new TextEncoder().encode('Keeva Chrome identity v1');
 
 function openDatabase(initial) {
   if (globalThis.location?.protocol !== 'chrome-extension:' ||
@@ -8,7 +8,7 @@ function openDatabase(initial) {
     throw new Error('Extension identity requires the trusted extension origin');
   }
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('keelune-extension-identity', 1);
+    const request = indexedDB.open('keeva-extension-identity', 1);
     request.onupgradeneeded = event => {
       if (event.oldVersion !== 0 || !initial) {
         request.transaction.abort();

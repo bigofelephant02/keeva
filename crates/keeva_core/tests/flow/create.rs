@@ -737,7 +737,7 @@ fn dropbox_create_fixture() -> (Fixture, support::FakeHttp, String) {
     };
     let url = url::Url::parse(auth_url).unwrap();
     let state = url.query_pairs().find(|(key, _)| key == "state").unwrap().1;
-    let mut callback = url::Url::parse("keelune://auth/dropbox").unwrap();
+    let mut callback = url::Url::parse("keeva://auth/dropbox").unwrap();
     callback
         .query_pairs_mut()
         .append_pair("code", "synthetic-code")

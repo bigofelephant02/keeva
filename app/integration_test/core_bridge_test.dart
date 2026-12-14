@@ -31,7 +31,7 @@ void main() {
     expect(vaultB64, isNotEmpty, reason: '用 make test-ui 运行');
     WidgetController.hitTestWarningShouldBeFatal = true;
     await initTestRustLib();
-    final dir = await Directory.systemTemp.createTemp('keelune-ui-');
+    final dir = await Directory.systemTemp.createTemp('keeva-ui-');
     addTearDown(() => dir.delete(recursive: true));
     final file = File('${dir.path}/fixture.kdbx');
     await file.writeAsBytes(base64Decode(vaultB64));

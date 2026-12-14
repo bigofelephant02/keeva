@@ -17,7 +17,7 @@
 #include "file_store.h"
 #include "local_ipc_transport.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 struct LocalIpcEventPayload {
   enum class Kind {
@@ -100,6 +100,6 @@ class LocalIpcServer {
   std::vector<std::thread> retired_threads_;
 };
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_LOCAL_IPC_H_

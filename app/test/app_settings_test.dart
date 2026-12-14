@@ -102,7 +102,7 @@ class _FakeApi implements RustLibApi {
   final saved = <ColorStyleView>[];
 
   @override
-  String crateApiVaultDropboxRedirectUri() => 'keelune://auth/dropbox';
+  String crateApiVaultDropboxRedirectUri() => 'keeva://auth/dropbox';
 
   @override
   String crateApiWorkspaceSaveFormatHistorySizeMib({
@@ -278,7 +278,7 @@ class _FakeApi implements RustLibApi {
     const vault = VaultSummary(
       sourceKind: VaultSourceKindView.local,
       id: 'a',
-      displayName: 'Keelune-acceptance',
+      displayName: 'Keeva-acceptance',
       fileName: 'synthetic.kdbx',
       directory: '',
       readOnly: false,

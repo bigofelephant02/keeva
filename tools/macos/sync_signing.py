@@ -1,4 +1,4 @@
-"""Sync KEELUNE_MACOS_SIGN_IDENTITY from .signing.env into LocalSigning.xcconfig."""
+"""Sync KEEVA_MACOS_SIGN_IDENTITY from .signing.env into LocalSigning.xcconfig."""
 import argparse
 import os
 from pathlib import Path
@@ -31,13 +31,13 @@ def parse_env_value(env_file: Path, key: str) -> str:
 
 
 def resolve_identity(env_file: Path) -> str:
-    raw = os.getenv('KEELUNE_MACOS_SIGN_IDENTITY', '').strip()
+    raw = os.getenv('KEEVA_MACOS_SIGN_IDENTITY', '').strip()
     if not raw or raw in PLACEHOLDERS:
-        raw = parse_env_value(env_file, 'KEELUNE_MACOS_SIGN_IDENTITY')
+        raw = parse_env_value(env_file, 'KEEVA_MACOS_SIGN_IDENTITY')
     if not raw or raw in PLACEHOLDERS:
         return ''
     if any(ch in raw for ch in ('\n', '\r', '\0', '$')) or any(ord(ch) < 32 for ch in raw):
-        raise SystemExit('KEELUNE_MACOS_SIGN_IDENTITY contains invalid control characters or $.')
+        raise SystemExit('KEEVA_MACOS_SIGN_IDENTITY contains invalid control characters or $.')
     return raw
 
 

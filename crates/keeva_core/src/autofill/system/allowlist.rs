@@ -5,7 +5,7 @@ use super::{SystemCallingOrigin, SystemFillTarget};
 
 const MAX_LABEL_CHARS: usize = 128;
 
-pub const OWN_ANDROID_PACKAGE: &str = "tech.taicheng.keelune";
+pub const OWN_ANDROID_PACKAGE: &str = "tech.taicheng.keeva";
 
 /// Android browser packages trusted to supply authentic web domains for auto-matching.
 pub(super) const TRUSTED_ANDROID_BROWSERS: &[&str] = &[

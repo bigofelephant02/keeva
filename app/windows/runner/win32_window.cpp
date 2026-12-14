@@ -113,8 +113,8 @@ WindowClassRegistrar* WindowClassRegistrar::instance_ = nullptr;
 
 const wchar_t* WindowClassRegistrar::GetWindowClass(bool is_secondary) {
   const wchar_t* class_name =
-      is_secondary ? keelune::win::kSecondaryWindowClassName
-                   : keelune::win::kMainWindowClassName;
+      is_secondary ? keeva::win::kSecondaryWindowClassName
+                   : keeva::win::kMainWindowClassName;
   bool& registered = is_secondary ? secondary_registered_ : main_registered_;
   if (!registered) {
     WNDCLASSEXW window_class{};
@@ -142,8 +142,8 @@ const wchar_t* WindowClassRegistrar::GetWindowClass(bool is_secondary) {
 
 void WindowClassRegistrar::UnregisterWindowClass(bool is_secondary) {
   const wchar_t* class_name =
-      is_secondary ? keelune::win::kSecondaryWindowClassName
-                   : keelune::win::kMainWindowClassName;
+      is_secondary ? keeva::win::kSecondaryWindowClassName
+                   : keeva::win::kMainWindowClassName;
   bool& registered = is_secondary ? secondary_registered_ : main_registered_;
   if (registered) {
     ::UnregisterClass(class_name, nullptr);

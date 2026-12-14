@@ -26,7 +26,7 @@ pub(super) fn next_ciphertext_file_name(
     loop {
         let seq = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
         let mut hasher = Sha256::new();
-        hasher.update(b"keelune-remote-cache-entry-v1\0");
+        hasher.update(b"keeva-remote-cache-entry-v1\0");
         hasher.update((vault_id.len() as u64).to_le_bytes());
         hasher.update(vault_id.as_bytes());
         hasher.update(content_sha256_hex.as_bytes());

@@ -157,7 +157,7 @@ run_wizard() {
 
 TOTAL_STAGES=3
 
-banner "Keelune Android Release Signing Setup"
+banner "Keeva Android Release Signing Setup"
 
 stage "1 · Check keytool and choose keystore path"
 if ! command -v keytool >/dev/null 2>&1; then
@@ -166,7 +166,7 @@ if ! command -v keytool >/dev/null 2>&1; then
 fi
 say "Keystore files and passwords must stay OUTSIDE the git repository."
 say "Lost keystores cannot be recovered once an APK/AAB is distributed."
-DEFAULT_STORE="${HOME}/.signing/android/keelune/keelune-release.jks"
+DEFAULT_STORE="${HOME}/.signing/android/keeva/keeva-release.jks"
 ask STORE_FILE "Keystore path [${DEFAULT_STORE}]:"
 STORE_FILE="${STORE_FILE:-$DEFAULT_STORE}"
 STORE_DIR="$(dirname "$STORE_FILE")"
@@ -180,18 +180,18 @@ if [[ -f "$STORE_FILE" ]]; then
     warn "Aborted so existing keystore is never overwritten."
     exit 1
   fi
-  ask KEY_ALIAS "Key alias [keelune]:"
-  KEY_ALIAS="${KEY_ALIAS:-keelune}"
+  ask KEY_ALIAS "Key alias [keeva]:"
+  KEY_ALIAS="${KEY_ALIAS:-keeva}"
   ask_secret STORE_PASS "Keystore password:"
   ask_secret KEY_PASS "Key password (Enter if same as keystore password):"
   KEY_PASS="${KEY_PASS:-$STORE_PASS}"
 else
-  ask CERT_CN "Certificate Common Name (e.g. Keelune):"
-  CERT_CN="${CERT_CN:-Keelune}"
+  ask CERT_CN "Certificate Common Name (e.g. Keeva):"
+  CERT_CN="${CERT_CN:-Keeva}"
   ask CERT_OU "Organization (optional, Enter to skip):"
   ask CERT_C "2-letter Country Code (e.g. CN or US, optional):"
-  ask KEY_ALIAS "Key alias [keelune]:"
-  KEY_ALIAS="${KEY_ALIAS:-keelune}"
+  ask KEY_ALIAS "Key alias [keeva]:"
+  KEY_ALIAS="${KEY_ALIAS:-keeva}"
   while true; do
     ask_secret STORE_PASS "Keystore password (min 6 chars):"
     if (( ${#STORE_PASS} < 6 )); then
@@ -236,10 +236,10 @@ if ! STORE_PASS="$STORE_PASS" keytool -list -v -keystore "$STORE_FILE" -alias "$
   warn "Failed to read alias '$KEY_ALIAS' from $STORE_FILE. Check password/alias."
   exit 1
 fi
-write_env KEELUNE_ANDROID_STORE_FILE "$STORE_FILE"
-write_env KEELUNE_ANDROID_STORE_PASSWORD "$STORE_PASS"
-write_env KEELUNE_ANDROID_KEY_ALIAS "$KEY_ALIAS"
-write_env KEELUNE_ANDROID_KEY_PASSWORD "$KEY_PASS"
+write_env KEEVA_ANDROID_STORE_FILE "$STORE_FILE"
+write_env KEEVA_ANDROID_STORE_PASSWORD "$STORE_PASS"
+write_env KEEVA_ANDROID_KEY_ALIAS "$KEY_ALIAS"
+write_env KEEVA_ANDROID_KEY_PASSWORD "$KEY_PASS"
 chmod 600 "$ENV_FILE"
 say "SHA-256 certificate fingerprint:"
 STORE_PASS="$STORE_PASS" keytool -list -v -keystore "$STORE_FILE" -alias "$KEY_ALIAS" -storepass:env STORE_PASS | grep -E "Alias name:|SHA256:" || true

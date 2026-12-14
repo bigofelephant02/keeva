@@ -349,7 +349,7 @@ mod tests {
         let effect = EffectView::from(Effect::OpenWebAuth {
             token: u64::MAX,
             auth_url: Zeroizing::new("https://example.test/authorize".to_owned()),
-            callback_scheme: "keelune-test".to_owned(),
+            callback_scheme: "keeva-test".to_owned(),
         });
         assert!(matches!(
             effect,
@@ -358,7 +358,7 @@ mod tests {
                 auth_url,
                 callback_scheme,
             } if auth_url == "https://example.test/authorize"
-                && callback_scheme == "keelune-test"
+                && callback_scheme == "keeva-test"
         ));
     }
 
@@ -392,7 +392,7 @@ mod tests {
     fn web_auth_success_preserves_callback_and_discards_spurious_system_error() {
         let outcome: Outcome = OutcomeInput::WebAuthOpened {
             token: u64::MAX,
-            callback_url: Some("keelune-test://callback?code=synthetic-code".to_owned()),
+            callback_url: Some("keeva-test://callback?code=synthetic-code".to_owned()),
             error: None,
             system_error: Some(SystemErrorView {
                 domain: SystemErrorDomainView::Cocoa,
@@ -405,7 +405,7 @@ mod tests {
                 == Outcome::WebAuthOpened {
                     token: u64::MAX,
                     result: Ok(Zeroizing::new(
-                        "keelune-test://callback?code=synthetic-code".to_owned()
+                        "keeva-test://callback?code=synthetic-code".to_owned()
                     )),
                 },
             "successful web authorization must preserve the opaque callback"
@@ -422,7 +422,7 @@ mod tests {
         ] {
             let outcome: Outcome = OutcomeInput::WebAuthOpened {
                 token: u64::MAX,
-                callback_url: Some("keelune-test://callback?code=synthetic-code".to_owned()),
+                callback_url: Some("keeva-test://callback?code=synthetic-code".to_owned()),
                 error: Some(view),
                 system_error: Some(SystemErrorView {
                     domain: SystemErrorDomainView::Cocoa,

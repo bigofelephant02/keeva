@@ -11,7 +11,7 @@ pub const DIAGNOSTICS_DIR_NAME: &str = "diagnostics";
 pub const DIAGNOSTICS_FILE_NAME: &str = "diagnostics.jsonl";
 pub const MAX_DIAGNOSTIC_FILE_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_DIAGNOSTIC_FILES: usize = 3;
-pub const DIAGNOSTIC_EXPORT_SUGGESTED_NAME: &str = "keelune-diagnostics.jsonl";
+pub const DIAGNOSTIC_EXPORT_SUGGESTED_NAME: &str = "keeva-diagnostics.jsonl";
 pub const DIAGNOSTIC_EXPORT_EXTENSION: &str = "jsonl";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

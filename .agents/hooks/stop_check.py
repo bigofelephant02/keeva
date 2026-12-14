@@ -101,7 +101,7 @@ def main():
     try:
         result = evaluate(json.load(sys.stdin))
     except Exception as error:  # noqa: BLE001
-        print(f'keelune stop hook: {type(error).__name__}', file=sys.stderr)
+        print(f'keeva stop hook: {type(error).__name__}', file=sys.stderr)
         result = {'decision': 'allow'}
     print(json.dumps(result, ensure_ascii=False))
 

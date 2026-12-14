@@ -285,7 +285,7 @@ class _Phase1MockApi implements RustLibApi {
   }
 
   @override
-  String crateApiVaultDropboxRedirectUri() => 'keelune://auth/dropbox';
+  String crateApiVaultDropboxRedirectUri() => 'keeva://auth/dropbox';
 
   @override
   ReplyView crateApiVaultCopyDropboxRedirectUri() {
@@ -296,7 +296,7 @@ class _Phase1MockApi implements RustLibApi {
           effects: [
             EffectView.clipboardWrite(
               token: BigInt.one,
-              text: 'keelune://auth/dropbox',
+              text: 'keeva://auth/dropbox',
               concealed: false,
             ),
           ],

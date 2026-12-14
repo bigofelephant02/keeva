@@ -387,7 +387,7 @@ final class PlatformChannelHandlersTests: XCTestCase {
 
     let webResult = try invoke(handler, method: "openWebAuth", arguments: [
       "authUrl": "https://auth.example.test/authorize",
-      "callbackScheme": "keelune-test",
+      "callbackScheme": "keeva-test",
     ])
     guard case .failure(let authError) = webResult else { return XCTFail("Expected unsupported") }
     XCTAssertEqual(authError.code, "unsupported")
@@ -586,7 +586,7 @@ final class PlatformChannelHandlersTests: XCTestCase {
   func testSecureStoreAndWindowHandlersAndRouterCoverAllMethodsWithoutOverlap() throws {
     let storage = InMemoryKeychainStorage()
     let store = SecureStore(
-      service: "tech.taicheng.keelune.contracts." + UUID().uuidString,
+      service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
       storage: storage,
       makeContext: { StubBiometricContext(biometryType: .touchID) }
     )
@@ -721,7 +721,7 @@ final class PlatformChannelHandlersTests: XCTestCase {
     let storage = InMemoryKeychainStorage()
     var createdContexts: [StubBiometricContext] = []
     let store = SecureStore(
-      service: "tech.taicheng.keelune.contracts." + UUID().uuidString,
+      service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
       storage: storage,
       makeContext: {
         let context = StubBiometricContext(biometryType: .touchID)

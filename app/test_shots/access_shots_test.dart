@@ -220,7 +220,7 @@ void main() {
       final target = VaultSummary(
         sourceKind: VaultSourceKindView.local,
         id: 'target',
-        fileName: 'Keelune-acceptance.kdbx',
+        fileName: 'Keeva-acceptance.kdbx',
         displayName: '个人密码库',
         keyFileName: keyFile,
         directory: '/synthetic',
@@ -254,7 +254,7 @@ void main() {
         sourceKind: VaultSourceKindView.local,
         id: 'target',
         displayName: '个人密码库',
-        fileName: 'Keelune-acceptance.kdbx',
+        fileName: 'Keeva-acceptance.kdbx',
         directory: '/synthetic',
         readOnly: false,
         unavailableReason: UnavailableReasonView.permissionDenied,

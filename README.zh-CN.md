@@ -94,9 +94,6 @@ flowchart TD
 
 ## 从源码构建
 
-> [!NOTE]
-> **改名过渡说明**：产品对外展示名已确定为 **Keeva**，仓库内部 crate、包名与环境变量（如 `crates/keelune_*`、`KEELUNE_*`）正按 [rename-keelune-to-keeva.md](handoff/rename-keelune-to-keeva.md) 规划推进迁移。下文全部路径、命令与环境变量均匹配当前仓库，可直接运行。
-
 ### 环境准备
 
 - **Rust** `1.92.0`（`rust-toolchain.toml` 已锁定并包含 `rustfmt` 与 `clippy`）
@@ -104,7 +101,7 @@ flowchart TD
 - **Python 3**（用于架构门禁、UI 检查、设计令牌生成与打包脚本）
 - **各端工具链**：Xcode（macOS）、Android SDK/NDK API 34+（Android）、Node.js 与 `wasm32-unknown-unknown` 目标（Chrome 扩展）
 - **仅使用合成样本库**：开发调试只使用本机生成的合成 KDBX 文件，严禁读取真实密码库。
-- **中国网络加速**：可设置 `KEELUNE_CARGO_ARGS='--config config/cargo-china.toml'`。
+- **中国网络加速**：可设置 `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'`。
 
 ### 快速检查与测试
 

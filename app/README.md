@@ -1,4 +1,4 @@
-# Keelune Flutter 应用
+# Keeva Flutter 应用
 
 应用入口为 [main.dart](lib/main.dart)，使用 `fenv exec flutter` 构建，界面基于 `material_ui`。Flutter 只管理导航、选择、焦点、忙碌状态和未提交草稿；页面向 Rust 提交用户意图并渲染投影，Rust 决定业务步骤、授权、重试与撤销。
 

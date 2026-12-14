@@ -16,7 +16,7 @@
 class FlutterWindow;
 class SecondaryFlutterWindow;
 
-namespace keelune::win {
+namespace keeva::win {
 
 class PlatformChannel;
 
@@ -108,6 +108,6 @@ class WindowManager {
   uint64_t close_request_counter_ = 0;
 };
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_WINDOW_MANAGER_H_

@@ -146,7 +146,7 @@ function documentPort() {
         },
       },
     },
-    KeeluneUI: {
+    KeevaUI: {
       applyAppearance() {},
       mount(_box, callbacks) {
         options = callbacks;
@@ -520,7 +520,7 @@ test('describe and web OTP fill reject opaque origins on location or globalThis'
           sendMessage: async () => ({ appearance: {} }),
         },
       },
-      KeeluneUI: { applyAppearance() {}, mount() { return { show() {}, destroy() {} }; } },
+      KeevaUI: { applyAppearance() {}, mount() { return { show() {}, destroy() {} }; } },
     });
     makeOpaque(ctx);
     for (const path of ['../ui_assets.g.js', '../forms.js', '../content_dom.js', '../content.js'])
@@ -535,13 +535,13 @@ test('describe and web OTP fill reject opaque origins on location or globalThis'
   }
 });
 
-test('content inlines KeeluneAssets css and brand data URI without runtime.getURL', () => {
+test('content inlines KeevaAssets css and brand data URI without runtime.getURL', () => {
   const page = documentPort();
   const sheet = page.host.shadow.children[0];
   const mark = page.trigger.children[0];
   assert.equal(sheet.tagName, 'STYLE');
-  assert.equal(sheet.textContent, page.ctx.KeeluneAssets.css);
-  assert.equal(mark.src, page.ctx.KeeluneAssets.brandUrl);
+  assert.equal(sheet.textContent, page.ctx.KeevaAssets.css);
+  assert.equal(mark.src, page.ctx.KeevaAssets.brandUrl);
   assert.deepEqual(page.getUrlCalls, []);
 });
 

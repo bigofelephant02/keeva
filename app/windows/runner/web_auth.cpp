@@ -10,7 +10,7 @@
 
 #include "utils.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 namespace {
 
@@ -279,4 +279,4 @@ void WebAuthController::CancelActive() {
   }
 }
 
-}  // namespace keelune::win
+}  // namespace keeva::win
