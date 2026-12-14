@@ -23,7 +23,7 @@
 
 ---
 
-Keeva 管理本机文件以及 WebDAV / Dropbox 远端存储上的 KeePass KDBX 4.0 和 4.1 密码库，一次只打开一个密码库，不设自建云账户与后台静默同步锁死。全部密码学、KDBX 编解码、远端 HTTPS 传输与会话状态机均由零 `unsafe` 的共享 Rust 核心（`keelune_core`）承担，Flutter 与各端原生宿主只负责界面呈现与操作系统原子操作。
+Keeva 管理本机文件以及 WebDAV / Dropbox 远端存储上的 KeePass KDBX 4.0 和 4.1 密码库，一次只打开一个密码库，不设自建云账户与后台静默同步锁死。全部密码学、KDBX 编解码、远端 HTTPS 传输与会话状态机均由零 `unsafe` 的共享 Rust 核心（`keeva_core`）承担，Flutter 与各端原生宿主只负责界面呈现与操作系统原子操作。
 
 ## 核心特性
 
@@ -79,18 +79,18 @@ Keeva 遵循单一架构第一原则：**UI 可替换，平台可扩展**。替�
 
 ```mermaid
 flowchart TD
-    UI["Flutter 界面 (app/lib/pages 与 app/lib/ui)"] -->|"类型化意图与投影 (FRB)"| Facade["Rust 门面 (crates/keelune_facade)"]
+    UI["Flutter 界面 (app/lib/pages 与 app/lib/ui)"] -->|"类型化意图与投影 (FRB)"| Facade["Rust 门面 (crates/keeva_facade)"]
     UI -.->|"仅 UI 窗口与菜单通道"| Channel["薄平台通道 (app/lib/platform)"]
-    Facade -->|"业务规则与状态机"| Core["Rust 核心 (crates/keelune_core)"]
+    Facade -->|"业务规则与状态机"| Core["Rust 核心 (crates/keeva_core)"]
     Facade -->|"共享 HTTPS / TLS (rustls-platform-verifier)"| Remote["WebDAV / Dropbox HTTPS"]
-    Core -->|"32 项无状态原子能力与不透明 Token"| Platform["平台契约 (crates/keelune_platform)"]
+    Core -->|"32 项无状态原子能力与不透明 Token"| Platform["平台契约 (crates/keeva_platform)"]
     Platform -->|"原生适配器 (macOS / Android / Windows)"| Hosts["原生宿主 (Swift / Kotlin / C++)"]
     Hosts <-->|"本地 IPC / Native Messaging (Noise WASM)"| Ext["Chrome 扩展 (extensions/chrome)"]
 ```
 
-- **严格单向依赖**：`keelune_facade` -> `keelune_core` -> `keelune_platform`。`keelune_core` 不含 `unsafe`、不含平台条件编译、不依赖 FRB 或任何 HTTP 客户端。
-- **网络与内存隔离**：全部远端密码库 HTTPS 请求在 `keelune_facade` 后台线程执行并经系统证书校验（`rustls-platform-verifier`）；原生宿主与 Dart 严禁私接 HTTP，URL、OAuth 令牌与密文缓冲区不跨越 Dart FFI。
-- **机械门禁守护**：通过 `tools/check_arch.py`、`tools/check_ui.py`、`tools/gen_tokens.py --check` 与 `crates/keelune_platform/tests/contract.rs` 持续校验分层边界、设计令牌同步、五端零跳测及四端能力一致性。
+- **严格单向依赖**：`keeva_facade` -> `keeva_core` -> `keeva_platform`。`keeva_core` 不含 `unsafe`、不含平台条件编译、不依赖 FRB 或任何 HTTP 客户端。
+- **网络与内存隔离**：全部远端密码库 HTTPS 请求在 `keeva_facade` 后台线程执行并经系统证书校验（`rustls-platform-verifier`）；原生宿主与 Dart 严禁私接 HTTP，URL、OAuth 令牌与密文缓冲区不跨越 Dart FFI。
+- **机械门禁守护**：通过 `tools/check_arch.py`、`tools/check_ui.py`、`tools/gen_tokens.py --check` 与 `crates/keeva_platform/tests/contract.rs` 持续校验分层边界、设计令牌同步、五端零跳测及四端能力一致性。
 
 ## 从源码构建
 
@@ -140,9 +140,9 @@ make test-extension
 | 路径 | 职责 |
 | --- | --- |
 | [`app/`](app/) | Flutter 共享界面（[`app/lib/`](app/lib/)）、macOS Swift 宿主（[`app/macos/Runner/`](app/macos/Runner/)）、Android Kotlin 宿主与自动填充服务（[`app/android/`](app/android/)）及 Windows C++/WinRT 宿主（[`app/windows/`](app/windows/)） |
-| [`crates/keelune_core/`](crates/keelune_core/) | 业务规则、KDBX 4.0/4.1 编解码、协议状态机与 epoch/generation 撤销 |
-| [`crates/keelune_facade/`](crates/keelune_facade/) | UI 唯一门面（FRB 绑定）与共享 HTTPS 传输适配 |
-| [`crates/keelune_platform/`](crates/keelune_platform/) | 32 项无状态平台原子能力清单、请求回执类型与跨端合约测试 |
+| [`crates/keeva_core/`](crates/keeva_core/) | 业务规则、KDBX 4.0/4.1 编解码、协议状态机与 epoch/generation 撤销 |
+| [`crates/keeva_facade/`](crates/keeva_facade/) | UI 唯一门面（FRB 绑定）与共享 HTTPS 传输适配 |
+| [`crates/keeva_platform/`](crates/keeva_platform/) | 32 项无状态平台原子能力清单、请求回执类型与跨端合约测试 |
 | [`extensions/chrome/`](extensions/chrome/) | Chrome 自动填充扩展与共享 Rust/WASM Noise 加密通信模块 |
 | [`vendor/keepass/`](vendor/keepass/) | 带本地资源上限解析补丁的 `keepass-rs` |
 | [`design/`](design/) | [统一 H5 设计稿](design/keelune-review.html)、[设计令牌](design/tokens.json) 与品牌图形 |

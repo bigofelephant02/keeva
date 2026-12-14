@@ -170,10 +170,10 @@ def _forbidden_toml_dep_pattern(crates):
 
 
 _CORE_FORBIDDEN_TOML = _forbidden_toml_dep_pattern(
-    ('keelune_facade', 'flutter_rust_bridge', 'ureq', 'rustls'),
+    ('keeva_facade', 'flutter_rust_bridge', 'ureq', 'rustls'),
 )
 _PLATFORM_FORBIDDEN_TOML = _forbidden_toml_dep_pattern(
-    ('keelune_core', 'keelune_facade', 'flutter_rust_bridge', 'ureq', 'rustls'),
+    ('keeva_core', 'keeva_facade', 'flutter_rust_bridge', 'ureq', 'rustls'),
 )
 
 
@@ -289,17 +289,17 @@ def check_source(relative, raw):
         for match in IMPORT.finditer(mask(raw, strings=False)):
             name = match[1]
             if name == 'dart:io':
-                report(match.start(), '页面不得直接使用 dart:io；文件与系统交互统一走 keelune_facade 或已登记的 platform 端口')
+                report(match.start(), '页面不得直接使用 dart:io；文件与系统交互统一走 keeva_facade 或已登记的 platform 端口')
             elif name == 'dart:ffi':
                 report(match.start(), '页面不得直接使用 dart:ffi；统一通过 app/lib/src/rust/ 的 FRB 门面接口调用 Rust')
             elif name.startswith('package:http/'):
-                report(match.start(), '页面不得使用 package:http/；网络传输统一走 keelune_facade 共享 Rust HTTPS 传输层')
+                report(match.start(), '页面不得使用 package:http/；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
             plat = _platform_import_target(name)
             if plat == 'platform_channel.dart':
                 if not is_top_page:
-                    report(match.start(), '平台端口 platform_channel.dart 仅允许已登记的 app/lib/pages/ 顶层页面导入；请由顶层协调页转发或下沉到 keelune_facade')
+                    report(match.start(), '平台端口 platform_channel.dart 仅允许已登记的 app/lib/pages/ 顶层页面导入；请由顶层协调页转发或下沉到 keeva_facade')
                 elif page_name not in PAGE_PORTS:
-                    report(match.start(), '新增 platform_channel.dart 页面消费者须先审查归属层并登记到 check_arch.py PAGE_PORTS（优先下沉到 keelune_facade）')
+                    report(match.start(), '新增 platform_channel.dart 页面消费者须先审查归属层并登记到 check_arch.py PAGE_PORTS（优先下沉到 keeva_facade）')
             elif plat == 'android_fill_bridge.dart':
                 if not is_top_page:
                     report(match.start(), '系统填充端口 android_fill_bridge.dart 仅允许已登记的 app/lib/pages/ 顶层页面导入；请由顶层页面注入控制器或状态')
@@ -312,7 +312,7 @@ def check_source(relative, raw):
             for match in re.finditer(r'\b(?:MethodChannel|EventChannel|BasicMessageChannel)\b', masked_dart):
                 report(match.start(), '页面不得直接声明或使用原生通道（MethodChannel/EventChannel/BasicMessageChannel）；统一通过 app/lib/platform/ 薄代理转发')
             for match in re.finditer(r'\bHttpClient\b', masked_dart):
-                report(match.start(), '页面不得直接使用 HttpClient；网络传输统一走 keelune_facade 共享 Rust HTTPS 传输层')
+                report(match.start(), '页面不得直接使用 HttpClient；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
 
     # 2. Flutter shared UI & remaining non-generated app/lib/ HTTP boundaries
     if relative.startswith('app/lib/ui/') and relative.endswith('.dart'):
@@ -321,9 +321,9 @@ def check_source(relative, raw):
             if name == 'dart:io':
                 report(match.start(), '共享 UI 组件不得使用 dart:io；平台与窗口状态由调用方或 KUi 传入')
             elif name == 'dart:ffi':
-                report(match.start(), '共享 UI 组件不得使用 dart:ffi；业务逻辑与 FFI 统一归属 keelune_facade')
+                report(match.start(), '共享 UI 组件不得使用 dart:ffi；业务逻辑与 FFI 统一归属 keeva_facade')
             elif name.startswith('package:http/'):
-                report(match.start(), '共享 UI 组件不得使用 package:http/；网络传输统一走 keelune_facade 共享 Rust HTTPS 传输层')
+                report(match.start(), '共享 UI 组件不得使用 package:http/；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
             plat = _platform_import_target(name)
             if plat is not None and not (relative == 'app/lib/ui/src/k_chrome.dart' and plat == 'platform_channel.dart'):
                 report(match.start(), '共享 UI 组件禁止导入 platform/（仅允许 app/lib/ui/src/k_chrome.dart 导入 platform_channel.dart）；请由外层页面传入回调或状态')
@@ -332,7 +332,7 @@ def check_source(relative, raw):
             for match in re.finditer(r'\b(?:MethodChannel|EventChannel|BasicMessageChannel)\b', masked_ui):
                 report(match.start(), '共享 UI 组件不得直接声明或使用原生通道；统一通过外层宿主或 k_chrome.dart 已登记端口交互')
             for match in re.finditer(r'\bHttpClient\b', masked_ui):
-                report(match.start(), '共享 UI 组件不得使用 HttpClient；网络传输统一走 keelune_facade 共享 Rust HTTPS 传输层')
+                report(match.start(), '共享 UI 组件不得使用 HttpClient；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
 
     if (
         relative.startswith('app/lib/')
@@ -343,43 +343,43 @@ def check_source(relative, raw):
         if 'package:http/' in raw:
             for match in IMPORT.finditer(mask(raw, strings=False)):
                 if match[1].startswith('package:http/'):
-                    report(match.start(), 'app/lib/ 不得使用 package:http/；网络传输统一走 keelune_facade 共享 Rust HTTPS 传输层')
+                    report(match.start(), 'app/lib/ 不得使用 package:http/；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
         if 'HttpClient' in raw:
             for match in re.finditer(r'\bHttpClient\b', mask(raw)):
-                report(match.start(), 'app/lib/ 不得直接使用 HttpClient；网络传输统一走 keelune_facade 共享 Rust HTTPS 传输层')
+                report(match.start(), 'app/lib/ 不得直接使用 HttpClient；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
 
     # 3. Rust Core & Platform boundaries
     rust_masked = None
-    if relative.startswith('crates/keelune_core/src/') and relative.endswith('.rs'):
+    if relative.startswith('crates/keeva_core/src/') and relative.endswith('.rs'):
         if any(k in raw for k in ('unsafe', 'target_os', 'target_arch')):
             rust_masked = mask(raw, rust=True)
             for match in re.finditer(r'\bunsafe\b', rust_masked):
-                report(match.start(), 'Rust Core 不得包含 unsafe；请改用安全抽象，FFI 边界仅限 keelune_facade')
+                report(match.start(), 'Rust Core 不得包含 unsafe；请改用安全抽象，FFI 边界仅限 keeva_facade')
             for match in re.finditer(r'#\s*\[\s*cfg(?:_attr)?\s*\([^\]]*\btarget_(?:os|arch)\b', rust_masked):
-                report(match.start(), 'Rust Core 不得按平台或架构（target_os/target_arch）拆分业务；平台差异通过 keelune_platform 原子能力抽象')
+                report(match.start(), 'Rust Core 不得按平台或架构（target_os/target_arch）拆分业务；平台差异通过 keeva_platform 原子能力抽象')
 
-    if relative == 'crates/keelune_core/Cargo.toml':
+    if relative == 'crates/keeva_core/Cargo.toml':
         toml_code = _mask_toml_comments(raw)
         for match in _CORE_FORBIDDEN_TOML.finditer(toml_code):
-            report(match.start(), 'Rust Core 不得反向依赖 UI 门面（keelune_facade）、FRB 或网络库（ureq/rustls）；保持单向依赖 keelune_facade -> keelune_core')
+            report(match.start(), 'Rust Core 不得反向依赖 UI 门面（keeva_facade）、FRB 或网络库（ureq/rustls）；保持单向依赖 keeva_facade -> keeva_core')
 
-    if relative.startswith('crates/keelune_platform/src/') and relative.endswith('.rs'):
-        if any(k in raw for k in ('unsafe', 'keelune_core', 'keelune_facade', 'flutter_rust_bridge', 'ureq', 'rustls')):
+    if relative.startswith('crates/keeva_platform/src/') and relative.endswith('.rs'):
+        if any(k in raw for k in ('unsafe', 'keeva_core', 'keeva_facade', 'flutter_rust_bridge', 'ureq', 'rustls')):
             rust_masked = rust_masked if rust_masked is not None else mask(raw, rust=True)
             for match in re.finditer(r'\bunsafe\b', rust_masked):
-                report(match.start(), 'keelune_platform 不得包含 unsafe；它只声明安全类型的平台原子能力与契约')
-            for match in re.finditer(r'\b(?:keelune_core|keelune_facade|flutter_rust_bridge|ureq|rustls)\b', rust_masked):
-                report(match.start(), 'keelune_platform 不得反向依赖 keelune_core、keelune_facade、flutter_rust_bridge 或网络库（ureq/rustls）；保持底层纯契约零业务依赖')
+                report(match.start(), 'keeva_platform 不得包含 unsafe；它只声明安全类型的平台原子能力与契约')
+            for match in re.finditer(r'\b(?:keeva_core|keeva_facade|flutter_rust_bridge|ureq|rustls)\b', rust_masked):
+                report(match.start(), 'keeva_platform 不得反向依赖 keeva_core、keeva_facade、flutter_rust_bridge 或网络库（ureq/rustls）；保持底层纯契约零业务依赖')
 
-    if relative == 'crates/keelune_platform/Cargo.toml':
+    if relative == 'crates/keeva_platform/Cargo.toml':
         toml_code = _mask_toml_comments(raw)
         for match in _PLATFORM_FORBIDDEN_TOML.finditer(toml_code):
-            report(match.start(), 'keelune_platform Cargo.toml 不得依赖 keelune_core、keelune_facade、flutter_rust_bridge、ureq 或 rustls；业务与网络传输统一放上层 crate')
+            report(match.start(), 'keeva_platform Cargo.toml 不得依赖 keeva_core、keeva_facade、flutter_rust_bridge、ureq 或 rustls；业务与网络传输统一放上层 crate')
 
     # 4. Native hosts & Chrome extension boundaries
     if relative.startswith('app/macos/Runner/') and relative.endswith('.swift') and 'URLSession' in raw:
         for match in re.finditer(r'\bURLSession\b', mask(raw)):
-            report(match.start(), 'macOS 原生层禁止使用 URLSession；网络传输统一走 keelune_facade 共享 Rust HTTPS 传输层')
+            report(match.start(), 'macOS 原生层禁止使用 URLSession；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
 
     if (
         relative.startswith('app/android/app/src/main/kotlin/')
@@ -387,7 +387,7 @@ def check_source(relative, raw):
         and any(k in raw for k in ('HttpURLConnection', 'OkHttpClient', 'okhttp3'))
     ):
         for match in re.finditer(r'\b(?:okhttp3(?:\.OkHttpClient)?|HttpURLConnection|OkHttpClient)\b', mask(raw)):
-            report(match.start(), 'Android 原生层禁止使用 HttpURLConnection / OkHttpClient / okhttp3；网络传输统一走 keelune_facade 共享 Rust HTTPS 传输层')
+            report(match.start(), 'Android 原生层禁止使用 HttpURLConnection / OkHttpClient / okhttp3；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
 
     if (
         relative.startswith(('app/windows/runner/', 'app/windows/tests/'))
@@ -413,7 +413,7 @@ def check_source(relative, raw):
             r'|URLDownloadTo(?:File|CacheFile)[AW]?|IXMLHTTPRequest[23]?|Windows::Web::Http)\b',
             mask(raw, cpp=True),
         ):
-            report(match.start(), 'Windows 原生层禁止私接 WinHTTP / WinINet / URLDownloadToFile 等网络请求；网络传输统一走 keelune_facade 共享 Rust HTTPS 传输层')
+            report(match.start(), 'Windows 原生层禁止私接 WinHTTP / WinINet / URLDownloadToFile 等网络请求；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
 
     if (
         relative.startswith('extensions/chrome/')
@@ -438,17 +438,17 @@ def check_source(relative, raw):
 
 def check_inventory(root=ROOT):
     """Exact registration check against CAPABILITIES + explicit UI/fill channel whitelists."""
-    lib_path = root / 'crates/keelune_platform/src/lib.rs'
+    lib_path = root / 'crates/keeva_platform/src/lib.rs'
     docs_path = root / 'docs/architecture.md'
     dart_path = root / 'app/lib/platform/platform_channel.dart'
     if not lib_path.is_file():
-        return ['crates/keelune_platform/src/lib.rs:1: 找不到 CAPABILITIES 清单；请在 crates/keelune_platform/src/lib.rs 声明 pub const CAPABILITIES']
+        return ['crates/keeva_platform/src/lib.rs:1: 找不到 CAPABILITIES 清单；请在 crates/keeva_platform/src/lib.rs 声明 pub const CAPABILITIES']
     source = lib_path.read_text(encoding='utf-8')
     docs = docs_path.read_text(encoding='utf-8') if docs_path.is_file() else ''
     dart = dart_path.read_text(encoding='utf-8') if dart_path.is_file() else ''
     declaration = re.search(r'\bCAPABILITIES\s*:[^=]+?=\s*&\[(.*?)\];', source, re.S)
     if declaration is None:
-        return ['crates/keelune_platform/src/lib.rs:1: 找不到 CAPABILITIES 清单；请在 crates/keelune_platform/src/lib.rs 声明 pub const CAPABILITIES']
+        return ['crates/keeva_platform/src/lib.rs:1: 找不到 CAPABILITIES 清单；请在 crates/keeva_platform/src/lib.rs 声明 pub const CAPABILITIES']
     problems = []
     capabilities = re.findall(r'"([^"\n]+)"', declaration[1])
     for method in capabilities:
@@ -632,7 +632,7 @@ def code_targets(root=ROOT):
                     if path.name.endswith(('.g.dart', '.freezed.dart', '.g.js', '.g.swift')):
                         continue
                     collected.append(path)
-    for manifest in ('crates/keelune_core/Cargo.toml', 'crates/keelune_platform/Cargo.toml'):
+    for manifest in ('crates/keeva_core/Cargo.toml', 'crates/keeva_platform/Cargo.toml'):
         candidate = root / manifest
         if candidate.is_file():
             collected.append(candidate)

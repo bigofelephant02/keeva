@@ -115,7 +115,7 @@ internal class NativeLibraryLoader(
     }
 
     companion object {
-        const val LIBRARY_NAME = "keelune_facade"
+        const val LIBRARY_NAME = "keeva_facade"
     }
 }
 

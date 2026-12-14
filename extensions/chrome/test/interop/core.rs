@@ -1,13 +1,13 @@
 //! Exchange native-message frames with the production extension over anonymous pipes.
 #[allow(dead_code, reason = "the shared fixture also serves other Core flows")]
-#[path = "../../../../crates/keelune_core/tests/support/mod.rs"]
+#[path = "../../../../crates/keeva_core/tests/support/mod.rs"]
 mod support;
 
-use keelune_core::{
+use keeva_core::{
     AccessIntent, AccessPhase, Core, Effect, Reply, WebTotpBindConfirm, WebTotpBindPhase,
     WebTotpBindTarget, Zeroizing, workspace::Scope,
 };
-use keelune_platform::LocalIpcEvent;
+use keeva_platform::LocalIpcEvent;
 use keepass::{Database, DatabaseKey, config::KdfConfig, db::fields};
 use serde_json::{Value, json};
 use std::{
@@ -34,7 +34,7 @@ fn extension_pairs_unlocks_and_releases_one_field_once() {
     ));
 
     let client = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../../crates/keelune_core/tests/chrome/extension.mjs");
+        .join("../../../../crates/keeva_core/tests/chrome/extension.mjs");
     let mut child = Command::new("node")
         .arg(client)
         .stdin(Stdio::piped())
@@ -104,7 +104,7 @@ const WEB_TOTP_VAULT: &str = "/syn/web-totp-extension.kdbx";
 
 fn unlocked_web_totp_fixture() -> (Fixture, String, String) {
     let mut fixture = Fixture {
-        config: keelune_core::CoreConfig::default(),
+        config: keeva_core::CoreConfig::default(),
         core: Core::new(),
         platform: FakePlatform::default(),
         dir: tempfile::tempdir().unwrap(),
@@ -340,7 +340,7 @@ fn extension_binds_web_totp_through_authenticated_save_and_unique_continuation()
         NOW,
     );
     let client = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../../crates/keelune_core/tests/chrome/web_totp_extension.mjs");
+        .join("../../../../crates/keeva_core/tests/chrome/web_totp_extension.mjs");
     let mut child = Command::new("node")
         .arg(client)
         .stdin(Stdio::piped())

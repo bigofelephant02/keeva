@@ -14,9 +14,9 @@
 2. **先定数据结构。** 动手写逻辑前，先在草稿或汇报中明确核心数据结构：优先用显式枚举状态机、强类型领域模型或表驱动注册表消灭散落的布尔标志与跨文件 `if/else`。
 3. **严守第一原则归属层（换 UI 不重写业务，加平台不复制流程）：**
    - **Flutter（`app/lib/`）**：只负责页面导航、选择、焦点、忙碌状态与未提交表单草稿。`app/lib/pages/` 严禁硬编码布局尺寸与颜色字面量，严禁直接调用 Material 交互控件，只能复用 [app/lib/ui/ui.dart](../../../app/lib/ui/ui.dart) 导出的共享组件。
-   - **Rust Core（`crates/keelune_core/`）**：独占跨平台业务规则、流程状态机、远端协议解析、输入校验、KDBX 4.0/4.1 读写与保存验证，以及 lock / shutdown / 切库后的 `epoch` 与 `generation` 撤销判定。不含网络传输栈、不含 `unsafe`、不依赖 FRB 或任何 UI/平台类型。
-   - **Facade（`crates/keelune_facade/`）**：UI 唯一入口与共享 HTTPS 传输执行层（`http.rs`），负责 FRB 类型映射与待执行网络任务转交。
-   - **平台层（`crates/keelune_platform/`、Swift `app/macos/Runner/`、Kotlin `app/android/`、Dart `app/lib/platform/`）**：只实现 [docs/architecture.md](../../../docs/architecture.md) 能力清单与 `keelune_platform::CAPABILITIES` 登记的 32 项操作系统原子能力，原样带回不透明 `token` 与结构化系统回执；严禁出现 `BANNED_WORDS` 业务词汇、严禁持有业务状态、严禁自行比较 `token` 或擅自重试降级。未接入能力标 `TODO` 并明确返回 `Unsupported`。
+   - **Rust Core（`crates/keeva_core/`）**：独占跨平台业务规则、流程状态机、远端协议解析、输入校验、KDBX 4.0/4.1 读写与保存验证，以及 lock / shutdown / 切库后的 `epoch` 与 `generation` 撤销判定。不含网络传输栈、不含 `unsafe`、不依赖 FRB 或任何 UI/平台类型。
+   - **Facade（`crates/keeva_facade/`）**：UI 唯一入口与共享 HTTPS 传输执行层（`http.rs`），负责 FRB 类型映射与待执行网络任务转交。
+   - **平台层（`crates/keeva_platform/`、Swift `app/macos/Runner/`、Kotlin `app/android/`、Dart `app/lib/platform/`）**：只实现 [docs/architecture.md](../../../docs/architecture.md) 能力清单与 `keeva_platform::CAPABILITIES` 登记的 32 项操作系统原子能力，原样带回不透明 `token` 与结构化系统回执；严禁出现 `BANNED_WORDS` 业务词汇、严禁持有业务状态、严禁自行比较 `token` 或擅自重试降级。未接入能力标 `TODO` 并明确返回 `Unsupported`。
 
 ## 3. 自治纪律与绝对安全红线
 

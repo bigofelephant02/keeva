@@ -7,7 +7,7 @@
 | `AutofillService` | Android 系统表单自动填充服务，覆盖应用与浏览器登录框、键盘内联建议及用户名/密码/TOTP 填充。 |
 | `CredentialProviderService` | Android 14+ 系统凭据提供者服务（`androidx.credentials`），向系统选择器提供密码凭据（不含 Passkey）。 |
 | 两阶段释放 | 查询阶段只返回标题、用户名摘要与一次性令牌；用户选择或确认后才按令牌单次释放明文凭据。 |
-| 受信任浏览器白名单 | Rust `keelune_core` 独占维护的浏览器包名与正式证书指纹表。OS 用该表校验网页来源，Rust 判定匹配。 |
+| 受信任浏览器白名单 | Rust `keeva_core` 独占维护的浏览器包名与正式证书指纹表。OS 用该表校验网页来源，Rust 判定匹配。 |
 | 目标来源（`target_label`） | 经校验的网页 `origin`（`scheme://host[:port]`）或应用包名，在来源确认界面向用户明示。 |
 
 ## 1. 接入范围与只读边界
@@ -20,15 +20,15 @@
 
 | 层 | 职责 | 禁止项 |
 | --- | --- | --- |
-| `keelune_core`（`autofill::system`） | 严格匹配、浏览器包名与签名白名单、自填充排除、字段优先级、来源解析、HTTPS 防降级、候选摘要、TOTP 计算、确认与单次释放、`epoch/generation` 及超时撤销。 | 平台 `cfg`、`unsafe`、Android SDK 类型、读取未保存草稿。 |
-| `keelune_facade`（FRB + `android_autofill_jni`） | 转换类型化请求与 JNI 数据；向 OS 提供 Rust 白名单 JSON；用 `Zeroizing<String>` 承载释放明文并在写入 `JString` 后立即清零。 | 业务匹配、确认判定、流程分流、明文日志。 |
+| `keeva_core`（`autofill::system`） | 严格匹配、浏览器包名与签名白名单、自填充排除、字段优先级、来源解析、HTTPS 防降级、候选摘要、TOTP 计算、确认与单次释放、`epoch/generation` 及超时撤销。 | 平台 `cfg`、`unsafe`、Android SDK 类型、读取未保存草稿。 |
+| `keeva_facade`（FRB + `android_autofill_jni`） | 转换类型化请求与 JNI 数据；向 OS 提供 Rust 白名单 JSON；用 `Zeroizing<String>` 承载释放明文并在写入 `JString` 后立即清零。 | 业务匹配、确认判定、流程分流、明文日志。 |
 | Android 宿主（`KeeluneAutofillService`、`KeeluneCredentialProviderService`、`AutofillActivity`、`AssistStructureParser`、`SystemFillBridge`） | 提取字段提示与 OS 来源事实，调用类型化 Rust 入口，构造摘要响应，提交填充结果并回报类型化事实。专用通道 `keelune/system_fill` 与通用平台通道隔离。 | 在摘要响应中放入密码或 TOTP；在通用平台通道登记填充业务方法；自行匹配来源或推断确认状态。 |
 | Flutter（`autofillMain`、`AutofillFlowPage`、`AutofillSettings`、`android_fill_bridge.dart`） | 呈现 Rust 的解锁、候选、来源确认与完成状态，提交用户选择，展示服务启用状态与系统设置跳转。 | 存储凭据、解析 KDBX、匹配来源、判定过期或自行重试释放。 |
 
 ```mermaid
 flowchart LR
     os["Android Autofill / Credential Manager"] <--> svc["KeeluneAutofillService / KeeluneCredentialProviderService"]
-    svc -->|类型化请求| core["keelune_core::autofill::system"]
+    svc -->|类型化请求| core["keeva_core::autofill::system"]
     svc -->|PendingIntent 仅含摘要与 token| act["AutofillActivity"]
     act <-->|请求与回执| core
     core <-->|状态与用户决定| ui["Flutter AutofillFlowPage"]

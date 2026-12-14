@@ -24,9 +24,9 @@ import 'theme/theme.dart';
 import 'ui/ui.dart';
 
 ExternalLibrary _rustLibrary() => Platform.isAndroid
-    ? ExternalLibrary.open('libkeelune_facade.so')
+    ? ExternalLibrary.open('libkeeva_facade.so')
     : Platform.isWindows
-    ? ExternalLibrary.open('keelune_facade.dll')
+    ? ExternalLibrary.open('keeva_facade.dll')
     : ExternalLibrary.process(iKnowHowToUseIt: true);
 
 Future<void> main() async {

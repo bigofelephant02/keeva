@@ -13,22 +13,22 @@
 
 1. 在受控 WebDAV 服务器与测试 Dropbox 账户下建立独立空目录，保留本机未修改的合成样本原件用于字节比对与故障恢复。
 2. 核对核心安全不变量：
-   - **D1**：HTTP 传输由共享 Rust（[http.rs](../crates/keelune_facade/src/http.rs)）执行，请求头与密文正文不跨越 Dart，自有敏感缓冲使用 `Zeroizing`（连接超时 10 秒、非写请求 30 秒、写请求 120 秒）。
+   - **D1**：HTTP 传输由共享 Rust（[http.rs](../crates/keeva_facade/src/http.rs)）执行，请求头与密文正文不跨越 Dart，自有敏感缓冲使用 `Zeroizing`（连接超时 10 秒、非写请求 30 秒、写请求 120 秒）。
    - **D2**：离线缓存仅存 KDBX 密文，`OfflineCache` 会话阻断全部写入。
    - **D3**：初始请求、局域网地址与每一跳重定向均强制 `https`。
    - **D4**：密钥文件只保存在本机，绝不上传或通过 HTTP 传输。
 
 ## 2. 合成样本与本地构建准备
 
-合成密码库可通过 [synthetic_vault.rs](../crates/keelune_platform/examples/synthetic_vault.rs) 或隔离测试夹具生成；所有样本、日志、截图与构建产物均不入库：
+合成密码库可通过 [synthetic_vault.rs](../crates/keeva_platform/examples/synthetic_vault.rs) 或隔离测试夹具生成；所有样本、日志、截图与构建产物均不入库：
 
 | 类别 | 本地路径（未入库产物） | 说明 |
 | --- | --- | --- |
 | KDBX 4.1 单密码样本 | `target/manual-acceptance/remote-password-v41.kdbx` | 合成主密码解锁、条件保存与 KeePassXC 互操作 |
 | KDBX 4.0 复合凭据样本 | `target/manual-acceptance/remote-compound-v40.kdbx` | 合成主密码 + 本机密钥文件解锁、保存与离线缓存 |
 | 本机合成密钥文件 | `target/manual-acceptance/synthetic-keyfile.key` | 仅保存在本机测试目录，验证本机授权与离线组合解锁 |
-| macOS 本地 Release | `app/build/macos/Build/Products/Release/Keelune.app` | 由 `make build-macos-release` 生成，先重编 `libkeelune_facade.a` |
-| Android 构建产物 | `app/build/app/outputs/flutter-apk/app-debug.apk`（或 Release APK） | 单 ABI `arm64-v8a`，`libkeelune_facade.so` 满足 16 KB 页对齐（`0x4000`） |
+| macOS 本地 Release | `app/build/macos/Build/Products/Release/Keelune.app` | 由 `make build-macos-release` 生成，先重编 `libkeeva_facade.a` |
+| Android 构建产物 | `app/build/app/outputs/flutter-apk/app-debug.apk`（或 Release APK） | 单 ABI `arm64-v8a`，`libkeeva_facade.so` 满足 16 KB 页对齐（`0x4000`） |
 | 构建日志与评审截图 | `target/release-logs/`、`target/remote_shots/` | 保留当次构建日志与 `make shots` 无窗口评审截图，不提交入库 |
 
 ### 验收前必跑自动门禁

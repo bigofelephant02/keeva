@@ -1,5 +1,5 @@
 #[allow(dead_code)]
-#[path = "../../../../../crates/keelune_core/src/autofill/protocol_constants.rs"]
+#[path = "../../../../../crates/keeva_core/src/autofill/protocol_constants.rs"]
 mod protocol_constants;
 #[cfg(any(target_arch = "wasm32", test))]
 mod provider;

@@ -1,6 +1,6 @@
 # Keelune 开发约定
 
-Keelune 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持 macOS 15.0+（仅 Apple 芯片）、Android 14+（`arm64-v8a`）与 Chrome 自动填充扩展（`extensions/chrome`）。Rust workspace（`crates/`，Rust 1.92）承载全部业务：`keelune_core` 负责业务规则、协议与会话状态机，`keelune_facade` 是唯一 UI 门面与共享 HTTPS 传输层（FRB 绑定），`keelune_platform` 定义平台原子能力契约。Flutter（`app/`，`fenv exec flutter`，基于 `material_ui`）只做 UI；Swift（`app/macos/Runner`）与 Kotlin（`app/android`）只提供平台原子能力。
+Keelune 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持 macOS 15.0+（仅 Apple 芯片）、Android 14+（`arm64-v8a`）与 Chrome 自动填充扩展（`extensions/chrome`）。Rust workspace（`crates/`，Rust 1.92）承载全部业务：`keeva_core` 负责业务规则、协议与会话状态机，`keeva_facade` 是唯一 UI 门面与共享 HTTPS 传输层（FRB 绑定），`keeva_platform` 定义平台原子能力契约。Flutter（`app/`，`fenv exec flutter`，基于 `material_ui`）只做 UI；Swift（`app/macos/Runner`）与 Kotlin（`app/android`）只提供平台原子能力。
 
 ## 工作流与命令
 
@@ -12,7 +12,7 @@ Keelune 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持 macOS 
 - Flutter 只管导航、选择、焦点、忙碌状态与未提交输入；Rust 独占业务规则、状态机、校验、持久化与 epoch/generation 撤销；平台只执行 [架构边界](docs/architecture.md) 登记的原子操作。
 - 替换消费者测试：换掉当前 UI 或新增一个平台后仍需要的代码，不属于 UI 或平台，必须放进 Rust。
 - 沿完整调用链审查「换 UI 不重写业务，加平台不复制流程」；调用了 Rust API 不算证据。
-- 新增平台能力先改 [架构边界](docs/architecture.md) 能力清单，再更新 [contract.rs](crates/keelune_platform/tests/contract.rs) 与代码，双向核对清单、Dart、Swift、Kotlin 四端。
+- 新增平台能力先改 [架构边界](docs/architecture.md) 能力清单，再更新 [contract.rs](crates/keeva_platform/tests/contract.rs) 与代码，双向核对清单、Dart、Swift、Kotlin 四端。
 - 退役或删除的功能连同页面入口、绑定、能力清单与测试同批删净；缺失能力在接入点标 TODO 并明确报错，不伪造成功。
 
 ## 规则 → 强制执行位置
@@ -24,7 +24,7 @@ Keelune 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持 macOS 
 | 页面/组件通道边界、依赖方向、五端禁跳过测试、禁私接 HTTP、文档断链 | [tools/check_arch.py](tools/check_arch.py)（`make check-arch`） |
 | 禁手写尺寸/固定字重/硬编码颜色与透明度/直接用 Material 控件/直引 `ui/src/` | [tools/check_ui.py](tools/check_ui.py)（`make check-ui`） |
 | 设计令牌与 Flutter / H5 生成产物同步 | [tools/gen_tokens.py](tools/gen_tokens.py) `--check`（`make check-tokens`） |
-| 四端平台原子能力名称与平台层禁用词双向核对 | [contract.rs](crates/keelune_platform/tests/contract.rs)（`make test-rust`） |
+| 四端平台原子能力名称与平台层禁用词双向核对 | [contract.rs](crates/keeva_platform/tests/contract.rs)（`make test-rust`） |
 | 真库与秘密访问/提交拦截、高风险命令 `force_ask`、编辑后即查与回合收尾复核 | [.agents/hooks.json](.agents/hooks.json) |
 
 ## 边界

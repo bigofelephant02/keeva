@@ -13,7 +13,7 @@
 | 类型 | 位置 | 验证内容 | 运行入口 |
 | --- | --- | --- | --- |
 | Rust 单测与假平台流程测试 | `crates/**` 内 `#[cfg(test)]` 与 `tests/` | 业务规则、KDBX 编解码保真、效果状态机、epoch/generation 撤销、仅靠 32 项原子能力跑通完整业务流程 | `make test-rust` / `make test` |
-| 平台合约测试 | `crates/keelune_platform/tests/contract.rs` 及各端原生测试 | 四端能力名称与禁用词双向核对；单项原子能力的输入、回执与错误分类映射 | `make test-rust`、`make test-swift`、`make test-android` |
+| 平台合约测试 | `crates/keeva_platform/tests/contract.rs` 及各端原生测试 | 四端能力名称与禁用词双向核对；单项原子能力的输入、回执与错误分类映射 | `make test-rust`、`make test-swift`、`make test-android` |
 | Dart / Flutter 单测与交互测试 | `app/test/`（`test` 与 `testWidgets`，注入 `RustLib.initMock`） | 宿主转发、回执映射、给定 Rust 投影下的可用操作与意图提交、焦点/忙碌/草稿及相对布局不溢出（不写死易变文案或像素值） | `make test-desktop` / `make test` |
 | Swift 原生单测 | `app/macos/` `PlatformContracts` scheme（无窗口宿主） | macOS 正式文件与登录钥匙串适配器的错误映射、句柄归还与临时文件身份 | `make test-swift` |
 | Kotlin JVM 单测 | `app/android/app/src/test/` | Android 原生适配器的回执编解码、SAF 边界、安全存储与系统自动填充请求转换 | `make test-android` |
@@ -53,12 +53,12 @@
 | 代码生成 | `make tokens` | 从 `design/tokens.json` 重新生成 Flutter `tokens.g.dart`、图标与 H5 CSS 变量。 |
 | 代码生成 | `make frb` | 重新生成 `flutter_rust_bridge` Rust/Dart 绑定并执行 `cargo fmt` 与 `dart format`。 |
 | macOS 构建与打包 | `make sync-macos-signing` | 从 `.signing.env` 同步生成 git 忽略的 `LocalSigning.xcconfig`（未配置时回退 `-` ad-hoc 签名）。 |
-| macOS 构建与打包 | `make build-rust` | 编译 macOS 链接的 `target/release/libkeelune_facade.a`（关闭 strip 规避 `rust-lang/rust#157750`）。 |
+| macOS 构建与打包 | `make build-rust` | 编译 macOS 链接的 `target/release/libkeeva_facade.a`（关闭 strip 规避 `rust-lang/rust#157750`）。 |
 | macOS 构建与打包 | `make build-macos` | 同步签名并重编 `build-rust` 后，构建 macOS Debug `Keelune.app`。 |
 | macOS 构建与打包 | `make build-macos-release` | 同步签名并重编 `build-rust` 后，构建 macOS Release `Keelune.app`。 |
 | macOS 构建与打包 | `make package-macos` | 将现有 Release `Keelune.app` 与系统级 Chrome Native Messaging 主机清单打包为 `Keelune.pkg`。 |
 | macOS 构建与打包 | `make test-package-macos` | 先执行 `package-macos`，再解包校验应用签名（要求实名叶证书）、清单内容与安装路径。 |
-| Android 构建 | `make build-rust-android` | 交叉编译 `aarch64-linux-android` 的 `libkeelune_facade.so`，写入 `jniLibs/arm64-v8a` 并用 `llvm-readelf` 校验 16 KB 页对齐。 |
+| Android 构建 | `make build-rust-android` | 交叉编译 `aarch64-linux-android` 的 `libkeeva_facade.so`，写入 `jniLibs/arm64-v8a` 并用 `llvm-readelf` 校验 16 KB 页对齐。 |
 | Android 构建 | `make build-android` | 先执行 `build-rust-android`，再构建仅含 `arm64-v8a` ABI 的 Android Debug APK。 |
 | Android 构建 | `make build-android-release` | 先执行 `build-rust-android`，再使用外部正式签名配置构建 `arm64-v8a` Release APK（未配正式签名时明确拒绝回退 debug 签名）。 |
 | 评审与本机运维 | `make shots` | 在 macOS 加载系统 SF / 苹方字体，无窗口渲染 UI 评审截图到 `target/shots`。 |

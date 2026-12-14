@@ -4,7 +4,7 @@ Dashboard 是单个密码库解锁后的主工作区，承载分组与条目浏�
 
 ## 1. 布局、导航与无限层级分组树
 
-代码入口见 [app_shell.dart](../../app/lib/pages/app_shell.dart)、[workspace_view.dart](../../app/lib/pages/workspace_view.dart) 与 [workspace.rs](../../crates/keelune_facade/src/api/workspace.rs)。
+代码入口见 [app_shell.dart](../../app/lib/pages/app_shell.dart)、[workspace_view.dart](../../app/lib/pages/workspace_view.dart) 与 [workspace.rs](../../crates/keeva_facade/src/api/workspace.rs)。
 
 | 场景 | 桌面宽窗口 | 手机单栏 |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ Dashboard 是单个密码库解锁后的主工作区，承载分组与条目浏�
 
 ## 3. 草稿编辑、附件与历史版本
 
-草稿与媒体接口见 [workspace_draft.rs](../../crates/keelune_facade/src/api/workspace_draft.rs) 与 [workspace_media.rs](../../crates/keelune_facade/src/api/workspace_media.rs)。
+草稿与媒体接口见 [workspace_draft.rs](../../crates/keeva_facade/src/api/workspace_draft.rs) 与 [workspace_media.rs](../../crates/keeva_facade/src/api/workspace_media.rs)。
 
 1. **模板与草稿**：新建默认选中当前真实分组（在「全部」、收藏、标签或搜索下新建默认选根目录），支持登录账号、安全笔记、银行卡、身份信息与服务器/SSH 五种模板（切换模板仅在会丢失已填字段时弹窗列出字段名确认）。标题必填；字段保护位、多选/新建标签、TOTP 配置与附件增删统一纳入同一内存草稿版本，支持跨字段撤销与重做。
 2. **保存后定位与离开保护**：新建保存成功后跳转至实际目标分组并选中新条目；编辑已有条目保存前自动按库历史上限（条数与字节数）生成一份修改前快照。离开未修改表单直接关闭；离开或关闭窗口遇到脏草稿时提示继续编辑、保存或放弃；锁库立即清零并丢弃草稿，不跨锁库恢复。
@@ -43,7 +43,7 @@ Dashboard 是单个密码库解锁后的主工作区，承载分组与条目浏�
 
 ## 4. 结构整理、回收站与安全保存
 
-结构与保存接口见 [workspace_structure.rs](../../crates/keelune_facade/src/api/workspace_structure.rs) 与 [workspace_save.rs](../../crates/keelune_facade/src/api/workspace_save.rs)。
+结构与保存接口见 [workspace_structure.rs](../../crates/keeva_facade/src/api/workspace_structure.rs) 与 [workspace_save.rs](../../crates/keeva_facade/src/api/workspace_save.rs)。
 
 - **分组与移动**：分组支持新建、重命名、移动与删除；目标选择器可逐级进入任意深层分组，由 Rust 过滤自身、后代与跨回收站非法目标。收藏按库身份与条目 UUID 存于本机；条目标签随 KDBX 保存。
 - **删除与回收站**：回收站开启时，删除单条目或空分组直接移入回收站并允许即时撤销；删除非空分组前统计并明示整棵真实子树的后代分组数与条目数。回收站内条目可读可复制，编辑前须恢复（原父组有效时直接恢复原处，失效时选择新目标）；永久删除与清空回收站须二次确认且不可撤销。已保存的结构操作支持通过一笔逆向安全写入撤销。

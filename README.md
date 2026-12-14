@@ -23,7 +23,7 @@
 
 ---
 
-Keeva manages KeePass KDBX 4.0 and 4.1 vaults stored locally or on WebDAV / Dropbox, opening one vault at a time with zero proprietary cloud accounts or background sync locks. All cryptography, KDBX parsing, remote HTTPS transport, and session state machines live in a shared, zero-`unsafe` Rust core (`keelune_core`), leaving UI rendering and thin OS primitives to Flutter and native hosts.
+Keeva manages KeePass KDBX 4.0 and 4.1 vaults stored locally or on WebDAV / Dropbox, opening one vault at a time with zero proprietary cloud accounts or background sync locks. All cryptography, KDBX parsing, remote HTTPS transport, and session state machines live in a shared, zero-`unsafe` Rust core (`keeva_core`), leaving UI rendering and thin OS primitives to Flutter and native hosts.
 
 ## Features
 
@@ -79,18 +79,18 @@ Keeva is built around one architectural rule: **UI is replaceable, platforms are
 
 ```mermaid
 flowchart TD
-    UI["Flutter UI (app/lib/pages & app/lib/ui)"] -->|"Typed intents & projections (FRB)"| Facade["Rust Facade (crates/keelune_facade)"]
+    UI["Flutter UI (app/lib/pages & app/lib/ui)"] -->|"Typed intents & projections (FRB)"| Facade["Rust Facade (crates/keeva_facade)"]
     UI -.->|"UI-only window & menu channel"| Channel["Thin Platform Channel (app/lib/platform)"]
-    Facade -->|"Business rules & state machine"| Core["Rust Core (crates/keelune_core)"]
+    Facade -->|"Business rules & state machine"| Core["Rust Core (crates/keeva_core)"]
     Facade -->|"Shared HTTPS / TLS (rustls-platform-verifier)"| Remote["WebDAV / Dropbox HTTPS"]
-    Core -->|"32 stateless atomic capabilities & opaque Tokens"| Platform["Platform Contract (crates/keelune_platform)"]
+    Core -->|"32 stateless atomic capabilities & opaque Tokens"| Platform["Platform Contract (crates/keeva_platform)"]
     Platform -->|"Native adapters (macOS / Android / Windows)"| Hosts["Native Hosts (Swift / Kotlin / C++)"]
     Hosts <-->|"Local IPC / Native Messaging (Noise WASM)"| Ext["Chrome Extension (extensions/chrome)"]
 ```
 
-- **Strict dependency direction**: `keelune_facade` -> `keelune_core` -> `keelune_platform`. `keelune_core` contains zero `unsafe`, zero OS conditional compilation, and zero FRB or HTTP client dependencies.
-- **Network isolation**: All remote vault HTTPS traffic executes in `keelune_facade` background workers with OS certificate verification (`rustls-platform-verifier`). Native hosts and Dart never issue vault HTTP requests, and URLs/tokens/secret buffers do not cross Dart FFI.
-- **Mechanical enforcement**: `tools/check_arch.py`, `tools/check_ui.py`, `tools/gen_tokens.py --check`, and `crates/keelune_platform/tests/contract.rs` continuously enforce layer boundaries, design tokens, zero skipped tests across five targets, and 4-way capability parity.
+- **Strict dependency direction**: `keeva_facade` -> `keeva_core` -> `keeva_platform`. `keeva_core` contains zero `unsafe`, zero OS conditional compilation, and zero FRB or HTTP client dependencies.
+- **Network isolation**: All remote vault HTTPS traffic executes in `keeva_facade` background workers with OS certificate verification (`rustls-platform-verifier`). Native hosts and Dart never issue vault HTTP requests, and URLs/tokens/secret buffers do not cross Dart FFI.
+- **Mechanical enforcement**: `tools/check_arch.py`, `tools/check_ui.py`, `tools/gen_tokens.py --check`, and `crates/keeva_platform/tests/contract.rs` continuously enforce layer boundaries, design tokens, zero skipped tests across five targets, and 4-way capability parity.
 
 ## Build from Source
 
@@ -140,9 +140,9 @@ make test-extension
 | Path | Responsibility |
 | --- | --- |
 | [`app/`](app/) | Shared Flutter UI ([`app/lib/`](app/lib/)), macOS Swift host ([`app/macos/Runner/`](app/macos/Runner/)), Android Kotlin host & autofill services ([`app/android/`](app/android/)), and Windows C++/WinRT host ([`app/windows/`](app/windows/)) |
-| [`crates/keelune_core/`](crates/keelune_core/) | Pure business rules, KDBX 4.0/4.1 codec, protocol state machines, and epoch/generation revocation |
-| [`crates/keelune_facade/`](crates/keelune_facade/) | Single FRB UI facade and shared HTTPS transport adapter |
-| [`crates/keelune_platform/`](crates/keelune_platform/) | 32 stateless platform atomic capabilities, request/outcome types, and cross-end contract tests |
+| [`crates/keeva_core/`](crates/keeva_core/) | Pure business rules, KDBX 4.0/4.1 codec, protocol state machines, and epoch/generation revocation |
+| [`crates/keeva_facade/`](crates/keeva_facade/) | Single FRB UI facade and shared HTTPS transport adapter |
+| [`crates/keeva_platform/`](crates/keeva_platform/) | 32 stateless platform atomic capabilities, request/outcome types, and cross-end contract tests |
 | [`extensions/chrome/`](extensions/chrome/) | Chrome autofill extension and shared Rust/WASM Noise encryption module |
 | [`vendor/keepass/`](vendor/keepass/) | Patched `keepass-rs` with bounded resource parsing limits |
 | [`design/`](design/) | [Unified H5 interactive spec](design/keelune-review.html), [design tokens](design/tokens.json), and brand mark |

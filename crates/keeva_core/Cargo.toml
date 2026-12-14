@@ -1,0 +1,37 @@
+[package]
+name = "keeva_core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+keeva_platform = { path = "../keeva_platform" }
+getrandom = "0.4"
+pinyin = { version = "0.11", default-features = false, features = ["plain"] }
+base64 = "0.22"
+hex = "0.4"
+hmac = { version = "0.13", features = ["zeroize"] }
+keepass = { workspace = true, features = ["save_kdbx4"] }
+zeroize = { workspace = true, features = ["serde"] }
+quick-xml.workspace = true
+uuid = { version = "1", features = ["v4", "serde"] }
+serde.workspace = true
+serde_json.workspace = true
+rust-argon2.workspace = true
+sha1 = "0.11"
+sha2.workspace = true
+zxcvbn.workspace = true
+url = "=2.5.8"
+psl = "2"
+image.workspace = true
+rqrr.workspace = true
+curve25519-dalek = { version = "5.1", default-features = false }
+snow = { version = "=0.10.3", default-features = false, features = ["std", "use-aes-gcm", "use-curve25519", "use-sha2", "use-getrandom"] }
+
+[dev-dependencies]
+tempfile = "3"
+qrcode = { version = "=0.14.1", default-features = false }

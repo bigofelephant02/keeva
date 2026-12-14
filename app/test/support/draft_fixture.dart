@@ -294,7 +294,7 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
     return await saveReply!(revision);
   }
 
-  // 与 Rust 门面一致：规则的唯一执行点在 keelune_facade 的单元测试里。
+  // 与 Rust 门面一致：规则的唯一执行点在 keeva_facade 的单元测试里。
   @override
   bool crateApiWorkspaceSaveDraftSaveIssueRetryable({
     required DraftSaveIssueView issue,

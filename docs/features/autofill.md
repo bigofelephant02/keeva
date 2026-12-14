@@ -21,9 +21,9 @@ Chrome 通过原生消息通道启动应用包 `Contents/Helpers/` 内的桥接�
 
 | 层 | 职责 | 禁止项 |
 | --- | --- | --- |
-| `keelune_core` | 协议编解码、版本与能力位协商、Noise 端到端加密与配对状态、网址匹配与搜索、两阶段最小字段释放、TOTP 计算、网页扫码绑定、解锁续接、`epoch` 撤销与外观同步。 | 平台 `cfg`、`unsafe`、套接字 I/O、异步运行时、读取未保存草稿。 |
-| `keelune_platform` | 定义本地 IPC 与窗口激活原子能力、`Effect` 与 `Outcome`。 | 出现[平台层禁用词](../architecture.md#禁止出现在平台层的内容)。 |
-| `keelune_facade` | 暴露开关、配对确认、已配对客户端列表、撤销及网页扫码绑定确认的 FRB 视图与意图。 | 业务匹配、加解密或释放判定。 |
+| `keeva_core` | 协议编解码、版本与能力位协商、Noise 端到端加密与配对状态、网址匹配与搜索、两阶段最小字段释放、TOTP 计算、网页扫码绑定、解锁续接、`epoch` 撤销与外观同步。 | 平台 `cfg`、`unsafe`、套接字 I/O、异步运行时、读取未保存草稿。 |
+| `keeva_platform` | 定义本地 IPC 与窗口激活原子能力、`Effect` 与 `Outcome`。 | 出现[平台层禁用词](../architecture.md#禁止出现在平台层的内容)。 |
+| `keeva_facade` | 暴露开关、配对确认、已配对客户端列表、撤销及网页扫码绑定确认的 FRB 视图与意图。 | 业务匹配、加解密或释放判定。 |
 | Flutter | 呈现自动填充设置、配对确认、已配对列表、解锁界面与网页扫码绑定确认框。 | 存储配对密钥、解析扩展协议载荷、决定凭据释放。 |
 | macOS 平台层 | 监听共享 IPC 目录套接字，校验对端 UID、程序标识、Hardened Runtime 标志、IPC 目录权限与同叶证书 SHA-1 指纹，执行 `activateWindow`。 | 解析业务载荷、保存配对或会话状态、接触明文凭据。 |
 | 桥接进程 | 转发 Chrome 原生消息长度帧与本地套接字字节；主应用未运行时仅回报断开。 | 业务判断、加解密、缓存业务消息或读取 KDBX。 |
@@ -34,12 +34,12 @@ flowchart LR
     chrome["Chrome 扩展"] <--> helper["桥接进程"]
     helper <--> mac["macOS 平台层（本地 IPC 套接字）"]
     mac <--> host["宿主 Effect/Outcome 循环"]
-    host <--> core["keelune_core"]
+    host <--> core["keeva_core"]
 ```
 
 ## 3. 平台原子能力
 
-Chrome 自动填充仅使用 `localIpcListen`、`localIpcStop`、`localIpcSend`、`localIpcClose`（对应 `localIpcConnected`、`localIpcMessage`、`localIpcDisconnected` 事件）与 `activateWindow`。完整签名、对端身份校验规则及禁用词约束见[架构边界](../architecture.md#能力清单)与[平台合约测试](../../crates/keelune_platform/tests/contract.rs)。平台只持有系统连接句柄并原样转发字节与回执，不保存会话或配对状态。
+Chrome 自动填充仅使用 `localIpcListen`、`localIpcStop`、`localIpcSend`、`localIpcClose`（对应 `localIpcConnected`、`localIpcMessage`、`localIpcDisconnected` 事件）与 `activateWindow`。完整签名、对端身份校验规则及禁用词约束见[架构边界](../architecture.md#能力清单)与[平台合约测试](../../crates/keeva_platform/tests/contract.rs)。平台只持有系统连接句柄并原样转发字节与回执，不保存会话或配对状态。
 
 ## 4. 信任、加密与协议能力
 

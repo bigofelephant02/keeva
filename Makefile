@@ -98,7 +98,7 @@ frb:
 # 应用链接的 Rust 静态库。strip 关闭见 Cargo.toml（rust-lang/rust#157750）。
 build-rust:
 	$(_ensure_dropbox_client_id)
-	MACOSX_DEPLOYMENT_TARGET=$(MACOS_TARGET) cargo build $(CARGO_ARGS) --locked -p keelune_facade --release
+	MACOSX_DEPLOYMENT_TARGET=$(MACOS_TARGET) cargo build $(CARGO_ARGS) --locked -p keeva_facade --release
 
 # 改了 Swift/Xcode 工程或要交付构建时运行。
 build-macos: sync-macos-signing build-rust
@@ -125,10 +125,10 @@ build-rust-android:
 		CC_aarch64_linux_android="$(ANDROID_NDK_BIN)/aarch64-linux-android$(ANDROID_API)-clang" \
 		AR_aarch64_linux_android="$(ANDROID_NDK_BIN)/llvm-ar" \
 		CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
-		cargo build $(CARGO_ARGS) --locked -p keelune_facade --target aarch64-linux-android --release
-	cp target/aarch64-linux-android/release/libkeelune_facade.so "$(ANDROID_JNILIBS)/arm64-v8a/libkeelune_facade.so"
+		cargo build $(CARGO_ARGS) --locked -p keeva_facade --target aarch64-linux-android --release
+	cp target/aarch64-linux-android/release/libkeeva_facade.so "$(ANDROID_JNILIBS)/arm64-v8a/libkeeva_facade.so"
 	@for abi in arm64-v8a; do \
-		"$(ANDROID_NDK_BIN)/llvm-readelf" -l "$(ANDROID_JNILIBS)/$$abi/libkeelune_facade.so" | \
+		"$(ANDROID_NDK_BIN)/llvm-readelf" -l "$(ANDROID_JNILIBS)/$$abi/libkeeva_facade.so" | \
 		python3 -c 'import sys; lines = [l for l in sys.stdin if "LOAD" in l]; aligns = [l.split()[-1] for l in lines]; print(sys.argv[1], "LOAD aligns:", aligns); assert aligns and all(int(a, 16) >= 0x4000 for a in aligns), f"16 KB alignment failed: {aligns}"' "$$abi"; \
 	done
 
@@ -166,7 +166,7 @@ COMPOUND_FIXTURE ?= $(dir $(SYNTHETIC_VAULT))with-key.kdbx
 test-ui: sync-macos-signing build-rust
 	$(_ensure_dropbox_client_id)
 	mkdir -p $(dir $(SYNTHETIC_VAULT))
-	cargo run $(CARGO_ARGS) --locked -q -p keelune_platform --example synthetic_vault -- "$(SYNTHETIC_VAULT)" "$(COMPOUND_FIXTURE)"
+	cargo run $(CARGO_ARGS) --locked -q -p keeva_platform --example synthetic_vault -- "$(SYNTHETIC_VAULT)" "$(COMPOUND_FIXTURE)"
 	cd $(DESKTOP) && $(FLUTTER) test integration_test -d macos --dart-define=SYNTHETIC_VAULT_B64=$$(base64 -i "$(SYNTHETIC_VAULT)" | tr -d "\n") --dart-define=COMPOUND_FIXTURE_B64=$$(base64 -i "$(COMPOUND_FIXTURE)" | tr -d "\n")
 
 # 打包现有签名应用。INSTALLER_IDENTITY 指定 Developer ID Installer 证书。
