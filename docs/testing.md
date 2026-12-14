@@ -35,7 +35,7 @@
 
 在 `app/` 运行 `fenv exec flutter run` 或 `fenv exec flutter build` 时，Xcode、Gradle 和 Windows CMake 会在 Flutter 编译前调用 Cargo。各模式均使用 Release Rust 库。Cargo 按需重编，失败时终止构建。修改 Rust 后请重新运行应用。Dart 热重载和热重启不会更新原生库。Windows 显式指定 `KEEVA_FACADE_DLL` 时使用该预编译库。
 
-仓库全部 31 个 Makefile `.PHONY` 目标按用途登记如下，不另起需单独记忆的散落脚本：
+仓库全部 33 个 Makefile `.PHONY` 目标按用途登记如下，不另起需单独记忆的散落脚本：
 
 | 类别 | Makefile 目标 | 作用与触发时机 |
 | --- | --- | --- |
@@ -60,8 +60,10 @@
 | macOS 构建与打包 | `make build-rust` | 编译 macOS 链接的 `target/release/libkeeva_facade.a`（关闭 strip 规避 `rust-lang/rust#157750`）。 |
 | macOS 构建与打包 | `make build-macos` | 同步签名并构建 macOS Debug `Keeva.app`，由 Xcode 调用 `build-rust`。 |
 | macOS 构建与打包 | `make build-macos-release` | 同步签名并构建 macOS Release `Keeva.app`，由 Xcode 调用 `build-rust`。 |
-| macOS 构建与打包 | `make package-macos` | 将现有 Release `Keeva.app` 与系统级 Chrome Native Messaging 主机清单打包为 `Keeva.pkg`。 |
-| macOS 构建与打包 | `make test-package-macos` | 先执行 `package-macos`，再解包校验应用签名（要求实名叶证书）、清单内容与安装路径。 |
+| macOS 构建与打包 | `make package-macos` | 将现有 Release `Keeva.app` 与系统级 Chrome Native Messaging 主机清单封装为品牌 Distribution `Keeva.pkg` 并生成 `SHA256SUMS.txt`。 |
+| macOS 构建与打包 | `make test-package-macos` | 先执行 `package-macos`，再解包校验 Distribution XML、浅/深色资源、应用签名（要求实名叶证书）、脚本、清单与 `SHA256SUMS.txt`。 |
+| Windows 打包 | `make package-windows` | 基于 `installer/spec.json` 渲染 Inno Setup 6.6+ 脚本与位图（传入 `WINDOWS_PACKAGE_ARGS=--render-only` 可在非 Windows 仅渲染校验），在 Windows 上调用 `ISCC.exe` 编包并输出 `SHA256SUMS.txt`。 |
+| Windows 打包 | `make test-package-windows` | 校验 `WINDOWS_PACKAGE_DIR` 内渲染后的 `keeva.iss`、24 位 RGB 位图、合成清单预览及产物 `SHA256SUMS.txt`。 |
 | Android 构建 | `make build-rust-android` | 交叉编译 `aarch64-linux-android` 的 `libkeeva_facade.so`，写入 `app/build/app/generated/keeva/jniLibs/arm64-v8a` 并用 `llvm-readelf` 校验 16 KB 页对齐。 |
 | Android 构建 | `make build-android` | 先执行 `build-rust-android`，再构建仅含 `arm64-v8a` ABI 的 Android Debug APK。 |
 | Android 构建 | `make build-android-release` | 先执行 `build-rust-android`，再使用外部正式签名配置构建 `arm64-v8a` Release APK（未配正式签名时明确拒绝回退 debug 签名）。 |

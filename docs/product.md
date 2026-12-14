@@ -26,9 +26,9 @@ Keeva 管理 KeePass KDBX 4.0/4.1 密码库，支持本机文件以及 Dropbox�
 
 | 平台 | 最低版本与架构要求 | 当前状态 |
 | --- | --- | --- |
-| macOS | 15.0+；仅 Apple 芯片（`arm64`） | 已接通（宿主工程、文件读写、登录钥匙串与 Touch ID、单帧屏幕扫码、系统菜单与常驻图标、Chrome 本地桥接；15.0 最低版本与签名 PKG 待实机验收） |
+| macOS | 15.0+；仅 Apple 芯片（`arm64`） | 已接通（宿主工程、文件读写、登录钥匙串与 Touch ID、单帧屏幕扫码、系统菜单与常驻图标、Chrome 本地桥接与 Distribution PKG 安装器；15.0 最低版本与正式签名公证 PKG 待实机验收） |
 | Android | 14 / API 34+；`arm64-v8a`（16 KB 页对齐） | 已接通（宿主工程、SAF 读写、Keystore 快速解锁、相册与相机扫码、`AutofillService` 与 `CredentialProviderService`；真机与互操作待人工验收） |
-| Windows | 11 22H2+；计划 `x64` / `arm64` | 宿主源码已合入（[设计文档](features/windows-host.md) 与 Win32/C++ Runner、TPM 信封、托盘与多 View 设置已合入；待 Windows 实机验收与 Inno Setup 安装器） |
+| Windows | 11 22H2+；计划 `x64` / `arm64` | 宿主源码与 Inno Setup 6.6+ 安装器模板已合入（[设计文档](features/windows-host.md)、[安装器规范](features/installer.md) 与 Win32/C++ Runner、TPM 信封、托盘、多 View 设置与安装器打包脚本已合入；待 Windows 实机编包与验收） |
 | iOS / iPadOS | 17.0+ | 规划中，尚未建立宿主 |
 | Linux | 现代桌面发行版（需 `xdg-desktop-portal` 与 Secret Service） | 规划中，尚未建立宿主 |
 
