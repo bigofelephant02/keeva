@@ -13,6 +13,7 @@
 | 类型 | 位置 | 验证内容 | 运行入口 |
 | --- | --- | --- | --- |
 | Rust 单测与假平台流程测试 | `crates/**` 内 `#[cfg(test)]` 与 `tests/` | 业务规则、KDBX 编解码保真、效果状态机、epoch/generation 撤销、仅靠 32 项原子能力跑通完整业务流程 | `make test-rust` / `make test` |
+| KeePassXC 互操作验收 | `tests/interop/` 独立 Rust 工作区 | KeePassXC CLI 和 Keeva Core 在临时目录读写合成库，核对字段和附件字节 | `make test-interop` |
 | 平台合约测试 | `crates/keeva_platform/tests/contract.rs` 及各端原生测试 | 四端能力名称与禁用词双向核对；单项原子能力的输入、回执与错误分类映射 | `make test-rust`、`make test-swift`、`make test-android` |
 | Dart / Flutter 单测与交互测试 | `app/test/`（`test` 与 `testWidgets`，注入 `RustLib.initMock`） | 宿主转发、回执映射、给定 Rust 投影下的可用操作与意图提交、焦点/忙碌/草稿及相对布局不溢出（不写死易变文案或像素值） | `make test-desktop` / `make test` |
 | Swift 原生单测 | `app/macos/` `PlatformContracts` scheme（无窗口宿主） | macOS 正式文件与登录钥匙串适配器的错误映射、句柄归还与临时文件身份 | `make test-swift` |
@@ -34,7 +35,7 @@
 
 在 `app/` 运行 `fenv exec flutter run` 或 `fenv exec flutter build` 时，Xcode、Gradle 和 Windows CMake 会在 Flutter 编译前调用 Cargo。各模式均使用 Release Rust 库。Cargo 按需重编，失败时终止构建。修改 Rust 后请重新运行应用。Dart 热重载和热重启不会更新原生库。Windows 显式指定 `KEEVA_FACADE_DLL` 时使用该预编译库。
 
-仓库全部 30 个 Makefile `.PHONY` 目标按用途登记如下，不另起需单独记忆的散落脚本：
+仓库全部 31 个 Makefile `.PHONY` 目标按用途登记如下，不另起需单独记忆的散落脚本：
 
 | 类别 | Makefile 目标 | 作用与触发时机 |
 | --- | --- | --- |
@@ -43,10 +44,11 @@
 | 细分静态门禁 | `make check-tokens` | 运行 `gen_tokens.py --check`，校验 Flutter 与 H5 令牌生成产物未过期。 |
 | 细分静态门禁 | `make check-ui` | 运行 [check_ui.py](../tools/check_ui.py)，检查页面/组件/主题零手写尺寸、零固定字重、零直接 Material 控件与共享入口约束。 |
 | 细分静态门禁 | `make check-arch` | 运行 [check_arch.py](../tools/check_arch.py) 与 Hook 自测，检查通道边界、依赖方向、禁私接 HTTP、五端禁跳测、能力登记与文档断链。 |
-| 细分静态门禁 | `make check-rust` | 运行 `cargo fmt --check` 与 workspace `cargo clippy --all-targets --locked -- -D warnings`。 |
+| 细分静态门禁 | `make check-rust` | 在根工作区与 `tests/interop/` 运行 `cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings`。 |
 | 细分静态门禁 | `make check-desktop` | 对 `lib`、`test`、`test_shots`、`integration_test` 运行 `dart format` 检查与 `flutter analyze --fatal-infos`。 |
 | 综合与细分单测 | `make test` | 依次运行 `test-rust` 与 `test-desktop`，功能完成必跑。 |
 | 综合与细分单测 | `make test-rust` | 运行 `cargo test --workspace --locked`（并行执行，确需互斥的用例在测试内加锁）。 |
+| 独立互操作验收 | `make test-interop` | KDBX 读写改动时单独运行。仅输出 CLI 版本、测试名、统计与脱敏错误。 |
 | 综合与细分单测 | `make test-desktop` | 运行 `flutter test`（覆盖 `app/test/` 下的 Dart 单测与 Widget 交互测试）。 |
 | 原生与扩展测试 | `make test-swift` | 先同步签名配置，再运行 Xcode `PlatformContracts` 原生无窗口单测并输出 `.xcresult`（零用例判失败）。 |
 | 原生与扩展测试 | `make test-android` | 运行 `./gradlew :app:testDebugUnitTest` Kotlin JVM 合约单测并统计结果（零用例判失败）。 |
@@ -68,6 +70,8 @@
 | 评审与本机运维 | `make register-chrome-dev` | 将开发版 `Keeva.app` 写入当前用户的 Chrome Native Messaging 主机清单。 |
 | 评审与本机运维 | `make unregister-chrome-dev` | 移除开发用用户级 Chrome 主机清单（验收系统级 PKG 清单前须先注销）。 |
 | 评审与本机运维 | `make uninstall-macos` | 移除已安装的 `/Applications/Keeva.app` 与系统级 Chrome 主机清单（须先获用户授权）。 |
+
+`make test-interop` 使用 `KEEVA_KEEPASSXC_CLI` 指定的可执行文件。显式配置为空、路径无效或不可执行时立即失败。仅在未设置时依次查找 `PATH` 中的 `keepassxc-cli`、`/Applications/KeePassXC.app/Contents/MacOS/keepassxc-cli` 和 `~/.cache/keeva/tools/keepassxc/KeePassXC.app/Contents/MacOS/keepassxc-cli`。缺少依赖、`--version` 失败或测试进程失败时，门禁失败。缺少测试汇总、通过总数为零、存在失败或忽略用例时，门禁也失败。`make test` 和 `make test-rust` 可独立离线运行。
 
 ## 5. Hook、UI 静态门禁与维护
 

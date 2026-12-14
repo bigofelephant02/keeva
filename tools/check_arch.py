@@ -610,6 +610,7 @@ def code_targets(root=ROOT):
         ('app/test', ('*.dart',)),
         ('app/integration_test', ('*.dart',)),
         ('crates', ('*.rs',)),
+        ('tests/interop', ('*.rs',)),
         ('app/macos', ('*.swift',)),
         ('app/android/app/src/main/kotlin', ('*.kt',)),
         ('app/android/app/src/test', ('*.kt',)),
