@@ -520,7 +520,7 @@ def check_markdown(relative, raw, root=ROOT):
 
 def doc_targets(root=ROOT):
     found = []
-    for rel in ('AGENTS.md', 'CLAUDE.md', 'README.md', 'app/README.md'):
+    for rel in ('AGENTS.md', 'CLAUDE.md', 'README.md', 'README.zh-CN.md', 'app/README.md'):
         candidate = root / rel
         if candidate.is_file():
             found.append(candidate)

@@ -348,11 +348,13 @@ class CheckArchTest(unittest.TestCase):
                     '外链 [web](https://example.com) 与锚点 [sec](#top)。\n'
                 ),
             )
+            _write(tmp, 'README.zh-CN.md', '断链 [中文不存在](docs/missing-zh.md)。\n')
             doc_problems = check_arch.check_docs(tmp)
-            self.assertEqual(len(doc_problems), 3, doc_problems)
+            self.assertEqual(len(doc_problems), 4, doc_problems)
             joined = '\n'.join(doc_problems)
             self.assertIn('KEEPLUNE_CARGO_ARGS', joined)
             self.assertIn('docs/missing.md', joined)
+            self.assertIn('docs/missing-zh.md', joined)
             self.assertIn('secret-unregistered', joined)
 
             sens_problems = check_arch.check_sensitive_files(
