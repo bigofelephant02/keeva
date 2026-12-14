@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 from noise.connection import Keypair, NoiseConnection
 
 PROTOCOL = 'Noise_XX_25519_AESGCM_SHA256'
-PROLOGUE = 'Keelune/Chrome/v1\nchrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/'
+PROLOGUE = 'Keeva/Chrome/v1\nchrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/'
 
 
 def endpoint(initiator, static, ephemeral):

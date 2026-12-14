@@ -203,8 +203,8 @@ pub(crate) fn otp_config(name: &str) -> bool {
 
 pub(crate) fn reserved_field(name: &str) -> bool {
     otp_config(name)
-        || name.eq_ignore_ascii_case("Keeplune.Type")
-        || name.eq_ignore_ascii_case("Keeplune.Icon")
+        || name.eq_ignore_ascii_case("Keeva.Type")
+        || name.eq_ignore_ascii_case("Keeva.Icon")
 }
 
 pub(crate) fn field_text(e: &EntryRef<'_>, key: &str) -> Result<Zeroizing<String>, OpenError> {
@@ -268,7 +268,7 @@ mod tests {
     #[test]
     fn internal_fields_cannot_be_listed_or_revealed_in_any_case() {
         let mut db = Database::new();
-        let names = ["kEePlUnE.tYpE", "KEEP LUNE", "kEePlUnE.iCoN"];
+        let names = ["kEeVa.tYpE", "KEEVA FIELD", "kEeVa.iCoN"];
         let id = {
             let mut root = db.root_mut();
             let mut entry = root.add_entry();

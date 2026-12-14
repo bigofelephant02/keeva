@@ -119,7 +119,7 @@ impl Database {
     /// the receipt; expiry policy, private icon fallback and resource bytes do.
     pub fn current_entry_payload_digest(&self, id: EntryId) -> Option<[u8; 32]> {
         let entry = self.entries.get(&id)?;
-        let mut out = Fingerprint::new(b"keeplune-current-entry-v1");
+        let mut out = Fingerprint::new(b"keeva-current-entry-v1");
         let mut keys: Vec<_> = entry.fields.keys().collect();
         keys.sort_unstable();
         out.bytes(&(keys.len() as u64).to_le_bytes());
@@ -168,7 +168,7 @@ impl Database {
     /// children. Callers must independently require that both child sets are empty.
     pub fn current_group_payload_digest(&self, id: GroupId) -> Option<[u8; 32]> {
         let group = self.groups.get(&id)?;
-        let mut out = Fingerprint::new(b"keeplune-current-group-v1");
+        let mut out = Fingerprint::new(b"keeva-current-group-v1");
         out.text(&group.name);
         out.optional_text(group.notes.as_deref());
         out.tags(&group.tags);
@@ -410,7 +410,7 @@ impl Database {
 mod tests {
     use super::*;
     #[test]
-    fn keeplune_exact_current_copy_preserves_private_icon_fallback_and_shared_history_resources() {
+    fn keeva_exact_current_copy_preserves_private_icon_fallback_and_shared_history_resources() {
         let mut db = Database::new();
         let root = db.root;
         let source = db.root_mut().add_entry().id();
@@ -487,7 +487,7 @@ mod tests {
         assert!(db.current_entry_payload_digest(source).is_some());
     }
     #[test]
-    fn keeplune_exact_placements_preflight_slots_cycles_and_leave_failure_unchanged() {
+    fn keeva_exact_placements_preflight_slots_cycles_and_leave_failure_unchanged() {
         let mut db = Database::new();
         let root = db.root;
         let left = db.root_mut().add_group().id();
@@ -514,7 +514,7 @@ mod tests {
         assert!(db.groups[&root].group_ids().collect::<Vec<_>>() == [left, right]);
     }
     #[test]
-    fn keeplune_payload_witness_excludes_audit_history_but_checks_protection_expiry_and_binary_bytes()
+    fn keeva_payload_witness_excludes_audit_history_but_checks_protection_expiry_and_binary_bytes()
      {
         let mut db = Database::new();
         let id = db.root_mut().add_entry().id();

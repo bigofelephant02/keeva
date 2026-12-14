@@ -137,11 +137,11 @@ impl std::fmt::Write for LimitedBuffer {
 }
 
 #[cfg(all(test, feature = "save_kdbx4"))]
-mod keeplune_tests {
+mod keeva_tests {
     use super::*;
 
     #[test]
-    fn keeplune_save_sink_bounds_capacity_and_preserves_prefix_on_refusal() {
+    fn keeva_save_sink_bounds_capacity_and_preserves_prefix_on_refusal() {
         let mut buffer = LimitedBuffer::new(5000);
         for _ in 0..5000 { buffer.write_all(&[7]).unwrap(); }
         assert!(buffer.bytes.capacity() <= 5000);
@@ -158,7 +158,7 @@ mod keeplune_tests {
     }
 
     #[test]
-    fn keeplune_save_compression_limits_include_gzip_finish_and_raw_copy() {
+    fn keeva_save_compression_limits_include_gzip_finish_and_raw_copy() {
         // Synthetic incompressible input; not a credential or cryptographic RNG.
         let mut state = 7u32;
         let source: Vec<u8> = (0..32768).map(|_| {
@@ -178,7 +178,7 @@ mod keeplune_tests {
     }
 
     #[test]
-    fn keeplune_gzip_boundaries_and_corruption() {
+    fn keeva_gzip_boundaries_and_corruption() {
         let source = vec![0u8; 1024 * 1024];
         let encoded = GZipCompression.compress(&source).unwrap();
         assert!(encoded.len() < 4096);

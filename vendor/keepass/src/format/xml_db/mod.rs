@@ -435,7 +435,7 @@ mod tests {
 
     #[cfg(feature = "save_kdbx4")]
     #[test]
-    fn keeplune_legacy_xml_gzip_binaries_share_total_budget() {
+    fn keeva_legacy_xml_gzip_binaries_share_total_budget() {
         use crate::compression::{Compression, GZipCompression};
         let compressed = GZipCompression.compress(&vec![0; 1024]).unwrap();
         let encoded = base64_engine::STANDARD.encode(compressed);
@@ -455,7 +455,7 @@ mod tests {
     struct Test<T>(T);
 
     #[test]
-    fn keeplune_parse_charge_checks_layout_growth_and_overflow() {
+    fn keeva_parse_charge_checks_layout_growth_and_overflow() {
         use crate::db::Database;
         let base = Database::xml_read_allocation_charge(0, 0, 0).unwrap();
         assert_eq!(Database::xml_read_allocation_charge(4096, 0, 0).unwrap() - base, 4096 * 8);
@@ -468,7 +468,7 @@ mod tests {
 
     #[cfg(feature = "save_kdbx4")]
     #[test]
-    fn keeplune_borrowed_sparse_attachments_preserve_current_history_and_source() {
+    fn keeva_borrowed_sparse_attachments_preserve_current_history_and_source() {
         use crate::db::{Database, DatabaseSaveError, Kdbx4SaveLimits, AttachmentId};
         let mut db = Database::new();
         db.config.kdf_config = crate::config::KdfConfig::Aes { rounds: 10 };

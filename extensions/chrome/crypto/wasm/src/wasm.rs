@@ -53,7 +53,7 @@ pub extern "C" fn noise_open(len: usize) -> i32 {
         return ERROR;
     }
     let handshake = INPUT.with_borrow(|buf| {
-        let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
+        let prologue = format!("Keeva/Chrome/v1\n{EXTENSION_ORIGIN}");
         snow::Builder::with_resolver(
             PROTOCOL.parse()?,
             Box::new(super::provider::ContributoryResolver),

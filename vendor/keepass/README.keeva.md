@@ -1,8 +1,8 @@
-# Keeplune bounded-read and preservation patch
+# Keeva bounded-read and preservation patch
 
 This directory vendors MIT-licensed `keepass` 0.17.0. `UPSTREAM.json` records the
 registry archive checksum and file hashes, verified against the cached registry
-archive when introducing this patch. `keeplune.patch` is the complete diff from
+archive when introducing this patch. `keeva.patch` is the complete diff from
 those files. The former vendor verification script was removed; a replacement
 must reverse the diff against the upstream fingerprints and reapply it byte-for-byte.
 Do not edit the baseline fingerprints when updating a local patch; regenerate the
@@ -26,7 +26,7 @@ Changes:
 
 - Opt-in `Database::parse_kdbx4_limited` for read-only KDBX 4.0/4.1 adapters. The
   caller must preflight outer headers and KDF parameters. Upstream APIs retain
-  their original behavior and are not used by Keeplune's production read path.
+  their original behavior and are not used by Keeva's production read path.
 - Bounded gzip/no-compression output, followed by an adapter validation callback
   before allocating inner-header attachments or deserializing recursive XML. The
   synchronous callback is borrowed with a Rust lifetime so an adapter can collect
@@ -108,7 +108,7 @@ stages, before the callback. Algorithms/format remain unchanged. 14 directed
 tests include read-fee arithmetic/layout growth/overflow. Fees are not allocator
 RSS or pre-authentication/KDF/decryption/decompression qualification.
 
-Keeplune session-key support adds DatabaseKey::with_password_digest for exactly
+Keeva session-key support adds DatabaseKey::with_password_digest for exactly
 one standard SHA-256 password key element. It does not add a KDF/cipher or change
 the composite-key hash. The adapter may retain this key-equivalent secret for an
 unlocked model; no plaintext password or original keyfile needs to be retained.

@@ -79,7 +79,7 @@ impl Client {
             NOW,
         );
         drive(&f.core, &mut f.platform, reply, NOW);
-        let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
+        let prologue = format!("Keeva/Chrome/v1\n{EXTENSION_ORIGIN}");
         let mut hs = Builder::new("Noise_XX_25519_AESGCM_SHA256".parse().unwrap())
             .local_private_key(&[private; 32])
             .unwrap()

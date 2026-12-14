@@ -146,12 +146,12 @@ pub(crate) fn write_hmac_block_stream_to(
 }
 
 #[cfg(all(test, feature = "save_kdbx4"))]
-mod keeplune_tests {
+mod keeva_tests {
     use super::*;
     use std::io::{self, Write};
 
     #[test]
-    fn keeplune_streamed_hmac_matches_legacy_bytes_and_reader_across_write_chunks() {
+    fn keeva_streamed_hmac_matches_legacy_bytes_and_reader_across_write_chunks() {
         let key = [7; 64];
         for length in [0, 1, 15, 16, 65535, 65536, 65537, 2 * 1024 * 1024 + 17] {
             let data: Vec<u8> = (0..length).map(|index| (index % 251) as u8).collect();
@@ -178,7 +178,7 @@ mod keeplune_tests {
     }
 
     #[test]
-    fn keeplune_streamed_hmac_handles_short_interrupted_zero_and_failed_writes() {
+    fn keeva_streamed_hmac_handles_short_interrupted_zero_and_failed_writes() {
         struct Sink {
             bytes: Vec<u8>,
             fail_at: usize,

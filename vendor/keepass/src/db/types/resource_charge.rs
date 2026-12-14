@@ -351,10 +351,10 @@ impl EntryRef<'_> {
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
-mod keeplune_tests {
+mod keeva_tests {
     use super::*;
     #[test]
-    fn keeplune_charge_counts_capacity_protection_history_and_pooled_attachment_once() {
+    fn keeva_charge_counts_capacity_protection_history_and_pooled_attachment_once() {
         let mut db = Database::new();
         let base = db.heap_allocation_charge().unwrap();
         let mut text = String::with_capacity(4096);
@@ -388,7 +388,7 @@ mod keeplune_tests {
         assert_eq!(array::<Entry>(usize::MAX), None);
     }
     #[test]
-    fn keeplune_charge_covers_other_metadata_and_retained_container_capacity() {
+    fn keeva_charge_covers_other_metadata_and_retained_container_capacity() {
         fn text() -> String {
             "x".repeat(4096)
         }

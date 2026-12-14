@@ -12,7 +12,7 @@
 
 | 类别 | 路径 | 说明 |
 | --- | --- | --- |
-| macOS 本地 Release | `app/build/macos/Build/Products/Release/Keelune.app` | 由 `make build-macos-release` 在 Apple 芯片 macOS 15.0+ 构建 |
+| macOS 本地 Release | `app/build/macos/Build/Products/Release/Keeva.app` | 由 `make build-macos-release` 在 Apple 芯片 macOS 15.0+ 构建 |
 | Android 构建产物 | `app/build/app/outputs/flutter-apk/app-debug.apk`（或 Release APK） | 由 `make build-android` / `make build-android-release` 构建，单 ABI `arm64-v8a`（16 KB 页对齐 `0x4000`） |
 | Chrome 扩展源码 | [chrome](../extensions/chrome/) | 扩展目录；构建后生成的 WASM 产物位于 `extensions/chrome/crypto/noise.wasm` |
 | 合成密码库样本 | `target/manual-acceptance/synthetic.kdbx`、`target/manual-acceptance/with-key.kdbx` | 由 [synthetic_vault.rs](../crates/keeva_platform/examples/synthetic_vault.rs) 生成，仅使用该夹具定义的合成凭据 |
@@ -26,16 +26,16 @@
 - [ ] 验证 KDBX 4.0 / 4.1 保存后与 KeePassXC 的双向兼容及验证码一致性。
 
 1. 准备 KDBX 4.0（复合凭据）与 KDBX 4.1 合成密码库副本。
-2. 在 Keelune 编辑页分别配置 6 位与 8 位合成 TOTP 并保存；再通过 Chrome 网页扫码绑定保存另一条合成条目。
+2. 在 Keeva 编辑页分别配置 6 位与 8 位合成 TOTP 并保存；再通过 Chrome 网页扫码绑定保存另一条合成条目。
 3. 用 KeePassXC 打开保存后的同一文件，核对条目 UUID、保护位、自定义字段、历史版本与附件，并在同一时间窗口比对实时验证码。
 
-**通过标准**：原字段、历史与附件完整保留，KeePassXC 计算出的实时 6 位/8 位验证码与 Keelune 一致。
+**通过标准**：原字段、历史与附件完整保留，KeePassXC 计算出的实时 6 位/8 位验证码与 Keeva 一致。
 
 ### 2. 桌面真实图片输入（选图、拖入与剪贴板）
 
-- [ ] 验证 macOS `Keelune.app` 的文件选图、拖入图片与系统剪贴板读图。
+- [ ] 验证 macOS `Keeva.app` 的文件选图、拖入图片与系统剪贴板读图。
 
-1. 启动本地 Release `Keelune.app`，打开合成库条目编辑页的 TOTP 配置面板。
+1. 启动本地 Release `Keeva.app`，打开合成库条目编辑页的 TOTP 配置面板。
 2. 依次通过文件选择器选入、鼠标拖入、系统剪贴板粘贴同一张单二维码 PNG/JPEG，核对预览确认前草稿未变更，确认后保存并在详情页查看倒计时与单次复制。
 3. 分别输入含多个二维码的图片、无二维码图片、`otpauth://hotp/` 图片及超过像素或字节预算的图片。
 
@@ -63,20 +63,20 @@
 
 ### 5. macOS 15.0 最低部署目标真机验证
 
-- [ ] 在运行 macOS 15.0 的 Apple 芯片设备上验证 `Keelune.app` Release 启动、解锁、TOTP 图片采集、屏幕单帧扫码与保存（更高版本 macOS 的测试结果不能替代此项）。
+- [ ] 在运行 macOS 15.0 的 Apple 芯片设备上验证 `Keeva.app` Release 启动、解锁、TOTP 图片采集、屏幕单帧扫码与保存（更高版本 macOS 的测试结果不能替代此项）。
 
 ### 6. 真实 Chrome 扩展网页扫码绑定
 
-- [ ] 验证真实 Chrome 扩展与本地 `Keelune.app` Release 的加密分片传输、主窗口确认与单次回填。
+- [ ] 验证真实 Chrome 扩展与本地 `Keeva.app` Release 的加密分片传输、主窗口确认与单次回填。
 
 > [!CAUTION]
 > 临时登记开发主机会写入当前用户的 Chrome Native Messaging 清单目录。操作前先确认无冲突正式登记，尽量使用隔离测试用户，验收完毕立即注销。
 
 1. 在仓库根目录临时登记本地 Release 主机并在 Chrome 加载 `extensions/chrome/`（先执行 `make build-extension` 确保 `extensions/chrome/crypto/noise.wasm` 为最新构建）：
    ```bash
-   python3 tools/macos/chrome_host.py register "$PWD/app/build/macos/Build/Products/Release/Keelune.app"
+   python3 tools/macos/chrome_host.py register "$PWD/app/build/macos/Build/Products/Release/Keeva.app"
    ```
-2. 启动 `Keelune.app` 并由用户点击扩展完成首次主动配对。
+2. 启动 `Keeva.app` 并由用户点击扩展完成首次主动配对。
 3. 打开分别以 `<img>`、`<canvas>`、`<svg>` 渲染合成二维码且含 `autocomplete="one-time-code"` 输入框的本地测试网页，从扩展工具栏或快捷键主动触发扫码。
 4. 在主窗口核对来源、发行方与账户预览（分别测试绑定已有条目二次确认与新建条目），点击「保存并填充」核对一次性回填；再分别测试网页提前跳转/关闭、取消确认与锁库后的撤销行为。
 5. 验收结束后注销临时主机登记：

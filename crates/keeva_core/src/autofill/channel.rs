@@ -127,7 +127,7 @@ pub struct Channel {
 
 impl Channel {
     pub fn new(identity: &Identity, clock: Arc<dyn crate::Clock>) -> Result<Self, ChannelError> {
-        let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
+        let prologue = format!("Keeva/Chrome/v1\n{EXTENSION_ORIGIN}");
         let handshake = Builder::new(PROTOCOL.parse()?)
             .local_private_key(identity.private.as_slice())?
             .prologue(prologue.as_bytes())?

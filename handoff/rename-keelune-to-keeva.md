@@ -3,11 +3,8 @@
 ## 1. 已定范围与迁移状态
 
 - 产品展示名为 Keeva，不设中文副名。
-- 全仓 Rust、FRB、Flutter、macOS、Android、Windows、Chrome 扩展、脚本与文档标识已迁移至 `keeva` / `Keeva` / `KEEVA_*`。
-- 有意保留的兼容性与历史标识：
-  - Noise v1 协议域分隔符 `Keelune/Chrome/v1` 与固定扩展 ID `ilbggiplepcnckedpafmnenhdgjobpab`（保留独立 Python KAT 校验）。
-  - KDBX 持久化条目自定义字段键 `Keeplune.Type` / `Keeplune.Icon` 与 `vendor/keepass/` 历史补丁文件名。
-  - `.agents/skills/keelune-mode/` 技能目录名与 `.agents/hooks.json` 钩子组名。
+- 全仓 Rust、FRB、Flutter、macOS、Android、Windows、Chrome 扩展、Noise v1 协议、KDBX 自定义字段键、vendor 补丁、`.agents/` 技能钩子、脚本与文档标识均已迁移至 `keeva` / `Keeva` / `KEEVA_*`，不保留旧名兼容层。
+- 固定扩展 ID 保持 `ilbggiplepcnckedpafmnenhdgjobpab`（由 `manifest.json` 公钥派生的无品牌哈希）；Noise v1 域分隔符已切换为 `Keeva/Chrome/v1` 并用独立 `noiseprotocol==0.3.1` 重生成 KAT。
 - 安装器方案仍待实现。H5 不证明安装、登记、配对或签名可用。
 - 本交接不保证商标或域名可用性。
 
@@ -28,6 +25,8 @@
 | Android 实际库 / JNI | `LIBRARY_NAME=keelune_facade` → `keeva_facade`；`Java_tech_taicheng_keelune_*` → `Java_tech_taicheng_keeva_*` | [SystemAutofillNative.kt](../app/android/app/src/main/kotlin/tech/taicheng/keeva/SystemAutofillNative.kt)、[android_autofill_jni.rs](../crates/keeva_facade/src/android_autofill_jni.rs)、[android_tls.rs](../crates/keeva_facade/src/android_tls.rs) |
 | 数据目录 | `Keelune` → `Keeva`，包括 LocalAppData 与信封目录 | [file_store.cpp](../app/windows/runner/file_store.cpp)、[secure_store.cpp](../app/windows/runner/secure_store.cpp) |
 | IPC / 通道 | `Keelune.` 管道、`keelune/platform[/events]` → Keeva 对应名称 | [local_ipc_transport.cpp](../app/windows/runner/local_ipc_transport.cpp)、[platform_channel.cpp](../app/windows/runner/platform_channel.cpp) |
+| Noise v1 / KDBX 键 | `Keelune/Chrome/v1` → `Keeva/Chrome/v1`；`Keeplune.Type` / `Keeplune.Icon` → `Keeva.Type` / `Keeva.Icon` | [channel.rs](../crates/keeva_core/src/autofill/channel.rs)、[template.rs](../crates/keeva_core/src/template.rs)、[view.rs](../crates/keeva_core/src/view.rs) |
+| vendor / 技能钩子 | `README.keeplune.md` / `keeplune.patch` → `README.keeva.md` / `keeva.patch`；`.agents/skills/keelune-mode/` → `.agents/skills/keeva-mode/` | [README.keeva.md](../vendor/keepass/README.keeva.md)、[hooks.json](../.agents/hooks.json) |
 | URI / Dropbox | `keelune://`、`keelune://auth/dropbox` → `keeva://`、`keeva://auth/dropbox` | [auth.rs](../crates/keeva_core/src/remote/dropbox/auth.rs)、[build.gradle.kts](../app/android/app/build.gradle.kts)、[web_auth.cpp](../app/windows/runner/web_auth.cpp) |
 
 ## 3. 执行顺序

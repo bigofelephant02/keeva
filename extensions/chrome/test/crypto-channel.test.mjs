@@ -509,7 +509,7 @@ async function createNoiseChannelHarness(t) {
         const protocolName = Buffer.from('Noise_XX_25519_AESGCM_SHA256');
         let ck = Buffer.alloc(32);
         protocolName.copy(ck);
-        let h = sha256(Buffer.concat([ck, Buffer.from(`Keelune/Chrome/v1\n${origin}/`)]));
+        let h = sha256(Buffer.concat([ck, Buffer.from(`Keeva/Chrome/v1\n${origin}/`)]));
         let step = 0;
         let k;
         let clientSendKey;

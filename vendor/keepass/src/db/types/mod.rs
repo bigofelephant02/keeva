@@ -367,11 +367,11 @@ impl Database {
 }
 
 #[cfg(all(test, feature = "save_kdbx4"))]
-mod keeplune_history_prune_tests {
+mod keeva_history_prune_tests {
     use super::*;
 
     #[test]
-    fn keeplune_draft_attachment_edits_keep_one_snapshot_and_rebuild_old_references() {
+    fn keeva_draft_attachment_edits_keep_one_snapshot_and_rebuild_old_references() {
         let mut db = Database::new();
         let id = db.root_mut().add_entry().id();
         let old = db.entry_mut(id).unwrap().add_attachment("old", Value::unprotected(vec![7])).id();
@@ -602,10 +602,10 @@ impl Database {
 }
 
 #[cfg(test)]
-mod keeplune_deletion_tests {
+mod keeva_deletion_tests {
     use super::*;
     #[test]
-    fn keeplune_bulk_delete_preserves_survivors_clears_references_and_records_every_tombstone() {
+    fn keeva_bulk_delete_preserves_survivors_clears_references_and_records_every_tombstone() {
         let mut db = Database::new();
         let root = db.root().id();
         let deleted = db.group_mut(root).unwrap().add_group().id();
@@ -649,7 +649,7 @@ mod keeplune_deletion_tests {
         assert!(db.entry(survivor).unwrap().fields.contains_key("Password"));
     }
     #[test]
-    fn keeplune_empty_group_keeps_container_and_shared_history_binary_owners() {
+    fn keeva_empty_group_keeps_container_and_shared_history_binary_owners() {
         let mut db = Database::new();
         let root = db.root().id();
         let bin = db.group_mut(root).unwrap().add_group().id();

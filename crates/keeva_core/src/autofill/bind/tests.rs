@@ -54,7 +54,7 @@ fn read_frame(client: &mut TransportState, frame: &[u8]) -> Value {
 fn pair(core: &Core, clock: Arc<dyn crate::Clock>) -> (Connection, Identity, TransportState) {
     let identity = Identity::generate().unwrap();
     let mut conn = Connection::new(&identity, clock).unwrap();
-    let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
+    let prologue = format!("Keeva/Chrome/v1\n{EXTENSION_ORIGIN}");
     let mut hs = Builder::new("Noise_XX_25519_AESGCM_SHA256".parse().unwrap())
         .local_private_key(&[0x55; 32])
         .unwrap()

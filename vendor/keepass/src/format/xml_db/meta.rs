@@ -522,7 +522,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn keeplune_preserves_master_key_change_force_once() {
+    fn keeva_preserves_master_key_change_force_once() {
         for value in ["True", "False"] {
             let xml = format!("<Meta><MasterKeyChangeForceOnce>{value}</MasterKeyChangeForceOnce></Meta>");
             let parsed: Meta = quick_xml::de::from_str(&xml).unwrap();

@@ -152,7 +152,7 @@ fn apply(
             // Retry of this exact new draft prepares the same object identifier.
             let mut entry = parent.add_entry_with_id(id).map_err(|_| WriteError::Edit)?;
             set_form(&mut entry, payload);
-            entry.set_unprotected("Keeplune.Type", template.key());
+            entry.set_unprotected("Keeva.Type", template.key());
         }
         return apply_attachments(database, id, &[], additions);
     };

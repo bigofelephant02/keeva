@@ -1,11 +1,11 @@
 # macOS 自签名与 Chrome IPC 修复交接
 
 交接时间：2026-12-11 23:03（UTC+8）。
-工作区：Keelune；本轮改动未提交。
+工作区：Keeva；本轮改动未提交。
 用户要求暂停执行并交接。
 
 > [!WARNING]
-> 当前 [Keelune.pkg](file:///Users/taicheng/dev/source/taicheng/keelune/target/package/Keelune.pkg) 仍是 21:57 生成的旧沙箱包。
+> 当前 [Keeva.pkg](file:///Users/taicheng/dev/source/taicheng/keeva/target/package/Keeva.pkg) 仍是 21:57 生成的旧沙箱包。
 > 本轮没有重编 Release 应用，也没有生成新安装包。
 > 不得把旧产物或旧验包日志当成本轮修复的通过证据。
 
@@ -50,29 +50,29 @@
 
 | 文件 | 本轮改动 |
 | --- | --- |
-| [Release.entitlements](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Runner/Release.entitlements) | 仅保留 `com.apple.security.cs.disable-library-validation=true`；移除 App Sandbox 与文件、网络临时例外。 |
-| [DebugProfile.entitlements](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Runner/DebugProfile.entitlements) | 仅保留 `cs.allow-jit=true` 与 `cs.disable-library-validation=true`。 |
-| [Helper.entitlements](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Helper/Helper.entitlements) | 改为空权限字典；保留文件。 |
-| [Host.entitlements](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/RunnerTests/Host/Host.entitlements) | 测试宿主改为空权限字典。 |
-| [project.pbxproj](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Runner.xcodeproj/project.pbxproj) | Runner 与 Helper 三配置均启用 `ENABLE_HARDENED_RUNTIME`；两者 Release 禁止注入基础权限。测试宿主不启用 runtime，用于拒绝负样本。 |
-| [ScopedFiles.swift](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Runner/ScopedFiles.swift) | 创建与解析普通文件书签；移除 security scope 操作。授权表改为 `[String: URL]`，删 `NewFileGrant` 与 `withExtendedLifetime`。原子发布、权限、文件身份与符号链接保护保持不变。 |
-| [FileChannelHandler.swift](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Runner/FileChannelHandler.swift) | Finder 显示操作使用普通书签；保留可达性检查、主线程回调与错误映射。 |
-| [LocalIPCTransport.swift](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Shared/LocalIPCTransport.swift) | 移除对端沙箱权限检查；对同一 audit-token `SecCode` 请求动态签名信息，核对 `valid` 与 `runtime`。 |
-| [LocalIPCTests.swift](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/RunnerTests/LocalIPCTests.swift) | 更新无 Hardened Runtime 测试宿主的拒绝测试名称与说明。此负样本不证明生产正样本联通。 |
-| [PlatformChannelHandlersTests.swift](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/RunnerTests/PlatformChannelHandlersTests.swift) | Finder 回调目标断言对双方 URL 调用 `resolvingSymlinksInPath()`，处理 `/var` 与 `/private/var` 别名。未更改产品代码以适配测试。 |
-| [test_package.py](file:///Users/taicheng/dev/source/taicheng/keelune/tools/macos/test_package.py) | 检查双方 runtime 标志；精确比较 Release 权限字典；删除重复深验。主应用仅允许 LV 例外，Helper 必须为空权限。 |
-| [architecture.md](file:///Users/taicheng/dev/source/taicheng/keelune/docs/architecture.md) | 本轮只更新本地 IPC 的非沙箱与 runtime 契约。 |
+| [Release.entitlements](file:///Users/taicheng/dev/source/taicheng/keeva/app/macos/Runner/Release.entitlements) | 仅保留 `com.apple.security.cs.disable-library-validation=true`；移除 App Sandbox 与文件、网络临时例外。 |
+| [DebugProfile.entitlements](file:///Users/taicheng/dev/source/taicheng/keeva/app/macos/Runner/DebugProfile.entitlements) | 仅保留 `cs.allow-jit=true` 与 `cs.disable-library-validation=true`。 |
+| [Helper.entitlements](file:///Users/taicheng/dev/source/taicheng/keeva/app/macos/Helper/Helper.entitlements) | 改为空权限字典；保留文件。 |
+| [Host.entitlements](file:///Users/taicheng/dev/source/taicheng/keeva/app/macos/RunnerTests/Host/Host.entitlements) | 测试宿主改为空权限字典。 |
+| [project.pbxproj](file:///Users/taicheng/dev/source/taicheng/keeva/app/macos/Runner.xcodeproj/project.pbxproj) | Runner 与 Helper 三配置均启用 `ENABLE_HARDENED_RUNTIME`；两者 Release 禁止注入基础权限。测试宿主不启用 runtime，用于拒绝负样本。 |
+| [ScopedFiles.swift](file:///Users/taicheng/dev/source/taicheng/keeva/app/macos/Runner/ScopedFiles.swift) | 创建与解析普通文件书签；移除 security scope 操作。授权表改为 `[String: URL]`，删 `NewFileGrant` 与 `withExtendedLifetime`。原子发布、权限、文件身份与符号链接保护保持不变。 |
+| [FileChannelHandler.swift](file:///Users/taicheng/dev/source/taicheng/keeva/app/macos/Runner/FileChannelHandler.swift) | Finder 显示操作使用普通书签；保留可达性检查、主线程回调与错误映射。 |
+| [LocalIPCTransport.swift](file:///Users/taicheng/dev/source/taicheng/keeva/app/macos/Shared/LocalIPCTransport.swift) | 移除对端沙箱权限检查；对同一 audit-token `SecCode` 请求动态签名信息，核对 `valid` 与 `runtime`。 |
+| [LocalIPCTests.swift](file:///Users/taicheng/dev/source/taicheng/keeva/app/macos/RunnerTests/LocalIPCTests.swift) | 更新无 Hardened Runtime 测试宿主的拒绝测试名称与说明。此负样本不证明生产正样本联通。 |
+| [PlatformChannelHandlersTests.swift](file:///Users/taicheng/dev/source/taicheng/keeva/app/macos/RunnerTests/PlatformChannelHandlersTests.swift) | Finder 回调目标断言对双方 URL 调用 `resolvingSymlinksInPath()`，处理 `/var` 与 `/private/var` 别名。未更改产品代码以适配测试。 |
+| [test_package.py](file:///Users/taicheng/dev/source/taicheng/keeva/tools/macos/test_package.py) | 检查双方 runtime 标志；精确比较 Release 权限字典；删除重复深验。主应用仅允许 LV 例外，Helper 必须为空权限。 |
+| [architecture.md](file:///Users/taicheng/dev/source/taicheng/keeva/docs/architecture.md) | 本轮只更新本地 IPC 的非沙箱与 runtime 契约。 |
 
 > [!IMPORTANT]
 > 工作区还存在同期外部重构。
-> 涉及 [architecture.md](file:///Users/taicheng/dev/source/taicheng/keelune/docs/architecture.md)、[Makefile](file:///Users/taicheng/dev/source/taicheng/keelune/Makefile)、[.agents](file:///Users/taicheng/dev/source/taicheng/keelune/.agents)、[check_arch.py](file:///Users/taicheng/dev/source/taicheng/keelune/tools/check_arch.py) 与 [test_check_arch_and_hooks.py](file:///Users/taicheng/dev/source/taicheng/keelune/tools/test_check_arch_and_hooks.py)。
+> 涉及 [architecture.md](file:///Users/taicheng/dev/source/taicheng/keeva/docs/architecture.md)、[Makefile](file:///Users/taicheng/dev/source/taicheng/keeva/Makefile)、[.agents](file:///Users/taicheng/dev/source/taicheng/keeva/.agents)、[check_arch.py](file:///Users/taicheng/dev/source/taicheng/keeva/tools/check_arch.py) 与 [test_check_arch_and_hooks.py](file:///Users/taicheng/dev/source/taicheng/keeva/tools/test_check_arch_and_hooks.py)。
 > 不得还原这些外部改动，也不得将其全部算入本次提交。
 > 架构文档从 324 行改为精简版；本轮仅调整 IPC 行，保留外部重写。
 
 ## 3. Thermos 独立审查与修正状态
 
 两路审查员与原编写代理不同，均执行只读审查。
-已完整读取后来新建的 [thermos/SKILL.md](file:///Users/taicheng/dev/source/taicheng/keelune/.agents/skills/thermos/SKILL.md)。
+已完整读取后来新建的 [thermos/SKILL.md](file:///Users/taicheng/dev/source/taicheng/keeva/.agents/skills/thermos/SKILL.md)。
 两路均未报告明确的 P0/P1。
 
 审查会话：
@@ -99,7 +99,7 @@ C 原型使用 `SecStaticCodeRef`，文档却要求动态调用传 `SecCodeRef`�
 
 | 检查 | 已观测结果 |
 | --- | --- |
-| 旧包回归检查 | 修改验包测试后运行，因 `Missing Hardened Runtime: Keelune.app` 失败；符合预期红测。 |
+| 旧包回归检查 | 修改验包测试后运行，因 `Missing Hardened Runtime: Keeva.app` 失败；符合预期红测。 |
 | 最新 `make test-swift` | 最后 3 处修正后重新运行，退出码 0；`99 passed, 0 skipped`。 |
 | `plutil -lint` | 四份权限文件与 Xcode 工程配置通过。 |
 | `git diff --check` | 各次本轮代码修改通过。 |
@@ -115,26 +115,26 @@ C 原型使用 `SecStaticCodeRef`，文档却要求动态调用传 `SecCodeRef`�
 最新收尾钩子报告（不是主代理手动重跑）：
 - 自测执行 32 项，仅 `test_real_repo_code_targets_pass_under_budget` 失败。
 - 架构代码扫描耗时 `0.310s`，测试要求 `<0.250s`。
-- 失败位于 [test_check_arch_and_hooks.py](file:///Users/taicheng/dev/source/taicheng/keelune/tools/test_check_arch_and_hooks.py#L319)。
+- 失败位于 [test_check_arch_and_hooks.py](file:///Users/taicheng/dev/source/taicheng/keeva/tools/test_check_arch_and_hooks.py#L319)。
 - 本轮没有修改该工具自测，也没有放宽时限。
 - 该报告不证明此前其他失败在最终工作区均已稳定修复；下一会话需重跑完整门禁。
 
-最新原生结果：[CD91698E-6E8B-4C19-8B26-4B2243328DDB.xcresult](file:///Users/taicheng/dev/source/taicheng/keelune/target/native-tests/CD91698E-6E8B-4C19-8B26-4B2243328DDB.xcresult)。
+最新原生结果：[CD91698E-6E8B-4C19-8B26-4B2243328DDB.xcresult](file:///Users/taicheng/dev/source/taicheng/keeva/target/native-tests/CD91698E-6E8B-4C19-8B26-4B2243328DDB.xcresult)。
 
 本轮日志：
-- [test-swift.stdout.log](file:///Users/taicheng/dev/source/taicheng/keelune/target/package/logs/test-swift.stdout.log)；[test-swift.stderr.log](file:///Users/taicheng/dev/source/taicheng/keelune/target/package/logs/test-swift.stderr.log)。
-- [check.stdout.log](file:///Users/taicheng/dev/source/taicheng/keelune/target/package/logs/check.stdout.log)；[check.stderr.log](file:///Users/taicheng/dev/source/taicheng/keelune/target/package/logs/check.stderr.log)。
-- [check-rust.stdout.log](file:///Users/taicheng/dev/source/taicheng/keelune/target/package/logs/check-rust.stdout.log)；[check-rust.stderr.log](file:///Users/taicheng/dev/source/taicheng/keelune/target/package/logs/check-rust.stderr.log)。
-- [check-desktop.stdout.log](file:///Users/taicheng/dev/source/taicheng/keelune/target/package/logs/check-desktop.stdout.log)；[check-desktop.stderr.log](file:///Users/taicheng/dev/source/taicheng/keelune/target/package/logs/check-desktop.stderr.log)。
+- [test-swift.stdout.log](file:///Users/taicheng/dev/source/taicheng/keeva/target/package/logs/test-swift.stdout.log)；[test-swift.stderr.log](file:///Users/taicheng/dev/source/taicheng/keeva/target/package/logs/test-swift.stderr.log)。
+- [check.stdout.log](file:///Users/taicheng/dev/source/taicheng/keeva/target/package/logs/check.stdout.log)；[check.stderr.log](file:///Users/taicheng/dev/source/taicheng/keeva/target/package/logs/check.stderr.log)。
+- [check-rust.stdout.log](file:///Users/taicheng/dev/source/taicheng/keeva/target/package/logs/check-rust.stdout.log)；[check-rust.stderr.log](file:///Users/taicheng/dev/source/taicheng/keeva/target/package/logs/check-rust.stderr.log)。
+- [check-desktop.stdout.log](file:///Users/taicheng/dev/source/taicheng/keeva/target/package/logs/check-desktop.stdout.log)；[check-desktop.stderr.log](file:///Users/taicheng/dev/source/taicheng/keeva/target/package/logs/check-desktop.stderr.log)。
 
-旧 [Keelune.pkg](file:///Users/taicheng/dev/source/taicheng/keelune/target/package/Keelune.pkg) 约 21 MiB。
+旧 [Keeva.pkg](file:///Users/taicheng/dev/source/taicheng/keeva/target/package/Keeva.pkg) 约 21 MiB。
 之前读取的 SHA-256 为 `b57de335749916105fd4422c42d6af320689ce353b3f85e71b482c02ef9874dc`。
 该值只标识旧包，不代表本轮修复。
 旧 Release 应用与旧构建、验包日志也未刷新。
 
 ## 5. 下一会话直接接续
 
-先读取本交接，再读取当前 [AGENTS.md](file:///Users/taicheng/dev/source/taicheng/keelune/AGENTS.md)、[keelune-mode](file:///Users/taicheng/dev/source/taicheng/keelune/.agents/skills/keelune-mode/SKILL.md) 与 [testing.md](file:///Users/taicheng/dev/source/taicheng/keelune/docs/testing.md)。
+先读取本交接，再读取当前 [AGENTS.md](file:///Users/taicheng/dev/source/taicheng/keeva/AGENTS.md)、[keeva-mode](file:///Users/taicheng/dev/source/taicheng/keeva/.agents/skills/keeva-mode/SKILL.md) 与 [testing.md](file:///Users/taicheng/dev/source/taicheng/keeva/docs/testing.md)。
 核对当前未提交差异，保护其他会话改动。
 只用合成数据库与合成凭据。
 
@@ -143,9 +143,9 @@ C 原型使用 `SecStaticCodeRef`，文档却要求动态调用传 `SecCodeRef`�
 1. 运行完整门禁。
 
    ```sh
-   KEELUNE_CARGO_ARGS='--config config/cargo-china.toml' make check &&
-   KEELUNE_CARGO_ARGS='--config config/cargo-china.toml' make test &&
-   KEELUNE_CARGO_ARGS='--config config/cargo-china.toml' make test-extension
+   KEEVA_CARGO_ARGS='--config config/cargo-china.toml' make check &&
+   KEEVA_CARGO_ARGS='--config config/cargo-china.toml' make test &&
+   KEEVA_CARGO_ARGS='--config config/cargo-china.toml' make test-extension
    ```
 
    分别保留 stdout/stderr。
@@ -155,7 +155,7 @@ C 原型使用 `SecStaticCodeRef`，文档却要求动态调用传 `SecCodeRef`�
 2. 重编 Rust 与 macOS Release。
 
    ```sh
-   KEELUNE_CARGO_ARGS='--config config/cargo-china.toml' make build-rust \
+   KEEVA_CARGO_ARGS='--config config/cargo-china.toml' make build-rust \
      > target/package/logs/build-rust.stdout.log \
      2> target/package/logs/build-rust.stderr.log
    (cd app && fenv exec flutter build macos --release \
@@ -172,7 +172,7 @@ C 原型使用 `SecStaticCodeRef`，文档却要求动态调用传 `SecCodeRef`�
    make test-package-macos \
      > target/package/logs/test-package-macos.stdout.log \
      2> target/package/logs/test-package-macos.stderr.log
-   shasum -a 256 target/package/Keelune.pkg
+   shasum -a 256 target/package/Keeva.pkg
    ```
 
    核对验包成功输出。
@@ -183,25 +183,25 @@ C 原型使用 `SecStaticCodeRef`，文档却要求动态调用传 `SecCodeRef`�
 
 4. 补独立增量复审并交付。
 
-   复审范围为 [LocalIPCTransport.swift](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Shared/LocalIPCTransport.swift)、[ScopedFiles.swift](file:///Users/taicheng/dev/source/taicheng/keelune/app/macos/Runner/ScopedFiles.swift) 与 [test_package.py](file:///Users/taicheng/dev/source/taicheng/keelune/tools/macos/test_package.py)。
+   复审范围为 [LocalIPCTransport.swift](file:///Users/taicheng/dev/source/taicheng/keeva/app/macos/Shared/LocalIPCTransport.swift)、[ScopedFiles.swift](file:///Users/taicheng/dev/source/taicheng/keeva/app/macos/Runner/ScopedFiles.swift) 与 [test_package.py](file:///Users/taicheng/dev/source/taicheng/keeva/tools/macos/test_package.py)。
    本会话审查子代理将结束；下一会话启动新的独立只读审查员。
    不自动安装、启动或提交。
 
 ## 6. 用户实机安装与迁移验收
 
 > [!WARNING]
-> 关闭产品 App Sandbox 后，应用数据目录改为 [Application Support/keelune](file:///Users/taicheng/Library/Application%20Support/keelune)。
+> 关闭产品 App Sandbox 后，应用数据目录改为 [Application Support/keeva](file:///Users/taicheng/Library/Application%20Support/keeva)。
 > 本轮未实现旧容器设置的自动迁移。
 > 密码库文件不应被清理；需要用户重新打开。
 
 仅在新包完成构建、验包后执行：
 1. 保存旧应用的未提交内容。
-2. 正常退出旧 Keelune。
+2. 正常退出旧 Keeva。
 3. 由用户安装新包。
 4. 由用户启动应用。
 5. 重新打开密码库。
 6. 重新启用 Chrome 自动填充。
-7. 检查 [ipc.sock](file:///Users/taicheng/Library/Caches/tech.taicheng.keelune.ipc/ipc.sock) 是否生成。
+7. 检查 [ipc.sock](file:///Users/taicheng/Library/Caches/tech.taicheng.keeva.ipc/ipc.sock) 是否生成。
 8. 验收 Chrome 配对与填充。
 9. 验收登录钥匙串与 Touch ID。
 

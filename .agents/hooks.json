@@ -1,5 +1,5 @@
 {
-  "keelune-routing": {
+  "keeva-routing": {
     "SessionStart": [
       {
         "type": "command",
@@ -8,7 +8,7 @@
       }
     ]
   },
-  "keelune-safety": {
+  "keeva-safety": {
     "PreToolUse": [
       {
         "matcher": "run_command|read_file|edit_file|write_file|mcp_agy-fast_fast_.*|call_mcp_tool",
@@ -22,7 +22,7 @@
       }
     ]
   },
-  "keelune-fast-checks": {
+  "keeva-fast-checks": {
     "PostToolUse": [
       {
         "matcher": "edit_file|write_file",

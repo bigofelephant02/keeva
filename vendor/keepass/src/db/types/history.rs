@@ -40,12 +40,12 @@ impl History {
 }
 
 #[cfg(test)]
-mod keeplune_tests {
+mod keeva_tests {
     use super::*;
     use crate::db::{fields, GroupId, Value};
 
     #[test]
-    fn keeplune_append_keeps_chronology_without_nested_history() {
+    fn keeva_append_keeps_chronology_without_nested_history() {
         let parent = GroupId::new();
         let mut first = Entry::new(parent);
         first

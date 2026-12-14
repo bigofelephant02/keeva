@@ -45,6 +45,6 @@
 | 改动范围 | 审查重点 |
 | --- | --- |
 | 文档与工具配置 | 核对代码事实源、相对链接、32 项能力名与 30 个 Makefile 目标。 |
-| UI 与共享组件 | 数值只从 [tokens.json](../design/tokens.json) 生成；新界面先评 H5，已有页面跑 `make shots`；按 [ui-parity.md](../.agents/skills/keelune-mode/playbooks/ui-parity.md) 检查共享组件、响应式断点与焦点返回。 |
+| UI 与共享组件 | 数值只从 [tokens.json](../design/tokens.json) 生成；新界面先评 H5，已有页面跑 `make shots`；按 [ui-parity.md](../.agents/skills/keeva-mode/playbooks/ui-parity.md) 检查共享组件、响应式断点与焦点返回。 |
 | 业务、桥接与平台 | 沿完整调用链定位 Rust 决策点；确认换 UI 或加平台可复用同一流程；至少覆盖一个失败或撤销场景。 |
 | 产品规则 | 先更新规范并经用户确认，再按确认的契约实现与测试。 |

@@ -28,7 +28,7 @@ description: "跨层与跨模块架构设计器：在写代码前追踪调用链
    - **单一执行路径：** 同一件事只有一条正式通道，不留新旧并存的双轨分支。
    - **最小调用方知情面：** 调用方无需了解底层传输细节、句柄生命周期或内部阶段顺序。
    - **非法状态不可表示：** 用 Rust `enum` 与专属新类型（Newtype）在编译期封死矛盾布尔组合与参数混传。
-   若发现旧代码已在同一处反复打特判补丁，按 [redesign-from-first-principles](../keelune-mode/principles/redesign-from-first-principles.md) 直接重塑模型。面对重大或争议极强的设计，改走 [arena](../arena/SKILL.md) 并行竞标。
+   若发现旧代码已在同一处反复打特判补丁，按 [redesign-from-first-principles](../keeva-mode/principles/redesign-from-first-principles.md) 直接重塑模型。面对重大或争议极强的设计，改走 [arena](../arena/SKILL.md) 并行竞标。
 
 4. **平台原子能力前置登记（仅在触及平台操作时执行）**
    核对新操作是否全部满足五项原子条件：纯操作系统名词（无 `BANNED_WORDS` 业务词）、单次系统调用、不持有业务状态且不比较 `token`、如实返回原始结果或结构化错误（不重试、不伪造成功、不拼用户文案）、仅看清单即可独立实现。

@@ -13,7 +13,7 @@ description: "双路独立核武代码审查器：在单回合内并行派发安
    确定本次待审范围（用户指定文件集，或当前分支相对于基线分支 `main` 含未提交工作区的完整 diff）以及本次改动的预期目标。
 
 2. **单回合双路并行派发只读审查员**
-   在同一回合内并行调用两次 `invoke_subagent`，均传 `TypeName: "research"`（只读沙箱，省略 `Model` 参数以继承父模型），`Prompt` 第一行必须写 `先用 read_file 完整读取 /Users/taicheng/dev/source/taicheng/keelune/.agents/skills/keelune-mode/worker.md`，把相同的 diff 范围与改动目标交给两路审查员：
+   在同一回合内并行调用两次 `invoke_subagent`，均传 `TypeName: "research"`（只读沙箱，省略 `Model` 参数以继承父模型），`Prompt` 第一行必须写 `先用 read_file 完整读取当前仓库的 .agents/skills/keeva-mode/worker.md`，把相同的 diff 范围与改动目标交给两路审查员：
 
    ### 路 A：`Role: "Thermo Security & First-Principle Reviewer"`（核武安全与边界审查员）
    - **严格限定范围：** 只报告本次新增或修改代码直接引入或触发的缺陷与破坏风险，不拿未触及的无关旧代码充数；若某项行为变更正是本次需求明确授权的目标且影响面受控，不误报阻塞。
