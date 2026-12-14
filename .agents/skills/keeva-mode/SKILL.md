@@ -5,7 +5,9 @@ description: "Keeva 开发总调度器：负责首轮目标对齐、反讨好自
 
 # Keeva 总调度器
 
-本技能统领 Keeva 仓库的日常研发调度。所有指令均直接使用 Antigravity 原生工具：`read_file`、`write_file`、`edit_file`、`mcp_agy-fast_fast_*`、`run_command`、`invoke_subagent`、`update_steps` 与 `ask_question`。
+接手 GitHub Issue 或使用 T3 Code 编排开发时，主代理先读 [Issue 与模型编排](orchestrator.md)。执行代理按 [工作契约](worker.md) 和简报推进。
+
+剧本中的工具名和参数沿用 Antigravity。T3 使用当前宿主的文件、计划、验证和问答工具。T3 的委派、模型和工作区参数以编排规则为准。
 
 ## 首轮对齐与直接推进
 
@@ -38,7 +40,7 @@ description: "Keeva 开发总调度器：负责首轮目标对齐、反讨好自
 多文件修改在扇出执行前统一核对**四项吞吐检查点**（单文件小改或纯只读任务记 `n/a`）：
 1. **阻塞前置门禁先行。** 能力清单、`make tokens`、`make frb` 与共享类型等前置门禁先跑绿再扇出。
 2. **不相交工作流并行。** 互不重叠的模块并行推进，同文件修改保持串行。
-3. **共享可变状态物理隔离。** 按 [共享可变状态先拆分再串行](principles/separate-before-serializing-shared-state.md) 拆分目标路径，并行写文件子代理一律传 `Workspace: "share"`。
+3. **共享可变状态物理隔离。** 按 [共享可变状态先拆分再串行](principles/separate-before-serializing-shared-state.md) 拆分目标路径，按下方子代理纪律选择工作区。
 4. **最小安全拆解。** 若单执行者一次做完耦合更低、边界更干净，直接单人执行并写明理由。
 
 ## 专项技能触发器
@@ -51,9 +53,8 @@ description: "Keeva 开发总调度器：负责首轮目标对齐、反讨好自
 
 ## 子代理纪律
 
-- **必读契约首行注入。** 每次调用 `invoke_subagent`，`Prompt` 第一行必须原样写：`先用 read_file 完整读取当前仓库的 .agents/skills/keeva-mode/worker.md`（见 [worker.md](worker.md)）。
-- **原生类型与模型继承。** 只用原生 `TypeName: "self"`（需编辑文件或跑命令）或 `TypeName: "research"`（纯只读检索与审查），绝不填写自定义代理名以免触发额外计费；默认省略 `Model` 参数以继承父模型。
-- **物理隔离并行写入。** 并行派发多个写文件子代理、或主代理与子代理同时操作仓库时，必须传入 `Workspace: "share"` 隔离工作区副本；纯只读子代理保持默认 `inherit`。
+- **Antigravity 原生委派。** `invoke_subagent` 的 `Prompt` 首行原样写 `先用 read_file 完整读取当前仓库的 .agents/skills/keeva-mode/worker.md`。随后确认仓库可读。用 `TypeName: "self"` 执行，`TypeName: "research"` 只读。默认省略 `Model` 继承父模型。并行写入传 `Workspace: "share"` 隔离副本，只读保持 `inherit`。
+- **T3 委派。** 按 [Issue 与模型编排](orchestrator.md) 指定执行模型。并行写入使用 `worktree` 隔离副本。
 - **主代理独占所有权与独立审查门禁。** 主代理亲自把控架构设计、逐行审阅子代理产出的 diff、合并代码并运行最终 `make check && make test`。独立审查（[thermos](../thermos/SKILL.md)）绝不能由编写该代码的代理自审，测试全绿也不充当独立审查结论；若受环境限制无法派发独立审查子代理，必须在步骤与汇报中如实标注独立审查未执行。
 
 ## 工程原则索引与引用铁律
