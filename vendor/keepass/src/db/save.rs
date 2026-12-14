@@ -188,11 +188,11 @@ pub enum DatabaseSaveError {
 }
 
 #[cfg(test)]
-mod keeplune_tests {
+mod keeva_tests {
     use super::*;
 
     #[test]
-    fn keeplune_limited_save_handles_xml_escaping_payload_and_compressed_boundaries() {
+    fn keeva_limited_save_handles_xml_escaping_payload_and_compressed_boundaries() {
         let mut db = Database::new();
         db.config.kdf_config = crate::config::KdfConfig::Aes { rounds: 10 };
         {

@@ -142,7 +142,7 @@ impl Template {
 
     /// Protected type metadata must never affect public entry projections.
     pub(crate) fn from_entry(entry: &EntryRef<'_>) -> Option<Self> {
-        let value = entry.fields.get("Keeplune.Type")?;
+        let value = entry.fields.get("Keeva.Type")?;
         if value.is_protected() {
             return None;
         }

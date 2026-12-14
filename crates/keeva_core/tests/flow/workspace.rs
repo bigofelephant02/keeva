@@ -57,7 +57,7 @@ fn model() -> Database {
         duplicate.name = "level4".into();
         let mut e = duplicate.add_entry();
         e.set_unprotected(fields::TITLE, "Sibling");
-        e.set_unprotected("Keeplune.Type", "secureNote");
+        e.set_unprotected("Keeva.Type", "secureNote");
         e.set_unprotected(fields::NOTES, "synthetic note");
         e.tags.push("private-tag".into());
     }
@@ -102,9 +102,9 @@ fn browse_exposes_only_known_unprotected_templates() {
         entry.set_unprotected(fields::TITLE, index.to_string());
         if let Some(value) = key {
             if *protected {
-                entry.set_protected("Keeplune.Type", *value);
+                entry.set_protected("Keeva.Type", *value);
             } else {
-                entry.set_unprotected("Keeplune.Type", *value);
+                entry.set_unprotected("Keeva.Type", *value);
             }
         }
     }
@@ -1365,21 +1365,21 @@ fn workspace_projections_include_entry_glyph_stable_tone_sections_remove_menu_an
 
         let mut card = root.add_entry();
         card.set_unprotected(fields::TITLE, "Template Card");
-        card.set_unprotected("Keeplune.Type", "bankCard");
+        card.set_unprotected("Keeva.Type", "bankCard");
         card.set_icon_builtin(0);
 
         let mut server = root.add_entry();
         server.set_unprotected(fields::TITLE, "Template Server");
-        server.set_unprotected("Keeplune.Type", "server");
+        server.set_unprotected("Keeva.Type", "server");
 
         let mut identity = root.add_entry();
         identity.set_unprotected(fields::TITLE, "Template Identity");
-        identity.set_unprotected("Keeplune.Type", "identity");
+        identity.set_unprotected("Keeva.Type", "identity");
         identity.set_icon_builtin(44);
 
         let mut note = root.add_entry();
         note.set_unprotected(fields::TITLE, "Template Note");
-        note.set_unprotected("Keeplune.Type", "secureNote");
+        note.set_unprotected("Keeva.Type", "secureNote");
 
         let mut wifi = root.add_entry();
         wifi.set_unprotected(fields::TITLE, "Icon Wifi");

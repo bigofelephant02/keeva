@@ -143,7 +143,7 @@ impl std::fmt::Debug for DatabaseKey {
     }
 }
 impl DatabaseKey {
-    /// Keeplune: accept exactly the standard SHA-256 password key element.
+    /// Keeva: accept exactly the standard SHA-256 password key element.
     /// This is key-equivalent secret material, not a new KDF or encryption mode.
     /// Callers may retain it only for an unlocked session and must zeroize it.
     pub fn with_password_digest(mut self, digest: [u8; 32]) -> Self {
@@ -390,12 +390,12 @@ mod key_tests {
 }
 
 #[cfg(test)]
-mod keeplune_session_key_tests {
+mod keeva_session_key_tests {
     use super::*;
     fn assert_zeroize_on_drop<T: ZeroizeOnDrop>(_value: &T) {}
 
     #[test]
-    fn keeplune_password_digest_matches_key_elements_and_is_redacted() {
+    fn keeva_password_digest_matches_key_elements_and_is_redacted() {
         for password in ["", "synthetic-session", "合成🗝️"] {
             let digest = calculate_sha256(&[password.as_bytes()]);
             let plain = DatabaseKey::new().with_password(password);

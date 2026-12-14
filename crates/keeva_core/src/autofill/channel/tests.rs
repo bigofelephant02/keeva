@@ -38,7 +38,7 @@ fn chrome_v1_responder_vectors() {
     let client_static = std::array::from_fn(|n| n as u8);
     let client_public = MontgomeryPoint::mul_base_clamped(client_static).to_bytes();
     identity.clients.insert(client_public, [4; 16]);
-    let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
+    let prologue = format!("Keeva/Chrome/v1\n{EXTENSION_ORIGIN}");
     let handshake = Builder::new(PROTOCOL.parse().unwrap())
         .local_private_key(identity.private.as_slice())
         .unwrap()
@@ -56,11 +56,11 @@ fn chrome_v1_responder_vectors() {
     let step = ch.receive(&first, &identity).unwrap();
     assert_eq!(
         hex::encode(body(&step.outbound[0])),
-        "675dd574ed7789310b3d2e7681f3790b466c773b1521fecf36577958371ea52f612b92700b6794bc8668390588f9b69aaa554b7ccdbe3ec346313aca7e5165aace207dcf1ae219de79f258884acc4f085004115a91123093cd73b00b7dfeeb8e4b1e6ef9"
+        "675dd574ed7789310b3d2e7681f3790b466c773b1521fecf36577958371ea52f612b92700b6794bc8668390588f9b69aaa554b7ccdbe3ec346313aca7e5165aa34a31d8be065cc4184769e6782802b465004115a0403d4f94ce48b1a2e1272b7b557bf26"
     );
     let last = inbound(
         Kind::Handshake,
-        "c84510cdb41da99f2d84ead62432d2e3c5d5999ac4f4831b8ed64a162324fa728fda384d5677445d27662cbd3de2d29a228f33ad7bf44912236fac8a8a99ba34",
+        "c84510cdb41da99f2d84ead62432d2e3c5d5999ac4f4831b8ed64a162324fa722f24c82a70ded63fd355890afedd4a8277d5ee0563858ca13dd34618256bf49c",
     );
     assert!(ch.receive(&last, &identity).unwrap().outbound.is_empty());
     let auth = inbound(
@@ -110,7 +110,7 @@ impl Exchange {
 
     fn with_clock(identity: &Identity, private: &[u8; 32], clock: Arc<FakeClock>) -> Self {
         let mut ch = Channel::new(identity, clock.clone()).unwrap();
-        let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
+        let prologue = format!("Keeva/Chrome/v1\n{EXTENSION_ORIGIN}");
         let mut hs = Builder::new(PROTOCOL.parse().unwrap())
             .local_private_key(private)
             .unwrap()
@@ -328,7 +328,7 @@ fn concurrent_proposals_cannot_overwrite_a_committed_peer() {
 fn legacy_v1_client_keeps_the_original_capability_intersection() {
     let identity = Identity::generate().unwrap();
     let mut channel = Channel::new(&identity, Arc::new(FakeClock::default())).unwrap();
-    let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
+    let prologue = format!("Keeva/Chrome/v1\n{EXTENSION_ORIGIN}");
     let mut initiator = Builder::new(PROTOCOL.parse().unwrap())
         .local_private_key(&[0x44; 32])
         .unwrap()

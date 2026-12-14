@@ -113,10 +113,10 @@ impl Database {
 }
 
 #[cfg(test)]
-mod keeplune_tests {
+mod keeva_tests {
     use super::*;
     #[test]
-    fn keeplune_conversion_charge_covers_saved_categories_but_not_borrowed_binary_bytes() {
+    fn keeva_conversion_charge_covers_saved_categories_but_not_borrowed_binary_bytes() {
         fn text() -> String { "x".repeat(4096) }
         fn binary() -> db::CustomDataItem {
             db::CustomDataItem { value: Some(db::CustomDataValue::Binary(vec![7; 4096])), last_modification_time: None }

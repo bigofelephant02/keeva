@@ -1,6 +1,8 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 9ddcfd1..977ec67 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -287,20 +287,6 @@
+@@ -287,20 +287,6 @@ features = ["js"]
  [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dev-dependencies.wasm-bindgen-test]
  version = "0.3"
  
@@ -21,69 +23,291 @@
  [lints.clippy]
  cast_lossless = "deny"
  expect_used = "deny"
+diff --git a/Cargo.toml.orig b/Cargo.toml.orig
+deleted file mode 100644
+index 19176e1..0000000
+--- a/Cargo.toml.orig
++++ /dev/null
+@@ -1,178 +0,0 @@
+-[package]
+-name = "keepass"
+-description = "KeePass .kdbx database file parser"
+-keywords = ["keepass", "kdbx", "kdb", "password"]
+-categories = ["parser-implementations", "security"]
+-
+-edition = "2018"
+-rust-version = "1.89"
+-
+-homepage = "https://github.com/sseemayer/keepass-rs"
+-repository = "https://github.com/sseemayer/keepass-rs"
+-documentation = "https://docs.rs/keepass"
+-
+-version = "0.17.0"
+-authors = ["Stefan Seemayer <stefan@seemayer.de>"]
+-license = "MIT"
+-
+-readme = "README.md"
+-
+-include = [
+-  "src/",
+-  "README.md",
+-  "LICENSE",
+-]
+-
+-[features]
+-utilities = ["anyhow", "clap", "rpassword", "serialization", "totp"]
+-serialization = ["serde_json", "chrono/serde"]
+-totp = ["totp-lite", "url", "base32"]
+-save_kdbx4 = []
+-challenge_response = ["sha1", "dep:challenge_response"]
+-_merge = []
+-
+-default = []
+-
+-[dependencies]
+-thiserror = "2"
+-
+-# encoding and parsing
+-byteorder = "1"
+-flate2 = "1"
+-base64 = "0.23"
+-serde = { version = "1",  features = ["derive"] }
+-quick-xml = { version = "0.42", features = ["serialize"] }
+-hex-literal = "1"
+-secrecy = "0.10.3"
+-chrono = { version = "0.4.23", default-features = false, features = [
+-    "serde",
+-    "clock",
+-    "std",
+-] }
+-
+-# cryptography
+-rust-argon2 = "3.0"
+-sha1 = { version = "0.11", optional = true }
+-sha2 = "0.11"
+-aes = "0.9"
+-block-modes = "0.9"
+-hmac = "0.13"
+-salsa20 = "0.11"
+-chacha20 = "0.10"
+-cipher = { version = "0.5", features = ["block-padding", "alloc"] }
+-twofish = "0.8"
+-cbc = "0.2"
+-
+-challenge_response = { version = "0.5", optional = true, default-features = false, features = ["nusb"] }
+-
+-uuid = { version = "1.18.1", features = ["v4", "serde"] }
+-indexmap = { version = "2", features = ["serde"] }
+-hex = { version = "0.4" }
+-hybrid-array = "0.4"
+-getrandom = { version = "0.4", features = ["std"] }
+-zeroize = { version = "1", features = ["zeroize_derive"] }
+-
+-# dependencies for command-line utilities
+-anyhow = { version = "1", optional = true }
+-clap = { version = "4", optional = true, features = ["derive"] }
+-rpassword = { version = "7", optional = true }
+-
+-# dependencies for serialization (enabled by "serialization" feature)
+-serde_json = { version = "1", optional = true }
+-
+-# dependencies for totp (enabled by "totp" feature)
+-totp-lite = { version = "2.0", optional = true }
+-url = { version = "2.2", optional = true }
+-base32 = { version = "0.5", optional = true }
+-
+-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+-# rustfmt is only needed for native targets; compiling it (and its syntex_*) for
+-# wasm32 causes build failures, so we keep it as a dev-dependency but exclude it
+-# on wasm.
+-rustfmt = "0.10"
+-tempfile = "3"
+-rand = "0.10"
+-test-with = { version = "0.17", default-features = false, features = ["executable"] }
+-
+-# Browser-only deps: wasm32-unknown-unknown is the canonical browser target.
+-# wasi-flavoured wasm32 targets (wasm32-wasip1, wasm32-wasip2) use their own
+-# backends in getrandom/uuid and cannot resolve js-sys' wasm-bindgen
+-# placeholder imports, so they must NOT pull these in.
+-[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+-js-sys = "0.3"
+-# For wasm32-unknown-unknown, use the JS backend of getrandom. This mirrors the
+-# configuration used in the database crate and ensures that random bytes work
+-# correctly in WebAssembly environments.
+-getrandom = { version = "0.4", features = ["wasm_js"] }
+-uuid = { version = "1.18.1", features = ["js"] }
+-
+-[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dev-dependencies]
+-wasm-bindgen-test = "0.3"
+-
+-[[bin]]
+-# parse a KeePass database and output as a JSON document
+-name = "kp-dump-json"
+-required-features = ["utilities"]
+-
+-[[bin]]
+-# decrypt a KeePass database and output the inner XML document
+-name = "kp-dump-xml"
+-required-features = ["utilities"]
+-
+-[[bin]]
+-# Purge the history items in the Database entries
+-name = "kp-purge-history"
+-required-features = ["utilities", "save_kdbx4"]
+-
+-[[bin]]
+-# decrypt a KeePass database and show the contained data
+-name = "kp-show-db"
+-required-features = ["utilities"]
+-
+-[[bin]]
+-# decrypt a KeePass database and show the TOTP value for an entry
+-name = "kp-show-otp"
+-required-features = ["utilities"]
+-
+-[[bin]]
+-# get the version of a KeePass database file
+-name = "kp-get-version"
+-required-features = ["utilities"]
+-
+-[[bin]]
+-# parse and write a KeePass database (to check if all fields are kept)
+-name = "kp-rewrite"
+-required-features = ["utilities", "save_kdbx4"]
+-
+-[[bin]]
+-name = "kp-yk-add"
+-required-features = ["utilities", "save_kdbx4", "challenge_response"]
+-
+-[[bin]]
+-name = "kp-yk-remove"
+-required-features = ["utilities", "save_kdbx4", "challenge_response"]
+-
+-[[bin]]
+-name = "kp-yk-recover"
+-required-features = ["utilities", "save_kdbx4", "challenge_response"]
+-
+-[lints.rust]
+-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(tarpaulin_include)'] }
+-missing_docs = "warn"
+-rust_2018_idioms = "warn"
+-
+-[lints.clippy]
+-indexing_slicing = "deny"
+-missing_panics_doc = "deny"
+-unwrap_used = "deny"
+-expect_used = "deny"
+-cast_lossless = "deny"
+-cargo = { level = "warn", priority = -1 }
+-
+-[[example]]
+-name = "save_database"
+-required-features = ["save_kdbx4"]
+-
+-[[example]]
+-name = "merge_databases"
+-required-features = ["_merge"]
+diff --git a/src/compression.rs b/src/compression.rs
+index 9ef4fa4..fdf17e3 100644
 --- a/src/compression.rs
 +++ b/src/compression.rs
-@@ -10,12 +10,27 @@
+@@ -6,22 +6,38 @@ use flate2::Compression as Flate2Compression;
+ use std::io::Read;
+ #[cfg(feature = "save_kdbx4")]
+ use std::io::Write;
++use zeroize::Zeroizing;
+ 
  pub trait Compression {
      #[cfg(feature = "save_kdbx4")]
-     fn compress(&self, in_buffer: &[u8]) -> Result<Vec<u8>, std::io::Error>;
+-    fn compress(&self, in_buffer: &[u8]) -> Result<Vec<u8>, std::io::Error>;
+-    fn decompress(&self, in_buffer: &[u8]) -> Result<Vec<u8>, std::io::Error>;
++    fn compress(&self, in_buffer: &[u8]) -> Result<Zeroizing<Vec<u8>>, std::io::Error>;
 +    #[cfg(feature = "save_kdbx4")]
-+    fn compress_limited(&self, in_buffer: &[u8], max_bytes: usize) -> Result<Vec<u8>, std::io::Error>;
-     fn decompress(&self, in_buffer: &[u8]) -> Result<Vec<u8>, std::io::Error>;
-+    fn decompress_limited(&self, in_buffer: &[u8], max_bytes: usize) -> Result<Vec<u8>, std::io::Error>;
++    fn compress_limited(&self, in_buffer: &[u8], max_bytes: usize) -> Result<Zeroizing<Vec<u8>>, std::io::Error>;
++    fn decompress(&self, in_buffer: &[u8]) -> Result<Zeroizing<Vec<u8>>, std::io::Error>;
++    fn decompress_limited(&self, in_buffer: &[u8], max_bytes: usize) -> Result<Zeroizing<Vec<u8>>, std::io::Error>;
  }
  
  pub struct NoCompression;
  
  impl Compression for NoCompression {
-+    #[cfg(feature = "save_kdbx4")]
-+    fn compress_limited(&self, in_buffer: &[u8], max_bytes: usize) -> Result<Vec<u8>, std::io::Error> {
+     #[cfg(feature = "save_kdbx4")]
+-    fn compress(&self, in_buffer: &[u8]) -> Result<Vec<u8>, std::io::Error> {
+-        Ok(in_buffer.to_vec())
++    fn compress_limited(&self, in_buffer: &[u8], max_bytes: usize) -> Result<Zeroizing<Vec<u8>>, std::io::Error> {
 +        let mut result = LimitedBuffer::new(max_bytes);
 +        result.write_all(in_buffer)?;
-+        Ok(result.into_vec())
++        Ok(result.into_zeroizing())
 +    }
-+    fn decompress_limited(&self, in_buffer: &[u8], max_bytes: usize) -> Result<Vec<u8>, std::io::Error> {
++    fn decompress_limited(&self, in_buffer: &[u8], max_bytes: usize) -> Result<Zeroizing<Vec<u8>>, std::io::Error> {
 +        if in_buffer.len() > max_bytes {
 +            return Err(std::io::ErrorKind::FileTooLarge.into());
 +        }
-+        Ok(in_buffer.to_vec())
++        Ok(Zeroizing::new(in_buffer.to_vec()))
 +    }
-     #[cfg(feature = "save_kdbx4")]
-     fn compress(&self, in_buffer: &[u8]) -> Result<Vec<u8>, std::io::Error> {
-         Ok(in_buffer.to_vec())
-@@ -28,6 +43,31 @@
- pub struct GZipCompression;
++    #[cfg(feature = "save_kdbx4")]
++    fn compress(&self, in_buffer: &[u8]) -> Result<Zeroizing<Vec<u8>>, std::io::Error> {
++        Ok(Zeroizing::new(in_buffer.to_vec()))
+     }
+-    fn decompress(&self, in_buffer: &[u8]) -> Result<Vec<u8>, std::io::Error> {
+-        Ok(in_buffer.to_vec())
++    fn decompress(&self, in_buffer: &[u8]) -> Result<Zeroizing<Vec<u8>>, std::io::Error> {
++        Ok(Zeroizing::new(in_buffer.to_vec()))
+     }
+ }
+ 
+@@ -29,18 +45,152 @@ pub struct GZipCompression;
  
  impl Compression for GZipCompression {
-+    #[cfg(feature = "save_kdbx4")]
-+    fn compress_limited(&self, in_buffer: &[u8], max_bytes: usize) -> Result<Vec<u8>, std::io::Error> {
+     #[cfg(feature = "save_kdbx4")]
+-    fn compress(&self, in_buffer: &[u8]) -> Result<Vec<u8>, std::io::Error> {
+-        let mut res = Vec::new();
+-        let mut encoder = GzEncoder::new(&mut res, Flate2Compression::default());
++    fn compress_limited(&self, in_buffer: &[u8], max_bytes: usize) -> Result<Zeroizing<Vec<u8>>, std::io::Error> {
 +        let result = LimitedBuffer::new(max_bytes);
 +        let mut encoder = GzEncoder::new(result, Flate2Compression::default());
 +        encoder.write_all(in_buffer)?;
-+        Ok(encoder.finish()?.into_vec())
++        Ok(encoder.finish()?.into_zeroizing())
 +    }
-+    fn decompress_limited(&self, in_buffer: &[u8], max_bytes: usize) -> Result<Vec<u8>, std::io::Error> {
++    fn decompress_limited(&self, in_buffer: &[u8], max_bytes: usize) -> Result<Zeroizing<Vec<u8>>, std::io::Error> {
 +        let mut decoder = GzDecoder::new(in_buffer);
-+        let mut result = Vec::new();
-+        let mut chunk = [0u8; 8192];
++        let mut result = Zeroizing::new(Vec::new());
++        let mut chunk = Zeroizing::new([0u8; 8192]);
 +        loop {
 +            // Read at most one byte beyond the budget; never append that sentinel.
 +            let remaining = max_bytes.saturating_sub(result.len());
 +            let count = chunk.len().min(remaining.saturating_add(1));
-+            let read = decoder.read(&mut chunk[..count])?;
++            let Some(buf) = chunk.get_mut(..count) else {
++                return Err(std::io::ErrorKind::InvalidInput.into());
++            };
++            let read = decoder.read(buf)?;
 +            if read == 0 {
 +                return Ok(result);
 +            }
 +            if read > remaining {
 +                return Err(std::io::ErrorKind::FileTooLarge.into());
 +            }
-+            result.extend_from_slice(&chunk[..read]);
++            let Some(slice) = chunk.get(..read) else {
++                return Err(std::io::ErrorKind::InvalidInput.into());
++            };
++            result.extend_from_slice(slice);
 +        }
 +    }
-     #[cfg(feature = "save_kdbx4")]
-     fn compress(&self, in_buffer: &[u8]) -> Result<Vec<u8>, std::io::Error> {
-         let mut res = Vec::new();
-@@ -44,3 +84,105 @@
++    #[cfg(feature = "save_kdbx4")]
++    fn compress(&self, in_buffer: &[u8]) -> Result<Zeroizing<Vec<u8>>, std::io::Error> {
++        let mut res = Zeroizing::new(Vec::new());
++        let mut encoder = GzEncoder::new(&mut *res, Flate2Compression::default());
+         encoder.write_all(in_buffer)?;
+         encoder.flush()?;
+         encoder.finish()?;
+         Ok(res)
+     }
+-    fn decompress(&self, in_buffer: &[u8]) -> Result<Vec<u8>, std::io::Error> {
+-        let mut res = Vec::new();
++    fn decompress(&self, in_buffer: &[u8]) -> Result<Zeroizing<Vec<u8>>, std::io::Error> {
++        let mut res = Zeroizing::new(Vec::new());
+         let mut decoder = GzDecoder::new(in_buffer);
+         decoder.read_to_end(&mut res)?;
          Ok(res)
      }
  }
@@ -92,16 +316,16 @@
 +/// bytes intact. Geometric growth is capped before allocation, including capacity.
 +#[cfg(feature = "save_kdbx4")]
 +pub(crate) struct LimitedBuffer {
-+    bytes: Vec<u8>,
++    bytes: Zeroizing<Vec<u8>>,
 +    limit: usize,
 +    pub(crate) limit_hit: bool,
 +}
 +#[cfg(feature = "save_kdbx4")]
 +impl LimitedBuffer {
 +    pub(crate) fn new(limit: usize) -> Self {
-+        Self { bytes: Vec::new(), limit, limit_hit: false }
++        Self { bytes: Zeroizing::new(Vec::new()), limit, limit_hit: false }
 +    }
-+    pub(crate) fn into_vec(self) -> Vec<u8> { self.bytes }
++    pub(crate) fn into_zeroizing(self) -> Zeroizing<Vec<u8>> { self.bytes }
 +}
 +#[cfg(feature = "save_kdbx4")]
 +impl Write for LimitedBuffer {
@@ -113,7 +337,8 @@
 +        let required = self.bytes.len() + input.len();
 +        if required > self.bytes.capacity() {
 +            let target = required.max(self.bytes.capacity().saturating_mul(2)).max(4096).min(self.limit);
-+            if self.bytes.try_reserve_exact(target - self.bytes.len()).is_err()
++            let additional = target - self.bytes.len();
++            if self.bytes.try_reserve_exact(additional).is_err()
 +                || self.bytes.capacity() > self.limit {
 +                self.limit_hit = true;
 +                return Err(std::io::ErrorKind::FileTooLarge.into());
@@ -132,20 +357,20 @@
 +}
 +
 +#[cfg(all(test, feature = "save_kdbx4"))]
-+mod keeplune_tests {
++mod keeva_tests {
 +    use super::*;
 +
 +    #[test]
-+    fn keeplune_save_sink_bounds_capacity_and_preserves_prefix_on_refusal() {
++    fn keeva_save_sink_bounds_capacity_and_preserves_prefix_on_refusal() {
 +        let mut buffer = LimitedBuffer::new(5000);
 +        for _ in 0..5000 { buffer.write_all(&[7]).unwrap(); }
 +        assert!(buffer.bytes.capacity() <= 5000);
 +        assert_eq!(buffer.write_all(&[8]).unwrap_err().kind(), std::io::ErrorKind::FileTooLarge);
-+        assert_eq!(buffer.bytes, vec![7; 5000]);
++        assert_eq!(&*buffer.bytes, &vec![7; 5000]);
 +        let mut utf8 = LimitedBuffer::new(3);
 +        std::fmt::Write::write_str(&mut utf8, "中").unwrap();
 +        assert!(std::fmt::Write::write_str(&mut utf8, "文").is_err());
-+        assert_eq!(utf8.into_vec(), "中".as_bytes());
++        assert_eq!(&*utf8.into_zeroizing(), "中".as_bytes());
 +        let mut zero = LimitedBuffer::new(0);
 +        zero.write_all(&[]).unwrap();
 +        assert!(zero.write_all(&[1]).is_err());
@@ -153,27 +378,27 @@
 +    }
 +
 +    #[test]
-+    fn keeplune_save_compression_limits_include_gzip_finish_and_raw_copy() {
++    fn keeva_save_compression_limits_include_gzip_finish_and_raw_copy() {
 +        // Synthetic incompressible input; not a credential or cryptographic RNG.
 +        let mut state = 7u32;
 +        let source: Vec<u8> = (0..32768).map(|_| {
 +            state ^= state << 13; state ^= state >> 17; state ^= state << 5;
 +            state as u8
 +        }).collect();
-+        let compressed = GZipCompression.compress_limited(&source, source.len() + 1024).unwrap();
-+        assert_eq!(GZipCompression.decompress(&compressed).unwrap(), source);
++        let compressed: zeroize::Zeroizing<Vec<u8>> = GZipCompression.compress_limited(&source, source.len() + 1024).unwrap();
++        assert_eq!(&*GZipCompression.decompress(&compressed).unwrap(), &source);
 +        let exact = GZipCompression.compress_limited(&source, compressed.len()).unwrap();
 +        assert_eq!(exact, compressed);
 +        assert!(exact.capacity() <= compressed.len());
 +        for limit in [0, 1, compressed.len() - 1] {
 +            assert_eq!(GZipCompression.compress_limited(&source, limit).unwrap_err().kind(), std::io::ErrorKind::FileTooLarge);
 +        }
-+        assert_eq!(NoCompression.compress_limited(&source, source.len()).unwrap(), source);
++        assert_eq!(&*NoCompression.compress_limited(&source, source.len()).unwrap(), &source);
 +        assert!(NoCompression.compress_limited(&source, source.len() - 1).is_err());
 +    }
 +
 +    #[test]
-+    fn keeplune_gzip_boundaries_and_corruption() {
++    fn keeva_gzip_boundaries_and_corruption() {
 +        let source = vec![0u8; 1024 * 1024];
 +        let encoded = GZipCompression.compress(&source).unwrap();
 +        assert!(encoded.len() < 4096);
@@ -182,16 +407,512 @@
 +            let error = GZipCompression.decompress_limited(&encoded, limit).unwrap_err();
 +            assert_eq!(error.kind(), std::io::ErrorKind::FileTooLarge);
 +        }
-+        let mut corrupt = encoded;
++        let mut corrupt = (*encoded).clone();
 +        let length = corrupt.len();
 +        corrupt[length - 8] ^= 1; // CRC, not a payload budget failure.
 +        assert!(GZipCompression.decompress_limited(&corrupt, source.len() + 1).is_err());
 +        assert!(NoCompression.decompress_limited(&source, source.len() - 1).is_err());
 +    }
 +}
+diff --git a/src/crypt/ciphers.rs b/src/crypt/ciphers.rs
+index 77fe326..877f5ec 100644
+--- a/src/crypt/ciphers.rs
++++ b/src/crypt/ciphers.rs
+@@ -9,13 +9,14 @@ use salsa20::{
+     cipher::{KeyIvInit, StreamCipher},
+     Salsa20,
+ };
++use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
+ 
+ use crate::crypt::{calculate_sha256, CryptographyError};
+ 
+ pub(crate) trait Cipher {
+     #[cfg(feature = "save_kdbx4")]
+-    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CryptographyError>;
+-    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CryptographyError>;
++    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError>;
++    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError>;
+ 
+     #[cfg(feature = "save_kdbx4")]
+     /// The number of bytes expected by the cipher as an initialization vector.
+@@ -33,36 +34,39 @@ pub(crate) trait Cipher {
+ #[cfg(feature = "save_kdbx4")]
+ type Aes256CbcEncryptor = cbc::Encryptor<Aes256>;
+ type Aes256CbcDecryptor = cbc::Decryptor<Aes256>;
++#[derive(Zeroize, ZeroizeOnDrop)]
+ pub(crate) struct AES256Cipher {
+-    key: Vec<u8>,
+-    iv: Vec<u8>,
++    key: Zeroizing<Vec<u8>>,
++    iv: Zeroizing<Vec<u8>>,
+ }
+ 
+ impl AES256Cipher {
+     pub(crate) fn new(key: &[u8], iv: &[u8]) -> Result<Self, CryptographyError> {
+         Ok(AES256Cipher {
+-            key: Vec::from(key),
+-            iv: Vec::from(iv),
++            key: Zeroizing::new(Vec::from(key)),
++            iv: Zeroizing::new(Vec::from(iv)),
+         })
+     }
+ }
+ 
+ impl Cipher for AES256Cipher {
+     #[cfg(feature = "save_kdbx4")]
+-    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
++    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
+         let cipher = Aes256CbcEncryptor::new_from_slices(&self.key, &self.iv)?;
+ 
+         let ciphertext = cipher.encrypt_padded_vec::<Pkcs7>(plaintext);
+ 
+-        Ok(ciphertext)
++        Ok(Zeroizing::new(ciphertext))
+     }
+-    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
+-        let mut out = vec![0; ciphertext.len()];
++    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
++        let mut out = Zeroizing::new(vec![0; ciphertext.len()]);
+ 
+         let cipher = Aes256CbcDecryptor::new_from_slices(&self.key[..], &self.iv[..])?;
+ 
+         let len = cipher.decrypt_padded_b2b::<Pkcs7>(ciphertext, &mut out)?.len();
+-
++        if let Some(tail) = out.get_mut(len..) {
++            tail.zeroize();
++        }
+         out.truncate(len);
+ 
+         Ok(out)
+@@ -82,36 +86,44 @@ impl Cipher for AES256Cipher {
+ #[cfg(feature = "save_kdbx4")]
+ type TwofishCbcEncryptor = cbc::Encryptor<twofish::Twofish>;
+ type TwofishCbcDecryptor = cbc::Decryptor<twofish::Twofish>;
++#[derive(Zeroize, ZeroizeOnDrop)]
+ pub(crate) struct TwofishCipher {
+-    key: Vec<u8>,
+-    iv: Vec<u8>,
++    key: Zeroizing<Vec<u8>>,
++    iv: Zeroizing<Vec<u8>>,
+ }
+ 
+ impl TwofishCipher {
+     pub(crate) fn new(key: &[u8], iv: &[u8]) -> Result<Self, CryptographyError> {
+         Ok(TwofishCipher {
+-            key: Vec::from(key),
+-            iv: Vec::from(iv),
++            key: Zeroizing::new(Vec::from(key)),
++            iv: Zeroizing::new(Vec::from(iv)),
+         })
+     }
+ }
+ 
+ impl Cipher for TwofishCipher {
+     #[cfg(feature = "save_kdbx4")]
+-    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
++    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
+         let cipher = TwofishCbcEncryptor::new_from_slices(&self.key, &self.iv)?;
+ 
+         let ciphertext = cipher.encrypt_padded_vec::<twofish::cipher::block_padding::Pkcs7>(plaintext);
+ 
+-        Ok(ciphertext)
++        Ok(Zeroizing::new(ciphertext))
+     }
+ 
+-    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
++    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
++        let mut out = Zeroizing::new(vec![0; ciphertext.len()]);
+         let cipher = TwofishCbcDecryptor::new_from_slices(&self.key, &self.iv)?;
+ 
+-        let mut buf = ciphertext.to_vec();
+-        cipher.decrypt_padded::<twofish::cipher::block_padding::Pkcs7>(&mut buf)?;
+-        Ok(buf)
++        let len = cipher
++            .decrypt_padded_b2b::<twofish::cipher::block_padding::Pkcs7>(ciphertext, &mut out)?
++            .len();
++        if let Some(tail) = out.get_mut(len..) {
++            tail.zeroize();
++        }
++        out.truncate(len);
++
++        Ok(out)
+     }
+ 
+     #[cfg(feature = "save_kdbx4")]
+@@ -135,20 +147,20 @@ impl Salsa20Cipher {
+         let iv = GenericArray::from([0xE8, 0x30, 0x09, 0x4B, 0x97, 0x20, 0x5D, 0x2A]);
+ 
+         Ok(Salsa20Cipher {
+-            cipher: Salsa20::new(&key, &iv),
++            cipher: Salsa20::new((&*key).into(), &iv),
+         })
+     }
+ }
+ 
+ impl Cipher for Salsa20Cipher {
+     #[cfg(feature = "save_kdbx4")]
+-    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
+-        let mut buffer = Vec::from(plaintext);
++    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
++        let mut buffer = Zeroizing::new(Vec::from(plaintext));
+         self.cipher.apply_keystream(&mut buffer);
+         Ok(buffer)
+     }
+-    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
+-        let mut buffer = Vec::from(ciphertext);
++    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
++        let mut buffer = Zeroizing::new(Vec::from(ciphertext));
+         self.cipher.apply_keystream(&mut buffer);
+         Ok(buffer)
+     }
+@@ -175,15 +187,19 @@ impl ChaCha20Cipher {
+     pub(crate) fn new(key: &[u8]) -> Result<Self, CryptographyError> {
+         let iv = crate::crypt::calculate_sha512(&[key]);
+ 
+-        let key = iv[0..32]
+-            .try_into()
+-            .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))?;
+-        let nonce = iv[32..44]
+-            .try_into()
+-            .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))?;
++        let key: Zeroizing<[u8; 32]> = Zeroizing::new(
++            iv[0..32]
++                .try_into()
++                .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))?,
++        );
++        let nonce: Zeroizing<[u8; 12]> = Zeroizing::new(
++            iv[32..44]
++                .try_into()
++                .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))?,
++        );
+ 
+         Ok(ChaCha20Cipher {
+-            cipher: chacha20::ChaCha20::new(&key, &nonce),
++            cipher: chacha20::ChaCha20::new((&*key).into(), (&*nonce).into()),
+         })
+     }
+ 
+@@ -197,13 +213,13 @@ impl ChaCha20Cipher {
+ 
+ impl Cipher for ChaCha20Cipher {
+     #[cfg(feature = "save_kdbx4")]
+-    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
+-        let mut buffer = Vec::from(plaintext);
++    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
++        let mut buffer = Zeroizing::new(Vec::from(plaintext));
+         self.cipher.apply_keystream(&mut buffer);
+         Ok(buffer)
+     }
+-    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
+-        let mut buffer = Vec::from(ciphertext);
++    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
++        let mut buffer = Zeroizing::new(Vec::from(ciphertext));
+         self.cipher.apply_keystream(&mut buffer);
+         Ok(buffer)
+     }
+@@ -227,11 +243,11 @@ impl PlainCipher {
+ }
+ impl Cipher for PlainCipher {
+     #[cfg(feature = "save_kdbx4")]
+-    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
+-        Ok(Vec::from(plaintext))
++    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
++        Ok(Zeroizing::new(Vec::from(plaintext)))
+     }
+-    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CryptographyError> {
+-        Ok(Vec::from(ciphertext))
++    fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptographyError> {
++        Ok(Zeroizing::new(Vec::from(ciphertext)))
+     }
+ 
+     #[cfg(feature = "save_kdbx4")]
+@@ -244,3 +260,46 @@ impl Cipher for PlainCipher {
+         1
+     }
+ }
++
++#[cfg(all(test, feature = "save_kdbx4"))]
++mod zeroize_tests {
++    use super::*;
++    use zeroize::{ZeroizeOnDrop, Zeroizing};
++
++    fn assert_zeroize_on_drop<T: ZeroizeOnDrop>(_value: &T) {}
++
++    #[test]
++    fn aes_and_twofish_hold_zeroized_keys_and_return_zeroizing_plaintext() {
++        let key = [0x11_u8; 32];
++        let iv = [0x22_u8; 16];
++
++        let mut aes = AES256Cipher::new(&key, &iv).unwrap_or_else(|_| unreachable!());
++        assert_zeroize_on_drop(&aes);
++        let mut twofish = TwofishCipher::new(&key, &iv).unwrap_or_else(|_| unreachable!());
++        assert_zeroize_on_drop(&twofish);
++
++        for len in [0_usize, 1, 15, 16, 17, 31, 32, 33] {
++            let input: Vec<u8> = (0..len).map(|i| (i as u8).wrapping_mul(7)).collect();
++            let ct_aes: Zeroizing<Vec<u8>> = aes.encrypt(&input).unwrap_or_else(|_| unreachable!());
++            let pt_aes: Zeroizing<Vec<u8>> = aes.decrypt(&ct_aes).unwrap_or_else(|_| unreachable!());
++            assert_eq!(&*pt_aes, &input);
++
++            let ct_tf: Zeroizing<Vec<u8>> = twofish.encrypt(&input).unwrap_or_else(|_| unreachable!());
++            let pt_tf: Zeroizing<Vec<u8>> = twofish.decrypt(&ct_tf).unwrap_or_else(|_| unreachable!());
++            assert_eq!(&*pt_tf, &input);
++        }
++
++        // Corrupted padding must return Err without panicking.
++        let mut bad_aes = aes.encrypt(b"synthetic-secret-pad").unwrap_or_else(|_| unreachable!());
++        if let Some(last) = bad_aes.last_mut() {
++            *last ^= 0xff;
++        }
++        assert!(matches!(aes.decrypt(&bad_aes), Err(CryptographyError::InvalidPadding(_))));
++
++        let mut bad_tf = twofish.encrypt(b"synthetic-secret-pad").unwrap_or_else(|_| unreachable!());
++        if let Some(last) = bad_tf.last_mut() {
++            *last ^= 0xff;
++        }
++        assert!(matches!(twofish.decrypt(&bad_tf), Err(CryptographyError::InvalidPadding(_))));
++    }
++}
+diff --git a/src/crypt/kdf.rs b/src/crypt/kdf.rs
+index 9b251f8..7f882e3 100644
+--- a/src/crypt/kdf.rs
++++ b/src/crypt/kdf.rs
+@@ -2,16 +2,16 @@ use std::convert::TryInto;
+ 
+ use aes::Aes256;
+ use cipher::{BlockCipherEncrypt, KeyInit};
+-use hybrid_array::{typenum::U32, Array as GenericArray};
+-use sha2::{Digest, Sha256};
++use hybrid_array::Array as GenericArray;
++use zeroize::{Zeroize, Zeroizing};
+ 
+ use super::CryptographyError;
+ 
+ pub(crate) trait Kdf {
+     fn transform_key(
+         &self,
+-        composite_key: &GenericArray<u8, U32>,
+-    ) -> Result<GenericArray<u8, U32>, CryptographyError>;
++        composite_key: &[u8; 32],
++    ) -> Result<Zeroizing<[u8; 32]>, CryptographyError>;
+ }
+ 
+ pub struct AesKdf {
+@@ -23,31 +23,31 @@ impl Kdf for AesKdf {
+     #[allow(clippy::indexing_slicing)] // Slicing is safe because composite_key is always 32 bytes
+     fn transform_key(
+         &self,
+-        composite_key: &GenericArray<u8, U32>,
+-    ) -> Result<GenericArray<u8, U32>, CryptographyError> {
+-        let seed_arr = self
+-            .seed
+-            .as_slice()
+-            .try_into()
+-            .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))?;
+-        let cipher = Aes256::new(&seed_arr);
+-        let mut block1: GenericArray<u8, _> = composite_key[..16]
+-            .try_into()
+-            .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))?;
+-        let mut block2: GenericArray<u8, _> = composite_key[16..]
+-            .try_into()
+-            .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))?;
++        composite_key: &[u8; 32],
++    ) -> Result<Zeroizing<[u8; 32]>, CryptographyError> {
++        let seed_arr: Zeroizing<[u8; 32]> = Zeroizing::new(
++            self.seed
++                .as_slice()
++                .try_into()
++                .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))?,
++        );
++        let cipher = Aes256::new((&*seed_arr).into());
++        let mut block1 = Zeroizing::new([0_u8; 16]);
++        block1.copy_from_slice(&composite_key[..16]);
++        let mut block2 = Zeroizing::new([0_u8; 16]);
++        block2.copy_from_slice(&composite_key[16..]);
++        let mut g1 = GenericArray::from(*block1);
++        let mut g2 = GenericArray::from(*block2);
+         for _ in 0..self.rounds {
+-            cipher.encrypt_block(&mut block1);
+-            cipher.encrypt_block(&mut block2);
++            cipher.encrypt_block(&mut g1);
++            cipher.encrypt_block(&mut g2);
+         }
++        block1.copy_from_slice(&g1);
++        block2.copy_from_slice(&g2);
++        g1.as_mut_slice().zeroize();
++        g2.as_mut_slice().zeroize();
+ 
+-        let mut digest = Sha256::new();
+-
+-        digest.update(block1);
+-        digest.update(block2);
+-
+-        Ok(digest.finalize())
++        Ok(super::calculate_sha256(&[&*block1, &*block2]))
+     }
+ }
+ 
+@@ -63,8 +63,8 @@ pub struct Argon2Kdf {
+ impl Kdf for Argon2Kdf {
+     fn transform_key(
+         &self,
+-        composite_key: &GenericArray<u8, U32>,
+-    ) -> Result<GenericArray<u8, U32>, CryptographyError> {
++        composite_key: &[u8; 32],
++    ) -> Result<Zeroizing<[u8; 32]>, CryptographyError> {
+         // Disable Argon2 multithreading on wasm32 targets to avoid panics on platforms without thread support.
+         let thread_mode = if cfg!(target_arch = "wasm32") {
+             argon2::ThreadMode::Sequential
+@@ -84,24 +84,24 @@ impl Kdf for Argon2Kdf {
+             version: self.version,
+         };
+ 
+-        let key = argon2::hash_raw(composite_key, &self.salt, &config)?;
+-
+-        key.as_slice()
++        let key = Zeroizing::new(argon2::hash_raw(composite_key, &self.salt, &config)?);
++        let bytes: &[u8; 32] = key
++            .as_slice()
+             .try_into()
+-            .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))
++            .map_err(|_| CryptographyError::InvalidLength(cipher::InvalidLength))?;
++        Ok(Zeroizing::new(*bytes))
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use argon2::{hash_raw, Config, ThreadMode, Variant, Version};
+-    use hybrid_array::{typenum::U32, Array as GenericArray};
+ 
+     use super::{Argon2Kdf, Kdf};
+ 
+     #[test]
+     fn argon2_memory_is_interpreted_as_bytes() {
+-        let composite_key = GenericArray::<u8, U32>::from([7_u8; 32]);
++        let composite_key = [7_u8; 32];
+         let salt = vec![9_u8; 32];
+         let kdf = Argon2Kdf {
+             memory: 64 * 1024,
+@@ -129,10 +129,20 @@ mod tests {
+         )
+         .expect("argon2 test vector should derive successfully");
+ 
+-        let actual = kdf
++        let actual: zeroize::Zeroizing<[u8; 32]> = kdf
+             .transform_key(&composite_key)
+             .expect("argon2 kdf should derive successfully");
+ 
+         assert_eq!(actual.as_slice(), expected.as_slice());
++
++        let invalid_salt_kdf = Argon2Kdf {
++            memory: 64 * 1024,
++            salt: Vec::new(),
++            iterations: 1,
++            parallelism: 1,
++            version: Version::Version13,
++            variant: Variant::Argon2id,
++        };
++        assert!(invalid_salt_kdf.transform_key(&[7_u8; 32]).is_err());
+     }
+ }
+diff --git a/src/crypt/mod.rs b/src/crypt/mod.rs
+index acc5bb0..a468065 100644
+--- a/src/crypt/mod.rs
++++ b/src/crypt/mod.rs
+@@ -1,21 +1,15 @@
+-#[cfg(feature = "challenge_response")]
+-use hybrid_array::typenum::U20;
+-use hybrid_array::{
+-    typenum::{U32, U64},
+-    Array as GenericArray,
+-};
+-
+ use cipher::{InvalidLength, KeyInit};
+ use hmac::{Hmac, Mac};
+ #[cfg(feature = "challenge_response")]
+ use sha1::Sha1;
+ use sha2::{Digest, Sha256, Sha512};
+ use thiserror::Error;
++use zeroize::{Zeroize, Zeroizing};
+ 
+ pub(crate) mod ciphers;
+ pub(crate) mod kdf;
+ 
+-pub(crate) fn calculate_hmac(elements: &[&[u8]], key: &[u8]) -> Result<GenericArray<u8, U32>, InvalidLength> {
++pub(crate) fn calculate_hmac(elements: &[&[u8]], key: &[u8]) -> Result<Zeroizing<[u8; 32]>, InvalidLength> {
+     type HmacSha256 = Hmac<Sha256>;
+     let mut mac = HmacSha256::new_from_slice(key)?;
+ 
+@@ -23,15 +17,17 @@ pub(crate) fn calculate_hmac(elements: &[&[u8]], key: &[u8]) -> Result<GenericAr
+         mac.update(element);
+     }
+ 
+-    let result = mac.finalize();
+-    Ok(result.into_bytes())
++    let mut result = mac.finalize().into_bytes();
++    let out = Zeroizing::new(result.into());
++    result.as_mut_slice().zeroize();
++    Ok(out)
+ }
+ 
+ #[cfg(feature = "challenge_response")]
+ pub(crate) fn calculate_hmac_sha1(
+     elements: &[&[u8]],
+     key: &[u8],
+-) -> Result<GenericArray<u8, U20>, InvalidLength> {
++) -> Result<Zeroizing<[u8; 20]>, InvalidLength> {
+     type HmacSha1 = Hmac<Sha1>;
+     let mut mac = HmacSha1::new_from_slice(key)?;
+ 
+@@ -39,28 +35,36 @@ pub(crate) fn calculate_hmac_sha1(
+         mac.update(element);
+     }
+ 
+-    let result = mac.finalize();
+-    Ok(result.into_bytes())
++    let mut result = mac.finalize().into_bytes();
++    let out = Zeroizing::new(result.into());
++    result.as_mut_slice().zeroize();
++    Ok(out)
+ }
+ 
+-pub(crate) fn calculate_sha256(elements: &[&[u8]]) -> GenericArray<u8, U32> {
++pub(crate) fn calculate_sha256(elements: &[&[u8]]) -> Zeroizing<[u8; 32]> {
+     let mut digest = Sha256::new();
+ 
+     for element in elements {
+         digest.update(element);
+     }
+ 
+-    digest.finalize()
++    let mut result = digest.finalize();
++    let out = Zeroizing::new(result.into());
++    result.as_mut_slice().zeroize();
++    out
+ }
+ 
+-pub(crate) fn calculate_sha512(elements: &[&[u8]]) -> GenericArray<u8, U64> {
++pub(crate) fn calculate_sha512(elements: &[&[u8]]) -> Zeroizing<[u8; 64]> {
+     let mut digest = Sha512::new();
+ 
+     for element in elements {
+         digest.update(element);
+     }
+ 
+-    digest.finalize()
++    let mut result = digest.finalize();
++    let out = Zeroizing::new(result.into());
++    result.as_mut_slice().zeroize();
++    out
+ }
+ 
+ /// Errors that can occur during cryptographic operations
+diff --git a/src/db/merge.rs b/src/db/merge.rs
+index 1a221c3..f045976 100644
 --- a/src/db/merge.rs
 +++ b/src/db/merge.rs
-@@ -183,6 +183,7 @@
+@@ -183,6 +183,7 @@ fn merge_groups(dest_db: &mut Database, source_db: &Database, log: &mut MergeLog
              dest_group.notes = source.notes.clone();
              dest_group.tags = source.tags.clone();
              dest_group.icon = source.icon.clone();
@@ -199,7 +920,7 @@
              dest_group.custom_data = source.custom_data.clone();
              dest_group.is_expanded = source.is_expanded;
              dest_group.default_autotype_sequence = source.default_autotype_sequence.clone();
-@@ -343,6 +344,7 @@
+@@ -343,6 +344,7 @@ fn merge_groups(dest_db: &mut Database, source_db: &Database, log: &mut MergeLog
          dest.notes = source.notes.clone();
          dest.tags = source.tags.clone();
          dest.icon = source.icon.clone();
@@ -207,7 +928,7 @@
          dest.custom_data = source.custom_data.clone();
          dest.times.last_modification = source.times.last_modification.or(dest.times.last_modification);
          dest.times.expiry = source.times.expiry;
-@@ -573,6 +575,7 @@
+@@ -573,6 +575,7 @@ fn merge_entries(dest_db: &mut Database, source_db: &Database, log: &mut MergeLo
              dest_entry.tags = source_entry.tags.clone();
              dest_entry.custom_data = source_entry.custom_data.clone();
              dest_entry.icon = source_entry.icon.clone();
@@ -215,30 +936,35 @@
              dest_entry.foreground_color = source_entry.foreground_color.clone();
              dest_entry.background_color = source_entry.background_color.clone();
              dest_entry.override_url = source_entry.override_url.clone();
+diff --git a/src/db/mod.rs b/src/db/mod.rs
+index 94778e0..cb9f960 100644
 --- a/src/db/mod.rs
 +++ b/src/db/mod.rs
-@@ -60,10 +60,10 @@
+@@ -60,12 +60,13 @@ mod otp;
  mod save;
-
+ 
  #[cfg(feature = "save_kdbx4")]
 -pub use crate::db::save::DatabaseSaveError;
 +pub use crate::db::save::{DatabaseSaveError, Kdbx4SaveLimits};
-
+ 
  pub use crate::db::{
 -    open::{DatabaseFormatError, DatabaseOpenError},
 +    open::{DatabaseFormatError, DatabaseOpenError, Kdbx4ReadLimits},
      types::*,
  };
-
-@@ -73,20 +73,20 @@
++pub use crate::format::kdbx4::Kdbx4TransformedKey;
+ 
+ #[cfg(feature = "totp")]
+ pub use crate::db::otp::{TOTPAlgorithm, TOTPError, TOTP};
+@@ -73,20 +74,20 @@ pub use crate::db::otp::{TOTPAlgorithm, TOTPError, TOTP};
  #[cfg(test)]
  #[allow(clippy::unwrap_used)]
  mod database_tests {
 -    use std::fs::File;
-+    use crate::{Database, DatabaseKey};
-
--    use crate::{db::DatabaseOpenError, Database, DatabaseKey};
 -
+-    use crate::{db::DatabaseOpenError, Database, DatabaseKey};
++    use crate::{Database, DatabaseKey};
+ 
 +    #[cfg(feature = "save_kdbx4")]
      #[test]
 -    fn test_xml() -> Result<(), DatabaseOpenError> {
@@ -261,22 +987,26 @@
 +        let xml = Database::get_xml(&mut encrypted.as_slice(), key).unwrap();
 +        assert!(xml.windows(title.len()).any(|part| part == title.as_bytes()));
      }
-
+ 
      #[test]
+diff --git a/src/db/open.rs b/src/db/open.rs
+index 1118a88..5a2b8c3 100644
 --- a/src/db/open.rs
 +++ b/src/db/open.rs
-@@ -6,13 +6,35 @@
+@@ -6,13 +6,47 @@ use crate::{
      format::{
          kdb::parse_kdb,
          kdbx3::{decrypt_kdbx3, parse_kdbx3},
 -        kdbx4::{decrypt_kdbx4, parse_kdbx4},
-+        kdbx4::{decrypt_kdbx4, parse_kdbx4, parse_kdbx4_limited},
++        kdbx4::{
++            decrypt_kdbx4, parse_kdbx4, parse_kdbx4_limited_cached, Kdbx4TransformedKey,
++        },
          DatabaseVersionParseError,
      },
      DatabaseKey,
  };
  
-+/// Keeplune's opt-in bounds and pre-model payload validation hook.
++/// Keeva's opt-in bounds and pre-model payload validation hook.
 +/// The caller must validate outer header/KDF budgets before invoking this API.
 +pub struct Kdbx4ReadLimits<'a> {
 +    /// Maximum decompressed inner header plus XML bytes.
@@ -294,15 +1024,37 @@
 +        key: DatabaseKey,
 +        limits: &Kdbx4ReadLimits<'_>,
 +    ) -> Result<Database, DatabaseOpenError> {
++        Self::parse_kdbx4_limited_cached(data, key, limits, None).map(|(db, _)| db)
++    }
++
++    /// Parse KDBX 4.0/4.1 with opt-in payload limits, reusing a matching KDF output when provided.
++    pub fn parse_kdbx4_limited_cached(
++        data: &[u8],
++        key: DatabaseKey,
++        limits: &Kdbx4ReadLimits<'_>,
++        cached: Option<&Kdbx4TransformedKey>,
++    ) -> Result<(Database, Kdbx4TransformedKey), DatabaseOpenError> {
 +        if !matches!(DatabaseVersion::parse(data)?, DatabaseVersion::KDB4(0 | 1)) {
 +            return Err(DatabaseOpenError::UnsupportedVersion);
 +        }
-+        parse_kdbx4_limited(data, &key, limits)
++        parse_kdbx4_limited_cached(data, &key, limits, cached)
 +    }
      /// Parse a database from a std::io::Read
      pub fn open(source: &mut dyn std::io::Read, key: DatabaseKey) -> Result<Database, DatabaseOpenError> {
          let mut data = Vec::new();
-@@ -63,6 +85,9 @@
+@@ -44,7 +78,10 @@ impl Database {
+             DatabaseVersion::KDB(_) => return Err(DatabaseOpenError::UnsupportedVersion),
+             DatabaseVersion::KDB2(_) => return Err(DatabaseOpenError::UnsupportedVersion),
+             DatabaseVersion::KDB3(_) => decrypt_kdbx3(data.as_ref(), &key)?.2,
+-            DatabaseVersion::KDB4(_) => decrypt_kdbx4(data.as_ref(), &key)?.3,
++            DatabaseVersion::KDB4(_) => {
++                let mut xml = decrypt_kdbx4(data.as_ref(), &key)?.3;
++                std::mem::take(&mut *xml)
++            }
+         };
+ 
+         Ok(data)
+@@ -63,6 +100,9 @@ impl Database {
  #[derive(Debug, Error)]
  #[non_exhaustive]
  pub enum DatabaseOpenError {
@@ -312,9 +1064,11 @@
      /// I/O errors that can occur while reading the database from the source
      #[error(transparent)]
      Io(#[from] std::io::Error),
+diff --git a/src/db/save.rs b/src/db/save.rs
+index 7859149..08f0a93 100644
 --- a/src/db/save.rs
 +++ b/src/db/save.rs
-@@ -1,8 +1,132 @@
+@@ -1,8 +1,143 @@
 +use std::{collections::HashMap, mem};
 +
  use thiserror::Error;
@@ -339,7 +1093,7 @@
 +    /// Compressed bytes supplied to the unchanged outer cipher.
 +    pub compressed_bytes: usize,
 +}
-
+ 
  impl Database {
 +    /// Checks a limited-save round trip against the complete persisted model.
 +    ///
@@ -435,10 +1189,21 @@
 +        key: DatabaseKey,
 +        limits: Kdbx4SaveLimits,
 +    ) -> Result<(), DatabaseSaveError> {
++        self.save_kdbx4_limited_with_key(destination, key, limits).map(|_| ())
++    }
++
++    /// Saves KDBX 4.0 or 4.1 with bounded buffers and returns the derived KDF output
++    /// for in-session roundtrip and readback verification.
++    pub fn save_kdbx4_limited_with_key(
++        &self,
++        destination: &mut dyn std::io::Write,
++        key: DatabaseKey,
++        limits: Kdbx4SaveLimits,
++    ) -> Result<crate::format::kdbx4::Kdbx4TransformedKey, DatabaseSaveError> {
 +        if self.xml_write_allocation_charge().filter(|charge| *charge <= limits.conversion_bytes).is_none() {
 +            return Err(DatabaseSaveError::ResourceLimit);
 +        }
-+        crate::format::kdbx4::dump_kdbx4_limited(self, &key, destination, Some(limits))
++        crate::format::kdbx4::dump_kdbx4_limited_with_key(self, &key, destination, Some(limits))
 +            .map_err(|error| match error {
 +                DatabaseSaveError::Io(ref io) if io.kind() == std::io::ErrorKind::FileTooLarge =>
 +                    DatabaseSaveError::ResourceLimit,
@@ -448,7 +1213,7 @@
      /// Saves the database to the given destination, using the provided key for encryption.
      pub fn save(
          &self,
-@@ -24,6 +148,9 @@
+@@ -24,6 +159,9 @@ impl Database {
  #[derive(Debug, Error)]
  #[non_exhaustive]
  pub enum DatabaseSaveError {
@@ -458,17 +1223,17 @@
      /// I/O errors that can occur while writing the database to the destination, such as file system errors
      #[error(transparent)]
      Io(#[from] std::io::Error),
-@@ -48,3 +175,55 @@
+@@ -48,3 +186,55 @@ pub enum DatabaseSaveError {
      #[error("Unsupported database version")]
      UnsupportedVersion,
  }
 +
 +#[cfg(test)]
-+mod keeplune_tests {
++mod keeva_tests {
 +    use super::*;
 +
 +    #[test]
-+    fn keeplune_limited_save_handles_xml_escaping_payload_and_compressed_boundaries() {
++    fn keeva_limited_save_handles_xml_escaping_payload_and_compressed_boundaries() {
 +        let mut db = Database::new();
 +        db.config.kdf_config = crate::config::KdfConfig::Aes { rounds: 10 };
 +        {
@@ -514,9 +1279,11 @@
 +        db.save(&mut Vec::new(), key()).unwrap();
 +    }
 +}
+diff --git a/src/db/types/entry.rs b/src/db/types/entry.rs
+index 5fd7ba8..b8cd25e 100644
 --- a/src/db/types/entry.rs
 +++ b/src/db/types/entry.rs
-@@ -73,6 +73,10 @@
+@@ -73,6 +73,10 @@ pub struct Entry {
      pub custom_data: HashMap<String, CustomDataItem>,
  
      pub(crate) icon: Option<Icon>,
@@ -527,7 +1294,7 @@
  
      /// foreground color for this entry
      pub foreground_color: Option<Color>,
-@@ -97,6 +101,8 @@
+@@ -97,6 +101,8 @@ pub struct Entry {
  }
  
  impl Entry {
@@ -536,7 +1303,7 @@
      pub(crate) fn new(parent: GroupId) -> Self {
          Entry::with_id(EntryId::new(), parent)
      }
-@@ -111,6 +117,7 @@
+@@ -111,6 +117,7 @@ impl Entry {
              times: Times::new(),
              custom_data: HashMap::new(),
              icon: None,
@@ -544,7 +1311,7 @@
              foreground_color: None,
              background_color: None,
              override_url: None,
-@@ -190,7 +197,13 @@
+@@ -190,7 +197,13 @@ pub struct EntryRef<'a> {
      history_index: Option<usize>,
  }
  
@@ -559,7 +1326,7 @@
      pub(crate) fn new(database: &Database, id: EntryId) -> EntryRef<'_> {
          EntryRef {
              database,
-@@ -224,7 +237,7 @@
+@@ -224,7 +237,7 @@ impl EntryRef<'_> {
      }
  
      /// Gets an [EntryRef] to a historical version of the [Entry], if it exists
@@ -568,7 +1335,7 @@
          if let Some(h) = &self.history {
              if index < h.entries.len() {
                  Some(EntryRef {
-@@ -511,6 +524,7 @@
+@@ -511,6 +524,7 @@ impl EntryMut<'_> {
          }
  
          self.icon = None;
@@ -576,7 +1343,7 @@
      }
  
      /// Set a built-in icon for this entry by its ID, removing any existing icon.
-@@ -521,6 +535,8 @@
+@@ -521,6 +535,8 @@ impl EntryMut<'_> {
  
      /// Set a custom icon for this entry by its ID, removing any existing icon.
      pub fn set_icon_custom(&mut self, custom_icon_id: CustomIconId) -> Result<(), CustomIconNotFoundError> {
@@ -585,7 +1352,7 @@
          self.set_icon_none();
  
          let id = self.id;
-@@ -534,6 +550,7 @@
+@@ -534,6 +550,7 @@ impl EntryMut<'_> {
          custom_icon.entries.insert((id, history_index));
  
          self.icon = Some(Icon::Custom(custom_icon_id));
@@ -593,7 +1360,7 @@
  
          Ok(())
      }
-@@ -541,6 +558,8 @@
+@@ -541,6 +558,8 @@ impl EntryMut<'_> {
      /// Set a custom icon for this entry by providing the raw data, removing any existing icon.
      /// Returns a mutable reference to the newly created custom icon.
      pub fn set_icon_custom_new(&mut self, data: Vec<u8>) -> CustomIconMut<'_> {
@@ -602,7 +1369,7 @@
          self.set_icon_none();
  
          let custom_icon_id = CustomIconId::new();
-@@ -561,6 +580,7 @@
+@@ -561,6 +580,7 @@ impl EntryMut<'_> {
          );
  
          self.icon = Some(Icon::Custom(custom_icon_id));
@@ -610,7 +1377,7 @@
  
          CustomIconMut::new(self.database, custom_icon_id)
      }
-@@ -799,6 +819,8 @@
+@@ -799,6 +819,8 @@ impl EntryTrack<'_> {
  
      /// Set a custom icon for this entry by providing the raw data, tracking changes. Returns a mutable reference to the newly created custom icon.
      pub fn set_icon_custom_new(&mut self, data: Vec<u8>) -> CustomIconMut<'_> {
@@ -619,7 +1386,7 @@
          self.set_icon_none();
  
          let custom_icon_id = CustomIconId::new();
-@@ -819,6 +841,7 @@
+@@ -819,6 +841,7 @@ impl EntryTrack<'_> {
          );
  
          self.icon = Some(Icon::Custom(custom_icon_id));
@@ -627,9 +1394,11 @@
  
          CustomIconMut::new(self.database, custom_icon_id)
      }
+diff --git a/src/db/types/group.rs b/src/db/types/group.rs
+index 6d2ca22..ee2a1e6 100644
 --- a/src/db/types/group.rs
 +++ b/src/db/types/group.rs
-@@ -74,6 +74,10 @@
+@@ -74,6 +74,10 @@ pub struct Group {
  
      /// Icon for the group
      pub(crate) icon: Option<Icon>,
@@ -640,7 +1409,7 @@
  
      /// The list of child group identifiers
      pub(crate) groups: IndexSet<GroupId>,
-@@ -119,6 +123,7 @@
+@@ -119,6 +123,7 @@ impl Group {
              notes: None,
              tags: Vec::new(),
              icon: None,
@@ -648,7 +1417,7 @@
              groups: IndexSet::new(),
              entries: IndexSet::new(),
              times: Times::new(),
-@@ -140,6 +145,7 @@
+@@ -140,6 +145,7 @@ impl Group {
              notes: None,
              tags: Vec::new(),
              icon: None,
@@ -656,7 +1425,7 @@
              groups: IndexSet::new(),
              entries: IndexSet::new(),
              times: Times::new(),
-@@ -486,6 +492,7 @@
+@@ -486,6 +492,7 @@ impl GroupMut<'_> {
          }
  
          self.icon = None;
@@ -664,7 +1433,7 @@
      }
  
      /// Set a built-in icon for this group by its ID, removing any existing icon.
-@@ -496,6 +503,8 @@
+@@ -496,6 +503,8 @@ impl GroupMut<'_> {
  
      /// Set a custom icon for this group by its ID, removing any existing icon.
      pub fn set_icon_custom(&mut self, custom_icon_id: CustomIconId) -> Result<(), CustomIconNotFoundError> {
@@ -673,7 +1442,7 @@
          self.set_icon_none();
  
          let id = self.id;
-@@ -508,6 +517,7 @@
+@@ -508,6 +517,7 @@ impl GroupMut<'_> {
          custom_icon.groups.insert(id);
  
          self.icon = Some(Icon::Custom(custom_icon_id));
@@ -681,7 +1450,7 @@
  
          Ok(())
      }
-@@ -515,6 +525,8 @@
+@@ -515,6 +525,8 @@ impl GroupMut<'_> {
      /// Set a custom icon for this group by providing the raw data, removing any existing icon.
      /// Returns a mutable reference to the newly created custom icon.
      pub fn set_icon_custom_new(&mut self, data: Vec<u8>) -> CustomIconMut<'_> {
@@ -690,7 +1459,7 @@
          self.set_icon_none();
  
          let custom_icon_id = CustomIconId::new();
-@@ -534,6 +546,7 @@
+@@ -534,6 +546,7 @@ impl GroupMut<'_> {
          );
  
          self.icon = Some(Icon::Custom(custom_icon_id));
@@ -698,9 +1467,11 @@
  
          CustomIconMut::new(self.database, custom_icon_id)
      }
+diff --git a/src/db/types/history.rs b/src/db/types/history.rs
+index 77df6f8..d26e320 100644
 --- a/src/db/types/history.rs
 +++ b/src/db/types/history.rs
-@@ -20,8 +20,61 @@
+@@ -20,8 +20,61 @@ impl History {
          self.entries.insert(0, entry);
      }
  
@@ -724,12 +1495,12 @@
  }
 +
 +#[cfg(test)]
-+mod keeplune_tests {
++mod keeva_tests {
 +    use super::*;
 +    use crate::db::{fields, GroupId, Value};
 +
 +    #[test]
-+    fn keeplune_append_keeps_chronology_without_nested_history() {
++    fn keeva_append_keeps_chronology_without_nested_history() {
 +        let parent = GroupId::new();
 +        let mut first = Entry::new(parent);
 +        first
@@ -762,9 +1533,11 @@
 +        assert!(history.get_entries()[0].get_title() == Some("first"));
 +    }
 +}
+diff --git a/src/db/types/icon.rs b/src/db/types/icon.rs
+index 6435f3c..111eefb 100644
 --- a/src/db/types/icon.rs
 +++ b/src/db/types/icon.rs
-@@ -210,6 +210,7 @@
+@@ -210,6 +210,7 @@ impl CustomIconMut<'_> {
              |mut entry| {
                  if entry.icon == Some(Icon::Custom(id)) {
                      entry.icon = None;
@@ -772,7 +1545,7 @@
                  }
              },
              true,
-@@ -218,6 +219,7 @@
+@@ -218,6 +219,7 @@ impl CustomIconMut<'_> {
          self.foreach_group_mut(|mut group| {
              if group.icon == Some(Icon::Custom(id)) {
                  group.icon = None;
@@ -780,21 +1553,25 @@
              }
          });
  
+diff --git a/src/db/types/meta.rs b/src/db/types/meta.rs
+index b6594f7..4d74a28 100644
 --- a/src/db/types/meta.rs
 +++ b/src/db/types/meta.rs
-@@ -44,6 +44,9 @@
- 
+@@ -45,6 +45,9 @@ pub struct Meta {
      /// Number of days until a change of the master key is forced. -1 means never.
      pub master_key_change_force: Option<isize>,
-+
+ 
 +    /// Whether a master-key change is required once on next open.
 +    pub master_key_change_force_once: Option<bool>,
- 
++
      /// memory protection settings
      pub memory_protection: Option<MemoryProtection>,
+ 
+diff --git a/src/db/types/mod.rs b/src/db/types/mod.rs
+index 98f4b30..33ab97c 100644
 --- a/src/db/types/mod.rs
 +++ b/src/db/types/mod.rs
-@@ -7,6 +7,9 @@
+@@ -7,6 +7,9 @@ pub(crate) mod group;
  pub(crate) mod history;
  pub(crate) mod icon;
  pub(crate) mod meta;
@@ -804,17 +1581,17 @@
  pub(crate) mod times;
  pub(crate) mod value;
  
-@@ -362,3 +365,489 @@
+@@ -362,3 +365,541 @@ impl Database {
              .then(move || GroupMut::new(self, id))
      }
  }
 +
 +#[cfg(all(test, feature = "save_kdbx4"))]
-+mod keeplune_history_prune_tests {
++mod keeva_history_prune_tests {
 +    use super::*;
 +
 +    #[test]
-+    fn keeplune_draft_attachment_edits_keep_one_snapshot_and_rebuild_old_references() {
++    fn keeva_draft_attachment_edits_keep_one_snapshot_and_rebuild_old_references() {
 +        let mut db = Database::new();
 +        let id = db.root_mut().add_entry().id();
 +        let old = db.entry_mut(id).unwrap().add_attachment("old", Value::unprotected(vec![7])).id();
@@ -852,6 +1629,28 @@
 +        assert!(db.prune_entry_history_oldest(isolated, 1));
 +        assert!(db.attachment(orphan).is_none());
 +        assert!(db.attachment(binary).is_some());
++    }
++    #[test]
++    fn batch_prune_cleans_unreferenced_and_keeps_still_referenced_attachments() {
++        let mut db = Database::new();
++        let a = db.root_mut().add_entry().id();
++        let b = db.root_mut().add_entry().id();
++        let orphan = db.entry_mut(a).unwrap().add_attachment("orphan", Value::unprotected(vec![1])).id();
++        let kept = db.entry_mut(b).unwrap().add_attachment("kept", Value::unprotected(vec![2])).id();
++        assert!(db.change_entry_attachment(a, "orphan", None));
++        // Entry b keeps `kept` in its current version after history is pruned.
++        let snapshot = db.entries[&b].clone();
++        db.entries.get_mut(&b).unwrap().history.get_or_insert_default().append_entry(snapshot);
++        db.entries.get_mut(&a).unwrap().history.as_mut().unwrap().entries[0]
++            .attachments.insert("kept".into(), kept);
++        assert!(db.prune_entries_history_oldest(&[(a, 1), (b, 1)]));
++        assert!(db.attachment(orphan).is_none());
++        assert!(db.attachment(kept).is_some());
++        assert!(db.attachments[&kept].entries.contains(&(b, None)));
++        assert!(db.entry(a).unwrap().history.as_ref().unwrap().get_entries().is_empty());
++        assert!(db.entry(b).unwrap().history.as_ref().unwrap().get_entries().is_empty());
++        assert!(db.prune_entries_history_oldest(&[]));
++        assert!(!db.prune_entries_history_oldest(&[(a, 5)]));
 +    }
 +    #[test]
 +    fn deleting_one_history_preserves_other_versions_and_unknown_resource_pool() {
@@ -1023,10 +1822,10 @@
 +}
 +
 +#[cfg(test)]
-+mod keeplune_deletion_tests {
++mod keeva_deletion_tests {
 +    use super::*;
 +    #[test]
-+    fn keeplune_bulk_delete_preserves_survivors_clears_references_and_records_every_tombstone() {
++    fn keeva_bulk_delete_preserves_survivors_clears_references_and_records_every_tombstone() {
 +        let mut db = Database::new();
 +        let root = db.root().id();
 +        let deleted = db.group_mut(root).unwrap().add_group().id();
@@ -1070,7 +1869,7 @@
 +        assert!(db.entry(survivor).unwrap().fields.contains_key("Password"));
 +    }
 +    #[test]
-+    fn keeplune_empty_group_keeps_container_and_shared_history_binary_owners() {
++    fn keeva_empty_group_keeps_container_and_shared_history_binary_owners() {
 +        let mut db = Database::new();
 +        let root = db.root().id();
 +        let bin = db.group_mut(root).unwrap().add_group().id();
@@ -1198,15 +1997,46 @@
 +    }
 +    #[cfg(feature = "save_kdbx4")]
 +    fn remove_entry_history_range(&mut self, id: EntryId, range: std::ops::Range<usize>) -> bool {
++        let mut affected = std::collections::HashSet::new();
++        if !self.drain_entry_history_range(id, range, &mut affected) { return false; }
++        self.refresh_affected_attachments(&affected);
++        true
++    }
++    /// Prune the oldest `count` snapshots of each listed entry with one pass over
++    /// all entries. Stops at the first invalid item; earlier items stay pruned.
++    #[cfg(feature = "save_kdbx4")]
++    pub fn prune_entries_history_oldest(&mut self, items: &[(EntryId, usize)]) -> bool {
++        let mut affected = std::collections::HashSet::new();
++        let mut ok = true;
++        for &(id, count) in items {
++            if !self.drain_entry_history_range(id, 0..count, &mut affected) { ok = false; break; }
++        }
++        self.refresh_affected_attachments(&affected);
++        ok
++    }
++    /// Drain one history range and rebuild that entry's references. Collects the
++    /// attachments the range referenced; the caller finishes with `refresh_affected_attachments`.
++    #[cfg(feature = "save_kdbx4")]
++    fn drain_entry_history_range(
++        &mut self,
++        id: EntryId,
++        range: std::ops::Range<usize>,
++        affected: &mut std::collections::HashSet<AttachmentId>,
++    ) -> bool {
 +        let Some(entry) = self.entries.get_mut(&id) else { return false };
 +        let Some(history) = entry.history.as_mut() else { return range.is_empty() && range.start == 0 };
 +        if range.start > range.end || range.end > history.entries.len() { return false; }
 +        if range.is_empty() { return true; }
-+        let affected: std::collections::HashSet<AttachmentId> = history.entries[range.clone()]
-+            .iter().flat_map(|entry| entry.attachments.values().copied()).collect();
++        affected.extend(history.entries[range.clone()]
++            .iter().flat_map(|entry| entry.attachments.values().copied()));
 +        history.entries.drain(range);
 +        self.rebuild_entry_resource_references(id);
-+        for binary in &affected {
++        true
++    }
++    #[cfg(feature = "save_kdbx4")]
++    fn refresh_affected_attachments(&mut self, affected: &std::collections::HashSet<AttachmentId>) {
++        if affected.is_empty() { return; }
++        for binary in affected {
 +            if let Some(value) = self.attachments.get_mut(binary) { value.entries.clear(); }
 +        }
 +        for (entry_id, entry) in &self.entries {
@@ -1224,7 +2054,6 @@
 +            }
 +        }
 +        self.attachments.retain(|id, value| !affected.contains(id) || !value.entries.is_empty());
-+        true
 +    }
 +    /// Apply one adapter-owned draft after its caller snapshots the entry once.
 +    /// Caller prepays binary/map/reference growth; this method adds no history.
@@ -1294,6 +2123,9 @@
 +        true
 +    }
 +}
+diff --git a/src/db/types/resource_charge.rs b/src/db/types/resource_charge.rs
+new file mode 100644
+index 0000000..2fab647
 --- /dev/null
 +++ b/src/db/types/resource_charge.rs
 @@ -0,0 +1,500 @@
@@ -1650,10 +2482,10 @@
 +
 +#[cfg(test)]
 +#[allow(clippy::unwrap_used)]
-+mod keeplune_tests {
++mod keeva_tests {
 +    use super::*;
 +    #[test]
-+    fn keeplune_charge_counts_capacity_protection_history_and_pooled_attachment_once() {
++    fn keeva_charge_counts_capacity_protection_history_and_pooled_attachment_once() {
 +        let mut db = Database::new();
 +        let base = db.heap_allocation_charge().unwrap();
 +        let mut text = String::with_capacity(4096);
@@ -1687,7 +2519,7 @@
 +        assert_eq!(array::<Entry>(usize::MAX), None);
 +    }
 +    #[test]
-+    fn keeplune_charge_covers_other_metadata_and_retained_container_capacity() {
++    fn keeva_charge_covers_other_metadata_and_retained_container_capacity() {
 +        fn text() -> String {
 +            "x".repeat(4096)
 +        }
@@ -1797,6 +2629,9 @@
 +        }
 +    }
 +}
+diff --git a/src/db/types/structural.rs b/src/db/types/structural.rs
+new file mode 100644
+index 0000000..0042507
 --- /dev/null
 +++ b/src/db/types/structural.rs
 @@ -0,0 +1,547 @@
@@ -1921,7 +2756,7 @@
 +    /// the receipt; expiry policy, private icon fallback and resource bytes do.
 +    pub fn current_entry_payload_digest(&self, id: EntryId) -> Option<[u8; 32]> {
 +        let entry = self.entries.get(&id)?;
-+        let mut out = Fingerprint::new(b"keeplune-current-entry-v1");
++        let mut out = Fingerprint::new(b"keeva-current-entry-v1");
 +        let mut keys: Vec<_> = entry.fields.keys().collect();
 +        keys.sort_unstable();
 +        out.bytes(&(keys.len() as u64).to_le_bytes());
@@ -1970,7 +2805,7 @@
 +    /// children. Callers must independently require that both child sets are empty.
 +    pub fn current_group_payload_digest(&self, id: GroupId) -> Option<[u8; 32]> {
 +        let group = self.groups.get(&id)?;
-+        let mut out = Fingerprint::new(b"keeplune-current-group-v1");
++        let mut out = Fingerprint::new(b"keeva-current-group-v1");
 +        out.text(&group.name);
 +        out.optional_text(group.notes.as_deref());
 +        out.tags(&group.tags);
@@ -2212,7 +3047,7 @@
 +mod tests {
 +    use super::*;
 +    #[test]
-+    fn keeplune_exact_current_copy_preserves_private_icon_fallback_and_shared_history_resources() {
++    fn keeva_exact_current_copy_preserves_private_icon_fallback_and_shared_history_resources() {
 +        let mut db = Database::new();
 +        let root = db.root;
 +        let source = db.root_mut().add_entry().id();
@@ -2289,7 +3124,7 @@
 +        assert!(db.current_entry_payload_digest(source).is_some());
 +    }
 +    #[test]
-+    fn keeplune_exact_placements_preflight_slots_cycles_and_leave_failure_unchanged() {
++    fn keeva_exact_placements_preflight_slots_cycles_and_leave_failure_unchanged() {
 +        let mut db = Database::new();
 +        let root = db.root;
 +        let left = db.root_mut().add_group().id();
@@ -2316,7 +3151,7 @@
 +        assert!(db.groups[&root].group_ids().collect::<Vec<_>>() == [left, right]);
 +    }
 +    #[test]
-+    fn keeplune_payload_witness_excludes_audit_history_but_checks_protection_expiry_and_binary_bytes()
++    fn keeva_payload_witness_excludes_audit_history_but_checks_protection_expiry_and_binary_bytes()
 +     {
 +        let mut db = Database::new();
 +        let id = db.root_mut().add_entry().id();
@@ -2347,35 +3182,119 @@
 +        assert!(db.current_entry_payload_digest(id) != Some(initial));
 +    }
 +}
+diff --git a/src/format/hmac_block_stream.rs b/src/format/hmac_block_stream.rs
+index 56cd3b8..3c944f7 100644
 --- a/src/format/hmac_block_stream.rs
 +++ b/src/format/hmac_block_stream.rs
-@@ -2,6 +2,8 @@
- use hex_literal::hex;
- use hybrid_array::{typenum::U64, Array as GenericArray};
- use thiserror::Error;
-+#[cfg(feature = "save_kdbx4")]
+@@ -1,14 +1,16 @@
 +use std::convert::TryFrom;
++
+ use byteorder::{ByteOrder, LittleEndian};
+ use hex_literal::hex;
+-use hybrid_array::{typenum::U64, Array as GenericArray};
+ use thiserror::Error;
++use zeroize::Zeroizing;
  
  pub const HMAC_KEY_END: [u8; 1] = hex!("01");
  
-@@ -101,6 +103,119 @@
+ /// Read from a HMAC block stream into a raw buffer
+ pub(crate) fn read_hmac_block_stream(
+     data: &[u8],
+-    key: &GenericArray<u8, U64>,
++    key: &[u8; 64],
+ ) -> Result<Vec<u8>, BlockStreamError> {
+     // keepassxc src/streams/HmacBlockStream.cpp
+ 
+@@ -18,12 +20,13 @@ pub(crate) fn read_hmac_block_stream(
+     let mut block_index: u64 = 0;
+ 
+     while pos < data.len() {
+-        let hmac = data.get(pos..(pos + 32)).ok_or(BlockStreamError::Eof)?;
+-        let size_bytes = data.get((pos + 32)..(pos + 36)).ok_or(BlockStreamError::Eof)?;
+-        let size = LittleEndian::read_u32(size_bytes) as usize;
+-        let block = data
+-            .get((pos + 36)..(pos + 36 + size))
+-            .ok_or(BlockStreamError::Eof)?;
++        let hmac_end = pos.checked_add(32).ok_or(BlockStreamError::Eof)?;
++        let size_end = pos.checked_add(36).ok_or(BlockStreamError::Eof)?;
++        let hmac = data.get(pos..hmac_end).ok_or(BlockStreamError::Eof)?;
++        let size_bytes = data.get(hmac_end..size_end).ok_or(BlockStreamError::Eof)?;
++        let size = usize::try_from(LittleEndian::read_u32(size_bytes)).map_err(|_| BlockStreamError::Eof)?;
++        let block_end = size_end.checked_add(size).ok_or(BlockStreamError::Eof)?;
++        let block = data.get(size_end..block_end).ok_or(BlockStreamError::Eof)?;
+ 
+         // verify block hmac
+         let hmac_block_key = get_hmac_block_key(block_index, key);
+@@ -32,14 +35,14 @@ pub(crate) fn read_hmac_block_stream(
+ 
+         #[allow(clippy::expect_used)] // Block stream key is always correctly sized, so this can't fail
+         if hmac
+-            != crate::crypt::calculate_hmac(&[&block_index_buf, size_bytes, block], &hmac_block_key)
++            != crate::crypt::calculate_hmac(&[&block_index_buf, size_bytes, block], &*hmac_block_key)
+                 .expect("Block stream key always correctly sized")
+                 .as_slice()
+         {
+             return Err(BlockStreamError::BlockHashMismatch { block_index });
+         }
+ 
+-        pos += 36 + size;
++        pos = block_end;
+         block_index += 1;
+ 
+         if size == 0 {
+@@ -54,7 +57,7 @@ pub(crate) fn read_hmac_block_stream(
+ 
+ #[cfg(feature = "save_kdbx4")]
+ /// Write a raw buffer as a HMAC block stream
+-pub(crate) fn write_hmac_block_stream(data: &[u8], key: &GenericArray<u8, U64>) -> Vec<u8> {
++pub(crate) fn write_hmac_block_stream(data: &[u8], key: &[u8; 64]) -> Vec<u8> {
+     let mut out = Vec::new();
+ 
+     let mut pos = 0;
+@@ -75,13 +78,13 @@ pub(crate) fn write_hmac_block_stream(data: &[u8], key: &GenericArray<u8, U64>)
+         LittleEndian::write_u64(&mut block_index_buf, block_index);
+ 
+         #[allow(clippy::expect_used)] // Block stream key is always correctly sized, so this can't fail
+-        let hmac = crate::crypt::calculate_hmac(&[&block_index_buf, &size_bytes, block], &hmac_block_key)
++        let hmac = crate::crypt::calculate_hmac(&[&block_index_buf, &size_bytes, block], &*hmac_block_key)
+             .expect("Block stream key always correctly sized");
+ 
+         pos += 36 + size;
+         block_index += 1;
+ 
+-        out.extend_from_slice(&hmac);
++        out.extend_from_slice(&*hmac);
+         out.extend_from_slice(&size_bytes);
+         out.extend_from_slice(block);
+     }
+@@ -94,16 +97,129 @@ pub(crate) fn write_hmac_block_stream(data: &[u8], key: &GenericArray<u8, U64>)
+     let size_bytes = vec![0; 4];
+ 
+     #[allow(clippy::expect_used)] // Block stream key is always correctly sized, so this can't fail
+-    let hmac = crate::crypt::calculate_hmac(&[&block_index_buf, &size_bytes, &[]], &hmac_block_key)
++    let hmac = crate::crypt::calculate_hmac(&[&block_index_buf, &size_bytes, &[]], &*hmac_block_key)
+         .expect("Block stream key always correctly sized");
+ 
+-    out.extend_from_slice(&hmac);
++    out.extend_from_slice(&*hmac);
      out.extend_from_slice(&size_bytes);
  
      out
-+}
-+
+ }
+ 
+-pub(crate) fn get_hmac_block_key(block_index: u64, key: &GenericArray<u8, U64>) -> GenericArray<u8, U64> {
 +/// Emit the same single data block and authenticated terminator as the legacy
 +/// writer, borrowing ciphertext instead of constructing a complete framed Vec.
 +#[cfg(feature = "save_kdbx4")]
 +pub(crate) fn write_hmac_block_stream_to(
 +    data: &[u8],
-+    key: &GenericArray<u8, U64>,
++    key: &[u8; 64],
 +    writer: &mut dyn std::io::Write,
 +) -> std::io::Result<()> {
 +    fn emit(
 +        block: &[u8],
 +        index: u64,
-+        key: &GenericArray<u8, U64>,
++        key: &[u8; 64],
 +        writer: &mut dyn std::io::Write,
 +    ) -> std::io::Result<()> {
 +        let size = u32::try_from(block.len())
@@ -2384,9 +3303,9 @@
 +        let index_bytes = index.to_le_bytes();
 +        let block_key = get_hmac_block_key(index, key);
 +        #[allow(clippy::expect_used)] // Same fixed-size HMAC key as legacy writer.
-+        let hmac = crate::crypt::calculate_hmac(&[&index_bytes, &size, block], &block_key)
++        let hmac = crate::crypt::calculate_hmac(&[&index_bytes, &size, block], &*block_key)
 +            .expect("Block stream key always correctly sized");
-+        writer.write_all(&hmac)?;
++        writer.write_all(&*hmac)?;
 +        writer.write_all(&size)?;
 +        // Chunking only bounds writes; it does not change the on-disk block.
 +        for chunk in block.chunks(64 * 1024) {
@@ -2404,13 +3323,13 @@
 +}
 +
 +#[cfg(all(test, feature = "save_kdbx4"))]
-+mod keeplune_tests {
++mod keeva_tests {
 +    use super::*;
 +    use std::io::{self, Write};
 +
 +    #[test]
-+    fn keeplune_streamed_hmac_matches_legacy_bytes_and_reader_across_write_chunks() {
-+        let key = GenericArray::from([7; 64]);
++    fn keeva_streamed_hmac_matches_legacy_bytes_and_reader_across_write_chunks() {
++        let key = [7; 64];
 +        for length in [0, 1, 15, 16, 65535, 65536, 65537, 2 * 1024 * 1024 + 17] {
 +            let data: Vec<u8> = (0..length).map(|index| (index % 251) as u8).collect();
 +            let expected = write_hmac_block_stream(&data, &key);
@@ -2436,7 +3355,7 @@
 +    }
 +
 +    #[test]
-+    fn keeplune_streamed_hmac_handles_short_interrupted_zero_and_failed_writes() {
++    fn keeva_streamed_hmac_handles_short_interrupted_zero_and_failed_writes() {
 +        struct Sink {
 +            bytes: Vec<u8>,
 +            fail_at: usize,
@@ -2459,7 +3378,7 @@
 +            }
 +            fn flush(&mut self) -> io::Result<()> { Ok(()) }
 +        }
-+        let key = GenericArray::from([7; 64]);
++        let key = [7; 64];
 +        let data = vec![19; 65537];
 +        let expected = write_hmac_block_stream(&data, &key);
 +        // Both data/terminal tags and lengths, plus a payload chunk boundary.
@@ -2475,12 +3394,126 @@
 +        sink.zero = true;
 +        assert_eq!(write_hmac_block_stream_to(&data, &key, &mut sink).unwrap_err().kind(), io::ErrorKind::WriteZero);
 +    }
++}
++
++pub(crate) fn get_hmac_block_key(block_index: u64, key: &[u8; 64]) -> Zeroizing<[u8; 64]> {
+     let mut buf = [0u8; 8];
+     LittleEndian::write_u64(&mut buf, block_index);
+     crate::crypt::calculate_sha512(&[&buf, key])
+diff --git a/src/format/kdb.rs b/src/format/kdb.rs
+index 16b0bea..23e1134 100644
+--- a/src/format/kdb.rs
++++ b/src/format/kdb.rs
+@@ -7,8 +7,8 @@ use crate::{
+ };
+ 
+ use byteorder::{ByteOrder, LittleEndian};
+-use hybrid_array::Array as GenericArray;
+ use thiserror::Error;
++use zeroize::Zeroizing;
+ 
+ use std::{
+     collections::HashMap,
+@@ -400,16 +400,18 @@ pub(crate) fn parse_kdb(data: &[u8], db_key: &DatabaseKey) -> Result<Database, D
+ 
+     // derive master key from composite key, transform_seed, transform_rounds and master_seed
+     let key_elements = db_key.get_key_elements()?;
+-    let key_elements: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
+-    let composite_key = if key_elements.len() == 1 {
+-        #[allow(clippy::indexing_slicing, clippy::expect_used)] // key_elements is guaranteed to be 1 byte
+-        let key_element: [u8; 32] = key_elements[0]
++    let key_elements_refs: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
++    let composite_key = if key_elements_refs.len() == 1 {
++        #[allow(clippy::indexing_slicing, clippy::expect_used)] // key_elements is guaranteed to be 1 element
++        let key_element: [u8; 32] = key_elements_refs[0]
+             .try_into()
+             .expect("initializing from single element should always succeed");
+-        GenericArray::from(key_element) // single pass of SHA256, already done before the call to parse()
++        Zeroizing::new(key_element) // single pass of SHA256, already done before the call to parse()
+     } else {
+-        calculate_sha256(&key_elements) // second pass of SHA256
++        calculate_sha256(&key_elements_refs) // second pass of SHA256
+     };
++    drop(key_elements_refs);
++    drop(key_elements);
+ 
+     // KDF is always AES
+     let kdf_config = KdfConfig::Aes {
+@@ -420,7 +422,7 @@ pub(crate) fn parse_kdb(data: &[u8], db_key: &DatabaseKey) -> Result<Database, D
+         .get_kdf_seeded(&header.transform_seed)
+         .transform_key(&composite_key)?;
+ 
+-    let master_key = calculate_sha256(&[&header.master_seed, &transformed_key]);
++    let master_key = calculate_sha256(&[&header.master_seed, &*transformed_key]);
+ 
+     let outer_cipher_config = if header.flags & 2 != 0 {
+         OuterCipherConfig::AES256
+@@ -435,7 +437,7 @@ pub(crate) fn parse_kdb(data: &[u8], db_key: &DatabaseKey) -> Result<Database, D
+     // Decrypt payload
+     #[allow(clippy::expect_used)] // master key is fixed-length, should never fail
+     let payload_padded = outer_cipher_config
+-        .get_cipher(&master_key, header.encryption_iv.as_ref())
++        .get_cipher(&*master_key, header.encryption_iv.as_ref())
+         .expect("Database key correctly derived")
+         .decrypt(payload_encrypted)?;
+ 
+diff --git a/src/format/kdbx3.rs b/src/format/kdbx3.rs
+index 05a2f11..12730fb 100644
+--- a/src/format/kdbx3.rs
++++ b/src/format/kdbx3.rs
+@@ -226,8 +226,10 @@ pub(crate) fn decrypt_kdbx3(
+ 
+     // derive master key from composite key, transform_seed, transform_rounds and master_seed
+     let key_elements = db_key.get_key_elements()?;
+-    let key_elements: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
+-    let composite_key = calculate_sha256(&key_elements);
++    let key_elements_refs: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
++    let composite_key = calculate_sha256(&key_elements_refs);
++    drop(key_elements_refs);
++    drop(key_elements);
+ 
+     // transform the key
+     let transformed_key = config
+@@ -235,12 +237,12 @@ pub(crate) fn decrypt_kdbx3(
+         .get_kdf_seeded(&header.transform_seed)
+         .transform_key(&composite_key)?;
+ 
+-    let master_key = calculate_sha256(&[header.master_seed.as_ref(), &transformed_key]);
++    let master_key = calculate_sha256(&[header.master_seed.as_ref(), &*transformed_key]);
+ 
+     // Decrypt payload
+     let payload = config
+         .outer_cipher_config
+-        .get_cipher(&master_key, header.outer_iv.as_ref())?
++        .get_cipher(&*master_key, header.outer_iv.as_ref())?
+         .decrypt(payload_encrypted)?;
+ 
+     // Check if we decrypted correctly
+@@ -301,9 +303,9 @@ pub(crate) fn decrypt_kdbx3(
+         block_index += 1;
+     }
+ 
+-    let xml = compression.decompress(&buf)?;
++    let mut xml = compression.decompress(&buf)?;
+ 
+-    Ok((config, inner_decryptor, xml))
++    Ok((config, inner_decryptor, std::mem::take(&mut *xml)))
  }
  
- pub(crate) fn get_hmac_block_key(block_index: u64, key: &GenericArray<u8, U64>) -> GenericArray<u8, U64> {
+ /// Errors related to opening a KDBX3 database
+diff --git a/src/format/kdbx4/dump.rs b/src/format/kdbx4/dump.rs
+index 8bda3d0..a956fe5 100644
 --- a/src/format/kdbx4/dump.rs
 +++ b/src/format/kdbx4/dump.rs
-@@ -15,7 +15,6 @@
+@@ -1,6 +1,7 @@
+ use std::io::Write;
+ 
+ use byteorder::{LittleEndian, WriteBytesExt};
++use zeroize::Zeroizing;
+ 
+ use crate::{
+     crypt,
+@@ -15,7 +16,6 @@ use crate::{
              INNER_HEADER_RANDOM_STREAM_KEY,
          },
          variant_dictionary::VariantDictionary,
@@ -2488,28 +3521,78 @@
      },
      key::DatabaseKey,
  };
-@@ -28,10 +27,17 @@
+@@ -28,9 +28,16 @@ pub fn dump_kdbx4(
      db_key: &DatabaseKey,
      writer: &mut dyn Write,
  ) -> Result<(), DatabaseSaveError> {
 -    if !matches!(db.config.version, DatabaseVersion::KDB4(1)) {
 -        return Err(DatabaseSaveError::UnsupportedVersion);
 -    }
-+    dump_kdbx4_limited(db, db_key, writer, None)
++    dump_kdbx4_limited_with_key(db, db_key, writer, None).map(|_| ())
 +}
-
-+pub(crate) fn dump_kdbx4_limited(
++
++pub(crate) fn dump_kdbx4_limited_with_key(
 +    db: &Database,
 +    db_key: &DatabaseKey,
 +    writer: &mut dyn Write,
 +    limits: Option<crate::db::Kdbx4SaveLimits>,
-+) -> Result<(), DatabaseSaveError> {
++) -> Result<super::Kdbx4TransformedKey, DatabaseSaveError> {
 +    db.validate_kdbx4_write_version()?;
-+
+ 
      // generate encryption keys and seeds on the fly when saving
      let mut master_seed = vec![0; HEADER_MASTER_SEED_SIZE];
-     getrandom::fill(&mut master_seed)?;
-@@ -93,32 +99,52 @@
+@@ -39,10 +46,11 @@ pub fn dump_kdbx4(
+     let mut outer_iv = vec![0; db.config.outer_cipher_config.get_iv_size()];
+     getrandom::fill(&mut outer_iv)?;
+ 
+-    let mut inner_random_stream_key = vec![0; db.config.inner_cipher_config.get_key_size()];
++    let mut inner_random_stream_key = Zeroizing::new(vec![0; db.config.inner_cipher_config.get_key_size()]);
+     getrandom::fill(&mut inner_random_stream_key)?;
+ 
+     let (kdf, kdf_seed) = db.config.kdf_config.get_kdf_and_seed()?;
++    let kdf_seed_saved = kdf_seed.clone();
+ 
+     #[cfg(feature = "challenge_response")]
+     let db_key = db_key.clone().perform_challenge(&kdf_seed)?;
+@@ -67,24 +75,30 @@ pub fn dump_kdbx4(
+ 
+     // write out header and header hash
+     writer.write_all(&header_data)?;
+-    writer.write_all(&header_sha256)?;
++    writer.write_all(&*header_sha256)?;
+ 
+     // derive master key from composite key, transform_seed, transform_rounds and master_seed
+     let key_elements = db_key.get_key_elements()?;
+-    let key_elements: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
+-    let composite_key = crypt::calculate_sha256(&key_elements);
++    let key_elements_refs: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
++    let composite_key = crypt::calculate_sha256(&key_elements_refs);
++    drop(key_elements_refs);
++    drop(key_elements);
+     let transformed_key = kdf.transform_key(&composite_key)?;
+-    let master_key = crypt::calculate_sha256(&[&master_seed, &transformed_key]);
++    let master_key = crypt::calculate_sha256(&[&master_seed, &*transformed_key]);
+ 
+     // verify credentials
+-    let hmac_key = crypt::calculate_sha512(&[&master_seed, &transformed_key, &hmac_block_stream::HMAC_KEY_END]);
++    let hmac_key = crypt::calculate_sha512(&[
++        &master_seed,
++        &*transformed_key,
++        &hmac_block_stream::HMAC_KEY_END,
++    ]);
+     let header_hmac_key = hmac_block_stream::get_hmac_block_key(u64::MAX, &hmac_key);
+ 
+     #[allow(clippy::expect_used)] // HMAC key is always correctly sized, so this can't fail
+     let header_hmac =
+-        crypt::calculate_hmac(&[&header_data], &header_hmac_key).expect("HMAC key always correctly sized");
++        crypt::calculate_hmac(&[&header_data], &*header_hmac_key).expect("HMAC key always correctly sized");
+ 
+-    writer.write_all(&header_hmac)?;
++    writer.write_all(&*header_hmac)?;
+ 
+     // Initialize inner encryptor from inner header params
+     let mut inner_cipher = db
+@@ -93,34 +107,59 @@ pub fn dump_kdbx4(
          .get_cipher(&inner_random_stream_key)?;
  
      // convert database to XML and header attachments
@@ -2540,8 +3623,8 @@
 +    drop(xml);
 +    drop(attachments);
 +    drop(owned_attachments);
-+    let payload = payload.into_vec();
-
++    let payload = payload.into_zeroizing();
+ 
 -    let payload_compressed = db
 -        .config
 -        .compression_config
@@ -2557,10 +3640,11 @@
      let payload_encrypted = db
          .config
          .outer_cipher_config
-         .get_cipher(&master_key, &outer_iv)?
+-        .get_cipher(&master_key, &outer_iv)?
++        .get_cipher(&*master_key, &outer_iv)?
          .encrypt(&payload_compressed)?;
 +    drop(payload_compressed);
-
+ 
 -    let payload_hmac = hmac_block_stream::write_hmac_block_stream(&payload_encrypted, &hmac_key);
 -    writer.write_all(&payload_hmac)?;
 +    if limits.is_some() {
@@ -2570,9 +3654,17 @@
 +        writer.write_all(&payload_hmac)?;
 +    }
  
-     Ok(())
+-    Ok(())
++    Ok(super::Kdbx4TransformedKey::new(
++        db.config.kdf_config.clone(),
++        kdf_seed_saved,
++        *composite_key,
++        *transformed_key,
++    ))
  }
-@@ -162,7 +188,7 @@
+ 
+ impl KDBX4OuterHeader {
+@@ -162,7 +201,7 @@ impl KDBX4OuterHeader {
  impl KDBX4InnerHeader {
      fn dump(
          &self,
@@ -2581,35 +3673,276 @@
          writer: &mut dyn Write,
      ) -> Result<(), DatabaseSaveError> {
          writer.write_all(&[INNER_HEADER_RANDOM_STREAM_ID])?;
+diff --git a/src/format/kdbx4/mod.rs b/src/format/kdbx4/mod.rs
+index 6554f19..61551d9 100644
 --- a/src/format/kdbx4/mod.rs
 +++ b/src/format/kdbx4/mod.rs
-@@ -8,8 +8,8 @@
+@@ -2,17 +2,85 @@
+ mod dump;
+ mod parse;
+ 
++use std::fmt;
++
++use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
++
+ use crate::{
+     config::{CompressionConfig, InnerCipherConfig, KdfConfig, OuterCipherConfig},
+     format::variant_dictionary::VariantDictionary,
  };
  
  #[cfg(feature = "save_kdbx4")]
 -pub(crate) use crate::format::kdbx4::dump::dump_kdbx4;
 -pub(crate) use crate::format::kdbx4::parse::{decrypt_kdbx4, parse_kdbx4};
-+pub(crate) use crate::format::kdbx4::dump::{dump_kdbx4, dump_kdbx4_limited};
-+pub(crate) use crate::format::kdbx4::parse::{decrypt_kdbx4, parse_kdbx4, parse_kdbx4_limited};
++pub(crate) use crate::format::kdbx4::dump::{dump_kdbx4, dump_kdbx4_limited_with_key};
++pub(crate) use crate::format::kdbx4::parse::{
++    decrypt_kdbx4, parse_kdbx4, parse_kdbx4_limited_cached,
++};
  
  pub use crate::format::kdbx4::parse::{Kdbx4InnerHeaderError, Kdbx4OpenError, Kdbx4OuterHeaderError};
  
++/// Cached KDF output bound to an exact `(kdf_config, kdf_seed, composite_key)` triple.
++/// Callers must drop this when an unlocked session locks or changes epoch.
++#[derive(Clone)]
++pub struct Kdbx4TransformedKey {
++    kdf_config: KdfConfig,
++    kdf_seed: Vec<u8>,
++    composite_key: [u8; 32],
++    transformed_key: [u8; 32],
++}
++
++impl Kdbx4TransformedKey {
++    pub(crate) fn new(
++        kdf_config: KdfConfig,
++        kdf_seed: Vec<u8>,
++        composite_key: [u8; 32],
++        transformed_key: [u8; 32],
++    ) -> Self {
++        Self {
++            kdf_config,
++            kdf_seed,
++            composite_key,
++            transformed_key,
++        }
++    }
++
++    pub(crate) fn matches(
++        &self,
++        kdf_config: &KdfConfig,
++        kdf_seed: &[u8],
++        composite_key: &[u8; 32],
++    ) -> bool {
++        if &self.kdf_config != kdf_config || self.kdf_seed.as_slice() != kdf_seed {
++            return false;
++        }
++        let mut diff = 0_u8;
++        for (a, b) in self.composite_key.iter().zip(composite_key.iter()) {
++            diff |= a ^ b;
++        }
++        diff == 0
++    }
++
++    pub(crate) fn transformed_key_bytes(&self) -> Zeroizing<[u8; 32]> {
++        Zeroizing::new(self.transformed_key)
++    }
++}
++
++impl Drop for Kdbx4TransformedKey {
++    fn drop(&mut self) {
++        self.kdf_seed.zeroize();
++        self.composite_key.zeroize();
++        self.transformed_key.zeroize();
++    }
++}
++
++impl fmt::Debug for Kdbx4TransformedKey {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        f.debug_struct("Kdbx4TransformedKey")
++            .field("kdf_config", &self.kdf_config)
++            .finish_non_exhaustive()
++    }
++}
++
+ #[cfg(feature = "save_kdbx4")]
+ /// Size for a master seed in bytes
+ pub const HEADER_MASTER_SEED_SIZE: usize = 32;
+@@ -53,9 +121,11 @@ struct KDBX4OuterHeader {
+     public_custom_data: Option<VariantDictionary>,
+ }
+ 
++#[derive(ZeroizeOnDrop)]
+ struct KDBX4InnerHeader {
++    #[zeroize(skip)]
+     inner_random_stream: InnerCipherConfig,
+-    inner_random_stream_key: Vec<u8>,
++    inner_random_stream_key: Zeroizing<Vec<u8>>,
+ }
+ 
+ #[cfg(feature = "save_kdbx4")]
+@@ -295,4 +365,134 @@ mod kdbx4_tests {
+         let group = root.group_by_name("Group with custom icon").unwrap();
+         assert_eq!(group.custom_icon().unwrap().data, &[0x04, 0x03, 0x02, 0x01]);
+     }
++
++    mod kdf_cache {
++        use super::*;
++        use crate::db::{Kdbx4ReadLimits, Kdbx4SaveLimits};
++
++        fn fixture() -> (Database, DatabaseKey) {
++            let config = DatabaseConfig {
++                version: DatabaseVersion::KDB4(KDBX4_CURRENT_MINOR_VERSION),
++                outer_cipher_config: OuterCipherConfig::AES256,
++                compression_config: CompressionConfig::GZip,
++                inner_cipher_config: InnerCipherConfig::ChaCha20,
++                kdf_config: KdfConfig::Argon2id {
++                    iterations: 2,
++                    memory: 64 * 1024,
++                    parallelism: 1,
++                    version: argon2::Version::Version13,
++                },
++                public_custom_data: Default::default(),
++            };
++            let mut db = Database::with_config(config);
++            db.root_mut().add_entry().edit(|entry| {
++                entry.set_unprotected(fields::TITLE, "Synthetic");
++                entry.set_protected(fields::PASSWORD, "synthetic-secret");
++            });
++            (db, DatabaseKey::new().with_password("synthetic-pass"))
++        }
++
++        fn limits() -> Kdbx4SaveLimits {
++            Kdbx4SaveLimits {
++                conversion_bytes: 1 << 24,
++                xml_bytes: 1 << 24,
++                payload_bytes: 1 << 24,
++                compressed_bytes: 1 << 24,
++            }
++        }
++
++        fn save(db: &Database, key: &DatabaseKey) -> (Vec<u8>, Kdbx4TransformedKey) {
++            let mut out = Vec::new();
++            let cached = db
++                .save_kdbx4_limited_with_key(&mut out, key.clone(), limits())
++                .unwrap();
++            (out, cached)
++        }
++
++        fn parse(
++            bytes: &[u8],
++            key: &DatabaseKey,
++            cached: Option<&Kdbx4TransformedKey>,
++        ) -> Result<(Database, Kdbx4TransformedKey), crate::db::DatabaseOpenError> {
++            let validate = |_: &[u8]| Ok(());
++            let read_limits = Kdbx4ReadLimits {
++                payload_bytes: 1 << 24,
++                binary_bytes: 1 << 24,
++                validate_payload: &validate,
++            };
++            parse_kdbx4_limited_cached(bytes, key, &read_limits, cached)
++        }
++
++        #[test]
++        fn matching_cache_reads_the_same_database_as_a_cold_parse() {
++            let (db, key) = fixture();
++            let (bytes, cached) = save(&db, &key);
++            let (warm, _) = parse(&bytes, &key, Some(&cached)).unwrap();
++            let cold = parse_kdbx4(&bytes, &key).unwrap();
++            assert_eq!(warm.num_entries(), cold.num_entries());
++            let root = warm.root();
++            let entry = root.entry_by_name("Synthetic").unwrap();
++            assert_eq!(entry.get_password(), Some("synthetic-secret"));
++        }
++
++        #[test]
++        fn wrong_password_never_trusts_the_cache() {
++            let (db, key) = fixture();
++            let (bytes, cached) = save(&db, &key);
++            let wrong = DatabaseKey::new().with_password("other-pass");
++            assert!(parse(&bytes, &wrong, Some(&cached)).is_err());
++        }
++
++        #[test]
++        fn new_seed_is_a_cache_miss_and_still_opens() {
++            let (db, key) = fixture();
++            let (_, first) = save(&db, &key);
++            let (second_bytes, second) = save(&db, &key);
++            assert!(!first.matches(&second.kdf_config, &second.kdf_seed, &second.composite_key));
++            assert!(parse(&second_bytes, &key, Some(&first)).is_ok());
++        }
++
++        #[test]
++        fn a_matching_but_wrong_cached_output_cannot_authenticate() {
++            let (db, key) = fixture();
++            let (bytes, cached) = save(&db, &key);
++            let mut poisoned = cached.clone();
++            poisoned.transformed_key[0] ^= 1;
++            assert!(parse(&bytes, &key, Some(&poisoned)).is_err());
++        }
++
++        #[test]
++        fn tampered_payload_is_rejected_even_with_a_matching_cache() {
++            let (db, key) = fixture();
++            let (mut bytes, cached) = save(&db, &key);
++            let last = bytes.len() - 1;
++            bytes[last] ^= 1;
++            assert!(parse(&bytes, &key, Some(&cached)).is_err());
++        }
++
++        #[test]
++        fn kdbx4_inner_header_and_decrypted_xml_enforce_zeroizing_types() {
++            fn assert_zeroize_on_drop<T: zeroize::ZeroizeOnDrop>(_value: &T) {}
++            let dummy = KDBX4InnerHeader {
++                inner_random_stream: InnerCipherConfig::ChaCha20,
++                inner_random_stream_key: Default::default(),
++            };
++            assert_zeroize_on_drop(&dummy);
++
++            let (mut db, key) = fixture();
++            db.root_mut().add_entry().edit(|entry| {
++                entry.set_unprotected(fields::TITLE, "With Attachment");
++                entry.set_protected(fields::PASSWORD, "synthetic-protected-pw");
++                entry.add_attachment("secret.bin", Value::protected(vec![0xaa; 64]));
++            });
++            let (bytes, cached) = save(&db, &key);
++            let (_, _, _, xml): (_, _, _, zeroize::Zeroizing<Vec<u8>>) = decrypt_kdbx4(&bytes, &key).unwrap();
++            assert!(!xml.is_empty());
++            let (reopened, _) = parse(&bytes, &key, Some(&cached)).unwrap();
++            let root = reopened.root();
++            let entry = root.entry_by_name("With Attachment").unwrap();
++            assert_eq!(entry.get_password(), Some("synthetic-protected-pw"));
++            assert_eq!(entry.attachment_by_name("secret.bin").unwrap().get(), &[0xaa; 64]);
++        }
++    }
+ }
+diff --git a/src/format/kdbx4/parse.rs b/src/format/kdbx4/parse.rs
+index 2f87b13..406a5e2 100644
 --- a/src/format/kdbx4/parse.rs
 +++ b/src/format/kdbx4/parse.rs
-@@ -24,6 +24,27 @@
+@@ -2,8 +2,8 @@
+ 
+ use std::convert::{TryFrom, TryInto};
+ 
+-use byteorder::{ByteOrder, LittleEndian};
+ use thiserror::Error;
++use zeroize::Zeroizing;
+ 
+ use crate::{
+     config::{CompressionConfig, DatabaseConfig, InnerCipherConfig, KdfConfig, OuterCipherConfig},
+@@ -24,12 +24,35 @@ use crate::{
  };
  
  use super::KDBX4InnerHeader;
 +use crate::db::Kdbx4ReadLimits;
 +
-+pub(crate) fn parse_kdbx4_limited(
++pub(crate) fn parse_kdbx4_limited_cached(
 +    data: &[u8],
 +    db_key: &DatabaseKey,
 +    limits: &Kdbx4ReadLimits<'_>,
-+) -> Result<Database, DatabaseOpenError> {
-+    let (config, attachments, mut decryptor, xml) = decrypt_kdbx4_impl(data, db_key, Some(limits))?;
++    cached: Option<&super::Kdbx4TransformedKey>,
++) -> Result<(Database, super::Kdbx4TransformedKey), DatabaseOpenError> {
++    let (config, attachments, mut decryptor, xml, kdf_key) =
++        decrypt_kdbx4_impl(data, db_key, Some(limits), cached)?;
 +    let mut db = crate::format::xml_db::parse_xml_limited(
-+        &xml, &attachments, &mut *decryptor, Some(limits.binary_bytes),
++        &xml, attachments, &mut *decryptor, Some(limits.binary_bytes),
 +    ).map_err(|error| {
 +        use crate::format::xml_db::{ParseXmlError, entry::UnprotectError};
 +        if matches!(&error, ParseXmlError::Unprotect(UnprotectError::Io(io)) if io.kind() == std::io::ErrorKind::FileTooLarge) {
@@ -2619,17 +3952,26 @@
 +        }
 +    })?;
 +    db.config = config;
-+    Ok(db)
++    Ok((db, kdf_key))
 +}
  
  /// Open, decrypt and parse a KeePass database from a source and key elements
  pub(crate) fn parse_kdbx4(data: &[u8], db_key: &DatabaseKey) -> Result<Database, DatabaseOpenError> {
-@@ -42,6 +63,15 @@
+     let (config, header_attachments, mut inner_decryptor, xml) = decrypt_kdbx4(data, db_key)?;
+ 
+-    let mut db = crate::format::xml_db::parse_xml(&xml, &header_attachments, &mut *inner_decryptor)
++    let mut db = crate::format::xml_db::parse_xml_limited(&xml, header_attachments, &mut *inner_decryptor, None)
+         .map_err(|e| DatabaseOpenError::Format(DatabaseFormatError::Kdbx4(Kdbx4OpenError::Xml(e))))?;
+ 
+     db.config = config;
+@@ -42,7 +65,27 @@ pub(crate) fn parse_kdbx4(data: &[u8], db_key: &DatabaseKey) -> Result<Database,
  pub(crate) fn decrypt_kdbx4(
      data: &[u8],
      db_key: &DatabaseKey,
-+) -> Result<(DatabaseConfig, Vec<Value<Vec<u8>>>, Box<dyn Cipher>, Vec<u8>), DatabaseOpenError> {
-+    decrypt_kdbx4_impl(data, db_key, None)
+-) -> Result<(DatabaseConfig, Vec<Value<Vec<u8>>>, Box<dyn Cipher>, Vec<u8>), DatabaseOpenError> {
++) -> Result<(DatabaseConfig, Vec<Value<Vec<u8>>>, Box<dyn Cipher>, Zeroizing<Vec<u8>>), DatabaseOpenError> {
++    let (config, attachments, decryptor, xml, _) = decrypt_kdbx4_impl(data, db_key, None, None)?;
++    Ok((config, attachments, decryptor, xml))
 +}
 +
 +#[allow(clippy::type_complexity)]
@@ -2637,12 +3979,101 @@
 +    data: &[u8],
 +    db_key: &DatabaseKey,
 +    limits: Option<&Kdbx4ReadLimits<'_>>,
- ) -> Result<(DatabaseConfig, Vec<Value<Vec<u8>>>, Box<dyn Cipher>, Vec<u8>), DatabaseOpenError> {
++    cached: Option<&super::Kdbx4TransformedKey>,
++) -> Result<
++    (
++        DatabaseConfig,
++        Vec<Value<Vec<u8>>>,
++        Box<dyn Cipher>,
++        Zeroizing<Vec<u8>>,
++        super::Kdbx4TransformedKey,
++    ),
++    DatabaseOpenError,
++> {
      let version = DatabaseVersion::parse(data)?;
  
-@@ -115,11 +145,22 @@
+     // parse header
+@@ -54,19 +97,27 @@ pub(crate) fn decrypt_kdbx4(
+     //      header_sha256       - A Sha256 hash of header_data (for verification of header integrity)
+     //      header_hmac         - A HMAC of the header_data (for verification of the key_elements)
+     //      hmac_block_stream   - A HMAC-verified block stream of encrypted and compressed blocks
+-    #[allow(clippy::indexing_slicing)] // inner_header_start is provided by parse_outer_header
+-    let header_data = &data[0..inner_header_start];
++    let header_data = data
++        .get(0..inner_header_start)
++        .ok_or(DatabaseOpenError::UnexpectedEof)?;
++
++    let sha_end = inner_header_start
++        .checked_add(32)
++        .ok_or(DatabaseOpenError::UnexpectedEof)?;
++    let hmac_end = inner_header_start
++        .checked_add(64)
++        .ok_or(DatabaseOpenError::UnexpectedEof)?;
+ 
+     let header_sha256 = data
+-        .get(inner_header_start..(inner_header_start + 32))
++        .get(inner_header_start..sha_end)
+         .ok_or(DatabaseOpenError::UnexpectedEof)?;
+ 
+     let header_hmac = data
+-        .get((inner_header_start + 32)..(inner_header_start + 64))
++        .get(sha_end..hmac_end)
+         .ok_or(DatabaseOpenError::UnexpectedEof)?;
+ 
+     let hmac_block_stream = data
+-        .get((inner_header_start + 64)..)
++        .get(hmac_end..)
+         .ok_or(DatabaseOpenError::UnexpectedEof)?;
+ 
+     // verify header
+@@ -81,25 +132,32 @@ pub(crate) fn decrypt_kdbx4(
+ 
+     // derive master key from composite key, transform_seed, transform_rounds and master_seed
+     let key_elements = db_key.get_key_elements()?;
+-    let key_elements: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
+-    let composite_key = crypt::calculate_sha256(&key_elements);
+-    let transformed_key = outer_header
+-        .kdf_config
+-        .get_kdf_seeded(&outer_header.kdf_seed)
+-        .transform_key(&composite_key)?;
+-    let master_key = crypt::calculate_sha256(&[outer_header.master_seed.as_ref(), &transformed_key]);
++    let key_elements_refs: Vec<&[u8]> = key_elements.iter().map(|v| &v[..]).collect();
++    let composite_key = crypt::calculate_sha256(&key_elements_refs);
++    drop(key_elements_refs);
++    drop(key_elements);
++    let transformed_key = match cached.filter(|entry| {
++        entry.matches(&outer_header.kdf_config, &outer_header.kdf_seed, &composite_key)
++    }) {
++        Some(entry) => entry.transformed_key_bytes(),
++        None => outer_header
++            .kdf_config
++            .get_kdf_seeded(&outer_header.kdf_seed)
++            .transform_key(&composite_key)?,
++    };
++    let master_key = crypt::calculate_sha256(&[outer_header.master_seed.as_ref(), &*transformed_key]);
+ 
+     // verify credentials
+     let hmac_key = crypt::calculate_sha512(&[
+         &outer_header.master_seed,
+-        &transformed_key,
++        &*transformed_key,
+         &hmac_block_stream::HMAC_KEY_END,
+     ]);
+     let header_hmac_key = hmac_block_stream::get_hmac_block_key(u64::MAX, &hmac_key);
+ 
+     #[allow(clippy::expect_used)] // HMAC block key is always correctly sized, so this can't fail
+     if header_hmac
+-        != crypt::calculate_hmac(&[header_data], &header_hmac_key)
++        != crypt::calculate_hmac(&[header_data], &*header_hmac_key)
+             .expect("HMAC block key always correctly sized")
+             .as_slice()
+     {
+@@ -113,38 +171,63 @@ pub(crate) fn decrypt_kdbx4(
+     // Decrypt and decompress encrypted payload
+     let payload_compressed = outer_header
          .outer_cipher_config
-         .get_cipher(&master_key, &outer_header.outer_iv)?
+-        .get_cipher(&master_key, &outer_header.outer_iv)?
++        .get_cipher(&*master_key, &outer_header.outer_iv)?
          .decrypt(&payload_encrypted)?;
 -
 -    let payload = outer_header
@@ -2653,11 +4084,15 @@
 +
 +    let compression = outer_header.compression_config.get_compression();
 +    let payload = if let Some(limits) = limits {
-+        let payload = compression.decompress_limited(&payload_compressed, limits.payload_bytes)
-+            .map_err(|error| if error.kind() == std::io::ErrorKind::FileTooLarge {
-+                DatabaseOpenError::ResourceLimit
-+            } else { DatabaseOpenError::Io(error) })?;
-+        payload
++        compression
++            .decompress_limited(&payload_compressed, limits.payload_bytes)
++            .map_err(|error| {
++                if error.kind() == std::io::ErrorKind::FileTooLarge {
++                    DatabaseOpenError::ResourceLimit
++                } else {
++                    DatabaseOpenError::Io(error)
++                }
++            })?
 +    } else {
 +        compression.decompress(&payload_compressed)?
 +    };
@@ -2668,6 +4103,559 @@
  
      // KDBX4 has inner header, too - parse it
      let (header_attachments, inner_header, body_start) = parse_inner_header(&payload)
+         .map_err(|e| DatabaseOpenError::Format(DatabaseFormatError::Kdbx4(Kdbx4OpenError::InnerHeader(e))))?;
+ 
+     // after inner header is one XML document
+-    let xml = payload
+-        .get(body_start..)
+-        .ok_or(DatabaseOpenError::UnexpectedEof)?;
++    let xml = Zeroizing::new(
++        payload
++            .get(body_start..)
++            .ok_or(DatabaseOpenError::UnexpectedEof)?
++            .to_vec(),
++    );
++    drop(payload);
+ 
+     // initialize the inner decryptor
+     let inner_decryptor = inner_header
+         .inner_random_stream
+         .get_cipher(&inner_header.inner_random_stream_key)?;
+ 
++    let kdf_key = super::Kdbx4TransformedKey::new(
++        outer_header.kdf_config.clone(),
++        outer_header.kdf_seed.clone(),
++        *composite_key,
++        *transformed_key,
++    );
+     let config = DatabaseConfig {
+         version,
+         outer_cipher_config: outer_header.outer_cipher_config,
+         compression_config: outer_header.compression_config,
+-        inner_cipher_config: inner_header.inner_random_stream,
++        inner_cipher_config: inner_header.inner_random_stream.clone(),
+         kdf_config: outer_header.kdf_config,
+         public_custom_data: outer_header.public_custom_data,
+     };
+ 
+-    Ok((config, header_attachments, inner_decryptor, xml.to_vec()))
++    Ok((config, header_attachments, inner_decryptor, xml, kdf_key))
+ }
+ 
+ fn parse_outer_header(data: &[u8]) -> Result<(KDBX4OuterHeader, usize), Kdbx4OuterHeaderError> {
+@@ -172,17 +255,24 @@ fn parse_outer_header(data: &[u8]) -> Result<(KDBX4OuterHeader, usize), Kdbx4Out
+         // )
+ 
+         let entry_type = data.get(pos).ok_or(Kdbx4OuterHeaderError::UnexpectedEof)?;
+-        let entry_length = data
+-            .get(pos + 1..(pos + 5))
++        let len_start = pos.checked_add(1).ok_or(Kdbx4OuterHeaderError::UnexpectedEof)?;
++        let len_end = pos.checked_add(5).ok_or(Kdbx4OuterHeaderError::UnexpectedEof)?;
++        let entry_length: [u8; 4] = data
++            .get(len_start..len_end)
++            .and_then(|slice| slice.try_into().ok())
+             .ok_or(Kdbx4OuterHeaderError::UnexpectedEof)?;
+ 
+-        let entry_length: usize = LittleEndian::read_u32(entry_length) as usize;
++        let entry_length = usize::try_from(u32::from_le_bytes(entry_length))
++            .map_err(|_| Kdbx4OuterHeaderError::UnexpectedEof)?;
++        let entry_end = len_end
++            .checked_add(entry_length)
++            .ok_or(Kdbx4OuterHeaderError::UnexpectedEof)?;
+ 
+         let entry_buffer = data
+-            .get((pos + 5)..(pos + 5 + entry_length))
++            .get(len_end..entry_end)
+             .ok_or(Kdbx4OuterHeaderError::UnexpectedEof)?;
+ 
+-        pos += 5 + entry_length;
++        pos = entry_end;
+ 
+         match *entry_type {
+             HEADER_END => {
+@@ -196,7 +286,14 @@ fn parse_outer_header(data: &[u8]) -> Result<(KDBX4OuterHeader, usize), Kdbx4Out
+             }
+ 
+             HEADER_COMPRESSION_ID => {
+-                compression_config = Some(CompressionConfig::try_from(LittleEndian::read_u32(entry_buffer))?);
++                let bytes: [u8; 4] = entry_buffer.try_into().map_err(|_| {
++                    Kdbx4OuterHeaderError::InvalidEntryLength {
++                        entry_type: *entry_type,
++                        expected: 4,
++                        actual: entry_buffer.len(),
++                    }
++                })?;
++                compression_config = Some(CompressionConfig::try_from(u32::from_le_bytes(bytes))?);
+             }
+ 
+             HEADER_MASTER_SEED => master_seed = Some(entry_buffer.to_vec()),
+@@ -283,6 +380,17 @@ pub enum Kdbx4OuterHeaderError {
+     #[error("Invalid outer header entry: {0}")]
+     InvalidEntry(u8),
+ 
++    /// An outer header entry had an invalid byte length
++    #[error("Invalid outer header entry {entry_type} length: {actual} (expected {expected})")]
++    InvalidEntryLength {
++        /// The entry type identifier
++        entry_type: u8,
++        /// The expected byte length
++        expected: usize,
++        /// The actual byte length
++        actual: usize,
++    },
++
+     /// The outer header is missing a required field
+     #[error("Outer header incomplete - missing {0}")]
+     Incomplete(&'static str),
+@@ -301,36 +409,49 @@ fn parse_inner_header(
+     loop {
+         let entry_type = *data.get(pos).ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
+ 
+-        let entry_length = data
+-            .get(pos + 1..(pos + 5))
++        let len_start = pos.checked_add(1).ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
++        let len_end = pos.checked_add(5).ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
++        let entry_length: [u8; 4] = data
++            .get(len_start..len_end)
++            .and_then(|slice| slice.try_into().ok())
++            .ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
++        let entry_length = usize::try_from(u32::from_le_bytes(entry_length))
++            .map_err(|_| Kdbx4InnerHeaderError::UnexpectedEof)?;
++        let entry_end = len_end
++            .checked_add(entry_length)
+             .ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
+-        let entry_length: usize = LittleEndian::read_u32(entry_length) as usize;
+ 
+         let entry_buffer = data
+-            .get((pos + 5)..(pos + 5 + entry_length))
++            .get(len_end..entry_end)
+             .ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
+ 
+-        pos += 5 + entry_length;
++        pos = entry_end;
+ 
+         match entry_type {
+             INNER_HEADER_END => break,
+ 
+             INNER_HEADER_RANDOM_STREAM_ID => {
+-                inner_random_stream = Some(InnerCipherConfig::try_from(LittleEndian::read_u32(entry_buffer))?);
++                let bytes: [u8; 4] = entry_buffer.try_into().map_err(|_| {
++                    Kdbx4InnerHeaderError::InvalidEntryLength {
++                        entry_type,
++                        expected: 4,
++                        actual: entry_buffer.len(),
++                    }
++                })?;
++                inner_random_stream = Some(InnerCipherConfig::try_from(u32::from_le_bytes(bytes))?);
+             }
+ 
+-            INNER_HEADER_RANDOM_STREAM_KEY => inner_random_stream_key = Some(entry_buffer.to_vec()),
++            INNER_HEADER_RANDOM_STREAM_KEY => {
++                inner_random_stream_key = Some(Zeroizing::new(entry_buffer.to_vec()))
++            }
+ 
+-            #[allow(clippy::indexing_slicing)] // we check entry buffer length at the beginning of the block
+             INNER_HEADER_BINARY_ATTACHMENTS => {
+-                if entry_buffer.is_empty() {
+-                    return Err(Kdbx4InnerHeaderError::UnexpectedEof);
+-                }
+-
+-                let flags = entry_buffer[0];
+-                let data = entry_buffer[1..].to_vec();
++                let (flags, rest) = entry_buffer
++                    .split_first()
++                    .ok_or(Kdbx4InnerHeaderError::UnexpectedEof)?;
++                let data = rest.to_vec();
+ 
+-                let protected = flags & 0x01 != 0;
++                let protected = *flags & 0x01 != 0;
+ 
+                 let data = if protected {
+                     Value::protected(data)
+@@ -374,6 +495,17 @@ pub enum Kdbx4InnerHeaderError {
+     #[error("Invalid inner header entry: {0}")]
+     InvalidEntry(u8),
+ 
++    /// An inner header entry had an invalid byte length
++    #[error("Invalid inner header entry {entry_type} length: {actual} (expected {expected})")]
++    InvalidEntryLength {
++        /// The entry type identifier
++        entry_type: u8,
++        /// The expected byte length
++        expected: usize,
++        /// The actual byte length
++        actual: usize,
++    },
++
+     /// The inner header is missing a required field
+     #[error("Inner header incomplete - missing {0}")]
+     Incomplete(&'static str),
+@@ -408,3 +540,114 @@ pub enum Kdbx4OpenError {
+     #[error(transparent)]
+     BlockStream(#[from] hmac_block_stream::BlockStreamError),
+ }
++
++#[allow(clippy::indexing_slicing, clippy::unwrap_used)]
++#[cfg(test)]
++mod parse_guard_tests {
++    use super::*;
++
++    fn push_tlv(out: &mut Vec<u8>, kind: u8, value: &[u8]) {
++        out.push(kind);
++        out.extend_from_slice(&(value.len() as u32).to_le_bytes());
++        out.extend_from_slice(value);
++    }
++
++    fn minimal_outer_header_bytes(compression_bytes: &[u8]) -> Vec<u8> {
++        let mut out = vec![0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5, 0x01, 0x00, 0x04, 0x00];
++        let aes256_uuid = [
++            0x31, 0xc1, 0xf2, 0xe6, 0xbf, 0x71, 0x43, 0x50, 0xbe, 0x58, 0x05, 0x21, 0x6a, 0xfc, 0x5a, 0xff,
++        ];
++        push_tlv(&mut out, HEADER_OUTER_ENCRYPTION_ID, &aes256_uuid);
++        push_tlv(&mut out, HEADER_COMPRESSION_ID, compression_bytes);
++        push_tlv(&mut out, HEADER_MASTER_SEED, &[1_u8; 32]);
++        push_tlv(&mut out, HEADER_ENCRYPTION_IV, &[2_u8; 16]);
++        let mut kdf_vd = vec![0x00, 0x01];
++        let kdf_aes_uuid = [
++            0xc9, 0xd9, 0xf3, 0x9a, 0x62, 0x8a, 0x44, 0x60, 0xbf, 0x74, 0x0d, 0x08, 0xc1, 0x8a, 0x4f, 0xea,
++        ];
++        kdf_vd.push(0x42);
++        kdf_vd.extend_from_slice(&5_u32.to_le_bytes());
++        kdf_vd.extend_from_slice(b"$UUID");
++        kdf_vd.extend_from_slice(&(kdf_aes_uuid.len() as u32).to_le_bytes());
++        kdf_vd.extend_from_slice(&kdf_aes_uuid);
++        kdf_vd.push(0x05);
++        kdf_vd.extend_from_slice(&1_u32.to_le_bytes());
++        kdf_vd.extend_from_slice(b"R");
++        kdf_vd.extend_from_slice(&8_u32.to_le_bytes());
++        kdf_vd.extend_from_slice(&10_u64.to_le_bytes());
++        kdf_vd.push(0x42);
++        kdf_vd.extend_from_slice(&1_u32.to_le_bytes());
++        kdf_vd.extend_from_slice(b"S");
++        kdf_vd.extend_from_slice(&32_u32.to_le_bytes());
++        kdf_vd.extend_from_slice(&[3_u8; 32]);
++        kdf_vd.push(0x00);
++        push_tlv(&mut out, HEADER_KDF_PARAMS, &kdf_vd);
++        push_tlv(&mut out, HEADER_END, &[]);
++        out
++    }
++
++    fn minimal_inner_header_bytes(stream_id_bytes: &[u8]) -> Vec<u8> {
++        let mut out = Vec::new();
++        push_tlv(&mut out, INNER_HEADER_RANDOM_STREAM_ID, stream_id_bytes);
++        push_tlv(&mut out, INNER_HEADER_RANDOM_STREAM_KEY, &[4_u8; 32]);
++        push_tlv(&mut out, INNER_HEADER_END, &[]);
++        out
++    }
++
++    #[test]
++    fn outer_and_inner_header_integer_slice_and_truncation_guards() {
++        let valid_outer = minimal_outer_header_bytes(&1_u32.to_le_bytes());
++        assert!(parse_outer_header(&valid_outer).is_ok());
++        for len in 12..valid_outer.len() {
++            assert!(
++                parse_outer_header(&valid_outer[..len]).is_err(),
++                "truncated outer header at prefix len {} must return Err",
++                len
++            );
++        }
++        for len in [0_usize, 1, 2, 3, 5, 8] {
++            let malformed = minimal_outer_header_bytes(&vec![1_u8; len]);
++            assert!(
++                parse_outer_header(&malformed).is_err(),
++                "outer compression ID with len {} must return Err",
++                len
++            );
++            let mut full = malformed;
++            full.extend_from_slice(&[0_u8; 64]);
++            assert!(
++                parse_kdbx4(&full, &DatabaseKey::new().with_password("synthetic")).is_err(),
++                "parse_kdbx4 must return Err for compression ID len {}",
++                len
++            );
++        }
++
++        let mut outer_overflow = vec![0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5, 0x01, 0x00, 0x04, 0x00];
++        outer_overflow.push(HEADER_COMPRESSION_ID);
++        outer_overflow.extend_from_slice(&u32::MAX.to_le_bytes());
++        outer_overflow.extend_from_slice(&[0_u8; 4]);
++        assert!(parse_outer_header(&outer_overflow).is_err());
++
++        let valid_inner = minimal_inner_header_bytes(&3_u32.to_le_bytes());
++        assert!(parse_inner_header(&valid_inner).is_ok());
++        for len in 0..valid_inner.len() {
++            assert!(
++                parse_inner_header(&valid_inner[..len]).is_err(),
++                "truncated inner header at prefix len {} must return Err",
++                len
++            );
++        }
++        for len in [0_usize, 1, 2, 3, 5, 8] {
++            let malformed = minimal_inner_header_bytes(&vec![3_u8; len]);
++            assert!(
++                parse_inner_header(&malformed).is_err(),
++                "inner stream ID with len {} must return Err",
++                len
++            );
++        }
++
++        let mut inner_overflow = vec![INNER_HEADER_RANDOM_STREAM_ID];
++        inner_overflow.extend_from_slice(&u32::MAX.to_le_bytes());
++        inner_overflow.extend_from_slice(&[0_u8; 4]);
++        assert!(parse_inner_header(&inner_overflow).is_err());
++    }
++}
+diff --git a/src/format/variant_dictionary.rs b/src/format/variant_dictionary.rs
+index 9454b5d..a3598e7 100644
+--- a/src/format/variant_dictionary.rs
++++ b/src/format/variant_dictionary.rs
+@@ -1,10 +1,10 @@
+ #[cfg(feature = "save_kdbx4")]
+-use byteorder::WriteBytesExt;
+-use byteorder::{ByteOrder, LittleEndian};
++use byteorder::{LittleEndian, WriteBytesExt};
+ #[cfg(feature = "save_kdbx4")]
+ use std::io::Write;
+ use std::{
+     collections::HashMap,
++    convert::{TryFrom, TryInto},
+     ops::{Deref, DerefMut},
+ };
+ use thiserror::Error;
+@@ -49,8 +49,11 @@ impl VariantDictionary {
+     }
+ 
+     pub(crate) fn parse(buffer: &[u8]) -> Result<VariantDictionary, VariantDictionaryError> {
+-        let version = buffer.get(0..2).ok_or(VariantDictionaryError::UnexpectedEof)?;
+-        let version = LittleEndian::read_u16(version);
++        let version: [u8; 2] = buffer
++            .get(0..2)
++            .and_then(|slice| slice.try_into().ok())
++            .ok_or(VariantDictionaryError::UnexpectedEof)?;
++        let version = u16::from_le_bytes(version);
+ 
+         if version != VARIANT_DICTIONARY_VERSION {
+             return Err(VariantDictionaryError::InvalidVersion { version });
+@@ -59,39 +62,104 @@ impl VariantDictionary {
+         let mut pos = 2;
+         let mut data = HashMap::new();
+ 
+-        while pos + 9 < buffer.len() {
++        while pos < buffer.len() {
+             let value_type = *buffer.get(pos).ok_or(VariantDictionaryError::UnexpectedEof)?;
++            if value_type == VARIANT_DICTIONARY_END {
++                break;
++            }
+             pos += 1;
+ 
+-            let key_length = buffer
+-                .get(pos..(pos + 4))
++            let key_len_end = pos.checked_add(4).ok_or(VariantDictionaryError::UnexpectedEof)?;
++            let key_length: [u8; 4] = buffer
++                .get(pos..key_len_end)
++                .and_then(|slice| slice.try_into().ok())
+                 .ok_or(VariantDictionaryError::UnexpectedEof)?;
+-            let key_length = LittleEndian::read_u32(key_length) as usize;
+-            pos += 4;
++            let key_length = usize::try_from(u32::from_le_bytes(key_length))
++                .map_err(|_| VariantDictionaryError::UnexpectedEof)?;
++            pos = key_len_end;
+ 
++            let key_end = pos
++                .checked_add(key_length)
++                .ok_or(VariantDictionaryError::UnexpectedEof)?;
+             let key = buffer
+-                .get(pos..(pos + key_length))
++                .get(pos..key_end)
+                 .ok_or(VariantDictionaryError::UnexpectedEof)?;
+             let key = String::from_utf8_lossy(key).to_string();
+-            pos += key_length;
++            pos = key_end;
+ 
+-            let value_length = buffer
+-                .get(pos..(pos + 4))
++            let val_len_end = pos.checked_add(4).ok_or(VariantDictionaryError::UnexpectedEof)?;
++            let value_length: [u8; 4] = buffer
++                .get(pos..val_len_end)
++                .and_then(|slice| slice.try_into().ok())
+                 .ok_or(VariantDictionaryError::UnexpectedEof)?;
+-            let value_length = LittleEndian::read_u32(value_length) as usize;
+-            pos += 4;
++            let value_length = usize::try_from(u32::from_le_bytes(value_length))
++                .map_err(|_| VariantDictionaryError::UnexpectedEof)?;
++            pos = val_len_end;
+ 
++            let val_end = pos
++                .checked_add(value_length)
++                .ok_or(VariantDictionaryError::UnexpectedEof)?;
+             let value_buffer = buffer
+-                .get(pos..(pos + value_length))
++                .get(pos..val_end)
+                 .ok_or(VariantDictionaryError::UnexpectedEof)?;
+-            pos += value_length;
++            pos = val_end;
+ 
+             let value = match value_type {
+-                U32_TYPE_ID => VariantDictionaryValue::UInt32(LittleEndian::read_u32(value_buffer)),
+-                U64_TYPE_ID => VariantDictionaryValue::UInt64(LittleEndian::read_u64(value_buffer)),
+-                BOOL_TYPE_ID => VariantDictionaryValue::Bool(value_buffer != [0]),
+-                I32_TYPE_ID => VariantDictionaryValue::Int32(LittleEndian::read_i32(value_buffer)),
+-                I64_TYPE_ID => VariantDictionaryValue::Int64(LittleEndian::read_i64(value_buffer)),
++                U32_TYPE_ID => {
++                    let bytes: [u8; 4] =
++                        value_buffer
++                            .try_into()
++                            .map_err(|_| VariantDictionaryError::InvalidValueLength {
++                                value_type,
++                                expected: 4,
++                                actual: value_buffer.len(),
++                            })?;
++                    VariantDictionaryValue::UInt32(u32::from_le_bytes(bytes))
++                }
++                U64_TYPE_ID => {
++                    let bytes: [u8; 8] =
++                        value_buffer
++                            .try_into()
++                            .map_err(|_| VariantDictionaryError::InvalidValueLength {
++                                value_type,
++                                expected: 8,
++                                actual: value_buffer.len(),
++                            })?;
++                    VariantDictionaryValue::UInt64(u64::from_le_bytes(bytes))
++                }
++                BOOL_TYPE_ID => {
++                    let bytes: [u8; 1] =
++                        value_buffer
++                            .try_into()
++                            .map_err(|_| VariantDictionaryError::InvalidValueLength {
++                                value_type,
++                                expected: 1,
++                                actual: value_buffer.len(),
++                            })?;
++                    VariantDictionaryValue::Bool(bytes[0] != 0)
++                }
++                I32_TYPE_ID => {
++                    let bytes: [u8; 4] =
++                        value_buffer
++                            .try_into()
++                            .map_err(|_| VariantDictionaryError::InvalidValueLength {
++                                value_type,
++                                expected: 4,
++                                actual: value_buffer.len(),
++                            })?;
++                    VariantDictionaryValue::Int32(i32::from_le_bytes(bytes))
++                }
++                I64_TYPE_ID => {
++                    let bytes: [u8; 8] =
++                        value_buffer
++                            .try_into()
++                            .map_err(|_| VariantDictionaryError::InvalidValueLength {
++                                value_type,
++                                expected: 8,
++                                actual: value_buffer.len(),
++                            })?;
++                    VariantDictionaryValue::Int64(i64::from_le_bytes(bytes))
++                }
+                 STR_TYPE_ID => {
+                     VariantDictionaryValue::String(String::from_utf8_lossy(value_buffer).to_string())
+                 }
+@@ -106,6 +174,7 @@ impl VariantDictionary {
+ 
+         if pos == buffer.len()
+             || *buffer.get(pos).ok_or(VariantDictionaryError::UnexpectedEof)? != VARIANT_DICTIONARY_END
++            || pos + 1 != buffer.len()
+         {
+             // even though we can determine when to stop parsing a VariantDictionary by where we
+             // are in the buffer, there should always be a value_type = 0 entry to denote that a
+@@ -344,6 +413,17 @@ pub enum VariantDictionaryError {
+         value_type: u8,
+     },
+ 
++    /// A VariantDictionary entry had an invalid value length for its type.
++    #[error("Invalid value length {} for value type {} (expected {})", actual, value_type, expected)]
++    InvalidValueLength {
++        /// The value type identifier that was encountered
++        value_type: u8,
++        /// The expected byte length for this value type
++        expected: usize,
++        /// The actual byte length encountered
++        actual: usize,
++    },
++
+     /// A required key was missing from the VariantDictionary.
+     #[error("Missing key: {}", key)]
+     MissingKey {
+@@ -439,4 +519,67 @@ mod variant_dictionary_tests {
+         let vd_parsed = VariantDictionary::parse(&vd_data).unwrap();
+         assert_eq!(vd_parsed, vd);
+     }
++
++    #[test]
++    fn truncation_and_integer_slice_length_guards_return_errors_without_panicking() {
++        fn entry(out: &mut Vec<u8>, kind: u8, key: &str, value: &[u8]) {
++            out.push(kind);
++            out.extend_from_slice(&(key.len() as u32).to_le_bytes());
++            out.extend_from_slice(key.as_bytes());
++            out.extend_from_slice(&(value.len() as u32).to_le_bytes());
++            out.extend_from_slice(value);
++        }
++
++        let mut valid = vec![0x00, 0x01];
++        entry(&mut valid, U32_TYPE_ID, "u32", &42_u32.to_le_bytes());
++        entry(&mut valid, U64_TYPE_ID, "u64", &1337_u64.to_le_bytes());
++        entry(&mut valid, BOOL_TYPE_ID, "b", &[1]);
++        entry(&mut valid, I32_TYPE_ID, "i32", &(-2_i32).to_le_bytes());
++        entry(&mut valid, I64_TYPE_ID, "i64", &(-31337_i64).to_le_bytes());
++        entry(&mut valid, STR_TYPE_ID, "s", b"ok");
++        entry(&mut valid, BYTES_TYPE_ID, "bytes", &[1, 2, 3]);
++        valid.push(VARIANT_DICTIONARY_END);
++        assert!(VariantDictionary::parse(&valid).is_ok());
++
++        for len in 0..valid.len() {
++            assert!(
++                VariantDictionary::parse(&valid[..len]).is_err(),
++                "truncated VariantDictionary at prefix len {} must return Err",
++                len
++            );
++        }
++
++        for (kind, bad_lengths) in [
++            (U32_TYPE_ID, [0_usize, 1, 2, 3, 5, 8].as_slice()),
++            (U64_TYPE_ID, [0_usize, 1, 4, 7, 9].as_slice()),
++            (BOOL_TYPE_ID, [0_usize, 2].as_slice()),
++            (I32_TYPE_ID, [0_usize, 1, 3, 5].as_slice()),
++            (I64_TYPE_ID, [0_usize, 1, 4, 7, 9].as_slice()),
++        ] {
++            for &len in bad_lengths {
++                let mut malformed = vec![0x00, 0x01];
++                let bytes = vec![0x11_u8; len];
++                entry(&mut malformed, kind, "k", &bytes);
++                malformed.push(VARIANT_DICTIONARY_END);
++                assert!(
++                    VariantDictionary::parse(&malformed).is_err(),
++                    "kind {:#x} with value len {} must return Err",
++                    kind,
++                    len
++                );
++            }
++        }
++
++        let mut overflow_key = vec![0x00, 0x01, U32_TYPE_ID];
++        overflow_key.extend_from_slice(&u32::MAX.to_le_bytes());
++        overflow_key.extend_from_slice(b"k");
++        assert!(VariantDictionary::parse(&overflow_key).is_err());
++
++        let mut overflow_val = vec![0x00, 0x01, U32_TYPE_ID];
++        overflow_val.extend_from_slice(&1_u32.to_le_bytes());
++        overflow_val.push(b'k');
++        overflow_val.extend_from_slice(&u32::MAX.to_le_bytes());
++        overflow_val.extend_from_slice(&[1, 2, 3, 4]);
++        assert!(VariantDictionary::parse(&overflow_val).is_err());
++    }
+ }
+diff --git a/src/format/xml_db/allocation_charge.rs b/src/format/xml_db/allocation_charge.rs
+new file mode 100644
+index 0000000..a27951c
 --- /dev/null
 +++ b/src/format/xml_db/allocation_charge.rs
 @@ -0,0 +1,160 @@
@@ -2786,10 +4774,10 @@
 +}
 +
 +#[cfg(test)]
-+mod keeplune_tests {
++mod keeva_tests {
 +    use super::*;
 +    #[test]
-+    fn keeplune_conversion_charge_covers_saved_categories_but_not_borrowed_binary_bytes() {
++    fn keeva_conversion_charge_covers_saved_categories_but_not_borrowed_binary_bytes() {
 +        fn text() -> String { "x".repeat(4096) }
 +        fn binary() -> db::CustomDataItem {
 +            db::CustomDataItem { value: Some(db::CustomDataValue::Binary(vec![7; 4096])), last_modification_time: None }
@@ -2831,9 +4819,23 @@
 +        assert!(after > before && after - before < 4096);
 +    }
 +}
+diff --git a/src/format/xml_db/entry.rs b/src/format/xml_db/entry.rs
+index a9a5149..de0beb1 100644
 --- a/src/format/xml_db/entry.rs
 +++ b/src/format/xml_db/entry.rs
-@@ -86,10 +86,12 @@
+@@ -1,9 +1,9 @@
+ use std::collections::HashMap;
+ 
+ use base64::{engine::general_purpose as base64_engine, Engine as _};
+-use thiserror::Error;
+-
+ use serde::{Deserialize, Serialize};
++use thiserror::Error;
++use zeroize::Zeroizing;
+ 
+ #[cfg(feature = "save_kdbx4")]
+ use crate::format::xml_db::tags::join_tags;
+@@ -86,10 +86,12 @@ impl Entry {
          custom_icons: &HashMap<crate::db::CustomIconId, crate::db::CustomIcon>,
          inner_decryptor: &mut dyn Cipher,
      ) -> Result<(), UnprotectError> {
@@ -2846,7 +4848,31 @@
              Some(crate::db::Icon::Custom(ci))
          } else {
              self.icon_id.map(crate::db::Icon::BuiltIn)
-@@ -158,9 +160,10 @@
+@@ -105,11 +107,18 @@ impl Entry {
+         for field in self.string_fields {
+             let fval = field.value.value.unwrap_or_default();
+             let value = if field.value.protected {
+-                let fval = base64_engine::STANDARD.decode(fval)?;
+-                let fval = inner_decryptor.decrypt(&fval)?;
+-                let fval = String::from_utf8_lossy(&fval).to_string();
+-
+-                crate::db::Value::protected(fval)
++                let fval = Zeroizing::new(fval);
++                let decoded = Zeroizing::new(base64_engine::STANDARD.decode(fval.as_str())?);
++                let mut decrypted = inner_decryptor.decrypt(&decoded)?;
++                let plaintext = match String::from_utf8(std::mem::take(&mut *decrypted)) {
++                    Ok(s) => s,
++                    Err(err) => {
++                        let bytes = Zeroizing::new(err.into_bytes());
++                        String::from_utf8_lossy(&bytes).into_owned()
++                    }
++                };
++
++                crate::db::Value::protected(plaintext)
+             } else {
+                 crate::db::Value::unprotected(fval)
+             };
+@@ -158,9 +167,10 @@ impl Entry {
      pub(crate) fn db_to_xml(
          db: crate::db::EntryRef<'_>,
          inner_encryptor: &mut dyn Cipher,
@@ -2858,16 +4884,16 @@
              Some(crate::db::Icon::BuiltIn(i)) => (Some(i), None),
              _ => (None, None),
          };
-@@ -200,7 +203,7 @@
-
+@@ -200,7 +210,7 @@ impl Entry {
+ 
          let history = if let Some(h) = db.history.as_ref() {
              let entries = (0..h.entries.len())
 -                .filter_map(|i| Some(Entry::db_to_xml(db.historical(i)?, inner_encryptor)))
 +                .filter_map(|i| Some(Entry::db_to_xml(db.historical(i)?, inner_encryptor, write_quality_check)))
                  .collect::<Result<Vec<_>, CryptographyError>>()?;
-
+ 
              Some(History { entries })
-@@ -228,7 +231,7 @@
+@@ -228,7 +238,7 @@ impl Entry {
              auto_type: db.autotype.as_ref().map(|at| at.clone().into()),
              history,
              custom_data,
@@ -2876,9 +4902,52 @@
              previous_parent_group: db.previous_parent_group.map(|g| UUID(g.uuid())),
          })
      }
+@@ -624,4 +634,40 @@ mod tests {
+         assert!(deserialized.0.string_fields.is_empty());
+         assert!(deserialized.0.binary_fields.is_empty());
+     }
++
++    #[cfg(feature = "save_kdbx4")]
++    #[test]
++    fn protected_string_fields_decrypt_without_truncation_and_reject_invalid_base64() {
++        let key = [0x42_u8; 32];
++        let mut enc = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
++        let ct = enc.encrypt("synthetic-pass-🔑".as_bytes()).unwrap();
++        let encoded = base64_engine::STANDARD.encode(&*ct);
++        let entry: Entry = quick_xml::de::from_str(&format!(
++            r#"<Entry><UUID>AAECAwQFBgcICQoLDA0ODw==</UUID><String><Key>Password</Key><Value Protected="True">{}</Value></String></Entry>"#,
++            encoded
++        ))
++        .unwrap();
++        let mut db = crate::db::Database::new();
++        let eid = crate::db::EntryId::from_uuid(entry.uuid.0);
++        let mut dec = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
++        let mut root = db.root_mut();
++        let target = root.add_entry_with_id(eid).unwrap();
++        entry
++            .xml_to_db_handle(target, &HashMap::new(), &HashMap::new(), &mut *dec)
++            .unwrap();
++        assert_eq!(db.entry(eid).unwrap().get_password(), Some("synthetic-pass-🔑"));
++        assert!(db.entry(eid).unwrap().fields["Password"].is_protected());
++
++        let invalid_b64: Entry = quick_xml::de::from_str(
++            r#"<Entry><UUID>AQIDBAUGBwgJCgsMDQ4PEA==</UUID><String><Key>Password</Key><Value Protected="True">@@@</Value></String></Entry>"#,
++        )
++        .unwrap();
++        let eid2 = crate::db::EntryId::from_uuid(invalid_b64.uuid.0);
++        let mut root = db.root_mut();
++        let target2 = root.add_entry_with_id(eid2).unwrap();
++        assert!(matches!(
++            invalid_b64.xml_to_db_handle(target2, &HashMap::new(), &HashMap::new(), &mut *dec),
++            Err(UnprotectError::Base64(_))
++        ));
++    }
+ }
+diff --git a/src/format/xml_db/group.rs b/src/format/xml_db/group.rs
+index 6040c0f..17ea29e 100644
 --- a/src/format/xml_db/group.rs
 +++ b/src/format/xml_db/group.rs
-@@ -89,10 +89,12 @@
+@@ -89,10 +89,12 @@ impl Group {
          target.notes = self.notes;
          target.tags = self.tags.as_deref().map(split_tags).unwrap_or_default();
  
@@ -2891,26 +4960,26 @@
              Some(crate::db::Icon::Custom(ci))
          } else {
              self.icon_id.map(crate::db::Icon::BuiltIn)
-@@ -131,15 +133,16 @@
+@@ -131,15 +133,16 @@ impl Group {
      pub(crate) fn db_to_xml(
          source: crate::db::GroupRef<'_>,
          inner_cipher: &mut dyn Cipher,
 +        write_quality_check: bool,
      ) -> Result<Self, CryptographyError> {
          let mut children = Vec::new();
-
+ 
          for g in source.groups() {
 -            children.push(GroupOrEntry::Group(Group::db_to_xml(g, inner_cipher)?));
 +            children.push(GroupOrEntry::Group(Group::db_to_xml(g, inner_cipher, write_quality_check)?));
          }
-
+ 
          for e in source.entries() {
 -            children.push(GroupOrEntry::Entry(Entry::db_to_xml(e, inner_cipher)?));
 +            children.push(GroupOrEntry::Entry(Entry::db_to_xml(e, inner_cipher, write_quality_check)?));
          }
-
+ 
          let custom_data: Option<crate::format::xml_db::meta::CustomData> = if source.custom_data.is_empty() {
-@@ -149,7 +152,7 @@
+@@ -149,7 +152,7 @@ impl Group {
          };
  
          let (icon_id, custom_icon_uuid) = match source.icon {
@@ -2919,19 +4988,29 @@
              Some(crate::db::Icon::BuiltIn(i)) => (Some(i), None),
              _ => (None, None),
          };
+diff --git a/src/format/xml_db/meta.rs b/src/format/xml_db/meta.rs
+index 691d072..f11783b 100644
 --- a/src/format/xml_db/meta.rs
 +++ b/src/format/xml_db/meta.rs
-@@ -63,6 +63,9 @@
+@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
+ use serde::{Deserialize, Serialize};
  
+ use base64::{engine::general_purpose as base64_engine, Engine as _};
++use zeroize::Zeroizing;
+ 
+ use crate::{
+     compression::Compression,
+@@ -64,6 +65,9 @@ pub struct Meta {
      #[serde(default, with = "cs_opt_fromstr", skip_serializing_if = "Option::is_none")]
      master_key_change_force: Option<isize>,
-+
+ 
 +    #[serde(default, with = "cs_opt_bool", skip_serializing_if = "Option::is_none")]
 +    master_key_change_force_once: Option<bool>,
- 
++
      #[serde(default, skip_serializing_if = "Option::is_none")]
      memory_protection: Option<MemoryProtection>,
-@@ -129,6 +132,7 @@
+ 
+@@ -129,6 +133,7 @@ impl From<Meta> for crate::db::Meta {
              master_key_changed: val.master_key_changed.map(|t| t.time),
              master_key_change_rec: val.master_key_change_rec,
              master_key_change_force: val.master_key_change_force,
@@ -2939,7 +5018,7 @@
              memory_protection: val.memory_protection.map(|mp| mp.into()),
              recyclebin_enabled: val.recycle_bin_enabled,
              recyclebin_uuid: val.recycle_bin_uuid.map(|u| u.0),
-@@ -164,6 +168,7 @@
+@@ -164,6 +169,7 @@ impl From<crate::db::Meta> for Meta {
              master_key_changed: db.master_key_changed.as_ref().map(|t| (*t).into()),
              master_key_change_rec: db.master_key_change_rec,
              master_key_change_force: db.master_key_change_force,
@@ -2947,7 +5026,7 @@
              memory_protection: db.memory_protection.as_ref().map(|mp| mp.clone().into()),
              custom_icons: None, // Handled separately
              recycle_bin_enabled: db.recyclebin_enabled,
-@@ -214,9 +219,10 @@
+@@ -214,26 +220,38 @@ pub struct Binary {
  }
  
  impl Binary {
@@ -2957,13 +5036,21 @@
          inner_decryptor: &mut dyn crate::crypt::ciphers::Cipher,
 +        limit: Option<usize>,
      ) -> Result<crate::db::Value<Vec<u8>>, UnprotectError> {
-         let mut data = base64_engine::STANDARD.decode(self.value)?;
+-        let mut data = base64_engine::STANDARD.decode(self.value)?;
          let protected = self.protected.unwrap_or(false);
-@@ -227,7 +233,14 @@
++        let compressed = self.compressed.unwrap_or(false);
++        let value = Zeroizing::new(self.value);
++        let mut data = Zeroizing::new(base64_engine::STANDARD.decode(value.as_str())?);
++        drop(value);
+ 
+         if protected {
+             data = inner_decryptor.decrypt(&data)?;
+         }
  
          // A self-closing element carries no gzip stream even when marked Compressed.
-         if self.compressed.unwrap_or(false) && !data.is_empty() {
+-        if self.compressed.unwrap_or(false) && !data.is_empty() {
 -            data = crate::compression::GZipCompression.decompress(&data)?;
++        if compressed && !data.is_empty() {
 +            data = if let Some(limit) = limit {
 +                crate::compression::GZipCompression.decompress_limited(&data, limit)?
 +            } else {
@@ -2974,14 +5061,22 @@
 +            return Err(std::io::Error::from(std::io::ErrorKind::FileTooLarge).into());
          }
  
++        let raw = std::mem::take(&mut *data);
          let data = if protected {
-@@ -502,6 +515,22 @@
-     use uuid::Uuid;
+-            crate::db::Value::protected(data)
++            crate::db::Value::protected(raw)
+         } else {
+-            crate::db::Value::unprotected(data)
++            crate::db::Value::unprotected(raw)
+         };
+ 
+         Ok(data)
+@@ -503,6 +521,22 @@ mod tests {
  
      use super::*;
-+
+ 
 +    #[test]
-+    fn keeplune_preserves_master_key_change_force_once() {
++    fn keeva_preserves_master_key_change_force_once() {
 +        for value in ["True", "False"] {
 +            let xml = format!("<Meta><MasterKeyChangeForceOnce>{value}</MasterKeyChangeForceOnce></Meta>");
 +            let parsed: Meta = quick_xml::de::from_str(&xml).unwrap();
@@ -2995,10 +5090,11 @@
 +        let model: crate::db::Meta = parsed.into();
 +        assert_eq!(model.master_key_change_force_once, None);
 +    }
- 
++
      #[test]
      fn test_serialize_custom_data() {
-@@ -641,6 +670,7 @@
+         let cd = CustomData {
+@@ -641,6 +675,7 @@ mod tests {
              )),
              master_key_change_rec: Some(-1),
              master_key_change_force: Some(42),
@@ -3006,9 +5102,51 @@
              memory_protection: Some(MemoryProtection {
                  protect_title: Some(true),
                  protect_username: Some(false),
+@@ -914,4 +949,39 @@ mod tests {
+             NaiveDateTime::from_str("2023-10-05T12:34:56").unwrap()
+         );
+     }
++
++    #[cfg(feature = "save_kdbx4")]
++    #[test]
++    fn binary_protected_compressed_attachment_respects_budget_and_preserves_bytes() {
++        use crate::compression::{Compression, GZipCompression};
++        let payload = vec![0x5a_u8; 512];
++        let compressed = GZipCompression.compress(&payload).unwrap();
++        let key = [0x33_u8; 32];
++        let mut enc = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
++        let encrypted = enc.encrypt(&compressed).unwrap();
++        let encoded = base64_engine::STANDARD.encode(&*encrypted);
++
++        let bin = Binary {
++            value: encoded.clone(),
++            id: 0,
++            compressed: Some(true),
++            protected: Some(true),
++        };
++        let mut dec = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
++        let ok_val = bin.xml_to_db_limited(&mut *dec, Some(512)).unwrap();
++        assert!(ok_val.is_protected());
++        assert_eq!(ok_val.get(), &payload);
++
++        let too_small = Binary {
++            value: encoded,
++            id: 0,
++            compressed: Some(true),
++            protected: Some(true),
++        };
++        let mut dec2 = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
++        assert!(matches!(
++            too_small.xml_to_db_limited(&mut *dec2, Some(511)),
++            Err(UnprotectError::Io(ref err)) if err.kind() == std::io::ErrorKind::FileTooLarge
++        ));
++    }
+ }
+diff --git a/src/format/xml_db/mod.rs b/src/format/xml_db/mod.rs
+index 67592c1..3664f83 100644
 --- a/src/format/xml_db/mod.rs
 +++ b/src/format/xml_db/mod.rs
-@@ -12,6 +12,8 @@
+@@ -12,6 +12,8 @@ pub mod meta;
  pub mod tags;
  pub mod times;
  pub mod timestamp;
@@ -3017,11 +5155,22 @@
  
  use serde::{Deserialize, Serialize, Serializer};
  
-@@ -35,8 +37,35 @@
+@@ -20,6 +22,9 @@ use std::collections::{HashMap, HashSet};
+ use thiserror::Error;
+ use uuid::Uuid;
+ 
++#[cfg(feature = "save_kdbx4")]
++use zeroize::Zeroizing;
++
+ use crate::{
+     crypt::ciphers::Cipher,
+     db::{GroupId, Value},
+@@ -34,9 +39,36 @@ pub fn parse_xml(
+     data: &[u8],
      header_attachments: &[Value<Vec<u8>>],
      inner_decryptor: &mut dyn Cipher,
- ) -> Result<crate::db::Database, ParseXmlError> {
-+    parse_xml_limited(data, header_attachments, inner_decryptor, None)
++) -> Result<crate::db::Database, ParseXmlError> {
++    parse_xml_limited(data, header_attachments.to_vec(), inner_decryptor, None)
 +}
 +
 +impl crate::db::Database {
@@ -3044,20 +5193,22 @@
 +
 +pub(crate) fn parse_xml_limited(
 +    data: &[u8],
-+    header_attachments: &[Value<Vec<u8>>],
++    header_attachments: Vec<Value<Vec<u8>>>,
 +    inner_decryptor: &mut dyn Cipher,
 +    binary_limit: Option<usize>,
-+) -> Result<crate::db::Database, ParseXmlError> {
+ ) -> Result<crate::db::Database, ParseXmlError> {
      let kdbx: KeePassFile = quick_xml::de::from_reader(data)?;
 -    Ok(kdbx.xml_to_db(inner_decryptor, header_attachments)?)
 +    Ok(kdbx.xml_to_db(inner_decryptor, header_attachments, binary_limit)?)
  }
  
  /// Errors that can occur during parsing of the inner XML database of a KDBX file
-@@ -59,6 +88,16 @@
+@@ -58,7 +90,17 @@ pub enum ParseXmlError {
+ pub fn to_xml(
      db: &crate::db::Database,
      inner_encryptor: &mut dyn Cipher,
- ) -> Result<(Vec<u8>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
+-) -> Result<(Vec<u8>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
++) -> Result<(Zeroizing<Vec<u8>>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
 +    to_xml_limited(db, inner_encryptor, None)
 +}
 +
@@ -3067,11 +5218,11 @@
 +    db: &crate::db::Database,
 +    inner_encryptor: &mut dyn Cipher,
 +    limit: Option<usize>,
-+) -> Result<(Vec<u8>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
++) -> Result<(Zeroizing<Vec<u8>>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
      // The file refers to attachments by their position in the inner header,
      // so the IDs must run 0..n; removing an attachment leaves a gap.
      let renumbered;
-@@ -69,10 +108,10 @@
+@@ -69,9 +111,9 @@ pub fn to_xml(
          &renumbered
      };
      let kdbx = KeePassFile::db_to_xml(db, inner_encryptor)?;
@@ -3079,26 +5230,26 @@
 -        .as_bytes()
 -        .to_vec();
 +    let xml = serialize_xml(&kdbx, limit)?;
-
-+    drop(kdbx);
 +
++    drop(kdbx);
+ 
      let mut attachments: Vec<(usize, Value<Vec<u8>>)> = db
          .attachments
-         .iter()
-@@ -86,6 +125,67 @@
+@@ -86,6 +128,68 @@ pub fn to_xml(
      Ok((xml, attachments))
  }
-
+ 
 +#[cfg(feature = "save_kdbx4")]
-+fn serialize_xml(kdbx: &KeePassFile, limit: Option<usize>) -> Result<Vec<u8>, DatabaseSaveError> {
++fn serialize_xml(kdbx: &KeePassFile, limit: Option<usize>) -> Result<Zeroizing<Vec<u8>>, DatabaseSaveError> {
 +    let xml = if let Some(limit) = limit {
 +        let mut buffer = crate::compression::LimitedBuffer::new(limit);
 +        let result = quick_xml::se::to_writer_with_root(&mut buffer, "KeePassFile", kdbx);
 +        if buffer.limit_hit { return Err(DatabaseSaveError::ResourceLimit); }
 +        result?;
-+        buffer.into_vec()
++        buffer.into_zeroizing()
 +    } else {
-+        quick_xml::se::to_string_with_root("KeePassFile", kdbx)?.as_bytes().to_vec()
++        let mut s = Zeroizing::new(quick_xml::se::to_string_with_root("KeePassFile", kdbx)?);
++        Zeroizing::new(std::mem::take(&mut *s).into_bytes())
 +    };
 +
 +    Ok(xml)
@@ -3112,7 +5263,7 @@
 +    db: &'db crate::db::Database,
 +    inner_encryptor: &mut dyn Cipher,
 +    limit: usize,
-+) -> Result<(Vec<u8>, Vec<&'db Value<Vec<u8>>>), DatabaseSaveError> {
++) -> Result<(Zeroizing<Vec<u8>>, Vec<&'db Value<Vec<u8>>>), DatabaseSaveError> {
 +    let mut attachments: Vec<_> = db.attachments.iter()
 +        .map(|(id, attachment)| (id.id(), &attachment.data))
 +        .collect();
@@ -3153,18 +5304,21 @@
  #[derive(Debug, Serialize, Deserialize)]
  #[serde(rename_all = "PascalCase")]
  struct KeePassFile {
-@@ -99,6 +199,7 @@
+@@ -98,18 +202,23 @@ impl KeePassFile {
+     fn xml_to_db(
          mut self,
          inner_decryptor: &mut dyn Cipher,
-         header_attachments: &[Value<Vec<u8>>],
+-        header_attachments: &[Value<Vec<u8>>],
++        header_attachments: Vec<Value<Vec<u8>>>,
 +        mut binary_limit: Option<usize>,
      ) -> Result<crate::db::Database, UnprotectError> {
          let mut db = crate::db::Database::new_with_root_id(GroupId::from_uuid(self.root.group.uuid.0));
  
-@@ -106,6 +207,10 @@
+         let mut attachments = HashMap::new();
  
          // convert header attachments (KDBX4-style) to database attachments
-         for (i, header_attachment) in header_attachments.iter().enumerate() {
+-        for (i, header_attachment) in header_attachments.iter().enumerate() {
++        for (i, header_attachment) in header_attachments.into_iter().enumerate() {
 +            if let Some(remaining) = &mut binary_limit {
 +                *remaining = remaining.checked_sub(header_attachment.len())
 +                    .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::FileTooLarge))?;
@@ -3172,7 +5326,12 @@
              let attachment = crate::db::Attachment {
                  id: crate::db::AttachmentId::new(i),
                  entries: HashSet::new(),
-@@ -120,7 +225,11 @@
+-                data: header_attachment.clone(),
++                data: header_attachment,
+             };
+             attachments.insert(attachment.id, attachment);
+         }
+@@ -120,7 +229,11 @@ impl KeePassFile {
                  // Entries point at the pool by the ID attribute (`<Value Ref="N"/>`),
                  // so the attachment has to keep that ID.
                  let id = crate::db::AttachmentId::new(binary.id);
@@ -3185,24 +5344,23 @@
  
                  attachments.insert(
                      id,
-@@ -222,7 +331,8 @@
+@@ -222,7 +335,8 @@ impl KeePassFile {
      fn db_to_xml(db: &crate::db::Database, inner_cipher: &mut dyn Cipher) -> Result<Self, CryptographyError> {
          use crate::format::xml_db::meta::Icon;
-
+ 
 -        let group = Group::db_to_xml(db.root(), inner_cipher)?;
 +        let write_quality_check = !matches!(db.config.version, crate::config::DatabaseVersion::KDB4(0));
 +        let group = Group::db_to_xml(db.root(), inner_cipher, write_quality_check)?;
-
+ 
          let mut meta: Meta = db.meta.clone().into();
          meta.custom_icons.get_or_insert_default().icons =
-@@ -318,11 +428,159 @@
- mod tests {
+@@ -319,9 +433,157 @@ mod tests {
  
      use super::*;
-+
+ 
 +    #[cfg(feature = "save_kdbx4")]
 +    #[test]
-+    fn keeplune_legacy_xml_gzip_binaries_share_total_budget() {
++    fn keeva_legacy_xml_gzip_binaries_share_total_budget() {
 +        use crate::compression::{Compression, GZipCompression};
 +        let compressed = GZipCompression.compress(&vec![0; 1024]).unwrap();
 +        let encoded = base64_engine::STANDARD.encode(compressed);
@@ -3211,18 +5369,18 @@
 +        );
 +        for limit in [0, 1023, 2047] {
 +            let mut cipher = crate::config::InnerCipherConfig::Plain.get_cipher(&[]).unwrap();
-+            assert!(matches!(parse_xml_limited(source.as_bytes(), &[], &mut *cipher, Some(limit)),
++            assert!(matches!(parse_xml_limited(source.as_bytes(), Vec::new(), &mut *cipher, Some(limit)),
 +                Err(ParseXmlError::Unprotect(UnprotectError::Io(error))) if error.kind() == std::io::ErrorKind::FileTooLarge));
 +        }
 +        let mut cipher = crate::config::InnerCipherConfig::Plain.get_cipher(&[]).unwrap();
-+        assert!(parse_xml_limited(source.as_bytes(), &[], &mut *cipher, Some(2048)).is_ok());
++        assert!(parse_xml_limited(source.as_bytes(), Vec::new(), &mut *cipher, Some(2048)).is_ok());
 +    }
-
++
      #[derive(Serialize, Deserialize)]
      struct Test<T>(T);
-
-     #[test]
-+    fn keeplune_parse_charge_checks_layout_growth_and_overflow() {
+ 
++    #[test]
++    fn keeva_parse_charge_checks_layout_growth_and_overflow() {
 +        use crate::db::Database;
 +        let base = Database::xml_read_allocation_charge(0, 0, 0).unwrap();
 +        assert_eq!(Database::xml_read_allocation_charge(4096, 0, 0).unwrap() - base, 4096 * 8);
@@ -3235,7 +5393,7 @@
 +
 +    #[cfg(feature = "save_kdbx4")]
 +    #[test]
-+    fn keeplune_borrowed_sparse_attachments_preserve_current_history_and_source() {
++    fn keeva_borrowed_sparse_attachments_preserve_current_history_and_source() {
 +        use crate::db::{Database, DatabaseSaveError, Kdbx4SaveLimits, AttachmentId};
 +        let mut db = Database::new();
 +        db.config.kdf_config = crate::config::KdfConfig::Aes { rounds: 10 };
@@ -3351,13 +5509,128 @@
 +        }
 +    }
 +
-+    #[test]
+     #[test]
      fn test_deserialize_uuid() {
          let uuid_str = "AAECAwQFBgcICQoLDA0ODw==";
-         let uuid: UUID = quick_xml::de::from_str(uuid_str).unwrap();
+diff --git a/src/key/mod.rs b/src/key/mod.rs
+index 69ffdb6..e7fed95 100644
 --- a/src/key/mod.rs
 +++ b/src/key/mod.rs
-@@ -129,9 +129,10 @@
+@@ -3,11 +3,11 @@ use std::io::Read;
+ use base64::{engine::general_purpose as base64_engine, Engine as _};
+ use quick_xml::{encoding::EncodingError, events::Event, reader::Reader, XmlVersion};
+ use thiserror::Error;
+-use zeroize::{Zeroize, ZeroizeOnDrop};
++use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
+ 
+ use crate::crypt::calculate_sha256;
+ 
+-pub type KeyElement = Vec<u8>;
++pub type KeyElement = Zeroizing<Vec<u8>>;
+ pub type KeyElements = Vec<KeyElement>;
+ 
+ #[cfg(feature = "challenge_response")]
+@@ -20,13 +20,14 @@ fn parse_xml_keyfile(xml: &[u8]) -> Result<KeyElement, ParseXmlKeyFileError> {
+     let mut tag_stack = Vec::new();
+ 
+     let mut key_version: Option<String> = None;
+-    let mut key_value: Option<String> = None;
++    let mut key_value: Option<Zeroizing<String>> = None;
+ 
+     let mut reader = Reader::from_reader(xml);
+-    let mut buf = Vec::new();
++    let mut buf = Zeroizing::new(Vec::new());
+     let mut xml_version = XmlVersion::Implicit1_0;
+ 
+     loop {
++        buf.zeroize();
+         match reader.read_event_into(&mut buf)? {
+             Event::Eof => break,
+ 
+@@ -43,15 +44,13 @@ fn parse_xml_keyfile(xml: &[u8]) -> Result<KeyElement, ParseXmlKeyFileError> {
+             }
+ 
+             Event::Text(e) => {
+-                let s = e.xml_content(xml_version).into_owned();
+-
+                 if tag_stack == ["KeyFile", "Meta", "Version"] {
+-                    key_version = Some(s);
++                    key_version = Some(e.xml_content(xml_version).into_owned());
+                     continue;
+                 }
+ 
+                 if tag_stack == ["KeyFile", "Key", "Data"] {
+-                    key_value = Some(s);
++                    key_value = Some(Zeroizing::new(e.xml_content(xml_version).into_owned()));
+                     continue;
+                 }
+             }
+@@ -60,32 +59,30 @@ fn parse_xml_keyfile(xml: &[u8]) -> Result<KeyElement, ParseXmlKeyFileError> {
+         }
+     }
+ 
+-    let key_value = key_value.ok_or(ParseXmlKeyFileError::EmptyKey)?;
+-
+-    let key_bytes = key_value.as_bytes().to_vec();
++    let mut key_value = key_value.ok_or(ParseXmlKeyFileError::EmptyKey)?;
+ 
+-    if key_version == Some("2.0".to_string()) {
++    if key_version.as_deref() == Some("2.0") {
+         // TODO we should also validate the integrity of a v2 keyfile using the hash value
+ 
+-        let trimmed_key = key_value
+-            .trim()
+-            .replace(" ", "")
+-            .replace("\n", "")
+-            .replace("\t", "")
+-            .replace("\r", "");
++        let mut trimmed_key = Zeroizing::new(String::with_capacity(key_value.len()));
++        for ch in key_value.trim().chars() {
++            if !matches!(ch, ' ' | '\n' | '\t' | '\r') {
++                trimmed_key.push(ch);
++            }
++        }
+ 
+-        return if let Ok(key) = hex::decode(&trimmed_key) {
+-            Ok(key)
++        return if let Ok(key) = hex::decode(trimmed_key.as_str()) {
++            Ok(Zeroizing::new(key))
+         } else {
+-            Ok(key_bytes)
++            Ok(Zeroizing::new(std::mem::take(&mut *key_value).into_bytes()))
+         };
+     }
+ 
+     // Check if the key is base64-encoded. If yes, return decoded bytes
+-    if let Ok(key) = base64_engine::STANDARD.decode(&key_bytes) {
+-        Ok(key)
++    if let Ok(key) = base64_engine::STANDARD.decode(key_value.as_bytes()) {
++        Ok(Zeroizing::new(key))
+     } else {
+-        Ok(key_bytes)
++        Ok(Zeroizing::new(std::mem::take(&mut *key_value).into_bytes()))
+     }
+ }
+ 
+@@ -114,41 +111,67 @@ fn parse_keyfile(buffer: &[u8]) -> Result<KeyElement, DatabaseKeyError> {
+ 
+     // legacy binary key format
+     if buffer.len() == 32 {
+-        return Ok(buffer.to_vec());
++        return Ok(Zeroizing::new(buffer.to_vec()));
+     }
+ 
+     // legacy hex key format
+     if buffer.len() == 64 {
+         if let Ok(key_bytes) = hex::decode(buffer) {
+-            return Ok(key_bytes);
++            return Ok(Zeroizing::new(key_bytes));
+         }
+     }
+ 
+     // interpret as a "bare" keyfile and hash the entire file contents
+-    Ok(calculate_sha256(&[buffer]).as_slice().to_vec())
++    Ok(Zeroizing::new(calculate_sha256(&[buffer]).to_vec()))
  }
  
  /// A KeePass key, which might consist of a password and/or a keyfile
@@ -3365,11 +5638,12 @@
 +#[derive(Clone, Default, PartialEq, Zeroize, ZeroizeOnDrop)]
  pub struct DatabaseKey {
      password: Option<String>,
+-    keyfile: Option<Vec<u8>>,
 +    password_digest: Option<[u8; 32]>,
-     keyfile: Option<Vec<u8>>,
++    keyfile: Option<Zeroizing<Vec<u8>>>,
      #[cfg(feature = "challenge_response")]
      challenge_response_key: Option<ChallengeResponseKey>,
-@@ -139,16 +140,40 @@
+     #[cfg(feature = "challenge_response")]
      challenge_response_result: Option<KeyElement>,
  }
  
@@ -3379,7 +5653,7 @@
 +    }
 +}
  impl DatabaseKey {
-+    /// Keeplune: accept exactly the standard SHA-256 password key element.
++    /// Keeva: accept exactly the standard SHA-256 password key element.
 +    /// This is key-equivalent secret material, not a new KDF or encryption mode.
 +    /// Callers may retain it only for an unlocked session and must zeroize it.
 +    pub fn with_password_digest(mut self, digest: [u8; 32]) -> Self {
@@ -3408,10 +5682,11 @@
 +    ) -> Result<Self, std::io::Error> {
 +        self.password_digest.zeroize();
 +        self.password_digest = None;
++        self.password.zeroize();
          self.password = Some(rpassword::prompt_password(prompt_message)?);
          Ok(self)
      }
-@@ -156,10 +181,13 @@
+@@ -156,10 +179,13 @@ impl DatabaseKey {
      /// Modify the database key to include a challenge-response key, where the secret is read from
      /// a prompt
      #[cfg(all(feature = "challenge_response", feature = "utilities"))]
@@ -3429,15 +5704,19 @@
          Ok(self)
      }
  
-@@ -172,6 +200,7 @@
-         let mut buf = Vec::new();
+@@ -169,9 +195,10 @@ impl DatabaseKey {
+     /// requested, so errors with keyfile parsing will only be raised at that point, not when
+     /// calling this method.
+     pub fn with_keyfile(mut self, keyfile: &mut dyn Read) -> Result<Self, std::io::Error> {
+-        let mut buf = Vec::new();
++        let mut buf = Zeroizing::new(Vec::new());
          keyfile.read_to_end(&mut buf)?;
  
 +        self.keyfile.zeroize();
          self.keyfile = Some(buf);
  
          Ok(self)
-@@ -179,7 +208,10 @@
+@@ -179,7 +206,10 @@ impl DatabaseKey {
  
      /// Modify the database key to include a challenge-response key
      #[cfg(feature = "challenge_response")]
@@ -3449,18 +5728,29 @@
          self.challenge_response_key = Some(challenge_response_key);
          self
      }
-@@ -204,7 +236,9 @@
+@@ -204,8 +234,10 @@ impl DatabaseKey {
      pub(crate) fn get_key_elements(&self) -> Result<KeyElements, DatabaseKeyError> {
          let mut out = Vec::new();
  
 -        if let Some(p) = &self.password {
+-            out.push(calculate_sha256(&[p.as_bytes()]).to_vec());
 +        if let Some(digest) = &self.password_digest {
-+            out.push(digest.to_vec());
++            out.push(Zeroizing::new(digest.to_vec()));
 +        } else if let Some(p) = &self.password {
-             out.push(calculate_sha256(&[p.as_bytes()]).to_vec());
++            out.push(Zeroizing::new(calculate_sha256(&[p.as_bytes()]).to_vec()));
          }
  
-@@ -230,7 +264,7 @@
+         if let Some(ref f) = self.keyfile {
+@@ -218,7 +250,7 @@ impl DatabaseKey {
+ 
+         #[cfg(feature = "challenge_response")]
+         if let Some(result) = &self.challenge_response_result {
+-            out.push(calculate_sha256(&[result]).as_slice().to_vec());
++            out.push(Zeroizing::new(calculate_sha256(&[result]).to_vec()));
+         } else if self.challenge_response_key.is_some() {
+             return Err(DatabaseKeyError::ChallengeResponse(
+                 crate::key::yubikey::ChallengeResponseKeyError::NotPerformed,
+@@ -230,7 +262,7 @@ impl DatabaseKey {
  
      /// Returns true if the database key is not associated with any key component.
      pub fn is_empty(&self) -> bool {
@@ -3469,7 +5759,7 @@
              return false;
          }
          #[cfg(feature = "challenge_response")]
-@@ -278,7 +312,9 @@
+@@ -278,7 +310,9 @@ mod key_tests {
  
      #[test]
      fn test_key() -> Result<(), DatabaseKeyError> {
@@ -3480,7 +5770,7 @@
          assert_eq!(ke.len(), 1);
  
          let ke = DatabaseKey::new()
-@@ -299,7 +335,8 @@
+@@ -299,7 +333,8 @@ mod key_tests {
  
          let ke = DatabaseKey::new()
              .with_keyfile(
@@ -3490,7 +5780,7 @@
              )?
              .get_key_elements()?;
          assert_eq!(ke.len(), 1);
-@@ -340,6 +377,7 @@
+@@ -340,6 +375,7 @@ mod key_tests {
  
          assert!(DatabaseKey {
              password: None,
@@ -3498,20 +5788,23 @@
              keyfile: None,
              #[cfg(feature = "challenge_response")]
              challenge_response_key: None,
-@@ -352,3 +390,22 @@
+@@ -352,3 +388,48 @@ mod key_tests {
          Ok(())
      }
  }
 +
 +#[cfg(test)]
-+mod keeplune_session_key_tests {
++mod keeva_session_key_tests {
 +    use super::*;
++    fn assert_zeroize_on_drop<T: ZeroizeOnDrop>(_value: &T) {}
++
 +    #[test]
-+    fn keeplune_password_digest_matches_key_elements_and_is_redacted() {
++    fn keeva_password_digest_matches_key_elements_and_is_redacted() {
 +        for password in ["", "synthetic-session", "合成🗝️"] {
 +            let digest = calculate_sha256(&[password.as_bytes()]);
 +            let plain = DatabaseKey::new().with_password(password);
-+            let normalized = DatabaseKey::new().with_password_digest(digest.into());
++            assert_zeroize_on_drop(&plain);
++            let normalized = DatabaseKey::new().with_password_digest(*digest);
 +            assert!(plain.get_key_elements().unwrap() == normalized.get_key_elements().unwrap());
 +            assert!(!normalized.is_empty());
 +            assert!(normalized.password.is_none());
@@ -3520,4 +5813,66 @@
 +            assert!(changed.password_digest.is_none());
 +        }
 +    }
++
++    #[test]
++    fn xml_keyfile_parsing_uses_zeroizing_elements_and_handles_errors() {
++        let parsed: zeroize::Zeroizing<Vec<u8>> = super::parse_xml_keyfile(
++            br#"<?xml version="1.0" encoding="utf-8"?><KeyFile><Meta><Version>2.0</Version></Meta><Key><Data Hash="00000000">0102 0304</Data></Key></KeyFile>"#,
++        )
++        .unwrap();
++        assert_eq!(&*parsed, &[0x01, 0x02, 0x03, 0x04]);
++        let parsed_v1: zeroize::Zeroizing<Vec<u8>> = super::parse_xml_keyfile(
++            br#"<KeyFile><Meta><Version>1.0</Version></Meta><Key><Data>AQIDBA==</Data></Key></KeyFile>"#,
++        )
++        .unwrap();
++        assert_eq!(&*parsed_v1, &[0x01, 0x02, 0x03, 0x04]);
++        assert!(super::parse_xml_keyfile(b"<KeyFile><Meta/></KeyFile>").is_err());
++
++        struct FailingReader;
++        impl std::io::Read for FailingReader {
++            fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
++                Err(std::io::Error::new(std::io::ErrorKind::BrokenPipe, "synthetic read failure"))
++            }
++        }
++        assert!(DatabaseKey::new().with_keyfile(&mut FailingReader).is_err());
++    }
 +}
+diff --git a/src/key/yubikey.rs b/src/key/yubikey.rs
+index afd155e..7a02400 100644
+--- a/src/key/yubikey.rs
++++ b/src/key/yubikey.rs
+@@ -5,7 +5,7 @@ use challenge_response::{
+ use cipher::InvalidLength;
+ use hex::FromHexError;
+ use thiserror::Error;
+-use zeroize::{Zeroize, ZeroizeOnDrop};
++use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
+ 
+ use crate::key::KeyElement;
+ 
+@@ -31,8 +31,8 @@ impl ChallengeResponseKey {
+     pub(crate) fn perform_challenge(&self, challenge: &[u8]) -> Result<KeyElement, ChallengeResponseKeyError> {
+         match self {
+             ChallengeResponseKey::LocalChallenge(secret) => {
+-                let secret_bytes = hex::decode(secret)?;
+-                let response = crate::crypt::calculate_hmac_sha1(&[challenge], &secret_bytes)?.to_vec();
++                let secret_bytes = Zeroizing::new(hex::decode(secret)?);
++                let response = Zeroizing::new(crate::crypt::calculate_hmac_sha1(&[challenge], &secret_bytes)?.to_vec());
+                 Ok(response)
+             }
+             ChallengeResponseKey::YubikeyChallenge(yubikey, slot_number) => {
+@@ -47,9 +47,11 @@ impl ChallengeResponseKey {
+                 config = config.set_mode(Mode::Sha1);
+                 config = config.set_slot(slot);
+ 
+-                let key_element = challenge_response_client
+-                    .challenge_response_hmac(challenge, config)?
+-                    .to_vec();
++                let key_element = Zeroizing::new(
++                    challenge_response_client
++                        .challenge_response_hmac(challenge, config)?
++                        .to_vec(),
++                );
+ 
+                 Ok(key_element)
+             }

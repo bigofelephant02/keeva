@@ -88,14 +88,14 @@ flutter test
 ### 阶段 2：安全与桌面体验
 
 - 先定安全存储策略，再实现 TPM 锚定的信封。无 TPM 或无法满足策略时拒绝，不静默降级。
-- 先在 Rust 为 `PendingAuth` 补显式取消与有界等待，再接默认浏览器和 `keelune://` 回调。
+- 先在 Rust 为 `PendingAuth` 补显式取消与有界等待，再接默认浏览器和 `keeva://` 回调。
 - 接通冷启动与已运行实例转发，拒绝旧回调、重复回调和取消后回调。
 - 实现 Windows Graphics Capture 单帧采集、托盘和独立设置窗口。
 - PAC/WPAD 仍是 TODO。未来按 URL 在共享传输层处理，不能放到 Flutter 或 C++ 业务层。
 
 ### 阶段 3：Chrome 与分发
 
-- 实现 Named Pipe 双向对端核验和独立 `KeeluneNativeMessagingHost.exe`。
+- 实现 Named Pipe 双向对端核验和独立 `KeevaNativeMessagingHost.exe`。
 - 复用现有扩展、Noise 配对与 Rust 凭证释放，不另写 Windows 自动填充流程。
 - 接通并验收后，才在单一门控中开启 Windows 自动填充。
 - 完成 Authenticode 签名和传统安装器，登记 URI 协议、助手绝对路径与 Chrome `allowed_origins`。

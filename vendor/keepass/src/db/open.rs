@@ -14,7 +14,7 @@ use crate::{
     DatabaseKey,
 };
 
-/// Keeplune's opt-in bounds and pre-model payload validation hook.
+/// Keeva's opt-in bounds and pre-model payload validation hook.
 /// The caller must validate outer header/KDF budgets before invoking this API.
 pub struct Kdbx4ReadLimits<'a> {
     /// Maximum decompressed inner header plus XML bytes.

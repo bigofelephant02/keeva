@@ -28,7 +28,7 @@ fn main() {
     let mut handshake = builder
         .local_private_key(&keys.private)
         .unwrap()
-        .prologue(b"Keelune/Chrome/v1\nchrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/")
+        .prologue(b"Keeva/Chrome/v1\nchrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/")
         .unwrap()
         .build_responder()
         .unwrap();

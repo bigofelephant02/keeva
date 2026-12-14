@@ -1,11 +1,11 @@
 ---
-name: keelune-mode
-description: "Keelune 开发总调度器：负责首轮目标对齐、反讨好自治决策、24 条工程原则按需挂载、子代理派发隔离与 7 类执行剧本路由。在执行功能开发、排障、重构、性能调优、界面对齐、代码调研或交付门禁时触发。"
+name: keeva-mode
+description: "Keeva 开发总调度器：负责首轮目标对齐、反讨好自治决策、24 条工程原则按需挂载、子代理派发隔离与 7 类执行剧本路由。在执行功能开发、排障、重构、性能调优、界面对齐、代码调研或交付门禁时触发。"
 ---
 
-# Keelune 总调度器
+# Keeva 总调度器
 
-本技能统领 Keelune 仓库的日常研发调度。所有指令均直接使用 Antigravity 原生工具：`read_file`、`write_file`、`edit_file`、`mcp_agy-fast_fast_*`、`run_command`、`invoke_subagent`、`update_steps` 与 `ask_question`。
+本技能统领 Keeva 仓库的日常研发调度。所有指令均直接使用 Antigravity 原生工具：`read_file`、`write_file`、`edit_file`、`mcp_agy-fast_fast_*`、`run_command`、`invoke_subagent`、`update_steps` 与 `ask_question`。
 
 ## 首轮对齐与直接推进
 
@@ -51,7 +51,7 @@ description: "Keelune 开发总调度器：负责首轮目标对齐、反讨好�
 
 ## 子代理纪律
 
-- **必读契约首行注入。** 每次调用 `invoke_subagent`，`Prompt` 第一行必须原样写：`先用 read_file 完整读取 /Users/taicheng/dev/source/taicheng/keelune/.agents/skills/keelune-mode/worker.md`（见 [worker.md](worker.md)）。
+- **必读契约首行注入。** 每次调用 `invoke_subagent`，`Prompt` 第一行必须原样写：`先用 read_file 完整读取当前仓库的 .agents/skills/keeva-mode/worker.md`（见 [worker.md](worker.md)）。
 - **原生类型与模型继承。** 只用原生 `TypeName: "self"`（需编辑文件或跑命令）或 `TypeName: "research"`（纯只读检索与审查），绝不填写自定义代理名以免触发额外计费；默认省略 `Model` 参数以继承父模型。
 - **物理隔离并行写入。** 并行派发多个写文件子代理、或主代理与子代理同时操作仓库时，必须传入 `Workspace: "share"` 隔离工作区副本；纯只读子代理保持默认 `inherit`。
 - **主代理独占所有权与独立审查门禁。** 主代理亲自把控架构设计、逐行审阅子代理产出的 diff、合并代码并运行最终 `make check && make test`。独立审查（[thermos](../thermos/SKILL.md)）绝不能由编写该代码的代理自审，测试全绿也不充当独立审查结论；若受环境限制无法派发独立审查子代理，必须在步骤与汇报中如实标注独立审查未执行。

@@ -419,17 +419,17 @@ class HooksConfigAndSessionStartTest(unittest.TestCase):
     def test_hooks_json_structure_and_apply_edits_excluded_from_post_hook(self):
         config = json.loads((ROOT / '.agents' / 'hooks.json').read_text(encoding='utf-8'))
 
-        routing = config['keelune-routing']
+        routing = config['keeva-routing']
         session_cmds = [h['command'] for h in routing['SessionStart']]
         self.assertTrue(any('hooks/session_start.py' in c for c in session_cmds))
 
-        safety = config['keelune-safety']
+        safety = config['keeva-safety']
         pre_matchers = [g['matcher'] for g in safety['PreToolUse']]
         self.assertTrue(any('call_mcp_tool' in m for m in pre_matchers))
         pre_cmds = [h['command'] for g in safety['PreToolUse'] for h in g['hooks']]
         self.assertTrue(any('hooks/pre_tool_use.py' in c for c in pre_cmds))
 
-        fast = config['keelune-fast-checks']
+        fast = config['keeva-fast-checks']
         post_matchers = [g['matcher'] for g in fast['PostToolUse']]
         self.assertEqual(post_matchers, ['edit_file|write_file'])
         post_timeouts = [h['timeout'] for g in fast['PostToolUse'] for h in g['hooks']]
@@ -453,7 +453,7 @@ class HooksConfigAndSessionStartTest(unittest.TestCase):
         parsed = json.loads(valid.stdout)
         self.assertEqual(set(parsed.keys()), {'injectSteps'})
         msg = parsed['injectSteps'][0]['systemMessage']['systemMessage']
-        self.assertIn('.agents/skills/keelune-mode/SKILL.md', msg)
+        self.assertIn('.agents/skills/keeva-mode/SKILL.md', msg)
         self.assertIn('AGENTS.md', msg)
 
         malformed = _run_hook('hooks/session_start.py', '{not-valid-json')

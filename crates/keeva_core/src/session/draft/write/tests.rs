@@ -566,7 +566,7 @@ fn repeated_creation_keeps_id_and_requires_a_title() {
             .entry(EntryId::from_uuid(edit.revision.draft))
             .unwrap();
         assert_eq!(entry.fields[fields::TITLE].get(), "New record");
-        assert_eq!(entry.fields["Keeplune.Type"].get(), "login");
+        assert_eq!(entry.fields["Keeva.Type"].get(), "login");
         assert!(entry.fields[fields::PASSWORD].is_protected());
         assert!(
             entry
@@ -597,7 +597,7 @@ fn draft_projections_and_begin_draft_for_and_save_outcome_navigation() {
     let totp_card_id = {
         let mut root = database.root_mut();
         let mut entry = root.add_entry();
-        entry.set_unprotected("Keeplune.Type", Template::BankCard.key());
+        entry.set_unprotected("Keeva.Type", Template::BankCard.key());
         entry.set_unprotected(fields::TITLE, "Card with OTP");
         entry.set_protected(
             totp::FIELD,

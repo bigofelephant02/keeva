@@ -469,7 +469,7 @@ mod tests {
             },
             NOW,
         );
-        let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
+        let prologue = format!("Keeva/Chrome/v1\n{EXTENSION_ORIGIN}");
         let mut handshake = Builder::new("Noise_XX_25519_AESGCM_SHA256".parse().unwrap())
             .local_private_key(&private)
             .unwrap()
