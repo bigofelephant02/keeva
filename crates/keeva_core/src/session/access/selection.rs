@@ -90,12 +90,23 @@ impl Core {
     }
 
     pub(in crate::session) fn select(&self, s: &mut State, record: RecentVault, reply: &mut Reply) {
+        self.switch_selection(s, Some(record), reply);
+    }
+
+    pub(super) fn switch_selection(
+        &self,
+        s: &mut State,
+        record: Option<RecentVault>,
+        reply: &mut Reply,
+    ) {
         let refs = self.take_selection(s);
-        s.access.key = record.key_file.clone();
-        s.access.target = Some(record);
+        s.access.key = record.as_ref().and_then(|v| v.key_file.clone());
+        s.access.target = record;
         self.lock_state(s, reply, LockReason::Switched);
         s.access.issue = None;
-        s.refresh_capability(reply);
+        if s.access.target.is_some() {
+            s.refresh_capability(reply);
+        }
         self.release_access_refs(s, refs, reply);
     }
 

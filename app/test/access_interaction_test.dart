@@ -161,7 +161,30 @@ void main() {
     expect(api.submitted(AccessIntentKind.unlockWithPassword), ['b']);
   });
 
-  testWidgets('菜单里移除库，通过详情浮层提交移除意图且不改变当前库', (tester) async {
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.android]) {
+    testWidgets('$platform 移除最后一个不可读库后关闭菜单并显示欢迎页', (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      if (platform == TargetPlatform.android) {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = const Size(390, 850);
+        addTearDown(tester.view.reset);
+      }
+      await pump(tester, [_v('a', unavailable: true)]);
+      for (final key in ['vault-trigger', 'info-a', 'forget-a']) {
+        await tester.tap(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+      }
+      expect(api.submitted(AccessIntentKind.forgetRecent), ['a']);
+      expect(find.byKey(const Key('recent-list')), findsNothing);
+      expect(find.byKey(const Key('unavailable-reason')), findsNothing);
+      expect(find.byKey(const Key('vault-trigger')), findsNothing);
+      expect(find.byKey(const Key('open')), findsOneWidget);
+    });
+  }
+
+  testWidgets('菜单里移除其他库，通过详情浮层提交移除意图且不改变当前库', (tester) async {
     await pump(tester, [_v('a'), _v('b')]);
     await tester.tap(find.byKey(const Key('vault-trigger')));
     await tester.pumpAndSettle();

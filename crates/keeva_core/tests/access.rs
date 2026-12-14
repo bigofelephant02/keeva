@@ -212,18 +212,49 @@ fn access_token(r: &Reply) -> u64 {
         .expect("missing file operation")
 }
 #[test]
-fn removed_history_does_not_take_the_active_target_or_its_grant() {
+fn forgetting_last_vault_clears_recovery_and_rejects_the_old_target() {
     let f = Fixture::new();
     f.vault("a", PASSWORD);
     let c = f.start();
     let a = f.open(&c, "a", "grant-a", "identity-a");
+    let read = f.unlock(&c, &a, PASSWORD);
+    f.read(&c, read, "a", "replacement");
+    assert!(c.access_view().recovery.is_some());
     let reply = c.submit_access_at(AccessIntent::ForgetRecent(a.clone()), 0);
     assert!(reply.changed());
-    assert!(c.access_view().recent.is_empty());
-    assert!(reply.effects.is_empty());
-    f.read(&c, f.unlock(&c, &a, PASSWORD), "a", "identity-a");
-    assert_eq!(c.access_view().phase, AccessPhase::Unlocked);
+    let view = c.access_view();
+    assert!(view.recent.is_empty());
+    assert_eq!(view.phase, AccessPhase::Welcome);
+    assert!(view.target.is_none() && view.recovery.is_none() && view.issue.is_none());
+    assert!(reply.effects.contains(&Effect::ReleaseReference {
+        reference: "grant-a".into()
+    }));
+    assert!(f.unlock(&c, &a, PASSWORD).effects.is_empty());
+    assert!(
+        c.submit_access_at(AccessIntent::Retry(a), 0)
+            .effects
+            .is_empty()
+    );
     assert_eq!(f.start().access_view().phase, AccessPhase::Welcome);
+}
+
+#[test]
+fn forgetting_current_vault_selects_next_and_revokes_pending_unlock() {
+    let f = Fixture::new();
+    f.vault("a", PASSWORD);
+    let c = f.start();
+    let a = f.open(&c, "a", "grant-a", "identity-a");
+    let b = f.open(&c, "a", "grant-b", "identity-b");
+    let read = f.unlock(&c, &b, PASSWORD);
+    c.submit_access_at(AccessIntent::ForgetRecent(b), 0);
+    assert_eq!(c.access_view().phase, AccessPhase::Locked);
+    assert_eq!(c.access_view().target.unwrap().id, a);
+    let late = f.read(&c, read, "a", "identity-b");
+    assert!(late.effects.contains(&Effect::ReleaseReference {
+        reference: "grant-b".into()
+    }));
+    assert_eq!(c.access_view().phase, AccessPhase::Locked);
+    assert_eq!(c.access_view().target.unwrap().id, a);
 }
 #[test]
 fn reauthorization_keeps_the_original_binding_until_identity_and_disk_commit_succeed() {

@@ -210,6 +210,7 @@ class VaultPickerMenuState extends State<VaultPickerMenu> {
     onForget: _enabled(AccessIntentKind.forgetRecent, v.id)
         ? () {
             onClose();
+            if (_recent.length == 1) onAfterAction?.call();
             widget.onIntent(
               AccessIntent(kind: AccessIntentKind.forgetRecent, id: v.id),
             );

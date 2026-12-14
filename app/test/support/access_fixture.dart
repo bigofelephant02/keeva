@@ -376,6 +376,7 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
         startup = intent.id;
       case AccessIntentKind.forgetRecent:
         recent = recent.where((v) => v.id != intent.id).toList();
+        if (target?.id == intent.id) startup = recent.firstOrNull?.id;
       case AccessIntentKind.unlockWithPassword:
         if (hang) {
           phase = AccessPhase.unlocking;

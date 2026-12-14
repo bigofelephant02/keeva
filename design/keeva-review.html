@@ -4210,6 +4210,15 @@ function removeRecent(id, item) {
   const next = item.nextElementSibling || item.previousElementSibling;
   vaultInfo.close();
   recent = recent.filter(entry => entry.id !== id);
+  if (current?.id === id) {
+    clearAccessInputs();
+    current = recent.find(remoteVisible) ?? null;
+    credentialRejected = false;
+    lockMessage = '';
+    currentUnavailable = Boolean(current?.unavailable || current?.source_issue);
+    phase = current ? 'lock' : 'welcome';
+    selectPrefs();
+  }
   render();
   if ($('chooser').hidden) {
     closeMenu();
@@ -5025,10 +5034,11 @@ function render() {
   if(createLocation && !remoteVisible(createLocation))setCreateLocation();
   syncCreateKeyNote();
   const sourceRecovery = current?.source_mode !== 'OfflineCache' && current?.source_issue;
-  const recovery = phase !== 'lock' ? null : credentialRejected ? recoveryStates['unsupported-credentials'] : currentUnavailable ? recoveryStates[sourceRecovery || scenario] : null;
+  const recoveryReason = sourceRecovery || (current?.unavailable ? 'not-found' : scenario);
+  const recovery = phase !== 'lock' ? null : credentialRejected ? recoveryStates['unsupported-credentials'] : currentUnavailable ? recoveryStates[recoveryReason] : null;
   const remoteRecovery = Boolean(recovery && sourceRecovery);
   const authExpired = remoteRecovery && sourceRecovery === 'remote-auth-expired';
-  const needsFileAccess = Boolean(recovery && scenario === 'permission-denied');
+  const needsFileAccess = Boolean(recovery && recoveryReason === 'permission-denied');
   const panel = $('recovery-panel');
   panel.hidden = !recovery;
   panel.classList.toggle('is-permission', needsFileAccess);

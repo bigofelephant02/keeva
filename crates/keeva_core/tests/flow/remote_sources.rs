@@ -3044,6 +3044,43 @@ fn dropbox_unlocked() -> (Fixture, super::support::FakeHttp, String, Vec<u8>) {
 }
 
 #[test]
+fn forgetting_dropbox_then_opening_identical_local_bytes_uses_a_distinct_vault() {
+    use keeva_core::{AccessActionKind, AccessIntent, AccessPhase, VaultSourceKind};
+    let (mut fixture, _, _, original) = dropbox_unlocked();
+    let remote = fixture.core.access_view().target.unwrap();
+    fixture.run(fixture.core.set_quick_unlock(&remote.id, true, 102));
+    fixture.run(fixture.core.lock());
+    assert!(
+        fixture
+            .core
+            .access_view()
+            .actions
+            .iter()
+            .any(|action| { action.kind == AccessActionKind::QuickUnlock && action.enabled })
+    );
+    fixture.run(
+        fixture
+            .core
+            .submit_access_at(AccessIntent::ForgetRecent(remote.id.clone()), 103),
+    );
+    assert_eq!(fixture.core.access_view().phase, AccessPhase::Welcome);
+    fixture
+        .platform
+        .add_file("/syn/synthetic.kdbx", &original, true);
+    let local = fixture.open("/syn/synthetic.kdbx");
+    let view = fixture.core.access_view();
+    assert_ne!(local, remote.id);
+    assert_eq!(view.recent.len(), 1);
+    assert_eq!(view.target.unwrap().source_kind, VaultSourceKind::Local);
+    assert!(
+        !view
+            .actions
+            .iter()
+            .any(|action| action.kind == AccessActionKind::QuickUnlock)
+    );
+}
+
+#[test]
 fn dropbox_core_cycle2_files_refresh_and_conditional_save_preserve_source_contracts() {
     use keeva_core::http::{HttpError, HttpMethod, HttpWireFailure};
     use keeva_core::{remote::cache::RemoteCacheStore, save};
