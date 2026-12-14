@@ -5,10 +5,6 @@ use keepass::{
 };
 use keeva_core::{KdfKind, ReadError, draft, inspect_header, inspect_kdf};
 use keeva_keepassxc_interop::{KeePassXc, TempVaultHost, Vault};
-use std::{
-    io::Write,
-    process::{Command, Stdio},
-};
 use zeroize::Zeroizing;
 
 const VAULT: Vault<'static> = Vault {
@@ -37,11 +33,10 @@ fn database_key(client: &KeePassXc, vault: Vault<'_>) -> DatabaseKey {
 }
 
 fn check_xc_fields(client: &KeePassXc, vault: Vault<'_>, path: &str, (user, secret): (&str, &str)) {
-    let shown = client.show(vault, path, &[fields::USERNAME, fields::PASSWORD]);
-    let expected = Zeroizing::new(format!("{user}\n{secret}\n"));
-    assert!(
-        shown.as_slice() == expected.as_bytes(),
-        "KeePassXC field mismatch"
+    client.check_fields(
+        vault,
+        path,
+        &[(fields::USERNAME, user), (fields::PASSWORD, secret)],
     );
 }
 
@@ -51,11 +46,7 @@ fn check_core_fields(
     title: &str,
     (user, secret): (&str, &str),
 ) -> String {
-    let row = host
-        .entries(session)
-        .into_iter()
-        .find(|row| row.title.as_deref() == Some(title))
-        .expect("expected entry missing");
+    let row = host.entry_by_title(session, title);
     assert!(
         host.field(session, &row.id, fields::USERNAME).as_str() == user,
         "Core username mismatch"
@@ -87,8 +78,6 @@ fn xc_edit_and_reopen(client: &KeePassXc, vault: Vault<'_>) {
     host.lock();
 }
 
-// KeePassXc::run requires success. Probe the same encrypted bytes with db-info
-// in a private directory so the missing-key check can inspect the exit status.
 fn check_key_required(client: &KeePassXc, vault: Vault<'_>) {
     let bytes = client.read(vault.file);
     assert!(
@@ -98,36 +87,15 @@ fn check_key_required(client: &KeePassXc, vault: Vault<'_>) {
         ),
         "Core did not reject the missing key file"
     );
-    let dir = tempfile::tempdir().expect("create key file probe directory");
-    let file = vault.key_file.expect("expected two factors");
-    std::fs::write(dir.path().join(vault.file), &bytes).expect("copy synthetic vault");
-    std::fs::write(dir.path().join(file), client.read(file)).expect("copy synthetic key file");
-    let cli = std::env::var_os("KEEVA_KEEPASSXC_CLI").expect("missing KeePassXC CLI");
-    let probe = |options: &[&str]| {
-        let mut child = Command::new(&cli)
-            .current_dir(dir.path())
-            .args(["db-info", "-q"])
-            .args(options)
-            .arg(vault.file)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("start KeePassXC db-info");
-        writeln!(
-            child.stdin.take().expect("piped stdin"),
-            "{}",
-            vault.password
-        )
-        .expect("write synthetic input");
-        child.wait().expect("wait for KeePassXC db-info").code()
-    };
     assert!(
-        probe(&["-k", file]) == Some(0),
+        client.db_info_status(vault) == Some(0),
         "KeePassXC rejected both factors"
     );
     assert!(
-        probe(&[]) == Some(1),
+        client.db_info_status(Vault {
+            key_file: None,
+            ..vault
+        }) == Some(1),
         "KeePassXC did not reject the missing key file"
     );
 }
@@ -207,16 +175,7 @@ fn round_trip_created(vault: Vault<'_>) {
     let mut host = TempVaultHost::new(&client);
     let session = host.create(vault);
     assert_eq!(inspect_header(&client.read(vault.file)), Ok(1));
-    let draft = host
-        .core
-        .begin_draft(
-            &session,
-            draft::Target::New {
-                template: draft::Template::Login,
-                group: None,
-            },
-        )
-        .expect("begin login draft");
+    let draft = host.new_entry(&session, draft::Template::Login);
     let draft = host.set_field(&draft.revision, fields::TITLE, ENTRY);
     let draft = host.set_field(&draft.revision, fields::USERNAME, INITIAL.0);
     let draft = host.set_field(&draft.revision, fields::PASSWORD, INITIAL.1);
@@ -246,9 +205,8 @@ fn keepassxc_imported_kdbx_41_preserves_group_tags() {
     let path = "Group/Login";
     client.add(VAULT, path, &["-u", INITIAL.0], Some(INITIAL.1));
     let check_tags = || {
-        let bytes = client.read(VAULT.file);
-        assert_eq!(inspect_header(&bytes), Ok(1));
-        let db = keeva_core::read(&bytes, VAULT.password).expect("read tagged vault");
+        assert_eq!(inspect_header(&client.read(VAULT.file)), Ok(1));
+        let db = client.read_vault(VAULT);
         let root = db.root();
         let group = root.group_by_name("Group").expect("missing group");
         assert!(group.tags == ["first", "second"], "group tags differ");

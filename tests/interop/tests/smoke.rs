@@ -1,6 +1,5 @@
 use keepass::db::fields;
 use keeva_keepassxc_interop::{KeePassXc, TempVaultHost, Vault};
-use zeroize::Zeroizing;
 
 const PASSWORD: &str = "synthetic candidate password";
 
@@ -107,7 +106,7 @@ fn keepassxc_created_database_round_trips_through_keeva_edit() {
     host.save(&draft.revision);
     host.lock();
 
-    let reopened = keeva_core::read(&client.read(vault.file), PASSWORD).expect("read saved vault");
+    let reopened = client.read_vault(vault);
     let root = reopened.root();
     let group = root.group_by_name("Group").expect("edited group missing");
     assert!(
@@ -115,23 +114,16 @@ fn keepassxc_created_database_round_trips_through_keeva_edit() {
         "edited group tag missing"
     );
     assert!(reopened.entry(id).unwrap().fields[fields::PASSWORD].is_protected());
-    let shown = client.show(
+    client.check_fields(
         vault,
         ENTRY,
         &[
-            fields::TITLE,
-            fields::USERNAME,
-            fields::PASSWORD,
-            fields::URL,
-            fields::NOTES,
+            (fields::TITLE, title),
+            (fields::USERNAME, EDITED_USER),
+            (fields::PASSWORD, EDITED_PASSWORD),
+            (fields::URL, URL),
+            (fields::NOTES, NOTES),
         ],
-    );
-    let expected = Zeroizing::new(format!(
-        "{title}\n{EDITED_USER}\n{EDITED_PASSWORD}\n{URL}\n{NOTES}\n"
-    ));
-    assert!(
-        shown.as_slice() == expected.as_bytes(),
-        "KeePassXC field mismatch"
     );
     client.check_attachment(vault, ENTRY, "original.bin", ORIGINAL_ATTACHMENT);
     client.check_attachment(vault, ENTRY, "new.bin", NEW_ATTACHMENT);

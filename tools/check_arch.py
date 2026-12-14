@@ -90,6 +90,7 @@ ARCH_PATHS = (
     'app/test/',
     'app/integration_test/',
     'crates/',
+    'tests/interop/',
     'app/macos/',
     'app/android/app/src/main/kotlin/',
     'app/android/app/src/test/',

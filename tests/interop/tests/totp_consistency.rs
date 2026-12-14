@@ -32,13 +32,10 @@ fn live_cases() -> [(&'static str, Zeroizing<String>); 4] {
 }
 
 fn import(client: &KeePassXc, entries: &[(&str, Zeroizing<String>)]) {
-    // The group tag forces KeePassXC to write KDBX 4.1.
-    let mut xml = Zeroizing::new(String::from(
-        "<KeePassFile><Meta/><Root><Group><Name>Root</Name><Tags>interop</Tags>",
-    ));
+    let mut body = Zeroizing::new(String::new());
     for (title, uri) in entries {
         write!(
-            xml,
+            body,
             r#"<Entry>
             <String><Key>Title</Key><Value>{title}</Value></String>
             <String><Key>Notes</Key><Value>original</Value></String>
@@ -48,20 +45,7 @@ fn import(client: &KeePassXc, entries: &[(&str, Zeroizing<String>)]) {
         )
         .expect("build synthetic XML");
     }
-    xml.push_str("</Group></Root></KeePassFile>");
-    client.import(VAULT, xml.as_bytes());
-}
-
-fn entry_id(host: &TempVaultHost<'_>, session: &str, title: &str) -> String {
-    host.entries(session)
-        .into_iter()
-        .find(|row| row.title.as_deref() == Some(title))
-        .expect("missing workspace entry")
-        .id
-}
-
-fn read_vault(client: &KeePassXc) -> Database {
-    keeva_core::read(&client.read(VAULT.file), VAULT.password).expect("read synthetic vault")
+    client.import_kdbx41(VAULT, "", &body);
 }
 
 fn assert_protected(db: &Database, title: &str, expected: &str) {
@@ -79,7 +63,7 @@ fn edit_notes(host: &mut TempVaultHost<'_>, session: &str, id: &str) {
 }
 
 fn assert_notes_and_otp(client: &KeePassXc, entries: &[(&str, Zeroizing<String>)]) {
-    let saved = read_vault(client);
+    let saved = client.read_vault(VAULT);
     for (title, uri) in entries {
         assert_protected(&saved, title, uri);
         let root = saved.root();
@@ -135,21 +119,16 @@ fn keeva_writes_protected_totp_from_base32_and_full_uris() {
     client.add(VAULT, TITLE, &[], None);
     let mut host = TempVaultHost::new(&client);
     let session = host.open(VAULT);
-    let id = entry_id(&host, &session, TITLE);
+    let id = host.entry_by_title(&session, TITLE).id;
     for (index, (_, uri)) in live_cases().into_iter().enumerate() {
         let input = if index == 0 { SEED } else { uri.as_str() };
         let draft = host.edit(&session, &id);
-        let draft = host
-            .core
-            .update_draft(
-                &session,
-                &draft.revision,
-                index as u64 + 1,
-                draft::Change::SetTotp(Zeroizing::new(input.into())),
-            )
-            .expect("configure TOTP");
+        let draft = host.update(
+            &draft.revision,
+            draft::Change::SetTotp(Zeroizing::new(input.into())),
+        );
         host.save(&draft.revision);
-        assert_protected(&read_vault(&client), TITLE, &uri);
+        assert_protected(&client.read_vault(VAULT), TITLE, &uri);
         assert_live_code(&client, &host, &session, TITLE, &id);
     }
 }
@@ -159,12 +138,12 @@ fn keepassxc_totp_matches_before_and_after_keeva_notes_edits() {
     let client = KeePassXc::require();
     let entries = live_cases();
     import(&client, &entries);
-    let original = read_vault(&client);
+    let original = client.read_vault(VAULT);
     let mut host = TempVaultHost::new(&client);
     let session = host.open(VAULT);
     for (title, uri) in &entries {
         assert_protected(&original, title, uri);
-        let id = entry_id(&host, &session, title);
+        let id = host.entry_by_title(&session, title).id;
         assert_live_code(&client, &host, &session, title, &id);
         edit_notes(&mut host, &session, &id);
         assert_live_code(&client, &host, &session, title, &id);
@@ -201,7 +180,7 @@ fn imported_rfc6238_vectors_expire_at_the_period_boundary() {
     let mut host = TempVaultHost::new(&client);
     let session = host.open(VAULT);
     for (algorithm, _, expected) in vectors {
-        let id = entry_id(&host, &session, algorithm);
+        let id = host.entry_by_title(&session, algorithm).id;
         let result = host
             .core
             .workspace_read_totp(&session, &id, 59_999)
@@ -226,12 +205,12 @@ fn unrecognized_otp_survives_keeva_notes_edits_verbatim() {
         });
     let client = KeePassXc::require();
     import(&client, &entries);
-    let original = read_vault(&client);
+    let original = client.read_vault(VAULT);
     let mut host = TempVaultHost::new(&client);
     let session = host.open(VAULT);
     for (title, uri) in &entries {
         assert_protected(&original, title, uri);
-        let id = entry_id(&host, &session, title);
+        let id = host.entry_by_title(&session, title).id;
         assert!(
             matches!(
                 host.core.workspace_read_totp(&session, &id, 59_999),
