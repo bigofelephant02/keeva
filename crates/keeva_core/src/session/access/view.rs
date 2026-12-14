@@ -17,6 +17,15 @@ impl Core {
         summary
     }
 
+    pub(super) fn visible_recent(&self, s: &State) -> Vec<RecentVault> {
+        let mut recent = self.recent_vaults();
+        recent.retain(|vault| {
+            vault.source.kind() != crate::remote::VaultSourceKind::Dropbox
+                || s.connections.dropbox_app_key.is_some()
+        });
+        recent
+    }
+
     pub(super) fn project_access(&self, s: &State) -> AccessView {
         let visible_target = s.access.target.as_ref().filter(|vault| {
             vault.source.kind() != crate::remote::VaultSourceKind::Dropbox
@@ -29,14 +38,7 @@ impl Core {
                 t.can_reveal_in_file_manager = false;
             }
         }
-        let recent: Vec<_> = self
-            .recent_vaults()
-            .into_iter()
-            .filter(|vault| {
-                vault.source.kind() != crate::remote::VaultSourceKind::Dropbox
-                    || s.connections.dropbox_app_key.is_some()
-            })
-            .collect();
+        let recent = self.visible_recent(s);
         let phase = s.phase();
         let available =
             !s.access.stopped && matches!(phase, AccessPhase::Locked | AccessPhase::Welcome);

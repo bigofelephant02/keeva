@@ -170,7 +170,7 @@ impl Core {
                 return reply;
             }
             let target = s.access.target.clone();
-            let history = self.recent_vaults();
+            let history = self.visible_recent(s);
             use AccessIntent as I;
             match intent {
                 I::SelectRecent(id) => {
@@ -216,24 +216,25 @@ impl Core {
         &self,
         s: &mut State,
         id: &str,
-        history: Vec<RecentVault>,
+        mut history: Vec<RecentVault>,
         reply: &mut Reply,
     ) {
-        let Some(v) = history.into_iter().find(|v| v.id == id) else {
+        let Some(index) = history.iter().position(|v| v.id == id) else {
             return;
         };
         let Some(r) = self.recent() else {
             return;
         };
-        s.access.last_failure_op_id.remove(&v.id);
-        match r.forget_id(&v.id) {
+        match r.forget_id(id) {
             Ok(true) => {
+                let v = history.remove(index);
+                s.access.last_failure_op_id.remove(id);
                 if s.access
-                    .inspected_remote
+                    .target
                     .as_ref()
-                    .is_some_and(|cached| cached.vault_id == v.id)
+                    .is_some_and(|target| target.id == id)
                 {
-                    s.clear_inspected_remote();
+                    self.switch_selection(s, history.into_iter().next(), reply);
                 }
                 if v.source.connection_id().is_some()
                     && self

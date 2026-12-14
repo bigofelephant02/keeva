@@ -151,7 +151,7 @@ fn create_fixture(path: &Path, password: &str, key: Option<&[u8]>, minor: u16) {
 }
 
 #[test]
-fn reauthorize_preserves_file_identity_and_compound_unlock_survives_history_removal() {
+fn reauthorize_preserves_file_identity_and_removal_requires_reopening_the_vault() {
     use AccessIntentKind as I;
     let temp = tempfile::tempdir().unwrap();
     let vault = temp.path().join("work.kdbx");
@@ -204,17 +204,27 @@ fn reauthorize_preserves_file_identity_and_compound_unlock_survives_history_remo
         AccessIssueKind::DifferentFile
     );
     assert_eq!(access_view().recent.len(), 1);
-    host.pick = Some(vault);
+    host.pick = Some(vault.clone());
     host.submit(I::Reauthorize, id, None);
     assert_eq!(access_view().target.unwrap().id, row.id);
     assert!(access_view().target.unwrap().unavailable_reason.is_none());
     host.submit(I::UnlockWithPassword, id, Some(password));
     assert_eq!(access_view().phase, AccessPhase::Locked);
-    host.pick = Some(keyfile);
+    host.pick = Some(keyfile.clone());
     host.submit(I::ChooseKeyFile, id, None);
     host.submit(I::ForgetRecent, id, None);
     assert!(access_view().recent.is_empty());
+    assert_eq!(access_view().phase, AccessPhase::Welcome);
+    assert!(host.refs.is_empty());
     host.submit(I::UnlockWithPassword, id, Some(password));
+    assert_eq!(access_view().phase, AccessPhase::Welcome);
+    host.pick = Some(vault);
+    host.submit(I::OpenFile, None, None);
+    let reopened = access_view().target.unwrap();
+    assert!(reopened.key_file_name.is_none());
+    host.pick = Some(keyfile);
+    host.submit(I::ChooseKeyFile, Some(&reopened.id), None);
+    host.submit(I::UnlockWithPassword, Some(&reopened.id), Some(password));
     assert_eq!(access_view().phase, AccessPhase::Unlocked);
     let workspace = workspace_start(None).unwrap();
     assert!(workspace.write_restriction.is_none());
@@ -296,10 +306,8 @@ fn reauthorize_preserves_file_identity_and_compound_unlock_survives_history_remo
     } else {
         panic!("expected close coordination prompt for secondary window");
     }
-    assert!(
-        access_view().recent.is_empty(),
-        "unlock must not reinsert a removed record"
-    );
+    assert_eq!(access_view().recent.len(), 1);
+    assert_eq!(access_view().recent[0].id, reopened.id);
     host.drive(lock());
     host.pick = Some(other);
     host.submit(I::OpenFile, None, None);
