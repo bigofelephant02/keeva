@@ -5,13 +5,13 @@ import 'dart:io';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/close_flow.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/src/rust/api/close.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart' show KDurations;
+import 'package:keeva/host/close_flow.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/src/rust/api/close.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart' show KDurations;
 import 'package:material_ui/material_ui.dart';
 
 import '../test/support/draft_fixture.dart';

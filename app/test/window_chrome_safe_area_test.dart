@@ -1,4 +1,4 @@
-import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/remote.dart';
 
 import 'dart:async';
 
@@ -14,17 +14,17 @@ import 'package:flutter/services.dart'
         SystemChrome,
         SystemUiOverlayStyle;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/main.dart' show KeeluneApp;
-import 'package:keelune/pages/app_settings.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/pages/workspace_view.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/main.dart' show KeevaApp;
+import 'package:keeva/pages/app_settings.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/pages/workspace_view.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/draft_fixture.dart';
@@ -111,7 +111,7 @@ void main() {
           : AppearanceModeView.dark;
 
     t.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     const channel = PlatformChannel();
@@ -121,8 +121,7 @@ void main() {
     await t.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: keeluneTheme(brightness: brightness)
-            .copyWith(platform: platform),
+        theme: keevaTheme(brightness: brightness).copyWith(platform: platform),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(textScale)),
@@ -175,7 +174,7 @@ void main() {
           ? AppearanceModeView.light
           : AppearanceModeView.dark;
 
-    const methodChannel = MethodChannel('keelune/platform');
+    const methodChannel = MethodChannel('keeva/platform');
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       methodChannel,
       (call) async => switch (call.method) {
@@ -198,7 +197,7 @@ void main() {
       ),
     );
     t.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     const channel = PlatformChannel();
@@ -209,7 +208,7 @@ void main() {
       MediaQuery(
         data: MediaQueryData.fromView(t.view)
             .copyWith(textScaler: TextScaler.linear(textScale)),
-        child: KeeluneApp.settings(host: host, platform: channel),
+        child: KeevaApp.settings(host: host, platform: channel),
       ),
     );
     await t.pumpAndSettle();
@@ -793,7 +792,7 @@ void main() {
       final calls = <String>[];
       final staleQuery = Completer<Map<Object?, Object?>>();
       var initialQuery = true;
-      const methodChannel = MethodChannel('keelune/platform');
+      const methodChannel = MethodChannel('keeva/platform');
       t.binding.defaultBinaryMessenger.setMockMethodCallHandler(methodChannel, (
         call,
       ) async {
@@ -826,7 +825,7 @@ void main() {
       );
       MockStreamHandlerEventSink? eventSink;
       t.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         MockStreamHandler.inline(
           onListen: (_, sink) {
             eventSink = sink;
@@ -840,7 +839,7 @@ void main() {
       const channel = PlatformChannel();
       final host = EffectHost(channel, observeSystemEvents: false);
       addTearDown(host.dispose);
-      await t.pumpWidget(KeeluneApp.settings(host: host, platform: channel));
+      await t.pumpWidget(KeevaApp.settings(host: host, platform: channel));
       await t.pumpAndSettle();
 
       calls.clear();
@@ -918,7 +917,7 @@ void main() {
         ..settingsMode = AppearanceModeView.light;
 
       final calls = <String>[];
-      const methodChannel = MethodChannel('keelune/platform');
+      const methodChannel = MethodChannel('keeva/platform');
       t.binding.defaultBinaryMessenger.setMockMethodCallHandler(methodChannel, (
         call,
       ) async {
@@ -946,14 +945,14 @@ void main() {
         ),
       );
       t.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         MockStreamHandler.inline(onListen: (_, _) {}),
       );
 
       const channel = PlatformChannel();
       final host = EffectHost(channel, observeSystemEvents: false);
       addTearDown(host.dispose);
-      await t.pumpWidget(KeeluneApp(host: host, platform: channel));
+      await t.pumpWidget(KeevaApp(host: host, platform: channel));
       await t.pumpAndSettle();
 
       calls.clear();
@@ -986,7 +985,7 @@ void main() {
       var isMaximized = false;
       final actions = <String>[];
       final drags = <String>[];
-      const methodChannel = MethodChannel('keelune/platform');
+      const methodChannel = MethodChannel('keeva/platform');
       t.binding.defaultBinaryMessenger.setMockMethodCallHandler(methodChannel, (
         call,
       ) async {
@@ -1016,7 +1015,7 @@ void main() {
         ),
       );
       t.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         MockStreamHandler.inline(onListen: (_, _) {}),
       );
 
@@ -1029,7 +1028,7 @@ void main() {
       const channel = PlatformChannel();
       final host = EffectHost(channel, observeSystemEvents: false);
       addTearDown(host.dispose);
-      await t.pumpWidget(KeeluneApp(host: host, platform: channel));
+      await t.pumpWidget(KeevaApp(host: host, platform: channel));
       await t.pumpAndSettle();
 
       expect(find.byKey(const Key('window-control-minimize')), findsOneWidget);
@@ -1047,7 +1046,7 @@ void main() {
       isMaximized = true;
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(
+          theme: keevaTheme(
             brightness: Brightness.light,
             platform: TargetPlatform.windows,
           ),

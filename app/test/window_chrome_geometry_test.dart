@@ -3,9 +3,9 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/services.dart'
     show EventChannel, MethodCall, MethodChannel, MissingPluginException;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -23,7 +23,7 @@ void main() {
     WidgetTester t, {
     required Future<Object?>? Function(MethodCall call) onCall,
   }) {
-    const channel = MethodChannel('keelune/platform');
+    const channel = MethodChannel('keeva/platform');
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, onCall);
     addTearDown(
       () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -69,7 +69,7 @@ void main() {
     testWidgets('windowInsetsChanges 实时转发全屏、缩放与控制区变化', (t) async {
       MockStreamHandlerEventSink? eventSink;
       t.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         MockStreamHandler.inline(
           onListen: (_, sink) {
             eventSink = sink;
@@ -81,7 +81,7 @@ void main() {
       );
       addTearDown(
         () => t.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keelune/platform/events'),
+          const EventChannel('keeva/platform/events'),
           null,
         ),
       );
@@ -150,7 +150,7 @@ void main() {
       VoidCallback? onDoubleClick,
     }) => MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: keeluneTheme(brightness: Brightness.light),
+      theme: keevaTheme(brightness: Brightness.light),
       builder: (context, appChild) => Directionality(
         textDirection: direction,
         child: KWindowChrome.host(
@@ -277,7 +277,7 @@ void main() {
       await t.pumpWidget(
         MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: keeluneTheme(brightness: Brightness.light),
+          theme: keevaTheme(brightness: Brightness.light),
           builder: (context, child) => KWindowChrome.host(
             insets: macInsets,
             onStartWindowDrag: () => drags++,
@@ -391,7 +391,7 @@ void main() {
       await t.pumpWidget(
         MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: keeluneTheme(brightness: Brightness.light),
+          theme: keevaTheme(brightness: Brightness.light),
           builder: (context, child) => KWindowChrome.host(
             insets: macInsets,
             onStartWindowDrag: () => drags++,

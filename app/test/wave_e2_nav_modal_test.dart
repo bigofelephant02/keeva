@@ -1,17 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/workspace_models.dart';
-import 'package:keelune/pages/workspace_navigation.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/pages/workspace_models.dart';
+import 'package:keeva/pages/workspace_navigation.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _harness(Widget child, {Size size = const Size(500, 700)}) =>
     MaterialApp(
-      theme: keeluneTheme(brightness: Brightness.light)
+      theme: keevaTheme(brightness: Brightness.light)
           .copyWith(platform: TargetPlatform.macOS),
       home: MediaQuery(
         data: MediaQueryData(size: size),

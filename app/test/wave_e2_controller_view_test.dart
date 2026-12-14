@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/workspace_controller_panes.dart';
-import 'package:keelune/pages/workspace_save_resolution.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/api/workspace_structure.dart';
-import 'package:keelune/theme/tokens.g.dart';
+import 'package:keeva/pages/workspace_controller_panes.dart';
+import 'package:keeva/pages/workspace_save_resolution.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/api/workspace_structure.dart';
+import 'package:keeva/theme/tokens.g.dart';
 
 BrowseEntryView _entry({
   required String id,

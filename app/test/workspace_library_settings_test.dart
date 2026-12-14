@@ -5,12 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64, PlatformInt64Util;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/workspace_library_settings.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/ui/ui.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keeva/pages/workspace_library_settings.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/ui/ui.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:material_ui/material_ui.dart'
     show
         DecoratedBox,

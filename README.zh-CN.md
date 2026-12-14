@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="design/keeplune-mark.png" alt="Keeva" width="88" height="88" />
+  <img src="design/keeva-mark.png" alt="Keeva" width="88" height="88" />
   <h1>Keeva</h1>
   <p><strong>基于共享 Rust 核心的本地优先、跨平台 KeePass（KDBX 4.0 / 4.1）密码库客户端。</strong></p>
   <p>
@@ -145,7 +145,7 @@ make test-extension
 | [`crates/keeva_platform/`](crates/keeva_platform/) | 32 项无状态平台原子能力清单、请求回执类型与跨端合约测试 |
 | [`extensions/chrome/`](extensions/chrome/) | Chrome 自动填充扩展与共享 Rust/WASM Noise 加密通信模块 |
 | [`vendor/keepass/`](vendor/keepass/) | 带本地资源上限解析补丁的 `keepass-rs` |
-| [`design/`](design/) | [统一 H5 设计稿](design/keelune-review.html)、[设计令牌](design/tokens.json) 与品牌图形 |
+| [`design/`](design/) | [统一 H5 设计稿](design/keeva-review.html)、[设计令牌](design/tokens.json) 与品牌图形 |
 | [`tools/`](tools/) | 令牌生成器、架构门禁、界面规范检查与平台打包签名脚本 |
 | [`docs/`](docs/) | 长期规范、功能设计与用户指南 |
 | [`handoff/`](handoff/) | 人工验收清单与跨会话交接文档 |
@@ -157,7 +157,7 @@ make test-extension
 | [用户指南](docs/user-guide.zh-CN.md) | 日常使用、Chrome / Android 自动填充启用、PKG 升级与卸载 |
 | [产品清单](docs/product.md) | 产品范围、支持平台、功能状态与读写不变量 |
 | [架构边界](docs/architecture.md) | 第一原则分层、32 项原子能力清单与跨层传输契约 |
-| [UI 标准](docs/ui.md) · [统一 H5](design/keelune-review.html) | 设计令牌、共享组件、响应式排版与系统菜单 |
+| [UI 标准](docs/ui.md) · [统一 H5](design/keeva-review.html) | 设计令牌、共享组件、响应式排版与系统菜单 |
 | [测试规则](docs/testing.md) | 测试准入、全部 30 个 Makefile 门禁与本地签名配置 |
 | [文档入口](docs/README.md) | 文档总览与按改动范围划分的审查重点 |
 | [AGENTS.md](AGENTS.md) | 贡献约定、安全边界与检查有效范围说明 |

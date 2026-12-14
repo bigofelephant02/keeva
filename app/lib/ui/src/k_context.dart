@@ -17,12 +17,12 @@ class KUi {
       TargetPlatform.fuchsia => KInput.touch,
       _ => KInput.pointer,
     };
-    return KUi._(context, input, KeeluneTokens.of(context));
+    return KUi._(context, input, KeevaTokens.of(context));
   }
 
   final BuildContext context;
   final KInput input;
-  final KeeluneTokens _tokens;
+  final KeevaTokens _tokens;
 
   KColors get colors => _tokens.colors;
   KIconPack get iconPack => _tokens.iconPack;

@@ -5,19 +5,19 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64Util;
 import 'package:flutter/services.dart' show EventChannel, LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/totp.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/autofill.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/totp.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/draft_fixture.dart';
@@ -518,7 +518,7 @@ void main() {
       ..startup = 'workspace-a'
       ..phase = AccessPhase.unlocked;
     t.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     const platform = PlatformChannel();
@@ -529,7 +529,7 @@ void main() {
 
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light)
+        theme: keevaTheme(brightness: Brightness.light)
             .copyWith(platform: TargetPlatform.macOS),
         builder: (context, child) => ValueListenableBuilder<double>(
           valueListenable: scale,

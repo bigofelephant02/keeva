@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="design/keeplune-mark.png" alt="Keeva" width="88" height="88" />
+  <img src="design/keeva-mark.png" alt="Keeva" width="88" height="88" />
   <h1>Keeva</h1>
   <p><strong>A local-first, cross-platform KeePass (KDBX 4.0 / 4.1) password manager powered by a shared Rust core.</strong></p>
   <p>
@@ -145,7 +145,7 @@ make test-extension
 | [`crates/keeva_platform/`](crates/keeva_platform/) | 32 stateless platform atomic capabilities, request/outcome types, and cross-end contract tests |
 | [`extensions/chrome/`](extensions/chrome/) | Chrome autofill extension and shared Rust/WASM Noise encryption module |
 | [`vendor/keepass/`](vendor/keepass/) | Patched `keepass-rs` with bounded resource parsing limits |
-| [`design/`](design/) | [Unified H5 interactive spec](design/keelune-review.html), [design tokens](design/tokens.json), and brand mark |
+| [`design/`](design/) | [Unified H5 interactive spec](design/keeva-review.html), [design tokens](design/tokens.json), and brand mark |
 | [`tools/`](tools/) | Token generator, architecture & UI static gates, and macOS/Android signing & packaging scripts |
 | [`docs/`](docs/) | Long-term specifications, feature designs, and user guide |
 | [`handoff/`](handoff/) | Manual acceptance checklists and cross-session handoff records |
@@ -157,7 +157,7 @@ make test-extension
 | [User Guide (zh-CN)](docs/user-guide.zh-CN.md) | Daily usage, Chrome/Android autofill setup, PKG upgrade & uninstall |
 | [Product Inventory](docs/product.md) | Product scope, platform status, feature rules & safety invariants |
 | [Architecture Boundaries](docs/architecture.md) | First-principle layering, 32 atomic capabilities & transport contracts |
-| [UI Standard](docs/ui.md) · [H5 Spec](design/keelune-review.html) | Design tokens, shared components, responsive layout & menus |
+| [UI Standard](docs/ui.md) · [H5 Spec](design/keeva-review.html) | Design tokens, shared components, responsive layout & menus |
 | [Testing Rules](docs/testing.md) | Allowed test suites, all 30 Makefile gates & local release signing |
 | [Docs Index](docs/README.md) | Navigation hub and per-area review checklists |
 | [AGENTS.md](AGENTS.md) | Contributor rules, safety boundaries & verification disclaimers |

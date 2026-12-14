@@ -2,27 +2,27 @@ import 'dart:async';
 
 import 'package:flutter/services.dart' show EventChannel, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/draft_editor_controller.dart';
-import 'package:keelune/pages/draft_save_feedback.dart';
-import 'package:keelune/pages/shared/entry_visuals.dart';
-import 'package:keelune/pages/shared/totp_preview_card.dart';
-import 'package:keelune/pages/workspace_draft_editor.dart';
-import 'package:keelune/pages/workspace_draft_fields.dart';
-import 'package:keelune/pages/workspace_draft_layout.dart';
-import 'package:keelune/pages/workspace_draft_panels.dart';
-import 'package:keelune/pages/workspace_totp_setup.dart';
-import 'package:keelune/pages/workspace_totp_setup_views.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/draft_editor_controller.dart';
+import 'package:keeva/pages/draft_save_feedback.dart';
+import 'package:keeva/pages/shared/entry_visuals.dart';
+import 'package:keeva/pages/shared/totp_preview_card.dart';
+import 'package:keeva/pages/workspace_draft_editor.dart';
+import 'package:keeva/pages/workspace_draft_fields.dart';
+import 'package:keeva/pages/workspace_draft_layout.dart';
+import 'package:keeva/pages/workspace_draft_panels.dart';
+import 'package:keeva/pages/workspace_totp_setup.dart';
+import 'package:keeva/pages/workspace_totp_setup_views.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _DraftMockApi extends Fake implements RustLibApi {
@@ -120,7 +120,7 @@ class _DraftMockApi extends Fake implements RustLibApi {
 }
 
 Widget _harness(Widget child) => MaterialApp(
-  theme: keeluneTheme(brightness: Brightness.light),
+  theme: keevaTheme(brightness: Brightness.light),
   home: Scaffold(body: child),
 );
 
@@ -886,20 +886,20 @@ void main() {
     void mockPlatformMessenger(WidgetTester t) {
       final messenger = t.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(
-        const MethodChannel('keelune/platform'),
+        const MethodChannel('keeva/platform'),
         (_) async => null,
       );
       messenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         MockStreamHandler.inline(onListen: (_, _) {}),
       );
       addTearDown(() {
         messenger.setMockMethodCallHandler(
-          const MethodChannel('keelune/platform'),
+          const MethodChannel('keeva/platform'),
           null,
         );
         messenger.setMockStreamHandler(
-          const EventChannel('keelune/platform/events'),
+          const EventChannel('keeva/platform/events'),
           null,
         );
       });
@@ -1250,23 +1250,23 @@ void main() {
         final pickCompleter = Completer<Map<String, Object?>?>();
         final messenger = t.binding.defaultBinaryMessenger;
         messenger.setMockMethodCallHandler(
-          const MethodChannel('keelune/platform'),
+          const MethodChannel('keeva/platform'),
           (call) {
             if (call.method == 'pickOpenFile') return pickCompleter.future;
             return Future<Object?>.value(null);
           },
         );
         messenger.setMockStreamHandler(
-          const EventChannel('keelune/platform/events'),
+          const EventChannel('keeva/platform/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         addTearDown(() {
           messenger.setMockMethodCallHandler(
-            const MethodChannel('keelune/platform'),
+            const MethodChannel('keeva/platform'),
             null,
           );
           messenger.setMockStreamHandler(
-            const EventChannel('keelune/platform/events'),
+            const EventChannel('keeva/platform/events'),
             null,
           );
         });

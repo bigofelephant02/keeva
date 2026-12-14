@@ -671,8 +671,8 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
 #[test]
 fn windows_cpp_channel_methods_and_events_match_the_capability_inventory() {
     let platform_cpp = include_str!("../../../app/windows/runner/platform_channel.cpp");
-    assert!(platform_cpp.contains("\"keelune/platform\""));
-    assert!(platform_cpp.contains("\"keelune/platform/events\""));
+    assert!(platform_cpp.contains("\"keeva/platform\""));
+    assert!(platform_cpp.contains("\"keeva/platform/events\""));
 
     let dart = include_str!("../../../app/lib/platform/platform_channel.dart");
     let windows_calls = extract_cpp_channel_methods(platform_cpp);
@@ -831,8 +831,8 @@ fn android_system_fill_channel_methods_match_bidirectionally() {
     );
     let dart = include_str!("../../../app/lib/platform/android_fill_bridge.dart");
 
-    assert!(kotlin.contains("const val CHANNEL = \"keelune/system_fill\""));
-    assert!(dart.contains("MethodChannel('keelune/system_fill')"));
+    assert!(kotlin.contains("const val CHANNEL = \"keeva/system_fill\""));
+    assert!(dart.contains("MethodChannel('keeva/system_fill')"));
 
     let kotlin_calls = extract_kotlin_when_methods(&[("SystemFillBridge.kt", kotlin)]);
     let flutter_calls = extract_dart_channel_methods(dart);

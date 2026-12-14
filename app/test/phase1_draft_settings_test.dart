@@ -7,37 +7,37 @@ import 'package:flutter/services.dart'
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64, PlatformInt64Util;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/app_settings.dart';
-import 'package:keelune/pages/app_settings_coordinator.dart';
-import 'package:keelune/pages/autofill_settings.dart';
-import 'package:keelune/pages/diagnostics_settings.dart';
-import 'package:keelune/pages/draft_editor_controller.dart';
-import 'package:keelune/pages/draft_save_feedback.dart';
-import 'package:keelune/pages/remote_settings.dart';
-import 'package:keelune/pages/shared/entry_visuals.dart';
-import 'package:keelune/pages/shared/settings_feedback.dart';
-import 'package:keelune/pages/shared/totp_preview_card.dart';
-import 'package:keelune/pages/workspace_draft_editor.dart';
-import 'package:keelune/pages/workspace_draft_fields.dart';
-import 'package:keelune/pages/workspace_library_credentials.dart';
-import 'package:keelune/pages/workspace_library_settings.dart';
-import 'package:keelune/pages/workspace_totp_setup.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/close.dart';
-import 'package:keelune/src/rust/api/diagnostics.dart';
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/app_settings.dart';
+import 'package:keeva/pages/app_settings_coordinator.dart';
+import 'package:keeva/pages/autofill_settings.dart';
+import 'package:keeva/pages/diagnostics_settings.dart';
+import 'package:keeva/pages/draft_editor_controller.dart';
+import 'package:keeva/pages/draft_save_feedback.dart';
+import 'package:keeva/pages/remote_settings.dart';
+import 'package:keeva/pages/shared/entry_visuals.dart';
+import 'package:keeva/pages/shared/settings_feedback.dart';
+import 'package:keeva/pages/shared/totp_preview_card.dart';
+import 'package:keeva/pages/workspace_draft_editor.dart';
+import 'package:keeva/pages/workspace_draft_fields.dart';
+import 'package:keeva/pages/workspace_library_credentials.dart';
+import 'package:keeva/pages/workspace_library_settings.dart';
+import 'package:keeva/pages/workspace_totp_setup.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/autofill.dart';
+import 'package:keeva/src/rust/api/close.dart';
+import 'package:keeva/src/rust/api/diagnostics.dart';
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Phase1MockApi implements RustLibApi {
@@ -782,7 +782,7 @@ void main() {
   final api = _Phase1MockApi();
   RustLib.initMock(api: api);
 
-  const platformChannel = MethodChannel('keelune/platform');
+  const platformChannel = MethodChannel('keeva/platform');
 
   setUp(api.reset);
 
@@ -846,7 +846,7 @@ void main() {
         var closed = <bool>[];
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: DropboxAppKeyDialog(host: host, onClose: closed.add),
             ),
@@ -936,7 +936,7 @@ void main() {
         final busyHistory = <bool>[];
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: SingleChildScrollView(
                 child: DiagnosticsSettings(
@@ -1014,12 +1014,12 @@ void main() {
           (_) async => null,
         );
         t.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keelune/platform/events'),
+          const EventChannel('keeva/platform/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         addTearDown(() {
           t.binding.defaultBinaryMessenger.setMockStreamHandler(
-            const EventChannel('keelune/platform/events'),
+            const EventChannel('keeva/platform/events'),
             null,
           );
         });
@@ -1038,7 +1038,7 @@ void main() {
         final busyHistory = <bool>[];
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: SingleChildScrollView(
                 child: AutofillSettings(
@@ -1150,7 +1150,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: TotpSetupDialog(
                 session: 's-1',
@@ -1330,7 +1330,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: WorkspaceDraftEditor(
                 key: editorKey,
@@ -1500,7 +1500,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: LibrarySettingsDetail(
                 key: detailKey,
@@ -1551,7 +1551,7 @@ void main() {
             DraftSaveIssueView.credentialConfirmationMismatch;
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: SingleChildScrollView(
                 child: LibraryCredentialsForm(
@@ -1634,7 +1634,7 @@ void main() {
         // Re-tap save with valid preflight (button stays enabled without UI mismatch lock).
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: SingleChildScrollView(
                 child: LibraryCredentialsForm(
@@ -1695,7 +1695,7 @@ void main() {
             DraftSaveIssueView.credentialConfirmationMismatch;
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: LibrarySettingsDetail(
                 compact: false,
@@ -1735,12 +1735,12 @@ void main() {
             (_) async => null,
           );
           t.binding.defaultBinaryMessenger.setMockStreamHandler(
-            const EventChannel('keelune/platform/events'),
+            const EventChannel('keeva/platform/events'),
             MockStreamHandler.inline(onListen: (_, _) {}),
           );
           addTearDown(() {
             t.binding.defaultBinaryMessenger.setMockStreamHandler(
-              const EventChannel('keelune/platform/events'),
+              const EventChannel('keeva/platform/events'),
               null,
             );
           });
@@ -1863,12 +1863,12 @@ void main() {
             (_) async => null,
           );
           t.binding.defaultBinaryMessenger.setMockStreamHandler(
-            const EventChannel('keelune/platform/events'),
+            const EventChannel('keeva/platform/events'),
             MockStreamHandler.inline(onListen: (_, _) {}),
           );
           addTearDown(() {
             t.binding.defaultBinaryMessenger.setMockStreamHandler(
-              const EventChannel('keelune/platform/events'),
+              const EventChannel('keeva/platform/events'),
               null,
             );
           });
@@ -1919,7 +1919,7 @@ void main() {
           await t.pumpWidget(
             MaterialApp(
               navigatorKey: navKey,
-              theme: keeluneTheme(brightness: Brightness.light),
+              theme: keevaTheme(brightness: Brightness.light),
               home: const Scaffold(body: Text('home')),
             ),
           );
@@ -2115,7 +2115,7 @@ void main() {
           api.clearDiagnosticError = DiagnosticClearErrorView.busy;
           await t.pumpWidget(
             MaterialApp(
-              theme: keeluneTheme(brightness: Brightness.light),
+              theme: keevaTheme(brightness: Brightness.light),
               home: Scaffold(
                 body: SingleChildScrollView(
                   child: DiagnosticsSettings(host: host, onBusyChanged: (_) {}),
@@ -2186,7 +2186,7 @@ void main() {
 
           await t.pumpWidget(
             MaterialApp(
-              theme: keeluneTheme(brightness: Brightness.light),
+              theme: keevaTheme(brightness: Brightness.light),
               home: Scaffold(
                 body: StatefulBuilder(
                   builder: (context, setParentState) => WorkspaceDraftEditor(

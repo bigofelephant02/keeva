@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -83,7 +83,7 @@ void main() {
     for (final pack in KIconPack.values) {
       await tester.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light, iconPack: pack),
+          theme: keevaTheme(brightness: Brightness.light, iconPack: pack),
           themeAnimationDuration: Duration.zero,
           home: IconTheme(
             data: IconThemeData(color: ink),
@@ -119,7 +119,7 @@ void main() {
     for (final pack in KIconPack.values) {
       await tester.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light, iconPack: pack),
+          theme: keevaTheme(brightness: Brightness.light, iconPack: pack),
           themeAnimationDuration: Duration.zero,
           home: Wrap(
             children: [

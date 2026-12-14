@@ -1,6 +1,6 @@
 # Dashboard 业务与接口设计
 
-Dashboard 是单个密码库解锁后的主工作区，承载分组与条目浏览、搜索、详情查看、敏感字段复制、草稿编辑、结构整理、历史版本与安全保存。产品范围见[产品清单](../product.md)，视觉与交互基线见[统一 H5](../../design/keelune-review.html#dashboard)及[UI 标准](../ui.md)。
+Dashboard 是单个密码库解锁后的主工作区，承载分组与条目浏览、搜索、详情查看、敏感字段复制、草稿编辑、结构整理、历史版本与安全保存。产品范围见[产品清单](../product.md)，视觉与交互基线见[统一 H5](../../design/keeva-review.html#dashboard)及[UI 标准](../ui.md)。
 
 ## 1. 布局、导航与无限层级分组树
 

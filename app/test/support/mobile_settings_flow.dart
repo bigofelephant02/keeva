@@ -1,12 +1,12 @@
-import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/remote.dart';
 // Both the interaction suite and the screenshot suite exercise this production route.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/ui/glyphs.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/ui/glyphs.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'access_fixture.dart';
@@ -21,7 +21,7 @@ Future<void> checkMobileSettingsReturn(
   tester.view.physicalSize = const Size(390, 844);
   addTearDown(tester.view.reset);
   tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keelune/platform/events'),
+    const EventChannel('keeva/platform/events'),
     MockStreamHandler.inline(onListen: (_, _) {}),
   );
   const platform = PlatformChannel();

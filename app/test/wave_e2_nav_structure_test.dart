@@ -2,22 +2,22 @@ import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/services.dart' show EventChannel, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/shared/core_labels.dart';
-import 'package:keelune/pages/workspace_controller_operations.dart';
-import 'package:keelune/pages/workspace_navigation_items.dart';
-import 'package:keelune/pages/workspace_navigation_rows.dart';
-import 'package:keelune/pages/workspace_structure.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/api/workspace_structure.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/shared/core_labels.dart';
+import 'package:keeva/pages/workspace_controller_operations.dart';
+import 'package:keeva/pages/workspace_navigation_items.dart';
+import 'package:keeva/pages/workspace_navigation_rows.dart';
+import 'package:keeva/pages/workspace_structure.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/api/workspace_structure.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _opsLeaf = GroupNodeView(
@@ -53,7 +53,7 @@ GroupNodeView _g(String id, String name, [List<GroupNodeView> c = const []]) =>
     );
 
 Widget _wrapTheme(Widget child) => MaterialApp(
-  theme: keeluneTheme(brightness: Brightness.light)
+  theme: keevaTheme(brightness: Brightness.light)
       .copyWith(platform: TargetPlatform.macOS),
   home: Scaffold(body: KAmbientCanvas.workspace(child: child)),
 );
@@ -704,8 +704,8 @@ class _StructureTaskMockApi extends Fake implements RustLibApi {
 }
 
 EffectHost _makeStructureTestHost(WidgetTester t) {
-  const eventChannel = EventChannel('keelune/platform/events');
-  const methodChannel = MethodChannel('keelune/platform');
+  const eventChannel = EventChannel('keeva/platform/events');
+  const methodChannel = MethodChannel('keeva/platform');
   final messenger = t.binding.defaultBinaryMessenger;
   messenger.setMockStreamHandler(
     eventChannel,

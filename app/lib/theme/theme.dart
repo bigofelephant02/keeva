@@ -7,10 +7,10 @@ import 'tokens.g.dart';
 
 export 'tokens.g.dart';
 
-/// Material 组件之外的 Keelune 角色：分类色、收藏、反色提示等。
+/// Material 组件之外的 Keeva 角色：分类色、收藏、反色提示等。
 @immutable
-class KeeluneTokens extends ThemeExtension<KeeluneTokens> {
-  const KeeluneTokens(
+class KeevaTokens extends ThemeExtension<KeevaTokens> {
+  const KeevaTokens(
     this.colors, {
     this.surfaceMaterial = KSurfaceMaterial.liquid,
     this.iconPack = KIconPack.mingcute,
@@ -20,15 +20,15 @@ class KeeluneTokens extends ThemeExtension<KeeluneTokens> {
   final KSurfaceMaterial surfaceMaterial;
   final KIconPack iconPack;
 
-  static KeeluneTokens of(BuildContext context) =>
-      Theme.of(context).extension<KeeluneTokens>()!;
+  static KeevaTokens of(BuildContext context) =>
+      Theme.of(context).extension<KeevaTokens>()!;
 
   @override
-  KeeluneTokens copyWith({
+  KeevaTokens copyWith({
     KColors? colors,
     KSurfaceMaterial? surfaceMaterial,
     KIconPack? iconPack,
-  }) => KeeluneTokens(
+  }) => KeevaTokens(
     colors ?? this.colors,
     surfaceMaterial: surfaceMaterial ?? this.surfaceMaterial,
     iconPack: iconPack ?? this.iconPack,
@@ -36,7 +36,7 @@ class KeeluneTokens extends ThemeExtension<KeeluneTokens> {
 
   /// 主题切换不插值：token 是离散的配对值。
   @override
-  KeeluneTokens lerp(KeeluneTokens? other, double t) =>
+  KeevaTokens lerp(KeevaTokens? other, double t) =>
       t < .5 ? this : (other ?? this);
 }
 
@@ -48,7 +48,7 @@ enum KSurfaceMaterial { liquid, standard }
 
 enum KIconPack { mingcute, solar, phosphor, hugeicons }
 
-KColors keeluneColors({
+KColors keevaColors({
   required Brightness brightness,
   required bool highContrast,
   KColorStyle style = KColorStyle.ocean,
@@ -178,7 +178,7 @@ final class _ThemeCacheKey {
 
 final _themeCache = <_ThemeCacheKey, ({_ThemeCacheKey key, ThemeData theme})>{};
 
-ThemeData keeluneTheme({
+ThemeData keevaTheme({
   required Brightness brightness,
   bool highContrast = false,
   KColorStyle style = KColorStyle.ocean,
@@ -218,7 +218,7 @@ ThemeData keeluneTheme({
     fontFamilyFallback: frozenFallback,
     platform: effectivePlatform,
   );
-  final c = keeluneColors(
+  final c = keevaColors(
     brightness: brightness,
     highContrast: highContrast,
     style: style,
@@ -388,7 +388,7 @@ ThemeData keeluneTheme({
       ),
     ),
     extensions: [
-      KeeluneTokens(
+      KeevaTokens(
         c,
         surfaceMaterial: highContrast
             ? KSurfaceMaterial.standard

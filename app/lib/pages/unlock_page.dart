@@ -385,7 +385,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     final unavailableReason = recovery?.reason ?? current?.unavailableReason;
     final unavailable = current != null && unavailableReason != null;
     final title = switch (current) {
-      null => 'Keelune',
+      null => 'Keeva',
       _ when unavailable => unavailableCopy(unavailableReason).heading,
       _ => '解锁密码库',
     };

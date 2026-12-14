@@ -5,16 +5,16 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/pages/workspace_totp_setup.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/pages/workspace_totp_setup.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart' show unchanged;
@@ -37,7 +37,7 @@ class _PhaseRecordingHost extends EffectHost {
 void main() {
   final api = WorkspaceDraftFixture();
   RustLib.initMock(api: api);
-  const channel = MethodChannel('keelune/platform');
+  const channel = MethodChannel('keeva/platform');
   final candidateA = BigInt.parse('18446744073709551614');
   final candidateB = BigInt.parse('18446744073709551613');
 
@@ -779,7 +779,7 @@ void main() {
 
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light),
+          theme: keevaTheme(brightness: Brightness.light),
           home: Scaffold(
             body: ValueListenableBuilder<String>(
               valueListenable: revision,

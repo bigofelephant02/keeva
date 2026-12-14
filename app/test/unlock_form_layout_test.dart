@@ -1,9 +1,9 @@
-import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/remote.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/unlock_page.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/theme/theme.dart';
+import 'package:keeva/pages/unlock_page.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -41,7 +41,7 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: UnlockPage(view: view, onIntent: (_) {}, onCreate: () {}),
         ),

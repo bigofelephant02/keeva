@@ -18,7 +18,7 @@
 | Swift 原生单测 | `app/macos/` `PlatformContracts` scheme（无窗口宿主） | macOS 正式文件与登录钥匙串适配器的错误映射、句柄归还与临时文件身份 | `make test-swift` |
 | Kotlin JVM 单测 | `app/android/app/src/test/` | Android 原生适配器的回执编解码、SAF 边界、安全存储与系统自动填充请求转换 | `make test-android` |
 | Chrome 扩展单测与互操作测试 | `extensions/chrome/test/*.test.mjs` 与 `extensions/chrome/test/interop` | WASM 构建、Node.js 字段选择/配对/加密协议，以及独立 Rust 清单与客户端核心的互操作 | `make test-extension` |
-| 无窗口评审截图 | `app/test_shots/`（不纳入 `make test`） | 渲染各页面浅色/深色/高对比 PNG 到 `target/shots`，供人工对照 [统一 H5](../design/keelune-review.html) 评审（不做像素断言，PNG 不入库） | `make shots` |
+| 无窗口评审截图 | `app/test_shots/`（不纳入 `make test`） | 渲染各页面浅色/深色/高对比 PNG 到 `target/shots`，供人工对照 [统一 H5](../design/keeva-review.html) 评审（不做像素断言，PNG 不入库） | `make shots` |
 | 真实窗口与人工验收 | `app/integration_test/` 及交付说明 | macOS Runner 真实窗口调用链、原生文件面板、Touch ID/生物识别、真机自动填充与独立 KDBX 客户端互操作 | `make test-ui` 及人工验收 |
 
 **禁止**：一次性验证探针脚本（`verify_*`）；只断言固定文案或像素坐标的脆弱 UI 测试；为测试给产品加开关、ABI 或 feature；读取真实密码库或真实凭据；用模拟鼠键识图（computer use）替代 `integration_test`；用 `#[ignore]`、`.skip`、`@Ignore` 等跳过失效测试。
@@ -28,7 +28,7 @@
 新增测试须同时满足：明确指出防范第 1 节哪类风险；属于第 2 节允许类型；只用合成数据库、合成凭据与测试 fixture 内的低成本 KDF；归入第 4 节固定 Makefile 目标或人工验收项；失败信息能直接定位被破坏的契约。
 
 - **TDD 与回归**：Rust 业务、平台原子能力与 Flutter 交互改动先写失败测试，确认因预期原因失败后再写实现；修 Bug 先写复现根因的回归测试（见 [AGENTS.md](../AGENTS.md#bug)）。仅给既有行为补测试时在提交说明注明「补测试，未先失败」。
-- **视觉改动**：新界面先在 [统一 H5](../design/keelune-review.html) 评审，已有页面运行 `make shots` 对照设计稿；`make test-ui` 会弹窗抢焦点，仅在用户要求验收时最后执行。
+- **视觉改动**：新界面先在 [统一 H5](../design/keeva-review.html) 评审，已有页面运行 `make shots` 对照设计稿；`make test-ui` 会弹窗抢焦点，仅在用户要求验收时最后执行。
 
 ## 4. 门禁
 

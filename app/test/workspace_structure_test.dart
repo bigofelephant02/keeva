@@ -7,20 +7,20 @@ import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/workspace_structure.dart'
+import 'package:keeva/pages/workspace_structure.dart'
     show structureConfirmationDetail;
-import 'package:keelune/src/rust/api/vault.dart'
+import 'package:keeva/src/rust/api/vault.dart'
     show GroupNodeView, RemoveMenuKindView;
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/api/workspace_structure.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart'
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/api/workspace_structure.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart'
     show KBreakpoint, KSpace, KControlMetrics, KControlShared, KPopover;
-import 'package:keelune/ui/glyphs.dart' show Glyph;
-import 'package:keelune/ui/ui.dart'
+import 'package:keeva/ui/glyphs.dart' show Glyph;
+import 'package:keeva/ui/ui.dart'
     show
         KButton,
         KButtonKind,

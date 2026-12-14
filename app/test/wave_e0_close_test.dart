@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/close_coordinator.dart';
-import 'package:keelune/host/close_flow.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/close.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
+import 'package:keeva/host/close_coordinator.dart';
+import 'package:keeva/host/close_flow.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/close.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
@@ -180,7 +180,7 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             navigatorKey: navKey,
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: const Scaffold(body: Text('main-window')),
           ),
         );
@@ -266,7 +266,7 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             navigatorKey: secNav,
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: const Scaffold(body: Text('settings-window')),
           ),
         );
@@ -354,7 +354,7 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             navigatorKey: navKey,
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: const Scaffold(body: Text('main')),
           ),
         );
@@ -546,7 +546,7 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             navigatorKey: navKey,
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: const Scaffold(body: Text('default-active-host')),
           ),
         );

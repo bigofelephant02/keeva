@@ -4,12 +4,12 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride, debugPrint;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/shared/core_labels.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/shared/core_labels.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
 
 import 'support/access_fixture.dart';
 
@@ -177,7 +177,7 @@ void main() {
   final api = _Reports();
   RustLib.initMock(api: api);
   final token = BigInt.parse('18446744073709551614');
-  const channel = MethodChannel('keelune/platform');
+  const channel = MethodChannel('keeva/platform');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   EffectHost host([PlatformChannel platform = const PlatformChannel()]) {
@@ -253,7 +253,7 @@ void main() {
   });
 
   testWidgets('拖入上下文只在当前注册作用域内转发', (t) async {
-    const events = EventChannel('keelune/platform/events');
+    const events = EventChannel('keeva/platform/events');
     late MockStreamHandlerEventSink sink;
     messenger.setMockStreamHandler(
       events,
@@ -662,7 +662,7 @@ void main() {
   });
 
   testWidgets('子窗口请求监听，主窗口按到达次序转发连接和消息', (t) async {
-    const events = EventChannel('keelune/platform/events');
+    const events = EventChannel('keeva/platform/events');
     late MockStreamHandlerEventSink sink;
     messenger.setMockStreamHandler(
       events,
@@ -2108,7 +2108,7 @@ void main() {
   });
 
   testWidgets('ipc/system/drops 流异常经 onError 处理且后续事件继续生效', (t) async {
-    const events = EventChannel('keelune/platform/events');
+    const events = EventChannel('keeva/platform/events');
     late MockStreamHandlerEventSink sink;
     messenger.setMockStreamHandler(
       events,

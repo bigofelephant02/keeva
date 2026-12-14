@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/app_shell_coordinator.dart';
-import 'package:keelune/pages/password_generator_views.dart';
-import 'package:keelune/pages/shared/totp_preview_card.dart';
-import 'package:keelune/pages/shared/workspace_menu_port.dart';
-import 'package:keelune/pages/web_totp_bind_views.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/generator.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/theme/theme.dart';
+import 'package:keeva/pages/app_shell_coordinator.dart';
+import 'package:keeva/pages/password_generator_views.dart';
+import 'package:keeva/pages/shared/totp_preview_card.dart';
+import 'package:keeva/pages/shared/workspace_menu_port.dart';
+import 'package:keeva/pages/web_totp_bind_views.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/autofill.dart';
+import 'package:keeva/src/rust/api/generator.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _StubWorkspacePort implements WorkspaceMenuPort {
@@ -140,7 +140,7 @@ void main() {
 
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light),
+          theme: keevaTheme(brightness: Brightness.light),
           home: Scaffold(
             body: WebTotpCountdownPreview(view: view, countdown: countdown),
           ),
@@ -169,7 +169,7 @@ void main() {
       var regenerated = 0;
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light),
+          theme: keevaTheme(brightness: Brightness.light),
           home: Scaffold(
             body: GeneratorResultCard(
               candidate: GeneratorCandidateView(

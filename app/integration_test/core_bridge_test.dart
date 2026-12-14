@@ -11,16 +11,16 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/main.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/main.dart';
 
 import 'support/synthetic_platform.dart';
 import 'support/actions.dart';
 
-import 'package:keelune/src/rust/api/access.dart' as access;
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/theme/theme.dart' show KDurations;
-import 'package:keelune/ui/glyphs.dart' show IdentityGlyph, IdentityGlyphIcon;
+import 'package:keeva/src/rust/api/access.dart' as access;
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/theme/theme.dart' show KDurations;
+import 'package:keeva/ui/glyphs.dart' show IdentityGlyph, IdentityGlyphIcon;
 
 const vaultB64 = String.fromEnvironment('SYNTHETIC_VAULT_B64');
 
@@ -39,7 +39,7 @@ void main() {
     final host = EffectHost(platform);
     await host.run(access.startAccess(supportDir: dir.path));
     addTearDown(host.dispose);
-    await t.pumpWidget(KeeluneApp(host: host, platform: platform));
+    await t.pumpWidget(KeevaApp(host: host, platform: platform));
     await settle(t);
 
     await t.tap(find.byKey(const Key('open')));

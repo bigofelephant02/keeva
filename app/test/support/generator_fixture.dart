@@ -1,5 +1,5 @@
-import 'package:keelune/src/rust/api/generator.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/generator.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
 
 import 'access_fixture.dart';
 

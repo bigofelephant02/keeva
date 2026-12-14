@@ -28,7 +28,7 @@ class AccessHeading extends StatelessWidget {
             key: markKey,
             borderRadius: BorderRadius.circular(KRadius.entryDetail),
             child: Image.asset(
-              'assets/branding/keelune-mark.png',
+              'assets/branding/keeva-mark.png',
               width: markSize,
               height: markSize,
             ),

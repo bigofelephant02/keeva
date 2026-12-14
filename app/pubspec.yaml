@@ -1,5 +1,5 @@
-name: keelune
-description: "Keelune KeePass password manager desktop and mobile client."
+name: keeva
+description: "Keeva KeePass password manager desktop and mobile client."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -62,7 +62,7 @@ flutter:
 
   # 非 Apple 平台字体；来源与校验值见 SOURCE.json，许可见 LICENSE.txt。
   assets:
-    - assets/branding/keelune-mark.png
+    - assets/branding/keeva-mark.png
     - assets/fonts/misans_10k/LICENSE.txt
     - assets/fonts/misans_latin/LICENSE.txt
   fonts:

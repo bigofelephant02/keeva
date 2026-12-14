@@ -1,4 +1,4 @@
-import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/remote.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 // Flutter 交互测试（docs/testing.md §2）：欢迎页与解锁页。
@@ -16,22 +16,22 @@ import 'package:flutter/services.dart'
         StandardMethodCodec,
         TextInputAction;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/main.dart' show KeeluneApp;
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/pages/app_settings.dart';
-import 'package:keelune/ui/ui.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/main.dart' show KeevaApp;
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/pages/app_settings.dart';
+import 'package:keeva/ui/ui.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
 
 import '../test/support/generator_fixture.dart';
 import '../test/support/mobile_settings_flow.dart';
 
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _SystemEventPlatform extends PlatformChannel {
@@ -74,7 +74,7 @@ void main() {
     await checkMobileSettingsReturn(
       t,
       api,
-      keeluneTheme(brightness: Brightness.light),
+      keevaTheme(brightness: Brightness.light),
     );
   });
 
@@ -96,7 +96,7 @@ void main() {
       ..createRequests.clear()
       ..created.clear();
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     const platform = PlatformChannel();
@@ -104,7 +104,7 @@ void main() {
     addTearDown(host.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         builder: (context, child) => KFocusVisibility(child: child!),
         home: AppShell(host: host, platform: platform),
       ),
@@ -124,7 +124,7 @@ void main() {
     const platform = PlatformChannel();
     await tester.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         builder: (context, child) => KFocusVisibility(child: child!),
         home: AppShell(host: testHost(platform), platform: platform),
       ),
@@ -224,7 +224,7 @@ void main() {
 
   void stubSavePanel(WidgetTester tester, String? path) {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keelune/platform'),
+      const MethodChannel('keeva/platform'),
       (call) async => call.method == 'pickSaveFile' && path != null
           ? {'token': 'grant-new', 'displayName': 'New.kdbx', 'directory': '/s'}
           : null,
@@ -274,7 +274,7 @@ void main() {
     final panel = Completer<Object?>();
     var panelRequests = 0;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keelune/platform'),
+      const MethodChannel('keeva/platform'),
       (call) async {
         if (call.method != 'pickSaveFile') return null;
         panelRequests++;
@@ -605,12 +605,12 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     const platform = PlatformChannel();
     await tester.pumpWidget(
-      KeeluneApp(host: testHost(platform), platform: platform),
+      KeevaApp(host: testHost(platform), platform: platform),
     );
     await tester.pumpAndSettle();
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.debugShowCheckedModeBanner, isFalse);
-    expect(app.title, 'Keelune');
+    expect(app.title, 'Keeva');
   });
 
   testWidgets('设置窗口通知后，主窗口重读外观及唤醒时刻', (tester) async {
@@ -621,7 +621,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     const platform = PlatformChannel();
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keelune/platform'),
+      const MethodChannel('keeva/platform'),
       (_) async => null,
     );
     final appHost = EffectHost(platform);
@@ -633,14 +633,14 @@ void main() {
       api.settingsPack = IconPackView.mingcute;
       api.quick = false;
     });
-    await tester.pumpWidget(KeeluneApp(host: appHost, platform: platform));
+    await tester.pumpWidget(KeevaApp(host: appHost, platform: platform));
     await tester.pumpAndSettle();
     final before = api.reschedules;
     final initialSyncs = api.appearanceSyncs;
 
     Future<void> notify() async {
       await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-        'keelune/platform/events',
+        'keeva/platform/events',
         const StandardMethodCodec().encodeSuccessEnvelope({
           'event': 'stateChanged',
         }),
@@ -664,16 +664,12 @@ void main() {
 
       final context = tester.element(find.byType(Scaffold).first);
       expect(Theme.of(context).brightness, Brightness.dark);
-      expect(
-        KeeluneTokens.of(context).colors,
-        same(colors),
-        reason: style.name,
-      );
+      expect(KeevaTokens.of(context).colors, same(colors), reason: style.name);
     }
     api.settingsMaterial = SurfaceMaterialView.standard;
     await notify();
-    KeeluneTokens tokens() =>
-        KeeluneTokens.of(tester.element(find.byType(Scaffold).first));
+    KeevaTokens tokens() =>
+        KeevaTokens.of(tester.element(find.byType(Scaffold).first));
     expect(tokens().surfaceMaterial, KSurfaceMaterial.standard);
     for (final (pack, expected) in [
       (IconPackView.solar, KIconPack.solar),
@@ -760,13 +756,13 @@ void main() {
       ..startup = 'a'
       ..phase = AccessPhase.restoring;
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     const platform = PlatformChannel();
     await tester.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         builder: (context, child) => KFocusVisibility(child: child!),
         home: AppShell(host: testHost(platform), platform: platform),
       ),
@@ -914,7 +910,7 @@ void main() {
   testWidgets('选库按钮收起和展开使用配对颜色', (tester) async {
     await pump(tester, [_v('a')]);
     final trigger = find.byKey(const Key('vault-trigger'));
-    final colors = KeeluneTokens.of(tester.element(trigger)).colors;
+    final colors = KeevaTokens.of(tester.element(trigger)).colors;
     Color? ink() => tester
         .widget<Text>(find.byKey(const Key('selected-vault')))
         .style
@@ -1113,7 +1109,7 @@ void main() {
     await pump(tester, [_v('a')]);
     final calls = <MethodCall>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keelune/platform'),
+      const MethodChannel('keeva/platform'),
       (call) async {
         calls.add(call);
         if (call.method == 'createReference') {
@@ -1127,7 +1123,7 @@ void main() {
       },
     );
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      'keelune/platform/events',
+      'keeva/platform/events',
       const StandardMethodCodec().encodeSuccessEnvelope({
         'event': 'fileDropped',
         'handle': 'h1',
@@ -1361,7 +1357,7 @@ void main() {
       _v('b'),
     ]);
     expect(find.text('需要文件访问权限'), findsOneWidget);
-    expect(find.text('Keelune 无权读取此密码库。'), findsOneWidget);
+    expect(find.text('Keeva 无权读取此密码库。'), findsOneWidget);
     expect(find.text('a.kdbx'), findsOneWidget);
     expectUnlockFormHidden();
     expect(recoveryOrder(tester), ['reauthorize']);
@@ -1562,7 +1558,7 @@ void main() {
     await pump(tester, [_v('a'), _v('b'), _v('c')]);
     await tester.tap(find.byKey(const Key('vault-trigger')));
     await tester.pumpAndSettle();
-    final colors = KeeluneTokens.of(
+    final colors = KeevaTokens.of(
       tester.element(find.byKey(const Key('recent-a'))),
     ).colors;
     KVaultBadge badge(String id) => tester.widget<KVaultBadge>(
@@ -1682,7 +1678,7 @@ void main() {
     const platform = PlatformChannel();
     await tester.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         builder: (context, child) => KFocusVisibility(child: child!),
         home: AppShell(host: testHost(platform), platform: platform),
       ),
@@ -1718,7 +1714,7 @@ void main() {
     await tester.tap(find.byKey(const Key("vault-trigger")));
     await tester.pumpAndSettle();
     final ctx = tester.element(find.byKey(const Key("recent-a")));
-    final c = KeeluneTokens.of(ctx).colors;
+    final c = KeevaTokens.of(ctx).colors;
     Color? chip(String key) =>
         (tester
                     .widget<DecoratedBox>(
@@ -1824,7 +1820,7 @@ void main() {
         ..intents.clear()
         ..resetGenerator();
       tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         MockStreamHandler.inline(onListen: (_, _) {}),
       );
       const channel = PlatformChannel();
@@ -1832,7 +1828,7 @@ void main() {
       addTearDown(testEffectHost.dispose);
       await tester.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light),
+          theme: keevaTheme(brightness: Brightness.light),
           builder: (context, child) => KFocusVisibility(child: child!),
           home: AppShell(
             key: UniqueKey(),
@@ -1889,7 +1885,7 @@ void main() {
     // 4. Windows 无系统菜单栏，未解锁与欢迎页显示右上角「生成密码」与「设置」。
     final calls = <MethodCall>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keelune/platform'),
+      const MethodChannel('keeva/platform'),
       (call) async {
         calls.add(call);
         if (call.method == 'openWindow') return null;
@@ -1898,7 +1894,7 @@ void main() {
     );
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('keelune/platform'),
+        const MethodChannel('keeva/platform'),
         null,
       ),
     );

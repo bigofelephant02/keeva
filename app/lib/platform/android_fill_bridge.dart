@@ -124,7 +124,7 @@ final class _PendingFillUnavailable extends _PendingFillRead {
 class AndroidFillBridge {
   const AndroidFillBridge();
 
-  static const _channel = MethodChannel('keelune/system_fill');
+  static const _channel = MethodChannel('keeva/system_fill');
 
   void setPendingFillRequestChangedHandler(Future<bool> Function()? handler) {
     if (handler == null) {

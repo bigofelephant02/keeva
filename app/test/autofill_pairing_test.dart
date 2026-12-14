@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/src/rust/api/autofill.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
@@ -46,7 +46,7 @@ void main() {
   final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
   Future<void> mount(WidgetTester tester) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keelune/platform'),
+      const MethodChannel('keeva/platform'),
       (call) async => null,
     );
     await mountWorkspace(tester, api);
@@ -56,7 +56,7 @@ void main() {
     await mount(t);
     expect(find.text('允许新的浏览器扩展连接？'), findsOneWidget);
     expect(
-      find.text('仅在你刚在 Chrome 中点击 Keelune 扩展时允许。允许后，该扩展可在密码库解锁时请求自动填充。'),
+      find.text('仅在你刚在 Chrome 中点击 Keeva 扩展时允许。允许后，该扩展可在密码库解锁时请求自动填充。'),
       findsOneWidget,
     );
     expect(find.byType(KConfirmation), findsOneWidget);

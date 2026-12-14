@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | `keeva_core`（`autofill::system`） | 严格匹配、浏览器包名与签名白名单、自填充排除、字段优先级、来源解析、HTTPS 防降级、候选摘要、TOTP 计算、确认与单次释放、`epoch/generation` 及超时撤销。 | 平台 `cfg`、`unsafe`、Android SDK 类型、读取未保存草稿。 |
 | `keeva_facade`（FRB + `android_autofill_jni`） | 转换类型化请求与 JNI 数据；向 OS 提供 Rust 白名单 JSON；用 `Zeroizing<String>` 承载释放明文并在写入 `JString` 后立即清零。 | 业务匹配、确认判定、流程分流、明文日志。 |
-| Android 宿主（`KeeluneAutofillService`、`KeeluneCredentialProviderService`、`AutofillActivity`、`AssistStructureParser`、`SystemFillBridge`） | 提取字段提示与 OS 来源事实，调用类型化 Rust 入口，构造摘要响应，提交填充结果并回报类型化事实。专用通道 `keelune/system_fill` 与通用平台通道隔离。 | 在摘要响应中放入密码或 TOTP；在通用平台通道登记填充业务方法；自行匹配来源或推断确认状态。 |
+| Android 宿主（`KeeluneAutofillService`、`KeeluneCredentialProviderService`、`AutofillActivity`、`AssistStructureParser`、`SystemFillBridge`） | 提取字段提示与 OS 来源事实，调用类型化 Rust 入口，构造摘要响应，提交填充结果并回报类型化事实。专用通道 `keeva/system_fill` 与通用平台通道隔离。 | 在摘要响应中放入密码或 TOTP；在通用平台通道登记填充业务方法；自行匹配来源或推断确认状态。 |
 | Flutter（`autofillMain`、`AutofillFlowPage`、`AutofillSettings`、`android_fill_bridge.dart`） | 呈现 Rust 的解锁、候选、来源确认与完成状态，提交用户选择，展示服务启用状态与系统设置跳转。 | 存储凭据、解析 KDBX、匹配来源、判定过期或自行重试释放。 |
 
 ```mermaid

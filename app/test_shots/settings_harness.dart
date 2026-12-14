@@ -1,4 +1,4 @@
-import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/remote.dart';
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -6,12 +6,12 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart'
     show EventChannel, FontLoader, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/main.dart' show KeeluneApp;
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/theme/theme.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/main.dart' show KeevaApp;
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/support/credentials_fixture.dart';
@@ -48,7 +48,7 @@ Future<GlobalKey> mountSettingsShot(
   AccessPhase phase = AccessPhase.unlocked,
   bool biometricAvailable = true,
 }) async {
-  const platformChannel = MethodChannel('keelune/platform');
+  const platformChannel = MethodChannel('keeva/platform');
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     platformChannel,
     (call) async => null,
@@ -78,7 +78,7 @@ Future<GlobalKey> mountSettingsShot(
       size: size,
       inputPlatform: TargetPlatform.iOS,
       textScale: textScale,
-      theme: keeluneTheme(
+      theme: keevaTheme(
         brightness: brightness,
         highContrast: highContrast,
         style: style,
@@ -115,7 +115,7 @@ Future<GlobalKey> mountSettingsShot(
     ..startup = phase == AccessPhase.welcome ? null : vault.id
     ..phase = phase;
   tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keelune/platform/events'),
+    const EventChannel('keeva/platform/events'),
     MockStreamHandler.inline(onListen: (_, _) {}),
   );
   const platform = PlatformChannel();
@@ -130,7 +130,7 @@ Future<GlobalKey> mountSettingsShot(
           highContrast: highContrast,
           textScaler: TextScaler.linear(textScale),
         ),
-        child: KeeluneApp.settings(host: host, platform: platform),
+        child: KeevaApp.settings(host: host, platform: platform),
       ),
     ),
   );

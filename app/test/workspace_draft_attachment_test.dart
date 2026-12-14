@@ -2,19 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/src/rust/api/session.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/src/rust/api/session.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/draft_fixture.dart';
 import 'support/workspace_harness.dart';
 
-const _platform = MethodChannel('keelune/platform');
+const _platform = MethodChannel('keeva/platform');
 
 const selectedFile = {
   'reference': 'fixture-reference',

@@ -211,7 +211,7 @@ class CheckUiTest(unittest.TestCase):
             "import '../ui/glyphs.dart';\n"
             "import '../ui/settings_section.dart';\n"
             "import '../ui/src/k_action.dart';\n"
-            "import 'package:keelune/ui/src/k_field.dart';\n"
+            "import 'package:keeva/ui/src/k_field.dart';\n"
         )
         problems = self._check_snippet('app/lib/pages/imports.dart', bad_page)
         self.assertEqual(

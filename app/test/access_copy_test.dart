@@ -1,11 +1,11 @@
-import 'package:keelune/src/rust/api/remote.dart';
-// 欢迎页与解锁页的提示文案，对齐 H5 access-view（design/keelune-review.html）。
+import 'package:keeva/src/rust/api/remote.dart';
+// 欢迎页与解锁页的提示文案，对齐 H5 access-view（design/keeva-review.html）。
 
 import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
 
 void main() {
   test('新建失败时按 Rust 给出的密钥文件状态报告保存结果', () {

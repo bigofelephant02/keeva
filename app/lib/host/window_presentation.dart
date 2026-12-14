@@ -11,14 +11,14 @@ import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'effect_host.dart';
 
-typedef KeeluneAppearance = ({
+typedef KeevaAppearance = ({
   KColorStyle style,
   ThemeMode mode,
   KSurfaceMaterial material,
   KIconPack pack,
 });
 
-KeeluneAppearance readAppearance(vault.AppSettingsView settings) => (
+KeevaAppearance readAppearance(vault.AppSettingsView settings) => (
   style: switch (settings.colorStyle) {
     vault.ColorStyleView.ocean => KColorStyle.ocean,
     vault.ColorStyleView.violet => KColorStyle.violet,
@@ -44,14 +44,14 @@ KeeluneAppearance readAppearance(vault.AppSettingsView settings) => (
   },
 );
 
-({ThemeData light, ThemeData dark}) buildKeeluneThemes({
-  required KeeluneAppearance appearance,
+({ThemeData light, ThemeData dark}) buildKeevaThemes({
+  required KeevaAppearance appearance,
   required bool highContrast,
   required TargetPlatform platform,
 }) {
   final font = platformFontFamily(platform);
   final fontFallback = platformFontFallback(platform);
-  ThemeData build(Brightness brightness) => keeluneTheme(
+  ThemeData build(Brightness brightness) => keevaTheme(
     brightness: brightness,
     highContrast: highContrast,
     style: appearance.style,
@@ -87,7 +87,7 @@ class WindowPresentationSpec {
           backgroundArgb: colors.container.toARGB32(),
         )
       : WindowPresentationSpec(
-          title: 'Keelune',
+          title: 'Keeva',
           initialWidth: KWindow.width,
           initialHeight: KWindow.height,
           minWidth: KWindow.minWidth,
@@ -133,7 +133,7 @@ class WindowPresentationSync {
     required PlatformChannel platform,
     required bool enabled,
     required bool settingsWindow,
-    required KeeluneAppearance appearance,
+    required KeevaAppearance appearance,
     required Brightness platformBrightness,
     required bool highContrast,
   }) {
@@ -143,7 +143,7 @@ class WindowPresentationSync {
       ThemeMode.dark => Brightness.dark,
       ThemeMode.system => platformBrightness,
     };
-    final colors = keeluneColors(
+    final colors = keevaColors(
       brightness: effectiveBrightness,
       highContrast: highContrast,
       style: appearance.style,

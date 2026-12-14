@@ -1,6 +1,6 @@
 # 欢迎与解锁页设计
 
-本文定义欢迎、选库、新建衔接、恢复授权与解锁的跨层契约。页面实现为 [unlock_page.dart](../../app/lib/pages/unlock_page.dart)，门面入口见 [access.rs](../../crates/keeva_facade/src/api/access.rs) 与 [session.rs](../../crates/keeva_facade/src/api/session.rs)。功能范围见[产品清单](../product.md)，视觉与交互状态见[UI 标准](../ui.md)及[统一 H5](../../design/keelune-review.html#access)。
+本文定义欢迎、选库、新建衔接、恢复授权与解锁的跨层契约。页面实现为 [unlock_page.dart](../../app/lib/pages/unlock_page.dart)，门面入口见 [access.rs](../../crates/keeva_facade/src/api/access.rs) 与 [session.rs](../../crates/keeva_facade/src/api/session.rs)。功能范围见[产品清单](../product.md)，视觉与交互状态见[UI 标准](../ui.md)及[统一 H5](../../design/keeva-review.html#access)。
 
 ## 1. 分层职责
 

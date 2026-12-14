@@ -78,7 +78,7 @@ class AutofillUnlockView extends StatelessWidget {
             onIntent: onIntent,
             onCreate: () => showToast(
               context,
-              '请在 Keelune 主应用中新建密码库。',
+              '请在 Keeva 主应用中新建密码库。',
               tone: KToastTone.info,
             ),
           ),

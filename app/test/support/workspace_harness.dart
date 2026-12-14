@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart' show EventChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'access_fixture.dart';
@@ -41,7 +41,7 @@ Future<GlobalKey> mountWorkspace(
     ..startup = row.id
     ..phase = AccessPhase.unlocked;
   tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keelune/platform/events'),
+    const EventChannel('keeva/platform/events'),
     MockStreamHandler.inline(
       onListen: (_, events) {
         onNativeEvents?.call(events);
@@ -53,7 +53,7 @@ Future<GlobalKey> mountWorkspace(
   addTearDown(host.dispose);
   final boundary = GlobalKey();
   final appearance =
-      theme ?? keeluneTheme(brightness: Brightness.light, highContrast: false);
+      theme ?? keevaTheme(brightness: Brightness.light, highContrast: false);
   await tester.pumpWidget(
     RepaintBoundary(
       key: boundary,

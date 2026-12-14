@@ -1,18 +1,18 @@
-import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/remote.dart';
 
 import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Key;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/main.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/close.dart';
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/main.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/close.dart';
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
 
 import 'support/access_fixture.dart';
 
@@ -76,7 +76,7 @@ void main() {
     const codec = StandardMethodCodec();
     Object? reply;
     await t.binding.defaultBinaryMessenger.handlePlatformMessage(
-      'keelune/platform',
+      'keeva/platform',
       codec.encodeMethodCall(
         MethodCall('requestClose', {'id': 'close-1', 'scope': scope}),
       ),
@@ -91,12 +91,12 @@ void main() {
     WidgetTester t, {
     String? initialArgument,
   }) async {
-    const channel = MethodChannel('keelune/platform');
+    const channel = MethodChannel('keeva/platform');
     const platform = PlatformChannel();
     final calls = <MethodCall>[];
     final messenger = t.binding.defaultBinaryMessenger;
     messenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(
         onListen: (_, sink) {
           events = sink;

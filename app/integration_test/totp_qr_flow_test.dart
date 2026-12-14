@@ -19,14 +19,14 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/main.dart';
-import 'package:keelune/src/rust/api/access.dart' as access;
-import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/session.dart' as session_api show lock;
-import 'package:keelune/src/rust/api/session_views.dart' show ReplyView;
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/main.dart';
+import 'package:keeva/src/rust/api/access.dart' as access;
+import 'package:keeva/src/rust/api/autofill.dart';
+import 'package:keeva/src/rust/api/session.dart' as session_api show lock;
+import 'package:keeva/src/rust/api/session_views.dart' show ReplyView;
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/actions.dart';
@@ -173,7 +173,7 @@ void main() {
     host = EffectHost(platform);
     await host.run(access.startAccess(supportDir: dir.path));
     addTearDown(host.dispose);
-    await t.pumpWidget(KeeluneApp(host: host, platform: platform));
+    await t.pumpWidget(KeevaApp(host: host, platform: platform));
     await settle(t);
     await t.tap(find.byKey(const Key('open')));
     await settle(t);

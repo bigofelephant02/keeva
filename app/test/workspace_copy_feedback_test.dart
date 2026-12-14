@@ -1,26 +1,26 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/access_feedback.dart';
-import 'package:keelune/pages/draft_editor_controller.dart';
-import 'package:keelune/pages/draft_save_feedback.dart';
-import 'package:keelune/pages/shared/totp_preview_card.dart';
-import 'package:keelune/pages/web_totp_bind_views.dart';
-import 'package:keelune/pages/workspace_controller_operations.dart';
-import 'package:keelune/pages/workspace_draft_fields.dart';
-import 'package:keelune/pages/workspace_draft_layout.dart';
-import 'package:keelune/pages/workspace_draft_panels.dart';
-import 'package:keelune/pages/workspace_totp.dart';
-import 'package:keelune/pages/workspace_totp_setup_views.dart';
-import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/totp.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/pages/access_feedback.dart';
+import 'package:keeva/pages/draft_editor_controller.dart';
+import 'package:keeva/pages/draft_save_feedback.dart';
+import 'package:keeva/pages/shared/totp_preview_card.dart';
+import 'package:keeva/pages/web_totp_bind_views.dart';
+import 'package:keeva/pages/workspace_controller_operations.dart';
+import 'package:keeva/pages/workspace_draft_fields.dart';
+import 'package:keeva/pages/workspace_draft_layout.dart';
+import 'package:keeva/pages/workspace_draft_panels.dart';
+import 'package:keeva/pages/workspace_totp.dart';
+import 'package:keeva/pages/workspace_totp_setup_views.dart';
+import 'package:keeva/src/rust/api/autofill.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/totp.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _CopyFeedbackMockApi extends Fake implements RustLibApi {
@@ -48,7 +48,7 @@ class _CopyFeedbackMockApi extends Fake implements RustLibApi {
 }
 
 Widget _harness(Widget child) => MaterialApp(
-  theme: keeluneTheme(brightness: Brightness.light),
+  theme: keevaTheme(brightness: Brightness.light),
   home: Scaffold(body: KAmbientCanvas.workspace(child: child)),
 );
 

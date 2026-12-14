@@ -109,8 +109,8 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, WindowChannelHost {
     self.secureStoreHandler = SecureStoreChannelHandler(store: store)
     self.externalAuthHandler = ExternalAuthChannelHandler(webAuthenticator: webAuth)
     self.localIPCHandler = LocalIPCChannelHandler(controller: .shared)
-    self.methods = FlutterMethodChannel(name: "keelune/platform", binaryMessenger: messenger)
-    self.events = FlutterEventChannel(name: "keelune/platform/events", binaryMessenger: messenger)
+    self.methods = FlutterMethodChannel(name: "keeva/platform", binaryMessenger: messenger)
+    self.events = FlutterEventChannel(name: "keeva/platform/events", binaryMessenger: messenger)
     self.window = window
     super.init()
 

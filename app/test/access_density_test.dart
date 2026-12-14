@@ -1,10 +1,10 @@
-import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/remote.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/create_vault.dart';
-import 'package:keelune/pages/unlock_page.dart';
-import 'package:keelune/pages/vault_info_panel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/theme/theme.dart';
+import 'package:keeva/pages/create_vault.dart';
+import 'package:keeva/pages/unlock_page.dart';
+import 'package:keeva/pages/vault_info_panel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> _mount(
@@ -18,7 +18,7 @@ Future<void> _mount(
   addTearDown(t.view.reset);
   await t.pumpWidget(
     MaterialApp(
-      theme: keeluneTheme(brightness: Brightness.light)
+      theme: keevaTheme(brightness: Brightness.light)
           .copyWith(platform: TargetPlatform.macOS),
       home: Scaffold(body: child),
     ),
@@ -38,11 +38,11 @@ void main() {
       onCreate: () {},
     );
     Rect mark() => t.getRect(find.byType(Image));
-    double titleGap() => t.getRect(find.text('Keelune')).top - mark().bottom;
+    double titleGap() => t.getRect(find.text('Keeva')).top - mark().bottom;
     await _mount(t, page);
     final desktopMark = mark();
     final desktopGap = titleGap();
-    final title = t.getRect(find.text('Keelune'));
+    final title = t.getRect(find.text('Keeva'));
     final open = t.getRect(find.byKey(const Key('open')));
     expect(open.top - title.bottom, closeTo(KSpace.welcomeActionGap, 1));
     t.view.physicalSize = const Size(390, 850);

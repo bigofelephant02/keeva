@@ -259,8 +259,8 @@ class PlatformChannel {
   bool _matchesWindow(Map event) =>
       (event['windowId'] ?? 'main') == (windowId ?? 'main');
 
-  static const _methods = MethodChannel('keelune/platform');
-  static const _events = EventChannel('keelune/platform/events');
+  static const _methods = MethodChannel('keeva/platform');
+  static const _events = EventChannel('keeva/platform/events');
   static final _hub = _PlatformEventHub(_events);
 
   /// 全应用共用一个原生订阅；系统事件与拖入按类型分流。

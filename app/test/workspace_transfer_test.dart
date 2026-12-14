@@ -3,23 +3,23 @@ import 'dart:async';
 import 'package:flutter/services.dart'
     show EventChannel, LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/app_settings.dart';
-import 'package:keelune/pages/app_settings_navigation.dart';
-import 'package:keelune/pages/workspace_library_settings.dart';
-import 'package:keelune/pages/workspace_library_transfer.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/api/workspace_transfer.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/app_settings.dart';
+import 'package:keeva/pages/app_settings_navigation.dart';
+import 'package:keeva/pages/workspace_library_settings.dart';
+import 'package:keeva/pages/workspace_library_transfer.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/api/workspace_transfer.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart' show unchanged;
@@ -57,7 +57,7 @@ void main() {
     addTearDown(host.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light, highContrast: false),
+        theme: keevaTheme(brightness: Brightness.light, highContrast: false),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(textScale)),
@@ -863,7 +863,7 @@ void main() {
         ..phase = unlocked ? AccessPhase.unlocked : AccessPhase.locked;
       MockStreamHandlerEventSink? events;
       tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         MockStreamHandler.inline(
           onListen: (_, sink) {
             events = sink;
@@ -871,12 +871,12 @@ void main() {
         ),
       );
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('keelune/platform'),
+        const MethodChannel('keeva/platform'),
         (_) async => null,
       );
       addTearDown(() {
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          const MethodChannel('keelune/platform'),
+          const MethodChannel('keeva/platform'),
           null,
         );
       });
@@ -887,7 +887,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           key: UniqueKey(),
-          theme: keeluneTheme(
+          theme: keevaTheme(
             brightness: Brightness.light,
             highContrast: false,
             platform: platformKind,

@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/src/rust/api/generator.dart';
-import 'package:keelune/src/rust/api/session.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/ui/ui.dart';
-import 'package:keelune/theme/theme.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/src/rust/api/generator.dart';
+import 'package:keeva/src/rust/api/session.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/ui/ui.dart';
+import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/draft_fixture.dart';

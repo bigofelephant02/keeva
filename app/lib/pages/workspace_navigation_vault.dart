@@ -101,7 +101,7 @@ class _VaultBrandMark extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(KRadius.chip),
             child: Image.asset(
-              'assets/branding/keelune-mark.png',
+              'assets/branding/keeva-mark.png',
               width: KIconSize.entrySlot,
               height: KIconSize.entrySlot,
               semanticLabel: rail ? (readOnly ? '$label，只读' : label) : null,

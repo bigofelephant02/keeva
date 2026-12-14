@@ -12,7 +12,7 @@ String menuItemLabel(MenuItemActionView action) => switch (action) {
   MenuItemActionView.generator => '生成密码',
   MenuItemActionView.lock => '锁定密码库',
   MenuItemActionView.appSettings => '应用设置…',
-  MenuItemActionView.quit => '退出 Keelune',
+  MenuItemActionView.quit => '退出 Keeva',
   MenuItemActionView.newVault => '新建密码库',
   MenuItemActionView.openVault => '打开密码库…',
   MenuItemActionView.closeWindow => '关闭窗口',
@@ -81,5 +81,5 @@ String fallbackFileName(String? name, {String fallback = '未命名文件'}) {
 
 String fallbackSaveName(List<String> extensions) {
   final isLog = extensions.any((ext) => ext.trim().toLowerCase() == 'log');
-  return isLog ? 'keelune-diagnostics.log' : '附件';
+  return isLog ? 'keeva-diagnostics.log' : '附件';
 }

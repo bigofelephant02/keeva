@@ -1,17 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/access_feedback.dart';
-import 'package:keelune/pages/access_recovery_card.dart';
-import 'package:keelune/pages/create_vault.dart';
-import 'package:keelune/pages/shared/access_visuals.dart';
-import 'package:keelune/pages/unlock_page.dart';
-import 'package:keelune/pages/vault_info_panel.dart';
-import 'package:keelune/pages/vault_picker_menu.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/pages/access_feedback.dart';
+import 'package:keeva/pages/access_recovery_card.dart';
+import 'package:keeva/pages/create_vault.dart';
+import 'package:keeva/pages/shared/access_visuals.dart';
+import 'package:keeva/pages/unlock_page.dart';
+import 'package:keeva/pages/vault_info_panel.dart';
+import 'package:keeva/pages/vault_picker_menu.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -46,7 +46,7 @@ void main() {
 
   Widget wrapApp(Widget child, {bool? disableAnimations}) {
     return MaterialApp(
-      theme: keeluneTheme(brightness: Brightness.light),
+      theme: keevaTheme(brightness: Brightness.light),
       home: Scaffold(
         body: disableAnimations == null
             ? child
@@ -204,7 +204,7 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: ValueListenableBuilder<bool>(
                 valueListenable: disableAnimations,
@@ -251,7 +251,7 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: ValueListenableBuilder<bool>(
                 valueListenable: disableAnimations,
@@ -1567,7 +1567,7 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(
+            theme: keevaTheme(
               brightness: Brightness.light,
               surfaceMaterial: KSurfaceMaterial.liquid,
             ),

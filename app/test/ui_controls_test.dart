@@ -7,9 +7,9 @@ import 'dart:ui' show CheckedState, SemanticsAction, Tristate;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _host(
@@ -17,8 +17,7 @@ Widget _host(
   TargetPlatform platform = TargetPlatform.macOS,
   double scale = 1,
 }) => MaterialApp(
-  theme: keeluneTheme(brightness: Brightness.light)
-      .copyWith(platform: platform),
+  theme: keevaTheme(brightness: Brightness.light).copyWith(platform: platform),
   home: MediaQuery(
     data: MediaQueryData(
       size: const Size(800, 600),
@@ -78,7 +77,7 @@ void main() {
     var confirmed = false;
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: MediaQuery(
           data: const MediaQueryData(viewInsets: EdgeInsets.only(bottom: 180)),
           child: Scaffold(
@@ -118,7 +117,7 @@ void main() {
     addTearDown(node.dispose);
     addTearDown(controller.dispose);
     Widget host(bool highContrast) => MaterialApp(
-      theme: keeluneTheme(
+      theme: keevaTheme(
         brightness: Brightness.dark,
         highContrast: highContrast,
       ),
@@ -875,7 +874,7 @@ void main() {
     Future<(Rect, Rect)> measure(double scale) async {
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light),
+          theme: keevaTheme(brightness: Brightness.light),
           home: MediaQuery(
             data: MediaQueryData(textScaler: TextScaler.linear(scale)),
             child: Scaffold(
@@ -909,7 +908,7 @@ void main() {
   testWidgets('提示沿用主题浅色表面，读屏不重复读', (t) async {
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: const Scaffold(
           body: Center(
             child: KTooltip(
@@ -925,7 +924,7 @@ void main() {
     final ctx = t.element(find.byType(Tooltip));
     final theme = TooltipTheme.of(ctx);
     final deco = (tip.decoration ?? theme.decoration)! as BoxDecoration;
-    final colors = KeeluneTokens.of(ctx).colors;
+    final colors = KeevaTokens.of(ctx).colors;
     expect(deco.color, colors.surface);
     expect(deco.border, Border.all(color: colors.outline));
     expect((tip.textStyle ?? theme.textStyle)?.color, colors.onSurface);
@@ -965,7 +964,7 @@ void main() {
   testWidgets('深色模式下 KFileButton 使用高对比度 onPrimaryContainer 前景色', (t) async {
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.dark)
+        theme: keevaTheme(brightness: Brightness.dark)
             .copyWith(platform: TargetPlatform.android),
         home: Scaffold(
           body: KFileButton(
@@ -1000,7 +999,7 @@ void main() {
     }) async {
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(
+          theme: keevaTheme(
             brightness: Brightness.light,
             surfaceMaterial: surfaceMaterial,
           ).copyWith(platform: TargetPlatform.android),
@@ -1062,7 +1061,7 @@ void main() {
         addTearDown(t.view.reset);
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: MediaQuery(
               data: MediaQueryData(
                 size: size,
@@ -1170,7 +1169,7 @@ void main() {
       (t) async {
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(
+            theme: keevaTheme(
               brightness: Brightness.light,
               surfaceMaterial: material,
             ).copyWith(platform: TargetPlatform.macOS),

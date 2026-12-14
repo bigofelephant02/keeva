@@ -143,7 +143,7 @@ class AppearanceSettingsSection extends StatelessWidget {
               },
               preview: PaletteChoicePreview(
                 compact: compact,
-                colors: keeluneColors(
+                colors: keevaColors(
                   brightness: brightness,
                   highContrast: false,
                   style: KColorStyle.values.byName(style.name),

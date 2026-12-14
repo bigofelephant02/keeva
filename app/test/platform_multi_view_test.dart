@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/platform/platform_channel.dart';
+import 'package:keeva/platform/platform_channel.dart';
 
 import 'support/multi_view_fixture.dart';
 
 void main() {
-  const methods = MethodChannel('keelune/platform');
+  const methods = MethodChannel('keeva/platform');
 
   testWidgets('window-scoped forwarding preserves main target and view ID', (
     tester,
@@ -53,7 +53,7 @@ void main() {
     late MockStreamHandlerEventSink sink;
     var listens = 0;
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(
         onListen: (_, events) {
           listens++;
@@ -78,7 +78,7 @@ void main() {
         await subscription.cancel();
       }
       tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         null,
       );
     });

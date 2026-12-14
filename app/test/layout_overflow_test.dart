@@ -2,22 +2,22 @@ import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart' show EventChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/app_settings.dart';
-import 'package:keelune/pages/autofill_picker.dart';
-import 'package:keelune/pages/create_vault.dart';
-import 'package:keelune/pages/unlock_page.dart';
-import 'package:keelune/pages/workspace_view.dart';
-import 'package:keelune/platform/android_fill_bridge.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/app_settings.dart';
+import 'package:keeva/pages/autofill_picker.dart';
+import 'package:keeva/pages/create_vault.dart';
+import 'package:keeva/pages/unlock_page.dart';
+import 'package:keeva/pages/workspace_view.dart';
+import 'package:keeva/platform/android_fill_bridge.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/autofill.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/draft_fixture.dart';
@@ -144,7 +144,7 @@ Future<void> _mount(
           ],
         );
   tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keelune/platform/events'),
+    const EventChannel('keeva/platform/events'),
     MockStreamHandler.inline(onListen: (_, _) {}),
   );
   const platform = PlatformChannel();
@@ -178,7 +178,7 @@ Future<void> _mount(
   };
   await tester.pumpWidget(
     MaterialApp(
-      theme: keeluneTheme(brightness: Brightness.light)
+      theme: keevaTheme(brightness: Brightness.light)
           .copyWith(platform: viewport.platform),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context)

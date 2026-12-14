@@ -228,7 +228,7 @@ internal class SystemFillBridgeHandler(
     }
 
     companion object {
-        const val CHANNEL = "keelune/system_fill"
+        const val CHANNEL = "keeva/system_fill"
         const val METHOD_PENDING_FILL_REQUEST_CHANGED = "pendingFillRequestChanged"
 
         fun forActivity(

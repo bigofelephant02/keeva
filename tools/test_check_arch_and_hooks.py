@@ -333,13 +333,13 @@ class CheckArchTest(unittest.TestCase):
             tmp = Path(td).resolve()
             _write(tmp, 'Makefile', '.PHONY: quick check-ui secret-unregistered\nquick:\n\t@true\n')
             _write(tmp, 'docs/testing.md', '运行 `make quick` 与 `make check-ui`。\n')
-            _write(tmp, 'design/keelune-review.html', '<html></html>\n')
+            _write(tmp, 'design/keeva-review.html', '<html></html>\n')
             _write(
                 tmp,
                 'AGENTS.md',
                 (
                     '旧变量 KEEPLUNE_CARGO_ARGS 应报错。\n'
-                    '正常链接 [测试](docs/testing.md#门禁) 与 [H5](design/keelune-review.html?device=phone#access)。\n'
+                    '正常链接 [测试](docs/testing.md#门禁) 与 [H5](design/keeva-review.html?device=phone#access)。\n'
                     '断链 [不存在](docs/missing.md)。\n'
                     '行内代码 `[伪链接](not/real.md)` 与代码块：\n'
                     '```markdown\n'

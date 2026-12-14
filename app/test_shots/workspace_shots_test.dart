@@ -12,13 +12,13 @@ import 'package:flutter/services.dart'
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64Util;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/totp.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
-import 'package:keelune/src/rust/api/workspace_structure.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/totp.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
+import 'package:keeva/src/rust/api/workspace_structure.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/support/draft_fixture.dart';
@@ -85,7 +85,7 @@ ThemeData appearance(
   KColorStyle style, {
   KSurfaceMaterial material = KSurfaceMaterial.liquid,
   KIconPack iconPack = KIconPack.mingcute,
-}) => keeluneTheme(
+}) => keevaTheme(
   brightness: brightness,
   highContrast: contrast,
   style: style,
@@ -258,7 +258,7 @@ void main() {
         ),
       ];
       final theme = appearance(brightness, contrast, style);
-      const channel = MethodChannel('keelune/platform');
+      const channel = MethodChannel('keeva/platform');
       final messenger = t.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(
         channel,
@@ -582,7 +582,7 @@ void main() {
       api.workspaceWriteRestriction = null;
       api.showMedia = true;
       // Use a bundled brand mark as a recognizable synthetic attachment.
-      api.imagePreviewBytes = File('assets/branding/keelune-mark.png')
+      api.imagePreviewBytes = File('assets/branding/keeva-mark.png')
           .readAsBytesSync();
       api.deleted.add(('synthetic', 'older', true));
       final boundary = await mountWorkspace(

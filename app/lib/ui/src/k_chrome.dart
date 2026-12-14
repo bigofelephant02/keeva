@@ -407,8 +407,8 @@ class _WindowCaptionButtonState extends State<_WindowCaptionButton> {
   @override
   Widget build(BuildContext context) {
     final c =
-        Theme.of(context).extension<KeeluneTokens>()?.colors ??
-        keeluneColors(
+        Theme.of(context).extension<KeevaTokens>()?.colors ??
+        keevaColors(
           brightness: Theme.of(context).brightness,
           highContrast: MediaQuery.highContrastOf(context),
         );
