@@ -49,37 +49,37 @@ fn chrome_v1_responder_vectors() {
         .unwrap();
     let mut ch = Channel::start(handshake, &identity, 3, Arc::new(FakeClock::default()));
     let inbound = |kind, data| packet(kind, &hex::decode(data).unwrap()).unwrap();
-    let first = inbound(
-        Kind::Handshake,
-        "358072d6365880d1aeea329adf9121383851ed21a28e3b75e965d0d2cd1662540000000f",
-    );
+    let vectors: Value = serde_json::from_str(include_str!(
+        "../../../../../extensions/chrome/crypto/wasm/tests/fixtures/noise-v1.json"
+    ))
+    .unwrap();
+    let messages = &vectors["handshake"];
+    let first = inbound(Kind::Handshake, messages[0]["ciphertext"].as_str().unwrap());
     let step = ch.receive(&first, &identity).unwrap();
     assert_eq!(
         hex::encode(body(&step.outbound[0])),
-        "675dd574ed7789310b3d2e7681f3790b466c773b1521fecf36577958371ea52f612b92700b6794bc8668390588f9b69aaa554b7ccdbe3ec346313aca7e5165aa34a31d8be065cc4184769e6782802b465004115a0403d4f94ce48b1a2e1272b7b557bf26"
+        messages[1]["ciphertext"]
     );
-    let last = inbound(
-        Kind::Handshake,
-        "c84510cdb41da99f2d84ead62432d2e3c5d5999ac4f4831b8ed64a162324fa722f24c82a70ded63fd355890afedd4a8277d5ee0563858ca13dd34618256bf49c",
-    );
+    let last = inbound(Kind::Handshake, messages[2]["ciphertext"].as_str().unwrap());
     assert!(ch.receive(&last, &identity).unwrap().outbound.is_empty());
+    let transport = &vectors["transport"];
     let auth = inbound(
         Kind::Transport,
-        "106f862ab49da0a22344622647e09084bdf635d96154d58f783071e4285f7c5164b93b08fe279513897861bacb",
+        transport[0]["ciphertext"].as_str().unwrap(),
     );
     let step = ch.receive(&auth, &identity).unwrap();
     assert!(step.ready);
     assert_eq!(
         hex::encode(body(&step.outbound[0])),
-        "16b653f83801a5173daaafb4b2eb97f4777dcfbf7fc1df907c5842820311336e8db0dfcc90646fdaafdbe53c46"
+        transport[1]["ciphertext"]
     );
     assert_eq!(
         hex::encode(body(&step.outbound[1])),
-        "1f1a205d7f9b4c1f2cc3865b06965fa45668d1e691731274ba470e011e45fa52"
+        transport[2]["ciphertext"]
     );
     let query = inbound(
         Kind::Transport,
-        "54da543e678d7d77a7b69c5e47ab83e05c376d0df2b73991279adee37d1d8a908e3801989ad87469b530a6d23d61045f539fce728b8b99f56bd660d91bc560c9fb475ae2951d",
+        transport[3]["ciphertext"].as_str().unwrap(),
     );
     assert!(
         ch.receive(&query, &identity)
@@ -90,10 +90,7 @@ fn chrome_v1_responder_vectors() {
             == br#"{"type":"cancel","requestId":"AgICAgICAgICAgICAgICAg"}"#
     );
     let event = ch.send(br#"{"type":"invalidate"}"#, &identity).unwrap();
-    assert_eq!(
-        hex::encode(body(&event)),
-        "0705ccbcd692059918fd01148e5fc1de529dfbf58ba9a7458aca060fdb389e0ce25d102afb"
-    );
+    assert_eq!(hex::encode(body(&event)), transport[4]["ciphertext"]);
     assert!(ch.receive(&query, &identity).is_err());
     assert!(ch.authorized_client(&identity).is_none());
 }
