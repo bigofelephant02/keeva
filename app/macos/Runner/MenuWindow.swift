@@ -81,14 +81,19 @@ class MenuWindow: NSWindow {
     guard attachedSheet == nil, event.modifierFlags.contains(.command), let menu = NSApp.mainMenu else {
       return super.performKeyEquivalent(with: event)
     }
+    let characters = event.charactersIgnoringModifiers
+    let matchesMenuItem: ((NSMenuItem) -> Bool) -> Bool = { predicate in
+      guard let characters else { return false }
+      return menu.items.contains { parent in
+        parent.submenu?.items.contains { item in
+          predicate(item) && item.identifier != nil && Self.matches(item, characters, event.modifierFlags)
+        } == true
+      }
+    }
+    if matchesMenuItem({ $0.isHidden }) { return true }
     if menu.performKeyEquivalent(with: event) { return true }
     // AppKit returns false for a disabled item. Its key must not reach a Flutter shortcut.
-    if let characters = event.charactersIgnoringModifiers,
-       menu.items.contains(where: { parent in
-         parent.submenu?.items.contains(where: { item in
-           !item.isEnabled && item.identifier != nil && Self.matches(item, characters, event.modifierFlags)
-         }) == true
-       }) { return true }
+    if matchesMenuItem({ !$0.isEnabled }) { return true }
     return super.performKeyEquivalent(with: event)
   }
 

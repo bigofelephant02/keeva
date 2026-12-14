@@ -103,7 +103,7 @@ flowchart TD
 - **Flutter** `3.50.1`（通过 [fenv](https://github.com/gavinliu/fenv) 管理，版本见 `.flutter-version`）
 - **Python 3**（用于架构门禁、UI 检查、设计令牌生成与打包脚本）
 - **各端工具链**：Xcode（macOS）、Android SDK/NDK API 34+（Android）、Node.js 与 `wasm32-unknown-unknown` 目标（Chrome 扩展）
-- **仅使用合成样本库**：开发调试只使用合成 KDBX 文件（如 `test-vaults/`），严禁读取真实密码库。
+- **仅使用合成样本库**：开发调试只使用本机生成的合成 KDBX 文件，严禁读取真实密码库。
 - **中国网络加速**：可设置 `KEELUNE_CARGO_ARGS='--config config/cargo-china.toml'`。
 
 ### 快速检查与测试
@@ -149,7 +149,6 @@ make test-extension
 | [`tools/`](tools/) | 令牌生成器、架构门禁、界面规范检查与平台打包签名脚本 |
 | [`docs/`](docs/) | 长期规范、功能设计与用户指南 |
 | [`handoff/`](handoff/) | 人工验收清单与跨会话交接文档 |
-| [`test-vaults/`](test-vaults/) | 开发与测试专用合成 KDBX 4.0/4.1 样本库 |
 
 ## 文档导航
 

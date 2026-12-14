@@ -283,7 +283,6 @@ class AppShellState extends State<AppShell> {
       case EventView_Locked(:final reason):
         KStatusToast.dismiss(context);
         _coordinator.handleLockedEvent();
-        if (_coordinator.isUnlocked) _secondaryClosedOnLock = false;
         _dismissLockedUi();
         _paintWhileHidden();
         _nativeMenu.currentState?.queueRefresh();

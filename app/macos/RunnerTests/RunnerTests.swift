@@ -372,6 +372,10 @@ final class RunnerTests: XCTestCase {
     item.isEnabled = false
     XCTAssertTrue(window.performKeyEquivalent(with: event))
     XCTAssertEqual(action.count, 1)
+    item.isEnabled = true
+    item.isHidden = true
+    XCTAssertTrue(window.performKeyEquivalent(with: event))
+    XCTAssertEqual(action.count, 1)
   }
 
   func testSettingsWindowRestoresUserSizeAndPosition() {

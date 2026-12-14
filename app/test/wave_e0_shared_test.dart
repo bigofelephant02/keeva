@@ -12,7 +12,7 @@ void main() {
       expect(menuItemLabel(MenuItemActionView.openMain), '打开主窗口');
       expect(menuItemLabel(MenuItemActionView.generator), '生成密码');
       expect(menuItemLabel(MenuItemActionView.lock), '锁定密码库');
-      expect(menuItemLabel(MenuItemActionView.appSettings), '设置…');
+      expect(menuItemLabel(MenuItemActionView.appSettings), '应用设置…');
       expect(menuItemLabel(MenuItemActionView.quit), '退出 Keelune');
       expect(menuItemLabel(MenuItemActionView.newVault), '新建密码库');
       expect(menuItemLabel(MenuItemActionView.openVault), '打开密码库…');
