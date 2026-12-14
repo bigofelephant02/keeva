@@ -917,11 +917,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "keelune_chrome_interop"
+name = "keeva_chrome_interop"
 version = "0.1.0"
 dependencies = [
- "keelune_core",
- "keelune_platform",
+ "keeva_core",
+ "keeva_platform",
  "keepass",
  "serde_json",
  "tempfile",
@@ -929,7 +929,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "keelune_core"
+name = "keeva_core"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
@@ -938,7 +938,7 @@ dependencies = [
  "hex",
  "hmac",
  "image",
- "keelune_platform",
+ "keeva_platform",
  "keepass",
  "pinyin",
  "psl",
@@ -957,7 +957,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "keelune_platform"
+name = "keeva_platform"
 version = "0.1.0"
 dependencies = [
  "serde",

@@ -28,7 +28,7 @@ disable-model-invocation: true
 
 3. **深挖 `grep` 盲区**
    追查符号文本搜索覆盖不到的跨界契约：
-   - **跨语言与 FFI 字节边界：** `keelune_facade` FRB 序列化生成代码、Dart 平台方法通道字典键值、Swift 与 Kotlin 原生回执解码、Chrome 扩展 WASM 与原生消息 IPC 帧格式。
+   - **跨语言与 FFI 字节边界：** `keeva_facade` FRB 序列化生成代码、Dart 平台方法通道字典键值、Swift 与 Kotlin 原生回执解码、Chrome 扩展 WASM 与原生消息 IPC 帧格式。
    - **持久化与协议格式：** KDBX 4.0 / 4.1 头部与内部 XML 字段、钥匙串策略信封字节、`connections-v1.json` 与偏好存储兼容性、`design/tokens.json` 派生代码。
    - **异步时序与生命周期：** lock / shutdown / 切库 / 120 秒关闭协调超时发生时，后台工作线程或系统弹窗迟到回执的 `epoch` / `generation` 交错顺序。
    - **补丁与依赖内幕：** 检查 `Cargo.toml` 锁定版本与本地 `vendor/keepass` 补丁源码的实际行为。

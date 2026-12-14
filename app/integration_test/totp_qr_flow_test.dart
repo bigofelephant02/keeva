@@ -3,7 +3,7 @@
 // I-09 boundary. This file does not cover these parts:
 // - The real JS/WASM to Rust Noise_XX flow is tested in
 //   extensions/chrome/test/interop/core.rs (make test-extension) and
-//   crates/keelune_core/tests/flow/web_totp_bind.rs (29 flow tests).
+//   crates/keeva_core/tests/flow/web_totp_bind.rs (29 flow tests).
 // - The Flutter bind confirmation is tested in
 //   test/workspace_web_totp_bind_test.dart.
 // - Real macOS IPC, Chrome and the main window belong to manual acceptance M-07.

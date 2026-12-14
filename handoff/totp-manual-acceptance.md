@@ -15,8 +15,8 @@
 | macOS 本地 Release | `app/build/macos/Build/Products/Release/Keelune.app` | 由 `make build-macos-release` 在 Apple 芯片 macOS 15.0+ 构建 |
 | Android 构建产物 | `app/build/app/outputs/flutter-apk/app-debug.apk`（或 Release APK） | 由 `make build-android` / `make build-android-release` 构建，单 ABI `arm64-v8a`（16 KB 页对齐 `0x4000`） |
 | Chrome 扩展源码 | [chrome](../extensions/chrome/) | 扩展目录；构建后生成的 WASM 产物位于 `extensions/chrome/crypto/noise.wasm` |
-| 合成密码库样本 | `target/manual-acceptance/synthetic.kdbx`、`target/manual-acceptance/with-key.kdbx` | 由 [synthetic_vault.rs](../crates/keelune_platform/examples/synthetic_vault.rs) 生成，仅使用该夹具定义的合成凭据 |
-| 二维码测试生成参考 | [totp_qr.rs](../crates/keelune_core/tests/flow/totp_qr.rs) | 自动化流程测试中的合成 `otpauth://` 二维码生成逻辑；人工验收需另备独立合成二维码图片与网页 |
+| 合成密码库样本 | `target/manual-acceptance/synthetic.kdbx`、`target/manual-acceptance/with-key.kdbx` | 由 [synthetic_vault.rs](../crates/keeva_platform/examples/synthetic_vault.rs) 生成，仅使用该夹具定义的合成凭据 |
+| 二维码测试生成参考 | [totp_qr.rs](../crates/keeva_core/tests/flow/totp_qr.rs) | 自动化流程测试中的合成 `otpauth://` 二维码生成逻辑；人工验收需另备独立合成二维码图片与网页 |
 | 构建日志与评审截图 | `target/release-logs/`、`target/totp_shots/` | 当次构建输出与 `make shots` 无窗口评审截图 |
 
 ## 2. 必须人工执行的验收项

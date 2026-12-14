@@ -20,11 +20,11 @@
 | 内容 | 接力入口 |
 | --- | --- |
 | 设计与产品状态 | [windows-host.md](../docs/features/windows-host.md)、[architecture.md](../docs/architecture.md)、[product.md](../docs/product.md)、[docs/README.md](../docs/README.md) |
-| 平台错误域与托盘引用 | [types.rs](../crates/keelune_platform/src/types.rs)、[contract.rs](../crates/keelune_platform/tests/contract.rs) |
-| Rust 菜单绑定与一次性执行 | [menu.rs](../crates/keelune_core/src/session/menu.rs)、[菜单回归](../crates/keelune_core/src/session/menu/tests.rs) |
-| FRB 投影与回执转换 | [Facade API](../crates/keelune_facade/src/api/)、[Rust 绑定](../crates/keelune_facade/src/frb_generated.rs)、[Dart 绑定](../app/lib/src/rust/) |
+| 平台错误域与托盘引用 | [types.rs](../crates/keeva_platform/src/types.rs)、[contract.rs](../crates/keeva_platform/tests/contract.rs) |
+| Rust 菜单绑定与一次性执行 | [menu.rs](../crates/keeva_core/src/session/menu.rs)、[菜单回归](../crates/keeva_core/src/session/menu/tests.rs) |
+| FRB 投影与回执转换 | [Facade API](../crates/keeva_facade/src/api/)、[Rust 绑定](../crates/keeva_facade/src/frb_generated.rs)、[Dart 绑定](../app/lib/src/rust/) |
 | 自包含托盘适配 | [MenuWindow.swift](../app/macos/Runner/MenuWindow.swift)、[AppDelegate.swift](../app/macos/Runner/AppDelegate.swift) |
-| Windows 静态代理 | [proxy.rs](../crates/keelune_facade/src/proxy.rs)、[proxy/windows.rs](../crates/keelune_facade/src/proxy/windows.rs) |
+| Windows 静态代理 | [proxy.rs](../crates/keeva_facade/src/proxy.rs)、[proxy/windows.rs](../crates/keeva_facade/src/proxy/windows.rs) |
 | 展示维度与已接通能力门控 | [effect_host.dart](../app/lib/host/effect_host.dart) |
 | Windows DLL 加载入口 | [main.dart](../app/lib/main.dart) |
 | 桌面命令与文本历史 | [native_menu.dart](../app/lib/pages/native_menu.dart)、[workspace_view.dart](../app/lib/pages/workspace_view.dart) |
@@ -82,7 +82,7 @@ flutter test
 - 实现文件选择、稳定身份、限量读取、独占创建、同卷替换、文件拖入和引用释放。
 - 实现剪贴板写入、历史/云同步排除、所有权清除与有界读图。
 - 实现原生标题栏、窗口防采集、锁屏/睡眠事件和共享关闭排空。
-- 扩展 [contract.rs](../crates/keelune_platform/tests/contract.rs) 与 [check_arch.py](../tools/check_arch.py)，双向核对 Windows 方法、事件、禁用词与禁止私接 HTTP。
+- 扩展 [contract.rs](../crates/keeva_platform/tests/contract.rs) 与 [check_arch.py](../tools/check_arch.py)，双向核对 Windows 方法、事件、禁用词与禁止私接 HTTP。
 - 未接入能力明确拒绝。阶段 1 只提供主密码与密钥文件解锁，不宣称 Windows Hello 已接通。
 
 ### 阶段 2：安全与桌面体验

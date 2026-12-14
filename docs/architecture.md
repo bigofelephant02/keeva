@@ -13,14 +13,14 @@
 
 ## 职责与依赖
 
-生产依赖方向固定为：`keelune_facade` → `keelune_core` → `keelune_platform`。
+生产依赖方向固定为：`keeva_facade` → `keeva_core` → `keeva_platform`。
 
 | 层 | 职责边界 |
 | --- | --- |
 | Flutter（`app/lib/pages/`、`app/lib/ui/`） | 共享页面、语义组件、响应式布局、导航与局部交互；只维护焦点、加载、选择与未提交草稿，提交意图并呈现投影。 |
-| Rust Core（`crates/keelune_core`） | 跨平台业务规则、KDBX 编解码、协议状态机、校验、持久化与 epoch/generation 撤销；不依赖 FRB，不含平台条件编译或 `unsafe`。 |
-| Rust Facade（`crates/keelune_facade`） | UI 唯一门面（FRB 绑定）与可注入的共享 HTTPS 低层传输适配器。 |
-| 平台契约（`crates/keelune_platform`） | 定义 32 项 `CAPABILITIES`、`Platform` trait、`Effect` / `Outcome` 与跨端合约测试。 |
+| Rust Core（`crates/keeva_core`） | 跨平台业务规则、KDBX 编解码、协议状态机、校验、持久化与 epoch/generation 撤销；不依赖 FRB，不含平台条件编译或 `unsafe`。 |
+| Rust Facade（`crates/keeva_facade`） | UI 唯一门面（FRB 绑定）与可注入的共享 HTTPS 低层传输适配器。 |
+| 平台契约（`crates/keeva_platform`） | 定义 32 项 `CAPABILITIES`、`Platform` trait、`Effect` / `Outcome` 与跨端合约测试。 |
 | 平台通道（[app/lib/platform/](../app/lib/platform/)） | 能力清单的带类型薄代理，只编解码参数并转发调用与事件，不含分支、重试或业务状态。 |
 | 原生宿主（Swift / Kotlin） | 只执行单项系统操作，以不透明 ID 管理原生句柄并如实返回事实或结构化错误；句柄生命周期由 Rust 决定。 |
 
@@ -32,7 +32,7 @@
 2. **单次操作**：一次调用对应一次系统操作；先后顺序、组合与回滚归 Rust。
 3. **无业务状态**：只持有系统句柄（以不透明 ID 交回 Rust），不存 epoch、generation、selection、会话或偏好。
 4. **如实返回**：返回原始结果或结构化错误，不重试、不降级、不伪造成功、不拼用户文案。
-5. **可独立实现**：新平台实现者只看本清单与 [contract.rs](../crates/keelune_platform/tests/contract.rs) 即可实现，无需理解产品流程。
+5. **可独立实现**：新平台实现者只看本清单与 [contract.rs](../crates/keeva_platform/tests/contract.rs) 即可实现，无需理解产品流程。
 
 ### 调用方向：效果指令
 
@@ -43,7 +43,7 @@
 
 ### 能力清单
 
-新增能力必须先更新本表与 `crates/keelune_platform/src/lib.rs`，再通过 [contract.rs](../crates/keelune_platform/tests/contract.rs) 双向核对清单、Dart、Swift 与 Kotlin 四端。未接入能力在接入点标 TODO 并明确返回 `Unsupported`。
+新增能力必须先更新本表与 `crates/keeva_platform/src/lib.rs`，再通过 [contract.rs](../crates/keeva_platform/tests/contract.rs) 双向核对清单、Dart、Swift 与 Kotlin 四端。未接入能力在接入点标 TODO 并明确返回 `Unsupported`。
 
 | 能力组 | 原子操作 |
 | --- | --- |
@@ -88,8 +88,8 @@
 
 ### 远端密码库与共享 Rust 传输层
 
-- **HTTP 不进平台层**：`keelune_platform`、Dart 通道、Swift 与 Kotlin 均不承载密码库 HTTP 请求；`keelune_core` 定义 `HttpRequest` / `HttpTransport`、独占只允许 HTTPS（TLS 1.2+）、最多 5 跳重定向、跨源剥离 `Authorization`、`Accept-Encoding: identity`、32 MiB 流式下载上限、超时预算（连接 10 秒 / 读 30 秒 / 写 120 秒）、强 `ETag` / `rev` 条件写入与 `OutcomeUncertain` 读回核对。
-- **跨语言内存隔离**：`keelune_facade` 使用 `rustls-platform-verifier`（macOS Security.framework / Android TrustManager）在后台工作线程执行传输，传输期间不持 Core 状态锁；Flutter 只转交不透明 HTTP 任务标识，URL、OAuth 令牌与密文缓冲区（`Zeroizing`）不跨越 Dart FFI，锁库或切库时立即撤销释放。
+- **HTTP 不进平台层**：`keeva_platform`、Dart 通道、Swift 与 Kotlin 均不承载密码库 HTTP 请求；`keeva_core` 定义 `HttpRequest` / `HttpTransport`、独占只允许 HTTPS（TLS 1.2+）、最多 5 跳重定向、跨源剥离 `Authorization`、`Accept-Encoding: identity`、32 MiB 流式下载上限、超时预算（连接 10 秒 / 读 30 秒 / 写 120 秒）、强 `ETag` / `rev` 条件写入与 `OutcomeUncertain` 读回核对。
+- **跨语言内存隔离**：`keeva_facade` 使用 `rustls-platform-verifier`（macOS Security.framework / Android TrustManager）在后台工作线程执行传输，传输期间不持 Core 状态锁；Flutter 只转交不透明 HTTP 任务标识，URL、OAuth 令牌与密文缓冲区（`Zeroizing`）不跨越 Dart FFI，锁库或切库时立即撤销释放。
 - **连接元数据与清理**：非敏感连接记录以 `0o600` 原子写入 `connections-v1.json`（损坏时停止清理，不当作空集）；凭据以 `WhenUnlockedThisDeviceOnly` 存入系统安全存储，`finish_sweep` 保留有效与在途连接账户。
 
 Windows 快速解锁注册独立策略 `windowsHello`（`KeychainPolicy::WindowsHello`），与 `biometryCurrentSet` 严格分离（Windows 拒绝 `biometryCurrentSet`，macOS/Android 拒绝 `windowsHello`）；`whenUnlockedThisDeviceOnly` 在 Windows 采用 CNG `MS_PLATFORM_CRYPTO_PROVIDER` 本机 TPM 密钥封装信封，无 TPM 或不满足策略时明确返回 `Unavailable`，不降级为普通 DPAPI 或 `CRYPTPROTECT_LOCAL_MACHINE`。具体边界与锁屏说明见 [Windows 宿主设计](features/windows-host.md#5-安全存储策略不能同名弱化)。
@@ -98,16 +98,16 @@ Windows 快速解锁注册独立策略 `windowsHello`（`KeychainPolicy::Windows
 
 第一原则通过三道门验证：
 1. **静态门禁**：`make check-arch`（[check_arch.py](../tools/check_arch.py)）检查页面通道边界、Core 零 `unsafe` / 零平台 `cfg` / 零反向依赖、私接 HTTP、跳测与文档断链。
-2. **跨端合约测试**：[contract.rs](../crates/keelune_platform/tests/contract.rs) 与各原生单测核对四端能力名、禁用词和错误映射。
+2. **跨端合约测试**：[contract.rs](../crates/keeva_platform/tests/contract.rs) 与各原生单测核对四端能力名、禁用词和错误映射。
 3. **假平台全流程测试**：仅实现 32 项原子能力的假平台可跑通全部产品流程。
 
 ```
 keelune/
 ├── Cargo.toml / Makefile / flutter_rust_bridge.yaml
 ├── crates/
-│   ├── keelune_core/      # 业务规则、KDBX 读写、协议状态机、epoch/generation
-│   ├── keelune_facade/    # UI 唯一门面（FRB）与共享 HTTPS 传输适配
-│   └── keelune_platform/  # 32 项平台原子能力契约与合约测试
+│   ├── keeva_core/      # 业务规则、KDBX 读写、协议状态机、epoch/generation
+│   ├── keeva_facade/    # UI 唯一门面（FRB）与共享 HTTPS 传输适配
+│   └── keeva_platform/  # 32 项平台原子能力契约与合约测试
 ├── app/                   # 共享 Flutter 应用与各平台原生宿主
 │   ├── lib/               # 页面、共享 UI、主题、效果宿主与 FRB 绑定
 │   ├── macos/Runner/      # Swift 原子能力适配器
@@ -123,6 +123,6 @@ keelune/
 ```
 
 **运行流程**：
-1. `make build-<平台>` 先用 Cargo 编译 `keelune_facade` 原生库，再调用 `flutter build`（直接运行 `flutter build` 不会重编 Rust）。
+1. `make build-<平台>` 先用 Cargo 编译 `keeva_facade` 原生库，再调用 `flutter build`（直接运行 `flutter build` 不会重编 Rust）。
 2. 原生宿主启动 Flutter 引擎，Dart 加载 FRB 绑定并调用 `start_access(support_dir)` 初始化会话。
 3. UI 提交用户意图，Rust 返回状态投影与效果指令；宿主执行原子操作，经 `report_effect` 将原始回执与 `Token` 原样交回 Rust。

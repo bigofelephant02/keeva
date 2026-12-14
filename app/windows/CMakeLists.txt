@@ -51,17 +51,17 @@ else()
 endif()
 
 if(NOT DEFINED KEELUNE_FACADE_DLL OR "${KEELUNE_FACADE_DLL}" STREQUAL "")
-  if(EXISTS "${KEELUNE_ROOT}/target/${_KEELUNE_RUST_TARGET}/release/keelune_facade.dll")
-    set(KEELUNE_FACADE_DLL "${KEELUNE_ROOT}/target/${_KEELUNE_RUST_TARGET}/release/keelune_facade.dll")
+  if(EXISTS "${KEELUNE_ROOT}/target/${_KEELUNE_RUST_TARGET}/release/keeva_facade.dll")
+    set(KEELUNE_FACADE_DLL "${KEELUNE_ROOT}/target/${_KEELUNE_RUST_TARGET}/release/keeva_facade.dll")
   elseif(NOT "${FLUTTER_TARGET_PLATFORM}" STREQUAL "windows-arm64" AND
-         EXISTS "${KEELUNE_ROOT}/target/release/keelune_facade.dll")
-    set(KEELUNE_FACADE_DLL "${KEELUNE_ROOT}/target/release/keelune_facade.dll")
+         EXISTS "${KEELUNE_ROOT}/target/release/keeva_facade.dll")
+    set(KEELUNE_FACADE_DLL "${KEELUNE_ROOT}/target/release/keeva_facade.dll")
   else()
-    set(KEELUNE_FACADE_DLL "${KEELUNE_ROOT}/target/${_KEELUNE_RUST_TARGET}/release/keelune_facade.dll")
+    set(KEELUNE_FACADE_DLL "${KEELUNE_ROOT}/target/${_KEELUNE_RUST_TARGET}/release/keeva_facade.dll")
   endif()
 endif()
 if(NOT EXISTS "${KEELUNE_FACADE_DLL}")
-  message(FATAL_ERROR "Missing keelune_facade.dll at ${KEELUNE_FACADE_DLL}. Run: cargo build --locked -p keelune_facade --target ${_KEELUNE_RUST_TARGET} --release")
+  message(FATAL_ERROR "Missing keeva_facade.dll at ${KEELUNE_FACADE_DLL}. Run: cargo build --locked -p keeva_facade --target ${_KEELUNE_RUST_TARGET} --release")
 endif()
 
 # Verify PE COFF Machine matches the Flutter target architecture (little-endian uint16).
@@ -74,13 +74,13 @@ math(EXPR _PE_OFFSET "0x${_PE_B3}${_PE_B2}${_PE_B1}${_PE_B0}")
 math(EXPR _PE_MACHINE_OFFSET "${_PE_OFFSET} + 4")
 file(READ "${KEELUNE_FACADE_DLL}" _PE_MACHINE_HEX OFFSET ${_PE_MACHINE_OFFSET} LIMIT 2 HEX)
 if(NOT "${_PE_MACHINE_HEX}" STREQUAL "${_KEELUNE_EXPECTED_PE_MACHINE}")
-  message(FATAL_ERROR "keelune_facade.dll architecture mismatch at ${KEELUNE_FACADE_DLL}: PE Machine=${_PE_MACHINE_HEX}, expected=${_KEELUNE_EXPECTED_PE_MACHINE} for ${FLUTTER_TARGET_PLATFORM}")
+  message(FATAL_ERROR "keeva_facade.dll architecture mismatch at ${KEELUNE_FACADE_DLL}: PE Machine=${_PE_MACHINE_HEX}, expected=${_KEELUNE_EXPECTED_PE_MACHINE} for ${FLUTTER_TARGET_PLATFORM}")
 endif()
 
-add_custom_target(keelune_facade_copy ALL
+add_custom_target(keeva_facade_copy ALL
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
     "${KEELUNE_FACADE_DLL}"
-    "$<TARGET_FILE_DIR:${BINARY_NAME}>/keelune_facade.dll"
+    "$<TARGET_FILE_DIR:${BINARY_NAME}>/keeva_facade.dll"
   DEPENDS "${KEELUNE_FACADE_DLL}"
   VERBATIM)
 

@@ -7,7 +7,7 @@
 1. **探查受影响子系统**
    读取触及的 Rust crate、平台通道、Flutter 页面及现有测试夹具，确认当前状态流转与权威规范（[docs/architecture.md](../../../../docs/architecture.md)、[docs/product.md](../../../../docs/product.md)）。
 2. **运行架构草图设计**
-   凡跨函数/模块边界、触及跨端桥接或新增平台操作，执行 [architect](../../architect/SKILL.md) 完成替换消费者测试与至少两套数据结构对比；若涉及新平台原子能力，先更新能力清单与 [contract.rs](../../../../crates/keelune_platform/tests/contract.rs)；多方案难分高下时转 `/arena`。
+   凡跨函数/模块边界、触及跨端桥接或新增平台操作，执行 [architect](../../architect/SKILL.md) 完成替换消费者测试与至少两套数据结构对比；若涉及新平台原子能力，先更新能力清单与 [contract.rs](../../../../crates/keeva_platform/tests/contract.rs)；多方案难分高下时转 `/arena`。
 3. **核对四项吞吐检查点**
    逐项写明结论（不适用写 `n/a` 加原因）：
    - **阻塞前置步：** 能力清单、`make tokens`、`make frb`、共享类型等前置门禁必须在扇出前先跑绿。

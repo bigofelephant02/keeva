@@ -1362,64 +1362,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "keelune_core"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "curve25519-dalek",
- "getrandom 0.4.3",
- "hex",
- "hmac",
- "image",
- "keelune_platform",
- "keepass",
- "pinyin",
- "psl",
- "qrcode",
- "quick-xml",
- "rqrr",
- "rust-argon2",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "snow",
- "tempfile",
- "url",
- "uuid",
- "zeroize",
- "zxcvbn",
-]
-
-[[package]]
-name = "keelune_facade"
-version = "0.1.0"
-dependencies = [
- "flutter_rust_bridge",
- "jni",
- "keelune_core",
- "keepass",
- "log",
- "rcgen",
- "rustls",
- "rustls-platform-verifier",
- "serde",
- "serde_json",
- "tempfile",
- "ureq",
- "zeroize",
-]
-
-[[package]]
-name = "keelune_platform"
-version = "0.1.0"
-dependencies = [
- "keepass",
- "serde",
- "zeroize",
-]
-
-[[package]]
 name = "keepass"
 version = "0.17.0"
 dependencies = [
@@ -1448,6 +1390,64 @@ dependencies = [
  "thiserror",
  "twofish",
  "uuid",
+ "zeroize",
+]
+
+[[package]]
+name = "keeva_core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "curve25519-dalek",
+ "getrandom 0.4.3",
+ "hex",
+ "hmac",
+ "image",
+ "keepass",
+ "keeva_platform",
+ "pinyin",
+ "psl",
+ "qrcode",
+ "quick-xml",
+ "rqrr",
+ "rust-argon2",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "snow",
+ "tempfile",
+ "url",
+ "uuid",
+ "zeroize",
+ "zxcvbn",
+]
+
+[[package]]
+name = "keeva_facade"
+version = "0.1.0"
+dependencies = [
+ "flutter_rust_bridge",
+ "jni",
+ "keepass",
+ "keeva_core",
+ "log",
+ "rcgen",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ureq",
+ "zeroize",
+]
+
+[[package]]
+name = "keeva_platform"
+version = "0.1.0"
+dependencies = [
+ "keepass",
+ "serde",
  "zeroize",
 ]
 

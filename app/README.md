@@ -13,6 +13,6 @@
 | [android/](android/) | Android 14+ Kotlin 原子能力适配器与系统自动填充服务宿主 |
 | [lib/src/rust/](lib/src/rust/) | `flutter_rust_bridge` 生成的 Rust 门面绑定 |
 
-在仓库根目录运行 `make tokens` 更新设计令牌生成文件；修改 `keelune_facade` 接口后运行 `make frb` 重新生成绑定。
+在仓库根目录运行 `make tokens` 更新设计令牌生成文件；修改 `keeva_facade` 接口后运行 `make frb` 重新生成绑定。
 
 界面规范见 [UI 标准](../docs/ui.md)，原子能力见 [架构边界](../docs/architecture.md)，构建与测试命令见 [测试规则](../docs/testing.md) 与 [仓库 README](../README.md)。

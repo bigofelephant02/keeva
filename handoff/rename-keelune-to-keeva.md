@@ -19,13 +19,13 @@
 | 桌面产物 | `Keelune.exe` / `Keelune.app` / `Keelune.pkg` → `Keeva.exe` / `Keeva.app` / `Keeva.pkg` | [Runner.rc](../app/windows/runner/Runner.rc)、[chrome_host.py](../tools/macos/chrome_host.py)、[package.py](../tools/macos/package.py) |
 | 本机助手 | `KeeluneNativeMessagingHost[.exe]` → `KeevaNativeMessagingHost[.exe]` | [chrome_host.py](../tools/macos/chrome_host.py)、[local_ipc_transport.cpp](../app/windows/runner/local_ipc_transport.cpp) |
 | 环境变量 | `KEELUNE_*` → `KEEVA_*`，含构建、签名与测试配置 | [Makefile](../Makefile)、[sync_signing.py](../tools/macos/sync_signing.py)、[CMakeLists.txt](../app/windows/tests/CMakeLists.txt) |
-| Bundle / 主机 ID | `tech.taicheng.keelune` → `tech.taicheng.keeva` | [AppInfo.xcconfig](../app/macos/Runner/Configs/AppInfo.xcconfig)、[protocol_constants.rs](../crates/keelune_core/src/autofill/protocol_constants.rs) |
+| Bundle / 主机 ID | `tech.taicheng.keelune` → `tech.taicheng.keeva` | [AppInfo.xcconfig](../app/macos/Runner/Configs/AppInfo.xcconfig)、[protocol_constants.rs](../crates/keeva_core/src/autofill/protocol_constants.rs) |
 | macOS 派生 ID | `tech.taicheng.keelune.bridge` / `.installer` / `.ipc` → 对应 `tech.taicheng.keeva` 前缀 | [LocalIPCTransport.swift](../app/macos/Shared/LocalIPCTransport.swift)、[package.py](../tools/macos/package.py) |
 | Android 实际 ID | namespace、applicationId、Kotlin 包 `tech.taicheng.keelune` → `tech.taicheng.keeva` | [build.gradle.kts](../app/android/app/build.gradle.kts)、[SystemAutofillNative.kt](../app/android/app/src/main/kotlin/tech/taicheng/keelune/SystemAutofillNative.kt) |
-| Android 实际库 / JNI | `LIBRARY_NAME=keelune_facade` → `keeva_facade`；`Java_tech_taicheng_keelune_*` → `Java_tech_taicheng_keeva_*` | [SystemAutofillNative.kt](../app/android/app/src/main/kotlin/tech/taicheng/keelune/SystemAutofillNative.kt)、[android_autofill_jni.rs](../crates/keelune_facade/src/android_autofill_jni.rs)、[android_tls.rs](../crates/keelune_facade/src/android_tls.rs) |
+| Android 实际库 / JNI | `LIBRARY_NAME=keelune_facade` → `keeva_facade`；`Java_tech_taicheng_keelune_*` → `Java_tech_taicheng_keeva_*` | [SystemAutofillNative.kt](../app/android/app/src/main/kotlin/tech/taicheng/keelune/SystemAutofillNative.kt)、[android_autofill_jni.rs](../crates/keeva_facade/src/android_autofill_jni.rs)、[android_tls.rs](../crates/keeva_facade/src/android_tls.rs) |
 | 数据目录 | `Keelune` → `Keeva`，包括 LocalAppData 与信封目录 | [file_store.cpp](../app/windows/runner/file_store.cpp)、[secure_store.cpp](../app/windows/runner/secure_store.cpp) |
 | IPC / 通道 | `Keelune.` 管道、`keelune/platform[/events]` → Keeva 对应名称 | [local_ipc_transport.cpp](../app/windows/runner/local_ipc_transport.cpp)、[platform_channel.cpp](../app/windows/runner/platform_channel.cpp) |
-| URI / Dropbox | `keelune://`、`keelune://auth/dropbox` → `keeva://`、`keeva://auth/dropbox` | [auth.rs](../crates/keelune_core/src/remote/dropbox/auth.rs)、[Info.plist](../app/macos/Runner/Info.plist)、[web_auth.cpp](../app/windows/runner/web_auth.cpp) |
+| URI / Dropbox | `keelune://`、`keelune://auth/dropbox` → `keeva://`、`keeva://auth/dropbox` | [auth.rs](../crates/keeva_core/src/remote/dropbox/auth.rs)、[Info.plist](../app/macos/Runner/Info.plist)、[web_auth.cpp](../app/windows/runner/web_auth.cpp) |
 
 ## 3. 执行顺序
 

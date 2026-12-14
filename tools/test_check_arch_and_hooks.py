@@ -162,50 +162,50 @@ class CheckArchTest(unittest.TestCase):
             'const A: &str = r#"unsafe #[cfg(target_arch = "x86_64")]"#;\n'
             '#[cfg(test)]\nmod tests {}\n'
         )
-        self.assertEqual(check_arch.check_source('crates/keelune_core/src/lib.rs', clean_core), [])
+        self.assertEqual(check_arch.check_source('crates/keeva_core/src/lib.rs', clean_core), [])
 
         bad_core = (
             'pub fn f() { unsafe {} }\n'
             '#[cfg(target_os = "macos")]\nfn mac() {}\n'
             '#[cfg_attr(target_arch = "aarch64", allow(dead_code))]\nfn arm() {}\n'
         )
-        self.assertEqual(len(check_arch.check_source('crates/keelune_core/src/lib.rs', bad_core)), 3)
+        self.assertEqual(len(check_arch.check_source('crates/keeva_core/src/lib.rs', bad_core)), 3)
 
         bad_core_toml = (
             '[dependencies]\n'
-            'keelune_facade = { path = "../keelune_facade" }\n'
+            'keeva_facade = { path = "../keeva_facade" }\n'
             '[dependencies.flutter_rust_bridge]\n'
             'version = "2"\n'
             'ureq = "2.9"\n'
             'rustls.workspace = true\n'
-            'facade_alias = { path = "../keelune_facade" }\n'
-            'facade_pkg = { package = "keelune_facade", version = "0.1" }\n'
+            'facade_alias = { path = "../keeva_facade" }\n'
+            'facade_pkg = { package = "keeva_facade", version = "0.1" }\n'
             '[dependencies.sneaky]\n'
-            'path = "../keelune_facade/"\n'
+            'path = "../keeva_facade/"\n'
         )
-        self.assertEqual(len(check_arch.check_source('crates/keelune_core/Cargo.toml', bad_core_toml)), 7)
+        self.assertEqual(len(check_arch.check_source('crates/keeva_core/Cargo.toml', bad_core_toml)), 7)
 
         bad_plat_rs = (
-            'use keelune_core::Session;\n'
+            'use keeva_core::Session;\n'
             'use ureq::Agent;\n'
             'pub fn p() { unsafe {} }\n'
         )
-        self.assertEqual(len(check_arch.check_source('crates/keelune_platform/src/lib.rs', bad_plat_rs)), 3)
+        self.assertEqual(len(check_arch.check_source('crates/keeva_platform/src/lib.rs', bad_plat_rs)), 3)
 
         bad_plat_toml = (
             '[dependencies]\n'
-            'keelune_core = { path = "../keelune_core" }\n'
+            'keeva_core = { path = "../keeva_core" }\n'
             'ureq.workspace = true\n'
             '[dependencies.rustls]\n'
             'workspace = true\n'
         )
-        self.assertEqual(len(check_arch.check_source('crates/keelune_platform/Cargo.toml', bad_plat_toml)), 3)
+        self.assertEqual(len(check_arch.check_source('crates/keeva_platform/Cargo.toml', bad_plat_toml)), 3)
 
     def test_native_http_clients_and_chrome_console_forbidden(self):
         swift_bad = 'let s = URLSession.shared\n// URLSession in comment\n'
         swift_problems = check_arch.check_source('app/macos/Runner/Net.swift', swift_bad)
         self.assertEqual(len(swift_problems), 1)
-        self.assertIn('keelune_facade', swift_problems[0])
+        self.assertIn('keeva_facade', swift_problems[0])
 
         kt_bad = (
             'import okhttp3.OkHttpClient\n'
@@ -230,7 +230,7 @@ class CheckArchTest(unittest.TestCase):
         )
         win_problems = check_arch.check_source('app/windows/runner/net.cxx', win_bad)
         self.assertEqual(len(win_problems), 3, win_problems)
-        self.assertIn('keelune_facade', win_problems[0])
+        self.assertIn('keeva_facade', win_problems[0])
         self.assertEqual(len(check_arch.check_source('app/windows/runner/net.hxx', 'InternetConnectW(0);\n')), 1)
 
     def test_five_platform_zero_skip_static_gate(self):
@@ -241,7 +241,7 @@ class CheckArchTest(unittest.TestCase):
             '#[test]\n#[ignore]\nfn a() {}\n'
             '#[cfg_attr(test, ignore = "later")]\nfn b() {}\n'
         )
-        self.assertEqual(len(check_arch.check_source('crates/keelune_core/tests/t.rs', rs_bad)), 2)
+        self.assertEqual(len(check_arch.check_source('crates/keeva_core/tests/t.rs', rs_bad)), 2)
         self.assertEqual(len(check_arch.check_source('extensions/chrome/test/interop/tests/t.rs', rs_bad)), 2)
         self.assertEqual(len(check_arch.check_source('extensions/chrome/crypto/wasm/src/lib.rs', rs_bad)), 2)
         self.assertEqual(check_arch.count_test_skips('extensions/chrome/crypto/wasm/src/lib.rs', rs_bad), 2)
@@ -284,10 +284,10 @@ class CheckArchTest(unittest.TestCase):
             tmp = Path(td).resolve()
             _write(
                 tmp,
-                'crates/keelune_platform/src/lib.rs',
+                'crates/keeva_platform/src/lib.rs',
                 'pub const CAPABILITIES: &[&str] = &["readFile", "openURL"];\nconst UNRELATED: &str = "leakedLiteral";\n',
             )
-            _write(tmp, 'crates/keelune_platform/tests/contract.rs', 'const EXTRA: &str = "extraCap";\n')
+            _write(tmp, 'crates/keeva_platform/tests/contract.rs', 'const EXTRA: &str = "extraCap";\n')
             _write(tmp, 'docs/architecture.md', 'Capabilities: readFile, openURL\n')
             _write(
                 tmp,
@@ -704,7 +704,7 @@ class PreToolUseHookTest(unittest.TestCase):
                     'Arguments': json.dumps({
                         'edits': json.dumps([
                             {
-                                'path': 'crates/keelune_core/src/lib.rs',
+                                'path': 'crates/keeva_core/src/lib.rs',
                                 'hunks': [{'target': 'fn a() {}', 'replacement': '#[ignore]\nfn a() {}'}],
                             },
                         ]),
@@ -735,8 +735,8 @@ class PreToolUseHookTest(unittest.TestCase):
 
     def test_blocks_adding_test_skips_across_five_stacks(self):
         deny_edits = [
-            ('edit_file', {'Path': 'crates/keelune_core/src/lib.rs', 'Target': 'fn a() {}', 'Replacement': '#[ignore]\nfn a() {}'}),
-            ('edit_file', {'Path': 'crates/keelune_core/src/lib.rs', 'old_string': 'fn a() {}', 'new_string': '#[cfg_attr(test, ignore)]\nfn a() {}'}),
+            ('edit_file', {'Path': 'crates/keeva_core/src/lib.rs', 'Target': 'fn a() {}', 'Replacement': '#[ignore]\nfn a() {}'}),
+            ('edit_file', {'Path': 'crates/keeva_core/src/lib.rs', 'old_string': 'fn a() {}', 'new_string': '#[cfg_attr(test, ignore)]\nfn a() {}'}),
             ('edit_file', {'Path': 'app/test/a_test.dart', 'Target': "test('a', () {});", 'Replacement': "test('a', () {}, skip: true);"}),
             ('write_file', {'Path': 'app/macos/PlatformContractsTests/A.swift', 'Content': 'func testA() throws { throw XCTSkip("x") }\n'}),
             ('write_file', {'Path': 'app/android/app/src/test/kotlin/ATest.kt', 'content': '@Disabled\nfun testA() {}\n'}),
@@ -750,7 +750,7 @@ class PreToolUseHookTest(unittest.TestCase):
         self.assertEqual(
             self._eval(
                 'edit_file',
-                {'Path': 'crates/keelune_core/src/lib.rs', 'Target': '#[ignore]\nfn a() {}', 'Replacement': '#[ignore]\nfn b() {}'},
+                {'Path': 'crates/keeva_core/src/lib.rs', 'Target': '#[ignore]\nfn a() {}', 'Replacement': '#[ignore]\nfn b() {}'},
             ),
             {'decision': 'allow'},
         )

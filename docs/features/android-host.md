@@ -5,7 +5,7 @@
 ## 1. 目标与范围
 
 - **最低版本与架构**：Android 14（API 34+），Debug 与 Release APK 仅打包 `arm64-v8a`，原生库启用 16 KB 页对齐（`-Wl,-z,max-page-size=16384`）。
-- **分层复用**：直接复用共享 Rust（`keelune_core`、`keelune_facade`）与 Flutter 界面（`app/lib/`）。Kotlin 宿主只实现[能力清单](../architecture.md#能力清单)中的系统原子操作，不持有业务状态，不复制产品流程。
+- **分层复用**：直接复用共享 Rust（`keeva_core`、`keeva_facade`）与 Flutter 界面（`app/lib/`）。Kotlin 宿主只实现[能力清单](../architecture.md#能力清单)中的系统原子操作，不持有业务状态，不复制产品流程。
 - **系统自动填充**：`AutofillService` 与 `CredentialProviderService`（只读填充，不含 Passkey）见[Android 自动填充设计](android-autofill.md)。
 - **平台不适用项**：Chrome 本地进程通信、桌面多窗口与系统菜单、屏幕截图采集（`captureScreenImage`）。
 
@@ -63,8 +63,8 @@
 
 ## 5. 构建链与合约门禁
 
-- **产物与加载**：`keelune_facade` 编译 `cdylib` 产出 `aarch64-linux-android` 的 `libkeelune_facade.so`（带 16 KB 页对齐），打包进单 ABI `arm64-v8a` APK；Dart 在 Android 通过 `ExternalLibrary.open('libkeelune_facade.so')` 加载。
-- **双向合约测试**：[contract.rs](../../crates/keelune_platform/tests/contract.rs) 静态校验 Kotlin 宿主通道：
+- **产物与加载**：`keeva_facade` 编译 `cdylib` 产出 `aarch64-linux-android` 的 `libkeeva_facade.so`（带 16 KB 页对齐），打包进单 ABI `arm64-v8a` APK；Dart 在 Android 通过 `ExternalLibrary.open('libkeeva_facade.so')` 加载。
+- **双向合约测试**：[contract.rs](../../crates/keeva_platform/tests/contract.rs) 静态校验 Kotlin 宿主通道：
   1. Kotlin `MethodChannel` 分发表（`PlatformChannelHandler.kt` 及 5 个子分发器）精确覆盖 `CAPABILITIES` 的 32 项原子能力加宿主状态通知 `"stateChanged"`，共 **33** 项；
   2. Kotlin `EventChannel` 发送的 `SYSTEM_EVENTS` 精确匹配上述 5 类系统事件，且全部在 `effect_host.dart` 中处理；
   3. 专用自动填充通道 `keelune/system_fill` 与 Dart 侧方法集合双向一致，且 `completeFill` 不向 Dart 传输明文密码或 TOTP。

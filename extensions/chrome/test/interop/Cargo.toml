@@ -1,7 +1,7 @@
 [workspace]
 
 [package]
-name = "keelune_chrome_interop"
+name = "keeva_chrome_interop"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.92"
@@ -12,8 +12,8 @@ name = "chrome_core"
 path = "core.rs"
 
 [dev-dependencies]
-keelune_core = { path = "../../../../crates/keelune_core" }
-keelune_platform = { path = "../../../../crates/keelune_platform" }
+keeva_core = { path = "../../../../crates/keeva_core" }
+keeva_platform = { path = "../../../../crates/keeva_platform" }
 keepass = { version = "=0.17.0", default-features = false, features = ["save_kdbx4"] }
 serde_json = "1"
 tempfile = "3"

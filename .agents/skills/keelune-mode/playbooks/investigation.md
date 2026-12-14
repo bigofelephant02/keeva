@@ -11,7 +11,7 @@
 
 2. **追踪运行时调用链与分层归属（How）**
    对单点小问题直接并行 `read_file`；对跨模块广度走读派发只读 `TypeName: "research"` 子代理（首行读 `worker.md`）。
-   沿 Flutter 展示层 → FRB `keelune_facade` → `keelune_core` 状态机 → `keelune_platform` 效果指令 → Swift/Kotlin/WASM 原生适配器的真实调用链追到底，记录精确 `file:line` 并核对是否存在违反第一原则的职责越界。
+   沿 Flutter 展示层 → FRB `keeva_facade` → `keeva_core` 状态机 → `keeva_platform` 效果指令 → Swift/Kotlin/WASM 原生适配器的真实调用链追到底，记录精确 `file:line` 并核对是否存在违反第一原则的职责越界。
 
 3. **溯源历史演进与设计动机（Why）**
    凡涉及「为什么这样设计」或「某段约束能否移除」，检索 `git log` 提交记录与 `docs/` 规范。

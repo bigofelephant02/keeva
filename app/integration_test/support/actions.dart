@@ -12,7 +12,7 @@ Future<void> initTestRustLib() async {
   if (_rustLibInitialized) return;
   await RustLib.init(
     externalLibrary: Platform.isAndroid
-        ? ExternalLibrary.open('libkeelune_facade.so')
+        ? ExternalLibrary.open('libkeeva_facade.so')
         : ExternalLibrary.process(iKnowHowToUseIt: true),
   );
   _rustLibInitialized = true;
