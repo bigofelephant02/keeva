@@ -1,9 +1,9 @@
 use keepass::{Database, DatabaseKey, db::fields};
 use keeva_core::{
-    Effect, Event, FileSelection, OpenError, Outcome,
-    draft::{self, AttachmentPickerStatus, Template},
+    OpenError,
+    draft::{self, Template},
 };
-use keeva_keepassxc_interop::{KeePassXc, TempVaultHost, Vault};
+use keeva_keepassxc_interop::{KeePassXc, TempVaultHost, Vault, xml};
 use zeroize::Zeroizing;
 
 const VAULT: Vault<'_> = Vault {
@@ -12,48 +12,15 @@ const VAULT: Vault<'_> = Vault {
     key_file: None,
 };
 
-fn import(client: &KeePassXc, metadata: &str, entries: &str) {
-    // A group tag makes KeePassXC import the fixture as KDBX 4.1.
-    let xml = Zeroizing::new(format!(
-        "<KeePassFile><Meta>{metadata}</Meta><Root><Group><Name>Root</Name>\
-         <Tags>interop</Tags>{entries}</Group></Root></KeePassFile>"
-    ));
-    client.import(VAULT, xml.as_bytes());
-}
-
 fn entry_id(
     host: &TempVaultHost<'_>,
     session: &str,
     title: &str,
     template: Option<Template>,
 ) -> String {
-    let row = host
-        .entries(session)
-        .into_iter()
-        .find(|row| row.title.as_deref() == Some(title))
-        .expect("entry missing from workspace");
+    let row = host.entry_by_title(session, title);
     assert!(row.template == template, "unexpected template");
     row.id
-}
-
-// Synthetic keys and values below contain no XML metacharacters. Match a key and
-// its value within the same String or Item, scoped to one entry or metadata block.
-fn xml_value<'a>(scope: &'a str, element: &str, key: &str) -> &'a str {
-    let key_tag = format!("<Key>{key}</Key>");
-    let start = format!("<{element}>");
-    let end = format!("</{element}>");
-    let mut matches = scope
-        .split(&start)
-        .skip(1)
-        .filter_map(|block| block.split_once(&end).map(|(item, _)| item))
-        .filter_map(|item| item.trim().strip_prefix(&key_tag));
-    let value = matches.next().expect("missing XML field");
-    assert!(matches.next().is_none(), "duplicate XML field");
-    value
-        .trim()
-        .split_once("</Value>")
-        .expect("missing XML value")
-        .0
 }
 
 #[derive(Clone, Copy)]
@@ -93,21 +60,18 @@ fn check_custom_fields(client: &KeePassXc, database: &Database, title: &str, exp
         custom_count == expected.len(),
         "unexpected custom field count"
     );
-    let mut shown = Zeroizing::new(String::new());
     for field in expected {
         let stored = entry.fields.get(field.key).expect("missing custom field");
         assert!(
             stored.get() == field.value && stored.is_protected() == field.protected,
             "stored field or protection differs"
         );
-        shown.push_str(field.value);
-        shown.push('\n');
     }
-    let keys: Vec<_> = expected.iter().map(|field| field.key).collect();
-    assert!(
-        client.show(VAULT, title, &keys).as_slice() == shown.as_bytes(),
-        "KeePassXC field mismatch"
-    );
+    let pairs: Vec<_> = expected
+        .iter()
+        .map(|field| (field.key, field.value))
+        .collect();
+    client.check_fields(VAULT, title, &pairs);
 }
 
 const VERSIONS: [[Field; 3]; 4] = [
@@ -142,7 +106,7 @@ fn check_history(client: &KeePassXc, current: usize) {
         .workspace_history(&session, &id)
         .expect("read history");
     assert!(history.len() == current, "Core history count differs");
-    for (version, expected) in history.iter().rev().zip(&VERSIONS) {
+    for (version, expected) in history.iter().rev().zip(&VERSIONS[..current]) {
         let detail = host
             .core
             .workspace_history_entry(&session, &id, &version.id)
@@ -185,45 +149,49 @@ fn check_history_xml(client: &KeePassXc, mut encrypted: &[u8], current: usize) {
     let inner = Zeroizing::new(
         Database::get_xml(&mut encrypted, key).unwrap_or_else(|_| panic!("read inner XML")),
     );
-    let stored = std::str::from_utf8(&inner).expect("invalid inner XML encoding");
-    let (stored, _) = stored
-        .split_once("<History>")
-        .expect("missing stored history");
+    let stored_vault = xml::parse_vault(std::str::from_utf8(&inner).expect("invalid inner XML"));
+    let stored_entry = stored_vault.entry_by_title("Account");
     assert!(
-        xml_value(stored, "String", "Access code").starts_with(r#"<Value Protected="True">"#),
-        "missing KDBX protection"
+        stored_entry.history.len() == current,
+        "inner XML history count differs"
     );
-    assert!(
-        xml_value(stored, "String", "Region").starts_with("<Value>"),
-        "plain field became protected"
-    );
+    for snapshot in stored_entry
+        .history
+        .iter()
+        .chain(std::iter::once(stored_entry))
+    {
+        assert!(
+            snapshot.field("Access code").protected,
+            "missing KDBX protection"
+        );
+        assert!(
+            !snapshot.field("Region").protected,
+            "plain field became protected"
+        );
+    }
 
     let export = client.export(VAULT);
-    let xml = std::str::from_utf8(&export).expect("invalid export encoding");
-    let (latest, history) = xml
-        .split_once("<History>")
-        .expect("missing exported history");
-    let (history, _) = history
-        .split_once("</History>")
-        .expect("unterminated history");
-    let snapshots: Vec<_> = history.split("<Entry>").skip(1).collect();
+    let exported_vault =
+        xml::parse_vault(std::str::from_utf8(&export).expect("invalid export encoding"));
+    let exported_entry = exported_vault.entry_by_title("Account");
     assert!(
-        snapshots.len() == current,
+        exported_entry.history.len() == current,
         "KeePassXC history count differs"
     );
-    for (snapshot, expected) in snapshots.into_iter().chain([latest]).zip(&VERSIONS) {
+    for (snapshot, expected) in exported_entry
+        .history
+        .iter()
+        .chain(std::iter::once(exported_entry))
+        .zip(&VERSIONS[..=current])
+    {
         assert!(
-            xml_value(snapshot, "String", fields::TITLE) == "<Value>Account",
+            snapshot.title() == Some("Account"),
             "snapshot title differs"
         );
         for field in expected {
-            let tag = if field.protected {
-                r#"<Value ProtectInMemory="True">"#
-            } else {
-                "<Value>"
-            };
+            let item = snapshot.field(field.key);
             assert!(
-                xml_value(snapshot, "String", field.key).strip_prefix(tag) == Some(field.value),
+                item.value.as_str() == field.value && item.protect_in_memory == field.protected,
                 "exported field or protection differs"
             );
         }
@@ -233,8 +201,8 @@ fn check_history_xml(client: &KeePassXc, mut encrypted: &[u8], current: usize) {
 #[test]
 fn custom_fields_and_all_snapshots_survive_edits_by_both_clients() {
     let client = KeePassXc::require();
-    import(
-        &client,
+    client.import_kdbx41(
+        VAULT,
         "",
         r#"<Entry>
         <String><Key>Title</Key><Value>Account</Value></String>
@@ -262,8 +230,8 @@ fn custom_fields_and_all_snapshots_survive_edits_by_both_clients() {
 #[test]
 fn unknown_custom_data_stays_in_its_original_scope() {
     let client = KeePassXc::require();
-    import(
-        &client,
+    client.import_kdbx41(
+        VAULT,
         "<CustomData><Item><Key>ThirdParty.Data</Key><Value>vault-data</Value></Item></CustomData>",
         "<Entry><String><Key>Title</Key><Value>Extensions</Value></String>
         <CustomData><Item><Key>ThirdParty.Data</Key><Value>entry-data</Value></Item></CustomData>
@@ -277,67 +245,29 @@ fn unknown_custom_data_stays_in_its_original_scope() {
     host.save(&edit.revision);
     host.lock();
     let export = client.export(VAULT);
-    let xml = std::str::from_utf8(&export).expect("invalid export encoding");
-    let (meta, root) = xml.split_once("</Meta>").expect("missing metadata");
-    let (_, entry) = root.split_once("<Entry>").expect("missing entry");
-    let (entry, _) = entry.split_once("<History>").expect("missing history");
+    let parsed = xml::parse_vault(std::str::from_utf8(&export).expect("invalid export encoding"));
+    let meta_values: Vec<_> = parsed
+        .meta_custom_data
+        .iter()
+        .filter(|(k, _)| k == "ThirdParty.Data")
+        .map(|(_, v)| v.as_str())
+        .collect();
+    assert!(meta_values == ["vault-data"], "vault custom data differs");
     assert!(
-        xml_value(entry, "String", fields::TITLE) == "<Value>Edited",
-        "edit missing"
+        !parsed
+            .group_custom_data
+            .iter()
+            .any(|(k, _)| k == "ThirdParty.Data"),
+        "custom data leaked into group scope"
     );
-    for (scope, expected) in [(meta, "vault-data"), (entry, "entry-data")] {
-        let (_, data) = scope
-            .split_once("<CustomData>")
-            .expect("missing custom data");
-        let (data, _) = data
-            .split_once("</CustomData>")
-            .expect("unterminated custom data");
-        assert!(
-            xml_value(data, "Item", "ThirdParty.Data").strip_prefix("<Value>") == Some(expected),
-            "custom data differs"
-        );
-    }
-}
-
-fn replace_attachment(
-    client: &KeePassXc,
-    host: &mut TempVaultHost<'_>,
-    revision: &draft::Revision,
-    (name, bytes): (&str, &[u8]),
-) -> draft::View {
-    client.write(name, bytes);
-    let pick = host
-        .core
-        .pick_draft_attachment(revision.session(), revision, 1)
-        .expect("pick replacement");
-    let [Effect::PickOpenFile { token, .. }] = pick.effects.as_slice() else {
-        panic!("missing attachment picker");
-    };
-    let prompt = host.core.report(
-        Outcome::OpenFilePicked {
-            token: *token,
-            result: Ok(Some(FileSelection {
-                reference: name.into(),
-                display_name: Some(name.into()),
-                writable: Some(true),
-                directory: None,
-            })),
-        },
-        0,
-    );
-    let [Event::AttachmentPicker(AttachmentPickerStatus::ConfirmReplacement { token, .. })] =
-        prompt.events.as_slice()
-    else {
-        panic!("missing replacement confirmation");
-    };
-    let confirmed = host.core.decide_draft_attachment(*token, true);
-    host.drive(confirmed)
-        .into_iter()
-        .find_map(|event| match event {
-            Event::AttachmentPicker(AttachmentPickerStatus::Accepted(view)) => Some(*view),
-            _ => None,
-        })
-        .expect("replacement rejected")
+    let entry = parsed.entry_by_title("Edited");
+    let entry_values: Vec<_> = entry
+        .custom_data
+        .iter()
+        .filter(|(k, _)| k == "ThirdParty.Data")
+        .map(|(_, v)| v.as_str())
+        .collect();
+    assert!(entry_values == ["entry-data"], "entry custom data differs");
 }
 
 fn check_attachments(
@@ -373,35 +303,21 @@ fn replacing_and_removing_files_preserves_historical_bytes() {
     ];
     const CURRENT: [(&str, &[u8]); 2] = [("replace.bin", &[255, 0, 13, 10]), ORIGINAL[2]];
     let client = KeePassXc::require();
-    import(&client, "", "");
+    client.import_kdbx41(VAULT, "", "");
     let mut host = TempVaultHost::new(&client);
     let session = host.open(VAULT);
-    let new = host
-        .core
-        .begin_draft(
-            &session,
-            draft::Target::New {
-                template: Template::Login,
-                group: None,
-            },
-        )
-        .expect("begin attachment draft");
+    let new = host.new_entry(&session, Template::Login);
     let mut edit = host.set_field(&new.revision, fields::TITLE, "Files");
     for (name, bytes) in ORIGINAL {
         edit = host.add_attachment(&edit.revision, name, bytes);
     }
     let id = host.save(&edit.revision);
     let edit = host.edit(&session, &id);
-    let edit = replace_attachment(&client, &mut host, &edit.revision, CURRENT[0]);
-    let edit = host
-        .core
-        .update_draft(
-            &session,
-            &edit.revision,
-            2,
-            draft::Change::RemoveAttachment("remove.bin".into()),
-        )
-        .expect("remove attachment");
+    let edit = host.replace_attachment(&edit.revision, CURRENT[0].0, CURRENT[0].1);
+    let edit = host.update(
+        &edit.revision,
+        draft::Change::RemoveAttachment("remove.bin".into()),
+    );
     host.save(&edit.revision);
     host.lock();
     for (name, bytes) in CURRENT {
@@ -426,7 +342,7 @@ fn replacing_and_removing_files_preserves_historical_bytes() {
 #[test]
 fn bank_card_and_server_keys_survive_keepassxc_edits() {
     let client = KeePassXc::require();
-    import(&client, "", "");
+    client.import_kdbx41(VAULT, "", "");
     let cases: [(&str, Template, &[Field]); 2] = [
         (
             "Card",
@@ -453,16 +369,7 @@ fn bank_card_and_server_keys_survive_keepassxc_edits() {
     let mut host = TempVaultHost::new(&client);
     let session = host.open(VAULT);
     for (title, template, expected) in cases {
-        let new = host
-            .core
-            .begin_draft(
-                &session,
-                draft::Target::New {
-                    template,
-                    group: None,
-                },
-            )
-            .expect("begin template draft");
+        let new = host.new_entry(&session, template);
         let mut edit = host.set_field(&new.revision, fields::TITLE, title);
         for field in &expected[1..] {
             edit = host.set_field(&edit.revision, field.key, field.value);
@@ -470,7 +377,7 @@ fn bank_card_and_server_keys_survive_keepassxc_edits() {
         host.save(&edit.revision);
     }
     host.lock();
-    let saved = keeva_core::read(&client.read(VAULT.file), VAULT.password).expect("read templates");
+    let saved = client.read_vault(VAULT);
     for (title, _, expected) in cases {
         check_custom_fields(&client, &saved, title, expected);
     }
@@ -478,8 +385,7 @@ fn bank_card_and_server_keys_survive_keepassxc_edits() {
         client.edit(VAULT, title, &["--notes", "external edit"], None);
     }
     let session = host.open(VAULT);
-    let reopened =
-        keeva_core::read(&client.read(VAULT.file), VAULT.password).expect("read edited templates");
+    let reopened = client.read_vault(VAULT);
     for (title, template, expected) in cases {
         check_custom_fields(&client, &reopened, title, expected);
         let id = entry_id(&host, &session, title, Some(template));
@@ -510,8 +416,8 @@ fn bank_card_and_server_keys_survive_keepassxc_edits() {
 #[test]
 fn reserved_brand_fields_are_isolated_from_third_party_fields() {
     let client = KeePassXc::require();
-    import(
-        &client,
+    client.import_kdbx41(
+        VAULT,
         "",
         r#"<Entry>
         <String><Key>Title</Key><Value>Protected</Value></String>
@@ -558,8 +464,7 @@ fn reserved_brand_fields_are_isolated_from_third_party_fields() {
         host.save(&edit.revision);
     }
     host.lock();
-    let saved =
-        keeva_core::read(&client.read(VAULT.file), VAULT.password).expect("read brand fields");
+    let saved = client.read_vault(VAULT);
     check_custom_fields(
         &client,
         &saved,

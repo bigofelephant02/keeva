@@ -11,7 +11,7 @@ publish = false
 keeva_core = { path = "../../crates/keeva_core" }
 keeva_platform = { path = "../../crates/keeva_platform" }
 keepass = { version = "=0.17.0", default-features = false, features = ["save_kdbx4"] }
-sha2 = "=0.11.1"
+quick-xml = "=0.42.0"
 tempfile = "3"
 uuid = { version = "1", features = ["v4"] }
 zeroize = "1"
