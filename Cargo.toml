@@ -5,7 +5,7 @@ members = [
   "crates/keeva_facade",
   "crates/keeva_platform",
 ]
-exclude = ["vendor/keepass"]
+exclude = ["vendor/keepass", "tests/interop"]
 
 [workspace.package]
 version = "0.1.0"

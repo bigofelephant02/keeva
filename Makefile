@@ -22,7 +22,7 @@ DART ?= fenv exec dart
 DESKTOP := app
 MACOS_TARGET ?= 15.0
 
-.PHONY: quick check check-arch check-rust check-desktop check-tokens check-ui test test-rust test-desktop test-swift sync-macos-signing build-rust build-macos build-macos-release build-rust-android build-android build-android-release test-android test-ui shots tokens frb
+.PHONY: quick check check-arch check-rust check-desktop check-tokens check-ui test test-rust test-interop test-desktop test-swift sync-macos-signing build-rust build-macos build-macos-release build-rust-android build-android build-android-release test-android test-ui shots tokens frb
 
 # 迭代：与 check 相同，范围很小，全量检查即可。
 quick: check
@@ -42,7 +42,9 @@ check-arch:
 check-rust:
 	$(_ensure_dropbox_client_id)
 	cargo fmt --all -- --check
+	cargo fmt --manifest-path tests/interop/Cargo.toml --check
 	cargo clippy $(CARGO_ARGS) --workspace --all-targets --locked -- -D warnings
+	cargo clippy $(CARGO_ARGS) --manifest-path tests/interop/Cargo.toml --target-dir target --all-targets --locked -- -D warnings
 
 check-desktop:
 	cd $(DESKTOP) && $(DART) format --output=none --set-exit-if-changed lib test test_shots integration_test
@@ -53,6 +55,10 @@ test: test-rust test-desktop
 test-rust:
 	$(_ensure_dropbox_client_id)
 	cargo test $(CARGO_ARGS) --workspace --locked
+
+test-interop:
+	$(_ensure_dropbox_client_id)
+	@CARGO_ARGS="$(_EXTENSION_CARGO_ARGS)" fenv exec python3 -B tools/test_interop.py
 
 test-desktop:
 	cd $(DESKTOP) && $(FLUTTER) test $(FLUTTER_TEST_ARGS)

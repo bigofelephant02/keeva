@@ -1,0 +1,28 @@
+[workspace]
+
+[package]
+name = "keeva_keepassxc_interop"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[dependencies]
+keeva_core = { path = "../../crates/keeva_core" }
+keeva_platform = { path = "../../crates/keeva_platform" }
+keepass = { version = "=0.17.0", default-features = false, features = ["save_kdbx4"] }
+sha2 = "=0.11.1"
+tempfile = "3"
+uuid = { version = "1", features = ["v4"] }
+zeroize = "1"
+
+[patch.crates-io]
+keepass = { path = "../../vendor/keepass" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
