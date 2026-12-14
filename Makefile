@@ -181,18 +181,28 @@ PKG_OUTPUT ?= $(CURDIR)/target/package/Keeva.pkg
 DEV_APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Debug/Keeva.app
 export INSTALLER_IDENTITY NOTARY_PROFILE
 
-.PHONY: package-macos test-package-macos register-chrome-dev unregister-chrome-dev uninstall-macos
+.PHONY: package-macos test-package-macos package-windows test-package-windows register-chrome-dev unregister-chrome-dev uninstall-macos
 package-macos:
-	python3 tools/macos/package.py "$(APP_BUNDLE)" "$(PKG_OUTPUT)"
+	fenv exec python3 -B tools/macos/package.py "$(APP_BUNDLE)" "$(PKG_OUTPUT)"
 
 test-package-macos: package-macos
-	python3 tools/macos/test_package.py "$(PKG_OUTPUT)"
+	fenv exec python3 -B tools/macos/test_package.py "$(PKG_OUTPUT)"
+
+WINDOWS_ARCH ?= x64
+WINDOWS_BUNDLE_DIR ?= $(CURDIR)/app/build/windows/$(WINDOWS_ARCH)/runner/Release
+WINDOWS_PACKAGE_DIR ?= $(CURDIR)/target/package/windows/$(WINDOWS_ARCH)
+
+package-windows:
+	fenv exec python3 -B tools/windows/package.py --arch "$(WINDOWS_ARCH)" --bundle-dir "$(WINDOWS_BUNDLE_DIR)" --output-dir "$(WINDOWS_PACKAGE_DIR)" $(WINDOWS_PACKAGE_ARGS)
+
+test-package-windows:
+	fenv exec python3 -B tools/windows/test_package.py --staging-dir "$(WINDOWS_PACKAGE_DIR)/staging" --output-dir "$(WINDOWS_PACKAGE_DIR)" --arch "$(WINDOWS_ARCH)"
 
 register-chrome-dev:
-	python3 tools/macos/chrome_host.py register "$(DEV_APP_BUNDLE)"
+	fenv exec python3 -B tools/macos/chrome_host.py register "$(DEV_APP_BUNDLE)"
 
 unregister-chrome-dev:
-	python3 tools/macos/chrome_host.py unregister
+	fenv exec python3 -B tools/macos/chrome_host.py unregister
 
 uninstall-macos:
 	./tools/macos/uninstall.sh

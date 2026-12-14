@@ -1,6 +1,6 @@
 # 桌面安装器设计
 
-[交互设计稿](../../design/keeva-review.html#installer)负责画面与流程。本页记录目标方案，尚未实现；不改现行打包脚本。产品展示名为 Keeva，无中文副名。全仓迁移见[改名交接](../../handoff/rename-keelune-to-keeva.md)。
+[交互设计稿](../../design/keeva-review.html#installer)负责画面与流程。本页记录目标与现行实现边界；产品展示名为 Keeva，无中文副名。共享事实源与生成器位于 [spec.json](../../installer/spec.json) 与 `tools/installer/`，双端打包与自动化契约校验已接入（`make package-macos`、`make test-package-macos`、`make package-windows`、`make test-package-windows`），真实系统安装、升级、签名公证与 Windows 实机编包保留人工验收（见 [安装器实机验收清单](../../handoff/installer-manual-acceptance.md)）。全仓迁移见[改名交接](../../handoff/rename-keelune-to-keeva.md)。
 
 ## 1. 设计准则
 
@@ -43,8 +43,8 @@
 
 | 项目 | 决定 |
 | --- | --- |
-| 框架 | Inno Setup 6.6+；`WizardStyle=modern dynamic`；实现前固定工具版本。 |
-| 范围 | `PrivilegesRequired=lowest`、`PrivilegesRequiredOverridesAllowed=dialog`。默认当前用户；所有用户先经 UAC，再进向导。 |
+| 框架 | Inno Setup 6.6+；`WizardStyle=modern dynamic`；模板与打包脚本位于 [tools/windows/](../../tools/windows)，强制校验工具版本 `>= 6.6.0`。 |
+| 范围 | `PrivilegesRequired=lowest`、`PrivilegesRequiredOverridesAllowed=dialog commandline`。默认当前用户；所有用户先经 UAC，再进向导；并支持 `/ALLUSERS` 与 `/CURRENTUSER`。 |
 | 当前用户 | `%LocalAppData%\Programs\Keeva`；HKCU。 |
 | 所有用户 | 系统 Program Files 下的 Keeva；HKLM，明确 64 位视图。 |
 | 位置与升级 | 主程序、助手、DLL 与 `data/` 同目录；保留范围、位置与快捷方式选择。跨范围须先卸载，不能静默搬迁。 |
