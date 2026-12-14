@@ -7,6 +7,10 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
+TOOLS = Path(__file__).resolve().parents[1]
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
 import chrome_host
 from package import (
     RELEASE_APP_ENTITLEMENTS,

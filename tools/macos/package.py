@@ -8,8 +8,13 @@ import plistlib
 import re
 import shlex
 import subprocess
+import sys
 import tempfile
 import xml.etree.ElementTree as ET
+
+TOOLS = Path(__file__).resolve().parents[1]
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
 
 from chrome_host import HELPER, HOST, INSTALLED_APP, SPEC, SYSTEM_MANIFEST, write_manifest
 from installer.assets import generate_macos_assets
@@ -136,22 +141,27 @@ function run(args) {
     }
     function cleanup(directory, filename) {
         const before = attributes(manifest);
-        if (!before || before.NSFileType !== 'NSFileTypeRegular') return;
+        if (!before || before.NSFileType !== 'NSFileTypeRegular' || before.NSFileSize >= 65536) return;
         const descriptor = $.openat(directory, filename, FILE_FLAGS);
         if (descriptor < 0) return;
         const handle = $.NSFileHandle.alloc.initWithFileDescriptorCloseOnDealloc(descriptor, true);
+        let raw;
         let text;
         try {
-            text = $.NSString.alloc.initWithDataEncoding(handle.readDataToEndOfFile, $.NSUTF8StringEncoding);
+            raw = handle.readDataOfLength(65536);
+            if (!raw || raw.isNil() || raw.length >= 65536) return;
+            text = $.NSString.alloc.initWithDataEncoding(raw, $.NSUTF8StringEncoding);
+        } catch (_) {
+            return;
         } finally {
-            handle.closeFile;
+            try { handle.closeFile; } catch (_) {}
         }
         if (text.isNil()) return;
         let data;
         try { data = JSON.parse(ObjC.unwrap(text)); } catch (_) { return; }
         if (!data || data.name !== HOST || typeof data.path !== 'string') return;
         const helper = data.path;
-        if (!helper.startsWith('/') || /[\u0000-\u001f\u007f-\u009f]/.test(helper)
+        if (!helper.startsWith('/') || helper.startsWith('//') || /[\u0000-\u001f\u007f-\u009f]/.test(helper)
             || helper.split('/').some(part => part === '..' || part === '.')) return;
         const suffix = '/' + APP_NAME + '.app/' + HELPER;
         if (!helper.endsWith(suffix)) return;
@@ -162,6 +172,7 @@ function run(args) {
         }
         const after = attributes(manifest);
         if (!after || after.NSFileType !== 'NSFileTypeRegular'
+            || before.NSFileSystemNumber !== after.NSFileSystemNumber
             || before.NSFileSystemFileNumber !== after.NSFileSystemFileNumber) return;
         $.unlinkat(directory, filename, 0);
     }

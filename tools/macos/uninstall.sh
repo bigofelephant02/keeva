@@ -20,7 +20,7 @@ if [ -e "$app" ]; then
     fi
 fi
 manifest_parent=${manifest%/*}
-while [ "$manifest_parent" != / ]; do
+while [ -n "$manifest_parent" ] && [ "$manifest_parent" != / ]; do
     if [ -L "$manifest_parent" ]; then
         echo 'Refusing to remove a manifest through a directory symlink.' >&2
         exit 1

@@ -269,6 +269,34 @@ class MacOSInstallerTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'Notarization requires INSTALLER_IDENTITY'):
             package.build(self.app, output, None, 'synthetic-profile')
 
+    def test_uninstall_script_matches_spec_and_terminates_parent_symlink_loop(self):
+        script = (TOOLS / 'macos/uninstall.sh').read_text(encoding='utf-8')
+        self.assertIn(f"app='{self.spec.macos.install_app_path}'", script)
+        self.assertIn(f"manifest='{self.spec.macos.system_manifest_path}'", script)
+        self.assertIn(f"receipt='{self.spec.macos.component_id}'", script)
+        self.assertIn(f"if [ \"$identifier\" != '{self.spec.host_id}' ]; then", script)
+        self.assertIn('while [ -n "$manifest_parent" ] && [ "$manifest_parent" != / ]; do', script)
+        self.real_run(['/bin/sh', '-n', str(TOOLS / 'macos/uninstall.sh')], check=True)
+        probe = self.root / 'a' / 'b' / 'manifest.json'
+        probe.parent.mkdir(parents=True)
+        probe.write_text('{}', encoding='utf-8')
+        loop = (
+            'set -eu\n'
+            f'manifest={probe!s}\n'
+            'manifest_parent=${manifest%/*}\n'
+            'while [ -n "$manifest_parent" ] && [ "$manifest_parent" != / ]; do\n'
+            '  [ ! -L "$manifest_parent" ] || exit 2\n'
+            '  manifest_parent=${manifest_parent%/*}\n'
+            'done\n'
+        )
+        completed = self.real_run(['/bin/sh', '-c', loop], timeout=5, capture_output=True, text=True)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        linked = self.root / 'linked-dir'
+        linked.symlink_to(probe.parent, target_is_directory=True)
+        symlink_check = loop.replace(str(probe), str(linked / 'manifest.json'))
+        rejected = self.real_run(['/bin/sh', '-c', symlink_check], timeout=5, capture_output=True, text=True)
+        self.assertEqual(rejected.returncode, 2)
+
 
 if __name__ == '__main__':
     unittest.main()

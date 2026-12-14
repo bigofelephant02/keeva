@@ -13,7 +13,7 @@ def validate_helper_path(path_str: str) -> str:
     """Accept POSIX or drive-qualified Windows absolute paths without traversal."""
     if not isinstance(path_str, str) or not path_str:
         raise ValueError('Expected an absolute helper path')
-    if not (path_str.startswith('/') or re.match(r'^[A-Za-z]:[\\/]', path_str)):
+    if not ((path_str.startswith('/') and not path_str.startswith('//')) or re.match(r'^[A-Za-z]:[\\/]', path_str)):
         raise ValueError('Expected an absolute helper path')
     if '..' in re.split(r'[\\/]', path_str) or any(unicodedata.category(char) == 'Cc' for char in path_str):
         raise ValueError('Helper path contains traversal or control characters')
@@ -34,7 +34,7 @@ def write_manifest_atomic(destination: Path, spec: InstallerSpec, helper_path_st
     fd, name = tempfile.mkstemp(dir=destination.parent)
     temporary = Path(name)
     try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+        with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as stream:
             stream.write(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
             stream.flush()
             os.fsync(stream.fileno())

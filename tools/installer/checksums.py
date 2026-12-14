@@ -33,7 +33,7 @@ def write_sha256sums(paths: Iterable[Path], output_path: Path) -> Path:
         names.add(path.name)
         lines.append(f'{sha256_file(path)}  {path.name}\n')
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(''.join(lines), encoding='utf-8')
+    output_path.write_text(''.join(lines), encoding='utf-8', newline='\n')
     return output_path
 
 
