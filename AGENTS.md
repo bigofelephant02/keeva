@@ -5,6 +5,7 @@ Keeva 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持 macOS 15
 ## 工作流与命令
 
 - 复杂任务由 `SessionStart` 钩子路由至 [keeva-mode](.agents/skills/keeva-mode/SKILL.md)；子代理开工前先读 [worker.md](.agents/skills/keeva-mode/worker.md)。
+- GitHub Issues 保存需求、依赖与验收记录。接手 Issue 或在 T3 Code 编排开发时，主代理先读 [Issue 与模型编排](.agents/skills/keeva-mode/orchestrator.md)。T3 中由 Neon 设计和验收，Astra 实现。
 - 各阶段门禁与构建命令见 [测试规则](docs/testing.md)。中国网络设置 `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'`。
 
 ## 第一原则：先定归属层，再改代码
@@ -62,7 +63,7 @@ Keeva 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持 macOS 15
 
 ## 并行与 Git
 
-- **并行**：任务含两块以上互不依赖工作时，默认并行启动多个子代理，按目录划清写入范围；首行要求子代理先读 [worker.md](.agents/skills/keeva-mode/worker.md) 并确认能读本地仓库再开工，并行写文件子代理必须传 `Workspace: "share"` 隔离工作区副本；主代理统一审查 diff，运行 `make check` 与 `make test`。
+- **并行**：独立任务默认并行。按目录划清写入范围。简报首行要求先读 [worker.md](.agents/skills/keeva-mode/worker.md) 并确认仓库可读。按 [子代理纪律](.agents/skills/keeva-mode/SKILL.md#子代理纪律) 隔离并行写入。主代理统一审查 diff，运行 `make check` 与 `make test`。
 - **Git**：一个可验证改动一个提交，写清行为变化、实际检查与剩余缺口，不另建进度日志；用户要求的交接文档放 `handoff/`；完成的提交可直接推送到私有 `origin`。
 
 ## 按需文档
