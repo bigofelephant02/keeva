@@ -60,6 +60,10 @@ fn edit(core: &Core, session: &str) -> draft::Revision {
 
 fn emit_replace(f: &mut Fixture, session: &str, revision: &draft::Revision) -> Effect {
     let read = f.core.request_draft_save(session, revision).unwrap();
+    replace_after_read(f, read)
+}
+
+fn replace_after_read(f: &mut Fixture, read: Reply) -> Effect {
     let [effect] = read.effects.try_into().expect("one original read");
     assert!(matches!(effect, Effect::ReadFile { .. }));
     let (outcome, _) = execute_effect(&mut f.platform, effect);
@@ -67,6 +71,24 @@ fn emit_replace(f: &mut Fixture, session: &str, revision: &draft::Revision) -> E
     let [replace] = reply.effects.try_into().expect("one replace");
     assert!(matches!(replace, Effect::AtomicReplace { .. }));
     replace
+}
+
+fn readback_effect(reply: Reply) -> Effect {
+    assert!(!reply.events.iter().any(|e| matches!(e, Event::Save(_))));
+    let [effect] = reply.effects.try_into().expect("one readback");
+    assert!(matches!(effect, Effect::ReadFile { .. }));
+    effect
+}
+
+fn published_readback(f: &mut Fixture, replace: Effect) -> Effect {
+    let receipt = super::support::run_effect(&f.core, &mut f.platform, replace)
+        .0
+        .unwrap();
+    assert!(matches!(
+        receipt,
+        Outcome::FileReplaced { result: Ok(_), .. }
+    ));
+    readback_effect(f.core.report(receipt, 0))
 }
 
 fn token(effect: &Effect) -> u64 {
@@ -753,6 +775,26 @@ fn original_hash_or_identity_mismatch_does_not_replace() {
 }
 
 #[test]
+fn external_rewrite_after_successful_replace_blocks_save_and_preserves_draft() {
+    let (mut f, session) = fixture(1);
+    let revision = edit(&f.core, &session);
+    let replace = emit_replace(&mut f, &session, &revision);
+    let readback = published_readback(&mut f, replace);
+    let external = super::support::synthetic_vault();
+    f.platform.rewrite(PATH, &external);
+    let receipt = execute_effect(&mut f.platform, readback).0.unwrap();
+    let result = f.core.report(receipt, 0);
+    fail(&result.events, save::Error::ExternalModification);
+    assert!(result.effects.is_empty());
+    assert!(f.platform.file_bytes(PATH) == Some(external.as_slice()));
+    assert_dirty(&f.core, &session);
+    assert_eq!(
+        f.core.request_draft_save(&session, &revision).err(),
+        Some(save::Error::ExternalModification)
+    );
+}
+
+#[test]
 fn reload_after_save_block_accepts_external_replacement_without_weakening_normal_unlock() {
     let (mut f, _) = fixture(1);
     let id = f.core.access_view().target.unwrap().id;
@@ -1067,29 +1109,17 @@ fn history_switch_rejects_explicit_limits_in_the_same_edit() {
 }
 
 fn fail_published_read(f: &mut Fixture, request: Reply) {
-    let [read] = request.effects.try_into().expect("one original read");
-    assert!(matches!(read, Effect::ReadFile { .. }));
-    let outcome = execute_effect(&mut f.platform, read).0.unwrap();
-    let [replace] = f
-        .core
-        .report(outcome, 0)
-        .effects
-        .try_into()
-        .expect("one replace");
-    assert!(f.core.claim_effect(token(&replace)));
-    let outcome = execute_effect(&mut f.platform, replace).0.unwrap();
-    let readback = f.core.report(outcome, 0);
-    let [Effect::ReadFile { token, .. }] = readback.effects.as_slice() else {
-        panic!("expected readback")
-    };
-    let reply = f.core.report(
-        Outcome::FileRead {
-            token: *token,
-            result: Err(FileError::Io),
-        },
-        0,
-    );
+    let replace = replace_after_read(f, request);
+    let readback = published_readback(f, replace);
+    fail_readback(f, readback);
+}
+
+fn fail_readback(f: &mut Fixture, readback: Effect) {
+    f.platform.next_file_failure = Some(FileError::Io.into());
+    let receipt = execute_effect(&mut f.platform, readback).0.unwrap();
+    let reply = f.core.report(receipt, 0);
     fail(&reply.events, save::Error::ReadbackUnavailable);
+    assert!(reply.effects.is_empty());
 }
 
 fn library_readback_refs(
@@ -1208,31 +1238,53 @@ fn unreadable_readback_can_only_retry_verification() {
     assert!(f.core.claim_effect(token(&replace)));
     f.platform.write_uncertain = true;
     let outcome = execute_effect(&mut f.platform, replace).0.unwrap();
-    let reply = f.core.report(outcome, 0);
-    let [Effect::ReadFile { token, .. }] = reply.effects.as_slice() else {
-        panic!("expected readback")
-    };
-    fail(
-        &f.core
-            .report(
-                Outcome::FileRead {
-                    token: *token,
-                    result: Err(FileError::Io),
-                },
-                0,
-            )
-            .events,
-        save::Error::ReadbackUnavailable,
-    );
+    assert!(matches!(
+        outcome,
+        Outcome::FileReplaced {
+            result: Err(FileError::OutcomeUncertain),
+            ..
+        }
+    ));
+    let readback = readback_effect(f.core.report(outcome, 0));
+    fail_readback(&mut f, readback);
     assert_eq!(library_readback_refs(&f.core, &session), Ok((None, None)));
     assert_dirty(&f.core, &session);
     let retry = f.core.request_draft_save(&session, &revision).unwrap();
-    assert!(matches!(
-        retry.effects.as_slice(),
-        [Effect::ReadFile { .. }]
-    ));
-    fail(&f.run(retry).0, save::Error::OutcomeUncertain);
+    let receipt = execute_effect(&mut f.platform, readback_effect(retry))
+        .0
+        .unwrap();
+    let result = f.core.report(receipt, 0);
+    fail(&result.events, save::Error::OutcomeUncertain);
+    assert!(result.effects.is_empty());
     assert_dirty(&f.core, &session);
+    assert_eq!(
+        f.core.request_draft_save(&session, &revision).err(),
+        Some(save::Error::OutcomeUncertain)
+    );
+}
+
+#[test]
+fn lock_revokes_unclaimed_replace_and_late_draft_readback() {
+    let (mut f, session) = fixture(1);
+    let revision = edit(&f.core, &session);
+    let replace = emit_replace(&mut f, &session, &revision);
+    f.run(f.core.lock());
+    assert!(!f.core.claim_effect(token(&replace)));
+
+    let (mut f, session) = fixture(1);
+    let revision = edit(&f.core, &session);
+    let replace = emit_replace(&mut f, &session, &revision);
+    let readback = published_readback(&mut f, replace);
+    let receipt = execute_effect(&mut f.platform, readback).0.unwrap();
+    assert!(matches!(receipt, Outcome::FileRead { result: Ok(_), .. }));
+    f.run(f.core.lock());
+    let late = f.core.report(receipt, 0);
+    assert!(f.run(late).0.is_empty());
+    assert_eq!(f.core.access_view().phase, AccessPhase::Locked);
+    assert_eq!(
+        f.core.request_draft_save(&session, &revision).err(),
+        Some(save::Error::Stale)
+    );
 }
 
 #[test]
