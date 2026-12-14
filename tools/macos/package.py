@@ -1,14 +1,20 @@
 """Package an existing signed Keeva application without changing its bundle."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import plistlib
 import re
+import shlex
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 
-from chrome_host import HELPER, HOST, INSTALLED_APP, SYSTEM_MANIFEST, write_manifest
+from chrome_host import HELPER, HOST, INSTALLED_APP, SPEC, SYSTEM_MANIFEST, write_manifest
+from installer.assets import generate_macos_assets
+from installer.checksums import write_sha256sums
+from installer.spec import InstallerSpec
 
 
 def run(*args):
@@ -70,6 +76,147 @@ def assert_release_entitlements(path: Path, expected: dict[str, object]) -> None
         )
 
 
+def generate_scripts(directory: Path, spec: InstallerSpec) -> None:
+    """Render Installer scripts using only macOS system interpreters."""
+    directory.mkdir(parents=True)
+    preinstall = f'''#!/bin/sh
+set -eu
+processes=$(/bin/ps -ww -axo comm=)
+if printf '%s\\n' "$processes" | /usr/bin/awk -v app={shlex.quote(spec.macos.install_app_path)} '
+    index($0, app "/") == 1 {{found=1}}
+    END {{exit !found}}
+'; then
+    printf '%s\\n' {shlex.quote(spec.copy['conflict_message'])} >&2
+    exit 1
+fi
+'''
+    postinstall = r'''#!/bin/sh
+set -eu
+user="${SUDO_USER:-${USER:-}}"
+case "$user" in
+    ''|root|loginwindow|_mbsetupuser)
+        user=$(/usr/bin/stat -f '%Su' /dev/console) ;;
+esac
+case "$user" in ''|root|loginwindow|_mbsetupuser) exit 0 ;; esac
+if [ "$(/usr/bin/id -u)" -eq 0 ]; then
+    home=$(/usr/bin/dscl . -read "/Users/$user" NFSHomeDirectory 2>/dev/null) || exit 0
+    home="${home#NFSHomeDirectory: }"
+else
+    [ "$user" = "$(/usr/bin/id -un)" ] || exit 0
+    home="${HOME:-}"
+fi
+case "$home" in /*) ;; *) exit 0 ;; esac
+/usr/bin/osascript -l JavaScript - "$home" <<'JAVASCRIPT'
+ObjC.import('Foundation');
+ObjC.bindFunction('openat', ['int', ['int', 'char *', 'int']]);
+ObjC.bindFunction('unlinkat', ['int', ['int', 'char *', 'int']]);
+ObjC.bindFunction('close', ['int', ['int']]);
+function run(args) {
+    const home = args[0];
+    const manager = $.NSFileManager.defaultManager;
+    const manifest = home + '/' + USER_MANIFEST;
+    function attributes(path) {
+        const value = manager.attributesOfItemAtPathError($(path), null);
+        return value.isNil() ? null : ObjC.deepUnwrap(value);
+    }
+    const parts = manifest.split('/');
+    if (parts.slice(1).some(part => !part || part === '..' || part === '.')) return;
+    let directory = $.openat(-2, '/', DIRECTORY_FLAGS);
+    if (directory < 0) return;
+    try {
+        for (let i = 1; i < parts.length - 1; i++) {
+            const next = $.openat(directory, parts[i], DIRECTORY_FLAGS);
+            if (next < 0) return;
+            $.close(directory);
+            directory = next;
+        }
+        cleanup(directory, parts[parts.length - 1]);
+    } finally {
+        $.close(directory);
+    }
+    function cleanup(directory, filename) {
+        const before = attributes(manifest);
+        if (!before || before.NSFileType !== 'NSFileTypeRegular') return;
+        const descriptor = $.openat(directory, filename, FILE_FLAGS);
+        if (descriptor < 0) return;
+        const handle = $.NSFileHandle.alloc.initWithFileDescriptorCloseOnDealloc(descriptor, true);
+        let text;
+        try {
+            text = $.NSString.alloc.initWithDataEncoding(handle.readDataToEndOfFile, $.NSUTF8StringEncoding);
+        } finally {
+            handle.closeFile;
+        }
+        if (text.isNil()) return;
+        let data;
+        try { data = JSON.parse(ObjC.unwrap(text)); } catch (_) { return; }
+        if (!data || data.name !== HOST || typeof data.path !== 'string') return;
+        const helper = data.path;
+        if (!helper.startsWith('/') || /[\u0000-\u001f\u007f-\u009f]/.test(helper)
+            || helper.split('/').some(part => part === '..' || part === '.')) return;
+        const suffix = '/' + APP_NAME + '.app/' + HELPER;
+        if (!helper.endsWith(suffix)) return;
+        const app = helper.slice(0, -('/' + HELPER).length);
+        if (manager.fileExistsAtPath($(app))) {
+            const info = $.NSDictionary.dictionaryWithContentsOfFile($(app + '/Contents/Info.plist'));
+            if (info.isNil() || ObjC.unwrap(info.objectForKey('CFBundleIdentifier')) !== HOST) return;
+        }
+        const after = attributes(manifest);
+        if (!after || after.NSFileType !== 'NSFileTypeRegular'
+            || before.NSFileSystemFileNumber !== after.NSFileSystemFileNumber) return;
+        $.unlinkat(directory, filename, 0);
+    }
+}
+JAVASCRIPT
+'''
+    constants = '\n'.join(
+        f'const {name} = {json.dumps(value, ensure_ascii=False)};'
+        for name, value in (
+            ('USER_MANIFEST', spec.macos.user_manifest_rel_path), ('HOST', spec.host_id),
+            ('APP_NAME', spec.app_name), ('HELPER', spec.macos.helper_rel_path),
+            ('DIRECTORY_FLAGS', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW),
+            ('FILE_FLAGS', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK),
+        )
+    )
+    postinstall = postinstall.replace("ObjC.import('Foundation');", "ObjC.import('Foundation');\n" + constants)
+    for name, text in (('preinstall', preinstall), ('postinstall', postinstall)):
+        script = directory / name
+        script.write_text(text, encoding='utf-8')
+        script.chmod(0o755)
+
+
+def write_distribution(path: Path, spec: InstallerSpec, version: str, component: Path) -> None:
+    """Keep the component fixed to the local system's Applications directory."""
+    distribution = ET.Element('installer-gui-script', {'minSpecVersion': '2'})
+    ET.SubElement(distribution, 'title').text = spec.app_name
+    ET.SubElement(distribution, 'product', {'id': spec.macos.product_id, 'version': version})
+    ET.SubElement(distribution, 'options', {
+        'customize': 'never', 'hostArchitectures': spec.macos.arch, 'require-scripts': 'false',
+    })
+    ET.SubElement(distribution, 'allowed-os-versions').append(
+        ET.Element('os-version', {'min': spec.macos.min_os})
+    )
+    ET.SubElement(distribution, 'domains', {
+        'enable_anywhere': 'false', 'enable_currentUserHome': 'false', 'enable_localSystem': 'true',
+    })
+    for tag, filename in (
+        ('background', 'background.png'), ('background-darkAqua', 'background-dark.png'),
+        ('welcome', 'welcome.html'), ('conclusion', 'conclusion.html'),
+    ):
+        attributes = {'file': filename, 'mime-type': 'image/png' if tag.startswith('background') else 'text/html'}
+        if tag.startswith('background'):
+            attributes.update({'alignment': 'left', 'scaling': 'none'})
+        ET.SubElement(distribution, tag, attributes)
+    outline = ET.SubElement(distribution, 'choices-outline')
+    ET.SubElement(outline, 'line', {'choice': 'keeva'})
+    choice = ET.SubElement(distribution, 'choice', {'id': 'keeva', 'visible': 'false', 'title': spec.app_name})
+    ET.SubElement(choice, 'pkg-ref', {'id': spec.macos.component_id})
+    ET.SubElement(distribution, 'pkg-ref', {
+        'id': spec.macos.component_id, 'version': version, 'onConclusion': 'none',
+    }).text = component.name
+    ET.indent(distribution)
+    ET.ElementTree(distribution).write(path, encoding='utf-8', xml_declaration=True)
+
+
 def build(app, output, identity, profile):
     app = app.resolve(strict=True)
     if profile and not identity:
@@ -110,16 +257,37 @@ def build(app, output, identity, profile):
             plistlib.dump([{'RootRelativeBundlePath': str(INSTALLED_APP.relative_to('/')),
                             'BundleIsRelocatable': False, 'BundleIsVersionChecked': True,
                             'BundleHasStrictIdentifier': True, 'BundleOverwriteAction': 'upgrade'}], stream)
-        package = stage / 'Keeva.pkg'
-        signing = ['--sign', identity, '--timestamp'] if identity else []
+        scripts = stage / 'scripts'
+        generate_scripts(scripts, SPEC)
+        component = stage / 'Keeva-component.pkg'
         run('pkgbuild', '--root', payload, '--component-plist', components, '--install-location', '/',
-            '--ownership', 'recommended', '--identifier', HOST + '.installer',
-            '--version', info['CFBundleVersion'], *signing, package)
+            '--ownership', 'recommended', '--identifier', SPEC.macos.component_id,
+            '--version', info['CFBundleVersion'], '--scripts', scripts, component)
+        resources = stage / 'Resources'
+        generate_macos_assets(resources, SPEC)
+        distribution = stage / 'distribution.xml'
+        write_distribution(distribution, SPEC, info['CFBundleVersion'], component)
+        product = stage / 'Keeva-product.pkg'
+        run('productbuild', '--distribution', distribution, '--resources', resources,
+            '--package-path', stage, product)
+        # productbuild copies only resources directly referenced by Distribution.
+        expanded = stage / 'expanded'
+        run('pkgutil', '--expand', product, expanded)
+        for name in ('background@2x.png', 'background-dark@2x.png'):
+            run('ditto', resources / name, expanded / 'Resources' / name)
+        unsigned = stage / 'Keeva-unsigned.pkg'
+        run('pkgutil', '--flatten', expanded, unsigned)
+        package = stage / 'Keeva.pkg'
+        if identity:
+            run('productsign', '--sign', identity, '--timestamp', unsigned, package)
+        else:
+            unsigned.replace(package)
         if profile:
             run('xcrun', 'notarytool', 'submit', package, '--keychain-profile', profile, '--wait')
             run('xcrun', 'stapler', 'staple', package)
             run('xcrun', 'stapler', 'validate', package)
         package.replace(output)
+    write_sha256sums((output,), output.parent / 'SHA256SUMS.txt')
     print(output)
 
 
