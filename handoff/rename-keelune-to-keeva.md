@@ -3,8 +3,8 @@
 ## 1. 已定范围
 
 - 产品展示名为 Keeva，不设中文副名。
-- 当前只改 H5 安装器与[安装器规范](../docs/features/installer.md)展示。
-- 尚未执行全仓改名。Rust、原生、Flutter 与根 README 保持现状。
+- 当前仅双语 README、H5 安装器与[安装器规范](../docs/features/installer.md)改用 Keeva 展示。
+- 尚未执行全仓改名。Rust、原生、Flutter 与扩展代码保持现状。
 - 安装器方案仍待实现。H5 不证明安装、登记、配对或签名可用。
 - 本交接不保证商标或域名可用性。
 

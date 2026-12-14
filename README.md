@@ -103,7 +103,7 @@ flowchart TD
 - **Flutter** `3.50.1` managed via [fenv](https://github.com/gavinliu/fenv) (`.flutter-version`)
 - **Python 3** (for architecture checks, UI lints, token generation, and packaging scripts)
 - **Platform SDKs**: Xcode (for macOS), Android SDK/NDK API 34+ (for Android), Node.js + `wasm32-unknown-unknown` target (for Chrome extension)
-- **Synthetic vaults only**: Always use synthetic KDBX fixtures (such as `test-vaults/`) during development and testing—never open real vaults.
+- **Synthetic vaults only**: Always use locally generated synthetic KDBX fixtures during development and testing—never open real vaults.
 - **Mirror config (Mainland China)**: Export `KEELUNE_CARGO_ARGS='--config config/cargo-china.toml'` if needed.
 
 ### Quick Start & Gates
@@ -149,7 +149,6 @@ make test-extension
 | [`tools/`](tools/) | Token generator, architecture & UI static gates, and macOS/Android signing & packaging scripts |
 | [`docs/`](docs/) | Long-term specifications, feature designs, and user guide |
 | [`handoff/`](handoff/) | Manual acceptance checklists and cross-session handoff records |
-| [`test-vaults/`](test-vaults/) | Synthetic KDBX 4.0/4.1 fixtures for development and testing |
 
 ## Documentation
 
