@@ -1,7 +1,4 @@
-"""Inspect a component package without launching or installing its payload."""
-import base64
-import hashlib
-import json
+"""Inspect a Distribution package without launching or installing its payload."""
 import os
 from pathlib import Path
 import plistlib
@@ -16,53 +13,97 @@ from package import (
     RELEASE_HELPER_ENTITLEMENTS,
     assert_hardened_runtime,
     assert_release_entitlements,
+    leaf_certificate_sha1,
 )
+from installer.checksums import verify_sha256sums
+from installer.chrome_manifest import verify_manifest
+from installer.spec import assert_no_forbidden_ui_terms, load_spec
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-EXTENSION_MANIFEST = REPO_ROOT / 'extensions/chrome/manifest.json'
+def inspect_expanded(expanded: Path) -> Path:
+    """Validate resources, fixed installation scope, component and signed payload."""
+    spec = load_spec()
+    distribution = ET.parse(expanded / 'Distribution').getroot()
+    assert distribution.findtext('title') == spec.app_name, 'Unexpected Installer title'
+    assert distribution.find('product').get('id') == spec.macos.product_id, 'Unexpected product identifier'
+    options = distribution.find('options')
+    assert options.get('hostArchitectures') == spec.macos.arch, 'Unexpected Installer architecture'
+    assert options.get('customize') == 'never', 'Installer must not offer component customization'
+    versions = distribution.findall('./allowed-os-versions/os-version')
+    assert len(versions) == 1 and versions[0].attrib == {'min': spec.macos.min_os}, 'Unexpected minimum macOS'
+    assert distribution.find('domains').attrib == {
+        'enable_anywhere': 'false', 'enable_currentUserHome': 'false', 'enable_localSystem': 'true',
+    }, 'Installer must target only the local system'
+    for tag, filename in (
+        ('background', 'background.png'), ('background-darkAqua', 'background-dark.png'),
+        ('welcome', 'welcome.html'), ('conclusion', 'conclusion.html'),
+    ):
+        assert distribution.find(tag).get('file') == filename, f'Missing Installer reference: {tag}'
+    for name in ('background.png', 'background@2x.png', 'background-dark.png',
+                 'background-dark@2x.png', 'welcome.html', 'conclusion.html'):
+        matches = list((expanded / 'Resources').rglob(name))
+        assert len(matches) == 1 and matches[0].is_file(), f'Missing or duplicate Installer resource: {name}'
+        if name.endswith('.html'):
+            assert_no_forbidden_ui_terms(matches[0].read_text(encoding='utf-8'), spec)
+        else:
+            assert matches[0].read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), f'Invalid PNG: {name}'
 
-
-def check_manifest(file, helper):
-    key = json.loads(EXTENSION_MANIFEST.read_text(encoding='utf-8'))['key']
-    digest = hashlib.sha256(base64.b64decode(key)).hexdigest()[:32]
-    extension = ''.join(chr(ord('a') + int(char, 16)) for char in digest)
-    assert json.loads(file.read_text()) == {
-        'name': 'tech.taicheng.keeva', 'description': 'Keeva', 'type': 'stdio',
-        'path': str(helper), 'allowed_origins': [f'chrome-extension://{extension}/'],
-    }
-
-
-with tempfile.TemporaryDirectory() as temp:
-    root = Path(temp).resolve()
-    expanded = root / 'expanded'
-    subprocess.run(['pkgutil', '--expand-full', sys.argv[1], expanded], check=True)
-    info = ET.parse(expanded / 'PackageInfo').getroot()
-    assert info.get('install-location') == '/'
-    assert info.find('./relocate/bundle') is None
-    payload = expanded / 'Payload'
-    app = payload / 'Applications/Keeva.app'
+    references = [item for item in distribution.findall('pkg-ref') if item.text and item.text.strip()]
+    assert len(references) == 1, 'Expected one embedded component'
+    reference = references[0]
+    assert reference.get('id') == spec.macos.component_id, 'Unexpected component identifier'
+    component_name = reference.text.strip().removeprefix('#')
+    assert Path(component_name).name == component_name, 'Component reference must be a basename'
+    component = expanded / component_name
+    info = ET.parse(component / 'PackageInfo').getroot()
+    assert info.get('identifier') == spec.macos.component_id, 'Unexpected component receipt'
+    assert info.get('version') == reference.get('version'), 'Component version differs from Distribution'
+    assert info.get('install-location') == '/', 'Component must install from the system root'
+    assert info.find('./relocate/bundle') is None, 'App must not relocate on upgrade'
+    for name in ('preinstall', 'postinstall'):
+        script = component / 'Scripts' / name
+        assert script.is_file() and os.access(script, os.X_OK), f'Missing executable script: {name}'
+    payload = component / 'Payload'
+    app = payload / Path(spec.macos.install_app_path).relative_to('/')
     with (app / 'Contents/Info.plist').open('rb') as stream:
         bundle = plistlib.load(stream)
-    assert bundle['CFBundleIdentifier'] == 'tech.taicheng.keeva'
+    assert bundle['CFBundleIdentifier'] == spec.host_id, 'Unexpected app identifier'
     assert os.access(app / 'Contents/MacOS' / bundle['CFBundleExecutable'], os.X_OK)
-    helper = Path('/Applications/Keeva.app/Contents/Helpers/KeevaNativeMessagingHost')
+    helper = Path(spec.macos.install_app_path) / spec.macos.helper_rel_path
     helper_bin = payload / helper.relative_to('/')
     assert os.access(helper_bin, os.X_OK)
-    for binary, expected in (
-        (app, RELEASE_APP_ENTITLEMENTS),
-        (helper_bin, RELEASE_HELPER_ENTITLEMENTS),
+    app_leaf = leaf_certificate_sha1(app)
+    assert app_leaf == leaf_certificate_sha1(helper_bin), 'App and helper certificates differ'
+    for binary, identifier, expected in (
+        (app, spec.host_id, RELEASE_APP_ENTITLEMENTS),
+        (helper_bin, spec.host_id + '.bridge', RELEASE_HELPER_ENTITLEMENTS),
     ):
-        subprocess.run(['codesign', '--verify', '--strict', '--deep', binary], check=True)
+        requirement = f'=identifier "{identifier}" and certificate leaf = H"{app_leaf}"'
+        subprocess.run(['codesign', '--verify', '--strict', '--deep', '-R', requirement, binary], check=True)
         assert_hardened_runtime(binary)
         assert_release_entitlements(binary, expected)
-    manifest = payload / 'Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keeva.json'
-    check_manifest(manifest, helper)
+    manifest = payload / Path(spec.macos.system_manifest_path).relative_to('/')
+    verify_manifest(manifest, spec, str(helper))
+    return app
 
+
+def inspect_package(package: Path) -> None:
+    verified = verify_sha256sums(package.parent / 'SHA256SUMS.txt', package.parent)
+    assert package.name in verified, 'Package checksum is missing'
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp).resolve()
+        expanded = root / 'expanded'
+        subprocess.run(['pkgutil', '--expand-full', package, expanded], check=True)
+        app = inspect_expanded(expanded)
+        check_development_registration(root, app)
+
+
+def check_development_registration(root: Path, app: Path) -> None:
+    spec = load_spec()
     home = root / 'synthetic home'
-    dev_manifest = home / 'Library/Application Support/Google/Chrome/NativeMessagingHosts/tech.taicheng.keeva.json'
+    dev_manifest = home / spec.macos.user_manifest_rel_path
     chrome_host.register(home, app)
-    check_manifest(dev_manifest, app / 'Contents/Helpers/KeevaNativeMessagingHost')
+    verify_manifest(dev_manifest, spec, str(app / chrome_host.HELPER))
     for invalid_app in (Path('relative.app'), Path('/dir/../app'), Path('/path\nline.app'), Path('/tab\t.app'), Path('/control\x7f.app')):
         try:
             chrome_host.write_manifest(dev_manifest, invalid_app)
@@ -70,8 +111,12 @@ with tempfile.TemporaryDirectory() as temp:
             pass
         else:
             raise AssertionError(f'Accepted invalid app path {invalid_app!r}')
-    check_manifest(dev_manifest, app / 'Contents/Helpers/KeevaNativeMessagingHost')
+    verify_manifest(dev_manifest, spec, str(app / chrome_host.HELPER))
     chrome_host.unregister(home)
     chrome_host.unregister(home)
     assert not dev_manifest.exists()
-print('Verified package, signed application, native manifest and development registration.')
+
+
+if __name__ == '__main__':
+    inspect_package(Path(sys.argv[1]).resolve(strict=True))
+    print('Verified Distribution, resources, signed payload, scripts, manifest and checksums.')

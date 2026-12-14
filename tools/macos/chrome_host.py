@@ -1,37 +1,31 @@
 """Render Chrome's fixed native host registration for a package or developer."""
 import argparse
-import json
 import os
 from pathlib import Path
-import tempfile
-import unicodedata
+import sys
 
-HOST = 'tech.taicheng.keeva'
-ORIGIN = 'chrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/'
-HELPER = Path('Contents/Helpers/KeevaNativeMessagingHost')
-USER_MANIFEST = Path('Library/Application Support/Google/Chrome/NativeMessagingHosts') / f'{HOST}.json'
-SYSTEM_MANIFEST = Path('Library/Google/Chrome/NativeMessagingHosts') / f'{HOST}.json'
-INSTALLED_APP = Path('/Applications/Keeva.app')
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from installer.chrome_manifest import validate_helper_path, verify_manifest, write_manifest_atomic
+from installer.spec import load_spec
+
+SPEC = load_spec()
+HOST = SPEC.host_id
+ORIGIN = SPEC.chrome_extension_origin
+HELPER = Path(SPEC.macos.helper_rel_path)
+USER_MANIFEST = Path(SPEC.macos.user_manifest_rel_path)
+SYSTEM_MANIFEST = Path(SPEC.macos.system_manifest_path).relative_to('/')
+INSTALLED_APP = Path(SPEC.macos.install_app_path)
 
 
 def write_manifest(destination, app):
-    if not app.is_absolute() or '..' in app.parts or any(unicodedata.category(char) == 'Cc' for char in str(app)):
-        raise ValueError('Expected an absolute application path without control characters or ..')
-    manifest = {'name': HOST, 'description': 'Keeva', 'path': str(app / HELPER),
-                'type': 'stdio', 'allowed_origins': [ORIGIN]}
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=destination.parent)
-    temporary = Path(name)
-    try:
-        with os.fdopen(fd, 'w') as out:
-            out.write(json.dumps(manifest, indent=2) + '\n')
-            os.fchmod(out.fileno(), 0o644)
-        temporary.replace(destination)
-    finally:
-        temporary.unlink(missing_ok=True)
+    if not app.is_absolute():
+        raise ValueError('Expected an absolute application path')
+    write_manifest_atomic(destination, SPEC, str(app / HELPER))
+    verify_manifest(destination, SPEC, str(app / HELPER))
 
 
 def register(home, app):
+    validate_helper_path(str(app.absolute() / HELPER))
     app = app.resolve(strict=True)
     helper = app / HELPER
     if not helper.is_file() or not os.access(helper, os.X_OK):
