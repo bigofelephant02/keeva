@@ -5,7 +5,7 @@ Keeva 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持 macOS 15
 ## 工作流与命令
 
 - 复杂任务由 `SessionStart` 钩子路由至 [keeva-mode](.agents/skills/keeva-mode/SKILL.md)；子代理开工前先读 [worker.md](.agents/skills/keeva-mode/worker.md)。
-- GitHub Issues 保存需求、依赖与验收记录。接手 Issue 或在 T3 Code 编排开发时，主代理先读 [Issue 与模型编排](.agents/skills/keeva-mode/orchestrator.md)。T3 中由 Neon 设计和验收，Astra 实现。
+- GitHub Issues 保存需求、依赖与验收记录。接手 Issue 或在 T3 Code 编排开发时，主代理先读 [Issue 与模型编排](.agents/skills/keeva-mode/orchestrator.md)。T3 中由 Neon 设计和验收，GPT-6.1 Sol（`any-gemini/gpt-6.1-sol`）实现。
 - 各阶段门禁与构建命令见 [测试规则](docs/testing.md)。中国网络设置 `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'`。
 
 ## 第一原则：先定归属层，再改代码

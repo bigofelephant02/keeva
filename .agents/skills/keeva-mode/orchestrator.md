@@ -19,13 +19,13 @@ GitHub Issues 保存跨会话的任务记录。主代理按 [keeva-mode](SKILL.m
 
 ## T3 模型与工作区
 
-主会话选择 `antigravity` 的 `gemini-4-neon`，设置 `thought_level: xhigh`。Neon 负责设计、编排与验收。首次委派前调用 `orchestrator_capabilities` 核对模型和参数。跨提供方用 `delegate_task`。单个实现任务采用以下参数。
+主会话选择 `antigravity` 的 `gemini-4-neon`，设置 `thought_level: high`。Neon 负责设计、编排与验收。首次委派前调用 `orchestrator_capabilities` 核对模型和参数。跨提供方用 `delegate_task`。单个实现任务采用以下参数。
 
 ```json
 {
   "target": {
     "providerInstanceId": "codex",
-    "model": "xc/gpt-6.3-astra",
+    "model": "any-gemini/gpt-6.1-sol",
     "options": { "reasoningEffort": "high" }
   },
   "role": "implementation",
@@ -42,7 +42,7 @@ GitHub Issues 保存跨会话的任务记录。主代理按 [keeva-mode](SKILL.m
 ## 失败与接管
 
 - 编译或测试失败时，先查根因。设计问题由 Neon 修订方案。环境问题先修环境。实现问题先交原执行模型修复。同一门禁连续两次修复失败时，停止重试，重新验证前提。
-- 首选模型不可用、配额耗尽、持续限流或异常终止且无法恢复时，主代理将 `target.model` 改为 `xc/gpt-6.2-astra`。等待超时先按 `next` 续等。遵守宿主的权限和安全限制。
+- 首选模型不可用、配额耗尽、持续限流或异常终止且无法恢复时，主代理将 `target.model` 改为 `xc/gpt-6.3-astra`。等待超时先按 `next` 续等。遵守宿主的权限和安全限制。
 - 已启动的任务须先确认停止。仍在运行时用 `task_cancel` 取消并核实终态。检查原工作区的提交、未提交改动和验证结果。先把有效改动带到接管工作区。沿用同一 Issue 和验收标准，补充失败原因、已有进度与剩余任务。备用模型也不可用时，报告阻塞和可恢复进度。
 
 ## 验收与回写
