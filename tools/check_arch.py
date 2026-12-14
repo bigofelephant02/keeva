@@ -485,9 +485,10 @@ def _strip_markdown_code(raw):
 def check_markdown(relative, raw, root=ROOT):
     problems = []
     root_resolved = root.resolve()
-    for match in re.finditer(r'\bKEEPLUNE_CARGO_ARGS\b', raw):
-        line = raw.count('\n', 0, match.start()) + 1
-        problems.append(f'{relative}:{line}: 文档含旧拼写 KEEPLUNE_CARGO_ARGS；请统一改为 KEELUNE_CARGO_ARGS')
+    if not relative.startswith('handoff/'):
+        for match in re.finditer(r'\b(KEEPLUNE|KEELUNE)_CARGO_ARGS\b', raw):
+            line = raw.count('\n', 0, match.start()) + 1
+            problems.append(f'{relative}:{line}: 文档含旧拼写 {match[0]}；请统一改为 KEEVA_CARGO_ARGS')
 
     prose = _strip_markdown_code(raw)
     base_dir = (root_resolved / relative).parent

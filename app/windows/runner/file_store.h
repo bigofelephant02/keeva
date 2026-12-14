@@ -13,7 +13,7 @@
 
 #include "win_com.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 struct FileOpError {
   std::string code;
@@ -107,6 +107,6 @@ FileResult<std::optional<SaveGrantInfo>> PickSaveFileDialog(
 FileResult<bool> RevealReferenceInExplorer(std::string_view reference);
 bool OpenHttpOrHttpsUrl(std::string_view url);
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_FILE_STORE_H_

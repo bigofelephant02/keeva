@@ -21,7 +21,7 @@
 | --- | --- |
 | [桌面解锁页](../../design/keeva-review.html#access)、[工作区](../../design/keeva-review.html#dashboard)、[设置](../../design/keeva-review.html#settings) | 检查透明标题栏、交通灯避让、空白拖动区与常驻菜单图标。 |
 | [手机解锁页](../../design/keeva-review.html?device=phone#access)、[工作区](../../design/keeva-review.html?device=phone#dashboard)、[设置](../../design/keeva-review.html?device=phone#settings) | 检查状态栏与底部手势安全区、抽屉导航、右上保存按钮与底部面板。 |
-| [桌面工作区](../../design/keeva-review.html#dashboard) | 对照 [macOS 系统菜单](../ui.md#macos-系统菜单) 核对五组系统菜单（`Keelune`、`文件`、`编辑`、`显示`、`窗口`）与快捷键在只读、草稿、模态和外改冲突下的可用性。 |
+| [桌面工作区](../../design/keeva-review.html#dashboard) | 对照 [macOS 系统菜单](../ui.md#macos-系统菜单) 核对五组系统菜单（`Keeva`、`文件`、`编辑`、`显示`、`窗口`）与快捷键在只读、草稿、模态和外改冲突下的可用性。 |
 | [条目编辑](../../design/keeva-review.html?edit#dashboard) | 修改字段后触发关窗或退出，核对「继续编辑 / 放弃修改 / 保存」焦点与锁库隐藏行为。 |
 | [设置](../../design/keeva-review.html#settings) | 核对「应用 → 高级」中的诊断日志开关、导出、清除确认与自定义 Dropbox App Key 弹窗。 |
 

@@ -59,10 +59,10 @@ fun expandHomePath(path: String): String =
         path
     }
 
-val releaseStoreFilePath = signingProp("storeFile", "KEELUNE_ANDROID_STORE_FILE")?.let(::expandHomePath)
-val releaseStorePassword = signingProp("storePassword", "KEELUNE_ANDROID_STORE_PASSWORD")
-val releaseKeyAlias = signingProp("keyAlias", "KEELUNE_ANDROID_KEY_ALIAS")
-val releaseKeyPassword = signingProp("keyPassword", "KEELUNE_ANDROID_KEY_PASSWORD")
+val releaseStoreFilePath = signingProp("storeFile", "KEEVA_ANDROID_STORE_FILE")?.let(::expandHomePath)
+val releaseStorePassword = signingProp("storePassword", "KEEVA_ANDROID_STORE_PASSWORD")
+val releaseKeyAlias = signingProp("keyAlias", "KEEVA_ANDROID_KEY_ALIAS")
+val releaseKeyPassword = signingProp("keyPassword", "KEEVA_ANDROID_KEY_PASSWORD")
 val hasReleaseSigning =
     releaseStoreFilePath != null &&
         releaseStorePassword != null &&
@@ -82,14 +82,14 @@ gradle.taskGraph.whenReady {
         }
     if (buildingRelease && !hasReleaseSigning) {
         throw GradleException(
-            "Android Release signing is not configured. Configure KEELUNE_ANDROID_* in " +
+            "Android Release signing is not configured. Configure KEEVA_ANDROID_* in " +
                 ".signing.env (see .signing.env.example), or run tools/android/setup_signing.sh.",
         )
     }
 }
 
 android {
-    namespace = "tech.taicheng.keelune"
+    namespace = "tech.taicheng.keeva"
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
@@ -99,7 +99,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "tech.taicheng.keelune"
+        applicationId = "tech.taicheng.keeva"
         minSdk = 34
         targetSdk = 35
         versionCode = flutter.versionCode
@@ -109,7 +109,7 @@ android {
             abiFilters += "arm64-v8a"
         }
 
-        manifestPlaceholders["webAuthCallbackScheme"] = "keelune"
+        manifestPlaceholders["webAuthCallbackScheme"] = "keeva"
     }
 
     packaging {

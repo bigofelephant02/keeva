@@ -5,7 +5,7 @@
 
 #include <memory>
 
-namespace keelune::win {
+namespace keeva::win {
 
 struct ViewControllerDeleter {
   void operator()(FlutterDesktopViewControllerRef controller) const noexcept {
@@ -18,6 +18,6 @@ struct ViewControllerDeleter {
 using ViewControllerPtr =
     std::unique_ptr<FlutterDesktopViewController, ViewControllerDeleter>;
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_VIEW_CONTROLLER_PTR_H_

@@ -1,8 +1,8 @@
 # Project-level configuration.
 cmake_minimum_required(VERSION 3.14)
-project(keelune LANGUAGES CXX)
+project(keeva LANGUAGES CXX)
 
-set(BINARY_NAME "Keelune")
+set(BINARY_NAME "Keeva")
 cmake_policy(VERSION 3.14...3.25)
 
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
@@ -38,50 +38,50 @@ add_subdirectory("runner")
 add_subdirectory("native_messaging_host")
 include(flutter/generated_plugins.cmake)
 
-get_filename_component(KEELUNE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+get_filename_component(KEEVA_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 if(NOT DEFINED FLUTTER_TARGET_PLATFORM)
   set(FLUTTER_TARGET_PLATFORM "windows-x64")
 endif()
 if("${FLUTTER_TARGET_PLATFORM}" STREQUAL "windows-arm64")
-  set(_KEELUNE_RUST_TARGET "aarch64-pc-windows-msvc")
-  set(_KEELUNE_EXPECTED_PE_MACHINE "64aa")
+  set(_KEEVA_RUST_TARGET "aarch64-pc-windows-msvc")
+  set(_KEEVA_EXPECTED_PE_MACHINE "64aa")
 else()
-  set(_KEELUNE_RUST_TARGET "x86_64-pc-windows-msvc")
-  set(_KEELUNE_EXPECTED_PE_MACHINE "6486")
+  set(_KEEVA_RUST_TARGET "x86_64-pc-windows-msvc")
+  set(_KEEVA_EXPECTED_PE_MACHINE "6486")
 endif()
 
-if(NOT DEFINED KEELUNE_FACADE_DLL OR "${KEELUNE_FACADE_DLL}" STREQUAL "")
-  if(EXISTS "${KEELUNE_ROOT}/target/${_KEELUNE_RUST_TARGET}/release/keeva_facade.dll")
-    set(KEELUNE_FACADE_DLL "${KEELUNE_ROOT}/target/${_KEELUNE_RUST_TARGET}/release/keeva_facade.dll")
+if(NOT DEFINED KEEVA_FACADE_DLL OR "${KEEVA_FACADE_DLL}" STREQUAL "")
+  if(EXISTS "${KEEVA_ROOT}/target/${_KEEVA_RUST_TARGET}/release/keeva_facade.dll")
+    set(KEEVA_FACADE_DLL "${KEEVA_ROOT}/target/${_KEEVA_RUST_TARGET}/release/keeva_facade.dll")
   elseif(NOT "${FLUTTER_TARGET_PLATFORM}" STREQUAL "windows-arm64" AND
-         EXISTS "${KEELUNE_ROOT}/target/release/keeva_facade.dll")
-    set(KEELUNE_FACADE_DLL "${KEELUNE_ROOT}/target/release/keeva_facade.dll")
+         EXISTS "${KEEVA_ROOT}/target/release/keeva_facade.dll")
+    set(KEEVA_FACADE_DLL "${KEEVA_ROOT}/target/release/keeva_facade.dll")
   else()
-    set(KEELUNE_FACADE_DLL "${KEELUNE_ROOT}/target/${_KEELUNE_RUST_TARGET}/release/keeva_facade.dll")
+    set(KEEVA_FACADE_DLL "${KEEVA_ROOT}/target/${_KEEVA_RUST_TARGET}/release/keeva_facade.dll")
   endif()
 endif()
-if(NOT EXISTS "${KEELUNE_FACADE_DLL}")
-  message(FATAL_ERROR "Missing keeva_facade.dll at ${KEELUNE_FACADE_DLL}. Run: cargo build --locked -p keeva_facade --target ${_KEELUNE_RUST_TARGET} --release")
+if(NOT EXISTS "${KEEVA_FACADE_DLL}")
+  message(FATAL_ERROR "Missing keeva_facade.dll at ${KEEVA_FACADE_DLL}. Run: cargo build --locked -p keeva_facade --target ${_KEEVA_RUST_TARGET} --release")
 endif()
 
 # Verify PE COFF Machine matches the Flutter target architecture (little-endian uint16).
-file(READ "${KEELUNE_FACADE_DLL}" _PE_DOS_HEX OFFSET 60 LIMIT 4 HEX)
+file(READ "${KEEVA_FACADE_DLL}" _PE_DOS_HEX OFFSET 60 LIMIT 4 HEX)
 string(SUBSTRING "${_PE_DOS_HEX}" 0 2 _PE_B0)
 string(SUBSTRING "${_PE_DOS_HEX}" 2 2 _PE_B1)
 string(SUBSTRING "${_PE_DOS_HEX}" 4 2 _PE_B2)
 string(SUBSTRING "${_PE_DOS_HEX}" 6 2 _PE_B3)
 math(EXPR _PE_OFFSET "0x${_PE_B3}${_PE_B2}${_PE_B1}${_PE_B0}")
 math(EXPR _PE_MACHINE_OFFSET "${_PE_OFFSET} + 4")
-file(READ "${KEELUNE_FACADE_DLL}" _PE_MACHINE_HEX OFFSET ${_PE_MACHINE_OFFSET} LIMIT 2 HEX)
-if(NOT "${_PE_MACHINE_HEX}" STREQUAL "${_KEELUNE_EXPECTED_PE_MACHINE}")
-  message(FATAL_ERROR "keeva_facade.dll architecture mismatch at ${KEELUNE_FACADE_DLL}: PE Machine=${_PE_MACHINE_HEX}, expected=${_KEELUNE_EXPECTED_PE_MACHINE} for ${FLUTTER_TARGET_PLATFORM}")
+file(READ "${KEEVA_FACADE_DLL}" _PE_MACHINE_HEX OFFSET ${_PE_MACHINE_OFFSET} LIMIT 2 HEX)
+if(NOT "${_PE_MACHINE_HEX}" STREQUAL "${_KEEVA_EXPECTED_PE_MACHINE}")
+  message(FATAL_ERROR "keeva_facade.dll architecture mismatch at ${KEEVA_FACADE_DLL}: PE Machine=${_PE_MACHINE_HEX}, expected=${_KEEVA_EXPECTED_PE_MACHINE} for ${FLUTTER_TARGET_PLATFORM}")
 endif()
 
 add_custom_target(keeva_facade_copy ALL
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    "${KEELUNE_FACADE_DLL}"
+    "${KEEVA_FACADE_DLL}"
     "$<TARGET_FILE_DIR:${BINARY_NAME}>/keeva_facade.dll"
-  DEPENDS "${KEELUNE_FACADE_DLL}"
+  DEPENDS "${KEEVA_FACADE_DLL}"
   VERBATIM)
 
 set(BUILD_BUNDLE_DIR "$<TARGET_FILE_DIR:${BINARY_NAME}>")
@@ -95,13 +95,13 @@ set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}")
 
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
-install(TARGETS KeeluneNativeMessagingHost RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
+install(TARGETS KeevaNativeMessagingHost RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   COMPONENT Runtime)
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
-install(FILES "${KEELUNE_FACADE_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+install(FILES "${KEEVA_FACADE_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
 if(PLUGIN_BUNDLED_LIBRARIES)

@@ -1,12 +1,12 @@
-# Keelune 用户指南
+# Keeva 用户指南
 
-Keelune 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持 macOS 15.0+（Apple 芯片）与 Android 14+（`arm64-v8a`）。应用同时打开一个密码库，支持本机文件以及 WebDAV（仅 HTTPS）和 Dropbox 远端存储。
+Keeva 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持 macOS 15.0+（Apple 芯片）与 Android 14+（`arm64-v8a`）。应用同时打开一个密码库，支持本机文件以及 WebDAV（仅 HTTPS）和 Dropbox 远端存储。
 
 ## 创建、打开与远端密码库
 
-- **新建密码库**：点击「新建密码库」，输入库名与主密码，选择「本机」或已连接的 WebDAV / Dropbox 作为存储位置。Keelune 无法找回遗失的主密码。开启「生成密钥文件」可在本机生成 `.keyx` 密钥文件；解锁时须同时提供主密码与本机密钥文件，请将两者分开保管。
+- **新建密码库**：点击「新建密码库」，输入库名与主密码，选择「本机」或已连接的 WebDAV / Dropbox 作为存储位置。Keeva 无法找回遗失的主密码。开启「生成密钥文件」可在本机生成 `.keyx` 密钥文件；解锁时须同时提供主密码与本机密钥文件，请将两者分开保管。
 - **打开密码库**：点击「打开密码库」，选择「本机文件…」或连接 WebDAV / Dropbox。应用启动时默认选中上次使用的密码库并保持锁定；原文件权限失效或远端授权过期时，按恢复卡片提示重新选择或重新授权。
-- **Dropbox 与自定义 App Key**：Dropbox 默认使用内置公开配置直接网页授权；需要使用自有 Dropbox 应用时，仅可在「设置 → 高级」打开「自定义 Dropbox App Key…」，并在 Dropbox 后台登记只读回调地址 `keelune://auth/dropbox`。
+- **Dropbox 与自定义 App Key**：Dropbox 默认使用内置公开配置直接网页授权；需要使用自有 Dropbox 应用时，仅可在「设置 → 高级」打开「自定义 Dropbox App Key…」，并在 Dropbox 后台登记只读回调地址 `keeva://auth/dropbox`。
 - **离线只读缓存**：远端密码库联网直连读写，并在本机保存加密只读缓存。断网时可选择「以只读离线缓存打开」，使用原库凭据解锁后浏览、搜索、复制和查看验证码，离线模式下禁止编辑与保存。
 - **快速解锁**：主密码解锁成功后，可在「设置 → 安全与剪贴板」为当前库开启快速解锁（macOS 使用 Touch ID，Android 使用系统生物识别）。
 
@@ -31,21 +31,21 @@ Keelune 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持 macOS 
 
 ## macOS 上的 Chrome 自动填充
 
-1. 使用 Keelune 安装包（PKG）安装应用，写入系统级 Native Messaging 主机清单。
-2. 在 Keelune「设置 → 自动填充」开启 Chrome 自动填充。
+1. 使用 Keeva 安装包（PKG）安装应用，写入系统级 Native Messaging 主机清单。
+2. 在 Keeva「设置 → 自动填充」开启 Chrome 自动填充。
 3. 在 Chrome 扩展中主动发起连接。
-4. 仅在刚主动点击扩展时在 Keelune 弹窗中点击允许；意外出现配对弹窗时立即拒绝。
+4. 仅在刚主动点击扩展时在 Keeva 弹窗中点击允许；意外出现配对弹窗时立即拒绝。
 
 启用后可通过网页输入框内的 K 按钮、扩展弹窗或快捷键填充用户名、密码与 TOTP 验证码。跨域名填充须确认来源，HTTPS 条目不会填入 HTTP 网页。
 
 ### 升级与卸载
 
-- **升级**：使用新版 PKG 覆盖安装并保持 `/Applications/Keelune.app` 路径。若旧版曾写入用户级清单 `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/tech.taicheng.keelune.json` 且指向旧路径，请删除该用户级 JSON 文件。
-- **卸载**：卸载时须同时移除 `/Applications/Keelune.app` 与系统级清单 `/Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keelune.json`（开发者可执行 `make uninstall-macos`，见 [仓库 README](../README.md)）。
+- **升级**：使用新版 PKG 覆盖安装并保持 `/Applications/Keeva.app` 路径。若旧版曾写入用户级清单 `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/tech.taicheng.keeva.json` 且指向旧路径，请删除该用户级 JSON 文件。
+- **卸载**：卸载时须同时移除 `/Applications/Keeva.app` 与系统级清单 `/Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keeva.json`（开发者可执行 `make uninstall-macos`，见 [仓库 README](../README.md)）。
 
 ## Android 系统自动填充
 
-1. 打开 Keelune「设置 → 自动填充」，点击跳转到 Android 系统设置并将 Keelune 设为自动填充与凭据服务。
+1. 打开 Keeva「设置 → 自动填充」，点击跳转到 Android 系统设置并将 Keeva 设为自动填充与凭据服务。
 2. 在应用或浏览器表单点击系统建议；若密码库已锁定，先按引导解锁，应用会自动重新查询候选。
 3. 原生应用精确匹配条目中的 `androidapp://<包名>`，可信浏览器按域名匹配（HTTPS 不降级到 HTTP）；手动搜索或跨来源回填前须确认目标来源。
 

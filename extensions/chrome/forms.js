@@ -92,5 +92,5 @@
     );
   }
 
-  globalThis.KeeluneForms = { inspectForm, planFor, initialField, samePlan };
+  globalThis.KeevaForms = { inspectForm, planFor, initialField, samePlan };
 })();

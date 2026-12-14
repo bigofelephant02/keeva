@@ -1141,7 +1141,7 @@ def main():
     try:
         result = evaluate(json.load(sys.stdin))
     except Exception as error:  # noqa: BLE001
-        print(f'keelune pre hook: {type(error).__name__}', file=sys.stderr)
+        print(f'keeva pre hook: {type(error).__name__}', file=sys.stderr)
         result = {
             'decision': 'force_ask',
             'reason': f'安全预检无法解析工具调用输入（{type(error).__name__}），需要用户确认。',

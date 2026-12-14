@@ -5,17 +5,17 @@ if [ "$(id -u)" != 0 ]; then
     echo 'System uninstall requires administrator privileges.' >&2
     exit 1
 fi
-app='/Applications/Keelune.app'
-manifest='/Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keelune.json'
-receipt='tech.taicheng.keelune.installer'
+app='/Applications/Keeva.app'
+manifest='/Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keeva.json'
+receipt='tech.taicheng.keeva.installer'
 if [ -L "$app" ]; then
     echo 'Refusing to remove an application symlink.' >&2
     exit 1
 fi
 if [ -e "$app" ]; then
     identifier=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")
-    if [ "$identifier" != 'tech.taicheng.keelune' ]; then
-        echo 'Another application occupies /Applications/Keelune.app.' >&2
+    if [ "$identifier" != 'tech.taicheng.keeva' ]; then
+        echo 'Another application occupies /Applications/Keeva.app.' >&2
         exit 1
     fi
 fi

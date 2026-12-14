@@ -29,7 +29,7 @@
 
 ## 4. 工具路由与上下文卫生
 
-- **Cargo 中国源配置：** 直接运行 Cargo 命令时统一带上 `KEELUNE_CARGO_ARGS='--config config/cargo-china.toml'`（Makefile 目标已内置对环境变量的支持）。
+- **Cargo 中国源配置：** 直接运行 Cargo 命令时统一带上 `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'`（Makefile 目标已内置对环境变量的支持）。
 - **低延迟文件读取：** `1–2` 个 `<=800` 行未知文件或已知行区间，直接用并行 `read_file`；单个 `>800` 行未知文件或 `>=3` 个 `>300` 行文件先调 `mcp_agy-fast_fast_quick_outline`（显式传 `cwd` 与简洁 `toolSummary`）。
 - **批量检索与检查：** 同回合 `>=2` 条搜索合并为一次 `mcp_agy-fast_fast_batch_search`（禁止裸跑长串 `rg` 管道）；单条短命令用 `run_command`，`>=2` 条独立非交互检查用 `mcp_agy-fast_fast_run_checks`。
 - **原子批量编辑：** 单文件多处修改或跨文件修改统一使用 `mcp_agy-fast_fast_apply_edits`（`>=3` 个文件设 `bestEffort: true`，唯一代码块省略行号），不拆成串行 `edit_file`。

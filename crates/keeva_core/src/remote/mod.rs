@@ -12,7 +12,7 @@ use zeroize::Zeroizing;
 
 use crate::connections::ConnectionKind;
 
-pub const BUILTIN_DROPBOX_CLIENT_ID: Option<&str> = option_env!("KEELUNE_DROPBOX_CLIENT_ID");
+pub const BUILTIN_DROPBOX_CLIENT_ID: Option<&str> = option_env!("KEEVA_DROPBOX_CLIENT_ID");
 
 pub fn sanitize_dropbox_app_key(raw: &str) -> Option<&str> {
     let trimmed = raw.trim();

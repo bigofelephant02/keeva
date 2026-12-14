@@ -551,14 +551,14 @@ fn own_package_is_excluded_even_with_search_or_verified_origin() {
             "Self App",
             "self@example.com",
             "synthetic-self-pw",
-            "androidapp://tech.taicheng.keelune",
+            "androidapp://tech.taicheng.keeva",
             &[],
         );
     }
     let vault = open_vault(&db, 1, 1, "v1");
     let mut state = SystemFillState::default();
 
-    for pkg in ["tech.taicheng.keelune", "  tech.taicheng.keelune  "] {
+    for pkg in ["tech.taicheng.keeva", "  tech.taicheng.keeva  "] {
         for current_vault in [
             vault,
             Vault::Locked {
@@ -732,7 +732,7 @@ fn classify_assist_form_enforces_self_exclusion_field_classification_focus_and_p
         },
     ];
     assert_eq!(
-        classify_assist_form("tech.taicheng.keelune", &basic_nodes),
+        classify_assist_form("tech.taicheng.keeva", &basic_nodes),
         None
     );
     assert_eq!(classify_assist_form("  ", &basic_nodes), None);
@@ -990,7 +990,7 @@ fn parse_calling_origin_and_authoritative_target_label_enforce_origin_and_trust_
     // Self package yields empty authoritative label even with verified web origin.
     assert_eq!(
         resolve_target_label(&SystemFillTarget::from_raw_calling_origin(
-            Some("tech.taicheng.keelune"),
+            Some("tech.taicheng.keeva"),
             Some("https://login.example.com"),
         )),
         ""

@@ -195,7 +195,7 @@ pub(super) fn known_tags(unlocked: &mut Unlocked) -> BTreeSet<String> {
 // The saved tag identifier must not disclose the label to someone reading app preferences.
 fn tag_id(library: &str, tag: &str) -> String {
     let mut hash = Sha256::new();
-    hash.update(b"Keelune/workspace/tag/v1");
+    hash.update(b"Keeva/workspace/tag/v1");
     hash.update(library.as_bytes());
     hash.update(tag.as_bytes());
     hex::encode(hash.finalize())

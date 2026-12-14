@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <unordered_set>
 
-namespace keelune::win {
+namespace keeva::win {
 
 std::vector<std::string> HeldSecondaryWindows::OrderedIds(
     const std::vector<std::string>& open_ids,
@@ -105,4 +105,4 @@ void HeldSecondaryWindows::RemoveAll() {
   held_.clear();
 }
 
-}  // namespace keelune::win
+}  // namespace keeva::win

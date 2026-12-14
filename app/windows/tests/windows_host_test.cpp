@@ -27,20 +27,20 @@
 
 namespace {
 
-using keelune::win::ApplicationSupportDirectory;
-using keelune::win::AtomicReplaceFile;
-using keelune::win::ClearClipboardIfToken;
-using keelune::win::ClipboardClearStatus;
-using keelune::win::DescribePathReference;
-using keelune::win::DecodePathReference;
-using keelune::win::DroppedFileHandles;
-using keelune::win::EncodePathReference;
-using keelune::win::OpenHttpOrHttpsUrl;
-using keelune::win::ProcessClipboardImageBytes;
-using keelune::win::ReadBoundedFile;
-using keelune::win::SaveGrantStore;
-using keelune::win::WriteClipboardText;
-using keelune::win::WriteExclusiveNewFile;
+using keeva::win::ApplicationSupportDirectory;
+using keeva::win::AtomicReplaceFile;
+using keeva::win::ClearClipboardIfToken;
+using keeva::win::ClipboardClearStatus;
+using keeva::win::DescribePathReference;
+using keeva::win::DecodePathReference;
+using keeva::win::DroppedFileHandles;
+using keeva::win::EncodePathReference;
+using keeva::win::OpenHttpOrHttpsUrl;
+using keeva::win::ProcessClipboardImageBytes;
+using keeva::win::ReadBoundedFile;
+using keeva::win::SaveGrantStore;
+using keeva::win::WriteClipboardText;
+using keeva::win::WriteExclusiveNewFile;
 
 int g_failures = 0;
 
@@ -60,7 +60,7 @@ struct TempDir {
     wchar_t base[MAX_PATH]{};
     const DWORD len = ::GetTempPathW(MAX_PATH, base);
     CHECK(len > 0 && len < MAX_PATH);
-    path = std::wstring(base) + L"keelune_win_test_" + std::to_wstring(::GetCurrentProcessId()) +
+    path = std::wstring(base) + L"keeva_win_test_" + std::to_wstring(::GetCurrentProcessId()) +
            L"_" + std::to_wstring(::GetTickCount64());
     CHECK(::CreateDirectoryW(path.c_str(), nullptr) != FALSE);
   }
@@ -124,7 +124,7 @@ std::vector<uint8_t> MakeTiny2x2Dib() {
 void TestApplicationSupportDirectory() {
   auto dir = ApplicationSupportDirectory();
   CHECK(dir.ok() && !dir.value->empty());
-  const auto suffix = std::string("\\Keelune");
+  const auto suffix = std::string("\\Keeva");
   CHECK(dir.value->size() >= suffix.size() &&
         dir.value->compare(dir.value->size() - suffix.size(), suffix.size(), suffix) == 0);
   auto wide = Utf16FromUtf8(*dir.value);
@@ -134,7 +134,7 @@ void TestApplicationSupportDirectory() {
 }
 
 void TestReferenceRoundtripAndInvalid() {
-  const std::wstring sample = L"D:\\\u5408\u6210\u5e93\\keelune-\u6d4b\u8bd5.kdbx";
+  const std::wstring sample = L"D:\\\u5408\u6210\u5e93\\keeva-\u6d4b\u8bd5.kdbx";
   auto enc = EncodePathReference(sample);
   CHECK(enc.ok());
   auto dec = DecodePathReference(*enc.value);
@@ -286,8 +286,8 @@ void TestClipboardTextAndImages() {
 }
 
 void TestHeldSecondaryWindows() {
-  using keelune::win::HeldSecondaryWindows;
-  using keelune::win::SecondaryWindowVisibility;
+  using keeva::win::HeldSecondaryWindows;
+  using keeva::win::SecondaryWindowVisibility;
 
   const auto ordered = HeldSecondaryWindows::OrderedIds(
       {"z", "a", "m", "a"},
@@ -328,12 +328,12 @@ void TestHeldSecondaryWindows() {
 }
 
 void TestSingleInstanceGuard() {
-  using keelune::win::ActivateExistingInstanceMessage;
-  using keelune::win::SingleInstanceGuard;
+  using keeva::win::ActivateExistingInstanceMessage;
+  using keeva::win::SingleInstanceGuard;
 
   CHECK(ActivateExistingInstanceMessage() != 0);
   const std::wstring mutex_name =
-      L"Local\\Keelune.Test.SingleInstance." + std::to_wstring(::GetCurrentProcessId());
+      L"Local\\Keeva.Test.SingleInstance." + std::to_wstring(::GetCurrentProcessId());
   SingleInstanceGuard g1;
   SingleInstanceGuard g2;
   CHECK(g1.Acquire(mutex_name.c_str()));
@@ -445,7 +445,7 @@ void TestWindowMinimizedSizingAndIcons() {
   WNDCLASSEXW registered{};
   registered.cbSize = sizeof(registered);
   CHECK(::GetClassInfoExW(::GetModuleHandleW(nullptr),
-                         keelune::win::kMainWindowClassName, &registered));
+                         keeva::win::kMainWindowClassName, &registered));
   CHECK(registered.hIcon != nullptr);
   CHECK(registered.hIconSm != nullptr);
   HWND child = ::CreateWindowExW(0, L"STATIC", L"", WS_CHILD, 0, 0, 120, 90,
@@ -551,13 +551,13 @@ void TestWindowReentrantChildDestroyDuringOnDestroy() {
 }
 
 void TestTrayIconPresentation() {
-  using keelune::win::EscapeMenuAmpersands;
-  using keelune::win::FormatTrayTooltip;
-  using keelune::win::TrayAction;
-  using keelune::win::TrayItemPresentation;
+  using keeva::win::EscapeMenuAmpersands;
+  using keeva::win::FormatTrayTooltip;
+  using keeva::win::TrayAction;
+  using keeva::win::TrayItemPresentation;
 
   TrayItemPresentation valid{
-      "Keelune - Demo",
+      "Keeva - Demo",
       {
           TrayAction{"show", "Show", true, "ref-show"},
           TrayAction{"lock", "Lock", false, ""},
@@ -567,7 +567,7 @@ void TestTrayIconPresentation() {
   valid.actions[0].separator_before = true;
   valid.actions.push_back(TrayAction{"quit", "Quit", true, "ref-quit", true});
   CHECK(valid.IsValid());
-  HMENU menu = keelune::win::CreateTrayPopupMenu(valid);
+  HMENU menu = keeva::win::CreateTrayPopupMenu(valid);
   CHECK(menu != nullptr);
   if (menu != nullptr) {
     CHECK(::GetMenuItemCount(menu) == 6);
@@ -576,7 +576,7 @@ void TestTrayIconPresentation() {
     CHECK((::GetMenuState(menu, 4, MF_BYPOSITION) & MF_SEPARATOR) != 0);
     ::DestroyMenu(menu);
   }
-  HMENU headerless = keelune::win::CreateTrayPopupMenu(
+  HMENU headerless = keeva::win::CreateTrayPopupMenu(
       TrayItemPresentation{"", {TrayAction{"one", "One", true, "opaque", true}}, ""});
   CHECK(headerless != nullptr);
   if (headerless != nullptr) {
@@ -589,17 +589,17 @@ void TestTrayIconPresentation() {
   CHECK(!valid.EnabledReferenceForIndex(9).has_value());
 
   TrayItemPresentation invalid{
-      "Keelune",
+      "Keeva",
       {TrayAction{"broken", "Broken", true, ""}},
   };
   CHECK(!invalid.IsValid());
 
   CHECK(EscapeMenuAmpersands(L"Lock & Quit && More") == L"Lock && Quit &&&& More");
-  CHECK(FormatTrayTooltip(L"") == L"Keelune");
+  CHECK(FormatTrayTooltip(L"") == L"Keeva");
   const std::wstring long_header(200, L'A');
   CHECK(FormatTrayTooltip(long_header).size() == 127);
 
-  const auto icon_path = ::Utf16FromUtf8(KEELUNE_WINDOWS_APP_ICON_PATH);
+  const auto icon_path = ::Utf16FromUtf8(KEEVA_WINDOWS_APP_ICON_PATH);
   CHECK(icon_path.has_value());
   HICON loaded_ico = static_cast<HICON>(::LoadImageW(
       nullptr, icon_path->c_str(), IMAGE_ICON,
@@ -610,23 +610,23 @@ void TestTrayIconPresentation() {
   }
 
   HWND tray_hwnd = ::CreateWindowExW(
-      0, L"STATIC", L"KeeluneTrayTest", 0, 0, 0, 0, 0,
+      0, L"STATIC", L"KeevaTrayTest", 0, 0, 0, 0, 0,
       nullptr, nullptr, ::GetModuleHandleW(nullptr), nullptr);
   CHECK(tray_hwnd != nullptr);
   if (tray_hwnd != nullptr) {
-    keelune::win::TrayIconController tray;
+    keeva::win::TrayIconController tray;
     std::vector<std::string> selected;
     const auto on_select = [&selected](const std::string& reference) { selected.push_back(reference); };
     tray.Attach(tray_hwnd, WM_APP + 42, on_select, []() { return false; });
-    CHECK(keelune::win::DispatchTrayPrimary(valid, WM_LBUTTONUP, false, on_select));
-    CHECK(keelune::win::DispatchTrayPrimary(valid, WM_LBUTTONDBLCLK, false, on_select));
+    CHECK(keeva::win::DispatchTrayPrimary(valid, WM_LBUTTONUP, false, on_select));
+    CHECK(keeva::win::DispatchTrayPrimary(valid, WM_LBUTTONDBLCLK, false, on_select));
     CHECK(selected == std::vector<std::string>({"opaque-primary", "opaque-primary"}));
-    CHECK(keelune::win::DispatchTrayPrimary(valid, WM_LBUTTONUP, true, on_select));
-    CHECK(!keelune::win::DispatchTrayPrimary(valid, WM_RBUTTONUP, false, on_select));
-    CHECK(!keelune::win::DispatchTrayPrimary(valid, WM_CONTEXTMENU, false, on_select));
+    CHECK(keeva::win::DispatchTrayPrimary(valid, WM_LBUTTONUP, true, on_select));
+    CHECK(!keeva::win::DispatchTrayPrimary(valid, WM_RBUTTONUP, false, on_select));
+    CHECK(!keeva::win::DispatchTrayPrimary(valid, WM_CONTEXTMENU, false, on_select));
     CHECK(selected.size() == 2);
     valid.primary_reference.clear();
-    CHECK(keelune::win::DispatchTrayPrimary(valid, WM_LBUTTONUP, false, on_select));
+    CHECK(keeva::win::DispatchTrayPrimary(valid, WM_LBUTTONUP, false, on_select));
     CHECK(selected.size() == 2);
     CHECK(!tray.SetPresentation(invalid));
     tray.OnDpiChanged();
@@ -646,10 +646,10 @@ uint32_t ReadBigEndianU32(const std::vector<uint8_t>& bytes, size_t offset) {
 }
 
 void TestScreenCaptureEncoderAndDisplaySelection() {
-  using keelune::win::ComputeBoundedDimensions;
-  using keelune::win::DisplayMonitorInfo;
-  using keelune::win::EncodeBoundedGrayscalePng;
-  using keelune::win::SelectCaptureDisplay;
+  using keeva::win::ComputeBoundedDimensions;
+  using keeva::win::DisplayMonitorInfo;
+  using keeva::win::EncodeBoundedGrayscalePng;
+  using keeva::win::SelectCaptureDisplay;
 
   CHECK(ComputeBoundedDimensions(800, 600, 1024) == std::make_pair(800, 600));
   CHECK(ComputeBoundedDimensions(3840, 2160, 1920) == std::make_pair(1920, 1080));
@@ -712,17 +712,17 @@ void TestScreenCaptureEncoderAndDisplaySelection() {
 }
 
 void TestWebAuthValidationAndLifecycle() {
-  using keelune::win::ExtractCallbackUriFromArgs;
-  using keelune::win::FilterOutCallbackUriArgs;
-  using keelune::win::IsValidCustomCallbackScheme;
-  using keelune::win::IsValidHttpsAuthUrl;
-  using keelune::win::kCopyDataWebAuthCallbackMagic;
-  using keelune::win::ParseWebAuthCopyData;
-  using keelune::win::WebAuthController;
-  using keelune::win::WebAuthOutcome;
+  using keeva::win::ExtractCallbackUriFromArgs;
+  using keeva::win::FilterOutCallbackUriArgs;
+  using keeva::win::IsValidCustomCallbackScheme;
+  using keeva::win::IsValidHttpsAuthUrl;
+  using keeva::win::kCopyDataWebAuthCallbackMagic;
+  using keeva::win::ParseWebAuthCopyData;
+  using keeva::win::WebAuthController;
+  using keeva::win::WebAuthOutcome;
 
-  CHECK(IsValidCustomCallbackScheme("keelune"));
-  CHECK(IsValidCustomCallbackScheme("keelune-auth+1.0"));
+  CHECK(IsValidCustomCallbackScheme("keeva"));
+  CHECK(IsValidCustomCallbackScheme("keeva-auth+1.0"));
   CHECK(!IsValidCustomCallbackScheme(""));
   CHECK(!IsValidCustomCallbackScheme("1scheme"));
   CHECK(!IsValidCustomCallbackScheme("https"));
@@ -739,17 +739,17 @@ void TestWebAuthValidationAndLifecycle() {
   const std::vector<std::string> argv{
       "--flag",
       "https://synthetic.invalid/ignored",
-      "keelune://auth/dropbox?code=123&state=xyz",
+      "keeva://auth/dropbox?code=123&state=xyz",
       "--other",
   };
   CHECK(ExtractCallbackUriFromArgs(argv) ==
-        std::optional<std::string>("keelune://auth/dropbox?code=123&state=xyz"));
+        std::optional<std::string>("keeva://auth/dropbox?code=123&state=xyz"));
   const auto filtered = FilterOutCallbackUriArgs(argv);
   CHECK(filtered.size() == 3);
   CHECK(filtered[0] == "--flag" && filtered[1] == "https://synthetic.invalid/ignored" &&
         filtered[2] == "--other");
 
-  std::string valid_uri = "keelune://auth/dropbox?code=ok";
+  std::string valid_uri = "keeva://auth/dropbox?code=ok";
   COPYDATASTRUCT valid_cds{};
   valid_cds.dwData = kCopyDataWebAuthCallbackMagic;
   valid_cds.cbData = static_cast<DWORD>(valid_uri.size());
@@ -781,34 +781,34 @@ void TestWebAuthValidationAndLifecycle() {
 
   // 1. Invalid inputs do not invoke launcher.
   std::optional<WebAuthOutcome> invalid_res;
-  controller.Start("http://synthetic.invalid", "keelune",
+  controller.Start("http://synthetic.invalid", "keeva",
                    [&](WebAuthOutcome o) { invalid_res = std::move(o); });
   CHECK(invalid_res.has_value() && !invalid_res->ok && invalid_res->error_code == "invalid_request");
   CHECK(launch_calls == 0);
 
   // 2. Active lifecycle: concurrent rejected, mismatched scheme ignored, matching accepted.
   std::optional<WebAuthOutcome> first_res;
-  controller.Start("https://synthetic.invalid/auth", "keelune",
+  controller.Start("https://synthetic.invalid/auth", "keeva",
                    [&](WebAuthOutcome o) { first_res = std::move(o); });
   CHECK(controller.has_active() && launch_calls == 1 && timer_starts == 1);
 
   std::optional<WebAuthOutcome> concurrent_res;
-  controller.Start("https://synthetic.invalid/auth2", "keelune",
+  controller.Start("https://synthetic.invalid/auth2", "keeva",
                    [&](WebAuthOutcome o) { concurrent_res = std::move(o); });
   CHECK(concurrent_res.has_value() && !concurrent_res->ok && concurrent_res->error_code == "failed");
 
   CHECK(!controller.HandleCallbackUri("other://auth/dropbox?code=1"));
   CHECK(controller.has_active());
-  CHECK(controller.HandleCallbackUri("KeElUnE://auth/dropbox?code=synthetic"));
+  CHECK(controller.HandleCallbackUri("KeEvA://auth/dropbox?code=synthetic"));
   CHECK(!controller.has_active() && timer_stops == 1);
   CHECK(first_res.has_value() && first_res->ok &&
-        first_res->callback_url == "KeElUnE://auth/dropbox?code=synthetic");
-  CHECK(!controller.HandleCallbackUri("keelune://auth/dropbox?code=dup"));
+        first_res->callback_url == "KeEvA://auth/dropbox?code=synthetic");
+  CHECK(!controller.HandleCallbackUri("keeva://auth/dropbox?code=dup"));
 
   // 3. Launcher failure completes with failed and stops timer.
   next_launch_ok = false;
   std::optional<WebAuthOutcome> fail_launch_res;
-  controller.Start("https://synthetic.invalid/auth", "keelune",
+  controller.Start("https://synthetic.invalid/auth", "keeva",
                    [&](WebAuthOutcome o) { fail_launch_res = std::move(o); });
   CHECK(!controller.has_active() && fail_launch_res.has_value() &&
         !fail_launch_res->ok && fail_launch_res->error_code == "failed" && timer_stops == 2);
@@ -816,21 +816,21 @@ void TestWebAuthValidationAndLifecycle() {
   // 4. Timeout completes with failed and ignores late callback.
   next_launch_ok = true;
   std::optional<WebAuthOutcome> timeout_res;
-  controller.Start("https://synthetic.invalid/auth", "keelune",
+  controller.Start("https://synthetic.invalid/auth", "keeva",
                    [&](WebAuthOutcome o) { timeout_res = std::move(o); });
   controller.OnTimeout();
   CHECK(!controller.has_active() && timeout_res.has_value() &&
         !timeout_res->ok && timeout_res->error_code == "failed" && timer_stops == 3);
-  CHECK(!controller.HandleCallbackUri("keelune://auth/dropbox?code=late"));
+  CHECK(!controller.HandleCallbackUri("keeva://auth/dropbox?code=late"));
 
   // 5. Explicit cancel completes with cancelled and ignores late callback.
   std::optional<WebAuthOutcome> cancel_res;
-  controller.Start("https://synthetic.invalid/auth", "keelune",
+  controller.Start("https://synthetic.invalid/auth", "keeva",
                    [&](WebAuthOutcome o) { cancel_res = std::move(o); });
   controller.CancelActive();
   CHECK(!controller.has_active() && cancel_res.has_value() &&
         !cancel_res->ok && cancel_res->error_code == "cancelled" && timer_stops == 4);
-  CHECK(!controller.HandleCallbackUri("keelune://auth/dropbox?code=late2"));
+  CHECK(!controller.HandleCallbackUri("keeva://auth/dropbox?code=late2"));
 }
 
 struct FakeWrapperState {
@@ -839,36 +839,36 @@ struct FakeWrapperState {
   int unwrap_calls = 0;
 };
 
-class FakeKeyWrapper final : public keelune::win::KeyWrappingBackend {
+class FakeKeyWrapper final : public keeva::win::KeyWrappingBackend {
  public:
   explicit FakeKeyWrapper(FakeWrapperState* state) : state_(state) {}
 
   bool IsAvailable() override { return state_->available; }
 
-  keelune::win::FileResult<std::vector<uint8_t>> WrapKey(
+  keeva::win::FileResult<std::vector<uint8_t>> WrapKey(
       const std::vector<uint8_t>& dek) override {
     if (!state_->available) {
-      return keelune::win::FileResult<std::vector<uint8_t>>::Err("unavailable");
+      return keeva::win::FileResult<std::vector<uint8_t>>::Err("unavailable");
     }
     ++state_->wrap_calls;
     std::vector<uint8_t> wrapped = dek;
     for (uint8_t& b : wrapped) {
       b ^= 0xA5;
     }
-    return keelune::win::FileResult<std::vector<uint8_t>>::Ok(std::move(wrapped));
+    return keeva::win::FileResult<std::vector<uint8_t>>::Ok(std::move(wrapped));
   }
 
-  keelune::win::FileResult<std::vector<uint8_t>> UnwrapKey(
+  keeva::win::FileResult<std::vector<uint8_t>> UnwrapKey(
       const std::vector<uint8_t>& wrapped) override {
     if (!state_->available) {
-      return keelune::win::FileResult<std::vector<uint8_t>>::Err("unavailable");
+      return keeva::win::FileResult<std::vector<uint8_t>>::Err("unavailable");
     }
     ++state_->unwrap_calls;
     std::vector<uint8_t> dek = wrapped;
     for (uint8_t& b : dek) {
       b ^= 0xA5;
     }
-    return keelune::win::FileResult<std::vector<uint8_t>>::Ok(std::move(dek));
+    return keeva::win::FileResult<std::vector<uint8_t>>::Ok(std::move(dek));
   }
 
  private:
@@ -877,17 +877,17 @@ class FakeKeyWrapper final : public keelune::win::KeyWrappingBackend {
 
 struct FakeHelloState {
   bool available = true;
-  keelune::win::HelloVerifyStatus next_status = keelune::win::HelloVerifyStatus::kVerified;
+  keeva::win::HelloVerifyStatus next_status = keeva::win::HelloVerifyStatus::kVerified;
   int verify_calls = 0;
 };
 
-class FakeHelloVerifier final : public keelune::win::HelloVerifier {
+class FakeHelloVerifier final : public keeva::win::HelloVerifier {
  public:
   explicit FakeHelloVerifier(FakeHelloState* state) : state_(state) {}
 
   bool IsAvailable() override { return state_->available; }
 
-  keelune::win::HelloVerifyStatus Verify(HWND, std::wstring_view) override {
+  keeva::win::HelloVerifyStatus Verify(HWND, std::wstring_view) override {
     ++state_->verify_calls;
     return state_->next_status;
   }
@@ -897,8 +897,8 @@ class FakeHelloVerifier final : public keelune::win::HelloVerifier {
 };
 
 void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
-  using keelune::win::HelloVerifyStatus;
-  using keelune::win::WindowsSecureStore;
+  using keeva::win::HelloVerifyStatus;
+  using keeva::win::WindowsSecureStore;
 
   const std::wstring env_dir = dir.path + L"\\envelopes";
   FakeWrapperState wrap_state;
@@ -1028,18 +1028,18 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
 }
 
 void TestLocalIpcNamedPipeLoopback() {
-  using keelune::win::FileResult;
-  using keelune::win::FrameReadStatus;
-  using keelune::win::kLocalIpcPeerHelper;
-  using keelune::win::kMaxLocalIpcFrameBytes;
-  using keelune::win::LocalIpcEventPayload;
-  using keelune::win::LocalIpcPeerRole;
-  using keelune::win::LocalIpcServer;
-  using keelune::win::ReadOverlappedFrame;
-  using keelune::win::ResolveNamedPipePath;
-  using keelune::win::ValidateLocalIpcEndpoint;
-  using keelune::win::VerifyPeerIdentityFields;
-  using keelune::win::WriteOverlappedFrame;
+  using keeva::win::FileResult;
+  using keeva::win::FrameReadStatus;
+  using keeva::win::kLocalIpcPeerHelper;
+  using keeva::win::kMaxLocalIpcFrameBytes;
+  using keeva::win::LocalIpcEventPayload;
+  using keeva::win::LocalIpcPeerRole;
+  using keeva::win::LocalIpcServer;
+  using keeva::win::ReadOverlappedFrame;
+  using keeva::win::ResolveNamedPipePath;
+  using keeva::win::ValidateLocalIpcEndpoint;
+  using keeva::win::VerifyPeerIdentityFields;
+  using keeva::win::WriteOverlappedFrame;
 
   CHECK(ValidateLocalIpcEndpoint("ipc.sock"));
   CHECK(ValidateLocalIpcEndpoint("test-1"));
@@ -1053,12 +1053,12 @@ void TestLocalIpcNamedPipeLoopback() {
   auto resolved_a = ResolveNamedPipePath("ipc.sock");
   auto resolved_b = ResolveNamedPipePath("ipc.sock");
   CHECK(resolved_a.ok() && resolved_b.ok() && *resolved_a.value == *resolved_b.value);
-  CHECK(resolved_a.value->rfind(L"\\\\.\\pipe\\Keelune.", 0) == 0);
+  CHECK(resolved_a.value->rfind(L"\\\\.\\pipe\\Keeva.", 0) == 0);
 
   // Pure peer verification identity checks.
-  const std::wstring app_exe = L"C:\\Program Files\\Keelune\\Keelune.exe";
-  const std::wstring helper_exe = L"C:\\Program Files\\Keelune\\KeeluneNativeMessagingHost.exe";
-  const std::wstring wrong_dir_helper = L"C:\\Temp\\KeeluneNativeMessagingHost.exe";
+  const std::wstring app_exe = L"C:\\Program Files\\Keeva\\Keeva.exe";
+  const std::wstring helper_exe = L"C:\\Program Files\\Keeva\\KeevaNativeMessagingHost.exe";
+  const std::wstring wrong_dir_helper = L"C:\\Temp\\KeevaNativeMessagingHost.exe";
   CHECK(VerifyPeerIdentityFields(
       app_exe, helper_exe, LocalIpcPeerRole::kHelper, std::nullopt, std::nullopt, false));
   CHECK(!VerifyPeerIdentityFields(
@@ -1081,7 +1081,7 @@ void TestLocalIpcNamedPipeLoopback() {
 
   // Real loopback Named Pipe test with injected pipe name & test peer verifier.
   const std::wstring test_pipe =
-      L"\\\\.\\pipe\\Keelune.Test." + std::to_wstring(::GetCurrentProcessId());
+      L"\\\\.\\pipe\\Keeva.Test." + std::to_wstring(::GetCurrentProcessId());
   struct EventCollector {
     std::mutex mutex;
     std::condition_variable cv;
@@ -1168,7 +1168,7 @@ void TestLocalIpcNamedPipeLoopback() {
 
   // Rejected peer must receive zero events.
   const std::wstring reject_pipe =
-      L"\\\\.\\pipe\\Keelune.Reject." + std::to_wstring(::GetCurrentProcessId());
+      L"\\\\.\\pipe\\Keeva.Reject." + std::to_wstring(::GetCurrentProcessId());
   EventCollector reject_collector;
   LocalIpcServer reject_server(
       [&](LocalIpcEventPayload ev) { reject_collector.Push(std::move(ev)); },
@@ -1208,8 +1208,8 @@ int main() {
   TestClipboardTextAndImages();
   TestHeldSecondaryWindows();
   TestSingleInstanceGuard();
-  TestIconResourceFrames(KEELUNE_WINDOWS_APP_ICON_PATH, {16, 24, 32, 48, 64, 256});
-  TestIconResourceFrames(KEELUNE_WINDOWS_TRAY_ICON_PATH, {16, 20, 24, 32, 48});
+  TestIconResourceFrames(KEEVA_WINDOWS_APP_ICON_PATH, {16, 24, 32, 48, 64, 256});
+  TestIconResourceFrames(KEEVA_WINDOWS_TRAY_ICON_PATH, {16, 20, 24, 32, 48});
   TestWindowMinimizedSizingAndIcons();
   TestWindowReentrantChildDestroyDuringOnDestroy();
   TestTrayIconPresentation();

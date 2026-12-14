@@ -14,7 +14,7 @@
 
 #include "utils.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 namespace {
 
@@ -233,7 +233,7 @@ FileResult<std::string> ApplicationSupportDirectory() {
   if (!dir.empty() && dir.back() != L'\\') {
     dir.push_back(L'\\');
   }
-  dir += L"Keelune";
+  dir += L"Keeva";
   if (!::CreateDirectoryW(dir.c_str(), nullptr)) {
     const DWORD err = ::GetLastError();
     if (err != ERROR_ALREADY_EXISTS) {
@@ -531,7 +531,7 @@ FileResult<FileIdentity> AtomicReplaceFile(
   }
 
   const uint64_t seq = g_temp_counter.fetch_add(1, std::memory_order_relaxed);
-  const std::wstring temp = target + L".keelune-tmp-" + std::to_wstring(::GetCurrentProcessId()) +
+  const std::wstring temp = target + L".keeva-tmp-" + std::to_wstring(::GetCurrentProcessId()) +
                             L"-" + std::to_wstring(seq);
   {
     UniqueHandle temp_handle(::CreateFileW(
@@ -738,4 +738,4 @@ bool OpenHttpOrHttpsUrl(std::string_view url) {
   return reinterpret_cast<intptr_t>(res) > 32;
 }
 
-}  // namespace keelune::win
+}  // namespace keeva::win

@@ -1,11 +1,11 @@
-# Keelune 开发约定
+# Keeva 开发约定
 
-Keelune 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持 macOS 15.0+（仅 Apple 芯片）、Android 14+（`arm64-v8a`）与 Chrome 自动填充扩展（`extensions/chrome`）。Rust workspace（`crates/`，Rust 1.92）承载全部业务：`keeva_core` 负责业务规则、协议与会话状态机，`keeva_facade` 是唯一 UI 门面与共享 HTTPS 传输层（FRB 绑定），`keeva_platform` 定义平台原子能力契约。Flutter（`app/`，`fenv exec flutter`，基于 `material_ui`）只做 UI；Swift（`app/macos/Runner`）与 Kotlin（`app/android`）只提供平台原子能力。
+Keeva 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持 macOS 15.0+（仅 Apple 芯片）、Android 14+（`arm64-v8a`）与 Chrome 自动填充扩展（`extensions/chrome`）。Rust workspace（`crates/`，Rust 1.92）承载全部业务：`keeva_core` 负责业务规则、协议与会话状态机，`keeva_facade` 是唯一 UI 门面与共享 HTTPS 传输层（FRB 绑定），`keeva_platform` 定义平台原子能力契约。Flutter（`app/`，`fenv exec flutter`，基于 `material_ui`）只做 UI；Swift（`app/macos/Runner`）与 Kotlin（`app/android`）只提供平台原子能力。
 
 ## 工作流与命令
 
 - 复杂任务由 `SessionStart` 钩子路由至 [keelune-mode](.agents/skills/keelune-mode/SKILL.md)；子代理开工前先读 [worker.md](.agents/skills/keelune-mode/worker.md)。
-- 各阶段门禁与构建命令见 [测试规则](docs/testing.md)。中国网络设置 `KEELUNE_CARGO_ARGS='--config config/cargo-china.toml'`。
+- 各阶段门禁与构建命令见 [测试规则](docs/testing.md)。中国网络设置 `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'`。
 
 ## 第一原则：先定归属层，再改代码
 

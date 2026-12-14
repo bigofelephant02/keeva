@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-namespace keelune::win {
+namespace keeva::win {
 
 inline constexpr size_t kMaxWebAuthUrlBytes = 8192;
 inline constexpr UINT kWebAuthTimeoutMs = 10 * 60 * 1000;
@@ -64,6 +64,6 @@ class WebAuthController {
   std::optional<PendingRequest> active_;
 };
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_WEB_AUTH_H_

@@ -600,7 +600,7 @@ void main() {
     expect(find.byKey(const Key('vault-trigger')), findsNothing);
   });
 
-  testWidgets('应用不显示 DEBUG 角标，标题为 Keelune（老版与 H5 均无角标）', (tester) async {
+  testWidgets('应用不显示 DEBUG 角标，标题为 Keeva（老版与 H5 均无角标）', (tester) async {
     await pump(tester, [_v('a')]);
     await tester.pumpWidget(const SizedBox());
     const platform = PlatformChannel();

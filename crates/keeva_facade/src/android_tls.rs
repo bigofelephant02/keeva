@@ -37,7 +37,7 @@ pub(crate) fn init_android_tls<'caller>(
 // JVM 提供当前线程的环境、实例及 applicationContext。
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-pub extern "system" fn Java_tech_taicheng_keelune_MainActivity_nativeInitTlsVerifier<'caller>(
+pub extern "system" fn Java_tech_taicheng_keeva_MainActivity_nativeInitTlsVerifier<'caller>(
     mut unowned_env: EnvUnowned<'caller>,
     _this: JObject<'caller>,
     context: JObject<'caller>,

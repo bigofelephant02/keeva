@@ -265,7 +265,7 @@ struct KeePassXc {
 impl KeePassXc {
     fn configured() -> Option<Self> {
         Some(Self {
-            cli: std::env::var_os("KEELUNE_KEEPASSXC_CLI")?,
+            cli: std::env::var_os("KEEVA_KEEPASSXC_CLI")?,
             directory: tempfile::tempdir().unwrap(),
         })
     }
@@ -312,7 +312,7 @@ impl KeePassXc {
 }
 
 #[test]
-fn keepassxc_created_database_round_trips_through_keelune_edit() {
+fn keepassxc_created_database_round_trips_through_keeva_edit() {
     let Some(client) = KeePassXc::configured() else {
         return;
     };

@@ -905,14 +905,14 @@ void main() {
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
-      return 'keelune-synthetic://callback?code=synthetic';
+      return 'keeva-synthetic://callback?code=synthetic';
     });
     await host().run(
       reply([
         EffectView.openWebAuth(
           token: token,
           authUrl: 'https://auth.example.invalid/?state=synthetic',
-          callbackScheme: 'keelune-synthetic',
+          callbackScheme: 'keeva-synthetic',
         ),
       ]),
     );
@@ -921,14 +921,14 @@ void main() {
         'openWebAuth',
         {
           'authUrl': 'https://auth.example.invalid/?state=synthetic',
-          'callbackScheme': 'keelune-synthetic',
+          'callbackScheme': 'keeva-synthetic',
         },
       ],
     ]);
     expect(api.outcomes, [
       OutcomeInput.webAuthOpened(
         token: token,
-        callbackUrl: 'keelune-synthetic://callback?code=synthetic',
+        callbackUrl: 'keeva-synthetic://callback?code=synthetic',
       ),
     ]);
     expect(api.claims, isEmpty);
@@ -944,7 +944,7 @@ void main() {
         EffectView.openWebAuth(
           token: token,
           authUrl: 'https://auth.example.invalid/',
-          callbackScheme: 'keelune-synthetic',
+          callbackScheme: 'keeva-synthetic',
         ),
       ]),
     );
@@ -973,7 +973,7 @@ void main() {
           EffectView.openWebAuth(
             token: token,
             authUrl: 'https://auth.example.invalid/',
-            callbackScheme: 'keelune-synthetic',
+            callbackScheme: 'keeva-synthetic',
           ),
         ]),
       );
@@ -994,7 +994,7 @@ void main() {
         EffectView.openWebAuth(
           token: token,
           authUrl: 'https://auth.example.invalid/',
-          callbackScheme: 'keelune-synthetic',
+          callbackScheme: 'keeva-synthetic',
         ),
       ]),
     );
@@ -1016,7 +1016,7 @@ void main() {
         EffectView.openWebAuth(
           token: token,
           authUrl: 'https://auth.example.invalid/',
-          callbackScheme: 'keelune-synthetic',
+          callbackScheme: 'keeva-synthetic',
         ),
       ]),
     );
@@ -1042,7 +1042,7 @@ void main() {
           EffectView.openWebAuth(
             token: token,
             authUrl: 'https://auth.example.invalid/',
-            callbackScheme: 'keelune-synthetic',
+            callbackScheme: 'keeva-synthetic',
           ),
         ]),
       );

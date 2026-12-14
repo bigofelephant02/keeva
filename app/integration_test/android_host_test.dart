@@ -139,7 +139,7 @@ void main() {
       WidgetController.hitTestWarningShouldBeFatal = true;
       await initTestRustLib();
 
-      final dir = await Directory.systemTemp.createTemp('keelune-android-e2e-');
+      final dir = await Directory.systemTemp.createTemp('keeva-android-e2e-');
       addTearDown(() => dir.delete(recursive: true));
       final target = File('${dir.path}/created.kdbx');
       final platform = SyntheticPlatform(const [])..saveTarget = target;

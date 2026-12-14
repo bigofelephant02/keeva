@@ -1,4 +1,4 @@
-# Keelune 界面设计原则
+# Keeva 界面设计原则
 
 [统一 H5](../design/keeva-review.html) 是跨页交互与视觉基线，覆盖 [设计标准](../design/keeva-review.html#standards)、[打开与解锁](../design/keeva-review.html#access)、[工作区](../design/keeva-review.html#dashboard)、[设置](../design/keeva-review.html#settings)、[自动填充](../design/keeva-review.html#autofill) 与 [安装器](../design/keeva-review.html#installer)。H5 只使用合成样本演示，浏览器预览不能替代正式应用验收。
 
@@ -6,7 +6,7 @@
 
 ## 设计方向
 
-Keelune 融合 Apple 工具应用的信息层级、阅读轴与导航连续性，以及 Material 3 的成对色彩角色、分类标记与触控反馈，全平台共用同一套界面语言，不按操作系统拼贴两套页面。
+Keeva 融合 Apple 工具应用的信息层级、阅读轴与导航连续性，以及 Material 3 的成对色彩角色、分类标记与触控反馈，全平台共用同一套界面语言，不按操作系统拼贴两套页面。
 
 | 外观维度 | 设计规则 |
 | --- | --- |
@@ -61,11 +61,11 @@ Keelune 融合 Apple 工具应用的信息层级、阅读轴与导航连续性�
 
 ### 桌面菜单与常驻图标
 
-[桌面菜单规范](features/desktop-menus.md)定义 macOS 的 Keelune、文件、编辑、显示、窗口五组菜单，以及 Windows / Linux 快捷键与托盘契约。
+[桌面菜单规范](features/desktop-menus.md)定义 macOS 的 Keeva、文件、编辑、显示、窗口五组菜单，以及 Windows / Linux 快捷键与托盘契约。
 
 - Rust 投影可见性、可用性、`reference`、`primaryReference` 与 `separatorBefore`；平台不按动作 ID 推导绑定或分组。
 - 无库或未解锁时隐藏全部依赖密码库的命令。有文本焦点时保留文本撤销与重做；无文本焦点且无库或已锁定时隐藏。文本复制与粘贴保留；忙碌与模态命令可置灰。
-- 常驻菜单依次为「打开主窗口」「生成密码」，解锁后增加「锁定密码库」，分隔后为「应用设置…」「退出 Keelune」。macOS 左右键均打开菜单；Windows 左键或双击直接激活主窗口，右键打开系统原生菜单。
+- 常驻菜单依次为「打开主窗口」「生成密码」，解锁后增加「锁定密码库」，分隔后为「应用设置…」「退出 Keeva」。macOS 左右键均打开菜单；Windows 左键或双击直接激活主窗口，右键打开系统原生菜单。
 - Windows 使用 `Ctrl` 快捷键与 `CreatePopupMenu` / `TrackPopupMenuEx`，系统决定菜单外观。H5 托盘预览继承应用配色，不代表系统菜单能强制切换浅深色。
 - 主窗口关闭先经 Rust 草稿协调，获准后锁库并隐藏；退出经同一协调器排空后移除图标。超时、锁屏与睡眠锁库不受草稿确认阻断。
 
@@ -121,7 +121,7 @@ macOS 打开独立设置窗口。Windows 使用与主窗口共引擎的多 View 
 ### 远端连接与密码库
 
 [统一 H5 远端场景](../design/keeva-review.html?scenario=remote-manager#access) 与本机打开共用同一任务面板（桌面居中弹窗，紧凑宽度底部面板）：
-- **统一来源列表**：顶部固定「本机文件…」，其下依次列出已连接来源、Dropbox 与 WebDAV 添加入口，不提供 App Key 配置。仅「设置 → 高级 → 自定义 Dropbox App Key…」打开 `DropboxAppKeyDialog`，展示当前内置/自定义/未配置状态、输入框、只读可复制回调 `keelune://auth/dropbox`、保存与恢复默认。本机库不显示来源标签，远端库仅在库选择器与最近列表显示无底色的轻量 `WebDAV` / `Dropbox` 标记。
+- **统一来源列表**：顶部固定「本机文件…」，其下依次列出已连接来源、Dropbox 与 WebDAV 添加入口，不提供 App Key 配置。仅「设置 → 高级 → 自定义 Dropbox App Key…」打开 `DropboxAppKeyDialog`，展示当前内置/自定义/未配置状态、输入框、只读可复制回调 `keeva://auth/dropbox`、保存与恢复默认。本机库不显示来源标签，远端库仅在库选择器与最近列表显示无底色的轻量 `WebDAV` / `Dropbox` 标记。
 - **浏览、新建与恢复**：远端目录只投影文件夹与 `.kdbx` 文件，空目录提供「在此新建密码库」主按钮并预选该目录；新建库表单「存储位置」支持切换本机或已连接远端来源（密钥文件仍只选本机）。`AuthExpired` 原位引导重新授权并在成功后由 Rust 自动接续核对，无需二次点击重试；`NetworkUnavailable` 且存在缓存时提供「以只读离线缓存打开」，进入工作区后顶部显示离线只读横幅并禁用全部写命令。
 
 ### 工作区、编辑器、TOTP 与密码生成器

@@ -11,7 +11,7 @@
 #include "platform_channel_handlers.h"
 #include "utils.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 namespace {
 
@@ -1168,4 +1168,4 @@ void PlatformChannel::DispatchMethod(
   }
 }
 
-}  // namespace keelune::win
+}  // namespace keeva::win

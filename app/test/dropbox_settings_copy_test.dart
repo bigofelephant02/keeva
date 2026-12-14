@@ -57,7 +57,7 @@ void main() {
           tester.widget<KButton>(remoteKey('dropbox-app-key-save')).onPressed,
           isNotNull,
         );
-        expect(find.text('keelune://auth/dropbox'), findsOneWidget);
+        expect(find.text('keeva://auth/dropbox'), findsOneWidget);
         await tapRemote(tester, 'dropbox-copy-redirect');
         expect(remoteKey('dropbox-app-key-feedback'), findsOneWidget);
 

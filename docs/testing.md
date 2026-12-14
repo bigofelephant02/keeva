@@ -54,18 +54,18 @@
 | 代码生成 | `make frb` | 重新生成 `flutter_rust_bridge` Rust/Dart 绑定并执行 `cargo fmt` 与 `dart format`。 |
 | macOS 构建与打包 | `make sync-macos-signing` | 从 `.signing.env` 同步生成 git 忽略的 `LocalSigning.xcconfig`（未配置时回退 `-` ad-hoc 签名）。 |
 | macOS 构建与打包 | `make build-rust` | 编译 macOS 链接的 `target/release/libkeeva_facade.a`（关闭 strip 规避 `rust-lang/rust#157750`）。 |
-| macOS 构建与打包 | `make build-macos` | 同步签名并重编 `build-rust` 后，构建 macOS Debug `Keelune.app`。 |
-| macOS 构建与打包 | `make build-macos-release` | 同步签名并重编 `build-rust` 后，构建 macOS Release `Keelune.app`。 |
-| macOS 构建与打包 | `make package-macos` | 将现有 Release `Keelune.app` 与系统级 Chrome Native Messaging 主机清单打包为 `Keelune.pkg`。 |
+| macOS 构建与打包 | `make build-macos` | 同步签名并重编 `build-rust` 后，构建 macOS Debug `Keeva.app`。 |
+| macOS 构建与打包 | `make build-macos-release` | 同步签名并重编 `build-rust` 后，构建 macOS Release `Keeva.app`。 |
+| macOS 构建与打包 | `make package-macos` | 将现有 Release `Keeva.app` 与系统级 Chrome Native Messaging 主机清单打包为 `Keeva.pkg`。 |
 | macOS 构建与打包 | `make test-package-macos` | 先执行 `package-macos`，再解包校验应用签名（要求实名叶证书）、清单内容与安装路径。 |
 | Android 构建 | `make build-rust-android` | 交叉编译 `aarch64-linux-android` 的 `libkeeva_facade.so`，写入 `jniLibs/arm64-v8a` 并用 `llvm-readelf` 校验 16 KB 页对齐。 |
 | Android 构建 | `make build-android` | 先执行 `build-rust-android`，再构建仅含 `arm64-v8a` ABI 的 Android Debug APK。 |
 | Android 构建 | `make build-android-release` | 先执行 `build-rust-android`，再使用外部正式签名配置构建 `arm64-v8a` Release APK（未配正式签名时明确拒绝回退 debug 签名）。 |
 | 评审与本机运维 | `make shots` | 在 macOS 加载系统 SF / 苹方字体，无窗口渲染 UI 评审截图到 `target/shots`。 |
 | 评审与本机运维 | `make test-ui` | 生成合成密码库并在 macOS Runner 真实窗口运行 `integration_test`（会抢焦点，仅按需执行）。 |
-| 评审与本机运维 | `make register-chrome-dev` | 将开发版 `Keelune.app` 写入当前用户的 Chrome Native Messaging 主机清单。 |
+| 评审与本机运维 | `make register-chrome-dev` | 将开发版 `Keeva.app` 写入当前用户的 Chrome Native Messaging 主机清单。 |
 | 评审与本机运维 | `make unregister-chrome-dev` | 移除开发用用户级 Chrome 主机清单（验收系统级 PKG 清单前须先注销）。 |
-| 评审与本机运维 | `make uninstall-macos` | 移除已安装的 `/Applications/Keelune.app` 与系统级 Chrome 主机清单（须先获用户授权）。 |
+| 评审与本机运维 | `make uninstall-macos` | 移除已安装的 `/Applications/Keeva.app` 与系统级 Chrome 主机清单（须先获用户授权）。 |
 
 ## 5. Hook、UI 静态门禁与维护
 
@@ -75,6 +75,6 @@
 
 ## 6. 本地 Release、签名与边界
 
-- **本地签名配置**：macOS 与 Android 签名变量统一存放在仓库根目录 `.signing.env`（模板 `.signing.env.example`，git 忽略，建议权限 `0600`），私钥与证书放在仓库外 `~/.signing/`。首次配置可分别运行 `tools/macos/setup_signing.sh`（填写 `KEELUNE_MACOS_SIGN_IDENTITY`）与 `tools/android/setup_signing.sh`（填写 `KEELUNE_ANDROID_*`）。
+- **本地签名配置**：macOS 与 Android 签名变量统一存放在仓库根目录 `.signing.env`（模板 `.signing.env.example`，git 忽略，建议权限 `0600`），私钥与证书放在仓库外 `~/.signing/`。首次配置可分别运行 `tools/macos/setup_signing.sh`（填写 `KEEVA_MACOS_SIGN_IDENTITY`）与 `tools/android/setup_signing.sh`（填写 `KEEVA_ANDROID_*`）。
 - **交付纪律**：不自动覆盖正式应用，默认不启动应用抢焦点；编译、FRB 生成与打包串行执行避免争锁；保留的构建与运行日志不入库且严禁含密码、字段、投影、路径书签或令牌。
 - **检查通过不代表什么**：自动化门禁的能力边界以 [AGENTS.md「检查通过不代表什么」](../AGENTS.md#检查通过不代表什么) 为准；声称真机、签名、系统服务或互操作成立必须附上实际执行的本地 Release 或人工验收记录。

@@ -3,7 +3,7 @@ Copyright (c) Xiaomi Inc. All rights reserved.
 
 MiSans is licensed for free personal and commercial use under the
 Xiaomi MiSans Font Intellectual Property License Agreement.
-Included in Keelune as a character-subsetted UI asset (MiSans 10k)
+Included in Keeva as a character-subsetted UI asset (MiSans 10k)
 without modifying any glyph outlines or metrics; OS/2 usWeightClass
 values are normalized to 400 (Regular), 500 (Medium), and 600 (SemiBold)
 for Flutter weight matching.

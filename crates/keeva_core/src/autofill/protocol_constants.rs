@@ -25,7 +25,7 @@ pub const TOTP_MAX_DIGITS: usize = 8;
 pub const MAX_PENDING_REQUESTS: usize = 64;
 
 pub const EXTENSION_ORIGIN: &str = "chrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/";
-pub const NATIVE_HOST: &str = "tech.taicheng.keelune";
+pub const NATIVE_HOST: &str = "tech.taicheng.keeva";
 
 pub const COLOR_STYLES: &[&str] = &["ocean", "violet", "emerald", "terracotta", "amber", "berry"];
 pub const APPEARANCE_MODES: &[&str] = &["system", "light", "dark"];

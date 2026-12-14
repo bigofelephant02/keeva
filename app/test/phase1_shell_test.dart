@@ -804,7 +804,7 @@ class _Phase1MockApi implements RustLibApi {
     randomClassesCalls.add(classes);
     return GeneratorCandidateView(
       id: BigInt.from(++_candidateSerial),
-      value: 'Keelune-Syn-$_candidateSerial',
+      value: 'Keeva-Syn-$_candidateSerial',
       entropyBits: 64,
     );
   }

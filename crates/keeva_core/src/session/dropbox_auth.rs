@@ -170,7 +170,7 @@ impl Core {
         effects.push(Effect::OpenWebAuth {
             token,
             auth_url,
-            callback_scheme: "keelune".into(),
+            callback_scheme: "keeva".into(),
         });
         Ok(Reply {
             effects,

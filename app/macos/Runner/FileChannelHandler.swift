@@ -22,12 +22,12 @@ final class FileChannelHandler: PlatformMethodHandling {
     drops: DroppedFileHandles = DroppedFileHandles(),
     panels: FilePanelPresenting,
     readQueue: DispatchQueue = DispatchQueue(
-      label: "tech.taicheng.keelune.file-access.read",
+      label: "tech.taicheng.keeva.file-access.read",
       qos: .userInitiated,
       attributes: .concurrent
     ),
     writeQueue: DispatchQueue = DispatchQueue(
-      label: "tech.taicheng.keelune.file-access.write",
+      label: "tech.taicheng.keeva.file-access.write",
       qos: .userInitiated
     ),
     supportDirectoryProvider: @escaping () throws -> String = {

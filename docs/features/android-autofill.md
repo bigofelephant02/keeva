@@ -12,9 +12,9 @@
 
 ## 1. 接入范围与只读边界
 
-1. **双服务只读接入**：同时注册 `KeeluneAutofillService`（`BIND_AUTOFILL_SERVICE`，支持 Inline Suggestion）与 `KeeluneCredentialProviderService`（`BIND_CREDENTIAL_PROVIDER_SERVICE`，仅声明 `TYPE_PASSWORD_CREDENTIAL`，不声明 Passkey）。
+1. **双服务只读接入**：同时注册 `KeevaAutofillService`（`BIND_AUTOFILL_SERVICE`，支持 Inline Suggestion）与 `KeevaCredentialProviderService`（`BIND_CREDENTIAL_PROVIDER_SERVICE`，仅声明 `TYPE_PASSWORD_CREDENTIAL`，不声明 Passkey）。
 2. **只读不写库**：`AutofillService.onSaveRequest` 与 `CredentialProviderService.onBeginCreateCredentialRequest` 不写入密码库；后者直接返回不支持异常。
-3. **自填充拦截**：Rust 对宿主自身包名 `tech.taicheng.keelune` 直接返回空结果，宿主不重复判断。
+3. **自填充拦截**：Rust 对宿主自身包名 `tech.taicheng.keeva` 直接返回空结果，宿主不重复判断。
 
 ## 2. 层级边界与通道隔离
 
@@ -22,12 +22,12 @@
 | --- | --- | --- |
 | `keeva_core`（`autofill::system`） | 严格匹配、浏览器包名与签名白名单、自填充排除、字段优先级、来源解析、HTTPS 防降级、候选摘要、TOTP 计算、确认与单次释放、`epoch/generation` 及超时撤销。 | 平台 `cfg`、`unsafe`、Android SDK 类型、读取未保存草稿。 |
 | `keeva_facade`（FRB + `android_autofill_jni`） | 转换类型化请求与 JNI 数据；向 OS 提供 Rust 白名单 JSON；用 `Zeroizing<String>` 承载释放明文并在写入 `JString` 后立即清零。 | 业务匹配、确认判定、流程分流、明文日志。 |
-| Android 宿主（`KeeluneAutofillService`、`KeeluneCredentialProviderService`、`AutofillActivity`、`AssistStructureParser`、`SystemFillBridge`） | 提取字段提示与 OS 来源事实，调用类型化 Rust 入口，构造摘要响应，提交填充结果并回报类型化事实。专用通道 `keeva/system_fill` 与通用平台通道隔离。 | 在摘要响应中放入密码或 TOTP；在通用平台通道登记填充业务方法；自行匹配来源或推断确认状态。 |
+| Android 宿主（`KeevaAutofillService`、`KeevaCredentialProviderService`、`AutofillActivity`、`AssistStructureParser`、`SystemFillBridge`） | 提取字段提示与 OS 来源事实，调用类型化 Rust 入口，构造摘要响应，提交填充结果并回报类型化事实。专用通道 `keeva/system_fill` 与通用平台通道隔离。 | 在摘要响应中放入密码或 TOTP；在通用平台通道登记填充业务方法；自行匹配来源或推断确认状态。 |
 | Flutter（`autofillMain`、`AutofillFlowPage`、`AutofillSettings`、`android_fill_bridge.dart`） | 呈现 Rust 的解锁、候选、来源确认与完成状态，提交用户选择，展示服务启用状态与系统设置跳转。 | 存储凭据、解析 KDBX、匹配来源、判定过期或自行重试释放。 |
 
 ```mermaid
 flowchart LR
-    os["Android Autofill / Credential Manager"] <--> svc["KeeluneAutofillService / KeeluneCredentialProviderService"]
+    os["Android Autofill / Credential Manager"] <--> svc["KeevaAutofillService / KeevaCredentialProviderService"]
     svc -->|类型化请求| core["keeva_core::autofill::system"]
     svc -->|PendingIntent 仅含摘要与 token| act["AutofillActivity"]
     act <-->|请求与回执| core
@@ -54,7 +54,7 @@ flowchart LR
 
 ## 5. 真机人工验收项
 
-- 在 Android 14+ 系统设置中启用 Keelune 自动填充服务与凭据提供者。
+- 在 Android 14+ 系统设置中启用 Keeva 自动填充服务与凭据提供者。
 - 验证原生应用（`androidapp://<pkg>`）锁库解锁填充、已解锁直接填充与手动搜索后的来源确认。
 - 验证白名单浏览器自动匹配，以及 `http://` 页面对 `https://` 条目的防降级拒绝。
 - 验证 Android 14+ Credential Manager 选择器展示候选、认证与回填。

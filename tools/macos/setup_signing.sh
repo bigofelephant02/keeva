@@ -93,7 +93,7 @@ run_wizard() {
 
 TOTAL_STAGES=3
 
-banner "Keelune macOS Self-Signed Code Signing Setup"
+banner "Keeva macOS Self-Signed Code Signing Setup"
 
 stage "1 · Check tools and prepare ~/.signing/macos/backups"
 for tool in codesign security; do
@@ -110,7 +110,7 @@ say "Signing certificates live in the macOS login keychain; .p12 backups go here
 pause "Press Enter to inspect your login keychain certificates"
 
 stage "2 · Locate or create a local Code Signing certificate"
-DEFAULT_CERT="Local Codesign - Keelune"
+DEFAULT_CERT="Local Codesign - Keeva"
 while true; do
   IDENTITIES=$(security find-identity -v -p codesigning || true)
   printf '%s\n' "$IDENTITIES" | sed 's/^/  /'
@@ -143,7 +143,7 @@ if [[ -z "$MATCH_HASH" ]]; then
 fi
 printf '  %s✓ found%s %s (%s)\n' "$GREEN" "$RESET" "$CERT_NAME" "$MATCH_HASH"
 
-BACKUP_FILE="${BACKUP_DIR}/keelune-codesign.p12"
+BACKUP_FILE="${BACKUP_DIR}/keeva-codesign.p12"
 if [[ ! -f "$BACKUP_FILE" ]]; then
   note "Reminder: export '$CERT_NAME' (cert + private key) from Keychain Access as:"
   note "  $BACKUP_FILE"
@@ -160,15 +160,15 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SIGNING_ENV="${ROOT_DIR}/.signing.env"
 [[ -e "$SIGNING_ENV" ]] || (umask 077 && : > "$SIGNING_ENV")
 tmp=$(mktemp)
-grep -vE "^KEELUNE_MACOS_SIGN_IDENTITY=" "$SIGNING_ENV" > "$tmp" || true
+grep -vE "^KEEVA_MACOS_SIGN_IDENTITY=" "$SIGNING_ENV" > "$tmp" || true
 sq="'\\''"
-printf "KEELUNE_MACOS_SIGN_IDENTITY='%s'\n" "${CERT_NAME//\'/$sq}" >> "$tmp"
+printf "KEEVA_MACOS_SIGN_IDENTITY='%s'\n" "${CERT_NAME//\'/$sq}" >> "$tmp"
 cat "$tmp" > "$SIGNING_ENV"
 rm -f "$tmp"
 chmod 600 "$SIGNING_ENV"
 python3 "${ROOT_DIR}/tools/macos/sync_signing.py" --env-file "$SIGNING_ENV"
 WRITTEN_ENV+=("$SIGNING_ENV")
-printf '  %s✓ wrote%s KEELUNE_MACOS_SIGN_IDENTITY → %s (mode 0600)\n' "$GREEN" "$RESET" "$SIGNING_ENV"
+printf '  %s✓ wrote%s KEEVA_MACOS_SIGN_IDENTITY → %s (mode 0600)\n' "$GREEN" "$RESET" "$SIGNING_ENV"
 say "Certificate SHA-1: $MATCH_HASH"
 note "Next commands:"
 note "  make build-macos-release"

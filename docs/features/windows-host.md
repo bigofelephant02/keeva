@@ -50,7 +50,7 @@
 
 | 能力 | Windows 映射与验收条件 |
 | --- | --- |
-| `applicationSupportDirectory` | 使用系统当前用户 LocalAppData 的 Keelune 子目录，不用漫游目录。安全信封与缓存不得进入日志或安装包。 |
+| `applicationSupportDirectory` | 使用系统当前用户 LocalAppData 的 Keeva 子目录，不用漫游目录。安全信封与缓存不得进入日志或安装包。 |
 | `pickOpenFile` / `pickSaveFile` | `IFileOpenDialog` / `IFileSaveDialog` 返回系统显示名与不透明引用/临时授权。选择保存位置时不创建空文件。目标去重身份与文件内容身份分开。 |
 | `createReference` / `releaseReference` / `discardHandle` | 仅为文件拖入句柄签发引用、释放引用、归还未消费句柄。不可在平台解释产品流程。 |
 | `readFile` | 用同一打开句柄按 `maxBytes` 限读，返回字节、稳定文件身份与可写事实。文件身份考虑卷身份和 `FILE_ID_INFO`，不用大小或修改时间代替。 |
@@ -65,7 +65,7 @@
 | `setStatusItem` | `Shell_NotifyIconW` 安装、更新或移除托盘。左键/双击原样提交 `primaryReference`；右键用 `CreatePopupMenu` / `TrackPopupMenuEx`，按 `separatorBefore` 分组，只返回动作引用。宿主不按 ID 推导，系统决定菜单外观。 |
 | `activateWindow` / `hideWindow` / `requestApplicationTermination` | 显示、隐藏或发起系统退出请求。没有业务批准权，不能在窗口销毁前绕过 Rust 排空。 |
 | `openURL` / `revealInFileManager` | `ShellExecuteW` 只接受 HTTP/HTTPS；`SHOpenFolderAndSelectItems` 定位文件。URI 授权另走 `openWebAuth`。 |
-| `openWebAuth` | 默认浏览器加 `keelune://` 回调。宿主只交回原始 URL、取消或失败，PKCE/state/准确 redirect 验证归 Rust。接入前置条件见 §6。 |
+| `openWebAuth` | 默认浏览器加 `keeva://` 回调。宿主只交回原始 URL、取消或失败，PKCE/state/准确 redirect 验证归 Rust。接入前置条件见 §6。 |
 | `localIpcListen` / `localIpcStop` / `localIpcSend` / `localIpcClose` | 将共享逻辑 endpoint 映射为当前用户 Named Pipe；四项只启停、发帧与关连接。信任边界见 §7。 |
 
 桌面 UI 通道复用 `openWindow`、`closeWindow`、`stateChanged`、`windowInsets`、`windowInsetsChanged`、`windowWillClose`、拖动与标题栏双击，以及共享关闭协调器的端口。`setMenuItems` 仅适用于 macOS 系统菜单栏，Windows 用统一桌面快捷键与自包含托盘动作。`setSecureInputActive` 没有可等价的 Windows 能力，不能伪装成功；首版不调用该端口。
@@ -113,10 +113,10 @@ Windows 采用 CNG `MS_PLATFORM_CRYPTO_PROVIDER` 的本机 TPM 不可导出 RSA-
 
 ## 7. Chrome 本地桥接与安装器
 
-- 新增独立 `KeeluneNativeMessagingHost.exe`，只在 Chrome stdio 帧与管道帧之间转发字节。配对、Noise、凭证释放和 epoch 撤销继续复用 Rust。
-- 管道使用当前用户 DACL 与 `PIPE_REJECT_REMOTE_CLIENTS`。双方持有对端进程句柄，核验 SID、同目录与预期程序名称。采用可信 CA 签名发行时，还须核验发布者与匹配的叶证书 SHA-1；泛化 Authenticode 成功不等于可信 Keelune 对端。
+- 新增独立 `KeevaNativeMessagingHost.exe`，只在 Chrome stdio 帧与管道帧之间转发字节。配对、Noise、凭证释放和 epoch 撤销继续复用 Rust。
+- 管道使用当前用户 DACL 与 `PIPE_REJECT_REMOTE_CLIENTS`。双方持有对端进程句柄，核验 SID、同目录与预期程序名称。采用可信 CA 签名发行时，还须核验发布者与匹配的叶证书 SHA-1；泛化 Authenticode 成功不等于可信 Keeva 对端。
 - 须防 PID 复用、可执行路径替换、管道抢占与越权连接。采用可信 CA 签名发行时，证书轮换与升级的信任策略须前置设计，不能接受任意受信发布者。无证书模式的同用户安全缺口须如实记录。
-- 安装器写入 `keelune://` 协议和 `Software\Google\Chrome\NativeMessagingHosts\tech.taicheng.keelune` 清单位置。固定助手绝对路径与 `allowed_origins` 必须和扩展 ID 一致；验证注册表位数、升级、卸载与残留清单。
+- 安装器写入 `keeva://` 协议和 `Software\Google\Chrome\NativeMessagingHosts\tech.taicheng.keeva` 清单位置。固定助手绝对路径与 `allowed_origins` 必须和扩展 ID 一致；验证注册表位数、升级、卸载与残留清单。
 - Windows GitHub 开源包采用无证书、无 Authenticode 签名模式，不要求用户安装自签名根证书。现行未签名态以同用户 SID、同安装目录与精确文件名核验对端，不提供发布者身份或同用户防替换保证。未来可接入可信 CA 签名，主程序与助手必须使用同一叶证书。
 - 安装器制作后解包校验架构、文件、清单、路径与 SHA-256；若采用签名还须校验信任链。双范围、升级与卸载规则见[桌面安装器规范](installer.md)。这些均待实现与验收，不通过自动启动正式应用代替校验。
 

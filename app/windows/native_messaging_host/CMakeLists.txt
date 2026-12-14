@@ -1,19 +1,19 @@
 cmake_minimum_required(VERSION 3.14)
 project(native_messaging_host LANGUAGES CXX)
 
-add_executable(KeeluneNativeMessagingHost
+add_executable(KeevaNativeMessagingHost
   "main.cpp"
   "../runner/local_ipc_transport.cpp"
   "../runner/utils.cpp"
 )
 
-apply_standard_settings(KeeluneNativeMessagingHost)
+apply_standard_settings(KeevaNativeMessagingHost)
 
-target_compile_definitions(KeeluneNativeMessagingHost PRIVATE "NOMINMAX")
-target_include_directories(KeeluneNativeMessagingHost PRIVATE
+target_compile_definitions(KeevaNativeMessagingHost PRIVATE "NOMINMAX")
+target_include_directories(KeevaNativeMessagingHost PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/../runner"
 )
-target_link_libraries(KeeluneNativeMessagingHost PRIVATE
+target_link_libraries(KeevaNativeMessagingHost PRIVATE
   "advapi32.lib"
   "bcrypt.lib"
   "crypt32.lib"
@@ -21,7 +21,7 @@ target_link_libraries(KeeluneNativeMessagingHost PRIVATE
   "wintrust.lib"
 )
 
-set_target_properties(KeeluneNativeMessagingHost PROPERTIES
+set_target_properties(KeevaNativeMessagingHost PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/runner/Debug"
   RUNTIME_OUTPUT_DIRECTORY_PROFILE "${CMAKE_BINARY_DIR}/runner/Profile"
   RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/runner/Release"

@@ -2716,7 +2716,7 @@ fn dropbox_authorization(fixture: &Fixture) -> (keeva_platform::Token, url::Url)
     else {
         panic!("Dropbox authorization must schedule wake timer before OpenWebAuth");
     };
-    assert_eq!(callback_scheme, "keelune");
+    assert_eq!(callback_scheme, "keeva");
     let url = url::Url::parse(auth_url).unwrap();
     assert_eq!(
         url.origin().ascii_serialization(),
@@ -2726,10 +2726,7 @@ fn dropbox_authorization(fixture: &Fixture) -> (keeva_platform::Token, url::Url)
     let fields: std::collections::HashMap<_, _> = url.query_pairs().collect();
     assert_eq!(fields.get("client_id").unwrap(), "synthetic-client-id");
     assert_eq!(fields.get("response_type").unwrap(), "code");
-    assert_eq!(
-        fields.get("redirect_uri").unwrap(),
-        "keelune://auth/dropbox"
-    );
+    assert_eq!(fields.get("redirect_uri").unwrap(), "keeva://auth/dropbox");
     assert_eq!(fields.get("code_challenge_method").unwrap(), "S256");
     assert_eq!(fields.get("token_access_type").unwrap(), "offline");
     assert!(
@@ -2742,7 +2739,7 @@ fn dropbox_authorization(fixture: &Fixture) -> (keeva_platform::Token, url::Url)
 
 fn dropbox_callback(url: &url::Url) -> String {
     let state = url.query_pairs().find(|(key, _)| key == "state").unwrap().1;
-    let mut callback = url::Url::parse("keelune://auth/dropbox").unwrap();
+    let mut callback = url::Url::parse("keeva://auth/dropbox").unwrap();
     callback
         .query_pairs_mut()
         .append_pair("state", &state)
@@ -2781,11 +2778,11 @@ fn dropbox_core_cycle1_authorization_is_bound_and_publishes_only_durable_credent
         let mut callback = dropbox_callback(&authorize);
         match scenario {
             "wrong-state" => {
-                callback = "keelune://auth/dropbox?state=wrong&code=synthetic-code".into()
+                callback = "keeva://auth/dropbox?state=wrong&code=synthetic-code".into()
             }
             "wrong-host" => callback = callback.replace("//auth/", "//other/"),
             "wrong-path" => callback = callback.replace("/dropbox?", "/other?"),
-            "wrong-scheme" => callback = callback.replace("keelune:", "other:"),
+            "wrong-scheme" => callback = callback.replace("keeva:", "other:"),
             "duplicate-code" => callback.push_str("&code=other-code"),
             "duplicate-state" => callback.push_str("&state=other-state"),
             "late-callback" => {
@@ -2864,7 +2861,7 @@ fn dropbox_core_cycle1_authorization_is_bound_and_publishes_only_durable_credent
         assert_eq!(form.get("client_id").unwrap(), "synthetic-client-id");
         assert_eq!(form.get("code").unwrap(), "synthetic-code");
         assert_eq!(form.get("grant_type").unwrap(), "authorization_code");
-        assert_eq!(form.get("redirect_uri").unwrap(), "keelune://auth/dropbox");
+        assert_eq!(form.get("redirect_uri").unwrap(), "keeva://auth/dropbox");
         assert!(!form.contains_key("client_secret"));
         let verifier = form.get("code_verifier").unwrap();
         assert_eq!(

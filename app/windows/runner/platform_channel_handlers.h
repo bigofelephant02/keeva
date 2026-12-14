@@ -17,7 +17,7 @@
 #include "screen_capture.h"
 #include "tray_icon.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 const flutter::EncodableMap* AsArgMap(const flutter::EncodableValue* value);
 std::optional<std::string> GetStringArg(const flutter::EncodableMap* map, const char* key);
@@ -90,6 +90,6 @@ void HandleCaptureScreenImageCall(
     const AsyncRunner& run_async,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_PLATFORM_CHANNEL_HANDLERS_H_

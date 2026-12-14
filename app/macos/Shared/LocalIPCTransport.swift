@@ -6,14 +6,14 @@ import Security
 /// The helper and the app use Chrome's four-byte, little-endian frame boundary.
 enum LocalIPCTransport {
   static let maxFrameSize = 96 * 1024
-  static let ipcHomeRelativeDirectory = "/Library/Caches/tech.taicheng.keelune.ipc"
+  static let ipcHomeRelativeDirectory = "/Library/Caches/tech.taicheng.keeva.ipc"
   // XNU kern/cs_blobs.h dynamic cs_flags exposed via kSecCodeInfoStatus.
   static let dynamicStatusGetTaskAllowFlag: UInt32 = 0x0000_0004
   static let dynamicStatusRuntimeFlag: UInt32 = 0x0001_0000
 
   enum Peer: String {
-    case app = "tech.taicheng.keelune"
-    case helper = "tech.taicheng.keelune.bridge"
+    case app = "tech.taicheng.keeva"
+    case helper = "tech.taicheng.keeva.bridge"
   }
 
   static func peerRequirementString(for peer: Peer, leafSHA1: String) -> String? {

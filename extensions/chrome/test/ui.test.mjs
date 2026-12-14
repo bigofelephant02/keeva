@@ -48,7 +48,7 @@ class TestElement {
 function fixture(opts = {}) {
   const doc = { createElement: tag => new TestElement(tag, doc) };
   const root = doc.createElement('div');
-  const menu = KeeluneUI.mount(root, { origin: 'https://login.example', fieldSet: 'usernamePassword', ...opts });
+  const menu = KeevaUI.mount(root, { origin: 'https://login.example', fieldSet: 'usernamePassword', ...opts });
   const button = name => root.descendants().find(node => node.tag === 'button' && (node.text.includes(name) || node.attrs['aria-label']?.includes(name)));
   return { root, doc, menu, button };
 }
@@ -136,12 +136,12 @@ test('desktop approval restores the account action only for its pending request'
   });
   menu.show({ status: 'pairing', pairingId: 'fixture-pair' });
   menu.pairingEnded({ status: 'paired', pairingId: 'older-request' });
-  assert.ok(root.text.includes('请在 Keelune 中允许连接'));
+  assert.ok(root.text.includes('请在 Keeva 中允许连接'));
   assert.ok(!button('查看账号'));
   menu.pairingEnded({ status: 'paired', pairingId: 'fixture-pair' });
   button('查看账号').emit('click');
   await settle();
-  button('打开 Keelune').emit('click');
+  button('打开 Keeva').emit('click');
   await settle();
   assert.ok(button('Fixture'));
 });
@@ -167,11 +167,11 @@ test('the menu and field button use the same validated client appearance', () =>
   const { menu, root } = fixture();
   const fieldButton = new TestElement('button', root.ownerDocument);
   const appearance = { colorStyle: 'emerald', appearanceMode: 'dark', iconPack: 'solar', surfaceMaterial: 'standard' };
-  KeeluneUI.applyAppearance(fieldButton, appearance);
+  KeevaUI.applyAppearance(fieldButton, appearance);
   menu.show({ ...ready(), appearance });
   assert.deepEqual(root.children[0].dataset, fieldButton.dataset);
   assert.deepEqual(fieldButton.dataset, { klColor: 'emerald', klTheme: 'dark', klIcons: 'solar', klMaterial: 'standard' });
-  KeeluneUI.applyAppearance(fieldButton, { appearanceMode: 'unknown' });
+  KeevaUI.applyAppearance(fieldButton, { appearanceMode: 'unknown' });
   assert.equal(fieldButton.dataset.klTheme, 'system');
   assert.equal(fieldButton.dataset.klColor, 'ocean');
 });
@@ -185,7 +185,7 @@ test('an approval that arrives before the opening response still updates the men
 });
 
 test('users can request pairing from the unpaired and revoked menus', async () => {
-  for (const [status, label] of [['unpaired', '连接 Keelune'], ['revoked', '重新连接']]) {
+  for (const [status, label] of [['unpaired', '连接 Keeva'], ['revoked', '重新连接']]) {
     const requests = [];
     const { menu, button } = fixture({ retry: async params => { requests.push(params); return ready(); } });
     menu.show({ status });
@@ -201,7 +201,7 @@ test('hostChanged warns the user and requires explicit trusted click to reset an
   const requests = [];
   const { menu, root, button } = fixture({ retry: async params => { requests.push(params); return ready(); } });
   menu.show({ status: 'hostChanged' });
-  assert.ok(root.text.includes('Keelune 主机身份已变更'));
+  assert.ok(root.text.includes('Keeva 主机身份已变更'));
   button('重置并重新配对').emit('click', { isTrusted: false });
   assert.deepEqual(requests, []);
   button('重置并重新配对').emit('click');
@@ -306,7 +306,7 @@ test('state changes update headings, semantics and empty candidate labels', () =
   const { menu, root, button } = fixture({ surface: 'popup', webTotp() {} });
   const heading = () => root.descendants().find(el => el.className === 'kl-heading').text;
   menu.show({ status: 'locked' });
-  assert.equal(heading(), 'Keelune');
+  assert.equal(heading(), 'Keeva');
   menu.show({ status: 'webTotpLocked' });
   assert.equal(heading(), '绑定网页验证码');
   menu.show({ status: 'hostChanged' });
@@ -420,7 +420,7 @@ test('web OTP wait and lock views expose explicit cancellation and their dedicat
   await settle();
   assert.deepEqual(calls, ['cancel']);
   menu.show({ status: 'webTotpLocked' });
-  button('打开 Keelune').emit('click');
+  button('打开 Keeva').emit('click');
   await settle();
   assert.deepEqual(calls, ['cancel', 'unlock']);
   assert.ok(button('取消'));
@@ -495,24 +495,24 @@ test('inline account menus never expose page capture even with a callback', () =
   assert.equal(begins, 0);
 });
 
-test('brand image and appearance choices use KeeluneAssets with safe fallbacks', async () => {
-  const prevAssets = globalThis.KeeluneAssets;
+test('brand image and appearance choices use KeevaAssets with safe fallbacks', async () => {
+  const prevAssets = globalThis.KeevaAssets;
   try {
-    delete globalThis.KeeluneAssets;
+    delete globalThis.KeevaAssets;
     const fallback = fixture();
     const fallbackBrand = fallback.root.descendants().find(node => node.tag === 'img');
     assert.equal(fallbackBrand.src, 'brand.png');
 
     await import('../ui_assets.g.js');
-    assert.ok(globalThis.KeeluneAssets?.brandUrl?.startsWith('data:image/png;base64,'));
-    assert.ok(globalThis.KeeluneAssets?.css?.includes('.kl-panel[aria-busy="true"] button { cursor: progress; }'));
+    assert.ok(globalThis.KeevaAssets?.brandUrl?.startsWith('data:image/png;base64,'));
+    assert.ok(globalThis.KeevaAssets?.css?.includes('.kl-panel[aria-busy="true"] button { cursor: progress; }'));
     const withAssets = fixture();
     const assetBrand = withAssets.root.descendants().find(node => node.tag === 'img');
-    assert.equal(assetBrand.src, globalThis.KeeluneAssets.brandUrl);
+    assert.equal(assetBrand.src, globalThis.KeevaAssets.brandUrl);
 
     const customTarget = new TestElement('div', withAssets.doc);
-    globalThis.KeeluneAssets = Object.freeze({
-      ...globalThis.KeeluneAssets,
+    globalThis.KeevaAssets = Object.freeze({
+      ...globalThis.KeevaAssets,
       appearance: {
         colorStyle: ['custom-color'],
         appearanceMode: ['custom-mode'],
@@ -520,7 +520,7 @@ test('brand image and appearance choices use KeeluneAssets with safe fallbacks',
         surfaceMaterial: ['custom-material'],
       },
     });
-    KeeluneUI.applyAppearance(customTarget, { colorStyle: 'ocean', appearanceMode: 'custom-mode' });
+    KeevaUI.applyAppearance(customTarget, { colorStyle: 'ocean', appearanceMode: 'custom-mode' });
     assert.deepEqual(customTarget.dataset, {
       klColor: 'custom-color',
       klTheme: 'custom-mode',
@@ -528,8 +528,8 @@ test('brand image and appearance choices use KeeluneAssets with safe fallbacks',
       klMaterial: 'custom-material',
     });
   } finally {
-    if (prevAssets === undefined) delete globalThis.KeeluneAssets;
-    else globalThis.KeeluneAssets = prevAssets;
+    if (prevAssets === undefined) delete globalThis.KeevaAssets;
+    else globalThis.KeevaAssets = prevAssets;
   }
 });
 
@@ -576,7 +576,7 @@ test('web OTP error views map all 20 codes accurately and distinguish cancelled 
 
   const expectedErrors = [
     ['saveFailed', '无法保存验证码', '保存失败，修改尚未保存。', true],
-    ['busy', 'Keelune 正忙', '正在处理，请稍后重试。', true],
+    ['busy', 'Keeva 正忙', '正在处理，请稍后重试。', true],
     ['readbackUncertain', '保存结果待确认', '无法确认保存结果，未填入验证码。', false],
     ['readOnly', '无法保存验证码', '密码库为只读，无法保存。', false],
     ['draftActive', '无法保存验证码', '有未保存的编辑草稿，请先处理。', false],
@@ -634,22 +634,22 @@ test('unlock and retry show transient visible waiting feedback and restore on co
   });
 
   menu.show({ status: 'locked' });
-  const unlockBtn = button('打开 Keelune');
+  const unlockBtn = button('打开 Keeva');
   unlockBtn.emit('click');
   assert.equal(root.children[0].getAttribute('aria-busy'), 'true');
   assert.equal(unlockBtn.getAttribute('aria-disabled'), 'true');
   assert.ok(root.descendants().some(node => node.className === 'kl-loading' && node.getAttribute('role') === 'status'));
-  assert.ok(root.text.includes('正在等待 Keelune 解锁…'));
+  assert.ok(root.text.includes('正在等待 Keeva 解锁…'));
   unlockBtn.emit('click');
   assert.equal(unlockCalls, 1);
 
   resolveUnlock({ status: 'locked' });
   await settle();
   assert.equal(root.children[0].getAttribute('aria-busy'), 'false');
-  assert.ok(!root.text.includes('正在等待 Keelune 解锁…'));
+  assert.ok(!root.text.includes('正在等待 Keeva 解锁…'));
   assert.equal(root.descendants().some(node => node.className === 'kl-loading'), false);
-  assert.equal(button('打开 Keelune').getAttribute('aria-disabled'), undefined);
-  button('打开 Keelune').emit('click');
+  assert.equal(button('打开 Keeva').getAttribute('aria-disabled'), undefined);
+  button('打开 Keeva').emit('click');
   assert.equal(unlockCalls, 2);
   resolveUnlock(ready());
   await settle();
@@ -660,13 +660,13 @@ test('unlock and retry show transient visible waiting feedback and restore on co
   retryBtn.emit('click');
   assert.equal(root.children[0].getAttribute('aria-busy'), 'true');
   assert.equal(retryBtn.getAttribute('aria-disabled'), 'true');
-  assert.ok(root.text.includes('正在连接 Keelune…'));
+  assert.ok(root.text.includes('正在连接 Keeva…'));
   retryBtn.emit('click');
   assert.equal(retryCalls, 1);
   rejectRetry(new Error('offline'));
   await settle();
   assert.equal(root.children[0].getAttribute('aria-busy'), 'false');
-  assert.ok(!root.text.includes('正在连接 Keelune…'));
+  assert.ok(!root.text.includes('正在连接 Keeva…'));
   assert.equal(button('重试连接').getAttribute('aria-disabled'), undefined);
 
   menu.show({ status: 'paired' });
@@ -694,14 +694,14 @@ test('detached focus, destroyed pending unlock, and search race handling remain 
   doc.activeElement = prior;
   const root = doc.createElement('div');
   let resolveUnlock, closed = 0;
-  const menu = KeeluneUI.mount(root, {
+  const menu = KeevaUI.mount(root, {
     origin: 'https://login.example',
     fieldSet: 'usernamePassword',
     unlock: () => new Promise(resolve => { resolveUnlock = resolve; }),
     close: () => { closed++; },
   });
   menu.show({ status: 'locked' });
-  root.descendants().find(n => n.tag === 'button' && n.text.includes('打开 Keelune')).emit('click');
+  root.descendants().find(n => n.tag === 'button' && n.text.includes('打开 Keeva')).emit('click');
   menu.destroy();
   resolveUnlock(ready());
   await settle();
@@ -710,7 +710,7 @@ test('detached focus, destroyed pending unlock, and search race handling remain 
   const root2 = doc.createElement('div');
   let priorFocused = false;
   prior.focus = () => { priorFocused = true; };
-  const menu2 = KeeluneUI.mount(root2, {
+  const menu2 = KeevaUI.mount(root2, {
     origin: 'https://login.example',
     fieldSet: 'usernamePassword',
     close: () => { closed++; },
@@ -725,11 +725,11 @@ test('detached focus, destroyed pending unlock, and search race handling remain 
     unlock: () => new Promise(resolve => { resolveStaleUnlock = resolve; }),
   });
   superseded.menu.show({ status: 'locked' });
-  superseded.button('打开 Keelune').emit('click');
-  assert.ok(superseded.root.text.includes('正在等待 Keelune 解锁…'));
+  superseded.button('打开 Keeva').emit('click');
+  assert.ok(superseded.root.text.includes('正在等待 Keeva 解锁…'));
   superseded.menu.show({ status: 'paired' });
   assert.equal(superseded.root.children[0].getAttribute('aria-busy'), 'false');
-  assert.ok(!superseded.root.text.includes('正在等待 Keelune 解锁…'));
+  assert.ok(!superseded.root.text.includes('正在等待 Keeva 解锁…'));
   resolveStaleUnlock(ready());
   await settle();
   assert.ok(superseded.root.text.includes('Chrome 扩展已连接'));
@@ -752,9 +752,9 @@ test('unlockWebTotp enters webTotpUnlocking waiting state instead of recognition
   });
 
   menu.show({ status: 'webTotpLocked' });
-  button('打开 Keelune').emit('click');
+  button('打开 Keeva').emit('click');
   assert.equal(root.children[0].getAttribute('aria-busy'), 'true');
-  assert.ok(root.text.includes('正在等待 Keelune 解锁…'));
+  assert.ok(root.text.includes('正在等待 Keeva 解锁…'));
   assert.ok(!root.text.includes('正在识别二维码…'));
   assert.ok(button('取消'));
   assert.ok(!button('取消识别'));
@@ -765,13 +765,13 @@ test('unlockWebTotp enters webTotpUnlocking waiting state instead of recognition
   resolveUnlock({ status: 'webTotpPending' });
   await settle();
   assert.ok(root.text.includes('本次请求已取消'));
-  assert.ok(!root.text.includes('请在 Keelune 主窗口确认保存'));
+  assert.ok(!root.text.includes('请在 Keeva 主窗口确认保存'));
 
   menu.show({ status: 'webTotpLocked' });
-  button('打开 Keelune').emit('click');
-  assert.ok(root.text.includes('正在等待 Keelune 解锁…'));
+  button('打开 Keeva').emit('click');
+  assert.ok(root.text.includes('正在等待 Keeva 解锁…'));
   resolveUnlock({ status: 'webTotpPending' });
   await settle();
   assert.equal(root.children[0].getAttribute('aria-busy'), 'false');
-  assert.ok(root.text.includes('请在 Keelune 主窗口确认保存'));
+  assert.ok(root.text.includes('请在 Keeva 主窗口确认保存'));
 });

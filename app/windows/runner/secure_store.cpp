@@ -20,7 +20,7 @@
 #include "utils.h"
 #include "win_com.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 namespace {
 
@@ -32,7 +32,7 @@ constexpr size_t kNonceBytes = 12;
 constexpr size_t kTagBytes = 16;
 constexpr size_t kMaxAccountBytes = 512;
 constexpr size_t kMaxEnvelopeFileBytes = 16ULL * 1024ULL * 1024ULL;
-constexpr wchar_t kTpmKekName[] = L"Keelune.EnvelopeKek.v1";
+constexpr wchar_t kTpmKekName[] = L"Keeva.EnvelopeKek.v1";
 
 std::atomic<uint64_t> g_temp_counter{0};
 
@@ -168,9 +168,9 @@ std::wstring DefaultEnvelopeDirectory() {
   const HRESULT hr = ::SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_CREATE, nullptr, &raw_local);
   CoTaskMemGuard mem_guard(raw_local);
   if (FAILED(hr) || raw_local == nullptr) {
-    return L"Keelune\\envelopes";
+    return L"Keeva\\envelopes";
   }
-  return std::wstring(raw_local) + L"\\Keelune\\envelopes";
+  return std::wstring(raw_local) + L"\\Keeva\\envelopes";
 }
 
 FileResult<std::wstring> Sha256HexWide(std::string_view input) {
@@ -1165,4 +1165,4 @@ FileResult<std::vector<std::string>> WindowsSecureStore::List() {
       std::vector<std::string>(accounts.begin(), accounts.end()));
 }
 
-}  // namespace keelune::win
+}  // namespace keeva::win

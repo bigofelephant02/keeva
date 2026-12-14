@@ -34,7 +34,7 @@ disable-model-invocation: true
    - **补丁与依赖内幕：** 检查 `Cargo.toml` 锁定版本与本地 `vendor/keepass` 补丁源码的实际行为。
 
 4. **将核心安全事实推进到第 4 级实证**
-   针对第 2 步锁定的核心安全事实，编写聚焦合成测试或执行真实检查命令（Cargo 命令带 `KEELUNE_CARGO_ARGS='--config config/cargo-china.toml'`），直接调用被测正式代码并粘贴实跑输出。若无法通过运行代码证明它，必须原样标记为 **`未证实（unproven）`**，绝不用推演散文冒充已证实。面对波及全仓的重大变更，可结合 `/interrogate` 或 `/arena` 多路交叉排查。
+   针对第 2 步锁定的核心安全事实，编写聚焦合成测试或执行真实检查命令（Cargo 命令带 `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'`），直接调用被测正式代码并粘贴实跑输出。若无法通过运行代码证明它，必须原样标记为 **`未证实（unproven）`**，绝不用推演散文冒充已证实。面对波及全仓的重大变更，可结合 `/interrogate` 或 `/arena` 多路交叉排查。
 
 ## 交付结构
 

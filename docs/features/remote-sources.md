@@ -8,7 +8,7 @@
 | --- | --- |
 | D1 | 共享 Rust 执行 HTTP 传输，使用操作系统信任根校验证书链。 |
 | D2 | 在线直连读写加本机只读密文缓存（`OfflineCache`），禁止任何离线写入或待提交草稿队列。 |
-| D3 | 所有远端请求（含局域网地址与每一跳重定向）强制 `https`，无明文放行开关；仅系统网页授权回调允许已注册的自定义协议 `keelune://auth/dropbox`。 |
+| D3 | 所有远端请求（含局域网地址与每一跳重定向）强制 `https`，无明文放行开关；仅系统网页授权回调允许已注册的自定义协议 `keeva://auth/dropbox`。 |
 | D4 | 密钥文件只允许本机文件引用，禁止远端浏览、下载或通过 HTTP 传输密钥文件字节。 |
 
 当前接入 WebDAV 与 Dropbox 两类远端来源，同一连接可访问多个 `.kdbx` 密码库，同时仍只允许一个活动密码库，最近列表上限保持 5 条。
@@ -81,9 +81,9 @@ Core 在 `app_data_dir/connections-v1.json`（权限 `0600`，Android 位于 `no
 
 Dropbox OAuth 2.0 PKCE 使用公开 `client_id`（App Key），产品不要求也不存储 `client_secret`，`ConnectionRecord` 不保存 App Key。
 
-- **优先级与回退**：编译期通过环境变量 `KEELUNE_DROPBOX_CLIENT_ID`（支持从根目录 `.env` 注入）提供内置默认 App Key，使 Dropbox 开箱可用。用户仅可在「设置 → 高级 → 自定义 Dropbox App Key…」（`DropboxAppKeyDialog`）保存应用级自定义 App Key；自定义值非空时优先，点击「恢复默认」清除自定义值并回退内置默认。仅当内置与自定义均为空时返回 `DropboxNotConfigured`，界面隐藏已失效入口并引导配置自定义 App Key。
+- **优先级与回退**：编译期通过环境变量 `KEEVA_DROPBOX_CLIENT_ID`（支持从根目录 `.env` 注入）提供内置默认 App Key，使 Dropbox 开箱可用。用户仅可在「设置 → 高级 → 自定义 Dropbox App Key…」（`DropboxAppKeyDialog`）保存应用级自定义 App Key；自定义值非空时优先，点击「恢复默认」清除自定义值并回退内置默认。仅当内置与自定义均为空时返回 `DropboxNotConfigured`，界面隐藏已失效入口并引导配置自定义 App Key。
 - **校验与活动库保护**：输入经 Rust `sanitize_dropbox_app_key` 去首尾空白并校验格式（非法返回 `InvalidAppKey` 并保留未提交输入）。当已有 Dropbox 密码库处于已解锁状态时，禁止修改或恢复默认（Rust 返回 `ActiveDropboxVault`，提示先锁定当前库）。
-- **固定回调与权限范围**：Redirect URI 固定为 `keelune://auth/dropbox`（对话框只读展示并提供复制；使用自定义 App Key 的外部 Dropbox 应用须登记同一回调并授予文件读写权限，兼容 `App folder` 与 `Full Dropbox` 两种权限范围）。
+- **固定回调与权限范围**：Redirect URI 固定为 `keeva://auth/dropbox`（对话框只读展示并提供复制；使用自定义 App Key 的外部 Dropbox 应用须登记同一回调并授予文件读写权限，兼容 `App folder` 与 `Full Dropbox` 两种权限范围）。
 
 ### 4.3 根目录扫描、单选与空态新建
 

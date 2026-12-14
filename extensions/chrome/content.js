@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const { initialField, samePlan } = KeeluneForms;
+  const { initialField, samePlan } = KeevaForms;
   const {
     isOpaqueOrigin,
     collectFormGroups,
@@ -9,25 +9,25 @@
     webTotpFields,
     isRelevantMutation,
     RELEVANT_ATTRS,
-  } = KeeluneContentDom;
+  } = KeevaContentDom;
   const send = (message) => chrome.runtime.sendMessage(message).catch(() => ({ status: 'offline' }));
   const host = document.createElement('div');
   host.style.cssText =
     'all:initial!important;display:block!important;position:fixed!important;inset:0!important;pointer-events:none!important;z-index:2147483647!important';
   const root = host.attachShadow({ mode: 'closed' });
   const sheet = document.createElement('style');
-  sheet.textContent = KeeluneAssets.css;
+  sheet.textContent = KeevaAssets.css;
   const surface = document.createElement('div');
   const trigger = document.createElement('button');
   trigger.type = 'button';
   trigger.className = 'kl-trigger';
-  trigger.setAttribute('aria-label', '选择 Keelune 账号');
+  trigger.setAttribute('aria-label', '选择 Keeva 账号');
   trigger.setAttribute('aria-haspopup', 'dialog');
   trigger.setAttribute('aria-expanded', 'false');
   trigger.style.cssText =
     'position:fixed;pointer-events:auto;box-sizing:border-box;padding:0;margin:0;width:26px;height:26px';
   const mark = document.createElement('img');
-  mark.src = KeeluneAssets.brandUrl;
+  mark.src = KeevaAssets.brandUrl;
   mark.alt = '';
   mark.width = mark.height = 20;
   trigger.append(mark);
@@ -193,7 +193,7 @@
     const current = selection;
     panel.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
-    menu = KeeluneUI.mount(panel, {
+    menu = KeevaUI.mount(panel, {
       appearance,
       origin: location.origin,
       fieldSet: current.plan.fieldSet,
@@ -256,7 +256,7 @@
 
   function theme(value) {
     appearance = value;
-    KeeluneUI.applyAppearance(surface, value);
+    KeevaUI.applyAppearance(surface, value);
   }
 
   function handlePopupCommand(msg, respond) {

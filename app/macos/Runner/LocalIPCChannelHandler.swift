@@ -4,7 +4,7 @@ import Foundation
 final class LocalIPCController {
   static let shared = LocalIPCController()
 
-  private let controlQueue = DispatchQueue(label: "tech.taicheng.keelune.local-ipc.control", qos: .userInitiated)
+  private let controlQueue = DispatchQueue(label: "tech.taicheng.keeva.local-ipc.control", qos: .userInitiated)
   private let sinkLock = NSLock()
   private var sinkToken: UUID?
   private var emitSink: (([String: Any]) -> Void)?

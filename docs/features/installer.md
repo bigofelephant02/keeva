@@ -66,7 +66,7 @@
 
 ### 登记与清理
 
-目标为 `keeva://` 与 `tech.taicheng.keeva`。现行原生仍使用 `keelune://`、`tech.taicheng.keelune` 与 Keelune 路径，待整体迁移；以下不是实现证明。
+目标为 `keeva://` 与 `tech.taicheng.keeva`。现行原生仍使用 `keeva://`、`tech.taicheng.keeva` 与 Keeva 路径，待整体迁移；以下不是实现证明。
 
 | 对象 | 目标契约 |
 | --- | --- |

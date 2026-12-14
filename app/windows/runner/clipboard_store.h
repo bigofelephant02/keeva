@@ -11,7 +11,7 @@
 
 #include "file_store.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 enum class ClipboardClearStatus {
   kCleared,
@@ -36,6 +36,6 @@ FileResult<std::vector<uint8_t>> ProcessClipboardImageBytes(
 FileResult<std::vector<uint8_t>> ReadClipboardImage(
     HWND owner, int64_t max_edge_px, int64_t max_bytes);
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_CLIPBOARD_STORE_H_

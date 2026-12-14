@@ -29,7 +29,7 @@
 #include "win32_window.h"
 #include "window_manager.h"
 
-namespace keelune::win {
+namespace keeva::win {
 
 constexpr UINT kWmChannelCallback = WM_APP + 101;
 constexpr UINT kWmApprovedClose = WM_APP + 102;
@@ -147,6 +147,6 @@ class PlatformChannel {
   bool pending_approved_close_ = false;
 };
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_PLATFORM_CHANNEL_H_

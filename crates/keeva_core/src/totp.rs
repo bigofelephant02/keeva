@@ -214,7 +214,7 @@ pub(super) fn accepts_configuration(uri: &str) -> bool {
 }
 
 pub(super) fn prepare_configuration(input: &str) -> Option<Zeroizing<String>> {
-    const PREFIX: &str = "otpauth://totp/Keelune?secret=";
+    const PREFIX: &str = "otpauth://totp/Keeva?secret=";
     let input = input.trim();
     if input.len() > MAX_URI_BYTES {
         return None;

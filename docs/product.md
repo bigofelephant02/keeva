@@ -1,4 +1,4 @@
-# Keelune 产品清单
+# Keeva 产品清单
 
 本文是产品范围与用户可见行为的唯一事实源。架构分层见 [架构边界](architecture.md)，视觉与交互见 [UI 标准](ui.md) 与 [统一 H5](../design/keeva-review.html)，自动化门禁见 [测试规则](testing.md)。
 
@@ -15,7 +15,7 @@
 
 ## 0. 范围与平台
 
-Keelune 管理 KeePass KDBX 4.0/4.1 密码库，支持本机文件以及 Dropbox、WebDAV 远端来源。
+Keeva 管理 KeePass KDBX 4.0/4.1 密码库，支持本机文件以及 Dropbox、WebDAV 远端来源。
 
 - 应用同时只打开一个本机或远端密码库，可在解锁页或工作区切换到另一个密码库。
 - 主密码是必备解锁方式；快速解锁依赖设备安全硬件与用户显式开启。
@@ -54,7 +54,7 @@ Keelune 管理 KeePass KDBX 4.0/4.1 密码库，支持本机文件以及 Dropbox
 | 撤销与重做 | 已接通输入区草稿撤销及已持久化结构操作的逆向安全写入撤销/重做 | §10 |
 | 剪贴板清除、安全输入与设置 | 已接通令牌核对清除、macOS 安全输入、桌面独立设置窗口与手机设置路由 | §11 |
 | 当前库设置、凭据修改与导入导出 | 已接通库名/回收站/历史上限、主密码与密钥文件修改、CSV/Bitwarden JSON/KDBX 导入及 KDBX/CSV 导出（待人工验收） | §11 |
-| macOS 系统菜单与常驻图标 | 五个系统菜单（`Keelune`、`文件`、`编辑`、`显示`、`窗口`）与菜单栏常驻图标均已接通（待实机验收） | §2.6、[菜单状态](ui.md#桌面菜单与常驻图标) |
+| macOS 系统菜单与常驻图标 | 五个系统菜单（`Keeva`、`文件`、`编辑`、`显示`、`窗口`）与菜单栏常驻图标均已接通（待实机验收） | §2.6、[菜单状态](ui.md#桌面菜单与常驻图标) |
 | 桌面与手机沉浸安全区 | 已接通 macOS 透明标题栏控制区几何与 Android 端到端边衬避让 | [窗口与安全区](ui.md#窗口与安全区) |
 | 诊断日志 | 已接通「设置 → 高级」本机脱敏记录、文件轮转、导出与确认清除 | §11、[诊断日志设计](features/diagnostic-logging.md) |
 | Chrome 自动填充（macOS） | 已接通扩展、本地加密配对、两阶段凭证释放、同源接力与网页扫码（签名 PKG 待验收） | §12、[自动填充设计](features/autofill.md) |
@@ -94,7 +94,7 @@ Keelune 管理 KeePass KDBX 4.0/4.1 密码库，支持本机文件以及 Dropbox
 
 - 手动锁定、空闲超时、系统锁屏与睡眠均立即清零内存草稿与已解码秘密，禁用复制、TOTP 与编辑，并由 Rust 递增 epoch 撤销全部在途效果与网络回执。
 - 主窗口存在未保存草稿时，关窗（红色按钮 / `⌘W`）或退出（`⌘Q`）先弹窗确认一次，初始焦点在「继续编辑」；选择保存须等待读回验证通过才放行，取消或失败保留原窗口与焦点。
-- macOS 获准关闭主窗口后立即锁库并隐藏主窗口，进程保留菜单栏常驻图标（依次提供状态标题、打开主窗口、生成密码、锁定密码库、应用设置…、退出 Keelune）；获准退出后结束会话并移除常驻图标。
+- macOS 获准关闭主窗口后立即锁库并隐藏主窗口，进程保留菜单栏常驻图标（依次提供状态标题、打开主窗口、生成密码、锁定密码库、应用设置…、退出 Keeva）；获准退出后结束会话并移除常驻图标。
 
 ## 3. 条目
 
@@ -169,11 +169,11 @@ Android 14+ 接入 `AutofillService` 与 `CredentialProviderService`（只读密
 完整协议、切片与验收清单见 [远端来源设计](features/remote-sources.md) 与 [人工验收交接](../handoff/remote-sources-manual-acceptance.md)。
 
 - **统一入口与凭据隔离**：欢迎页与库选择器统一使用「打开密码库」与「新建密码库」，同一面板集成「本机文件…」及 WebDAV / Dropbox 连接浏览、添加、重新授权与删除。同一连接可打开多个 `.kdbx`；凭据以 `WhenUnlockedThisDeviceOnly` 存入系统安全存储，明文配置只存非敏感元数据；远端库只在库选择器与最近列表显示轻量 `WebDAV` / `Dropbox` 标记，本机库不标「本机」。
-- **Dropbox App Key**：构建期经 `KEELUNE_DROPBOX_CLIENT_ID` 注入内置公开 PKCE `client_id`，固定只读回调 `keelune://auth/dropbox`，无需 App Secret 开箱即用。仅「设置 → 高级」提供「自定义 Dropbox App Key…」（`DropboxAppKeyDialog`），打开密码库面板不提供 App Key 配置；支持查看生效状态、覆写自定义 Key 或恢复默认（已解锁 Dropbox 库时须先锁库才能修改）。连接后默认单层扫描根目录 `/`，支持逐级进入子目录或从空态直接「在此新建密码库」。
+- **Dropbox App Key**：构建期经 `KEEVA_DROPBOX_CLIENT_ID` 注入内置公开 PKCE `client_id`，固定只读回调 `keeva://auth/dropbox`，无需 App Secret 开箱即用。仅「设置 → 高级」提供「自定义 Dropbox App Key…」（`DropboxAppKeyDialog`），打开密码库面板不提供 App Key 配置；支持查看生效状态、覆写自定义 Key 或恢复默认（已解锁 Dropbox 库时须先锁库才能修改）。连接后默认单层扫描根目录 `/`，支持逐级进入子目录或从空态直接「在此新建密码库」。
 - **纯 HTTPS 与本机密钥文件**：Dropbox 仅连官方 HTTPS 域名，WebDAV 全程（含局域网与重定向）强制 HTTPS，跨源重定向剥离 `Authorization`。密钥文件始终只允许从本机选择或生成，禁止同源远端存放。
 - **在线条件写入与离线只读缓存**：联网直连验证成功后刷新本机加密只读缓存；断网可解锁离线缓存只读浏览、搜索、复制与查看 TOTP，禁止任何修改保存。在线新建强制非覆盖（WebDAV `If-None-Match: *`；Dropbox `add` + `autorename: false`）；在线保存（「保存到来源」）强制版本条件更新（WebDAV 强 `ETag` + `If-Match` + `Accept-Encoding: identity`，无强 `ETag` 时标为 `SafePublicationUnavailable` 只读；Dropbox `mode: update(rev)` + `strict_conflict: true`），经认证读回验证后才报告成功，冲突按外部修改保留草稿，超时或 `5xx` 按 `OutcomeUncertain` 先读回核对。
 
 ## 14. 产品不变量与交付约束
 
 - **产品不变量**：锁定后零秘密可读可操作；写前检出外改绝不覆盖并保留草稿，读回验证成功前绝不提示已保存；浏览、搜索与本机收藏不改动 KDBX 字节或历史；未知字段、附件与 KDBX 元数据无损保留；诊断日志默认关闭、仅写脱敏白名单且写日志失败不阻断主流程。
-- **交付约束**：正式界面不暴露原始诊断事件、异常栈或评审合成开关；正式交付产物仅为名为 `Keelune` 的签名 Release 应用（macOS 机器上仅保留单一 `/Applications/Keelune.app`）。
+- **交付约束**：正式界面不暴露原始诊断事件、异常栈或评审合成开关；正式交付产物仅为名为 `Keeva` 的签名 Release 应用（macOS 机器上仅保留单一 `/Applications/Keeva.app`）。

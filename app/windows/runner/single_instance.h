@@ -6,10 +6,10 @@
 #include <optional>
 #include <string_view>
 
-namespace keelune::win {
+namespace keeva::win {
 
-inline constexpr wchar_t kMainWindowClassName[] = L"KEELUNE_MAIN_FLUTTER_WINDOW";
-inline constexpr wchar_t kSecondaryWindowClassName[] = L"KEELUNE_SECONDARY_FLUTTER_WINDOW";
+inline constexpr wchar_t kMainWindowClassName[] = L"KEEVA_MAIN_FLUTTER_WINDOW";
+inline constexpr wchar_t kSecondaryWindowClassName[] = L"KEEVA_SECONDARY_FLUTTER_WINDOW";
 
 UINT ActivateExistingInstanceMessage();
 
@@ -22,7 +22,7 @@ class SingleInstanceGuard {
   SingleInstanceGuard(const SingleInstanceGuard&) = delete;
   SingleInstanceGuard& operator=(const SingleInstanceGuard&) = delete;
 
-  bool Acquire(const wchar_t* mutex_name = L"Local\\Keelune.SingleInstance.Mutex");
+  bool Acquire(const wchar_t* mutex_name = L"Local\\Keeva.SingleInstance.Mutex");
   void Release();
 
   static bool NotifyExistingMainWindow(
@@ -32,6 +32,6 @@ class SingleInstanceGuard {
   HANDLE mutex_ = nullptr;
 };
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_SINGLE_INSTANCE_H_

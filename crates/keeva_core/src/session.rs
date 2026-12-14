@@ -81,7 +81,7 @@ pub(in crate::session) struct LocalData {
 }
 
 pub fn app_data_dir_from_support(support_dir: &Path) -> PathBuf {
-    support_dir.join("keelune")
+    support_dir.join("keeva")
 }
 
 /// 单库会话主机。所有方法线程安全。

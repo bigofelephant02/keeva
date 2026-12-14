@@ -52,8 +52,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("keelune-access-test-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("keeva-access-test-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&dir).unwrap();
         Self { dir }
     }

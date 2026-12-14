@@ -49,7 +49,7 @@
 | --- | --- |
 | 文件选择 | `pickOpenFile` 返回文件引用。`pickSaveFile` 返回临时保存授权且不创建空文件；回执含系统 `displayName`（缺失时明确标记，不从路径截取）与可选不透明 `destinationIdentity`，供 Rust 判定目标去重。 |
 | 应用目录 | `applicationSupportDirectory` 返回系统应用支持目录；Android 映射为 `noBackupFilesDir`（配 `allowBackup="false"`）。 |
-| 本地进程通信 | `localIpcListen(endpoint)`、`localIpcStop(endpoint)` 启停本地监听；`localIpcSend(connectionId, bytes)` 发送一帧；`localIpcClose(connectionId)` 关闭连接。`endpoint` 是不透明逻辑名，不是文件路径或传输协议；Windows 计划映射为当前用户命名管道，双向核验用户与预期程序、固定发布者证书，拒绝远端客户端。Windows 实现与威胁边界见 [Windows 宿主设计](features/windows-host.md#7-chrome-本地桥接与安装器)。双方核验对端用户、程序标识与同叶证书 SHA-1 指纹（macOS 面向本地自签名分发关闭 App Sandbox、启用 Hardened Runtime，并核验对端的 Hardened Runtime 标志与 `~/Library/Caches/tech.taicheng.keelune.ipc/`（`0700`）目录权限）。宿主上报 `localIpcConnected`、`localIpcMessage`、`localIpcDisconnected`。 |
+| 本地进程通信 | `localIpcListen(endpoint)`、`localIpcStop(endpoint)` 启停本地监听；`localIpcSend(connectionId, bytes)` 发送一帧；`localIpcClose(connectionId)` 关闭连接。`endpoint` 是不透明逻辑名，不是文件路径或传输协议；Windows 计划映射为当前用户命名管道，双向核验用户与预期程序、固定发布者证书，拒绝远端客户端。Windows 实现与威胁边界见 [Windows 宿主设计](features/windows-host.md#7-chrome-本地桥接与安装器)。双方核验对端用户、程序标识与同叶证书 SHA-1 指纹（macOS 面向本地自签名分发关闭 App Sandbox、启用 Hardened Runtime，并核验对端的 Hardened Runtime 标志与 `~/Library/Caches/tech.taicheng.keeva.ipc/`（`0700`）目录权限）。宿主上报 `localIpcConnected`、`localIpcMessage`、`localIpcDisconnected`。 |
 | 文件引用与拖入 | `createReference` 为拖入句柄签发持久引用；`releaseReference` 释放引用；`discardHandle` 归还未消费拖入句柄。 |
 | 文件读写 | `readFile(ref, maxBytes)` 在同一打开句柄上限量读取并返回字节、文件身份与可写状态，上限只取 `maxBytes`。`atomicReplace(ref, bytes)` 在同卷暂存、同步（macOS `F_FULLFSYNC`）并原子替换原件、同步父目录后返回新文件身份；Android SAF 单文件句柄无父目录写权限，采用 `ParcelFileDescriptor` 写入加 `fd.sync()`（边界见 [Android 宿主设计](features/android-host.md#42-非原子写入边界与保护)）。 |
 | 新文件 | `writeNewFile(grant, bytes)` 用临时授权独占创建并同步新文件（目标已存在时拒绝，Android 核对 `ACTION_CREATE_DOCUMENT` 占位文件长度仍为 0），返回持久引用、身份与显示名。`discardSaveGrant(grant)` 释放未消费授权（Android 同时删除 0 字节空占位文件）。 |
@@ -102,7 +102,7 @@ Windows 快速解锁注册独立策略 `windowsHello`（`KeychainPolicy::Windows
 3. **假平台全流程测试**：仅实现 32 项原子能力的假平台可跑通全部产品流程。
 
 ```
-keelune/
+keeva/
 ├── Cargo.toml / Makefile / flutter_rust_bridge.yaml
 ├── crates/
 │   ├── keeva_core/      # 业务规则、KDBX 读写、协议状态机、epoch/generation

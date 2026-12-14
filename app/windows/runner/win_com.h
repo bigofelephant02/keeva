@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <string>
 
-namespace keelune::win {
+namespace keeva::win {
 
 struct SystemError {
   std::string domain;
@@ -61,6 +61,6 @@ struct ComScope {
   bool ok() const { return SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE; }
 };
 
-}  // namespace keelune::win
+}  // namespace keeva::win
 
 #endif  // RUNNER_WIN_COM_H_

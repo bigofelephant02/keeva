@@ -399,7 +399,7 @@ fn totp_changes_are_protected_and_only_replace_recognized_configuration() {
     let saved = fixture.read_candidate(&fixture.prepare(&raw.revision).unwrap());
     assert!(
         saved.entry(id).unwrap().fields[totp::FIELD].get()
-            == "otpauth://totp/Keelune?secret=JBSWY3DPEHPK3PXP"
+            == "otpauth://totp/Keeva?secret=JBSWY3DPEHPK3PXP"
     );
     let edit = fixture.update(raw, 3, Change::RemoveTotp);
     assert!(!edit.form.has_totp());
@@ -408,7 +408,7 @@ fn totp_changes_are_protected_and_only_replace_recognized_configuration() {
     let reopened = fixture.read_candidate(&fixture.prepare(&edit.revision).unwrap());
     assert!(
         reopened.entry(id).unwrap().fields[totp::FIELD].get()
-            == "otpauth://totp/Keelune?secret=JBSWY3DPEHPK3PXP"
+            == "otpauth://totp/Keeva?secret=JBSWY3DPEHPK3PXP"
     );
     let edit = fixture.update(edit, 5, Change::Redo);
     let removed = fixture.read_candidate(&fixture.prepare(&edit.revision).unwrap());

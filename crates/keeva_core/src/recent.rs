@@ -483,7 +483,7 @@ pub(crate) mod tests {
     pub(crate) fn temp_dir() -> PathBuf {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "keelune-recent-{}-{}-{}",
+            "keeva-recent-{}-{}-{}",
             std::process::id(),
             COUNTER.fetch_add(1, Ordering::Relaxed),
             uuid::Uuid::new_v4(),

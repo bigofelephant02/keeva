@@ -22,7 +22,7 @@ fn clamp_now_ms(now_ms: jlong) -> u64 {
 // SAFETY: Corresponds to `SystemAutofillNative.nativeInitTlsVerifier(Context)`.
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativeInitTlsVerifier<
+pub extern "system" fn Java_tech_taicheng_keeva_SystemAutofillNative_nativeInitTlsVerifier<
     'caller,
 >(
     mut unowned_env: EnvUnowned<'caller>,
@@ -37,7 +37,7 @@ pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativeIni
 // SAFETY: Corresponds to `SystemAutofillNative.nativePrivilegedBrowserAllowlist()`.
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativePrivilegedBrowserAllowlist<
+pub extern "system" fn Java_tech_taicheng_keeva_SystemAutofillNative_nativePrivilegedBrowserAllowlist<
     'caller,
 >(
     mut unowned_env: EnvUnowned<'caller>,
@@ -51,7 +51,7 @@ pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativePri
 // SAFETY: Corresponds to `SystemAutofillNative.nativeClassifyAssist(String)`.
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativeClassifyAssist<
+pub extern "system" fn Java_tech_taicheng_keeva_SystemAutofillNative_nativeClassifyAssist<
     'caller,
 >(
     mut unowned_env: EnvUnowned<'caller>,
@@ -70,7 +70,7 @@ pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativeCla
 // SAFETY: Corresponds to `SystemAutofillNative.nativeQuery(String, long)`.
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativeQuery<'caller>(
+pub extern "system" fn Java_tech_taicheng_keeva_SystemAutofillNative_nativeQuery<'caller>(
     mut unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     query_json: JString<'caller>,
@@ -88,7 +88,7 @@ pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativeQue
 // SAFETY: Corresponds to `SystemAutofillNative.nativeConfirm(String, long)`.
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativeConfirm<'caller>(
+pub extern "system" fn Java_tech_taicheng_keeva_SystemAutofillNative_nativeConfirm<'caller>(
     mut unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     entry_token: JString<'caller>,
@@ -108,7 +108,7 @@ pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativeCon
 // SAFETY: Corresponds to `SystemAutofillNative.nativeRelease(String, String, long)`.
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativeRelease<'caller>(
+pub extern "system" fn Java_tech_taicheng_keeva_SystemAutofillNative_nativeRelease<'caller>(
     mut unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     entry_token: JString<'caller>,
@@ -138,7 +138,7 @@ pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativeRel
 // SAFETY: Corresponds to `SystemAutofillNative.nativeClear()`.
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativeClear<'caller>(
+pub extern "system" fn Java_tech_taicheng_keeva_SystemAutofillNative_nativeClear<'caller>(
     mut unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
 ) {
@@ -153,7 +153,7 @@ pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativeCle
 // SAFETY: Corresponds to `SystemAutofillNative.nativeProbeLumaQrPresence(byte[], int, int, int)`.
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-pub extern "system" fn Java_tech_taicheng_keelune_SystemAutofillNative_nativeProbeLumaQrPresence<
+pub extern "system" fn Java_tech_taicheng_keeva_SystemAutofillNative_nativeProbeLumaQrPresence<
     'caller,
 >(
     mut unowned_env: EnvUnowned<'caller>,

@@ -42,16 +42,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   auto raw_args = GetCommandLineArguments();
-  auto callback_uri = keelune::win::ExtractCallbackUriFromArgs(raw_args);
-  auto dart_args = keelune::win::FilterOutCallbackUriArgs(raw_args);
+  auto callback_uri = keeva::win::ExtractCallbackUriFromArgs(raw_args);
+  auto dart_args = keeva::win::FilterOutCallbackUriArgs(raw_args);
   for (auto& arg : raw_args) {
     SecureWipe(arg);
   }
   raw_args.clear();
 
-  keelune::win::SingleInstanceGuard single_instance;
+  keeva::win::SingleInstanceGuard single_instance;
   if (!single_instance.Acquire()) {
-    keelune::win::SingleInstanceGuard::NotifyExistingMainWindow(
+    keeva::win::SingleInstanceGuard::NotifyExistingMainWindow(
         callback_uri.has_value()
             ? std::optional<std::string_view>(*callback_uri)
             : std::nullopt);
@@ -70,11 +70,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(dart_args);
   project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
 
-  keelune::win::WindowManager window_manager;
+  keeva::win::WindowManager window_manager;
   FlutterWindow window(project, data_dir, &window_manager);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1120, 760);
-  if (!window.Create(L"Keelune", origin, size)) {
+  if (!window.Create(L"Keeva", origin, size)) {
     ::CoUninitialize();
     return EXIT_FAILURE;
   }

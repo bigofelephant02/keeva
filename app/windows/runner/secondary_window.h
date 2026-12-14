@@ -8,14 +8,14 @@
 #include "view_controller_ptr.h"
 #include "win32_window.h"
 
-namespace keelune::win {
+namespace keeva::win {
 class WindowManager;
 }
 
 class SecondaryFlutterWindow : public Win32Window {
  public:
   SecondaryFlutterWindow(FlutterDesktopEngineRef engine, std::string window_id,
-                         keelune::win::WindowManager* manager);
+                         keeva::win::WindowManager* manager);
   ~SecondaryFlutterWindow() override;
 
   int64_t view_id() const { return view_id_; }
@@ -33,10 +33,10 @@ class SecondaryFlutterWindow : public Win32Window {
 
  private:
   FlutterDesktopEngineRef engine_;
-  keelune::win::ViewControllerPtr controller_;
+  keeva::win::ViewControllerPtr controller_;
   int64_t view_id_ = -1;
   std::string window_id_;
-  keelune::win::WindowManager* manager_;
+  keeva::win::WindowManager* manager_;
   bool suppress_show_ = false;
 };
 

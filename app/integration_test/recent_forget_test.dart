@@ -26,7 +26,7 @@ void main() {
     expect(vaultB64, isNotEmpty, reason: '用 make test-ui 运行');
     WidgetController.hitTestWarningShouldBeFatal = true;
     await initTestRustLib();
-    final dir = await Directory.systemTemp.createTemp('keelune-ui-forget-');
+    final dir = await Directory.systemTemp.createTemp('keeva-ui-forget-');
     addTearDown(() => dir.delete(recursive: true));
     final a = File('${dir.path}/fixture.kdbx');
     final b = File('${dir.path}/Dropbox.kdbx');
@@ -81,8 +81,7 @@ void main() {
     expect(find.byKey(Key('recent-${fixture.id}')), findsOneWidget);
 
     // 磁盘：记录里不再有 Dropbox，仍有 fixture。
-    final disk = await File('${data.path}/keelune/access-v2.json')
-        .readAsString();
+    final disk = await File('${data.path}/keeva/access-v2.json').readAsString();
     expect(disk.contains('Dropbox.kdbx'), isFalse);
     expect(disk.contains('fixture.kdbx'), isTrue);
 

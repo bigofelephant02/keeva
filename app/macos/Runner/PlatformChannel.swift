@@ -59,7 +59,7 @@ private final class NativeFilePanelPresenter: FilePanelPresenting {
 final class PlatformChannel: NSObject, FlutterStreamHandler, WindowChannelHost {
   private static let sharedFiles = ScopedFiles()
   private static let sharedDrops = DroppedFileHandles()
-  private static let stateChangedNotification = Notification.Name("KeeluneStateChanged")
+  private static let stateChangedNotification = Notification.Name("KeevaStateChanged")
 
   private let methods: FlutterMethodChannel
   private let events: FlutterEventChannel

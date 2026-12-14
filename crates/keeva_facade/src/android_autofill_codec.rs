@@ -284,7 +284,7 @@ mod tests {
         assert_eq!(bad["status"], "invalidRequest");
 
         let own: serde_json::Value = serde_json::from_str(&classify_assist_json(
-            r#"{"packageName":"tech.taicheng.keelune","nodes":[{"fieldHint":{"focusableInput":true,"isPassword":true,"autofillHints":["password"]}}]}"#,
+            r#"{"packageName":"tech.taicheng.keeva","nodes":[{"fieldHint":{"focusableInput":true,"isPassword":true,"autofillHints":["password"]}}]}"#,
         ))
         .unwrap();
         assert_eq!(own["status"], "none");

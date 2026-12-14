@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const { inspectForm, planFor } = KeeluneForms;
+  const { inspectForm, planFor } = KeevaForms;
   const OWNER_SEL = 'input,form,[role="form"],dialog,fieldset,section,main';
   const CONTEXT_SEL = 'button,legend,h1,h2,[role="heading"]';
   const RELEVANT_SEL = `${OWNER_SEL},${CONTEXT_SEL}`;
@@ -86,7 +86,7 @@
     return [...(record.addedNodes || []), ...(record.removedNodes || [])].some((node) => isRelevantNode(node, host));
   }
 
-  globalThis.KeeluneContentDom = Object.freeze({
+  globalThis.KeevaContentDom = Object.freeze({
     isOpaqueOrigin,
     collectFormGroups,
     forms,

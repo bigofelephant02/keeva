@@ -1,17 +1,17 @@
 # 门禁入口。
 # 提交前手动运行 make quick；功能完成运行 make check && make test。
-CARGO_ARGS ?= $(or $(KEELUNE_CARGO_ARGS),$(KEEPLUNE_CARGO_ARGS))
+CARGO_ARGS ?= $(KEEVA_CARGO_ARGS)
 
-ifeq ($(origin KEELUNE_DROPBOX_CLIENT_ID),undefined)
-_DROPBOX_DOTENV = $(shell python3 -c 'from pathlib import Path; p = Path(".env"); vals = [l.split("=", 1)[1].strip().strip("\x27\"") for l in (p.read_text(encoding="utf-8").splitlines() if p.is_file() else []) if l.strip() and not l.lstrip().startswith(chr(35)) and l.lstrip().startswith("KEELUNE_DROPBOX_CLIENT_ID=")]; v = vals[-1] if vals else ""; print("" if v in ("", "YOUR_DROPBOX_APP_KEY_HERE") else v)')
+ifeq ($(origin KEEVA_DROPBOX_CLIENT_ID),undefined)
+_DROPBOX_DOTENV = $(shell python3 -c 'from pathlib import Path; p = Path(".env"); vals = [l.split("=", 1)[1].strip().strip("\x27\"") for l in (p.read_text(encoding="utf-8").splitlines() if p.is_file() else []) if l.strip() and not l.lstrip().startswith(chr(35)) and l.lstrip().startswith("KEEVA_DROPBOX_CLIENT_ID=")]; v = vals[-1] if vals else ""; print("" if v in ("", "YOUR_DROPBOX_APP_KEY_HERE") else v)')
 define _ensure_dropbox_client_id
-$(eval KEELUNE_DROPBOX_CLIENT_ID := $$(_DROPBOX_DOTENV))
-$(if $(KEELUNE_DROPBOX_CLIENT_ID),$(eval export KEELUNE_DROPBOX_CLIENT_ID),$(eval unexport KEELUNE_DROPBOX_CLIENT_ID))
+$(eval KEEVA_DROPBOX_CLIENT_ID := $$(_DROPBOX_DOTENV))
+$(if $(KEEVA_DROPBOX_CLIENT_ID),$(eval export KEEVA_DROPBOX_CLIENT_ID),$(eval unexport KEEVA_DROPBOX_CLIENT_ID))
 $(eval _ensure_dropbox_client_id :=)
 endef
 else
 define _ensure_dropbox_client_id
-$(if $(filter-out YOUR_DROPBOX_APP_KEY_HERE,$(strip $(KEELUNE_DROPBOX_CLIENT_ID))),$(eval override KEELUNE_DROPBOX_CLIENT_ID := $$(strip $$(KEELUNE_DROPBOX_CLIENT_ID)))$(eval export KEELUNE_DROPBOX_CLIENT_ID),$(eval unexport KEELUNE_DROPBOX_CLIENT_ID))
+$(if $(filter-out YOUR_DROPBOX_APP_KEY_HERE,$(strip $(KEEVA_DROPBOX_CLIENT_ID))),$(eval override KEEVA_DROPBOX_CLIENT_ID := $$(strip $$(KEEVA_DROPBOX_CLIENT_ID)))$(eval export KEEVA_DROPBOX_CLIENT_ID),$(eval unexport KEEVA_DROPBOX_CLIENT_ID))
 $(eval _ensure_dropbox_client_id :=)
 endef
 endif
@@ -104,7 +104,7 @@ build-rust:
 build-macos: sync-macos-signing build-rust
 	cd $(DESKTOP) && $(FLUTTER) build macos --debug
 
-# 构建 macOS Release 应用（本地自签名需先在 .signing.env 配置 KEELUNE_MACOS_SIGN_IDENTITY 或运行 tools/macos/setup_signing.sh）。
+# 构建 macOS Release 应用（本地自签名需先在 .signing.env 配置 KEEVA_MACOS_SIGN_IDENTITY 或运行 tools/macos/setup_signing.sh）。
 build-macos-release: sync-macos-signing build-rust
 	cd $(DESKTOP) && $(FLUTTER) build macos --release
 
@@ -171,9 +171,9 @@ test-ui: sync-macos-signing build-rust
 
 # 打包现有签名应用。INSTALLER_IDENTITY 指定 Developer ID Installer 证书。
 # NOTARY_PROFILE 指定 notarytool 钥匙串配置。两者均留空时仅供本地验包。
-APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Release/Keelune.app
-PKG_OUTPUT ?= $(CURDIR)/target/package/Keelune.pkg
-DEV_APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Debug/Keelune.app
+APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Release/Keeva.app
+PKG_OUTPUT ?= $(CURDIR)/target/package/Keeva.pkg
+DEV_APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Debug/Keeva.app
 export INSTALLER_IDENTITY NOTARY_PROFILE
 
 .PHONY: package-macos test-package-macos register-chrome-dev unregister-chrome-dev uninstall-macos

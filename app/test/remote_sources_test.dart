@@ -1641,7 +1641,7 @@ void main() {
         '当前：未配置',
       );
       expect(remoteKey('dropbox-app-key-locked-notice'), findsNothing);
-      expect(find.text('keelune://auth/dropbox'), findsOneWidget);
+      expect(find.text('keeva://auth/dropbox'), findsOneWidget);
 
       await tester.enterText(
         remoteKey('dropbox-app-key-input'),
