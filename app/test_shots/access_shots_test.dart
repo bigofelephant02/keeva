@@ -1,4 +1,4 @@
-import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/remote.dart';
 // 评审截图（docs/testing.md §2「评审截图」）。
 // 无窗口渲染欢迎页与解锁页各状态，PNG 写入 SHOTS_DIR，供对照 H5 人工评审。
 // 不做像素断言，不进 make test。只用合成数据。
@@ -16,20 +16,20 @@ import 'package:flutter/services.dart'
         MethodChannel,
         rootBundle;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/pages/unlock_page.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/pages/unlock_page.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
 
 import '../test/support/access_fixture.dart';
 import '../test/support/mobile_settings_flow.dart';
 
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart'
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart'
     show KAmbientCanvas, KFocusVisibility, KSelectionTrigger, KStatusToast;
 import 'package:material_ui/material_ui.dart';
 
@@ -91,7 +91,7 @@ ThemeData _theme(
   bool hc, {
   bool harmony = false,
   KColorStyle style = KColorStyle.ocean,
-}) => keeluneTheme(
+}) => keevaTheme(
   brightness: b,
   highContrast: hc,
   style: style,
@@ -146,7 +146,7 @@ void main() {
     api.quick = quick;
     // 模拟系统打开面板：返回一个合成文件。
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keelune/platform'),
+      const MethodChannel('keeva/platform'),
       (call) async => call.method == 'pickOpenFile'
           ? {
               'reference': 'ref-picked',
@@ -158,7 +158,7 @@ void main() {
     await tester.runAsync(_loadFonts);
     // 无原生端：系统事件通道给一个不发事件的流。
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     tester.view.physicalSize = size * 2;

@@ -3,20 +3,20 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart'
     show EventChannel, MethodCall, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/pages/app_shell_feedback.dart';
-import 'package:keelune/pages/native_menu.dart';
-import 'package:keelune/pages/web_totp_bind.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/pages/app_shell_feedback.dart';
+import 'package:keeva/pages/native_menu.dart';
+import 'package:keeva/pages/web_totp_bind.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/autofill.dart';
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _WaveE1MenuBindFixture implements RustLibApi {
@@ -109,8 +109,8 @@ void main() {
       (t) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
-        const channel = MethodChannel('keelune/platform');
-        const eventsChannel = EventChannel('keelune/platform/events');
+        const channel = MethodChannel('keeva/platform');
+        const eventsChannel = EventChannel('keeva/platform/events');
         late MockStreamHandlerEventSink events;
         final calls = <MethodCall>[];
         final messenger = t.binding.defaultBinaryMessenger;
@@ -165,7 +165,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: NativeMenuHost(
                 host: host,
@@ -217,8 +217,8 @@ void main() {
       (t) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
-        const channel = MethodChannel('keelune/platform');
-        const eventsChannel = EventChannel('keelune/platform/events');
+        const channel = MethodChannel('keeva/platform');
+        const eventsChannel = EventChannel('keeva/platform/events');
         late MockStreamHandlerEventSink events;
         final calls = <MethodCall>[];
         final messenger = t.binding.defaultBinaryMessenger;
@@ -258,9 +258,9 @@ void main() {
           observeSystemEvents: false,
         );
         addTearDown(host.dispose);
-        final theme = keeluneTheme(brightness: Brightness.light);
+        final theme = keevaTheme(brightness: Brightness.light);
         final expectedBg = theme
-            .extension<KeeluneTokens>()!
+            .extension<KeevaTokens>()!
             .colors
             .surface
             .toARGB32();
@@ -327,7 +327,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: WebTotpBindDialog(
                 initial: view,
@@ -397,7 +397,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: WebTotpBindDialog(
                 initial: view,
@@ -482,7 +482,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Builder(
               builder: (context) {
                 captured = context;
@@ -510,7 +510,7 @@ void main() {
         late BuildContext captured;
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: Builder(
                 builder: (context) {

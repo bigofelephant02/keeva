@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/ui/ui.dart' show KButton;
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/ui/ui.dart' show KButton;
 import 'package:material_ui/material_ui.dart';
 
 import '../test/support/structure_fixture.dart';

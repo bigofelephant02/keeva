@@ -85,7 +85,7 @@ String? lockReasonText(LockReasonView? r) => switch (r) {
 ) => switch (reason) {
   UnavailableReasonView.permissionDenied => (
     heading: '需要文件访问权限',
-    description: 'Keelune 无权读取此密码库。',
+    description: 'Keeva 无权读取此密码库。',
   ),
   UnavailableReasonView.notFound => (
     heading: '找不到密码库文件',

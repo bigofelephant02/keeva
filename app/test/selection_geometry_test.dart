@@ -1,13 +1,12 @@
 import 'dart:ui' show Tristate;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _host(TargetPlatform platform, Widget child) => MaterialApp(
-  theme: keeluneTheme(brightness: Brightness.light)
-      .copyWith(platform: platform),
+  theme: keevaTheme(brightness: Brightness.light).copyWith(platform: platform),
   home: Scaffold(
     body: Center(child: SizedBox(width: 320, child: child)),
   ),

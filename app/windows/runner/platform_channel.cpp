@@ -93,9 +93,9 @@ PlatformChannel::PlatformChannel(flutter::BinaryMessenger* messenger, PlatformWi
   }
 
   methods_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
-      messenger, "keelune/platform", &flutter::StandardMethodCodec::GetInstance());
+      messenger, "keeva/platform", &flutter::StandardMethodCodec::GetInstance());
   events_ = std::make_unique<flutter::EventChannel<flutter::EncodableValue>>(
-      messenger, "keelune/platform/events", &flutter::StandardMethodCodec::GetInstance());
+      messenger, "keeva/platform/events", &flutter::StandardMethodCodec::GetInstance());
 
   methods_->SetMethodCallHandler(
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,

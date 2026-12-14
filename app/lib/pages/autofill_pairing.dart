@@ -66,7 +66,7 @@ class PairingConfirmationPresenter {
       cancelled: false,
       builder: (close) => KConfirmation(
         title: '允许新的浏览器扩展连接？',
-        detail: '仅在你刚在 Chrome 中点击 Keelune 扩展时允许。允许后，该扩展可在密码库解锁时请求自动填充。',
+        detail: '仅在你刚在 Chrome 中点击 Keeva 扩展时允许。允许后，该扩展可在密码库解锁时请求自动填充。',
         cancel: '拒绝',
         onCancel: () => close(false),
         action: '允许',

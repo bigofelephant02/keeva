@@ -72,5 +72,5 @@ Keelune 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端，支持 macOS 
 | [架构边界](docs/architecture.md) | 改桥接、平台层、传输边界或原子能力清单 |
 | [测试规则](docs/testing.md) | 新增测试、运行全部 30 个 Makefile 目标或打本地 Release 包 |
 | [产品清单](docs/product.md) | 改产品范围、功能状态或读写不变量 |
-| [UI 标准](docs/ui.md)、[统一 H5](design/keelune-review.html)、[ui-parity.md](.agents/skills/keelune-mode/playbooks/ui-parity.md) | 改页面、共享组件、任务流程简化或响应式排版 |
+| [UI 标准](docs/ui.md)、[统一 H5](design/keeva-review.html)、[ui-parity.md](.agents/skills/keelune-mode/playbooks/ui-parity.md) | 改页面、共享组件、任务流程简化或响应式排版 |
 | [规范索引](docs/README.md) | 按改动范围查阅功能设计与审查要点 |

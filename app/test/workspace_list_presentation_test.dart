@@ -2,14 +2,14 @@ import 'dart:ui' show Tristate;
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
-import 'package:keelune/src/rust/api/workspace_media.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
+import 'package:keeva/src/rust/api/workspace_media.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
@@ -148,7 +148,7 @@ void main() {
       await mountWorkspace(
         t,
         api,
-        theme: keeluneTheme(
+        theme: keevaTheme(
           brightness: Brightness.light,
           surfaceMaterial: material,
         ),
@@ -574,7 +574,7 @@ void main() {
     api.browseReply = (_) => workspacePage(entries: entries);
     await mountWorkspace(t, api, readOnly: true, size: const Size(1120, 760));
     final ctx = t.element(workspaceKey('entry-e-0'));
-    final c = KeeluneTokens.of(ctx).colors;
+    final c = KeevaTokens.of(ctx).colors;
     final palette = {c.roseC, c.tealC, c.orangeC};
     final used = <Color>{};
     for (final entry in entries) {
@@ -816,7 +816,7 @@ void main() {
   testWidgets('标题行图标按钮统一透明底，悬停才有底色', (t) async {
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: Row(
             children: [

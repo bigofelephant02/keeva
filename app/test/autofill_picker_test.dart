@@ -12,19 +12,19 @@ import 'package:flutter/services.dart'
         PlatformException,
         StandardMethodCodec;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/main.dart' show bindAutofillApp;
-import 'package:keelune/pages/autofill_picker.dart';
-import 'package:keelune/pages/unlock_page.dart';
-import 'package:keelune/platform/android_fill_bridge.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session_views.dart' show ReplyView;
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/main.dart' show bindAutofillApp;
+import 'package:keeva/pages/autofill_picker.dart';
+import 'package:keeva/pages/unlock_page.dart';
+import 'package:keeva/platform/android_fill_bridge.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/autofill.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/session_views.dart' show ReplyView;
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
@@ -117,11 +117,11 @@ void main() {
   }) async {
     final bridgeCalls = <MethodCall>[];
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keelune/system_fill'),
+      const MethodChannel('keeva/system_fill'),
       (call) async {
         bridgeCalls.add(call);
         return onBridge?.call(call);
@@ -129,7 +129,7 @@ void main() {
     );
     addTearDown(() {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('keelune/system_fill'),
+        const MethodChannel('keeva/system_fill'),
         null,
       );
     });
@@ -138,7 +138,7 @@ void main() {
     addTearDown(host.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light)
+        theme: keevaTheme(brightness: Brightness.light)
             .copyWith(platform: TargetPlatform.android),
         home: AutofillFlowPage(
           host: host,
@@ -433,7 +433,7 @@ void main() {
 
   group('Autofill engine park acknowledgment', () {
     const codec = StandardMethodCodec();
-    const fillChannelName = 'keelune/system_fill';
+    const fillChannelName = 'keeva/system_fill';
 
     Future<Object?> sendPendingChanged(
       WidgetTester tester, {
@@ -463,7 +463,7 @@ void main() {
       PendingSystemFillRequest? initialRequest,
     }) async {
       tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         MockStreamHandler.inline(onListen: (_, _) {}),
       );
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -490,7 +490,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light)
+          theme: keevaTheme(brightness: Brightness.light)
               .copyWith(platform: TargetPlatform.android),
           home: KeyedSubtree(
             key: const Key('autofill-home'),
@@ -1391,7 +1391,7 @@ void main() {
             );
 
         tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keelune/platform/events'),
+          const EventChannel('keeva/platform/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         var parked = false;
@@ -1488,7 +1488,7 @@ void main() {
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
         tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keelune/platform/events'),
+          const EventChannel('keeva/platform/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -1573,7 +1573,7 @@ void main() {
             );
 
         tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keelune/platform/events'),
+          const EventChannel('keeva/platform/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -1667,7 +1667,7 @@ void main() {
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
         tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keelune/platform/events'),
+          const EventChannel('keeva/platform/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -1746,7 +1746,7 @@ void main() {
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
         tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keelune/platform/events'),
+          const EventChannel('keeva/platform/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

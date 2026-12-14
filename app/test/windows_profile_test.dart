@@ -10,19 +10,19 @@ import 'package:flutter/services.dart'
         MethodChannel,
         StandardMethodCodec;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_errors.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/host/multi_view_host.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/close.dart';
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/session.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/main.dart';
-import 'package:keelune/pages/app_settings.dart';
-import 'package:keelune/pages/unlock_page.dart';
-import 'package:keelune/platform/platform_channel.dart';
+import 'package:keeva/host/effect_errors.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/host/multi_view_host.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/close.dart';
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/session.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/main.dart';
+import 'package:keeva/pages/app_settings.dart';
+import 'package:keeva/pages/unlock_page.dart';
+import 'package:keeva/platform/platform_channel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/structure_fixture.dart';
@@ -82,7 +82,7 @@ void main() {
 
   final api = _WindowsCloseFixture();
   RustLib.initMock(api: api);
-  const channel = MethodChannel('keelune/platform');
+  const channel = MethodChannel('keeva/platform');
 
   Future<
     ({
@@ -147,7 +147,7 @@ void main() {
       return null;
     });
     messenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(
         onListen: (_, sink) {
           events = sink;
@@ -163,7 +163,7 @@ void main() {
       windows = MultiViewWindowRegistry(
         host: host,
         platform: native,
-        settingsBuilder: (entry) => KeeluneApp.settings(
+        settingsBuilder: (entry) => KeevaApp.settings(
           key: entry.appKey,
           host: host,
           platform: entry.platform,

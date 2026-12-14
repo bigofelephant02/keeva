@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/host/multi_view_host.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/host/multi_view_host.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/multi_view_fixture.dart';
@@ -67,7 +67,7 @@ class _DrainProbeState extends State<_DrainProbe> {
 void main() {
   final api = WorkspaceStructureFixture();
   RustLib.initMock(api: api);
-  const methods = MethodChannel('keelune/platform');
+  const methods = MethodChannel('keeva/platform');
   const platform = PlatformChannel();
 
   setUp(api.resetStructure);
@@ -77,7 +77,7 @@ void main() {
   ) async {
     late MockStreamHandlerEventSink events;
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(
         onListen: (_, sink) {
           events = sink;
@@ -86,7 +86,7 @@ void main() {
     );
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         null,
       ),
     );
@@ -131,7 +131,7 @@ void main() {
   ) async {
     late MockStreamHandlerEventSink events;
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(
         onListen: (_, sink) {
           events = sink;
@@ -140,7 +140,7 @@ void main() {
     );
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         null,
       ),
     );
@@ -174,12 +174,12 @@ void main() {
     tester,
   ) async {
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         null,
       ),
     );
@@ -238,12 +238,12 @@ void main() {
       );
     });
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         null,
       ),
     );

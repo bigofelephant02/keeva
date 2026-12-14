@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _app(
@@ -12,7 +12,7 @@ Widget _app(
   TargetPlatform platform = TargetPlatform.macOS,
 }) {
   return MaterialApp(
-    theme: keeluneTheme(
+    theme: keevaTheme(
       brightness: Brightness.light,
       surfaceMaterial: material,
       highContrast: highContrast,

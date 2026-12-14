@@ -1,17 +1,17 @@
-import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/remote.dart';
 
 import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/main.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/main.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/ui/ui.dart';
 
 import 'support/credentials_fixture.dart';
 import 'support/library_settings_harness.dart';
@@ -97,7 +97,7 @@ void main() {
     const codec = StandardMethodCodec();
     Object? reply;
     final closing = messenger.handlePlatformMessage(
-      'keelune/platform',
+      'keeva/platform',
       codec.encodeMethodCall(const MethodCall('windowWillClose')),
       (data) => reply = codec.decodeEnvelope(data!),
     );

@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/close_flow.dart';
-import 'package:keelune/src/rust/api/close.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/close_flow.dart';
+import 'package:keeva/src/rust/api/close.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -63,7 +63,7 @@ void main() {
     bool? result;
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: Builder(
             builder: (context) => KButton(
@@ -163,7 +163,7 @@ void main() {
       testWidgets('${material.name} 增强对比=$highContrast：确认框和操作使用对应材质', (
         t,
       ) async {
-        final theme = keeluneTheme(
+        final theme = keevaTheme(
           brightness: Brightness.light,
           surfaceMaterial: material,
           highContrast: highContrast,
@@ -182,8 +182,7 @@ void main() {
           ),
           glass ? findsOneWidget : findsNothing,
         );
-        final c = KeeluneTokens.of(t.element(find.byType(KConfirmation)))
-            .colors;
+        final c = KeevaTokens.of(t.element(find.byType(KConfirmation))).colors;
         for (final label in ['继续编辑', '放弃并关闭', '保存并关闭']) {
           final finder = find.descendant(
             of: find.widgetWithText(KButton, label),
@@ -213,7 +212,7 @@ void main() {
       // 刻意搭配宽触屏与窄指针窗口，覆盖输入方式和宽度独立的情况。
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light).copyWith(
+          theme: keevaTheme(brightness: Brightness.light).copyWith(
             platform: compact ? TargetPlatform.macOS : TargetPlatform.iOS,
           ),
           home: Scaffold(
@@ -253,7 +252,7 @@ void main() {
     const cancel = '继续编辑';
     const discard = '放弃并关闭窗口';
     const save = '保存并关闭窗口';
-    final theme = keeluneTheme(brightness: Brightness.light)
+    final theme = keevaTheme(brightness: Brightness.light)
         .copyWith(platform: TargetPlatform.macOS);
     Future<void> show(double scale) async {
       await t.pumpWidget(
@@ -330,7 +329,7 @@ void main() {
     Future<void> show(double scale, String actionLabel) async {
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light)
+          theme: keevaTheme(brightness: Brightness.light)
               .copyWith(platform: TargetPlatform.iOS),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
@@ -377,7 +376,7 @@ Widget _harness(
   bool canSave = false,
 }) {
   return MaterialApp(
-    theme: theme ?? keeluneTheme(brightness: Brightness.light),
+    theme: theme ?? keevaTheme(brightness: Brightness.light),
     home: Scaffold(
       body: Builder(
         builder: (context) => KButton(

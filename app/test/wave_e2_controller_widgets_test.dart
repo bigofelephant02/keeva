@@ -1,20 +1,20 @@
 import 'package:flutter/services.dart' show EventChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/access_feedback.dart';
-import 'package:keelune/pages/draft_save_feedback.dart';
-import 'package:keelune/pages/workspace_controller.dart';
-import 'package:keelune/pages/workspace_view.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/api/workspace_structure.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/access_feedback.dart';
+import 'package:keeva/pages/draft_save_feedback.dart';
+import 'package:keeva/pages/workspace_controller.dart';
+import 'package:keeva/pages/workspace_view.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/api/workspace_structure.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _ControllerMockApi implements RustLibApi {
@@ -207,7 +207,7 @@ class _ControllerMockApi implements RustLibApi {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const eventChannel = EventChannel('keelune/platform/events');
+  const eventChannel = EventChannel('keeva/platform/events');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -378,7 +378,7 @@ void main() {
 
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light),
+          theme: keevaTheme(brightness: Brightness.light),
           home: KAmbientCanvas.workspace(
             child: Workspace(host: host, onLock: () {}),
           ),

@@ -7,37 +7,37 @@ import 'package:flutter/services.dart'
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64, PlatformInt64Util;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/main.dart' show bindSettingsWindow;
-import 'package:keelune/pages/app_settings.dart';
-import 'package:keelune/pages/app_settings_appearance.dart';
-import 'package:keelune/pages/app_settings_choice_grid.dart';
-import 'package:keelune/pages/app_settings_close_guard.dart';
-import 'package:keelune/pages/app_settings_coordinator.dart';
-import 'package:keelune/pages/app_settings_detail_pane.dart';
-import 'package:keelune/pages/app_settings_navigation.dart';
-import 'package:keelune/pages/autofill_settings.dart';
-import 'package:keelune/pages/diagnostics_settings.dart';
-import 'package:keelune/pages/shared/settings_feedback.dart';
-import 'package:keelune/pages/workspace_library_credentials.dart';
-import 'package:keelune/pages/workspace_library_credentials_views.dart';
-import 'package:keelune/pages/workspace_library_settings.dart';
-import 'package:keelune/pages/workspace_library_settings_views.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/close.dart';
-import 'package:keelune/src/rust/api/diagnostics.dart';
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/main.dart' show bindSettingsWindow;
+import 'package:keeva/pages/app_settings.dart';
+import 'package:keeva/pages/app_settings_appearance.dart';
+import 'package:keeva/pages/app_settings_choice_grid.dart';
+import 'package:keeva/pages/app_settings_close_guard.dart';
+import 'package:keeva/pages/app_settings_coordinator.dart';
+import 'package:keeva/pages/app_settings_detail_pane.dart';
+import 'package:keeva/pages/app_settings_navigation.dart';
+import 'package:keeva/pages/autofill_settings.dart';
+import 'package:keeva/pages/diagnostics_settings.dart';
+import 'package:keeva/pages/shared/settings_feedback.dart';
+import 'package:keeva/pages/workspace_library_credentials.dart';
+import 'package:keeva/pages/workspace_library_credentials_views.dart';
+import 'package:keeva/pages/workspace_library_settings.dart';
+import 'package:keeva/pages/workspace_library_settings_views.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/autofill.dart';
+import 'package:keeva/src/rust/api/close.dart';
+import 'package:keeva/src/rust/api/diagnostics.dart';
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _SettingsPageApi extends Fake implements RustLibApi {
@@ -325,7 +325,7 @@ SettingsProjectionView _projection({bool canToggleQuickUnlock = false}) =>
 
 Widget _themed(Widget child, {double textScale = 1.0}) {
   return MaterialApp(
-    theme: keeluneTheme(brightness: Brightness.light),
+    theme: keevaTheme(brightness: Brightness.light),
     builder: (context, inner) => MediaQuery(
       data: MediaQuery.of(context)
           .copyWith(textScaler: TextScaler.linear(textScale)),
@@ -966,20 +966,20 @@ void main() {
       void mockPlatform(WidgetTester t) {
         final messenger = t.binding.defaultBinaryMessenger;
         messenger.setMockMethodCallHandler(
-          const MethodChannel('keelune/platform'),
+          const MethodChannel('keeva/platform'),
           (_) async => null,
         );
         messenger.setMockStreamHandler(
-          const EventChannel('keelune/platform/events'),
+          const EventChannel('keeva/platform/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         addTearDown(() {
           messenger.setMockMethodCallHandler(
-            const MethodChannel('keelune/platform'),
+            const MethodChannel('keeva/platform'),
             null,
           );
           messenger.setMockStreamHandler(
-            const EventChannel('keelune/platform/events'),
+            const EventChannel('keeva/platform/events'),
             null,
           );
         });
@@ -1051,7 +1051,7 @@ void main() {
           await t.pumpWidget(
             MaterialApp(
               navigatorKey: navKey,
-              theme: keeluneTheme(brightness: Brightness.light),
+              theme: keevaTheme(brightness: Brightness.light),
               home: const Scaffold(body: Text('home')),
             ),
           );
@@ -1123,7 +1123,7 @@ void main() {
           await t.pumpWidget(
             MaterialApp(
               navigatorKey: navKey,
-              theme: keeluneTheme(brightness: Brightness.light),
+              theme: keevaTheme(brightness: Brightness.light),
               home: const Scaffold(body: Text('home')),
             ),
           );
@@ -1191,7 +1191,7 @@ void main() {
           await t.pumpWidget(
             MaterialApp(
               navigatorKey: navKey,
-              theme: keeluneTheme(brightness: Brightness.light),
+              theme: keevaTheme(brightness: Brightness.light),
               home: const Scaffold(body: Text('home')),
             ),
           );
@@ -1235,7 +1235,7 @@ void main() {
           await t.pumpWidget(
             MaterialApp(
               navigatorKey: navKey,
-              theme: keeluneTheme(brightness: Brightness.light),
+              theme: keevaTheme(brightness: Brightness.light),
               home: const Scaffold(body: Text('home')),
             ),
           );
@@ -1443,12 +1443,12 @@ void main() {
       testWidgets(
         'QA-7b: EqualChoiceRow with PaletteChoicePreview(compact: true) lays out under horizontal unbounded scroll',
         (t) async {
-          final ocean = keeluneColors(
+          final ocean = keevaColors(
             brightness: Brightness.light,
             highContrast: false,
             style: KColorStyle.ocean,
           );
-          final emerald = keeluneColors(
+          final emerald = keevaColors(
             brightness: Brightness.light,
             highContrast: false,
             style: KColorStyle.emerald,
@@ -1493,12 +1493,12 @@ void main() {
       testWidgets(
         'QA-7c: EqualChoiceRow with PaletteChoicePreview(compact: false) under horizontal unbounded scroll',
         (t) async {
-          final ocean = keeluneColors(
+          final ocean = keevaColors(
             brightness: Brightness.light,
             highContrast: false,
             style: KColorStyle.ocean,
           );
-          final emerald = keeluneColors(
+          final emerald = keevaColors(
             brightness: Brightness.light,
             highContrast: false,
             style: KColorStyle.emerald,
@@ -1627,7 +1627,7 @@ void main() {
           Future<Object?> sendCloseWindow() async {
             Object? reply;
             await messenger.handlePlatformMessage(
-              'keelune/platform',
+              'keeva/platform',
               codec.encodeMethodCall(
                 const MethodCall('requestClose', {
                   'id': 'win-close-1',
@@ -1797,7 +1797,7 @@ void main() {
           mockPlatform(t);
           var openResult = false;
           t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-            const MethodChannel('keelune/system_fill'),
+            const MethodChannel('keeva/system_fill'),
             (call) async {
               if (call.method == 'getSystemFillStatus') {
                 return {
@@ -1814,7 +1814,7 @@ void main() {
           );
           addTearDown(() {
             t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-              const MethodChannel('keelune/system_fill'),
+              const MethodChannel('keeva/system_fill'),
               null,
             );
           });

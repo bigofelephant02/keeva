@@ -1,6 +1,6 @@
 # Keelune 界面设计原则
 
-[统一 H5](../design/keelune-review.html) 是跨页交互与视觉基线，覆盖 [设计标准](../design/keelune-review.html#standards)、[打开与解锁](../design/keelune-review.html#access)、[工作区](../design/keelune-review.html#dashboard)、[设置](../design/keelune-review.html#settings)、[自动填充](../design/keelune-review.html#autofill) 与 [安装器](../design/keelune-review.html#installer)。H5 只使用合成样本演示，浏览器预览不能替代正式应用验收。
+[统一 H5](../design/keeva-review.html) 是跨页交互与视觉基线，覆盖 [设计标准](../design/keeva-review.html#standards)、[打开与解锁](../design/keeva-review.html#access)、[工作区](../design/keeva-review.html#dashboard)、[设置](../design/keeva-review.html#settings)、[自动填充](../design/keeva-review.html#autofill) 与 [安装器](../design/keeva-review.html#installer)。H5 只使用合成样本演示，浏览器预览不能替代正式应用验收。
 
 全部正式设计令牌数值以 [design/tokens.json](../design/tokens.json) 为唯一事实源；共享界面组件以 [app/lib/ui/ui.dart](../app/lib/ui/ui.dart) 导出为唯一事实源。产品范围与分层职责以 [产品清单](product.md) 和 [架构边界](architecture.md) 为准。
 
@@ -120,7 +120,7 @@ macOS 打开独立设置窗口。Windows 使用与主窗口共引擎的多 View 
 
 ### 远端连接与密码库
 
-[统一 H5 远端场景](../design/keelune-review.html?scenario=remote-manager#access) 与本机打开共用同一任务面板（桌面居中弹窗，紧凑宽度底部面板）：
+[统一 H5 远端场景](../design/keeva-review.html?scenario=remote-manager#access) 与本机打开共用同一任务面板（桌面居中弹窗，紧凑宽度底部面板）：
 - **统一来源列表**：顶部固定「本机文件…」，其下依次列出已连接来源、Dropbox 与 WebDAV 添加入口，不提供 App Key 配置。仅「设置 → 高级 → 自定义 Dropbox App Key…」打开 `DropboxAppKeyDialog`，展示当前内置/自定义/未配置状态、输入框、只读可复制回调 `keelune://auth/dropbox`、保存与恢复默认。本机库不显示来源标签，远端库仅在库选择器与最近列表显示无底色的轻量 `WebDAV` / `Dropbox` 标记。
 - **浏览、新建与恢复**：远端目录只投影文件夹与 `.kdbx` 文件，空目录提供「在此新建密码库」主按钮并预选该目录；新建库表单「存储位置」支持切换本机或已连接远端来源（密钥文件仍只选本机）。`AuthExpired` 原位引导重新授权并在成功后由 Rust 自动接续核对，无需二次点击重试；`NetworkUnavailable` 且存在缓存时提供「以只读离线缓存打开」，进入工作区后顶部显示离线只读横幅并禁用全部写命令。
 

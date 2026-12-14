@@ -5,31 +5,31 @@ import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/services.dart' show EventChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/shared/workspace_menu_port.dart';
-import 'package:keelune/pages/workspace_controller.dart';
-import 'package:keelune/pages/workspace_list.dart';
-import 'package:keelune/pages/workspace_models.dart';
-import 'package:keelune/pages/workspace_navigation.dart';
-import 'package:keelune/pages/workspace_reader.dart';
-import 'package:keelune/pages/workspace_reader_fields.dart';
-import 'package:keelune/pages/workspace_reader_media.dart';
-import 'package:keelune/pages/workspace_structure.dart';
-import 'package:keelune/pages/workspace_totp.dart';
-import 'package:keelune/pages/workspace_view.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/totp.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
-import 'package:keelune/src/rust/api/workspace_media.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/api/workspace_structure.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/shared/workspace_menu_port.dart';
+import 'package:keeva/pages/workspace_controller.dart';
+import 'package:keeva/pages/workspace_list.dart';
+import 'package:keeva/pages/workspace_models.dart';
+import 'package:keeva/pages/workspace_navigation.dart';
+import 'package:keeva/pages/workspace_reader.dart';
+import 'package:keeva/pages/workspace_reader_fields.dart';
+import 'package:keeva/pages/workspace_reader_media.dart';
+import 'package:keeva/pages/workspace_structure.dart';
+import 'package:keeva/pages/workspace_totp.dart';
+import 'package:keeva/pages/workspace_view.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/totp.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
+import 'package:keeva/src/rust/api/workspace_media.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/api/workspace_structure.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Phase1MockApi implements RustLibApi {
@@ -408,14 +408,13 @@ Widget _appShellHarness(
   Widget child, {
   TargetPlatform platform = TargetPlatform.macOS,
 }) => MaterialApp(
-  theme: keeluneTheme(brightness: Brightness.light)
-      .copyWith(platform: platform),
+  theme: keevaTheme(brightness: Brightness.light).copyWith(platform: platform),
   home: Scaffold(body: KAmbientCanvas.workspace(child: child)),
 );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const eventChannel = EventChannel('keelune/platform/events');
+  const eventChannel = EventChannel('keeva/platform/events');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final api = _Phase1MockApi();

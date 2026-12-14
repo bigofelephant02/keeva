@@ -11,19 +11,19 @@ import 'package:flutter/services.dart'
         MissingPluginException,
         PlatformException;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/pages/app_settings.dart';
-import 'package:keelune/pages/native_menu.dart';
-import 'package:keelune/pages/workspace_view.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_structure.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/pages/app_settings.dart';
+import 'package:keeva/pages/native_menu.dart';
+import 'package:keeva/pages/workspace_view.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_structure.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
@@ -35,7 +35,7 @@ void main() {
   final api = WorkspaceStructureFixture();
   RustLib.initMock(api: api);
   setUp(api.resetStructure);
-  const channel = MethodChannel('keelune/platform');
+  const channel = MethodChannel('keeva/platform');
   late List<Map<Object?, Object?>> reports;
   late MockStreamHandlerEventSink events;
   late List<MethodCall> calls;
@@ -594,7 +594,7 @@ void main() {
 
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: StatefulBuilder(
             builder: (context, setParentState) => Workspace(
@@ -620,7 +620,7 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final messenger = t.binding.defaultBinaryMessenger;
     messenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     messenger.setMockMethodCallHandler(channel, (call) async {
@@ -660,7 +660,7 @@ void main() {
     await t.pumpWidget(
       MaterialApp(
         navigatorKey: navigator,
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         builder: (context, child) => ValueListenableBuilder<double>(
           valueListenable: scale,
           builder: (context, factor, _) => MediaQuery(

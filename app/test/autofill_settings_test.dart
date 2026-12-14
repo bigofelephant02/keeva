@@ -1,15 +1,15 @@
 import 'package:flutter/services.dart'
     show LogicalKeyboardKey, MethodCall, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/app_settings.dart';
-import 'package:keelune/pages/app_settings_detail_pane.dart' show SettingsNote;
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/ui/ui.dart';
-import 'package:keelune/theme/theme.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/app_settings.dart';
+import 'package:keeva/pages/app_settings_detail_pane.dart' show SettingsNote;
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/autofill.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/ui/ui.dart';
+import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
@@ -75,7 +75,7 @@ void main() {
     addTearDown(host.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: AppSettingsPage(host: host),
       ),
     );
@@ -218,7 +218,7 @@ void main() {
     var enabled = false;
     final channelCalls = <MethodCall>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keelune/system_fill'),
+      const MethodChannel('keeva/system_fill'),
       (call) async {
         channelCalls.add(call);
         if (call.method == 'getSystemFillStatus') {
@@ -237,7 +237,7 @@ void main() {
     );
     addTearDown(() {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('keelune/system_fill'),
+        const MethodChannel('keeva/system_fill'),
         null,
       );
     });

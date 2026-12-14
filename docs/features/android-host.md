@@ -67,5 +67,5 @@
 - **双向合约测试**：[contract.rs](../../crates/keeva_platform/tests/contract.rs) 静态校验 Kotlin 宿主通道：
   1. Kotlin `MethodChannel` 分发表（`PlatformChannelHandler.kt` 及 5 个子分发器）精确覆盖 `CAPABILITIES` 的 32 项原子能力加宿主状态通知 `"stateChanged"`，共 **33** 项；
   2. Kotlin `EventChannel` 发送的 `SYSTEM_EVENTS` 精确匹配上述 5 类系统事件，且全部在 `effect_host.dart` 中处理；
-  3. 专用自动填充通道 `keelune/system_fill` 与 Dart 侧方法集合双向一致，且 `completeFill` 不向 Dart 传输明文密码或 TOTP。
+  3. 专用自动填充通道 `keeva/system_fill` 与 Dart 侧方法集合双向一致，且 `completeFill` 不向 Dart 传输明文密码或 TOTP。
 - **门禁与真机边界**：`make build-android` 与 `make test-android` 登记见[测试规则](../testing.md#4-门禁)。合约单测与 APK 构建通过不代表真机 SAF 提供器、强生物识别硬件、`FLAG_SECURE` 或独立客户端互操作已验收，交付前须在 Android 14+ 真机完成人工验证。

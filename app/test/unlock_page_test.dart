@@ -1,14 +1,14 @@
-import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/remote.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/unlock_page.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart' show IdentityGlyph, IdentityGlyphIcon;
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/pages/unlock_page.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart' show IdentityGlyph, IdentityGlyphIcon;
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -51,7 +51,7 @@ void main() {
     VoidCallback? onCreate,
   }) => t.pumpWidget(
     MaterialApp(
-      theme: keeluneTheme(brightness: Brightness.light),
+      theme: keevaTheme(brightness: Brightness.light),
       home: Scaffold(
         body: UnlockPage(
           view: view,
@@ -252,7 +252,7 @@ void main() {
     var remoteOpens = 0;
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: UnlockPage(
             view: const AccessView(
@@ -277,7 +277,7 @@ void main() {
 
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: UnlockPage(
             view: const AccessView(
@@ -312,7 +312,7 @@ void main() {
     var sourceOpens = 0;
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: UnlockPage(
             view: const AccessView(
@@ -353,7 +353,7 @@ void main() {
   testWidgets('开场标志经过密码框时仍可点入输入框', (t) async {
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: UnlockPage(
             view: const AccessView(
@@ -380,7 +380,7 @@ void main() {
   testWidgets('开场标志沿窗口中线飞向表单标志，不会飞向左上角', (t) async {
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: UnlockPage(
             view: const AccessView(
@@ -412,7 +412,7 @@ void main() {
     final intents = <AccessIntent>[];
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: UnlockPage(
             view: const AccessView(
@@ -448,7 +448,7 @@ void main() {
     addTearDown(view.dispose);
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: ValueListenableBuilder(
             valueListenable: view,
@@ -533,7 +533,7 @@ void main() {
     await t.pumpWidget(const SizedBox.shrink());
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: UnlockPage(view: same, onIntent: (_) {}, onCreate: () {}),
         ),
@@ -564,7 +564,7 @@ void main() {
       );
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light),
+          theme: keevaTheme(brightness: Brightness.light),
           home: Scaffold(
             body: UnlockPage(
               view: AccessView(
@@ -604,7 +604,7 @@ void main() {
     );
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light)
+        theme: keevaTheme(brightness: Brightness.light)
             .copyWith(platform: TargetPlatform.iOS),
         home: Scaffold(
           body: UnlockPage(
@@ -682,7 +682,7 @@ void main() {
     final intents = <AccessIntent>[];
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: UnlockPage(
             view: const AccessView(
@@ -762,7 +762,7 @@ void main() {
         );
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light)
+            theme: keevaTheme(brightness: Brightness.light)
                 .copyWith(platform: platform),
             home: Scaffold(
               body: UnlockPage(
@@ -902,7 +902,7 @@ void main() {
     final intents = <AccessIntent>[];
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: UnlockPage(
             view: AccessView(
@@ -956,7 +956,7 @@ void main() {
     final intents = <AccessIntent>[];
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Scaffold(
           body: UnlockPage(
             view: const AccessView(
@@ -1023,7 +1023,7 @@ void main() {
       addTearDown(t.view.reset);
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(
+          theme: keevaTheme(
             brightness: Brightness.light,
             platform: platform,
           ).copyWith(platform: platform),
@@ -1068,7 +1068,7 @@ void main() {
 
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(
+        theme: keevaTheme(
           brightness: Brightness.light,
           platform: TargetPlatform.android,
         ).copyWith(platform: TargetPlatform.android),
@@ -1124,7 +1124,7 @@ void main() {
 
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(
+        theme: keevaTheme(
           brightness: Brightness.light,
           platform: TargetPlatform.android,
         ).copyWith(platform: TargetPlatform.android),

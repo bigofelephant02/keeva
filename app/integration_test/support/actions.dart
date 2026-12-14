@@ -4,7 +4,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
 
 bool _rustLibInitialized = false;
 

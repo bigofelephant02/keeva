@@ -8,13 +8,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/main.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/main.dart';
 
 import 'support/synthetic_platform.dart';
 import 'support/actions.dart';
 
-import 'package:keelune/src/rust/api/access.dart' as access;
+import 'package:keeva/src/rust/api/access.dart' as access;
 import 'package:material_ui/material_ui.dart';
 
 const vaultB64 = String.fromEnvironment('SYNTHETIC_VAULT_B64');
@@ -38,7 +38,7 @@ void main() {
     final host = EffectHost(platform);
     await host.run(access.startAccess(supportDir: data.path));
     addTearDown(host.dispose);
-    await t.pumpWidget(KeeluneApp(host: host, platform: platform));
+    await t.pumpWidget(KeevaApp(host: host, platform: platform));
     await settle(t);
 
     // 先后打开两个库，得到两条最近记录。

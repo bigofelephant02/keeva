@@ -1,9 +1,9 @@
 // 浮动提示共享组件的布局关系测试（docs/testing.md「设计规范检查」）。
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _host({
@@ -15,7 +15,7 @@ Widget _host({
   KSurfaceMaterial material = KSurfaceMaterial.liquid,
   bool contrast = false,
 }) => MaterialApp(
-  theme: keeluneTheme(
+  theme: keevaTheme(
     brightness: brightness,
     surfaceMaterial: material,
     highContrast: contrast,
@@ -151,7 +151,7 @@ void main() {
     var calls = 0;
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
+        theme: keevaTheme(brightness: Brightness.light),
         home: Builder(
           builder: (context) => GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -184,7 +184,7 @@ void main() {
         );
         await t.pumpAndSettle();
         final context = t.element(find.byKey(const Key('a')));
-        final c = KeeluneTokens.of(context).colors;
+        final c = KeevaTokens.of(context).colors;
         for (final (tone, glyph, fill, ink) in [
           (
             KToastTone.info,

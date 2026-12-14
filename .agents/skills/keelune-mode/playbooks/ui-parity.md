@@ -1,12 +1,12 @@
 # 界面对齐剧本（UI Parity）
 
-[统一 H5](../../../../design/keelune-review.html) 与 [design/tokens.json](../../../../design/tokens.json) 是界面唯一权威基线。
+[统一 H5](../../../../design/keeva-review.html) 与 [design/tokens.json](../../../../design/tokens.json) 是界面唯一权威基线。
 严禁为凑检查通过而篡改设计基线或放宽检查脚本。开局先把以下 6 步原样写入 `update_steps`。
 
 ## 执行步骤
 
 1. **锁定统一 H5 与设计规范基线**
-   对照 [docs/ui.md](../../../../docs/ui.md) 与 [统一 H5](../../../../design/keelune-review.html) 确认目标页面的信息顺序、对齐轴、色彩角色及空态/加载/错误/只读/长文本状态。
+   对照 [docs/ui.md](../../../../docs/ui.md) 与 [统一 H5](../../../../design/keeva-review.html) 确认目标页面的信息顺序、对齐轴、色彩角色及空态/加载/错误/只读/长文本状态。
    若属新增界面或变更既有设计决策，必须先更新统一 H5 并经评审确认后，再修改 Flutter 代码；若发现 H5 基线存疑，停下用 `ask_question` 询问，绝不擅改基线。
 
 2. **同步设计令牌**

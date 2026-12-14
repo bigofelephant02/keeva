@@ -1,10 +1,10 @@
 import 'dart:ui' show AppLifecycleState;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/shared/core_labels.dart';
-import 'package:keelune/pages/shared/totp_preview_card.dart';
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
+import 'package:keeva/pages/shared/core_labels.dart';
+import 'package:keeva/pages/shared/totp_preview_card.dart';
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
 
 void main() {
   group('core_labels', () {
@@ -13,7 +13,7 @@ void main() {
       expect(menuItemLabel(MenuItemActionView.generator), '生成密码');
       expect(menuItemLabel(MenuItemActionView.lock), '锁定密码库');
       expect(menuItemLabel(MenuItemActionView.appSettings), '应用设置…');
-      expect(menuItemLabel(MenuItemActionView.quit), '退出 Keelune');
+      expect(menuItemLabel(MenuItemActionView.quit), '退出 Keeva');
       expect(menuItemLabel(MenuItemActionView.newVault), '新建密码库');
       expect(menuItemLabel(MenuItemActionView.openVault), '打开密码库…');
       expect(menuItemLabel(MenuItemActionView.closeWindow), '关闭窗口');
@@ -94,8 +94,8 @@ void main() {
       expect(fallbackFileName('   '), '未命名文件');
       expect(fallbackFileName(null, fallback: '默认'), '默认');
 
-      expect(fallbackSaveName(const ['log']), 'keelune-diagnostics.log');
-      expect(fallbackSaveName(const ['LOG']), 'keelune-diagnostics.log');
+      expect(fallbackSaveName(const ['log']), 'keeva-diagnostics.log');
+      expect(fallbackSaveName(const ['LOG']), 'keeva-diagnostics.log');
       expect(fallbackSaveName(const []), '附件');
       expect(fallbackSaveName(const ['txt']), '附件');
     });

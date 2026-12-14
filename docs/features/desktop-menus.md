@@ -46,7 +46,7 @@
 | Windows | 左键或双击直接提交 `primaryReference`，激活主窗口；右键或键盘上下文动作打开系统原生菜单。 |
 | Linux | `StatusNotifierItem` 激活提交主引用；上下文菜单用 `DBusMenu`。仅规范，不提供 Runner 或可用性承诺。 |
 
-Windows 菜单用 `CreatePopupMenu` / `TrackPopupMenuEx`。宿主只映射列表索引至投影引用，转义标题中的 `&`。系统决定菜单外观；不承诺强制自定义浅色或深色。统一 H5 的[托盘预览](../../design/keelune-review.html#standards)只演示信息与动作。
+Windows 菜单用 `CreatePopupMenu` / `TrackPopupMenuEx`。宿主只映射列表索引至投影引用，转义标题中的 `&`。系统决定菜单外观；不承诺强制自定义浅色或深色。统一 H5 的[托盘预览](../../design/keeva-review.html#standards)只演示信息与动作。
 
 ## 4. 快捷键、关窗与锁库
 

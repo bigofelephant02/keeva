@@ -8,11 +8,11 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/shared/entry_visuals.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/pages/shared/entry_visuals.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
@@ -52,7 +52,7 @@ Widget _host(
   return MaterialApp(
     locale: locale,
     themeAnimationDuration: Duration.zero,
-    theme: keeluneTheme(
+    theme: keevaTheme(
       brightness: Brightness.light,
       platform: platform,
     ).copyWith(platform: platform),
@@ -72,9 +72,9 @@ Widget _host(
 }
 
 void main() {
-  group('keeluneTheme bounded cache', () {
+  group('keevaTheme bounded cache', () {
     test('相同参数返回 identical 缓存 ThemeData，包括值相等的 fallback 列表', () {
-      final a = keeluneTheme(
+      final a = keevaTheme(
         brightness: Brightness.light,
         highContrast: false,
         style: KColorStyle.emerald,
@@ -84,7 +84,7 @@ void main() {
         fontFamilyFallback: List<String>.of(const ['FallbackA', 'FallbackB']),
         platform: TargetPlatform.linux,
       );
-      final b = keeluneTheme(
+      final b = keevaTheme(
         brightness: Brightness.light,
         highContrast: false,
         style: KColorStyle.emerald,
@@ -98,12 +98,12 @@ void main() {
 
       // 外部修改传入的 fallback 列表不得污染已缓存的 ThemeData。
       final mutable = ['First'];
-      final c = keeluneTheme(
+      final c = keevaTheme(
         brightness: Brightness.dark,
         fontFamilyFallback: mutable,
       );
       mutable.add('Second');
-      final d = keeluneTheme(
+      final d = keevaTheme(
         brightness: Brightness.dark,
         fontFamilyFallback: mutable,
       );
@@ -113,7 +113,7 @@ void main() {
         'First',
         'Second',
       ]);
-      final e = keeluneTheme(
+      final e = keevaTheme(
         brightness: Brightness.dark,
         fontFamilyFallback: const ['First'],
       );
@@ -121,7 +121,7 @@ void main() {
     });
 
     test('所有外观、对比度、字体与平台输入都参与缓存键区分', () {
-      final base = keeluneTheme(
+      final base = keevaTheme(
         brightness: Brightness.light,
         highContrast: false,
         style: KColorStyle.ocean,
@@ -133,7 +133,7 @@ void main() {
       );
 
       final variants = <String, ThemeData>{
-        'brightness': keeluneTheme(
+        'brightness': keevaTheme(
           brightness: Brightness.dark,
           highContrast: false,
           style: KColorStyle.ocean,
@@ -143,7 +143,7 @@ void main() {
           fontFamilyFallback: const ['Fallback1'],
           platform: TargetPlatform.macOS,
         ),
-        'highContrast': keeluneTheme(
+        'highContrast': keevaTheme(
           brightness: Brightness.light,
           highContrast: true,
           style: KColorStyle.ocean,
@@ -153,7 +153,7 @@ void main() {
           fontFamilyFallback: const ['Fallback1'],
           platform: TargetPlatform.macOS,
         ),
-        'style': keeluneTheme(
+        'style': keevaTheme(
           brightness: Brightness.light,
           highContrast: false,
           style: KColorStyle.violet,
@@ -163,7 +163,7 @@ void main() {
           fontFamilyFallback: const ['Fallback1'],
           platform: TargetPlatform.macOS,
         ),
-        'surfaceMaterial': keeluneTheme(
+        'surfaceMaterial': keevaTheme(
           brightness: Brightness.light,
           highContrast: false,
           style: KColorStyle.ocean,
@@ -173,7 +173,7 @@ void main() {
           fontFamilyFallback: const ['Fallback1'],
           platform: TargetPlatform.macOS,
         ),
-        'iconPack': keeluneTheme(
+        'iconPack': keevaTheme(
           brightness: Brightness.light,
           highContrast: false,
           style: KColorStyle.ocean,
@@ -183,7 +183,7 @@ void main() {
           fontFamilyFallback: const ['Fallback1'],
           platform: TargetPlatform.macOS,
         ),
-        'fontFamily': keeluneTheme(
+        'fontFamily': keevaTheme(
           brightness: Brightness.light,
           highContrast: false,
           style: KColorStyle.ocean,
@@ -193,7 +193,7 @@ void main() {
           fontFamilyFallback: const ['Fallback1'],
           platform: TargetPlatform.macOS,
         ),
-        'fontFamilyNull': keeluneTheme(
+        'fontFamilyNull': keevaTheme(
           brightness: Brightness.light,
           highContrast: false,
           style: KColorStyle.ocean,
@@ -203,7 +203,7 @@ void main() {
           fontFamilyFallback: const ['Fallback1'],
           platform: TargetPlatform.macOS,
         ),
-        'fontFamilyFallbackElement': keeluneTheme(
+        'fontFamilyFallbackElement': keevaTheme(
           brightness: Brightness.light,
           highContrast: false,
           style: KColorStyle.ocean,
@@ -213,7 +213,7 @@ void main() {
           fontFamilyFallback: const ['Fallback2'],
           platform: TargetPlatform.macOS,
         ),
-        'fontFamilyFallbackNull': keeluneTheme(
+        'fontFamilyFallbackNull': keevaTheme(
           brightness: Brightness.light,
           highContrast: false,
           style: KColorStyle.ocean,
@@ -223,7 +223,7 @@ void main() {
           fontFamilyFallback: null,
           platform: TargetPlatform.macOS,
         ),
-        'fontFamilyFallbackEmpty': keeluneTheme(
+        'fontFamilyFallbackEmpty': keevaTheme(
           brightness: Brightness.light,
           highContrast: false,
           style: KColorStyle.ocean,
@@ -233,7 +233,7 @@ void main() {
           fontFamilyFallback: const [],
           platform: TargetPlatform.macOS,
         ),
-        'platformAndroid': keeluneTheme(
+        'platformAndroid': keevaTheme(
           brightness: Brightness.light,
           highContrast: false,
           style: KColorStyle.ocean,
@@ -258,7 +258,7 @@ void main() {
       expect(
         identical(
           base,
-          keeluneTheme(
+          keevaTheme(
             brightness: Brightness.light,
             highContrast: false,
             style: KColorStyle.ocean,
@@ -279,7 +279,7 @@ void main() {
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
         debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-        final macTheme = keeluneTheme(brightness: Brightness.light);
+        final macTheme = keevaTheme(brightness: Brightness.light);
         expect(macTheme.platform, TargetPlatform.macOS);
         expect(
           macTheme.filledButtonTheme.style!.minimumSize!.resolve({})!.height,
@@ -287,7 +287,7 @@ void main() {
         );
 
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
-        final androidOverrideTheme = keeluneTheme(brightness: Brightness.light);
+        final androidOverrideTheme = keevaTheme(brightness: Brightness.light);
         expect(identical(macTheme, androidOverrideTheme), isFalse);
         expect(androidOverrideTheme.platform, TargetPlatform.android);
         expect(
@@ -297,7 +297,7 @@ void main() {
           KControlMetrics.touch.target,
         );
 
-        final explicitAndroidTheme = keeluneTheme(
+        final explicitAndroidTheme = keevaTheme(
           brightness: Brightness.light,
           platform: TargetPlatform.android,
         );
@@ -326,24 +326,24 @@ void main() {
     );
 
     test('缓存上限不超过 32 项且会淘汰最久未使用的条目', () {
-      final first = keeluneTheme(
+      final first = keevaTheme(
         brightness: Brightness.light,
         fontFamily: 'EvictFont0',
       );
       for (var i = 1; i <= 40; i++) {
-        keeluneTheme(brightness: Brightness.light, fontFamily: 'EvictFont$i');
+        keevaTheme(brightness: Brightness.light, fontFamily: 'EvictFont$i');
       }
-      final latestA = keeluneTheme(
+      final latestA = keevaTheme(
         brightness: Brightness.light,
         fontFamily: 'EvictFont40',
       );
-      final latestB = keeluneTheme(
+      final latestB = keevaTheme(
         brightness: Brightness.light,
         fontFamily: 'EvictFont40',
       );
       expect(identical(latestA, latestB), isTrue);
 
-      final reBuiltFirst = keeluneTheme(
+      final reBuiltFirst = keevaTheme(
         brightness: Brightness.light,
         fontFamily: 'EvictFont0',
       );
@@ -630,7 +630,7 @@ void main() {
       }) async {
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(
+            theme: keevaTheme(
               brightness: Brightness.light,
               platform: TargetPlatform.iOS,
             ).copyWith(platform: TargetPlatform.iOS),
@@ -1008,7 +1008,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: Builder(
                 builder: (context) {

@@ -155,8 +155,8 @@ internal class AndroidHostWiring(
     }
 
     companion object {
-        const val METHOD_CHANNEL = "keelune/platform"
-        const val EVENT_CHANNEL = "keelune/platform/events"
+        const val METHOD_CHANNEL = "keeva/platform"
+        const val EVENT_CHANNEL = "keeva/platform/events"
         private const val SAF_EXECUTOR_THREADS = 3
     }
 }

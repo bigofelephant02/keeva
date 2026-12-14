@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/platform/platform_channel.dart';
+import 'package:keeva/platform/platform_channel.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const platformChannel = MethodChannel('keelune/platform');
+  const platformChannel = MethodChannel('keeva/platform');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -282,7 +282,7 @@ void main() {
       Future<Object?> sendIncoming(String method, Object? arguments) async {
         ByteData? reply;
         await messenger.handlePlatformMessage(
-          'keelune/platform',
+          'keeva/platform',
           codec.encodeMethodCall(MethodCall(method, arguments)),
           (data) => reply = data,
         );
@@ -325,7 +325,7 @@ void main() {
       channel.setCloseHandler('applicationWillTerminate', () async {});
       ByteData? unimplementedReply;
       await messenger.handlePlatformMessage(
-        'keelune/platform',
+        'keeva/platform',
         codec.encodeMethodCall(
           const MethodCall('coordinateTermination', {
             'kind': 'window',

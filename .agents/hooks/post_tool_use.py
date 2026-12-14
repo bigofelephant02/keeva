@@ -13,7 +13,7 @@ from check_arch import ARCH_PATHS  # noqa: E402
 CHECK_TIMEOUT = 5
 TOKEN_FILES = frozenset({
     'design/tokens.json',
-    'design/keelune-review.html',
+    'design/keeva-review.html',
     'extensions/chrome/ui.css',
     'extensions/chrome/brand.png',
     'app/lib/theme/tokens.g.dart',

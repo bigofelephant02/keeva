@@ -1,6 +1,6 @@
 # 桌面安装器设计
 
-[交互设计稿](../../design/keelune-review.html#installer)负责画面与流程。本页记录目标方案，尚未实现；不改现行打包脚本。产品展示名为 Keeva，无中文副名。全仓迁移见[改名交接](../../handoff/rename-keelune-to-keeva.md)。
+[交互设计稿](../../design/keeva-review.html#installer)负责画面与流程。本页记录目标方案，尚未实现；不改现行打包脚本。产品展示名为 Keeva，无中文副名。全仓迁移见[改名交接](../../handoff/rename-keelune-to-keeva.md)。
 
 ## 1. 设计准则
 

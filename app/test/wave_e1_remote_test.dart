@@ -2,18 +2,18 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/remote_connections_view.dart';
-import 'package:keelune/pages/remote_sources.dart';
-import 'package:keelune/pages/remote_sources_controller.dart';
-import 'package:keelune/pages/remote_webdav_form_view.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/remote_connections_view.dart';
+import 'package:keeva/pages/remote_sources.dart';
+import 'package:keeva/pages/remote_sources_controller.dart';
+import 'package:keeva/pages/remote_webdav_form_view.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/remote_fixture.dart';
@@ -419,7 +419,7 @@ class _WaveE1RemoteApi extends RemoteFixture {
 }
 
 Widget _wrapTestApp(Widget child) => MaterialApp(
-  theme: keeluneTheme(brightness: Brightness.light),
+  theme: keevaTheme(brightness: Brightness.light),
   home: KFocusVisibility(
     child: Scaffold(body: SingleChildScrollView(child: child)),
   ),
@@ -967,7 +967,7 @@ void main() {
       addTearDown(host.dispose);
       await tester.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light),
+          theme: keevaTheme(brightness: Brightness.light),
           home: KFocusVisibility(
             child: Scaffold(
               body: RemoteSourcesPanel(
@@ -1121,7 +1121,7 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: KFocusVisibility(
               child: Scaffold(
                 body: RemoteSourcesPanel(

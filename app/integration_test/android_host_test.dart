@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/main.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart' as access;
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/main.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart' as access;
 import 'package:material_ui/material_ui.dart';
 
 import 'support/actions.dart';
@@ -147,7 +147,7 @@ void main() {
       addTearDown(host.dispose);
 
       await host.run(access.startAccess(supportDir: '${dir.path}/state'));
-      await t.pumpWidget(KeeluneApp(host: host, platform: platform));
+      await t.pumpWidget(KeevaApp(host: host, platform: platform));
       await settle(t);
 
       Future<void> press(String key) async {

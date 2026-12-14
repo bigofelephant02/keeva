@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/structure_fixture.dart';

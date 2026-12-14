@@ -3,16 +3,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/access_feedback.dart';
-import 'package:keelune/pages/password_generator.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/access_feedback.dart';
+import 'package:keeva/pages/password_generator.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/generator_fixture.dart';
@@ -146,7 +146,7 @@ void main() {
 
   group('PasswordGeneratorPanel clipboard copy failure fallbacks', () {
     Widget wrapPanel(EffectHost host) => MaterialApp(
-      theme: keeluneTheme(brightness: Brightness.light),
+      theme: keevaTheme(brightness: Brightness.light),
       home: Scaffold(
         body: PasswordGeneratorPanel.standalone(
           host: host,

@@ -8,28 +8,28 @@ import 'package:flutter/foundation.dart'
         debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/close_flow.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/access_feedback.dart';
-import 'package:keelune/pages/draft_save_feedback.dart';
-import 'package:keelune/pages/native_menu.dart';
-import 'package:keelune/pages/shared/access_visuals.dart';
-import 'package:keelune/pages/shared/attachment_labels.dart';
-import 'package:keelune/pages/shared/entry_visuals.dart';
-import 'package:keelune/pages/shared/settings_feedback.dart';
-import 'package:keelune/pages/shared/totp_preview_card.dart';
-import 'package:keelune/platform/android_fill_bridge.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/close.dart';
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/close_flow.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/access_feedback.dart';
+import 'package:keeva/pages/draft_save_feedback.dart';
+import 'package:keeva/pages/native_menu.dart';
+import 'package:keeva/pages/shared/access_visuals.dart';
+import 'package:keeva/pages/shared/attachment_labels.dart';
+import 'package:keeva/pages/shared/entry_visuals.dart';
+import 'package:keeva/pages/shared/settings_feedback.dart';
+import 'package:keeva/pages/shared/totp_preview_card.dart';
+import 'package:keeva/platform/android_fill_bridge.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/close.dart';
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _PeerPlatform extends PlatformChannel {
@@ -243,9 +243,9 @@ class _Phase0MockApi implements RustLibApi {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const platformChannel = MethodChannel('keelune/platform');
-  const eventChannel = EventChannel('keelune/platform/events');
-  const fillChannel = MethodChannel('keelune/system_fill');
+  const platformChannel = MethodChannel('keeva/platform');
+  const eventChannel = EventChannel('keeva/platform/events');
+  const fillChannel = MethodChannel('keeva/system_fill');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final mockApi = _Phase0MockApi();
@@ -430,7 +430,7 @@ void main() {
       const codec = StandardMethodCodec();
       ByteData? reply;
       await messenger.handlePlatformMessage(
-        'keelune/system_fill',
+        'keeva/system_fill',
         codec.encodeMethodCall(const MethodCall('pendingFillRequestChanged')),
         (data) => reply = data,
       );
@@ -762,7 +762,7 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             navigatorKey: navigator,
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: const Scaffold(body: Text('settings')),
           ),
         );
@@ -821,7 +821,7 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             navigatorKey: navigator,
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: const Scaffold(body: Text('main')),
           ),
         );
@@ -902,7 +902,7 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             navigatorKey: navB,
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: const Scaffold(body: Text('settings')),
           ),
         );
@@ -990,7 +990,7 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             navigatorKey: navB,
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: const Scaffold(body: Text('settings')),
           ),
         );
@@ -1096,7 +1096,7 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             navigatorKey: nav,
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: const Scaffold(body: Text('settings')),
           ),
         );
@@ -1153,7 +1153,7 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             navigatorKey: nav,
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: const Scaffold(body: Text('settings')),
           ),
         );
@@ -1216,7 +1216,7 @@ void main() {
         NavigatorState? capturedNav;
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: Builder(
                 builder: (context) {
@@ -1294,7 +1294,7 @@ void main() {
         NavigatorState? routeNav;
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: Builder(
                 builder: (context) {
@@ -1372,7 +1372,7 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             navigatorKey: navKey,
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: const Scaffold(body: Text('async-window')),
           ),
         );
@@ -1458,7 +1458,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: NativeMenuHost(
                 host: host,
@@ -1508,7 +1508,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(
+            theme: keevaTheme(
               brightness: Brightness.light,
               surfaceMaterial: KSurfaceMaterial.liquid,
             ),
@@ -1616,7 +1616,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: SizedBox(
                 height: 320,
@@ -1639,7 +1639,7 @@ void main() {
         // Unbounded parent (e.g. KDialogShell scrollable body) still renders cleanly.
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: SingleChildScrollView(
                 child: KRemoteBrowser(
@@ -1665,7 +1665,7 @@ void main() {
     testWidgets('EntryBadge uses Core glyph and toneSlot directly', (t) async {
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light),
+          theme: keevaTheme(brightness: Brightness.light),
           home: Scaffold(
             body: Builder(
               builder: (context) {
@@ -1740,7 +1740,7 @@ void main() {
 
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light),
+          theme: keevaTheme(brightness: Brightness.light),
           home: Scaffold(
             body: SingleChildScrollView(
               child: Builder(

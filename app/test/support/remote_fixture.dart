@@ -1,10 +1,10 @@
 // Synthetic bridge projections. Rust tests own remote validation and storage.
 import 'dart:async';
 
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
 
 import 'access_fixture.dart';
 

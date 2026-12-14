@@ -1,29 +1,29 @@
 import 'package:flutter/services.dart' show EventChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/draft_save_feedback.dart';
-import 'package:keelune/pages/workspace_history_detail.dart';
-import 'package:keelune/pages/workspace_list_rows.dart';
-import 'package:keelune/pages/workspace_reader.dart';
-import 'package:keelune/pages/workspace_reader_fields.dart';
-import 'package:keelune/pages/workspace_reader_media.dart';
-import 'package:keelune/pages/workspace_text_layout.dart';
-import 'package:keelune/pages/workspace_totp.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/totp.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_media.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/draft_save_feedback.dart';
+import 'package:keeva/pages/workspace_history_detail.dart';
+import 'package:keeva/pages/workspace_list_rows.dart';
+import 'package:keeva/pages/workspace_reader.dart';
+import 'package:keeva/pages/workspace_reader_fields.dart';
+import 'package:keeva/pages/workspace_reader_media.dart';
+import 'package:keeva/pages/workspace_text_layout.dart';
+import 'package:keeva/pages/workspace_totp.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/totp.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_media.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _harness(Widget child) => MaterialApp(
-  theme: keeluneTheme(brightness: Brightness.light),
+  theme: keevaTheme(brightness: Brightness.light),
   home: KFocusVisibility(
     child: Scaffold(body: Center(child: child)),
   ),
@@ -280,12 +280,12 @@ Future<void> _testWorkspaceReaderEntrySwitchClearsReveal(WidgetTester t) async {
   RustLib.initMock(api: api);
   addTearDown(RustLib.dispose);
   t.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keelune/platform/events'),
+    const EventChannel('keeva/platform/events'),
     MockStreamHandler.inline(onListen: (_, _) {}),
   );
   addTearDown(
     () => t.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       null,
     ),
   );
@@ -346,12 +346,12 @@ Future<void> _testHistoryDetailVersionSwitchClearsReveal(WidgetTester t) async {
   RustLib.initMock(api: api);
   addTearDown(RustLib.dispose);
   t.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keelune/platform/events'),
+    const EventChannel('keeva/platform/events'),
     MockStreamHandler.inline(onListen: (_, _) {}),
   );
   addTearDown(
     () => t.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       null,
     ),
   );
@@ -482,12 +482,12 @@ Future<void> _testHistoryDeleteErrorToastTone(WidgetTester t) async {
   RustLib.initMock(api: api);
   addTearDown(RustLib.dispose);
   t.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keelune/platform/events'),
+    const EventChannel('keeva/platform/events'),
     MockStreamHandler.inline(onListen: (_, _) {}),
   );
   addTearDown(
     () => t.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       null,
     ),
   );

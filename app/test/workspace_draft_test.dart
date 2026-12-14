@@ -6,18 +6,18 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/session.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_draft.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
-import 'package:keelune/ui/glyphs.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/session.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
+import 'package:keeva/ui/glyphs.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart' show unchanged;
@@ -778,7 +778,7 @@ void main() {
   });
 
   testWidgets('草稿原生菜单使用 Rust 的修订与文本焦点组', (t) async {
-    const channel = MethodChannel('keelune/platform');
+    const channel = MethodChannel('keeva/platform');
     final reports = <Map<Object?, Object?>>[];
     final messenger = t.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
@@ -863,7 +863,7 @@ void main() {
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('草稿字段右键撤销和原生重做只编辑当前字段', (t) async {
-    const channel = MethodChannel('keelune/platform');
+    const channel = MethodChannel('keeva/platform');
     final reports = <Map<Object?, Object?>>[];
     final messenger = t.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {

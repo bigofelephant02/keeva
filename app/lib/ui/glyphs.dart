@@ -77,8 +77,7 @@ class _R extends _Shape {
 typedef _GlyphDef = ({double viewBox, List<_Shape> stroke, List<_Fill> fill});
 
 KIconPack _themePack(BuildContext context) =>
-    Theme.of(context).extension<KeeluneTokens>()?.iconPack ??
-    KIconPack.mingcute;
+    Theme.of(context).extension<KeevaTokens>()?.iconPack ?? KIconPack.mingcute;
 
 /// 按 H5 母图的描边和填充绘制，默认颜色取自 IconTheme。
 class GlyphIcon extends StatelessWidget {

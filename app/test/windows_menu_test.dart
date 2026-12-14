@@ -3,16 +3,16 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart'
     show EventChannel, LogicalKeyboardKey, MethodCall, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/native_menu.dart';
-import 'package:keelune/pages/workspace_view.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/native_menu.dart';
+import 'package:keeva/pages/workspace_view.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
@@ -56,7 +56,7 @@ class WindowsMenuFixture extends WorkspaceStructureFixture {
 void main() {
   final api = WindowsMenuFixture();
   RustLib.initMock(api: api);
-  const channel = MethodChannel('keelune/platform');
+  const channel = MethodChannel('keeva/platform');
   late List<MethodCall> calls;
   late MockStreamHandlerEventSink events;
   late List<MenuItemActionView> actions;
@@ -96,7 +96,7 @@ void main() {
       return null;
     });
     messenger.setMockStreamHandler(
-      const EventChannel('keelune/platform/events'),
+      const EventChannel('keeva/platform/events'),
       MockStreamHandler.inline(
         onListen: (_, sink) {
           events = sink;
@@ -117,7 +117,7 @@ void main() {
     addTearDown(host.dispose);
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light)
+        theme: keevaTheme(brightness: Brightness.light)
             .copyWith(platform: platform),
         home: Scaffold(
           body: NativeMenuHost(
@@ -316,7 +316,7 @@ void main() {
     addTearDown(host.dispose);
     await t.pumpWidget(
       MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light)
+        theme: keevaTheme(brightness: Brightness.light)
             .copyWith(platform: platform),
         home: Workspace(host: host, onLock: () {}),
       ),

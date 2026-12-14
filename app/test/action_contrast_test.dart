@@ -2,10 +2,10 @@ import 'dart:math' show max, min;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kPressTimeout;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
@@ -43,7 +43,7 @@ void main() {
           (t) async {
             await t.pumpWidget(
               MaterialApp(
-                theme: keeluneTheme(
+                theme: keevaTheme(
                   brightness: brightness,
                   style: style,
                   surfaceMaterial: KSurfaceMaterial.liquid,
@@ -73,7 +73,7 @@ void main() {
         await mountWorkspace(
           t,
           api,
-          theme: keeluneTheme(
+          theme: keevaTheme(
             brightness: Brightness.light,
             style: style,
             surfaceMaterial: material,

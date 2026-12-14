@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 double _contrast(Color a, Color b) {
@@ -27,7 +27,7 @@ void main() {
   });
 
   test('字体族用到全部文字样式，含按钮', () {
-    final theme = keeluneTheme(
+    final theme = keevaTheme(
       brightness: Brightness.light,
       highContrast: false,
       fontFamily: 'F',
@@ -46,8 +46,8 @@ void main() {
   });
 
   test('默认使用液态材质和 MingCute 身份图标', () {
-    final tokens = keeluneTheme(brightness: Brightness.light)
-        .extension<KeeluneTokens>()!;
+    final tokens = keevaTheme(brightness: Brightness.light)
+        .extension<KeevaTokens>()!;
     expect(tokens.surfaceMaterial, KSurfaceMaterial.liquid);
     expect(tokens.iconPack, KIconPack.mingcute);
     final changed = tokens.copyWith(
@@ -73,7 +73,7 @@ void main() {
             child: MediaQuery(
               data: MediaQueryData(highContrast: highContrast),
               child: Theme(
-                data: keeluneTheme(
+                data: keevaTheme(
                   brightness: brightness,
                   highContrast: highContrast,
                   surfaceMaterial: material,
@@ -229,7 +229,7 @@ void main() {
   for (final MapEntry(key: name, value: (brightness, style, hc, colors))
       in variants.entries) {
     group(name, () {
-      final theme = keeluneTheme(
+      final theme = keevaTheme(
         brightness: brightness,
         highContrast: hc,
         style: style,
@@ -307,7 +307,7 @@ void main() {
         expect(theme.colorScheme.onSurface, colors.onSurface);
         expect(theme.colorScheme.primaryContainer, colors.primaryContainer);
         expect(theme.scaffoldBackgroundColor, colors.container);
-        expect(theme.extension<KeeluneTokens>()!.colors, same(colors));
+        expect(theme.extension<KeevaTokens>()!.colors, same(colors));
       });
 
       test('文字对比度不低于 WCAG AA', () {
@@ -370,14 +370,10 @@ void main() {
 
   test('系统增强对比配色与当前配色风格独立', () {
     for (final brightness in Brightness.values) {
-      final colors = keeluneColors(brightness: brightness, highContrast: true);
+      final colors = keevaColors(brightness: brightness, highContrast: true);
       for (final style in KColorStyle.values) {
         expect(
-          keeluneColors(
-            brightness: brightness,
-            highContrast: true,
-            style: style,
-          ),
+          keevaColors(brightness: brightness, highContrast: true, style: style),
           same(colors),
           reason: style.name,
         );
@@ -387,7 +383,7 @@ void main() {
   });
 
   test('默认排版和控件使用生成的设计令牌', () {
-    final theme = keeluneTheme(
+    final theme = keevaTheme(
       brightness: Brightness.light,
       platform: TargetPlatform.macOS,
     );
@@ -424,7 +420,7 @@ void main() {
   });
 
   test('触屏平台使用 KTypeScale.touch 与触屏命中高度', () {
-    final theme = keeluneTheme(
+    final theme = keevaTheme(
       brightness: Brightness.light,
       platform: TargetPlatform.android,
     );

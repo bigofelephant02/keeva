@@ -6,12 +6,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'
     show EventChannel, FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/unlock_page.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart' show KAmbientCanvas, KFocusVisibility;
+import 'package:keeva/pages/unlock_page.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart' show KAmbientCanvas, KFocusVisibility;
 import 'package:material_ui/material_ui.dart';
 
 import '../test/support/credentials_fixture.dart';
@@ -53,7 +53,7 @@ Future<void> _loadFonts() async {
       .load();
 }
 
-ThemeData _appearance(KColorStyle style, Brightness brightness) => keeluneTheme(
+ThemeData _appearance(KColorStyle style, Brightness brightness) => keevaTheme(
   brightness: brightness,
   highContrast: false,
   style: style,
@@ -198,7 +198,7 @@ void main() {
 
         addTearDown(() {
           tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-            const EventChannel('keelune/platform/events'),
+            const EventChannel('keeva/platform/events'),
             null,
           );
         });

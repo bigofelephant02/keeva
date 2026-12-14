@@ -5,34 +5,34 @@ import 'package:flutter/services.dart'
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64Util;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/access_recovery_card.dart';
-import 'package:keelune/pages/app_shell.dart';
-import 'package:keelune/pages/app_shell_coordinator.dart';
-import 'package:keelune/pages/autofill_pairing.dart';
-import 'package:keelune/pages/autofill_picker.dart';
-import 'package:keelune/pages/create_vault.dart';
-import 'package:keelune/pages/password_generator.dart';
-import 'package:keelune/pages/remote_sources.dart';
-import 'package:keelune/pages/remote_sources_controller.dart';
-import 'package:keelune/pages/shared/workspace_menu_port.dart';
-import 'package:keelune/pages/unlock_form_card.dart';
-import 'package:keelune/pages/unlock_page.dart';
-import 'package:keelune/pages/vault_info_panel.dart';
-import 'package:keelune/pages/vault_picker_menu.dart';
-import 'package:keelune/pages/web_totp_bind.dart';
-import 'package:keelune/platform/android_fill_bridge.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/access.dart';
-import 'package:keelune/src/rust/api/autofill.dart';
-import 'package:keelune/src/rust/api/generator.dart';
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/remote.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/pages/access_recovery_card.dart';
+import 'package:keeva/pages/app_shell.dart';
+import 'package:keeva/pages/app_shell_coordinator.dart';
+import 'package:keeva/pages/autofill_pairing.dart';
+import 'package:keeva/pages/autofill_picker.dart';
+import 'package:keeva/pages/create_vault.dart';
+import 'package:keeva/pages/password_generator.dart';
+import 'package:keeva/pages/remote_sources.dart';
+import 'package:keeva/pages/remote_sources_controller.dart';
+import 'package:keeva/pages/shared/workspace_menu_port.dart';
+import 'package:keeva/pages/unlock_form_card.dart';
+import 'package:keeva/pages/unlock_page.dart';
+import 'package:keeva/pages/vault_info_panel.dart';
+import 'package:keeva/pages/vault_picker_menu.dart';
+import 'package:keeva/pages/web_totp_bind.dart';
+import 'package:keeva/platform/android_fill_bridge.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/autofill.dart';
+import 'package:keeva/src/rust/api/generator.dart';
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _TestPlatform extends PlatformChannel {
@@ -991,7 +991,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Builder(
               builder: (context) {
                 mountedContext = context;
@@ -1029,7 +1029,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Builder(
               builder: (context) {
                 mountedContext = context;
@@ -1080,7 +1080,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: WebTotpBindDialog(
                 initial: view,
@@ -1119,7 +1119,7 @@ void main() {
         );
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: UnlockPage(
                 view: const AccessView(
@@ -1157,7 +1157,7 @@ void main() {
         );
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: UnlockPage(
                 view: const AccessView(
@@ -1210,7 +1210,7 @@ void main() {
       (t) async {
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(body: CreateVaultForm(onCancel: () {})),
           ),
         );
@@ -1261,7 +1261,7 @@ void main() {
         );
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: VaultInfoPanel(
                 vault: revealableRemote,
@@ -1288,7 +1288,7 @@ void main() {
         );
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: VaultInfoPanel(
                 vault: nonRevealableLocal,
@@ -1436,7 +1436,7 @@ void main() {
 
           await t.pumpWidget(
             MaterialApp(
-              theme: keeluneTheme(brightness: Brightness.light),
+              theme: keevaTheme(brightness: Brightness.light),
               home: Scaffold(
                 body: RemoteSourcesPanel(
                   host: host,
@@ -1472,7 +1472,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: PasswordGeneratorPanel.standalone(
                 host: host,
@@ -1510,11 +1510,11 @@ void main() {
       List<MethodCall>? callsOut,
     }) async {
       t.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keelune/platform/events'),
+        const EventChannel('keeva/platform/events'),
         MockStreamHandler.inline(onListen: (_, _) {}),
       );
       t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('keelune/system_fill'),
+        const MethodChannel('keeva/system_fill'),
         (call) async {
           callsOut?.add(call);
           return onBridge?.call(call);
@@ -1522,7 +1522,7 @@ void main() {
       );
       addTearDown(() {
         t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          const MethodChannel('keelune/system_fill'),
+          const MethodChannel('keeva/system_fill'),
           null,
         );
       });
@@ -1531,7 +1531,7 @@ void main() {
 
       await t.pumpWidget(
         MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light)
+          theme: keevaTheme(brightness: Brightness.light)
               .copyWith(platform: TargetPlatform.android),
           home: AutofillFlowPage(
             key: pageKey,
@@ -1830,7 +1830,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: AppShell(host: host, platform: platform),
           ),
         );
@@ -1883,7 +1883,7 @@ void main() {
 
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: WebTotpBindDialog(
                 initial: view,

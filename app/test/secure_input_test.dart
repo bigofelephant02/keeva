@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _host(Widget child) => MaterialApp(
-  theme: keeluneTheme(brightness: Brightness.light),
+  theme: keevaTheme(brightness: Brightness.light),
   home: Scaffold(body: child),
 );
 
@@ -145,7 +145,7 @@ void main() {
 
   testWidgets('平台端口仅传布尔状态并传播平台错误', (t) async {
     final messenger = t.binding.defaultBinaryMessenger;
-    const channel = MethodChannel('keelune/platform');
+    const channel = MethodChannel('keeva/platform');
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);

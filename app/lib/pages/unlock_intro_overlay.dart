@@ -62,7 +62,7 @@ class UnlockSplashMark extends StatelessWidget {
                   (KBrand.markRadiusSplash - KRadius.entryDetail) * fly,
             ),
             child: Image.asset(
-              'assets/branding/keelune-mark.png',
+              'assets/branding/keeva-mark.png',
               fit: BoxFit.cover,
               excludeFromSemantics: true,
             ),

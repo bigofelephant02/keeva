@@ -41,7 +41,7 @@ Future<void> main() async {
     final windows = MultiViewWindowRegistry(
       host: host,
       platform: platform,
-      settingsBuilder: (entry) => KeeluneApp.settings(
+      settingsBuilder: (entry) => KeevaApp.settings(
         key: entry.appKey,
         host: host,
         platform: entry.platform,
@@ -64,7 +64,7 @@ Future<void> main() async {
   WidgetsBinding.instance.addPostFrameCallback((_) => host.run(reply));
 }
 
-KeeluneApp bindMainWindow(
+KeevaApp bindMainWindow(
   EffectHost host,
   PlatformChannel platform, {
   MultiViewWindowRegistry? windows,
@@ -84,7 +84,7 @@ KeeluneApp bindMainWindow(
         ? null
         : (windowId, viewId) => windows.closeView(windowId, viewId: viewId),
   );
-  return KeeluneApp(
+  return KeevaApp(
     host: host,
     platform: platform,
     navigatorKey: navigator,
@@ -105,7 +105,7 @@ Future<void> settingsMain() async {
   runApp(bindSettingsWindow(host, platform));
 }
 
-KeeluneApp bindSettingsWindow(EffectHost host, PlatformChannel platform) {
+KeevaApp bindSettingsWindow(EffectHost host, PlatformChannel platform) {
   final navigator = GlobalKey<NavigatorState>();
   final page = GlobalKey<AppSettingsPageState>();
   // The host can deliver the first argument before Flutter mounts the route.
@@ -123,7 +123,7 @@ KeeluneApp bindSettingsWindow(EffectHost host, PlatformChannel platform) {
     runCloseRequest: (request) =>
         page.currentState?.runCloseRequest(request) ?? request(),
   );
-  return KeeluneApp.settings(
+  return KeevaApp.settings(
     host: host,
     platform: platform,
     navigatorKey: navigator,
@@ -183,7 +183,7 @@ class _AutofillRouteTracker extends NavigatorObserver {
       _untrack(route);
 }
 
-({KeeluneApp app, AutofillBridgeController controller}) bindAutofillApp({
+({KeevaApp app, AutofillBridgeController controller}) bindAutofillApp({
   required EffectHost host,
   required PlatformChannel platform,
   AndroidFillBridge bridge = const AndroidFillBridge(),
@@ -221,7 +221,7 @@ class _AutofillRouteTracker extends NavigatorObserver {
     },
   )..listen();
   return (
-    app: KeeluneApp.autofill(
+    app: KeevaApp.autofill(
       host: host,
       platform: platform,
       fillBridge: bridge,
@@ -234,8 +234,8 @@ class _AutofillRouteTracker extends NavigatorObserver {
   );
 }
 
-class KeeluneApp extends StatefulWidget {
-  const KeeluneApp({
+class KeevaApp extends StatefulWidget {
+  const KeevaApp({
     super.key,
     required this.host,
     required this.platform,
@@ -250,7 +250,7 @@ class KeeluneApp extends StatefulWidget {
        fillController = null,
        autofillHomeKey = null,
        navigatorObservers = const [];
-  const KeeluneApp.settings({
+  const KeevaApp.settings({
     super.key,
     required this.host,
     required this.platform,
@@ -265,7 +265,7 @@ class KeeluneApp extends StatefulWidget {
        fillController = null,
        autofillHomeKey = null,
        navigatorObservers = const [];
-  const KeeluneApp.autofill({
+  const KeevaApp.autofill({
     super.key,
     required this.host,
     required this.platform,
@@ -296,10 +296,10 @@ class KeeluneApp extends StatefulWidget {
   final List<NavigatorObserver> navigatorObservers;
 
   @override
-  State<KeeluneApp> createState() => _KeeluneAppState();
+  State<KeevaApp> createState() => _KeevaAppState();
 }
 
-class _KeeluneAppState extends State<KeeluneApp> with WidgetsBindingObserver {
+class _KeevaAppState extends State<KeevaApp> with WidgetsBindingObserver {
   late final StreamSubscription<void> _changes;
   late final AppLifecycleListener _lifecycle;
   late final _insets = WindowInsetsTracker((_) {
@@ -424,7 +424,7 @@ class _KeeluneAppState extends State<KeeluneApp> with WidgetsBindingObserver {
       platformBrightness: platformBrightness,
       highContrast: contrast,
     );
-    final themes = buildKeeluneThemes(
+    final themes = buildKeevaThemes(
       appearance: _appearance,
       highContrast: contrast,
       platform: defaultTargetPlatform,
@@ -436,7 +436,7 @@ class _KeeluneAppState extends State<KeeluneApp> with WidgetsBindingObserver {
           _mainRoutes,
         ...widget.navigatorObservers,
       ],
-      title: widget.settingsWindow ? '设置' : 'Keelune',
+      title: widget.settingsWindow ? '设置' : 'Keeva',
       debugShowCheckedModeBanner: false,
       themeMode: _appearance.mode,
       theme: themes.light,

@@ -1,15 +1,15 @@
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/workspace_controller_panes.dart';
-import 'package:keelune/pages/workspace_list.dart';
-import 'package:keelune/pages/workspace_models.dart';
-import 'package:keelune/pages/workspace_text_layout.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/api/workspace_structure.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
+import 'package:keeva/pages/workspace_controller_panes.dart';
+import 'package:keeva/pages/workspace_list.dart';
+import 'package:keeva/pages/workspace_models.dart';
+import 'package:keeva/pages/workspace_text_layout.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/api/workspace_structure.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 BrowseEntryView _entry({
@@ -379,7 +379,7 @@ void main() {
           ),
         );
         return MaterialApp(
-          theme: keeluneTheme(brightness: Brightness.light),
+          theme: keevaTheme(brightness: Brightness.light),
           home: Scaffold(
             body: sessionCache == null
                 ? canvas

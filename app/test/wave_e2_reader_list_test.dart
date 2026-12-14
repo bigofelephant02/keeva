@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:keelune/pages/shared/totp_preview_card.dart';
-import 'package:keelune/pages/workspace_reader_reveals.dart';
-import 'package:keelune/pages/workspace_text_layout.dart';
+import 'package:keeva/pages/shared/totp_preview_card.dart';
+import 'package:keeva/pages/workspace_reader_reveals.dart';
+import 'package:keeva/pages/workspace_text_layout.dart';
 
 const _style = TextStyle(fontSize: 10);
 

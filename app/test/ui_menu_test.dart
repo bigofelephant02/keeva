@@ -3,14 +3,14 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
-import 'package:keelune/ui/glyphs.dart';
+import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
+import 'package:keeva/ui/glyphs.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _host(Widget child, {TargetPlatform platform = TargetPlatform.macOS}) =>
     MaterialApp(
-      theme: keeluneTheme(brightness: Brightness.light)
+      theme: keevaTheme(brightness: Brightness.light)
           .copyWith(platform: platform),
       home: Scaffold(
         body: KFocusVisibility(child: Center(child: child)),

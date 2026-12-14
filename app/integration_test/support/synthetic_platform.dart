@@ -3,7 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:keelune/platform/platform_channel.dart';
+import 'package:keeva/platform/platform_channel.dart';
 
 class SyntheticPlatform extends PlatformChannel {
   SyntheticPlatform(this.files);

@@ -4,23 +4,23 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/close_bindings.dart';
-import 'package:keelune/host/close_coordinator.dart';
-import 'package:keelune/host/close_flow.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/host/window_presentation.dart';
-import 'package:keelune/main.dart'
-    show KeeluneApp, bindMainWindow, bindSettingsWindow;
-import 'package:keelune/pages/shared/core_labels.dart';
-import 'package:keelune/platform/android_fill_bridge.dart';
-import 'package:keelune/platform/platform_channel.dart';
-import 'package:keelune/src/rust/api/close.dart';
-import 'package:keelune/src/rust/api/menu.dart';
-import 'package:keelune/src/rust/api/session_views.dart';
-import 'package:keelune/src/rust/api/vault.dart';
-import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart';
+import 'package:keeva/host/close_bindings.dart';
+import 'package:keeva/host/close_coordinator.dart';
+import 'package:keeva/host/close_flow.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/host/window_presentation.dart';
+import 'package:keeva/main.dart'
+    show KeevaApp, bindMainWindow, bindSettingsWindow;
+import 'package:keeva/pages/shared/core_labels.dart';
+import 'package:keeva/platform/android_fill_bridge.dart';
+import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/api/close.dart';
+import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace_save.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
+import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
@@ -256,8 +256,8 @@ void main() {
   final api = _WaveE0Fixture();
   RustLib.initMock(api: api);
 
-  const platformChannel = MethodChannel('keelune/platform');
-  const fillChannel = MethodChannel('keelune/system_fill');
+  const platformChannel = MethodChannel('keeva/platform');
+  const fillChannel = MethodChannel('keeva/system_fill');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final token = BigInt.from(77);
@@ -388,7 +388,7 @@ void main() {
 
         expect(calls.map((c) => c.arguments), [
           {
-            'suggestedName': 'keelune-diagnostics.log',
+            'suggestedName': 'keeva-diagnostics.log',
             'allowedExtensions': ['log'],
           },
           {
@@ -600,7 +600,7 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             navigatorKey: navigator,
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: const Scaffold(body: Text('home')),
           ),
         );
@@ -643,7 +643,7 @@ void main() {
         NavigatorState? capturedNav;
         await t.pumpWidget(
           MaterialApp(
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: Scaffold(
               body: Builder(
                 builder: (context) {
@@ -1069,7 +1069,7 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             navigatorKey: navigator,
-            theme: keeluneTheme(brightness: Brightness.light),
+            theme: keevaTheme(brightness: Brightness.light),
             home: const Scaffold(body: Text('settings-host')),
           ),
         );
@@ -1148,7 +1148,7 @@ void main() {
         );
         expect(platform.presentationCalls, [
           {
-            'title': 'Keelune',
+            'title': 'Keeva',
             'initialWidth': KWindow.width,
             'initialHeight': KWindow.height,
             'minWidth': KWindow.minWidth,
@@ -1196,14 +1196,14 @@ void main() {
     );
 
     testWidgets(
-      'KeeluneApp pushes main & settings presentation from KWindow/KColors on startup and theme changes',
+      'KeevaApp pushes main & settings presentation from KWindow/KColors on startup and theme changes',
       (t) async {
         t.view
           ..devicePixelRatio = 1
           ..physicalSize = const Size(1280, 800);
         addTearDown(t.view.reset);
         messenger.setMockStreamHandler(
-          const EventChannel('keelune/platform/events'),
+          const EventChannel('keeva/platform/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         messenger.setMockMethodCallHandler(platformChannel, (_) async => null);
@@ -1218,14 +1218,14 @@ void main() {
               platformBrightness: Brightness.light,
               highContrast: false,
             ),
-            child: KeeluneApp(host: host, platform: platform),
+            child: KeevaApp(host: host, platform: platform),
           ),
         );
         await t.pump();
 
         expect(platform.presentationCalls, [
           {
-            'title': 'Keelune',
+            'title': 'Keeva',
             'initialWidth': KWindow.width,
             'initialHeight': KWindow.height,
             'minWidth': KWindow.minWidth,
@@ -1241,12 +1241,12 @@ void main() {
               platformBrightness: Brightness.dark,
               highContrast: false,
             ),
-            child: KeeluneApp(host: host, platform: platform),
+            child: KeevaApp(host: host, platform: platform),
           ),
         );
         await t.pump();
         expect(platform.presentationCalls.last, {
-          'title': 'Keelune',
+          'title': 'Keeva',
           'initialWidth': KWindow.width,
           'initialHeight': KWindow.height,
           'minWidth': KWindow.minWidth,
@@ -1259,7 +1259,7 @@ void main() {
         await host.notifyChanged();
         await t.pump();
         expect(platform.presentationCalls.last, {
-          'title': 'Keelune',
+          'title': 'Keeva',
           'initialWidth': KWindow.width,
           'initialHeight': KWindow.height,
           'minWidth': KWindow.minWidth,
@@ -1273,7 +1273,7 @@ void main() {
             data: MediaQueryData.fromView(
               t.view,
             ).copyWith(platformBrightness: Brightness.dark, highContrast: true),
-            child: KeeluneApp(host: host, platform: platform),
+            child: KeevaApp(host: host, platform: platform),
           ),
         );
         await t.pump();
@@ -1295,7 +1295,7 @@ void main() {
               platformBrightness: Brightness.light,
               highContrast: false,
             ),
-            child: KeeluneApp.settings(
+            child: KeevaApp.settings(
               host: settingsHost,
               platform: settingsPlatform,
             ),
@@ -1321,7 +1321,7 @@ void main() {
       final host = EffectHost(platform, observeSystemEvents: false);
       addTearDown(host.dispose);
 
-      await t.pumpWidget(KeeluneApp(host: host, platform: platform));
+      await t.pumpWidget(KeevaApp(host: host, platform: platform));
       await t.pump();
       expect(platform.presentationCalls, isEmpty);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
