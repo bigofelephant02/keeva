@@ -98,14 +98,14 @@ frb:
 # 应用链接的 Rust 静态库。strip 关闭见 Cargo.toml（rust-lang/rust#157750）。
 build-rust:
 	$(_ensure_dropbox_client_id)
-	MACOSX_DEPLOYMENT_TARGET=$(MACOS_TARGET) cargo build $(CARGO_ARGS) --locked -p keeva_facade --release
+	env -u CARGO_BUILD_TARGET MACOSX_DEPLOYMENT_TARGET=$(MACOS_TARGET) cargo build $(CARGO_ARGS) --locked -p keeva_facade --release --target-dir target
 
 # 改了 Swift/Xcode 工程或要交付构建时运行。
-build-macos: sync-macos-signing build-rust
+build-macos: sync-macos-signing
 	cd $(DESKTOP) && $(FLUTTER) build macos --debug
 
 # 构建 macOS Release 应用（本地自签名需先在 .signing.env 配置 KEEVA_MACOS_SIGN_IDENTITY 或运行 tools/macos/setup_signing.sh）。
-build-macos-release: sync-macos-signing build-rust
+build-macos-release: sync-macos-signing
 	cd $(DESKTOP) && $(FLUTTER) build macos --release
 
 ANDROID_API ?= 34
@@ -113,19 +113,18 @@ ANDROID_NDK_VERSION ?= 28.2.13676358
 ANDROID_HOME_RESOLVED := $(if $(ANDROID_HOME),$(ANDROID_HOME),$(ANDROID_SDK_ROOT))
 ANDROID_NDK ?= $(ANDROID_HOME_RESOLVED)/ndk/$(ANDROID_NDK_VERSION)
 ANDROID_NDK_BIN ?= $(firstword $(wildcard $(ANDROID_NDK)/toolchains/llvm/prebuilt/*))/bin
-ANDROID_JNILIBS := $(DESKTOP)/android/app/src/main/jniLibs
+ANDROID_JNILIBS := $(DESKTOP)/build/app/generated/keeva/jniLibs
 
 # 交叉编译 Android Rust 动态库（仅 arm64-v8a），并校验 16 KB 页对齐。
 build-rust-android:
 	$(_ensure_dropbox_client_id)
 	@test -d "$(ANDROID_NDK_BIN)" || { echo "未找到 Android NDK 工具链：$(ANDROID_NDK)"; exit 1; }
-	rm -rf "$(ANDROID_JNILIBS)/x86_64"
-	mkdir -p "$(ANDROID_JNILIBS)/arm64-v8a"
 	CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$(ANDROID_NDK_BIN)/aarch64-linux-android$(ANDROID_API)-clang" \
 		CC_aarch64_linux_android="$(ANDROID_NDK_BIN)/aarch64-linux-android$(ANDROID_API)-clang" \
 		AR_aarch64_linux_android="$(ANDROID_NDK_BIN)/llvm-ar" \
 		CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
-		cargo build $(CARGO_ARGS) --locked -p keeva_facade --target aarch64-linux-android --release
+		cargo build $(CARGO_ARGS) --locked -p keeva_facade --target aarch64-linux-android --release --target-dir target
+	mkdir -p "$(ANDROID_JNILIBS)/arm64-v8a"
 	cp target/aarch64-linux-android/release/libkeeva_facade.so "$(ANDROID_JNILIBS)/arm64-v8a/libkeeva_facade.so"
 	@for abi in arm64-v8a; do \
 		"$(ANDROID_NDK_BIN)/llvm-readelf" -l "$(ANDROID_JNILIBS)/$$abi/libkeeva_facade.so" | \
@@ -133,12 +132,12 @@ build-rust-android:
 	done
 
 # 改了 Android Kotlin/Gradle 工程或 Rust 门面后构建 Debug APK。
-build-android: build-rust-android
+build-android:
 	cd $(DESKTOP) && $(FLUTTER) build apk --debug --target-platform android-arm64
 	@python3 -c 'from zipfile import ZipFile; archive = ZipFile("$(DESKTOP)/build/app/outputs/flutter-apk/app-debug.apk"); abis = sorted({name.split("/")[1] for name in archive.namelist() if name.startswith("lib/") and len(name.split("/")) > 2}); print("APK ABIs:", abis); assert abis == ["arm64-v8a"], f"Unexpected APK ABIs: {abis}"'
 
 # 构建正式签名 Release APK（需先通过 tools/android/setup_signing.sh 配置签名）。
-build-android-release: build-rust-android
+build-android-release:
 	cd $(DESKTOP) && $(FLUTTER) build apk --release --target-platform android-arm64
 	@python3 -c 'from zipfile import ZipFile; archive = ZipFile("$(DESKTOP)/build/app/outputs/flutter-apk/app-release.apk"); abis = sorted({name.split("/")[1] for name in archive.namelist() if name.startswith("lib/") and len(name.split("/")) > 2}); print("Release APK ABIs:", abis); assert abis == ["arm64-v8a"], f"Unexpected APK ABIs: {abis}"'
 
@@ -163,7 +162,7 @@ SYNTHETIC_VAULT ?= $(CURDIR)/target/test-ui/synthetic.kdbx
 
 COMPOUND_FIXTURE ?= $(dir $(SYNTHETIC_VAULT))with-key.kdbx
 
-test-ui: sync-macos-signing build-rust
+test-ui: sync-macos-signing
 	$(_ensure_dropbox_client_id)
 	mkdir -p $(dir $(SYNTHETIC_VAULT))
 	cargo run $(CARGO_ARGS) --locked -q -p keeva_platform --example synthetic_vault -- "$(SYNTHETIC_VAULT)" "$(COMPOUND_FIXTURE)"

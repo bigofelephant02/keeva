@@ -51,38 +51,27 @@ else()
 endif()
 
 if(NOT DEFINED KEEVA_FACADE_DLL OR "${KEEVA_FACADE_DLL}" STREQUAL "")
-  if(EXISTS "${KEEVA_ROOT}/target/${_KEEVA_RUST_TARGET}/release/keeva_facade.dll")
-    set(KEEVA_FACADE_DLL "${KEEVA_ROOT}/target/${_KEEVA_RUST_TARGET}/release/keeva_facade.dll")
-  elseif(NOT "${FLUTTER_TARGET_PLATFORM}" STREQUAL "windows-arm64" AND
-         EXISTS "${KEEVA_ROOT}/target/release/keeva_facade.dll")
-    set(KEEVA_FACADE_DLL "${KEEVA_ROOT}/target/release/keeva_facade.dll")
-  else()
-    set(KEEVA_FACADE_DLL "${KEEVA_ROOT}/target/${_KEEVA_RUST_TARGET}/release/keeva_facade.dll")
-  endif()
-endif()
-if(NOT EXISTS "${KEEVA_FACADE_DLL}")
-  message(FATAL_ERROR "Missing keeva_facade.dll at ${KEEVA_FACADE_DLL}. Run: cargo build --locked -p keeva_facade --target ${_KEEVA_RUST_TARGET} --release")
-endif()
-
-# Verify PE COFF Machine matches the Flutter target architecture (little-endian uint16).
-file(READ "${KEEVA_FACADE_DLL}" _PE_DOS_HEX OFFSET 60 LIMIT 4 HEX)
-string(SUBSTRING "${_PE_DOS_HEX}" 0 2 _PE_B0)
-string(SUBSTRING "${_PE_DOS_HEX}" 2 2 _PE_B1)
-string(SUBSTRING "${_PE_DOS_HEX}" 4 2 _PE_B2)
-string(SUBSTRING "${_PE_DOS_HEX}" 6 2 _PE_B3)
-math(EXPR _PE_OFFSET "0x${_PE_B3}${_PE_B2}${_PE_B1}${_PE_B0}")
-math(EXPR _PE_MACHINE_OFFSET "${_PE_OFFSET} + 4")
-file(READ "${KEEVA_FACADE_DLL}" _PE_MACHINE_HEX OFFSET ${_PE_MACHINE_OFFSET} LIMIT 2 HEX)
-if(NOT "${_PE_MACHINE_HEX}" STREQUAL "${_KEEVA_EXPECTED_PE_MACHINE}")
-  message(FATAL_ERROR "keeva_facade.dll architecture mismatch at ${KEEVA_FACADE_DLL}: PE Machine=${_PE_MACHINE_HEX}, expected=${_KEEVA_EXPECTED_PE_MACHINE} for ${FLUTTER_TARGET_PLATFORM}")
+  set(KEEVA_FACADE_DLL "${KEEVA_ROOT}/target/${_KEEVA_RUST_TARGET}/release/keeva_facade.dll")
+  separate_arguments(_KEEVA_CARGO_ARGS NATIVE_COMMAND "$ENV{KEEVA_CARGO_ARGS}")
+  add_custom_target(keeva_facade_build
+    COMMAND cargo build ${_KEEVA_CARGO_ARGS} --locked -p keeva_facade
+      --target ${_KEEVA_RUST_TARGET} --release --target-dir "${KEEVA_ROOT}/target"
+    WORKING_DIRECTORY "${KEEVA_ROOT}"
+    VERBATIM)
+  add_dependencies(flutter_assemble keeva_facade_build)
 endif()
 
 add_custom_target(keeva_facade_copy ALL
+  COMMAND ${CMAKE_COMMAND}
+    "-DKEEVA_FACADE_DLL=${KEEVA_FACADE_DLL}"
+    "-D_KEEVA_EXPECTED_PE_MACHINE=${_KEEVA_EXPECTED_PE_MACHINE}"
+    "-DFLUTTER_TARGET_PLATFORM=${FLUTTER_TARGET_PLATFORM}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckFacade.cmake"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
     "${KEEVA_FACADE_DLL}"
     "$<TARGET_FILE_DIR:${BINARY_NAME}>/keeva_facade.dll"
-  DEPENDS "${KEEVA_FACADE_DLL}"
   VERBATIM)
+add_dependencies(keeva_facade_copy flutter_assemble)
 
 set(BUILD_BUNDLE_DIR "$<TARGET_FILE_DIR:${BINARY_NAME}>")
 set(CMAKE_VS_INCLUDE_INSTALL_TO_DEFAULT_BUILD 1)

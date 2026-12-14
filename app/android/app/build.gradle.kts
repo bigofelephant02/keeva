@@ -1,3 +1,4 @@
+import com.flutter.gradle.tasks.FlutterTask
 import org.gradle.api.GradleException
 import java.util.Properties
 
@@ -88,10 +89,25 @@ gradle.taskGraph.whenReady {
     }
 }
 
+val rustJniLibs = layout.buildDirectory.dir("generated/keeva/jniLibs")
+val rustNdk = androidComponents.sdkComponents.ndkDirectory
+val buildRust = tasks.register<Exec>("buildKeevaRust") {
+    workingDir(rootProject.file("../.."))
+    commandLine("make", "build-rust-android", "ANDROID_JNILIBS=${rustJniLibs.get().asFile}")
+    doFirst {
+        environment("ANDROID_NDK", System.getenv("ANDROID_NDK") ?: rustNdk.get().asFile.absolutePath)
+    }
+}
+
+tasks.withType<FlutterTask>().configureEach {
+    dependsOn(buildRust)
+}
+
 android {
     namespace = "tech.taicheng.keeva"
     compileSdk = 36
     ndkVersion = "28.2.13676358"
+    sourceSets.getByName("main").jniLibs.setSrcDirs(listOf(files(rustJniLibs).builtBy(buildRust)))
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

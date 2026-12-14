@@ -32,6 +32,8 @@
 
 ## 4. 门禁
 
+在 `app/` 运行 `fenv exec flutter run` 或 `fenv exec flutter build` 时，Xcode、Gradle 和 Windows CMake 会在 Flutter 编译前调用 Cargo。各模式均使用 Release Rust 库。Cargo 按需重编，失败时终止构建。修改 Rust 后请重新运行应用。Dart 热重载和热重启不会更新原生库。Windows 显式指定 `KEEVA_FACADE_DLL` 时使用该预编译库。
+
 仓库全部 30 个 Makefile `.PHONY` 目标按用途登记如下，不另起需单独记忆的散落脚本：
 
 | 类别 | Makefile 目标 | 作用与触发时机 |
@@ -54,11 +56,11 @@
 | 代码生成 | `make frb` | 重新生成 `flutter_rust_bridge` Rust/Dart 绑定并执行 `cargo fmt` 与 `dart format`。 |
 | macOS 构建与打包 | `make sync-macos-signing` | 从 `.signing.env` 同步生成 git 忽略的 `LocalSigning.xcconfig`（未配置时回退 `-` ad-hoc 签名）。 |
 | macOS 构建与打包 | `make build-rust` | 编译 macOS 链接的 `target/release/libkeeva_facade.a`（关闭 strip 规避 `rust-lang/rust#157750`）。 |
-| macOS 构建与打包 | `make build-macos` | 同步签名并重编 `build-rust` 后，构建 macOS Debug `Keeva.app`。 |
-| macOS 构建与打包 | `make build-macos-release` | 同步签名并重编 `build-rust` 后，构建 macOS Release `Keeva.app`。 |
+| macOS 构建与打包 | `make build-macos` | 同步签名并构建 macOS Debug `Keeva.app`，由 Xcode 调用 `build-rust`。 |
+| macOS 构建与打包 | `make build-macos-release` | 同步签名并构建 macOS Release `Keeva.app`，由 Xcode 调用 `build-rust`。 |
 | macOS 构建与打包 | `make package-macos` | 将现有 Release `Keeva.app` 与系统级 Chrome Native Messaging 主机清单打包为 `Keeva.pkg`。 |
 | macOS 构建与打包 | `make test-package-macos` | 先执行 `package-macos`，再解包校验应用签名（要求实名叶证书）、清单内容与安装路径。 |
-| Android 构建 | `make build-rust-android` | 交叉编译 `aarch64-linux-android` 的 `libkeeva_facade.so`，写入 `jniLibs/arm64-v8a` 并用 `llvm-readelf` 校验 16 KB 页对齐。 |
+| Android 构建 | `make build-rust-android` | 交叉编译 `aarch64-linux-android` 的 `libkeeva_facade.so`，写入 `app/build/app/generated/keeva/jniLibs/arm64-v8a` 并用 `llvm-readelf` 校验 16 KB 页对齐。 |
 | Android 构建 | `make build-android` | 先执行 `build-rust-android`，再构建仅含 `arm64-v8a` ABI 的 Android Debug APK。 |
 | Android 构建 | `make build-android-release` | 先执行 `build-rust-android`，再使用外部正式签名配置构建 `arm64-v8a` Release APK（未配正式签名时明确拒绝回退 debug 签名）。 |
 | 评审与本机运维 | `make shots` | 在 macOS 加载系统 SF / 苹方字体，无窗口渲染 UI 评审截图到 `target/shots`。 |
