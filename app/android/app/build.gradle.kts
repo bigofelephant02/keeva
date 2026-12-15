@@ -84,7 +84,7 @@ gradle.taskGraph.whenReady {
     if (buildingRelease && !hasReleaseSigning) {
         throw GradleException(
             "Android Release signing is not configured. Configure KEEVA_ANDROID_* in " +
-                ".signing.env (see .signing.env.example), or run tools/android/setup_signing.sh.",
+                ".signing.env (see .signing.env.example).",
         )
     }
 }

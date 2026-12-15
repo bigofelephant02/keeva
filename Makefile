@@ -110,7 +110,7 @@ build-rust:
 build-macos: sync-macos-signing
 	cd $(DESKTOP) && $(FLUTTER) build macos --debug
 
-# 构建 macOS Release 应用（本地自签名需先在 .signing.env 配置 KEEVA_MACOS_SIGN_IDENTITY 或运行 tools/macos/setup_signing.sh）。
+# 构建 macOS Release 应用（本地自签名需先在 .signing.env 配置 KEEVA_MACOS_SIGN_IDENTITY，见 .signing.env.example）。
 build-macos-release: sync-macos-signing
 	cd $(DESKTOP) && $(FLUTTER) build macos --release
 
@@ -142,7 +142,7 @@ build-android:
 	cd $(DESKTOP) && $(FLUTTER) build apk --debug --target-platform android-arm64
 	@python3 -c 'from zipfile import ZipFile; archive = ZipFile("$(DESKTOP)/build/app/outputs/flutter-apk/app-debug.apk"); abis = sorted({name.split("/")[1] for name in archive.namelist() if name.startswith("lib/") and len(name.split("/")) > 2}); print("APK ABIs:", abis); assert abis == ["arm64-v8a"], f"Unexpected APK ABIs: {abis}"'
 
-# 构建正式签名 Release APK（需先通过 tools/android/setup_signing.sh 配置签名）。
+# 构建正式签名 Release APK（需先在 .signing.env 配置 KEEVA_ANDROID_*，见 .signing.env.example）。
 build-android-release:
 	cd $(DESKTOP) && $(FLUTTER) build apk --release --target-platform android-arm64
 	@python3 -c 'from zipfile import ZipFile; archive = ZipFile("$(DESKTOP)/build/app/outputs/flutter-apk/app-release.apk"); abis = sorted({name.split("/")[1] for name in archive.namelist() if name.startswith("lib/") and len(name.split("/")) > 2}); print("Release APK ABIs:", abis); assert abis == ["arm64-v8a"], f"Unexpected APK ABIs: {abis}"'
