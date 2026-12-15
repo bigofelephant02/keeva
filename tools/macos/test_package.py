@@ -33,11 +33,10 @@ def inspect_expanded(expanded: Path) -> Path:
     options = distribution.find('options')
     assert options.get('hostArchitectures') == spec.macos.arch, 'Unexpected Installer architecture'
     assert options.get('customize') == 'never', 'Installer must not offer component customization'
+    assert options.get('rootVolumeOnly') == 'true', 'Installer must target only the root volume'
     versions = distribution.findall('./allowed-os-versions/os-version')
     assert len(versions) == 1 and versions[0].attrib == {'min': spec.macos.min_os}, 'Unexpected minimum macOS'
-    assert distribution.find('domains').attrib == {
-        'enable_anywhere': 'false', 'enable_currentUserHome': 'false', 'enable_localSystem': 'true',
-    }, 'Installer must target only the local system'
+    assert distribution.find('domains') is None, 'Omit domains so Installer skips the multi-domain chooser'
     for tag, filename in (
         ('background', 'background.png'), ('background-darkAqua', 'background-dark.png'),
         ('welcome', 'welcome.html'), ('conclusion', 'conclusion.html'),
@@ -48,7 +47,13 @@ def inspect_expanded(expanded: Path) -> Path:
         matches = list((expanded / 'Resources').rglob(name))
         assert len(matches) == 1 and matches[0].is_file(), f'Missing or duplicate Installer resource: {name}'
         if name.endswith('.html'):
-            assert_no_forbidden_ui_terms(matches[0].read_text(encoding='utf-8'), spec)
+            html = matches[0].read_text(encoding='utf-8')
+            assert_no_forbidden_ui_terms(html, spec)
+            assert spec.macos.install_app_path in html, f'Missing installation target: {name}'
+            title = spec.copy['install_title' if name == 'welcome.html' else 'macos_done_title']
+            assert title in html, f'Missing Installer heading: {name}'
+            assert f'v{spec.version_short}' not in html, f'Unexpected visible application version: {name}'
+            assert 'Apple 芯片' not in html, f'Unexpected visible architecture: {name}'
         else:
             assert matches[0].read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), f'Invalid PNG: {name}'
 
@@ -94,6 +99,10 @@ def inspect_expanded(expanded: Path) -> Path:
 def inspect_package(package: Path) -> None:
     verified = verify_sha256sums(package.parent / 'SHA256SUMS.txt', package.parent)
     assert package.name in verified, 'Package checksum is missing'
+    dominfo = subprocess.run(['installer', '-dominfo', '-pkg', package], check=True, capture_output=True, text=True).stdout.strip()
+    assert dominfo == '', f'Unexpected installer domains: {dominfo!r}'
+    volinfo = subprocess.run(['installer', '-volinfo', '-pkg', package], check=True, capture_output=True, text=True).stdout.strip()
+    assert volinfo == '/', f'Unexpected installer volumes: {volinfo!r}'
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp).resolve()
         expanded = root / 'expanded'

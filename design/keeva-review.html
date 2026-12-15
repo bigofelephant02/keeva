@@ -10374,35 +10374,27 @@ body[data-device=tablet] #installer-view .inst-review {max-width:768px}
   .inst-mac-caption {position:absolute;inset-inline:var(--k-control-target);text-align:center;pointer-events:none;font-size:var(--k-type-infoLabel-size);font-weight:var(--k-type-weight-medium)}
   .inst-layout {display:grid;grid-template-columns:228px minmax(0,1fr);min-height:400px}
   .inst-layout.inst-plain {grid-template-columns:minmax(0,1fr)}
-  .inst-window[data-os=macos] .inst-layout:not(.inst-plain) {grid-template-columns:196px minmax(0,1fr)}
-  .inst-art {position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(var(--k-liquid-verticalAngle),var(--k-container),var(--k-primary-container));padding:var(--k-space-xl);border-inline-end:var(--k-stroke-border) solid color-mix(in srgb,var(--k-highlight) var(--k-opacity-settingsRim),transparent)}
+  .inst-art {position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(var(--k-liquid-verticalAngle),var(--k-surface),var(--k-container));padding:var(--k-space-xl);border-inline-end:var(--k-stroke-border) solid color-mix(in srgb,var(--k-outline) var(--k-opacity-settingsRim),transparent)}
   .inst-art::before,.inst-art::after {content:'';position:absolute;z-index:-1;border-radius:var(--k-radius-pill);filter:blur(var(--k-liquid-cardBlur));pointer-events:none}
-  .inst-art::before {width:220px;height:280px;top:-80px;left:-90px;background:color-mix(in srgb,var(--k-orb-1) var(--k-liquid-orbPrimary),transparent);transform:rotate(-25deg)}
-  .inst-art::after {width:260px;height:200px;bottom:-70px;right:-100px;background:color-mix(in srgb,var(--k-orb-2) var(--k-liquid-orbTeal),transparent)}
-  .inst-orbit {position:absolute;width:320px;height:320px;border:var(--k-stroke-border) solid color-mix(in srgb,var(--k-highlight) var(--k-opacity-settingsRim),transparent);border-radius:var(--k-radius-pill);transform:rotate(-25deg) scaleX(.65);pointer-events:none}
-  .inst-orbit + .inst-orbit {transform:rotate(25deg) scaleX(.65)}
-  .inst-mark-wrap {width:124px;height:124px;display:grid;place-items:center;border-radius:var(--k-radius-authCard);background:linear-gradient(var(--k-liquid-actionAngle),color-mix(in srgb,var(--k-highlight) var(--k-opacity-iconHighlight),transparent),color-mix(in srgb,var(--k-glass-surface) var(--k-opacity-subtleTop),transparent));border:var(--k-stroke-border) solid color-mix(in srgb,var(--k-highlight) var(--k-opacity-settingsRim),transparent);box-shadow:var(--k-shadow-liquidCard) color-mix(in srgb,var(--k-shadow-tint) var(--k-opacity-dialogShadow),transparent)}
-  .inst-mark-wrap img {width:var(--k-brand-markSplash);height:var(--k-brand-markSplash);object-fit:contain}
+  .inst-art::before {width:220px;height:280px;top:-80px;left:-90px;background:color-mix(in srgb,var(--k-orb-1) 12%,transparent);transform:rotate(-25deg)}
+  .inst-art::after {width:260px;height:200px;bottom:-70px;right:-100px;background:color-mix(in srgb,var(--k-orb-2) 10%,transparent)}
+  .inst-mark-wrap {width:124px;height:124px;display:grid;place-items:center;background:transparent;border:0;box-shadow:none}
+  .inst-mark-wrap img {width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 8px 16px color-mix(in srgb,var(--k-shadow-tint) 24%,transparent))}
   .inst-art-name {margin-top:var(--k-space-xl);font-size:var(--k-type-dialogTitle-size);font-weight:var(--k-type-weight-semibold);letter-spacing:.02em;color:var(--k-on-primary-container)}
-  .inst-rail {justify-content:flex-start;align-items:stretch;padding-top:var(--k-space-xxl)}
-  .inst-rail .inst-mark-wrap {width:var(--k-brand-markForm);height:var(--k-brand-markForm);align-self:center;border-radius:var(--k-radius-control)}
-  .inst-rail .inst-mark-wrap img {width:var(--k-brand-markFormCompact);height:var(--k-brand-markFormCompact)}
-  .inst-track {list-style:none;padding:0;margin:var(--k-space-xxl) 0;display:grid;gap:var(--k-space-xl);position:relative}
-  .inst-track li {display:flex;align-items:center;gap:var(--k-space-md);font-size:var(--k-type-infoLabel-size);color:var(--k-on-surface-variant);position:relative}
-  .inst-track li:not(:last-child)::after {content:'';position:absolute;top:var(--k-icon-fieldMark);left:calc(var(--k-icon-fieldMark) / 2);height:var(--k-space-xl);width:var(--k-stroke-border);background:var(--k-outline)}
-  .inst-track span {display:grid;place-items:center;width:var(--k-icon-fieldMark);height:var(--k-icon-fieldMark);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-pill);background:color-mix(in srgb,var(--k-surface) var(--k-opacity-choiceSelected),transparent);font-size:var(--k-type-infoLabel-size);z-index:1}
-  .inst-track li[aria-current=step] {font-weight:var(--k-type-weight-medium);color:var(--k-primary)}
-  .inst-track li[aria-current=step] span {background:var(--k-primary);color:var(--k-on-primary);border-color:var(--k-primary);box-shadow:var(--k-shadow-fieldFocus) color-mix(in srgb,var(--k-primary) var(--k-opacity-subtleTop),transparent)}
-  .inst-track li.inst-past span {color:var(--k-teal);border-color:var(--k-teal)}
+  .inst-rail {justify-content:space-between;align-items:stretch}
+  .inst-rail .inst-mark-wrap {width:80px;height:80px;align-self:center;margin:0}
+  .inst-rail .inst-mark-wrap img {width:72px;height:72px}
+  .inst-track {list-style:none;padding:0;margin:var(--k-space-lg) 0 0;display:grid;gap:var(--k-space-md)}
+  .inst-track li {display:flex;align-items:center;gap:var(--k-space-sm);font-size:var(--k-type-infoLabel-size);color:var(--k-on-surface-variant)}
+  .inst-track span {display:block;width:6px;height:6px;border-radius:var(--k-radius-pill);background:var(--k-on-surface-variant)}
+  .inst-track li[aria-disabled=true] {opacity:var(--k-opacity-disabled)}
+  .inst-track li[aria-current=step] {color:var(--k-primary);font-weight:var(--k-type-weight-semibold)}
+  .inst-track li[aria-current=step] span {background:var(--k-primary)}
   .inst-main {min-width:0;display:flex;flex-direction:column;background:var(--k-surface)}
   .inst-content {flex:1;min-width:0;padding:var(--k-space-xxl);display:flex;flex-direction:column;justify-content:center;gap:var(--k-space-xl);animation:inst-enter var(--k-motion-press) ease-out}
   .inst-content h2 {font-size:var(--k-type-pageTitle-size);line-height:var(--k-type-pageTitle-height);font-weight:var(--k-type-weight-semibold);letter-spacing:-.02em}
   .inst-subtitle {color:var(--k-on-surface-variant);font-size:var(--k-type-entrySubtitle-size);line-height:var(--k-type-entrySubtitle-height)}
   .inst-titlegroup {display:grid;gap:var(--k-space-sm)}
-  .inst-badge {display:inline-flex;align-items:center;gap:var(--k-space-sm);align-self:flex-start;padding:var(--k-space-xs) var(--k-space-sm);border-radius:var(--k-radius-pill);background:var(--k-container);color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size);font-variant-numeric:tabular-nums}
-  .inst-facts {display:flex;flex-wrap:wrap;gap:var(--k-space-md);font-size:var(--k-type-infoLabel-size);color:var(--k-on-surface-variant)}
-  .inst-facts span {display:flex;align-items:center;gap:var(--k-space-xs)}
-  .inst-facts .inst-glyph {width:var(--k-icon-sm);height:var(--k-icon-sm);color:var(--k-primary)}
   .inst-footer {display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:var(--k-space-sm);padding:var(--k-space-lg) var(--k-space-xl);border-top:var(--k-stroke-border) solid color-mix(in srgb,var(--k-outline) var(--k-opacity-settingsRim),transparent)}
   .inst-button {display:inline-flex;justify-content:center;align-items:center;gap:var(--k-space-sm);min-width:var(--k-control-buttonMinWidth);min-height:var(--k-control-field);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-control);background:var(--k-surface);padding:var(--k-space-sm) var(--k-space-lg);font-size:var(--k-type-entrySubtitle-size);font-weight:var(--k-type-weight-medium);transition:background var(--k-motion-feedback),transform var(--k-motion-feedback)}
   .inst-button:hover:not(:disabled) {background:var(--k-hover)}
@@ -10444,16 +10436,6 @@ body[data-device=tablet] #installer-view .inst-review {max-width:768px}
   .inst-progress::-webkit-progress-bar {background:var(--k-container-high);border-radius:var(--k-radius-pill)}
   .inst-progress::-webkit-progress-value {background:linear-gradient(90deg,var(--k-primary),var(--k-teal));border-radius:var(--k-radius-pill);transition:width var(--k-motion-repeatGuard) ease}
   .inst-progress-line {display:flex;align-items:center;justify-content:space-between;font-size:var(--k-type-infoLabel-size);color:var(--k-on-surface-variant);margin-bottom:var(--k-space-md);font-variant-numeric:tabular-nums}
-  .inst-progress-steps {list-style:none;padding:0;margin:var(--k-space-xl) 0 0;display:flex;gap:var(--k-space-sm);justify-content:space-between}
-  .inst-progress-steps li {display:grid;justify-items:center;gap:var(--k-space-sm);color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size)}
-  .inst-progress-steps li::before {content:'';width:var(--k-icon-passwordDot);height:var(--k-icon-passwordDot);border-radius:var(--k-radius-pill);background:var(--k-outline)}
-  .inst-progress-steps li[data-lit=true] {color:var(--k-primary)}
-  .inst-progress-steps li[data-lit=true]::before {background:var(--k-primary);box-shadow:var(--k-shadow-fieldFocus) color-mix(in srgb,var(--k-primary) var(--k-opacity-subtleTop),transparent)}
-  .inst-simple-list {display:grid;gap:var(--k-space-md);font-size:var(--k-type-infoLabel-size)}
-  .inst-simple-list span,.inst-safe {display:flex;align-items:center;gap:var(--k-space-sm)}
-  .inst-simple-list .inst-glyph {color:var(--k-on-surface-variant)}
-  .inst-safe {font-size:var(--k-type-infoLabel-size);color:var(--k-teal)}
-  .inst-safe .inst-glyph {width:var(--k-icon-sm);height:var(--k-icon-sm)}
   .inst-stepnav {display:flex;flex-wrap:wrap;justify-content:center;gap:var(--k-space-md);margin:var(--k-space-md) 0}
   .inst-stepnav button {border:0;background:transparent;color:var(--k-on-surface-variant);padding:var(--k-space-xs);font-size:var(--k-type-infoLabel-size)}
   .inst-stepnav button[aria-pressed=true] {color:var(--k-primary);font-weight:var(--k-type-weight-medium)}
@@ -10467,22 +10449,20 @@ body[data-device=tablet] #installer-view .inst-review {max-width:768px}
   .inst-dialog {width:min(calc(100% - var(--k-space-xxl)),var(--k-layout-dialogMax));border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-dialog);background:var(--k-surface);color:var(--k-on-surface);padding:var(--k-space-xl);box-shadow:var(--k-shadow-liquidDialog) color-mix(in srgb,var(--k-shadow-neutral) var(--k-opacity-dialogShadow),transparent)}
   .inst-dialog::backdrop {background:var(--k-scrim);backdrop-filter:blur(var(--k-liquid-backdropBlur))}
   .inst-dialog h2 {font-size:var(--k-type-dialogTitle-size);line-height:var(--k-type-dialogTitle-height);font-weight:var(--k-type-weight-semibold)}
-  .inst-dialog p {margin-top:var(--k-space-sm);font-size:var(--k-type-entrySubtitle-size);color:var(--k-on-surface-variant)}
   .inst-dialog-actions {display:flex;justify-content:flex-end;gap:var(--k-space-sm);margin-top:var(--k-space-xl)}
   .inst-permission {padding:var(--k-space-xxl);animation:inst-enter var(--k-motion-press) ease-out}
   .inst-permission-head {display:flex;align-items:center;gap:var(--k-space-lg);margin-bottom:var(--k-space-xl)}
   .inst-permission-head > .inst-glyph {width:var(--k-icon-lg);height:var(--k-icon-lg);color:var(--k-primary)}
   @keyframes inst-enter {from {opacity:0;transform:translateY(var(--k-brand-introRise))}to {opacity:1;transform:translateY(0)}}
   @container (max-width:560px) {
-    .inst-layout,.inst-window[data-os=macos] .inst-layout:not(.inst-plain) {grid-template-columns:minmax(0,1fr)}
+    .inst-layout {grid-template-columns:minmax(0,1fr)}
     .inst-art:not(.inst-rail) {flex-direction:row;gap:var(--k-space-lg);padding:var(--k-space-lg);border-inline-end:0;border-bottom:var(--k-stroke-border) solid var(--k-outline)}
-    .inst-art:not(.inst-rail) .inst-mark-wrap {width:var(--k-brand-markForm);height:var(--k-brand-markForm);border-radius:var(--k-radius-control)}
-    .inst-art:not(.inst-rail) .inst-mark-wrap img {width:var(--k-brand-markFormCompact);height:var(--k-brand-markFormCompact)}
+    .inst-art:not(.inst-rail) .inst-mark-wrap {width:44px;height:44px}
+    .inst-art:not(.inst-rail) .inst-mark-wrap img {width:44px;height:44px}
     .inst-art-name {margin:0;font-size:var(--k-type-infoTitle-size)}
     .inst-rail {display:none}
     .inst-layout {min-height:0}
     .inst-content {padding:var(--k-space-xl);min-height:320px}
-    .inst-window[data-os=macos] .inst-content {min-height:0;justify-content:flex-start;gap:var(--k-space-lg)}
     .inst-content h2 {font-size:var(--k-type-dialogTitle-size)}
     .inst-footer {padding:var(--k-space-md);gap:var(--k-space-xs)}
     .inst-button {padding-inline:var(--k-space-md)}
@@ -10505,7 +10485,7 @@ body[data-device=tablet] #installer-view .inst-review {max-width:768px}
     <nav class="inst-stepnav" aria-label="评审步骤"></nav>
     <label class="inst-review-extra" hidden><input type="checkbox" data-inst-field="exited">模拟已退出</label>
     <details class="inst-drawer"><summary>系统写入与平台边界</summary><div class="inst-audit"></div></details>
-    <dialog class="inst-dialog" aria-labelledby="inst-cancel-title"><h2 id="inst-cancel-title">取消安装？</h2><p>退出当前安装向导。</p><div class="inst-dialog-actions"><button type="button" class="inst-button" data-inst-action="keep">继续安装</button><button type="button" class="inst-button inst-quiet" data-inst-action="confirm-cancel">取消安装</button></div></dialog>
+    <dialog class="inst-dialog" aria-labelledby="inst-cancel-title"><h2 id="inst-cancel-title">取消安装？</h2><div class="inst-dialog-actions"><button type="button" class="inst-button" data-inst-action="keep">继续安装</button><button type="button" class="inst-button inst-quiet" data-inst-action="confirm-cancel">取消安装</button></div></dialog>
     <dialog class="inst-dialog inst-permission" aria-label="系统授权流程示意"><div class="inst-permission-head"></div><div class="inst-dialog-actions"></div></dialog>
   </div>
 </section>
@@ -10516,20 +10496,19 @@ body[data-device=tablet] #installer-view .inst-review {max-width:768px}
   const stage = root.querySelector('.inst-stage'), audit = root.querySelector('.inst-audit'), stepnav = root.querySelector('.inst-stepnav');
   const cancelDialog = root.querySelector('.inst-dialog:not(.inst-permission)'), permission = root.querySelector('.inst-permission');
   const state = {platform:'macos',scene:'install',step:'welcome',scope:'user',path:'',shortcut:false,launch:false,exited:false,progress:0};
-  const macSteps = [['welcome','介绍'],['options','位置'],['progress','安装'],['done','完成']];
+  const macSteps = [['welcome','介绍'],['options','安装类型'],['progress','安装'],['done','摘要']];
   const winSteps = [['scope','范围'],['welcome','安装'],['options','选项'],['progress','进度'],['done','完成']];
   let timer=null,opener=null;
   const escape = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const isMac = () => state.platform==='macos';
   const verb = () => state.scene==='upgrade'?'更新':state.scene==='uninstall'?'卸载':'安装';
   const defaultPath = () => isMac()?'/Applications/Keeva.app':state.scope==='all'?'C:\\Program Files\\Keeva':'%LocalAppData%\\Programs\\Keeva';
-  const paths = {user:'<circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M16 5a3 3 0 0 1 0 6M22 21v-2a6 6 0 0 0-4-6"/>',shield:'<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/><path d="m8 12 3 3 5-6"/>',check:'<path d="m5 12 4 4L19 6"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>',trash:'<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>',drive:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18M7 17h.01M11 17h.01"/>',key:'<circle cx="8" cy="8" r="4"/><path d="m11 11 10 10M16 16l3-3M19 19l3-3"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',reset:'<path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/>',arrow:'<path d="M4 12h16m-5-5 5 5-5 5"/>',box:'<path d="m12 3 9 5v10l-9 4-9-4V8zM3 8l9 5 9-5M12 13v9"/>'};
+  const paths = {user:'<circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M16 5a3 3 0 0 1 0 6M22 21v-2a6 6 0 0 0-4-6"/>',check:'<path d="m5 12 4 4L19 6"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>',trash:'<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>',drive:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18M7 17h.01M11 17h.01"/>',key:'<circle cx="8" cy="8" r="4"/><path d="m11 11 10 10M16 16l3-3M19 19l3-3"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',reset:'<path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/>',box:'<path d="m12 3 9 5v10l-9 4-9-4V8zM3 8l9 5 9-5M12 13v9"/>'};
   const glyph = name => `<svg class="inst-glyph" viewBox="0 0 24 24" aria-hidden="true">${paths[name]}</svg>`;
   const button = (text,action,kind='',disabled=false) => `<button type="button" class="inst-button ${kind}" data-inst-action="${action}" ${disabled?'disabled':''}>${text}</button>`;
   const toggle = (field,text) => `<label class="inst-toggle"><span>${text}</span><input type="checkbox" role="switch" data-inst-field="${field}" ${state[field]?'checked':''}></label>`;
   const title = (heading,subtitle='') => `<div class="inst-titlegroup"><h2>${heading}</h2>${subtitle?`<p class="inst-subtitle">${subtitle}</p>`:''}</div>`;
   const mark = (name,tone='') => `<div class="inst-state-mark ${tone}">${glyph(name)}</div>`;
-  const safe = `<p class="inst-safe">${glyph('shield')}密码库与密钥文件不会被删除。</p>`;
   function stop() {if(timer!==null)clearInterval(timer);timer=null;}
   function closeDialogs() {if(cancelDialog.open)cancelDialog.close();if(permission.open)permission.close();}
   function reset() {
@@ -10537,84 +10516,115 @@ body[data-device=tablet] #installer-view .inst-review {max-width:768px}
     Object.assign(state,{step:state.scene==='conflict'?'blocked':state.scene==='uninstall'?'uninstall':!isMac()&&state.scene==='install'?'scope':'welcome',scope:'user',shortcut:false,launch:false,exited:false,progress:0});
     state.path=defaultPath();root.querySelector('[data-inst-field=exited]').checked=false;render();
   }
+  const shownStep = () => isMac()&&['blocked','auth-failed'].includes(state.step)?'done':state.step;
   function art() {
     const image='<div class="inst-mark-wrap"><img src="keeva-mark.png" alt=""></div>';
-    if(!isMac()) return `<aside class="inst-art"><i class="inst-orbit"></i><i class="inst-orbit"></i>${image}<div class="inst-art-name">Keeva</div></aside>`;
-    const current=Math.max(0,macSteps.findIndex(([key])=>key===state.step));
-    return `<aside class="inst-art inst-rail">${image}<ol class="inst-track">${macSteps.map(([key,label],i)=>`<li ${i===current?'aria-current="step"':''} class="${i<current?'inst-past':''}"><span>${i<current?'✓':i+1}</span>${label}</li>`).join('')}</ol></aside>`;
+    if(!isMac()) return `<aside class="inst-art">${image}<div class="inst-art-name">Keeva</div></aside>`;
+    const current=shownStep(),steps=[macSteps[0],['destination','目的宗卷'],...macSteps.slice(1)];
+    return `<aside class="inst-art inst-rail"><ol class="inst-track">${steps.map(([key,label])=>`<li ${key==='destination'?'aria-disabled="true" title="自动跳过"':key===current?'aria-current="step"':''}><span aria-hidden="true"></span>${label}</li>`).join('')}</ol>${image}</aside>`;
   }
   function caption() {
     const label=`${verb()} Keeva`;
     return isMac()?`<header class="inst-titlebar"><div class="inst-traffic"><button type="button" data-inst-action="cancel" aria-label="关闭安装器"></button><i aria-hidden="true"></i><i aria-hidden="true"></i></div><span class="inst-mac-caption">${label}</span></header>`:`<header class="inst-titlebar"><span class="inst-caption"><img src="keeva-mark.png" alt="">${label}</span><button type="button" class="inst-close" data-inst-action="cancel" aria-label="关闭安装器">${glyph('close')}</button></header>`;
   }
   function content() {
+    if(isMac()) {
+      const target=`<div class="inst-target">${glyph('drive')}<div><strong>应用程序</strong><code class="inst-code">/Applications/Keeva.app</code></div></div>`;
+      switch(state.step) {
+        case 'welcome': return `${title(state.scene==='upgrade'?'更新 Keeva':'安装 Keeva')}${target}`;
+        case 'options': return `${title('标准安装','约 120 MB')}${target}`;
+        case 'progress': return `${title(`正在${verb()}`)}<div><div class="inst-progress-line"><span data-inst-progress-text>写入程序</span><span data-inst-progress-value>${state.progress}%</span></div><progress class="inst-progress" max="100" value="${state.progress}" aria-label="安装进度"></progress></div>`;
+        case 'done': return `${mark('check')}${title(`${verb()}完成`)}${target}`;
+        case 'blocked': return `${mark('clock','inst-rose')}${title('Keeva 正在运行','退出后重试')}`;
+        case 'auth-failed': return `${mark('close','inst-amber')}${title('未获授权','需要管理员权限')}`;
+        case 'uninstall': return `${mark('trash','inst-rose')}${title('卸载 Keeva','保留本地密码库数据')}<div class="inst-pathrow"><code class="inst-code">make uninstall-macos</code><button type="button" data-inst-action="copy" aria-label="复制卸载命令" title="复制命令">${glyph('box')}</button></div>`;
+        case 'cancelled': return `${title('已取消')}`;
+        case 'finished': return `${mark('check')}${title('已完成')}`;
+        case 'closed': return `${title('已关闭')}`;
+      }
+    }
     switch(state.step) {
-      case 'scope': return title('为谁安装？')+`<div class="inst-choices"><label class="inst-choice">${glyph('user')}<span><strong>仅为我安装</strong><small>推荐 · 免管理员权限</small></span><input type="radio" name="inst-scope" value="user" ${state.scope==='user'?'checked':''}></label><label class="inst-choice">${glyph('users')}<span><strong>为所有用户安装</strong><small>需要管理员权限</small></span><input type="radio" name="inst-scope" value="all" ${state.scope==='all'?'checked':''}></label></div>`;
-      case 'welcome': return state.scene==='upgrade'?`<span class="inst-badge">1.0.0 ${glyph('arrow')} 1.1.0</span>${title('更新 Keeva','保留现有位置与设置。')}<div class="inst-target">${glyph('box')}<div><strong>Keeva</strong><code class="inst-code">${escape(state.path)}</code></div></div>`:`<span class="inst-badge">v1.1.0 · ${isMac()?'Apple 芯片':'x64'}</span>${title('安装 Keeva','本地 KeePass 密码库。')}<div class="inst-facts"><span>${glyph(isMac()?'drive':state.scope==='all'?'users':'user')}${isMac()?'应用程序':state.scope==='all'?'所有用户':'当前用户'}</span></div>`;
-      case 'options': return isMac()?`${title('安装位置')}<div class="inst-target">${glyph('drive')}<div><strong>应用程序</strong><code class="inst-code">/Applications/Keeva.app</code></div></div><span class="inst-badge">120 MB</span>`:`${title('安装选项')}<div class="inst-field"><label for="inst-path">安装位置</label><div class="inst-pathrow"><input id="inst-path" data-inst-field="path" type="text" value="${escape(state.path)}"><button type="button" data-inst-action="default" aria-label="恢复默认位置" title="恢复默认位置">${glyph('reset')}</button></div></div><div>${toggle('shortcut','创建桌面快捷方式')}</div>`;
-      case 'progress': return `${title(`正在${verb()}`)}<div><div class="inst-progress-line"><span data-inst-progress-text>${state.scene==='uninstall'?'移除程序':'写入程序'}</span><span data-inst-progress-value>${state.progress}%</span></div><progress class="inst-progress" max="100" value="${state.progress}" aria-label="安装进度"></progress><ol class="inst-progress-steps"><li data-lit="true">程序</li><li data-lit="false">配置</li><li data-lit="false">完成</li></ol></div>`;
-      case 'done': return `${mark('check')}${title(state.scene==='uninstall'?'已卸载':isMac()?'安装完成':'Keeva 已就绪',isMac()&&state.scene!=='uninstall'?'从「应用程序」打开 Keeva。':'')}${state.scene==='uninstall'?'':`<code class="inst-code">${escape(state.path)}</code>${isMac()?'':toggle('launch','打开 Keeva')}`}`;
-      case 'blocked': return `${mark('clock','inst-amber')}${title('Keeva 正在运行','请先保存修改并退出应用，再重试。')}`;
-      case 'uninstall': return `${mark('trash','inst-rose')}${title('卸载 Keeva')}<div class="inst-simple-list"><span>${glyph('box')}移除 Keeva 程序</span><span>${glyph('shield')}清理系统关联</span></div>${safe}${isMac()?'<div class="inst-pathrow"><code class="inst-code">make uninstall-macos</code><button type="button" data-inst-action="copy" aria-label="复制卸载命令" title="复制命令">'+glyph('box')+'</button></div>':''}`;
-      case 'cancelled': return `${title('已取消')}<p class="inst-subtitle">可随时重新开始。</p>`;
-      case 'closed': return `${mark('check')}${title('已完成')}`;
+      case 'scope': return title('为谁安装？')+`<div class="inst-choices"><label class="inst-choice">${glyph('user')}<span><strong>仅为我安装</strong><small>推荐</small></span><input type="radio" name="inst-scope" value="user" ${state.scope==='user'?'checked':''}></label><label class="inst-choice">${glyph('users')}<span><strong>为所有用户安装</strong><small>需要管理员权限</small></span><input type="radio" name="inst-scope" value="all" ${state.scope==='all'?'checked':''}></label></div>`;
+      case 'welcome': return state.scene==='upgrade'?`${title('更新 Keeva')}<div class="inst-target">${glyph('box')}<div><strong>Keeva</strong><code class="inst-code">${escape(state.path)}</code></div></div>`:`${title('安装 Keeva')}<div class="inst-target">${glyph(state.scope==='all'?'users':'user')}<div><strong>${state.scope==='all'?'所有用户':'当前用户'}</strong><code class="inst-code">${escape(state.path)}</code></div></div>`;
+      case 'options': return `${title('安装选项')}<div class="inst-field"><label for="inst-path">安装位置</label><div class="inst-pathrow"><input id="inst-path" data-inst-field="path" type="text" value="${escape(state.path)}"><button type="button" data-inst-action="default" aria-label="恢复默认位置" title="恢复默认位置">${glyph('reset')}</button></div></div><div>${toggle('shortcut','创建桌面快捷方式')}</div>`;
+      case 'progress': return `${title(`正在${verb()}`)}<div><div class="inst-progress-line"><span data-inst-progress-text>${state.scene==='uninstall'?'移除程序':'写入程序'}</span><span data-inst-progress-value>${state.progress}%</span></div><progress class="inst-progress" max="100" value="${state.progress}" aria-label="安装进度"></progress></div>`;
+      case 'done': return `${mark('check')}${title(state.scene==='uninstall'?'已卸载':`${verb()}完成`)}${state.scene==='uninstall'?'':`<code class="inst-code">${escape(state.path)}</code>${toggle('launch','打开 Keeva')}`}`;
+      case 'blocked': return `${mark('clock','inst-amber')}${title('Keeva 正在运行','退出后重试')}`;
+      case 'uninstall': return `${mark('trash','inst-rose')}${title('卸载 Keeva','保留本地密码库数据')}`;
+      case 'cancelled': return `${title('已取消')}`;
+      case 'finished': case 'closed': return `${mark('check')}${title('已完成')}`;
     }
   }
   function footer() {
+    if(isMac()) {
+      switch(state.step) {
+        case 'welcome': return button('返回','welcome','',true)+button('继续','options','inst-primary');
+        case 'options': return button('返回','welcome')+button('安装','install','inst-primary');
+        case 'progress': return button('返回','welcome','',true)+button('继续','options','',true);
+        case 'done': case 'auth-failed': case 'blocked': return button('返回','welcome','',true)+button('关闭','finish','inst-primary');
+        case 'uninstall': return button('关闭','finish');
+        case 'cancelled': case 'closed': case 'finished': return button('重新开始','reset','inst-primary');
+      }
+    }
     switch(state.step) {
       case 'scope': return button('取消','cancel','inst-quiet')+button('继续','scope-next','inst-primary');
-      case 'welcome': return button('取消','cancel','inst-quiet')+'<span class="inst-spacer"></span>'+(!isMac()&&state.scene==='install'?button('自定义位置…','options','inst-quiet'):'')+button(state.scene==='upgrade'?'更新':isMac()?'继续':'安装',state.scene==='upgrade'||!isMac()?'install':'options','inst-primary');
+      case 'welcome': return button('取消','cancel','inst-quiet')+'<span class="inst-spacer"></span>'+(state.scene==='install'?button('自定义位置…','options','inst-quiet'):'')+button(state.scene==='upgrade'?'更新':'安装','install','inst-primary');
       case 'options': return button('返回','welcome','inst-quiet')+'<span class="inst-spacer"></span>'+button('安装','install','inst-primary');
-      case 'progress': return '<span class="inst-subtitle">'+verb()+'中…</span>';
-      case 'done': return button(isMac()||state.scene==='uninstall'?'关闭':'完成','finish','inst-primary');
+      case 'progress': return button('取消','cancel','inst-quiet',true);
+      case 'done': return button(state.scene==='uninstall'?'关闭':'完成','finish','inst-primary');
       case 'blocked': return button('取消','cancel','inst-quiet')+button('重试','retry','inst-primary');
-      case 'uninstall': return button('取消','cancel')+button(isMac()?'关闭':'卸载',isMac()?'finish':'uninstall-go',isMac()?'inst-quiet':'inst-danger');
-      case 'cancelled': case 'closed': return button('重新开始','reset','inst-primary');
+      case 'uninstall': return button('取消','cancel')+button('卸载','uninstall-go','inst-danger');
+      case 'cancelled': case 'closed': case 'finished': return button('重新开始','reset','inst-primary');
     }
   }
   function renderAudit() {
+    if(isMac()) {
+      audit.innerHTML=`<dl><dt>目标</dt><dd><code>${escape(state.path)}</code></dd><dt>原生步骤</dt><dd>介绍、目的宗卷、安装类型、安装、摘要。目的宗卷自动跳过；介绍继续直接进入安装类型。</dd><dt>目标宗卷</dt><dd><code>rootVolumeOnly=true</code>，省略 <code>domains</code>，退出多域选择模式。目标固定为启动宗卷的 <code>/Applications/Keeva.app</code>。<code>installer -dominfo</code> 为空，<code>installer -volinfo</code> 仅列 <code>/</code>；CLI 结果不证明真实窗口跳页。</dd><dt>系统关联</dt><dd>安装时自动配置，卸载时按归属清理，无用户开关。</dd><dt>目标协议</dt><dd><code>keeva://</code></dd><dt>目标主机</dt><dd><code>/Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keeva.json</code></dd><dt>可定制</dt><dd>品牌侧幅、介绍与摘要文本。</dd><dt>原生控制</dt><dd>窗口框架、步骤栏、安装类型、系统授权与安装进度。目的宗卷仅在步骤栏标为自动跳过，不提供范围导航。系统授权取消或运行冲突进入摘要；真实 Installer 窗口的跳页与按钮须另行验收。</dd></dl><p>Chrome 或扩展未安装不影响登记；登记不等于安装扩展或完成配对。</p><p>本页用于校准品牌、文案与布局，不保证与系统安装器完全等价。授权浮层不是真实系统弹窗，未完成真实窗口验收。版本、空间与进度为合成样本；原生素材尺寸与裁切须另行验证。macOS 卸载为独立 CLI 示意，不是 PKG 页面。<a href="../docs/features/installer.md">设计与实现速查</a></p>`;
+      return;
+    }
     const registry=state.scope==='all'?'HKLM':'HKCU';
-    audit.innerHTML=`<dl><dt>目标</dt><dd><code>${escape(state.path)}</code></dd><dt>系统关联</dt><dd>安装时自动配置，卸载时按归属清理，无用户开关。</dd><dt>目标协议</dt><dd><code>keeva://</code>${isMac()?'':` · <code>${registry}\\Software\\Classes\\keeva</code>`}</dd><dt>目标主机</dt><dd>${isMac()?'<code>/Library/Google/Chrome/NativeMessagingHosts/tech.taicheng.keeva.json</code>':`<code>${registry}\\Software\\Google\\Chrome\\NativeMessagingHosts\\tech.taicheng.keeva</code>`}</dd><dt>可定制</dt><dd>品牌侧幅、介绍与完成内容、安装选项。</dd><dt>原生控制</dt><dd>窗口框架、模式选择、系统授权与安装进度。</dd></dl><p>Chrome 或扩展未安装不影响登记；登记不等于安装扩展或完成配对。</p><p>本页仅为交互设计，授权浮层不是真实系统弹窗。版本、空间与进度为合成样本；原生素材尺寸与裁切须另行验证。macOS 卸载为独立流程，不是 PKG 页面。</p><p>未签名 Windows 包不保证发布者身份。缺失运行库可能需要系统授权。<a href="../docs/features/installer.md">设计与实现速查</a></p>`;
+    audit.innerHTML=`<dl><dt>目标</dt><dd><code>${escape(state.path)}</code></dd><dt>系统关联</dt><dd>安装时自动配置，卸载时按归属清理，无用户开关。</dd><dt>目标协议</dt><dd><code>keeva://</code> · <code>${registry}\\Software\\Classes\\keeva</code></dd><dt>目标主机</dt><dd><code>${registry}\\Software\\Google\\Chrome\\NativeMessagingHosts\\tech.taicheng.keeva</code></dd><dt>可定制</dt><dd>品牌侧幅、介绍与完成内容、安装选项。</dd><dt>原生控制</dt><dd>窗口框架、模式选择、系统授权与安装进度。</dd></dl><p>Chrome 或扩展未安装不影响登记；登记不等于安装扩展或完成配对。</p><p>本页仅为交互设计，授权浮层不是真实系统弹窗。版本、空间与进度为合成样本；原生素材尺寸与裁切须另行验证。macOS 卸载为独立流程，不是 PKG 页面。</p><p>未签名 Windows 包不保证发布者身份。缺失运行库可能需要系统授权。<a href="../docs/features/installer.md">设计与实现速查</a></p>`;
   }
   function render() {
-    const plain=['scope','blocked','uninstall','cancelled','closed'].includes(state.step)||state.step==='options'&&!isMac();
+    const plain=isMac()?['uninstall','cancelled','closed','finished'].includes(state.step):['scope','blocked','uninstall','cancelled','closed','finished'].includes(state.step)||state.step==='options';
     stage.innerHTML=`<article class="inst-window ${state.step==='scope'?'inst-scope-window':''}" data-os="${state.platform}" aria-label="${state.platform==='windows'?'Windows':'macOS'} 安装器">${caption()}<div class="inst-layout ${plain?'inst-plain':''}">${plain?'':art()}<div class="inst-main"><div class="inst-content">${content()}</div><footer class="inst-footer">${footer()}</footer></div></div></article>`;
-    const steps=state.scene==='install'?(isMac()?macSteps:winSteps):[['welcome','确认'],['progress',verb()],['done','完成']];
+    const steps=isMac()?macSteps:state.scene==='install'?winSteps:[['welcome','确认'],['progress',verb()],['done','完成']];
     stepnav.hidden=['conflict','uninstall'].includes(state.scene);
-    stepnav.innerHTML=steps.map(([key,label])=>`<button type="button" data-inst-step="${key}" aria-pressed="${state.step===key}">${label}</button>`).join('');
+    const current=shownStep();
+    stepnav.innerHTML=steps.map(([key,label])=>`<button type="button" data-inst-step="${key}" aria-pressed="${current===key}">${label}</button>`).join('');
     for(const node of root.querySelectorAll('[data-inst-platform]'))node.setAttribute('aria-pressed',String(node.dataset.instPlatform===state.platform));
     for(const node of root.querySelectorAll('[data-inst-scene]'))node.setAttribute('aria-pressed',String(node.dataset.instScene===state.scene));
-    root.querySelector('.inst-review-extra').hidden=state.step!=='blocked';renderAudit();
-    if(state.step==='uninstall')stage.querySelector('.inst-footer [data-inst-action=cancel]').focus({preventScroll:true});
+    root.querySelector('.inst-review-extra').hidden=isMac()||state.step!=='blocked';renderAudit();
+    if(!isMac()&&state.step==='uninstall')stage.querySelector('.inst-footer [data-inst-action=cancel]').focus({preventScroll:true});
   }
-  function setStep(next) {stop();closeDialogs();state.step=next;render();}
+  function setStep(next,focusPrimary=false) {stop();closeDialogs();state.step=next;state.progress=0;render();if(focusPrimary)stage.querySelector('.inst-footer .inst-primary')?.focus({preventScroll:true});}
   function startProgress() {
     stop();closeDialogs();state.step='progress';state.progress=0;render();
-    const phases=state.scene==='uninstall'?['移除程序','清理系统关联','完成卸载']:['写入程序','完成系统配置','校验完成'];
+    const phases=state.scene==='uninstall'?['移除程序','清理配置','即将完成']:['写入程序','完成配置','即将完成'];
     timer=setInterval(()=>{
       state.progress=Math.min(100,state.progress+5);
       stage.querySelector('progress').value=state.progress;
       stage.querySelector('[data-inst-progress-value]').textContent=state.progress+'%';
       stage.querySelector('[data-inst-progress-text]').textContent=phases[Math.min(2,Math.floor(state.progress/35))];
-      for(const [i,node] of [...stage.querySelectorAll('.inst-progress-steps li')].entries())node.dataset.lit=String(state.progress>=i*35);
       if(state.progress===100){stop();state.step='done';render();stage.querySelector('[data-inst-action=finish]').focus({preventScroll:true});}
     },140);
   }
   function authorize(kind,source) {
     opener=source;permission.dataset.kind=kind;
-    permission.querySelector('.inst-permission-head').innerHTML=`${glyph('key')}<div>${title(kind==='uac'?'允许安装 Keeva？':'安装 Keeva',kind==='uac'?'为所有用户安装。':'「安装器」正在尝试安装新软件。')}</div>`;
+    permission.querySelector('.inst-permission-head').innerHTML=`${glyph('key')}<div>${title(kind==='uac'?'允许安装 Keeva？':'需要管理员权限')}</div>`;
     permission.querySelector('.inst-dialog-actions').innerHTML=button(kind==='uac'?'否':'取消','deny')+button(kind==='uac'?'是':'继续安装','permit','inst-primary');
     permission.showModal();permission.querySelector('[data-inst-action=deny]').focus();
   }
   function cancel(source) {
+    if(isMac()&&['auth-failed','blocked'].includes(state.step)){setStep('closed',true);return;}
     if(state.step==='progress')return;
-    if(['uninstall','done','closed','cancelled'].includes(state.step)){setStep(state.step==='uninstall'?'cancelled':'closed');return;}
+    if(['uninstall','done','closed','finished','cancelled'].includes(state.step)){setStep(state.step==='uninstall'?'cancelled':state.step==='done'||state.step==='finished'?'finished':'closed',true);return;}
     opener=source;cancelDialog.querySelector('h2').textContent=`取消${verb()}？`;
     cancelDialog.querySelector('[data-inst-action=keep]').textContent=`继续${verb()}`;
     cancelDialog.querySelector('[data-inst-action=confirm-cancel]').textContent=`取消${verb()}`;
     cancelDialog.showModal();cancelDialog.querySelector('[data-inst-action=keep]').focus();
   }
-  for(const modal of [cancelDialog,permission])modal.addEventListener('cancel',event=>{event.preventDefault();modal.close();opener?.focus();});
+  for(const modal of [cancelDialog,permission])modal.addEventListener('cancel',event=>{event.preventDefault();if(modal===permission&&permission.dataset.kind==='mac'){setStep('auth-failed',true);return;}modal.close();opener?.focus();});
   root.addEventListener('click',async event=>{
     const node=event.target.closest('button');if(!node||node.disabled)return;
     if(node.dataset.instPlatform){state.platform=node.dataset.instPlatform;reset();window.reviewPlatform?.set(state.platform);return;}
@@ -10626,14 +10636,14 @@ body[data-device=tablet] #installer-view .inst-review {max-width:768px}
       case 'options':case 'welcome':setStep(node.dataset.instAction);break;
       case 'default':state.path=defaultPath();render();break;
       case 'install':isMac()?authorize('mac',node):startProgress();break;
-      case 'permit':permission.dataset.kind==='uac'?setStep('welcome'):startProgress();break;
-      case 'deny':permission.close();opener?.focus();break;
+      case 'permit':permission.dataset.kind==='uac'?setStep('welcome',true):startProgress();break;
+      case 'deny':if(permission.dataset.kind==='mac')setStep('auth-failed',true);else{permission.close();opener?.focus();}break;
       case 'uninstall-go':startProgress();break;
-      case 'retry':if(state.exited)setStep(isMac()?'welcome':'scope');else{stage.querySelector('.inst-subtitle').textContent='应用仍在运行，请退出后重试。';stage.querySelector('.inst-subtitle').setAttribute('role','status');}break;
+      case 'retry':if(state.exited)setStep('scope');else{stage.querySelector('.inst-subtitle').textContent='请先退出 Keeva';stage.querySelector('.inst-subtitle').setAttribute('role','status');}break;
       case 'cancel':cancel(node);break;
       case 'keep':cancelDialog.close();opener?.focus();break;
-      case 'confirm-cancel':setStep('cancelled');break;
-      case 'finish':setStep('closed');break;
+      case 'confirm-cancel':setStep('cancelled',true);break;
+      case 'finish':setStep(state.step==='done'?'finished':'closed',true);break;
       case 'copy':try{await navigator.clipboard.writeText('make uninstall-macos');node.title='已复制';node.innerHTML=glyph('check');}catch{node.title='请选择命令后复制';}break;
     }
   });

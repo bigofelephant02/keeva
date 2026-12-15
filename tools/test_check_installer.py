@@ -1,6 +1,7 @@
 """Contract tests for the shared, build-time installer tools."""
 import json
 import os
+import re
 import struct
 import sys
 import tempfile
@@ -164,7 +165,10 @@ class InstallerAssetsTest(unittest.TestCase):
                 with Image.open(mac[name]) as image:
                     self.assertEqual(image.size, size)
                     self.assertEqual(image.format, 'PNG')
-                    self.assertEqual(image.mode, 'RGB')
+                    self.assertEqual(image.mode, 'RGBA')
+                    scale = size[0] // 620
+                    self.assertEqual(image.crop((0, 0, 172 * scale, size[1])).getchannel('A').getextrema(), (255, 255))
+                    self.assertEqual(image.crop((172 * scale, 0, size[0], size[1])).getchannel('A').getextrema(), (0, 0))
             for theme in ('light', 'dark'):
                 for scale in (100, 200):
                     for prefix, size in (('wizard', (164, 314)), ('wizard-small', (55, 55))):
@@ -178,22 +182,35 @@ class InstallerAssetsTest(unittest.TestCase):
             for light, dark in ((mac['background.png'], mac['background-dark.png']),
                                 (win['wizard-light-100.bmp'], win['wizard-dark-100.bmp'])):
                 with Image.open(light) as light_image, Image.open(dark) as dark_image:
+                    if light.suffix == '.png':
+                        light_image = light_image.crop((0, 0, 172, 418))
+                        dark_image = dark_image.crop((0, 0, 172, 418))
                     self.assertGreater(ImageStat.Stat(light_image.convert('L')).mean[0],
                                        ImageStat.Stat(dark_image.convert('L')).mean[0])
             tokens = json.loads((ROOT / 'design/tokens.json').read_text(encoding='utf-8'))
             for name, keys in (
-                ('welcome.html', ('install_title', 'install_subtitle', 'macos_arch_label')),
-                ('conclusion.html', ('macos_done_title', 'macos_done_subtitle')),
+                ('welcome.html', ('install_title', 'macos_target_label')),
+                ('conclusion.html', ('macos_done_title', 'macos_target_label')),
             ):
                 html = mac[name].read_text(encoding='utf-8')
-                self.assertIn(spec.version_short, html)
+                self.assertNotIn(f'v{spec.version_short}', html)
+                self.assertNotIn('Apple 芯片', html)
+                self.assertIn(spec.macos.install_app_path, html)
                 for key in keys:
                     self.assertIn(spec.copy[key], html)
                 self.assertIn('@media (prefers-color-scheme: dark)', html)
                 for theme in ('light', 'dark'):
-                    self.assertIn('--surface:' + tokens['colors'][theme]['surface'], html)
+                    for role in ('container', 'primary', 'outline', 'on-surface', 'on-surface-variant', 'teal-c', 'on-teal-c'):
+                        self.assertIn(f'--{role}:{tokens["colors"][theme][role]}', html)
                 assert_no_forbidden_ui_terms(html, spec)
-                self.assertNotRegex(html.lower(), r'https?://|(?:src|href)\s*=|<script|@import')
+                self.assertNotRegex(html.lower(), r'https?://|(?:src|href|style)\s*=|<script|@import')
+                style = re.search(r'<style>(.*?)</style>', html, re.S)[1]
+                for selector, body in re.findall(r'([^{}@]+)\{([^{}]+)\}', style):
+                    selector = selector.strip()
+                    if re.search(r'(?<![\w-])color\s*:', body):
+                        self.assertIn(selector, {'p.card-title', 'p.card-path', 'td.status-cell'}, selector)
+                    if selector in {'body', 'td.inner', 'td.status-row'}:
+                        self.assertNotRegex(body, r'background(?:-color)?\s*:', selector)
 
 
 class InstallerChecksumsTest(unittest.TestCase):

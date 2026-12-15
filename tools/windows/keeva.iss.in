@@ -46,7 +46,7 @@ PrivilegesRequiredOverrideAllUsersRecommended=@SCOPE_ALL@（@SCOPE_ALL_HINT@）
 PrivilegesRequiredOverrideCurrentUser=@SCOPE_USER@（@SCOPE_USER_HINT@）
 PrivilegesRequiredOverrideCurrentUserRecommended=@SCOPE_USER@（@SCOPE_USER_HINT@）
 WelcomeLabel1=@INSTALL_TITLE@
-WelcomeLabel2=@INSTALL_SUBTITLE@%n%n@VERSION@ · @ARCH@
+WelcomeLabel2=
 WizardSelectDir=@OPTIONS_TITLE@
 SelectDirDesc=安装位置
 SelectDirLabel3=
@@ -255,8 +255,7 @@ begin
   if IsUpgrade then begin
     WizardForm.Caption := CustomMessage('upgrade_title');
     WizardForm.WelcomeLabel1.Caption := CustomMessage('upgrade_title');
-    WizardForm.WelcomeLabel2.Caption :=
-      CustomMessage('upgrade_subtitle') + #13#10#13#10 + '@VERSION@ · @ARCH@';
+    WizardForm.FinishedHeadingLabel.Caption := CustomMessage('upgrade_done_title');
   end;
 end;
 

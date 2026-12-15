@@ -131,7 +131,7 @@ class MacOSInstallerTest(unittest.TestCase):
         original = xml.read_bytes()
         for tag, attribute, value, message in (
             ('options', 'hostArchitectures', 'x86_64', 'architecture'),
-            ('domains', 'enable_currentUserHome', 'true', 'local system'),
+            ('options', 'rootVolumeOnly', 'false', 'root volume'),
             ('background-darkAqua', 'file', 'wrong.png', 'reference'),
         ):
             with self.subTest(tag=tag):
@@ -140,6 +140,11 @@ class MacOSInstallerTest(unittest.TestCase):
                 tree.write(xml)
                 with self.assertRaisesRegex(AssertionError, message):
                     test_package.inspect_expanded(expanded)
+        tree = ET.ElementTree(ET.fromstring(original))
+        tree.getroot().append(ET.Element('domains', {'enable_localSystem': 'true'}))
+        tree.write(xml)
+        with self.assertRaisesRegex(AssertionError, 'domains'):
+            test_package.inspect_expanded(expanded)
         xml.write_bytes(original)
         welcome = expanded / 'Resources/welcome.html'
         welcome.write_text('<h1>Chrome</h1>')
