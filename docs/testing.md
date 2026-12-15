@@ -83,6 +83,6 @@
 
 ## 6. 本地 Release、签名与边界
 
-- **本地签名配置**：macOS 与 Android 签名变量统一存放在仓库根目录 `.signing.env`（模板 `.signing.env.example`，git 忽略，建议权限 `0600`），私钥与证书放在仓库外 `~/.signing/`。首次配置可分别运行 `tools/macos/setup_signing.sh`（填写 `KEEVA_MACOS_SIGN_IDENTITY`）与 `tools/android/setup_signing.sh`（填写 `KEEVA_ANDROID_*`）。
+- **本地签名配置**：macOS 与 Android 签名变量统一存放在仓库根目录 `.signing.env`（模板 `.signing.env.example`，git 忽略，建议权限 `0600`），私钥与证书放在仓库外 `~/.signing/`。按 [.signing.env.example](../.signing.env.example) 手动填写 `KEEVA_MACOS_SIGN_IDENTITY` 与 `KEEVA_ANDROID_*` 即可。
 - **交付纪律**：不自动覆盖正式应用，默认不启动应用抢焦点；编译、FRB 生成与打包串行执行避免争锁；保留的构建与运行日志不入库且严禁含密码、字段、投影、路径书签或令牌。
 - **检查通过不代表什么**：自动化门禁的能力边界以 [AGENTS.md「检查通过不代表什么」](../AGENTS.md#检查通过不代表什么) 为准；声称真机、签名、系统服务或互操作成立必须附上实际执行的本地 Release 或人工验收记录。

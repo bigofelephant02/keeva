@@ -1,5 +1,5 @@
 # Copy to app/android/key.properties (never commit the real file or .jks keystore).
-# Recommended: run tools/android/setup_signing.sh to generate and populate these values.
+# Prefer configuring KEEVA_ANDROID_* in repository root .signing.env (see .signing.env.example).
 storeFile=/Users/<you>/.signing/android/keeva/keeva-release.jks
 storePassword=CHANGE_ME
 keyAlias=keeva

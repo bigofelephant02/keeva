@@ -34,7 +34,7 @@ def leaf_certificate_sha1(path: Path) -> str:
         if not leaf.is_file():
             raise SystemExit(
                 f'Missing signing certificate on {path}. '
-                'Set KEEVA_MACOS_SIGN_IDENTITY in .signing.env (or run tools/macos/setup_signing.sh) '
+                'Set KEEVA_MACOS_SIGN_IDENTITY in .signing.env (see .signing.env.example) '
                 'and rebuild with make build-macos-release before packaging.'
             )
         return hashlib.sha1(leaf.read_bytes()).hexdigest()
