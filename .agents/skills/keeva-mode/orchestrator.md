@@ -4,7 +4,7 @@ GitHub Issues 保存跨会话的任务记录。主代理按 [keeva-mode](SKILL.m
 
 ## 从规格到可执行任务
 
-1. 核对仓库 `iamdennisme/keelune`。先查用户指定和线程关联的 Issue。按需搜索并复用已有规格。读取正文、最新评论、父子关系和阻塞项。对照提交与工作区核实进度。
+1. 核对仓库 `iamdennisme/keeva`。先查用户指定和线程关联的 Issue。按需搜索并复用已有规格。读取正文、最新评论、父子关系和阻塞项。对照提交与工作区核实进度。
 2. 主代理整理目标、范围、已批准决定和验收清单。按可独立验证的行为拆分任务。列出每项交付结果和直接依赖。新拆分先交用户审阅。沿用已批准的方案。
 3. 在用户授权范围内发布或更新 Issue。单项任务用一张 Issue。多项任务先建父 Issue，再按依赖顺序建子 Issue。优先用 GitHub 原生父子关系和 `blockedBy`。缺少原生支持时，在正文写 `Part of #N` 和 `Blocked by: #N`。写入结果不明时，先回读再重试。
 4. T3 优先用 `list_thread_issues`、`list_issues` 和 `read_issue`。缺少依赖信息时用 `gh api graphql` 核实。用 `link_issue` 关联每张新建或接手的 Issue。仅供参考的 Issue 跳过关联。
