@@ -97,7 +97,7 @@ def render(bundle: Path, output: Path, arch: str, spec) -> Path:
         'ORIGIN_JSON': json.dumps(spec.chrome_extension_origin).replace("'", "''"),
     }
     for placeholder, key in (
-        ('INSTALL_TITLE', 'install_title'), ('INSTALL_SUBTITLE', 'install_subtitle'),
+        ('INSTALL_TITLE', 'install_title'),
         ('UNINSTALL_TITLE', 'uninstall_title'), ('SCOPE_TITLE', 'windows_scope_title'),
         ('SCOPE_ALL', 'windows_scope_all'), ('SCOPE_ALL_HINT', 'windows_scope_all_hint'),
         ('SCOPE_USER', 'windows_scope_user'), ('SCOPE_USER_HINT', 'windows_scope_user_hint'),

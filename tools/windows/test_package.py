@@ -41,6 +41,7 @@ def check_package(staging: Path, arch: str, output: Path | None = None) -> None:
     require(arch in spec.windows.arches, 'Unsupported Windows architecture')
     text = (staging / 'keeva.iss').read_text(encoding='utf-8-sig')
     require(not re.search(r'@[A-Z_]+@', text), 'Unrendered installer placeholder')
+    require('@VERSION@' not in text and '@ARCH@' not in text, 'Unrendered version or architecture')
     require(text.startswith('#if VER < EncodeVer(6,6,0,0)\n'), 'Missing Inno 6.6 version guard')
     require('#error' in text.split('[Setup]')[0], 'Missing compiler version rejection')
     parts = sections(text)
@@ -68,6 +69,7 @@ def check_package(staging: Path, arch: str, output: Path | None = None) -> None:
     for value in custom.values():
         assert_no_forbidden_ui_terms(value, spec)
     assert_no_forbidden_ui_terms('\n'.join(parts['Messages']), spec)
+    require('WelcomeLabel2=' in parts['Messages'], 'Welcome subtitle must be empty')
     require(parts['Tasks'] == [
         'Name: "desktopicon"; Description: "{cm:windows_shortcut_label}"; Flags: unchecked',
     ], 'Desktop shortcut must be the sole, unchecked task')
@@ -100,6 +102,9 @@ def check_package(staging: Path, arch: str, output: Path | None = None) -> None:
     require(f'ConfirmUninstall={spec.copy["uninstall_title"]}？%n%n{spec.copy["uninstall_keep_vaults"]}'
             in parts['Messages'], 'Missing vault retention notice at uninstall confirmation')
     code = '\n'.join(parts['Code'])
+    require(f'{spec.version_short} · {arch}' not in '\n'.join(parts['Messages'])
+            and f'{spec.version_short} · {arch}' not in code,
+            'Version and architecture must not appear in installer copy')
     for snippet in (
         'function MoveFileEx(ExistingFile, NewFile: String; Flags: Cardinal): LongBool;',
         'OppositeRoot := HKCU64', 'OppositeRoot := HKLM64;',
@@ -114,6 +119,7 @@ def check_package(staging: Path, arch: str, output: Path | None = None) -> None:
         'if not WaitForKeevaExit then\n      Abort;',
         'CustomizeButton.Anchors := WizardForm.NextButton.Anchors;',
         'IsUpgrade := RegKeyExists(', 'Customize := False;',
+        "WizardForm.FinishedHeadingLabel.Caption := CustomMessage('upgrade_done_title');",
         "RegQueryDWordValue(HKLM64,",
         f"SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\{arch.upper()}",
         "'Installed', Installed) and (Installed = 1)",

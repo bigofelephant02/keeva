@@ -91,7 +91,7 @@ if printf '%s\\n' "$processes" | /usr/bin/awk -v app={shlex.quote(spec.macos.ins
     index($0, app "/") == 1 {{found=1}}
     END {{exit !found}}
 '; then
-    printf '%s\\n' {shlex.quote(spec.copy['conflict_message'])} >&2
+    printf '%s\\n' {shlex.quote(f"{spec.copy['conflict_title']}：{spec.copy['conflict_message']}")} >&2
     exit 1
 fi
 '''
@@ -202,13 +202,11 @@ def write_distribution(path: Path, spec: InstallerSpec, version: str, component:
     ET.SubElement(distribution, 'product', {'id': spec.macos.product_id, 'version': version})
     ET.SubElement(distribution, 'options', {
         'customize': 'never', 'hostArchitectures': spec.macos.arch, 'require-scripts': 'false',
+        'rootVolumeOnly': 'true',
     })
     ET.SubElement(distribution, 'allowed-os-versions').append(
         ET.Element('os-version', {'min': spec.macos.min_os})
     )
-    ET.SubElement(distribution, 'domains', {
-        'enable_anywhere': 'false', 'enable_currentUserHome': 'false', 'enable_localSystem': 'true',
-    })
     for tag, filename in (
         ('background', 'background.png'), ('background-darkAqua', 'background-dark.png'),
         ('welcome', 'welcome.html'), ('conclusion', 'conclusion.html'),

@@ -30,26 +30,24 @@
   },
   "copy": {
     "install_title": "安装 Keeva",
-    "install_subtitle": "本地 KeePass 密码库。",
     "upgrade_title": "更新 Keeva",
-    "upgrade_subtitle": "保留现有位置与设置。",
-    "macos_arch_label": "Apple 芯片",
+    "upgrade_done_title": "更新完成",
+    "macos_target_label": "应用程序",
     "macos_done_title": "安装完成",
-    "macos_done_subtitle": "从「应用程序」打开 Keeva。",
     "windows_scope_title": "为谁安装？",
     "windows_scope_user": "仅为我安装",
-    "windows_scope_user_hint": "推荐 · 免管理员权限",
+    "windows_scope_user_hint": "推荐",
     "windows_scope_all": "为所有用户安装",
     "windows_scope_all_hint": "需要管理员权限",
     "windows_options_title": "安装选项",
     "windows_shortcut_label": "创建桌面快捷方式",
-    "windows_done_title": "Keeva 已就绪",
+    "windows_done_title": "安装完成",
     "windows_launch_label": "打开 Keeva",
     "conflict_title": "Keeva 正在运行",
-    "conflict_message": "请先保存修改并退出应用，再重试。",
-    "cross_scope_error": "检测到另一种安装范围的 Keeva，请先卸载后再继续安装。",
+    "conflict_message": "退出后重试",
+    "cross_scope_error": "已安装其他范围的 Keeva，请先卸载后重试。",
     "uninstall_title": "卸载 Keeva",
-    "uninstall_keep_vaults": "密码库与密钥文件不会被删除。"
+    "uninstall_keep_vaults": "保留本地密码库数据"
   },
   "forbidden_ui_terms": ["chrome", "native messaging", "keeva://", "tech.taicheng.keeva", "noise", "stdio"]
 }
