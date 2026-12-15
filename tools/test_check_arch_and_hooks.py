@@ -434,8 +434,8 @@ class HooksConfigAndSessionStartTest(unittest.TestCase):
         self.assertEqual(post_matchers, ['edit_file|write_file'])
         post_timeouts = [h['timeout'] for g in fast['PostToolUse'] for h in g['hooks']]
         stop_timeouts = [h['timeout'] for h in fast['Stop']]
-        self.assertEqual(post_timeouts, [20])
-        self.assertEqual(stop_timeouts, [20])
+        self.assertEqual(post_timeouts, [30])
+        self.assertEqual(stop_timeouts, [30])
         post_cmds = [h['command'] for g in fast['PostToolUse'] for h in g['hooks']]
         stop_cmds = [h['command'] for h in fast['Stop']]
         self.assertTrue(any('hooks/post_tool_use.py' in c for c in post_cmds))
@@ -848,6 +848,7 @@ class PreToolUseHookTest(unittest.TestCase):
 class PostToolUseHookTest(unittest.TestCase):
     def test_timeout_and_routing_for_tokens_docs_and_self_tests(self):
         self.assertEqual(post_tool_use.CHECK_TIMEOUT, 5)
+        self.assertEqual(post_tool_use.SELF_TEST_TIMEOUT, 20)
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td).resolve()
             token_out = _write(tmp, 'extensions/chrome/ui_assets.g.js', '')
@@ -860,6 +861,15 @@ class PostToolUseHookTest(unittest.TestCase):
 
                 py_checks = dict(post_tool_use.applicable_checks([hook_py]))
                 self.assertIn('self-tests', py_checks)
+                with mock.patch.object(
+                    post_tool_use.subprocess, 'run',
+                    return_value=subprocess.CompletedProcess([], 0, stdout='', stderr=''),
+                ) as run_mock:
+                    self.assertEqual(post_tool_use.run_fast_checks([hook_py]), [])
+                    self.assertEqual(run_mock.call_args.kwargs['timeout'], 20)
+                    run_mock.reset_mock()
+                    self.assertEqual(post_tool_use.run_fast_checks([token_out]), [])
+                    self.assertEqual(run_mock.call_args.kwargs['timeout'], 5)
 
                 doc_checks = dict(post_tool_use.applicable_checks([makefile, doc_md]))
                 self.assertEqual(

@@ -11,6 +11,7 @@ if str(ROOT / 'tools') not in sys.path:
 from check_arch import ARCH_PATHS  # noqa: E402
 
 CHECK_TIMEOUT = 5
+SELF_TEST_TIMEOUT = 20
 TOKEN_FILES = frozenset({
     'design/tokens.json',
     'design/keeva-review.html',
@@ -85,20 +86,21 @@ def applicable_checks(paths, include_tokens=True):
 def run_fast_checks(paths, include_tokens=True):
     failures = []
     for label, command in applicable_checks(paths, include_tokens=include_tokens):
+        timeout = SELF_TEST_TIMEOUT if label == 'self-tests' else CHECK_TIMEOUT
         try:
             result = subprocess.run(
                 command,
                 cwd=ROOT,
                 capture_output=True,
                 text=True,
-                timeout=CHECK_TIMEOUT,
+                timeout=timeout,
                 check=False,
             )
             if result.returncode:
                 diagnostic = (result.stdout + result.stderr).strip()[:3000]
                 failures.append(f'{label} 检查失败（exit {result.returncode}）：\n{diagnostic}')
         except subprocess.TimeoutExpired:
-            failures.append(f'{label} 检查超过 {CHECK_TIMEOUT} 秒；请手动运行检查。')
+            failures.append(f'{label} 检查超过 {timeout} 秒；请手动运行检查。')
         except OSError as error:
             failures.append(f'{label} 检查无法运行：{type(error).__name__}。')
     return failures
