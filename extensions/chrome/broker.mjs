@@ -88,6 +88,10 @@ export class AutofillBroker {
     return this.webTotpBroker.begin(target, contextKey, options);
   }
 
+  beginWebTotpElement(sender, contextKey, imageDataUrl, options) {
+    return this.webTotpBroker.beginElement(sender, contextKey, imageDataUrl, options);
+  }
+
   unlockWebTotp(contextKey) {
     return this.webTotpBroker.unlock(contextKey);
   }

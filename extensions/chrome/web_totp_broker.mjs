@@ -85,6 +85,44 @@ export class WebTotpBroker {
   }
 
   async begin(target, contextKey, { signal } = {}) {
+    return this.#startFlow(
+      () => this.target(target, signal).catch(() => null),
+      async (req) => {
+        const { capturePage } = await import('./capture.mjs');
+        if (signal?.aborted || this.webTotp !== req) return null;
+        const tab = await this.browser.tabs.get(req.target.tabId);
+        if (signal?.aborted || this.webTotp !== req) return null;
+        return await capturePage(this.browser, tab.windowId);
+      },
+      contextKey,
+      signal,
+    );
+  }
+
+  async beginElement(sender, contextKey, imageDataUrl, { signal } = {}) {
+    if (typeof contextKey !== 'string' || !contextKey || contextKey.length > 128 || typeof imageDataUrl !== 'string') {
+      return cancelled();
+    }
+    return this.#startFlow(
+      async () => {
+        const context = await this.resolveContext(sender, signal).catch(() => null);
+        if (signal?.aborted || !context) return null;
+        const target = { tabId: context.tabId, frameId: context.frameId, documentId: context.documentId };
+        const bound = await this.target(target, signal).catch(() => null);
+        if (signal?.aborted || !bound) return null;
+        return { ...bound, target };
+      },
+      async (req) => {
+        const { captureElementPng } = await import('./capture.mjs');
+        if (signal?.aborted || this.webTotp !== req) return null;
+        return await captureElementPng(imageDataUrl);
+      },
+      contextKey,
+      signal,
+    );
+  }
+
+  async #startFlow(resolveBound, captureFn, contextKey, signal) {
     if (this.webTotp) return { status: 'webTotpError', code: 'busy' };
     let req;
     const onAbort = () => {
@@ -93,12 +131,16 @@ export class WebTotpBroker {
     signal?.addEventListener('abort', onAbort, { once: true });
     try {
       if (signal?.aborted) return cancelled();
-      const bound = await this.target(target, signal).catch(() => null);
+      const bound = await resolveBound();
       if (signal?.aborted || !bound) return cancelled();
       if (this.webTotp) return { status: 'webTotpError', code: 'busy' };
       req = {
         ...bound,
-        target,
+        target: bound.target ?? {
+          tabId: bound.context.tabId,
+          frameId: bound.context.frameId,
+          documentId: bound.context.documentId,
+        },
         contextKey,
         contextKeys: new Set([contextKey]),
         view: { status: 'webTotpUploading' },
@@ -108,7 +150,7 @@ export class WebTotpBroker {
       };
       this.webTotp = req;
       this.armUploadTimer(req);
-      return await this.captureAndStart(req);
+      return await this.captureAndStart(req, captureFn);
     } catch (error) {
       return req && this.webTotp === req ? this.error(req, error.code || 'unavailable') : cancelled();
     } finally {
@@ -120,19 +162,19 @@ export class WebTotpBroker {
     }
   }
 
-  async captureAndStart(req) {
-    const { signal, target } = req;
+  async captureAndStart(req, captureFn) {
+    const { signal } = req;
     const state = await this.channel.connect();
     if (signal?.aborted || this.webTotp !== req) return cancelled();
     if (state.status !== 'ready') {
       this.cancel(req.contextKey);
       return this.view(this.connectionView(state, false));
     }
-    const { capturePage } = await import('./capture.mjs');
-    if (signal?.aborted || this.webTotp !== req) return cancelled();
-    const tab = await this.browser.tabs.get(target.tabId);
-    if (signal?.aborted || this.webTotp !== req) return cancelled();
-    const captured = await capturePage(this.browser, tab.windowId);
+    const captured = await captureFn(req);
+    if (!captured) {
+      if (this.webTotp === req) this.cancel(req.contextKey);
+      return cancelled();
+    }
     req.bytes = captured.bytes;
     if (signal?.aborted || !(await this.current(req))) return cancelled();
     const reply = await this.channel.webTotpBegin({

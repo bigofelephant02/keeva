@@ -2,6 +2,7 @@
   'use strict';
   const { initialField, samePlan } = KeevaForms;
   const {
+    isHtmlDocument,
     isOpaqueOrigin,
     collectFormGroups,
     forms,
@@ -10,8 +11,11 @@
     isRelevantMutation,
     RELEVANT_ATTRS,
   } = KeevaContentDom;
+  if (!isHtmlDocument()) return;
+  const qrDom = globalThis.KeevaQrDom;
   const send = (message) => chrome.runtime.sendMessage(message).catch(() => ({ status: 'offline' }));
   const host = document.createElement('div');
+  if (!host?.style || typeof host.attachShadow !== 'function') return;
   host.style.cssText =
     'all:initial!important;display:block!important;position:fixed!important;inset:0!important;pointer-events:none!important;z-index:2147483647!important';
   const root = host.attachShadow({ mode: 'closed' });
@@ -38,13 +42,29 @@
   toast.className = 'kl-toast';
   toast.hidden = true;
   toast.setAttribute('role', 'status');
-  surface.append(trigger, panel, toast);
+  const qrBadge = document.createElement('button');
+  qrBadge.type = 'button';
+  qrBadge.className = 'kl-qr-badge';
+  qrBadge.hidden = true;
+  qrBadge.style.cssText = 'position:fixed;pointer-events:auto;box-sizing:border-box;margin:0';
+  const qrMark = document.createElement('img');
+  qrMark.src = KeevaAssets.brandUrl;
+  qrMark.alt = '';
+  qrMark.width = qrMark.height = 18;
+  const qrLabel = document.createElement('span');
+  qrLabel.textContent = '保存到 Keeva';
+  qrBadge.setAttribute('aria-label', '保存到 Keeva');
+  qrBadge.setAttribute('aria-busy', 'false');
+  qrBadge.append(qrMark, qrLabel);
+  surface.append(trigger, panel, toast, qrBadge);
   root.append(sheet, surface);
   let anchor, selection, menu, scheduled, appearance, cancelledTarget, hoverField, toastTimer;
+  let qrTarget = null, qrTargetSig = '', qrState = 'idle', qrContextKey = null, qrScanTimer, qrScanRunning = false;
+  const savedQrSigs = new WeakMap();
 
   function showToast(message) {
     clearTimeout(toastTimer);
-    if (!host.isConnected) document.documentElement.append(host);
+    if (!host.isConnected) document.documentElement?.append(host);
     toast.textContent = [message.title, message.text].filter(Boolean).join(' ');
     toast.dataset.tone = ['info', 'success', 'warning', 'error'].includes(message.tone) ? message.tone : 'info';
     toast.hidden = false;
@@ -76,6 +96,130 @@
     );
   }
 
+  function encodeBase64(bytes) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(binary);
+  }
+
+  const qrScanner = qrDom?.createQrScanner({
+    async probeRemote({ luma, width, height }) {
+      const reply = await send({ action: 'probeQr', width, height, luma: encodeBase64(luma) });
+      return { isTotp: reply?.isTotp === true };
+    },
+  });
+
+  function setQrBadgeLabel(text, { disabled = false, busy = false } = {}) {
+    qrLabel.textContent = text;
+    qrBadge.disabled = disabled;
+    qrBadge.setAttribute('aria-busy', busy ? 'true' : 'false');
+    qrBadge.setAttribute('aria-label', text);
+  }
+
+  function placeQrBadge() {
+    if (
+      !qrDom ||
+      !qrTarget ||
+      !qrTarget.isConnected ||
+      document.hidden ||
+      menu ||
+      isOpaqueOrigin() ||
+      savedQrSigs.get(qrTarget) === qrTargetSig
+    ) {
+      qrBadge.hidden = true;
+      return;
+    }
+    const rect = qrTarget.getBoundingClientRect?.();
+    if (
+      !rect ||
+      rect.bottom <= 0 ||
+      rect.right <= 0 ||
+      rect.top >= innerHeight ||
+      rect.left >= innerWidth ||
+      !qrDom.isQrCandidate(qrTarget, host)
+    ) {
+      if (qrState === 'idle') qrTarget = null;
+      qrBadge.hidden = true;
+      return;
+    }
+    if (!host.isConnected) document.documentElement?.append(host);
+    qrBadge.hidden = false;
+    const badgeRect = qrBadge.getBoundingClientRect?.();
+    const badgeW = badgeRect?.width > 0 ? badgeRect.width : 112;
+    const badgeH = badgeRect?.height > 0 ? badgeRect.height : 30;
+    const top = rect.top - badgeH - 6 >= 4
+      ? rect.top - badgeH - 6
+      : Math.min(innerHeight - badgeH - 4, rect.bottom + 6);
+    const left = Math.max(4, Math.min(innerWidth - badgeW - 4, rect.right - badgeW));
+    qrBadge.style.top = `${Math.max(4, top)}px`;
+    qrBadge.style.left = `${left}px`;
+  }
+
+  function resetQrState() {
+    qrState = 'idle';
+    qrContextKey = null;
+    setQrBadgeLabel('保存到 Keeva');
+    placeQrBadge();
+  }
+
+  function applyQrStatus(view) {
+    const status = view?.status;
+    if (status === 'webTotpUploading' || status === 'webTotpUnlocking') {
+      qrState = 'uploading';
+      setQrBadgeLabel('正在保存…', { disabled: true, busy: true });
+    } else if (status === 'webTotpLocked') {
+      qrState = 'locked';
+      setQrBadgeLabel('打开 Keeva 解锁');
+    } else if (status === 'webTotpPending') {
+      qrState = 'pending';
+      setQrBadgeLabel('请在 Keeva 确认', { disabled: true });
+    } else if (status === 'webTotpSaved') {
+      if (qrTarget && qrTargetSig) savedQrSigs.set(qrTarget, qrTargetSig);
+      qrTarget = null;
+      qrTargetSig = '';
+      resetQrState();
+      return;
+    } else {
+      resetQrState();
+      return;
+    }
+    placeQrBadge();
+  }
+
+  async function runQrScan() {
+    qrScanTimer = undefined;
+    if (!qrScanner || qrScanRunning || document.hidden || isOpaqueOrigin() || qrState !== 'idle') return;
+    if (
+      qrTarget &&
+      qrTarget.isConnected &&
+      qrDom.elementSignature(qrTarget) === qrTargetSig &&
+      qrDom.isQrCandidate(qrTarget, host) &&
+      savedQrSigs.get(qrTarget) !== qrTargetSig
+    ) {
+      placeQrBadge();
+      return;
+    }
+    qrScanRunning = true;
+    try {
+      const result = await qrScanner.scan(host, savedQrSigs);
+      if (qrState !== 'idle') return;
+      qrTarget = result.target;
+      qrTargetSig = result.sig;
+      placeQrBadge();
+      if (!result.target && result.needsFollowup) scheduleQrScan(600);
+    } finally {
+      qrScanRunning = false;
+    }
+  }
+
+  function scheduleQrScan(delay = 250) {
+    if (!qrScanner || isOpaqueOrigin() || document.hidden || qrState !== 'idle') return;
+    clearTimeout(qrScanTimer);
+    qrScanTimer = setTimeout(() => { void runQrScan(); }, delay);
+  }
+
   function close(restore = false, notifyWorker = true) {
     const old = selection;
     selection = null;
@@ -87,6 +231,7 @@
       if (notifyWorker) void send({ action: 'field', op: 'close', marker: old.marker });
       if (restore && old.field.isConnected) old.field.focus({ preventScroll: true });
     }
+    placeQrBadge();
   }
 
   function place(collection = forms()) {
@@ -113,9 +258,10 @@
     trigger.hidden = !visible;
     if (!visible) {
       if (menu) close();
+      placeQrBadge();
       return;
     }
-    if (!host.isConnected) document.documentElement.append(host);
+    if (!host.isConnected) document.documentElement?.append(host);
     const size = Math.max(24, Math.min(30, Math.round(rect.height - 4)));
     trigger.style.width = trigger.style.height = `${size}px`;
     trigger.style.left = `${Math.max(0, Math.min(innerWidth - size, rect.right - size - 4))}px`;
@@ -124,6 +270,7 @@
     const below = innerHeight - rect.bottom;
     panel.style.top = below < 180 && rect.top > below ? 'auto' : `${Math.max(0, rect.bottom + 4)}px`;
     panel.style.bottom = panel.style.top === 'auto' ? `${Math.max(0, innerHeight - rect.top + 4)}px` : 'auto';
+    placeQrBadge();
   }
 
   function schedule() {
@@ -204,6 +351,7 @@
       cancelPairing: (params) => operate('cancelPairing', params),
       close: () => close(true),
     });
+    placeQrBadge();
     menu.show({ status: 'connecting' });
     const view = await operate('query', { pair }, collection);
     if (current === selection) menu?.show(view);
@@ -306,6 +454,39 @@
     if (msg.op === 'popup') return handlePopupCommand(msg, respond);
   }
 
+  qrBadge.addEventListener('click', async (event) => {
+    if (!event.isTrusted || !qrDom || !qrTarget || isOpaqueOrigin()) return;
+    if (qrState === 'idle') {
+      const target = qrTarget;
+      const sig = qrDom.elementSignature(target);
+      if (savedQrSigs.get(target) === sig) {
+        placeQrBadge();
+        return;
+      }
+      const keyBytes = crypto.getRandomValues(new Uint8Array(12));
+      const contextKey = `inline-${[...keyBytes].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+      qrContextKey = contextKey;
+      qrState = 'uploading';
+      setQrBadgeLabel('正在保存…', { disabled: true, busy: true });
+      const imageDataUrl = await qrDom.rasterizeToPng(target);
+      if (qrContextKey !== contextKey || qrState !== 'uploading') return;
+      if (!imageDataUrl) {
+        resetQrState();
+        showToast({ title: '无法读取此二维码图片', text: '请使用工具栏图标或快捷键识别。', tone: 'warning' });
+        return;
+      }
+      const view = await send({ action: 'webTotpElement', op: 'begin', contextKey, imageDataUrl });
+      if (qrContextKey !== contextKey) return;
+      applyQrStatus(view);
+    } else if (qrState === 'locked' && qrContextKey) {
+      const contextKey = qrContextKey;
+      qrState = 'uploading';
+      setQrBadgeLabel('正在保存…', { disabled: true, busy: true });
+      const view = await send({ action: 'webTotpElement', op: 'unlock', contextKey });
+      if (qrContextKey !== contextKey) return;
+      applyQrStatus(view);
+    }
+  });
   trigger.addEventListener('click', (event) => {
     if (event.isTrusted) menu ? close(true) : void openMenu(true);
   });
@@ -314,6 +495,9 @@
   }, true);
   document.addEventListener('focusin', move, true);
   document.addEventListener('pointerover', move, true);
+  document.addEventListener('load', (event) => {
+    if (qrDom && event.target?.tagName?.toUpperCase?.() === 'IMG') scheduleQrScan(120);
+  }, true);
   root.addEventListener('keydown', (event) => {
     if (event.isTrusted && event.key === 'Escape' && menu) {
       event.preventDefault();
@@ -321,32 +505,45 @@
       close(true);
     }
   });
-  window.addEventListener('scroll', schedule, true);
-  window.addEventListener('resize', schedule);
-  window.addEventListener('pagehide', () => close());
+  window.addEventListener('scroll', () => { schedule(); scheduleQrScan(350); }, true);
+  window.addEventListener('resize', () => { schedule(); scheduleQrScan(350); });
+  window.addEventListener('pagehide', () => {
+    close();
+    resetQrState();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) close();
     schedule();
+    if (!document.hidden) scheduleQrScan(250);
   });
   new MutationObserver((records) => {
     if (records.some((record) => isRelevantMutation(record, { host, anchor, selectionField: selection?.field }))) {
       schedule();
     }
+    if (qrDom && records.some((record) => qrDom.isRelevantQrMutation(record, { host, qrTarget }))) {
+      scheduleQrScan(250);
+    }
   }).observe(document.documentElement, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: RELEVANT_ATTRS,
+    attributeFilter: [...RELEVANT_ATTRS, 'src', 'srcset', 'width', 'height', 'viewBox'],
   });
   chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     if (sender.id !== chrome.runtime.id || sender.tab) return;
     if (msg.action === 'toast') return showToast(msg);
     if (msg.action === 'appearanceChanged') return theme(msg.appearance);
     if (msg.action === 'pairingEnded') return menu?.pairingEnded(msg);
-    if (msg.action === 'invalidate') return close();
+    if (msg.action === 'webTotpStatus') return applyQrStatus(msg.view);
+    if (msg.action === 'invalidate') {
+      close();
+      if (!msg.preserveRequestId) resetQrState();
+      return;
+    }
     if (msg.action === 'document') return handleDocumentMessage(msg, respond);
   });
   theme({});
   void send({ action: 'appearance' }).then((view) => theme(view?.appearance));
   place();
+  scheduleQrScan(250);
 })();

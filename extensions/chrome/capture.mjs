@@ -12,17 +12,24 @@ export function encodeChunk(bytes) {
   return encodeBase64Url(bytes);
 }
 
-// Only the trusted worker may call this after a popup or command gesture.
-// The caller owns the returned PNG bytes and must zero them in its finally block.
-export async function capturePage(browser, windowId) {
-  let dataUrl, raw, bitmap, canvas, output;
+const PNG_DATA_PREFIX = 'data:image/png;base64,';
+const MAX_BASE64_PNG_CHARS = Math.ceil(MAX_CAPTURE_BYTES * 4 / 3) + 4;
+
+export async function captureElementPng(dataUrl) {
+  let raw, bitmap, canvas, output;
   try {
-    dataUrl = await browser.tabs.captureVisibleTab(windowId, {format: 'png'});
-    if (typeof dataUrl !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(dataUrl)) {
+    if (typeof dataUrl !== 'string' || !dataUrl.startsWith(PNG_DATA_PREFIX)) {
+      throw failure('invalidImage');
+    }
+    const payload = dataUrl.slice(PNG_DATA_PREFIX.length);
+    if (payload.length > MAX_BASE64_PNG_CHARS) {
+      throw failure('tooLarge');
+    }
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(payload)) {
       throw failure('invalidImage');
     }
     try {
-      const binary = atob(dataUrl.slice('data:image/png;base64,'.length));
+      const binary = atob(payload);
       raw = Uint8Array.from(binary, ch => ch.charCodeAt(0));
       bitmap = await createImageBitmap(new Blob([raw], {type: 'image/png'}));
     } catch { throw failure('invalidImage'); }
@@ -49,7 +56,6 @@ export async function capturePage(browser, windowId) {
     output = undefined;
     return result;
   } finally {
-    dataUrl = undefined;
     raw?.fill(0);
     output?.fill(0);
     bitmap?.close();
@@ -57,5 +63,17 @@ export async function capturePage(browser, windowId) {
       canvas.width = 0;
       canvas.height = 0;
     }
+  }
+}
+
+// Only the trusted worker may call this after a popup or command gesture.
+// The caller owns the returned PNG bytes and must zero them in its finally block.
+export async function capturePage(browser, windowId) {
+  let dataUrl;
+  try {
+    dataUrl = await browser.tabs.captureVisibleTab(windowId, {format: 'png'});
+    return await captureElementPng(dataUrl);
+  } finally {
+    dataUrl = undefined;
   }
 }

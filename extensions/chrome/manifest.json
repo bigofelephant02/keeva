@@ -11,5 +11,5 @@
   "icons": {"128": "brand.png"},
   "commands": {"open-accounts": {"suggested_key": {"default": "Alt+Shift+K"}, "description": "选择 Keeva 账号"}, "scan-totp-qr": {"description": "识别当前页二维码"}},
   "content_security_policy": {"extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'"},
-  "content_scripts": [{"matches": ["http://*/*", "https://*/*"], "js": ["ui_assets.g.js", "forms.js", "ui_views.js", "ui.js", "content_dom.js", "content.js"], "all_frames": true, "run_at": "document_idle"}]
+  "content_scripts": [{"matches": ["http://*/*", "https://*/*"], "js": ["ui_assets.g.js", "forms.js", "ui_views.js", "ui.js", "content_dom.js", "qr_dom.js", "content.js"], "all_frames": true, "run_at": "document_idle"}]
 }

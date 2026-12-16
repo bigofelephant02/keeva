@@ -9,6 +9,14 @@
   const RELEVANT_ATTRS = [...FIELD_ATTRS, ...VIS_ATTRS];
   const isOpaqueOrigin = () => globalThis.location?.origin === 'null' || globalThis.origin === 'null';
 
+  function isHtmlDocument(doc = document) {
+    const root = doc?.documentElement;
+    if (!root) return false;
+    if (typeof globalThis.HTMLElement === 'function' && !(root instanceof globalThis.HTMLElement)) return false;
+    if (root.namespaceURI !== undefined && root.namespaceURI !== 'http://www.w3.org/1999/xhtml') return false;
+    return true;
+  }
+
   function contextText(owner) {
     const controls = (owner || document).querySelectorAll(
       'button[type="submit"],button:not([type]),input[type="submit"],legend,h1,h2,[role="heading"]',
@@ -87,6 +95,7 @@
   }
 
   globalThis.KeevaContentDom = Object.freeze({
+    isHtmlDocument,
     isOpaqueOrigin,
     collectFormGroups,
     forms,

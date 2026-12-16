@@ -181,6 +181,7 @@ test('capture permission is activeTab, host_permissions and web_accessible_resou
     'ui_views.js',
     'ui.js',
     'content_dom.js',
+    'qr_dom.js',
     'content.js',
   ]);
   assert.ok(manifest.commands['scan-totp-qr']);
@@ -694,4 +695,125 @@ test('QR shortcut still scans when the popup API is absent', async t => {
   await settleShortcut();
   assert.equal(began, 1);
   assert.equal(fixture.toasts.length, 1);
+});
+
+test('router probeQr validates tab sender, bounds and forwards luma bytes to probeTotpQr', async () => {
+  const runtime = { id: 'extension', getURL: name => `chrome-extension://extension/${name}` };
+  let probed = [];
+  const router = createRouter(
+    { runtime },
+    {},
+    {},
+    async () => ({}),
+    {
+      probeTotpQr: async (luma, width, height) => {
+        probed.push({ copy: luma.slice(), luma, width, height });
+        return true;
+      },
+    },
+  );
+  const tabSender = { id: runtime.id, tab: { id: 7 } };
+  const popupSender = { id: runtime.id, url: runtime.getURL('popup.html') };
+  assert.deepEqual(
+    await router.message({ action: 'probeQr', width: 16, height: 16, luma: Buffer.alloc(256, 9).toString('base64') }, popupSender),
+    { status: 'cancelled' },
+  );
+  for (const bad of [
+    { width: 15, height: 16, luma: Buffer.alloc(15 * 16).toString('base64') },
+    { width: 321, height: 16, luma: Buffer.alloc(321 * 16).toString('base64') },
+    { width: 16, height: 16, luma: Buffer.alloc(255).toString('base64') },
+    { width: 16, height: 16, luma: 'not*base64' },
+  ]) {
+    assert.deepEqual(await router.message({ action: 'probeQr', ...bad }, tabSender), { isTotp: false });
+  }
+  assert.equal(probed.length, 0);
+
+  const luma = Buffer.alloc(16 * 16, 42).toString('base64');
+  assert.deepEqual(await router.message({ action: 'probeQr', width: 16, height: 16, luma }, tabSender), { isTotp: true });
+  assert.equal(probed.length, 1);
+  assert.equal(probed[0].width, 16);
+  assert.equal(probed[0].height, 16);
+  assert.equal(probed[0].copy[0], 42);
+  assert.equal(probed[0].luma.every(b => b === 0), true);
+});
+
+test('router webTotpElement dispatches tab-only begin, unlock and cancel without exposing popup capture', async () => {
+  const runtime = { id: 'extension', getURL: name => `chrome-extension://extension/${name}` };
+  const calls = [];
+  const broker = {
+    beginWebTotpElement: async (sender, key, imageDataUrl) => {
+      calls.push(['begin', sender.documentId, key, imageDataUrl]);
+      return { status: 'webTotpPending' };
+    },
+    unlockWebTotp: async key => { calls.push(['unlock', key]); return { status: 'webTotpPending' }; },
+    cancelWebTotp: key => { calls.push(['cancel', key]); return { status: 'cancelled' }; },
+  };
+  const router = createRouter({ runtime }, broker, {}, async () => ({}));
+  const tabSender = { id: runtime.id, tab: { id: 7 }, documentId: 'doc-1' };
+  assert.deepEqual(
+    await router.message({ action: 'popup', op: 'webTotpBegin', contextKey: 'x' }, tabSender),
+    { status: 'cancelled' },
+  );
+  assert.deepEqual(
+    await router.message({ action: 'webTotpElement', op: 'begin', contextKey: 'inline-1', imageDataUrl: 'data:image/png;base64,AQID' }, tabSender),
+    { status: 'webTotpPending' },
+  );
+  assert.deepEqual(
+    await router.message({ action: 'webTotpElement', op: 'unlock', contextKey: 'inline-1' }, tabSender),
+    { status: 'webTotpPending' },
+  );
+  assert.deepEqual(
+    await router.message({ action: 'webTotpElement', op: 'cancel', contextKey: 'inline-1' }, tabSender),
+    { status: 'cancelled' },
+  );
+  assert.deepEqual(calls, [
+    ['begin', 'doc-1', 'inline-1', 'data:image/png;base64,AQID'],
+    ['unlock', 'inline-1'],
+    ['cancel', 'inline-1'],
+  ]);
+});
+
+test('worker webTotpElement forwards inline status updates to originating document and toasts terminal outcomes', async () => {
+  const { createWorkerHandlers } = await import('../worker.mjs');
+  const sentToTab = [];
+  let onWebTotpRef;
+  const fakeChrome = {
+    runtime: { sendMessage: async () => {} },
+    storage: { local: { setAccessLevel: async () => {}, get: async () => ({}) } },
+    tabs: {
+      sendMessage: async (tabId, message, options) => {
+        sentToTab.push({ tabId, message, options });
+      },
+    },
+  };
+  const fakeBroker = { onWebTotp: view => onWebTotpRef?.(view) };
+  const handlers = createWorkerHandlers(fakeChrome, fakeBroker);
+  onWebTotpRef = handlers.onWebTotp;
+
+  const sender = { id: 'ext', tab: { id: 7 }, documentId: 'doc-1' };
+  const fakeRouter = {
+    async message(msg) {
+      if (msg.op === 'begin') {
+        handlers.onWebTotp({ status: 'webTotpLocked' });
+        return { status: 'webTotpLocked' };
+      }
+      if (msg.op === 'unlock') {
+        handlers.onWebTotp({ status: 'webTotpPending' });
+        return { status: 'webTotpPending' };
+      }
+      return { status: 'cancelled' };
+    },
+  };
+
+  assert.equal((await handlers.webTotpElement({ action: 'webTotpElement', op: 'begin', contextKey: 'inline-1' }, sender, fakeRouter)).status, 'webTotpLocked');
+  await settleShortcut();
+  assert.equal(sentToTab.filter(x => x.message.action === 'toast').length, 1);
+  assert.equal(sentToTab.at(-1).message.action, 'toast');
+  assert.deepEqual(sentToTab.at(-1).options, { frameId: 0 });
+
+  assert.equal((await handlers.webTotpElement({ action: 'webTotpElement', op: 'unlock', contextKey: 'inline-1' }, sender, fakeRouter)).status, 'webTotpPending');
+  handlers.onWebTotp({ status: 'webTotpSaved', filled: true });
+  await settleShortcut();
+  assert.ok(sentToTab.some(x => x.message.action === 'webTotpStatus' && x.message.view.status === 'webTotpSaved' && x.options.documentId === 'doc-1'));
+  assert.equal(sentToTab.filter(x => x.message.action === 'toast').at(-1).message.tone, 'success');
 });

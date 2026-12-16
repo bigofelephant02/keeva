@@ -5,12 +5,13 @@ import { readFileSync } from 'node:fs';
 import { setImmediate as settle } from 'node:timers/promises';
 
 // Synthetic document port. No real pages, browser profiles, or credentials.
-function documentPort() {
+function documentPort({ qrElements = [], isTotpProbe = false, xhtml = false } = {}) {
   const fields = [],
     sent = [],
     targets = [],
-    getUrlCalls = [];
-  let worker, host, options, stage, nextFrame, mutationCallback, scanCount = 0;
+    getUrlCalls = [],
+    timers = [];
+  let worker, host, options, stage, nextFrame, mutationCallback, scanCount = 0, loadListener;
   class Element {
     constructor(tagName) {
       this.tagName = tagName.toUpperCase();
@@ -55,6 +56,7 @@ function documentPort() {
     }
     addEventListener(type, listener) {
       this.listeners[type] = listener;
+      if (this === doc && type === 'load') loadListener = listener;
     }
     emit(type, options = {}) {
       this.listeners[type]?.({ type, target: this, isTrusted: true, ...options });
@@ -84,6 +86,10 @@ function documentPort() {
   }
   const doc = new Element('document');
   doc.documentElement = new Element('html');
+  if (xhtml) {
+    doc.contentType = 'application/xhtml+xml';
+    doc.documentElement.namespaceURI = 'http://www.w3.org/1999/xhtml';
+  }
   doc.documentElement.append = (node) => {
     node.isConnected = true;
   };
@@ -94,6 +100,7 @@ function documentPort() {
       scanCount++;
       return fields;
     }
+    if (selector === 'img,canvas,svg') return qrElements;
     return [];
   };
   const user = new Input('username', 'text'),
@@ -107,6 +114,9 @@ function documentPort() {
     HTMLInputElement: Input,
     Event,
     crypto,
+    btoa,
+    Uint8Array,
+    Uint8ClampedArray,
     location: new URL('https://site.fixture.test/login'),
     origin: 'https://site.fixture.test',
     innerWidth: 600,
@@ -117,10 +127,20 @@ function documentPort() {
       }
       observe() {}
     },
-    setTimeout: fn => { return { callback: fn }; },
-    clearTimeout() {},
+    setTimeout: fn => { const entry = { callback: fn, cancelled: false }; timers.push(entry); return entry; },
+    clearTimeout(entry) { if (entry) entry.cancelled = true; },
     requestAnimationFrame: (fn) => {
       nextFrame = fn;
+    },
+    Image: class extends Element {
+      constructor() {
+        super('img');
+        this.complete = true;
+        this.naturalWidth = 180;
+        this.naturalHeight = 180;
+      }
+      set src(v) { this._src = v; }
+      get src() { return this._src; }
     },
     chrome: {
       runtime: {
@@ -137,6 +157,10 @@ function documentPort() {
         sendMessage: async (m) => {
           sent.push(m);
           if (m.action === 'appearance') return { appearance: {} };
+          if (m.action === 'probeQr') return { isTotp: isTotpProbe };
+          if (m.action === 'webTotpElement') {
+            return m.op === 'begin' ? { status: 'webTotpLocked' } : { status: 'webTotpPending' };
+          }
           if (m.op === 'query') {
             targets.push(m.marker);
             return { status: 'ready', candidates: [] };
@@ -159,7 +183,8 @@ function documentPort() {
       },
     },
   });
-  for (const path of ['../ui_assets.g.js', '../forms.js', '../content_dom.js', '../content.js'])
+  if (xhtml) ctx.HTMLElement = Element;
+  for (const path of ['../ui_assets.g.js', '../forms.js', '../content_dom.js', '../qr_dom.js', '../content.js'])
     vm.runInContext(readFileSync(new URL(path, import.meta.url), 'utf8'), ctx);
   function documentMessage(message) {
     return new Promise((resolve) => worker({ action: 'document', ...message }, { id: 'fixture' }, resolve));
@@ -178,6 +203,13 @@ function documentPort() {
     targets,
     getUrlCalls,
     trigger: host.shadow.children[1].children[0],
+    qrBadge: host.shadow.children[1].children[3],
+    async flushTimers() {
+      const pending = timers.splice(0).filter((t) => !t.cancelled);
+      for (const t of pending) t.callback();
+      await settle();
+    },
+    emitLoad(target) { loadListener?.({ target }); },
     get options() {
       return options;
     },
@@ -205,6 +237,9 @@ function documentPort() {
     toast(message, sender = { id: 'fixture' }) {
       worker({ action: 'toast', ...message }, sender, () => {});
       return host.shadow.children[1].children[2];
+    },
+    deliverWorker(message, sender = { id: 'fixture' }) {
+      worker(message, sender, () => {});
     },
     deliver(message, sender = { id: 'fixture' }) {
       let response;
@@ -523,7 +558,7 @@ test('describe and web OTP fill reject opaque origins on location or globalThis'
       KeevaUI: { applyAppearance() {}, mount() { return { show() {}, destroy() {} }; } },
     });
     makeOpaque(ctx);
-    for (const path of ['../ui_assets.g.js', '../forms.js', '../content_dom.js', '../content.js'])
+    for (const path of ['../ui_assets.g.js', '../forms.js', '../content_dom.js', '../qr_dom.js', '../content.js'])
       vm.runInContext(readFileSync(new URL(path, import.meta.url), 'utf8'), ctx);
     let described, filled;
     worker({ action: 'document', op: 'describe' }, { id: 'fixture' }, v => { described = v; });
@@ -614,4 +649,139 @@ test('successful fill closes menu with notifyWorker=false without redundant clos
     true,
     'explicit cancel/close must still emit close IPC',
   );
+});
+
+test('inline QR badge appears for TOTP QR, handles begin/unlock/saved lifecycle, and ignores untrusted clicks', async () => {
+  const page = documentPort({ isTotpProbe: true });
+  const qrCanvas = new page.Element('canvas');
+  qrCanvas.width = 180;
+  qrCanvas.height = 180;
+  qrCanvas.getBoundingClientRect = () => ({ left: 40, top: 80, right: 220, bottom: 260, width: 180, height: 180 });
+  qrCanvas.getContext = () => ({
+    fillStyle: '',
+    fillRect() {},
+    drawImage() {},
+    getImageData(_x, _y, w, h) {
+      return { data: new Uint8ClampedArray(w * h * 4).fill(55) };
+    },
+  });
+  qrCanvas.toDataURL = () => 'data:image/png;base64,iVBORw==';
+  const originalCreate = page.doc.createElement;
+  page.doc.createElement = (tag) => {
+    if (tag === 'canvas') {
+      const temp = new page.Element('canvas');
+      temp.getContext = qrCanvas.getContext;
+      temp.toDataURL = qrCanvas.toDataURL;
+      return temp;
+    }
+    return originalCreate(tag);
+  };
+
+  page.qrBadge.getBoundingClientRect = () => ({ width: 112, height: 30 });
+  await page.flushTimers();
+  assert.equal(page.qrBadge.hidden, true);
+
+  // Add QR canvas via relevant mutation and run scan.
+  const img = new page.Element('img');
+  img.complete = true;
+  img.naturalWidth = 180;
+  img.naturalHeight = 180;
+  img.src = 'data:image/png;base64,qr';
+  img.getBoundingClientRect = () => ({ left: 40, top: 80, right: 220, bottom: 260, width: 180, height: 180 });
+  const parent = page.doc.documentElement;
+  parent.children.push(img);
+  page.doc.querySelectorAll = (selector) => {
+    if (selector === 'input') return page.fields;
+    if (selector === 'img,canvas,svg') return [img];
+    return [];
+  };
+  page.mutate([{ type: 'childList', target: parent, addedNodes: [img], removedNodes: [] }]);
+  await page.flushTimers();
+  assert.equal(page.qrBadge.hidden, false);
+  assert.equal(page.qrBadge.children[1].textContent, '保存到 Keeva');
+
+  // Opening inline login menu hides QR badge; closing restores it.
+  page.trigger.emit('click');
+  await settle();
+  assert.equal(page.qrBadge.hidden, true);
+  page.options.close();
+  assert.equal(page.qrBadge.hidden, false);
+
+  // Untrusted click is ignored.
+  page.qrBadge.emit('click', { isTrusted: false });
+  await settle();
+  assert.equal(page.sent.some((m) => m.action === 'webTotpElement'), false);
+
+  // Trusted click starts element capture -> locked -> unlock -> saved hides badge for same signature.
+  page.qrBadge.emit('click');
+  await settle();
+  const beginMsg = page.sent.find((m) => m.action === 'webTotpElement' && m.op === 'begin');
+  assert.ok(beginMsg);
+  assert.equal(beginMsg.imageDataUrl, 'data:image/png;base64,iVBORw==');
+  assert.equal(page.qrBadge.children[1].textContent, '打开 Keeva 解锁');
+
+  page.qrBadge.emit('click');
+  await settle();
+  assert.ok(page.sent.some((m) => m.action === 'webTotpElement' && m.op === 'unlock' && m.contextKey === beginMsg.contextKey));
+  assert.equal(page.qrBadge.children[1].textContent, '请在 Keeva 确认');
+
+  // Simulate worker webTotpSaved status message and verify badge hides and stays suppressed for same signature.
+  page.deliverWorker({ action: 'webTotpStatus', view: { status: 'webTotpSaved', filled: true } });
+  assert.equal(page.qrBadge.hidden, true);
+  page.mutate([{ type: 'childList', target: parent, addedNodes: [img], removedNodes: [] }]);
+  await page.flushTimers();
+  assert.equal(page.qrBadge.hidden, true);
+});
+
+for (const fixture of [
+  { name: 'SVG', tagName: 'svg', namespaceURI: 'http://www.w3.org/2000/svg', contentType: 'image/svg+xml', htmlConstructor: true },
+  { name: 'XML', tagName: 'rss', namespaceURI: null, contentType: 'application/xml' },
+  { name: 'missing-root', tagName: null, contentType: 'application/xml' },
+]) {
+  test(`${fixture.name} documents skip content initialization without side effects`, () => {
+    const calls = { create: 0, listen: 0, send: 0, observe: 0, append: 0 };
+    class HTMLElement {}
+    const documentElement = fixture.tagName ? {
+      tagName: fixture.tagName,
+      namespaceURI: fixture.namespaceURI,
+      append() { calls.append++; },
+    } : null;
+    const ctx = vm.createContext({
+      document: {
+        documentElement,
+        contentType: fixture.contentType,
+        createElement() { calls.create++; return { style: undefined }; },
+        addEventListener() { calls.listen++; },
+      },
+      HTMLElement: fixture.htmlConstructor ? HTMLElement : undefined,
+      window: { addEventListener() { calls.listen++; } },
+      MutationObserver: class {
+        observe() { calls.observe++; }
+      },
+      chrome: {
+        runtime: {
+          id: 'fixture',
+          onMessage: { addListener() { calls.listen++; } },
+          async sendMessage() { calls.send++; return {}; },
+        },
+      },
+    });
+    assert.doesNotThrow(() => {
+      for (const path of ['../ui_assets.g.js', '../forms.js', '../content_dom.js', '../qr_dom.js', '../content.js'])
+        vm.runInContext(readFileSync(new URL(path, import.meta.url), 'utf8'), ctx);
+    });
+    assert.equal(ctx.KeevaContentDom.isHtmlDocument(), false);
+    assert.deepEqual(calls, { create: 0, listen: 0, send: 0, observe: 0, append: 0 });
+  });
+}
+
+test('XHTML documents still initialize the shadow UI and worker listener', () => {
+  const page = documentPort({ xhtml: true });
+  assert.ok(page.doc.documentElement instanceof page.ctx.HTMLElement);
+  assert.equal(page.ctx.KeevaContentDom.isHtmlDocument(), true);
+  assert.ok(page.host.shadow);
+  assert.equal(page.host.isConnected, true);
+  assert.equal(page.trigger.hidden, false);
+  assert.equal(page.deliver({ op: 'describe' }).supported, true);
+  assert.ok(page.sent.some(message => message.action === 'appearance'));
 });

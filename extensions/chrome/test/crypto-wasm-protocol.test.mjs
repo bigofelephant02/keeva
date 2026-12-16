@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { inflateSync } from 'node:zlib';
 import test from 'node:test';
 import '../forms.js';
+import { probeTotpQr } from '../crypto/noise.mjs';
 import * as protocol from '../protocol.mjs';
 
 const { inspectForm } = globalThis.KeevaForms;
@@ -187,4 +189,113 @@ test('real WASM classify_field_role matches forms.js inspectForm policy across d
   new Uint8Array(api.memory.buffer, inputPtr, 4).set([10, 0, 0x41, 0x42]);
   assert.equal(api.classify_field_role(4), -1);
   assert.equal(api.classify_field_role(protocol.MAX_NOISE_BYTES + 1), -1);
+});
+
+function decodeSubFilteredGrayPng(pngBytes) {
+  let pos = 8;
+  let width = 0;
+  let height = 0;
+  const idats = [];
+  while (pos < pngBytes.length) {
+    const len = pngBytes.readUInt32BE(pos);
+    const type = pngBytes.subarray(pos + 4, pos + 8).toString('ascii');
+    const data = pngBytes.subarray(pos + 8, pos + 8 + len);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+    } else if (type === 'IDAT') {
+      idats.push(data);
+    }
+    pos += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idats));
+  const luma = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const row = y * (width + 1);
+    assert.equal(raw[row], 1);
+    let prev = 0;
+    for (let x = 0; x < width; x++) {
+      prev = (raw[row + 1 + x] + prev) & 0xff;
+      luma[y * width + x] = prev;
+    }
+  }
+  return { luma, width, height };
+}
+
+function renderPackedQr(size, hex, scale = 4, quiet = 4) {
+  const bytes = Buffer.from(hex, 'hex');
+  const edge = (size + quiet * 2) * scale;
+  const luma = new Uint8Array(edge * edge).fill(255);
+  for (let my = 0; my < size; my++) {
+    for (let mx = 0; mx < size; mx++) {
+      const bitIndex = my * size + mx;
+      const dark = (bytes[bitIndex >> 3] & (1 << (bitIndex & 7))) !== 0;
+      if (!dark) continue;
+      for (let dy = 0; dy < scale; dy++) {
+        const py = (my + quiet) * scale + dy;
+        for (let dx = 0; dx < scale; dx++) {
+          const px = (mx + quiet) * scale + dx;
+          luma[py * edge + px] = 0;
+        }
+      }
+    }
+  }
+  return { luma, width: edge, height: edge };
+}
+
+test('real WASM probe_totp_qr and probeTotpQr accept TOTP QR, reject URL/HOTP/blank/invalid and zero memory', async (t) => {
+  const webTotpSrc = await readFile(
+    new URL('../../../crates/keeva_core/tests/chrome/web_totp_extension.mjs', import.meta.url),
+    'utf8',
+  );
+  const b64 = webTotpSrc.match(/const QR_PNG = '([^']+)';/)[1];
+  const totp = decodeSubFilteredGrayPng(Buffer.from(b64, 'base64'));
+  const plainUrl = renderPackedQr(
+    25,
+    '7f1bfd831a0876d9d1edeaafdb45593748a3e05f557f80c300edd8a5378f14915d7c58c101a35c68ddb2fda3f555b446da8fe488ff016aa2fe65540f9a8cd4c5f3ababde7e578fb520402b7f51fe01',
+  );
+  const hotp = renderPackedQr(
+    29,
+    '7f69c23fa8c60976bd13dd2e14a9db55f1748340a6e05f55f507a04f00f90f2bfd9017b50c5b0e18472027190dcd8c537ac73b55295ec4e944b2c34eaa6230d461ad457ad8cb63787eaf9f7f00a229c2dfb65709aad6885de5fba92b92457659f3fd20b864fab7290100',
+  );
+  const blank = { luma: new Uint8Array(64 * 64).fill(255), width: 64, height: 64 };
+
+  const api = await instantiateWasm();
+  const ptr = api.qr_input();
+  new Uint8Array(api.memory.buffer, ptr, totp.luma.length).set(totp.luma);
+  assert.equal(api.probe_totp_qr(totp.width, totp.height), 1);
+  assert.equal(
+    new Uint8Array(api.memory.buffer, ptr, totp.luma.length).every((b) => b === 0),
+    true,
+  );
+
+  for (const negative of [plainUrl, hotp, blank]) {
+    new Uint8Array(api.memory.buffer, ptr, negative.luma.length).set(negative.luma);
+    assert.equal(api.probe_totp_qr(negative.width, negative.height), 0);
+    assert.equal(
+      new Uint8Array(api.memory.buffer, ptr, negative.luma.length).every((b) => b === 0),
+      true,
+    );
+  }
+  assert.equal(api.probe_totp_qr(15, 15), -1);
+  assert.equal(api.probe_totp_qr(321, 64), -1);
+  assert.equal(api.probe_totp_qr(64, 321), -1);
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    assert.equal(String(url), wasmUrl.href);
+    return new Response(await readFile(wasmUrl));
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  assert.equal(await probeTotpQr(totp.luma, totp.width, totp.height), true);
+  assert.equal(await probeTotpQr(plainUrl.luma, plainUrl.width, plainUrl.height), false);
+  assert.equal(await probeTotpQr(hotp.luma, hotp.width, hotp.height), false);
+  assert.equal(await probeTotpQr(blank.luma, blank.width, blank.height), false);
+  assert.equal(await probeTotpQr(totp.luma, 15, 15), false);
+  assert.equal(await probeTotpQr(totp.luma, 321, 64), false);
+  assert.equal(await probeTotpQr(totp.luma.subarray(0, 10), totp.width, totp.height), false);
+  assert.equal(await probeTotpQr(Array.from(blank.luma), 64, 64), false);
 });
