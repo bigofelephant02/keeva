@@ -177,16 +177,16 @@ test-ui: sync-macos-signing
 # 打包现有签名应用。INSTALLER_IDENTITY 指定 Developer ID Installer 证书。
 # NOTARY_PROFILE 指定 notarytool 钥匙串配置。两者均留空时仅供本地验包。
 APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Release/Keeva.app
-PKG_OUTPUT ?= $(CURDIR)/target/package/Keeva.pkg
+DMG_OUTPUT ?= $(CURDIR)/target/package/Keeva.dmg
 DEV_APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Debug/Keeva.app
 export INSTALLER_IDENTITY NOTARY_PROFILE
 
 .PHONY: package-macos test-package-macos package-windows test-package-windows register-chrome-dev unregister-chrome-dev uninstall-macos
 package-macos:
-	fenv exec python3 -B tools/macos/package.py "$(APP_BUNDLE)" "$(PKG_OUTPUT)"
+	fenv exec python3 -B tools/macos/package.py "$(APP_BUNDLE)" "$(DMG_OUTPUT)"
 
 test-package-macos: package-macos
-	fenv exec python3 -B tools/macos/test_package.py "$(PKG_OUTPUT)"
+	fenv exec python3 -B tools/macos/test_package.py "$(DMG_OUTPUT)"
 
 WINDOWS_ARCH ?= x64
 WINDOWS_BUNDLE_DIR ?= $(CURDIR)/app/build/windows/$(WINDOWS_ARCH)/runner/Release

@@ -45,6 +45,9 @@
     "windows_launch_label": "打开 Keeva",
     "conflict_title": "Keeva 正在运行",
     "conflict_message": "退出后重试",
+    "macos_conflict_prompt": "是否立即关闭正在运行的 Keeva 并继续安装？",
+    "macos_conflict_close_button": "关闭并继续",
+    "macos_conflict_cancel_button": "取消",
     "cross_scope_error": "已安装其他范围的 Keeva，请先卸载后重试。",
     "uninstall_title": "卸载 Keeva",
     "uninstall_keep_vaults": "保留本地密码库数据"

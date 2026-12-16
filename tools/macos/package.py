@@ -1,4 +1,4 @@
-"""Package an existing signed Keeva application without changing its bundle."""
+"""Package a signed Keeva application as a DMG containing its PKG installer."""
 import argparse
 import hashlib
 import json
@@ -24,6 +24,34 @@ from installer.spec import InstallerSpec
 
 def run(*args):
     subprocess.run(args, check=True)
+
+
+def app_icon_path(app: Path, info: dict[str, object]) -> Path:
+    filename = info.get('CFBundleIconFile', 'AppIcon')
+    if not isinstance(filename, str) or not filename or Path(filename).name != filename:
+        raise SystemExit('Invalid application icon filename.')
+    if not filename.endswith('.icns'):
+        filename += '.icns'
+    icon = app / 'Contents/Resources' / filename
+    if not icon.is_file():
+        raise SystemExit(f'Missing application icon: {icon}')
+    return icon
+
+
+def set_finder_icon(icon_path: Path, target_path: Path) -> None:
+    script = '''ObjC.import('AppKit');
+function run(args) {
+    const image = $.NSImage.alloc.initWithContentsOfFile($(args[0]));
+    if (image.isNil()) return 'missing';
+    return $.NSWorkspace.sharedWorkspace.setIconForFileOptions(image, $(args[1]), 0) ? 'ok' : 'fail';
+}
+'''
+    result = subprocess.run(
+        ['/usr/bin/osascript', '-l', 'JavaScript', '-', icon_path, target_path],
+        input=script, capture_output=True, text=True, check=True,
+    )
+    if result.stdout.strip() != 'ok':
+        raise SystemExit(f'Unable to set Finder icon on {target_path.name}.')
 
 
 def leaf_certificate_sha1(path: Path) -> str:
@@ -86,14 +114,60 @@ def generate_scripts(directory: Path, spec: InstallerSpec) -> None:
     directory.mkdir(parents=True)
     preinstall = f'''#!/bin/sh
 set -eu
-processes=$(/bin/ps -ww -axo comm=)
-if printf '%s\\n' "$processes" | /usr/bin/awk -v app={shlex.quote(spec.macos.install_app_path)} '
-    index($0, app "/") == 1 {{found=1}}
-    END {{exit !found}}
-'; then
+find_pids() {{
+    /bin/ps -ww -axo pid=,comm= | /usr/bin/awk -v self="$$" -v app={shlex.quote(spec.macos.install_app_path)} '
+        {{pid=$1; sub(/^[[:space:]]*[0-9]+[[:space:]]+/, "")}}
+        pid != self && index($0, app "/") == 1 {{print pid}}
+    '
+}}
+conflict() {{
     printf '%s\\n' {shlex.quote(f"{spec.copy['conflict_title']}：{spec.copy['conflict_message']}")} >&2
     exit 1
-fi
+}}
+confirm_close() {{
+    if [ "$(/usr/bin/id -u)" -eq 0 ]; then
+        console_user=$(/usr/bin/stat -f '%Su' /dev/console) || return 1
+        case "$console_user" in ''|root|loginwindow|_mbsetupuser) return 1 ;; esac
+        console_uid=$(/usr/bin/id -u "$console_user") || return 1
+        set -- /bin/launchctl asuser "$console_uid" /usr/bin/osascript
+    else
+        set -- /usr/bin/osascript
+    fi
+    "$@" -l JavaScript - {shlex.quote(spec.copy['conflict_title'])} {shlex.quote(spec.copy['macos_conflict_prompt'])} {shlex.quote(spec.copy['macos_conflict_close_button'])} {shlex.quote(spec.copy['macos_conflict_cancel_button'])} <<'JAVASCRIPT'
+ObjC.import('CoreFoundation');
+function run(args) {{
+    const response = Ref('Q');
+    const error = $.CFUserNotificationDisplayAlert(0, 2, null, null, null,
+        $(args[0]), $(args[1]), $(args[2]), $(args[3]), null, response);
+    return error === 0 && (Number(response[0]) & 0x3) === 0 ? 'close' : 'cancel';
+}}
+JAVASCRIPT
+}}
+pids=$(find_pids)
+[ -n "$pids" ] || exit 0
+[ -z "${{COMMAND_LINE_INSTALL:-}}" ] || conflict
+choice=$(confirm_close) || conflict
+[ "$choice" = close ] || conflict
+# Only the confirmed installation target's processes may be terminated.
+pids=$(find_pids)
+[ -n "$pids" ] || exit 0
+for pid in $pids; do /bin/kill -TERM "$pid" 2>/dev/null || :; done
+attempt=0
+while [ "$attempt" -lt 25 ]; do
+    [ -n "$(find_pids)" ] || exit 0
+    /bin/sleep 0.2
+    attempt=$((attempt + 1))
+done
+# Re-query after waiting so stale PID snapshots are not reused.
+pids=$(find_pids)
+for pid in $pids; do /bin/kill -KILL "$pid" 2>/dev/null || :; done
+attempt=0
+while [ "$attempt" -lt 10 ]; do
+    [ -n "$(find_pids)" ] || exit 0
+    /bin/sleep 0.2
+    attempt=$((attempt + 1))
+done
+[ -z "$(find_pids)" ] || conflict
 '''
     postinstall = r'''#!/bin/sh
 set -eu
@@ -227,6 +301,8 @@ def write_distribution(path: Path, spec: InstallerSpec, version: str, component:
 
 
 def build(app, output, identity, profile):
+    if output.suffix not in ('.pkg', '.dmg'):
+        raise SystemExit('Expected a .dmg or .pkg output path.')
     app = app.resolve(strict=True)
     if profile and not identity:
         raise SystemExit('Notarization requires INSTALLER_IDENTITY.')
@@ -286,7 +362,7 @@ def build(app, output, identity, profile):
             run('ditto', resources / name, expanded / 'Resources' / name)
         unsigned = stage / 'Keeva-unsigned.pkg'
         run('pkgutil', '--flatten', expanded, unsigned)
-        package = stage / 'Keeva.pkg'
+        package = stage / f'{SPEC.app_name}.pkg'
         if identity:
             run('productsign', '--sign', identity, '--timestamp', unsigned, package)
         else:
@@ -295,7 +371,34 @@ def build(app, output, identity, profile):
             run('xcrun', 'notarytool', 'submit', package, '--keychain-profile', profile, '--wait')
             run('xcrun', 'stapler', 'staple', package)
             run('xcrun', 'stapler', 'validate', package)
-        package.replace(output)
+        if output.suffix == '.dmg':
+            icon = app_icon_path(app, info)
+            dmg_root = stage / 'dmg'
+            dmg_root.mkdir()
+            package.replace(dmg_root / package.name)
+            run('ditto', icon, dmg_root / '.VolumeIcon.icns')
+            rw_dmg = stage / f'{SPEC.app_name}-rw.dmg'
+            run('hdiutil', 'create', '-volname', SPEC.app_name, '-srcfolder', dmg_root,
+                '-fs', 'HFS+', '-ov', '-format', 'UDRW', rw_dmg)
+            mount = stage / 'mount'
+            mount.mkdir()
+            run('hdiutil', 'attach', '-readwrite', '-nobrowse', '-noverify',
+                '-mountpoint', mount, rw_dmg)
+            try:
+                run('/usr/bin/SetFile', '-a', 'C', mount)
+                set_finder_icon(icon, mount / package.name)
+            finally:
+                run('hdiutil', 'detach', mount, '-force')
+            dmg = stage / f'{SPEC.app_name}.dmg'
+            run('hdiutil', 'convert', rw_dmg, '-format', 'UDZO', '-ov', '-o', dmg)
+            if profile:
+                run('xcrun', 'notarytool', 'submit', dmg, '--keychain-profile', profile, '--wait')
+                run('xcrun', 'stapler', 'staple', dmg)
+                run('xcrun', 'stapler', 'validate', dmg)
+            dmg.replace(output)
+            set_finder_icon(icon, output)
+        else:
+            package.replace(output)
     write_sha256sums((output,), output.parent / 'SHA256SUMS.txt')
     print(output)
 
