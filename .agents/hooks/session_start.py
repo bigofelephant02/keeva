@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""SessionStart hook: inject concise keeva-mode playbook routing instructions."""
+"""SessionStart hook: inject concise keeva-mode inner-loop routing instructions."""
 import json
 import sys
 
 ROUTING_MESSAGE = (
-    '[keeva-mode 路由] 当任务涉及跨文件修改、改变跨模块调用签名、架构或分层决策、界面改动、'
-    '根因未知的 Bug 或性能问题时，先用 read_file 完整读取 .agents/skills/keeva-mode/SKILL.md '
-    '并按匹配剧本推进；单文件局部小改或纯问答直接执行并在真实产物上验证。所有用户指令与 AGENTS.md 优先。'
+    '[keeva-mode 路由] 涉及多步骤改造、改接口或架构、界面改动、根因未知的 Bug 或性能问题时，'
+    '先用 read_file 读取 .agents/skills/keeva-mode/SKILL.md；收到重复纠正或同类错误再犯时先读 .agents/skills/correct/SKILL.md。'
+    '写文件前必须先说明目标、拟改文件与做法、验证命令；方案分叉或改架构边界/核心规范（未获批时）停下等确认，'
+    '触碰 AGENTS.md 不可逆红线无条件停下确认；其余明确改动先说明再直接推进。所有用户指令与 AGENTS.md 优先。'
 )
 
 

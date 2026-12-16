@@ -233,7 +233,7 @@ class CheckArchTest(unittest.TestCase):
         self.assertIn('keeva_facade', win_problems[0])
         self.assertEqual(len(check_arch.check_source('app/windows/runner/net.hxx', 'InternetConnectW(0);\n')), 1)
 
-    def test_five_platform_zero_skip_static_gate(self):
+    def test_all_platform_zero_skip_static_gate(self):
         # 1. Rust
         rs_bad = (
             '// #[ignore]\n'
@@ -333,7 +333,18 @@ class CheckArchTest(unittest.TestCase):
             tmp = Path(td).resolve()
             _write(tmp, 'Makefile', '.PHONY: quick check-ui secret-unregistered\nquick:\n\t@true\n')
             _write(tmp, 'docs/testing.md', '运行 `make quick` 与 `make check-ui`。\n')
-            _write(tmp, 'design/keeva-review.html', '<html></html>\n')
+            _write(
+                tmp,
+                'design/keeva-review.html',
+                (
+                    '<html><a href="../docs/testing.md">ok</a>'
+                    '<a href="https://example.com/a/../docs/url-only.md">ignore-url</a>'
+                    '<a href="../docs/testing.mdx">ignore-mdx</a>'
+                    '<a href="../docs/deleted-guide.md">broken1</a>'
+                    '<a href="../handoff/old.md">broken2</a>'
+                    '<a href="../.agents/skills/arena/SKILL.md">broken3</a></html>\n'
+                ),
+            )
             _write(
                 tmp,
                 'AGENTS.md',
@@ -350,13 +361,26 @@ class CheckArchTest(unittest.TestCase):
             )
             _write(tmp, 'README.zh-CN.md', '断链 [中文不存在](docs/missing-zh.md)。\n')
             doc_problems = check_arch.check_docs(tmp)
-            self.assertEqual(len(doc_problems), 5, doc_problems)
+            self.assertEqual(len(doc_problems), 8, doc_problems)
             joined = '\n'.join(doc_problems)
             self.assertIn('KEEPLUNE_CARGO_ARGS', joined)
             self.assertIn('KEELUNE_CARGO_ARGS', joined)
             self.assertIn('docs/missing.md', joined)
             self.assertIn('docs/missing-zh.md', joined)
+            self.assertIn('docs/deleted-guide.md', joined)
+            self.assertIn('handoff/old.md', joined)
+            self.assertIn('.agents/skills/arena/SKILL.md', joined)
             self.assertIn('secret-unregistered', joined)
+
+            # Incremental main(['design/keeva-review.html']) must also catch H5 broken doc links.
+            _write(tmp, 'crates/keeva_platform/src/lib.rs', 'pub const CAPABILITIES: &[&str] = &[];\n')
+            _write(tmp, 'docs/architecture.md', '# arch\n')
+            _write(tmp, 'app/lib/platform/platform_channel.dart', '')
+            inc_out = io.StringIO()
+            with contextlib.redirect_stdout(inc_out):
+                inc_code = check_arch.main(['design/keeva-review.html'], root=tmp)
+            self.assertEqual(inc_code, 1)
+            self.assertIn('handoff/old.md', inc_out.getvalue())
 
             sens_problems = check_arch.check_sensitive_files(
                 tmp,
@@ -454,6 +478,7 @@ class HooksConfigAndSessionStartTest(unittest.TestCase):
         self.assertEqual(set(parsed.keys()), {'injectSteps'})
         msg = parsed['injectSteps'][0]['systemMessage']['systemMessage']
         self.assertIn('.agents/skills/keeva-mode/SKILL.md', msg)
+        self.assertIn('.agents/skills/correct/SKILL.md', msg)
         self.assertIn('AGENTS.md', msg)
 
         malformed = _run_hook('hooks/session_start.py', '{not-valid-json')
@@ -498,6 +523,12 @@ class PreToolUseHookTest(unittest.TestCase):
             ('run_command', {'CommandLine': 'zsh -lc "cat .signing.env"'}),
             ('run_command', {'CommandLine': 'python3 -c "print(open(\'.env\').read())"'}),
             ('run_command', {'CommandLine': 'python3 -c "open(\'/tmp/a.kdbx\')"'}),
+            ('run_command', {'CommandLine': 'env -C /tmp cat real.kdbx'}),
+            ('run_command', {'CommandLine': 'env --chdir=/tmp cat real.kdbx'}),
+            ('run_command', {'CommandLine': 'env -C /tmp -S "cat real.kdbx"'}),
+            ('run_command', {'CommandLine': 'cd -P /tmp && cat real.kdbx'}),
+            ('run_command', {'CommandLine': 'cd -- /tmp && cat real.kdbx'}),
+            ('run_command', {'CommandLine': 'cd && cat real.kdbx'}),
             ('mcp_agy-fast_fast_apply_edits', {'edits': [], 'verify': 'cat /tmp/real.kdbx'}),
             ('mcp_agy-fast_fast_run_checks', {'commands': [{'cwd': '/tmp', 'command': 'ls *.keystore'}]}),
         ]
@@ -533,6 +564,16 @@ class PreToolUseHookTest(unittest.TestCase):
                 self.assertEqual(self._eval('run_command', {'CommandLine': cmd})['decision'], 'deny')
 
         self.assertEqual(self._eval('run_command', {'CommandLine': 'git add .env.example'}), {'decision': 'allow'})
+
+        with mock.patch.object(
+            pre_tool_use.subprocess,
+            'run',
+            return_value=subprocess.CompletedProcess(['git'], 0, stdout='测.kdbx\0README.md\0', stderr=''),
+        ):
+            self.assertEqual(
+                self._eval('run_command', {'CommandLine': 'git -C . commit -m "msg"'})['decision'],
+                'deny',
+            )
 
         with mock.patch.object(
             pre_tool_use.subprocess,
@@ -734,7 +775,7 @@ class PreToolUseHookTest(unittest.TestCase):
             'force_ask',
         )
 
-    def test_blocks_adding_test_skips_across_five_stacks(self):
+    def test_blocks_adding_test_skips_across_all_stacks(self):
         deny_edits = [
             ('edit_file', {'Path': 'crates/keeva_core/src/lib.rs', 'Target': 'fn a() {}', 'Replacement': '#[ignore]\nfn a() {}'}),
             ('edit_file', {'Path': 'crates/keeva_core/src/lib.rs', 'old_string': 'fn a() {}', 'new_string': '#[cfg_attr(test, ignore)]\nfn a() {}'}),
@@ -742,6 +783,7 @@ class PreToolUseHookTest(unittest.TestCase):
             ('write_file', {'Path': 'app/macos/PlatformContractsTests/A.swift', 'Content': 'func testA() throws { throw XCTSkip("x") }\n'}),
             ('write_file', {'Path': 'app/android/app/src/test/kotlin/ATest.kt', 'content': '@Disabled\nfun testA() {}\n'}),
             ('mcp_agy-fast_fast_apply_edits', {'edits': [{'path': 'extensions/chrome/test/a.test.mjs', 'create': 'test.skip("a", () => {});\n'}]}),
+            ('write_file', {'Path': 'app/windows/tests/host_test.cpp', 'Content': 'TEST(Host, Case) { GTEST_SKIP(); }\n'}),
         ]
         for tool_name, args in deny_edits:
             with self.subTest(tool=tool_name, args=args):
@@ -785,8 +827,36 @@ class PreToolUseHookTest(unittest.TestCase):
             'rm Makefile',
             'rm tools/check_ui.py',
             'rm .agents/hooks.json',
+            'rm -rf vendor/keepass',
+            'rm installer/spec.json',
+            'git rm tests/interop/Cargo.toml',
+            'rm CLAUDE.md',
+            'rm README.md',
             'FOO=1 git -c color.ui=false reset --hard HEAD~1',
+            'git push origin main',
             'git push --force origin main',
+            'git send-pack origin HEAD:refs/heads/main',
+            'git -c alias.p=push p origin main',
+            'git --config-env alias.x=FOO x',
+            'env -S "git push origin main"',
+            'env -v git push origin main',
+            'env -P /usr/bin git push origin main',
+            'env -uFOO git push origin main',
+            'exec git push origin main',
+            'exec -c git push origin main',
+            'exec -- git push origin main',
+            'eval "git push origin main"',
+            'eval -- "git push origin main"',
+            '! git push origin main',
+            'if true; then git push origin main; fi',
+            'while git push origin main; do break; done',
+            'until git push origin main; do break; done',
+            'time -p git push origin main',
+            'nohup -- git push origin main',
+            'builtin -- eval "git push origin main"',
+            'nice -n 10 git push origin main',
+            'nice -n10 git push origin main',
+            'nice --5 git push origin main',
             'git clean -fd',
             'git checkout -- .',
             'git checkout .',
@@ -808,6 +878,8 @@ class PreToolUseHookTest(unittest.TestCase):
         safe_commands = [
             'grep uninstall Makefile',
             'rg install docs/testing.md',
+            "rg '.*?' docs/",
+            'python3 -c \'import re; re.compile(".*?")\'',
             'echo "check install instructions"',
             'defaults read com.apple.finder',
             'networksetup -listallnetworkservices',
@@ -817,7 +889,6 @@ class PreToolUseHookTest(unittest.TestCase):
             'open README.md',
             'git status',
             'git -C app status',
-            'git push origin main',
             'git clean -n',
             'git branch -d merged-branch',
             'rm target/tmp.txt',
@@ -875,6 +946,13 @@ class PostToolUseHookTest(unittest.TestCase):
                 self.assertEqual(
                     doc_checks['architecture'],
                     [sys.executable, '-B', 'tools/check_arch.py', 'Makefile', 'docs/testing.md'],
+                )
+                h5_file = _write(tmp, 'design/keeva-review.html', '<html></html>')
+                h5_checks = dict(post_tool_use.applicable_checks([h5_file]))
+                self.assertIn('tokens', h5_checks)
+                self.assertEqual(
+                    h5_checks['architecture'],
+                    [sys.executable, '-B', 'tools/check_arch.py', 'design/keeva-review.html'],
                 )
 
     def test_apply_edits_not_intercepted_by_post_tool_use(self):

@@ -125,6 +125,7 @@ INLINE_CODE = re.compile(r'(`+)(?!`)(.*?)(?<!`)\1(?!`)', re.S)
 HTML_COMMENT = re.compile(r'<!--.*?-->', re.S)
 MD_LINK = re.compile(r'\[[^\[\]\n]*\]\(([^)\n]+)\)')
 URI_SCHEME = re.compile(r'^[a-zA-Z][a-zA-Z0-9+.-]*:')
+HTML_DOC_REF = re.compile(r'(?<![A-Za-z0-9_./:-])\.\./(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.md(?![A-Za-z0-9_-])')
 
 
 def _blank_preserving_newlines(value):
@@ -425,7 +426,7 @@ def check_source(relative, raw):
         for match in re.finditer(r'\bconsole\s*\.\s*(?:log|debug|info|warn|error)\b', mask(raw, js=True)):
             report(match.start(), 'Chrome 扩展源码禁止调用 console.log/debug/info/warn/error，防止控制台泄露字段或配对数据；请移除调试日志或返回结构化错误')
 
-    # 5. Five-platform zero-skipped-tests static gate
+    # 5. All-platform zero-skipped-tests static gate
     skip_rule = test_skip_rule(relative)
     if skip_rule is not None:
         pattern, mask_kwargs, keywords, message = skip_rule
@@ -486,10 +487,9 @@ def _strip_markdown_code(raw):
 def check_markdown(relative, raw, root=ROOT):
     problems = []
     root_resolved = root.resolve()
-    if not relative.startswith('handoff/'):
-        for match in re.finditer(r'\b(KEEPLUNE|KEELUNE)_CARGO_ARGS\b', raw):
-            line = raw.count('\n', 0, match.start()) + 1
-            problems.append(f'{relative}:{line}: 文档含旧拼写 {match[0]}；请统一改为 KEEVA_CARGO_ARGS')
+    for match in re.finditer(r'\b(KEEPLUNE|KEELUNE)_CARGO_ARGS\b', raw):
+        line = raw.count('\n', 0, match.start()) + 1
+        problems.append(f'{relative}:{line}: 文档含旧拼写 {match[0]}；请统一改为 KEEVA_CARGO_ARGS')
 
     prose = _strip_markdown_code(raw)
     base_dir = (root_resolved / relative).parent
@@ -522,11 +522,11 @@ def check_markdown(relative, raw, root=ROOT):
 
 def doc_targets(root=ROOT):
     found = []
-    for rel in ('AGENTS.md', 'CLAUDE.md', 'README.md', 'README.zh-CN.md', 'app/README.md'):
+    for rel in ('AGENTS.md', 'CLAUDE.md', 'README.md', 'README.zh-CN.md'):
         candidate = root / rel
         if candidate.is_file():
             found.append(candidate)
-    for folder in ('docs', 'handoff', '.agents/skills'):
+    for folder in ('docs', '.agents/skills'):
         directory = root / folder
         if directory.is_dir():
             found.extend(sorted(directory.rglob('*.md')))
@@ -565,7 +565,25 @@ def check_makefile_phony(root=ROOT):
     return problems
 
 
-def check_docs(root=ROOT, *, md_paths=None, check_phony=True):
+def check_html_doc_refs(root=ROOT):
+    html_path = root / 'design/keeva-review.html'
+    if not html_path.is_file():
+        return []
+    root_resolved = root.resolve()
+    raw = html_path.read_text(encoding='utf-8')
+    problems = []
+    for match in HTML_DOC_REF.finditer(raw):
+        target = match[0]
+        resolved = (html_path.parent / target).resolve()
+        if not resolved.is_relative_to(root_resolved) or not resolved.exists():
+            line = raw.count('\n', 0, match.start()) + 1
+            problems.append(
+                f'design/keeva-review.html:{line}: H5 文档引用目标不存在（{target}）；请修正为仓库内真实存在的文档路径',
+            )
+    return problems
+
+
+def check_docs(root=ROOT, *, md_paths=None, check_phony=True, check_html=None):
     problems = []
     root_resolved = root.resolve()
     targets_to_scan = doc_targets(root_resolved) if md_paths is None else md_paths
@@ -574,6 +592,8 @@ def check_docs(root=ROOT, *, md_paths=None, check_phony=True):
         if resolved.is_relative_to(root_resolved) and resolved.is_file():
             rel = resolved.relative_to(root_resolved).as_posix()
             problems.extend(check_markdown(rel, resolved.read_text(encoding='utf-8'), root_resolved))
+    if (md_paths is None) if check_html is None else check_html:
+        problems.extend(check_html_doc_refs(root_resolved))
     if check_phony:
         problems.extend(check_makefile_phony(root_resolved))
     return problems
@@ -649,6 +669,7 @@ def main(argv=None, *, root=ROOT):
     if args:
         md_paths = []
         check_phony = False
+        check_html = False
         explicit_rels = []
         for arg in args:
             raw_path = Path(arg)
@@ -662,11 +683,15 @@ def main(argv=None, *, root=ROOT):
                 md_paths.append(path)
             if rel in {'Makefile', 'docs/testing.md'}:
                 check_phony = True
+            if rel == 'design/keeva-review.html':
+                check_html = True
             problems.extend(check_source(rel, path.read_text(encoding='utf-8')))
         problems.extend(check_sensitive_files(root, rel_paths=explicit_rels))
         problems.extend(check_inventory(root))
-        if md_paths or check_phony:
-            problems.extend(check_docs(root, md_paths=md_paths, check_phony=check_phony))
+        if md_paths or check_phony or check_html:
+            problems.extend(
+                check_docs(root, md_paths=md_paths, check_phony=check_phony, check_html=check_html),
+            )
     else:
         for path in code_targets(root):
             rel = path.relative_to(root).as_posix()

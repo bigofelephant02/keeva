@@ -26,11 +26,13 @@ PATH_KEYS = {
 COMMAND_KEYS = {'commandline', 'command', 'verify'}
 JSON_CONTAINER_KEYS = {'arguments', 'edits', 'hunks', 'queries', 'commands'}
 _LOCAL_SECRET_SAMPLES_LOWER = tuple(sample.lower() for sample in LOCAL_SECRET_SAMPLES)
-FULL_WILDCARD_NAMES = frozenset({'*', '**', '*.*'})
+FULL_WILDCARD_NAMES = frozenset({'*', '**', '*.*', '.*?', '.+?'})
 BRACE_GROUP = re.compile(r'\{([^{}]+)\}')
 PROTECTED_PATHS = frozenset({
     'app', 'crates', 'extensions', 'tools', 'design', 'docs', '.agents',
-    'Makefile', 'Cargo.toml', 'AGENTS.md',
+    'vendor', 'installer', 'tests', 'config',
+    'Makefile', 'Cargo.toml', 'AGENTS.md', 'CLAUDE.md',
+    'README.md', 'README.zh-CN.md', 'rust-toolchain.toml', '.flutter-version',
 })
 ASK_MAKE_TARGETS = frozenset({
     'test-ui', 'install', 'uninstall', 'uninstall-macos',
@@ -442,29 +444,99 @@ def adds_skip_or_ignore(value, cwd):
     return ''
 
 
-def _unwrap_command(tokens):
+def _resolve_cd_target(args, local):
+    """Resolve effective target directory for a shell `cd` command."""
+    idx = 0
+    n = len(args)
+    while idx < n:
+        tok = args[idx]
+        if tok == '--':
+            idx += 1
+            break
+        if tok.startswith('-') and len(tok) > 1 and all(ch in 'LPe@' for ch in tok[1:]):
+            idx += 1
+            continue
+        break
+    if idx >= n:
+        return resolve_path('~', local)
+    target = args[idx]
+    if target == '-':
+        return local
+    return resolve_path(target, local)
+
+
+def _unwrap_command_with_cwd(tokens, cwd=ROOT):
     """Strip leading env assignments and transparent command wrappers.
-    Returns (is_sudo, cmd_token, cmd_name, args).
+    Returns (is_sudo, cmd_token, cmd_name, args, effective_cwd).
     """
     idx = 0
     n = len(tokens)
+    seg_cwd = cwd
     while idx < n:
         tok = tokens[idx]
-        if tok == '{' or ENV_ASSIGNMENT.match(tok):
+        if tok in {'{', '!', 'if', 'then', 'elif', 'else', 'do', 'while', 'until'} or ENV_ASSIGNMENT.match(tok):
             idx += 1
             continue
         name = Path(tok).name
         if name == 'sudo':
-            return True, tok, 'sudo', tokens[idx + 1:]
+            return True, tok, 'sudo', tokens[idx + 1:], seg_cwd
         if name == 'env':
+            env_idx = idx
+            idx += 1
+            has_split_string = False
+            while idx < n:
+                cur = tokens[idx]
+                if ENV_ASSIGNMENT.match(cur) or cur in {'-i', '-0', '-v', '--null', '--ignore-environment', '--debug'}:
+                    idx += 1
+                elif cur in {'-S', '--split-string'} or cur.startswith('--split-string=') or (
+                    cur.startswith('-') and not cur.startswith('--') and 'S' in cur[1:]
+                ):
+                    has_split_string = True
+                    break
+                elif cur in {'-C', '--chdir'} and idx + 1 < n:
+                    seg_cwd = resolve_path(tokens[idx + 1], seg_cwd)
+                    idx += 2
+                elif cur.startswith('--chdir='):
+                    seg_cwd = resolve_path(cur.split('=', 1)[1], seg_cwd)
+                    idx += 1
+                elif cur.startswith('-C') and len(cur) > 2:
+                    seg_cwd = resolve_path(cur[2:], seg_cwd)
+                    idx += 1
+                elif cur in {'-u', '--unset', '-P', '-a', '--argv0'} and idx + 1 < n:
+                    idx += 2
+                elif cur.startswith(('--unset=', '--argv0=')) or (
+                    cur.startswith('-') and not cur.startswith('--') and len(cur) > 2 and cur[1] in {'u', 'P', 'a'}
+                ):
+                    idx += 1
+                elif cur == '--':
+                    idx += 1
+                    break
+                elif cur.startswith('-'):
+                    idx += 1
+                else:
+                    break
+            if has_split_string:
+                return False, tok, 'env', tokens[env_idx + 1:], seg_cwd
+            continue
+        if name == 'command':
+            if idx + 1 < n and tokens[idx + 1] in {'-v', '-V'}:
+                return False, tok, 'command', tokens[idx + 1:], seg_cwd
+            idx += 1
+            while idx < n and tokens[idx] in {'-p', '--'}:
+                idx += 1
+            continue
+        if name == 'nice':
             idx += 1
             while idx < n:
                 cur = tokens[idx]
-                if ENV_ASSIGNMENT.match(cur) or cur in {'-i', '-0', '--null', '--ignore-environment'}:
-                    idx += 1
-                elif cur in {'-u', '--unset', '-C', '--chdir', '-S'} and idx + 1 < n:
+                if cur in {'-n', '--adjustment'} and idx + 1 < n:
                     idx += 2
-                elif cur.startswith(('--unset=', '--chdir=')):
+                elif (
+                    cur.startswith('--adjustment=')
+                    or (cur.startswith('-n') and len(cur) > 2 and cur[2:].lstrip('+-').isdigit())
+                    or (cur.startswith('--') and len(cur) > 2 and cur[2:].isdigit())
+                    or (len(cur) > 1 and cur[0] in '+-' and cur[1:].isdigit())
+                ):
                     idx += 1
                 elif cur == '--':
                     idx += 1
@@ -472,15 +544,31 @@ def _unwrap_command(tokens):
                 else:
                     break
             continue
-        if name == 'command':
-            if idx + 1 < n and tokens[idx + 1] in {'-v', '-V'}:
-                return False, tok, 'command', tokens[idx + 1:]
+        if name == 'exec':
             idx += 1
-            while idx < n and tokens[idx] in {'-p', '--'}:
-                idx += 1
+            while idx < n:
+                cur = tokens[idx]
+                if cur == '-a' and idx + 1 < n:
+                    idx += 2
+                elif cur == '--':
+                    idx += 1
+                    break
+                elif cur.startswith('-'):
+                    idx += 1
+                else:
+                    break
             continue
         if name in {'nohup', 'time', 'builtin'}:
             idx += 1
+            while idx < n:
+                cur = tokens[idx]
+                if cur == '--':
+                    idx += 1
+                    break
+                if cur.startswith('-'):
+                    idx += 1
+                else:
+                    break
             continue
         if name == 'fenv' and idx + 2 <= n and tokens[idx + 1] == 'exec':
             idx += 2
@@ -492,8 +580,15 @@ def _unwrap_command(tokens):
             while idx < n and tokens[idx] in {'-sdk', '--sdk'} and idx + 1 < n:
                 idx += 2
             continue
-        return False, tok, name, tokens[idx + 1:]
-    return False, '', '', []
+        return False, tok, name, tokens[idx + 1:], seg_cwd
+    return False, '', '', [], seg_cwd
+
+
+def _unwrap_command(tokens):
+    """Strip leading env assignments and transparent command wrappers.
+    Returns (is_sudo, cmd_token, cmd_name, args).
+    """
+    return _unwrap_command_with_cwd(tokens, ROOT)[:4]
 
 
 def _parse_subcommand(tool, args, cwd=ROOT):
@@ -608,9 +703,9 @@ def _git_staging_guard(subcmd, subargs, git_cwd):
             if _is_forbidden_staging_target(tok, git_cwd):
                 return ('deny', f'禁止直接提交本机秘密、签名密钥或密码库文件（{tok}）。')
 
-        diff_cmds = [['git', 'diff', '--cached', '--name-only']]
+        diff_cmds = [['git', 'diff', '--cached', '--name-only', '-z']]
         if include_unstaged:
-            diff_cmds.append(['git', 'diff', '--name-only'])
+            diff_cmds.append(['git', 'diff', '--name-only', '-z'])
         for cmd in diff_cmds:
             try:
                 proc = subprocess.run(
@@ -759,11 +854,28 @@ def command_requires_ask(tokens, cwd):
         return '启动应用或打开安装包需要用户确认。'
     if name == 'git':
         subcmd, subargs, git_cwd = _parse_subcommand('git', args, cwd)
+        global_len = len(args) - (1 + len(subargs) if subcmd else 0)
+        g_idx = 0
+        while g_idx < global_len:
+            gtok = args[g_idx]
+            if gtok in {'-c', '--config-env'} and g_idx + 1 < global_len:
+                if args[g_idx + 1].lstrip().lower().startswith('alias.'):
+                    return '通过 git -c 定义别名执行命令需要用户确认。'
+                g_idx += 2
+                continue
+            if gtok.startswith('-c') and len(gtok) > 2:
+                if gtok[2:].lstrip().lower().startswith('alias.'):
+                    return '通过 git -c 定义别名执行命令需要用户确认。'
+            elif gtok.startswith('--config-env='):
+                if gtok[len('--config-env='):].lstrip().lower().startswith('alias.'):
+                    return '通过 git -c 定义别名执行命令需要用户确认。'
+            g_idx += 1
         if subcmd == 'rm' and _deletes_protected_path(subargs, git_cwd):
             return '删除受保护仓库文件需要用户确认。'
+        if subcmd in {'push', 'send-pack'}:
+            return '推送到远端仓库需要用户确认。'
         if (
             (subcmd == 'reset' and '--hard' in subargs)
-            or (subcmd == 'push' and any(t == '-f' or t.startswith('--force') or (t.startswith('+') and ':' in t) for t in subargs))
             or (subcmd == 'clean' and any(t == '--force' or (t.startswith('-') and not t.startswith('--') and 'f' in t[1:]) for t in subargs))
             or (subcmd == 'checkout' and any(t in {'.', './'} for t in subargs))
             or (subcmd == 'restore' and any(t in {'.', './'} for t in subargs))
@@ -791,8 +903,41 @@ def command_requires_ask(tokens, cwd):
 
 
 def _extract_inline_codes(tokens):
-    """Yield ('shell'|'script', inline_code) for inline interpreter flags (-c / -e / -p)."""
+    """Yield ('shell'|'script', inline_code) for inline interpreter flags (-c / -e / -p) and env -S / eval."""
     _, _, name, args = _unwrap_command(tokens)
+    if name == 'eval':
+        eval_args = args[1:] if args and args[0] == '--' else args
+        if eval_args:
+            yield 'shell', ' '.join(eval_args)
+        return
+    if name == 'env':
+        idx = 0
+        while idx < len(args):
+            tok = args[idx]
+            if tok == '--':
+                break
+            if tok in {'-S', '--split-string'} and idx + 1 < len(args):
+                tail = ' '.join(args[idx + 2:])
+                yield 'shell', f'{args[idx + 1]} {tail}'.strip()
+                return
+            if tok.startswith('--split-string='):
+                tail = ' '.join(args[idx + 1:])
+                yield 'shell', f'{tok.split("=", 1)[1]} {tail}'.strip()
+                return
+            if tok.startswith('-') and not tok.startswith('--') and 'S' in tok[1:]:
+                s_pos = tok.find('S', 1)
+                if s_pos == len(tok) - 1 and idx + 1 < len(args):
+                    tail = ' '.join(args[idx + 2:])
+                    yield 'shell', f'{args[idx + 1]} {tail}'.strip()
+                elif s_pos < len(tok) - 1:
+                    tail = ' '.join(args[idx + 1:])
+                    yield 'shell', f'{tok[s_pos + 1:]} {tail}'.strip()
+                return
+            if tok in {'-u', '--unset', '-C', '--chdir', '-P', '-a', '--argv0'} and idx + 1 < len(args):
+                idx += 2
+                continue
+            idx += 1
+        return
     if name in {'sh', 'bash', 'zsh', 'dash', 'ksh'}:
         for idx, tok in enumerate(args):
             if tok == '--':
@@ -1033,18 +1178,19 @@ def _evaluate_command(command_str, local, depth=0):
     for tokens in segments:
         if not tokens:
             continue
-        _, _, head_name, head_args = _unwrap_command(tokens)
-        if head_name == 'cd' and head_args:
-            local = resolve_path(head_args[0], local)
+        _, _, head_name, head_args, seg_cwd = _unwrap_command_with_cwd(tokens, local)
+        if head_name == 'cd':
+            local = _resolve_cd_target(head_args, seg_cwd)
+            seg_cwd = local
 
         if head_name == 'git':
-            subcmd, subargs, git_cwd = _parse_subcommand('git', head_args, local)
+            subcmd, subargs, git_cwd = _parse_subcommand('git', head_args, seg_cwd)
             decision_kind, git_reason = _git_staging_guard(subcmd, subargs, git_cwd)
             if decision_kind == 'deny':
                 return (git_reason, '')
             if decision_kind == 'force_ask':
                 ask_reason = ask_reason or git_reason
-            inspectable = list(_git_non_message_tokens(tokens, head_args, subcmd, subargs, local, git_cwd))
+            inspectable = list(_git_non_message_tokens(tokens, head_args, subcmd, subargs, seg_cwd, git_cwd))
             for tok, tok_cwd in inspectable:
                 deny = _token_touches_secret_or_outside(tok, tok_cwd, is_git=True)
                 if deny:
@@ -1056,32 +1202,31 @@ def _evaluate_command(command_str, local, depth=0):
                 return ('禁止在仓库外搜索或通配密码库、证书或密钥文件。', '')
         else:
             for token in tokens:
-                deny = _token_touches_secret_or_outside(token, local)
+                deny = _token_touches_secret_or_outside(token, seg_cwd)
                 if deny:
                     return (deny, '')
-            _, _, _, unwrapped_args = _unwrap_command(tokens)
-            if not local.is_relative_to(ROOT) and any(_has_sensitive_suffix_pattern(t) for t in tokens):
+            if not seg_cwd.is_relative_to(ROOT) and any(_has_sensitive_suffix_pattern(t) for t in tokens):
                 return ('禁止在仓库外目录访问或通配密码库与密钥文件。', '')
-            if _segment_combines_outside_dir_and_sensitive_glob(unwrapped_args, local):
+            if _segment_combines_outside_dir_and_sensitive_glob(head_args, seg_cwd):
                 return ('禁止在仓库外搜索或通配密码库、证书或密钥文件。', '')
 
         for inline_kind, inline_code in _extract_inline_codes(tokens):
             if inline_kind == 'shell':
-                sub_deny, sub_ask = _evaluate_command(inline_code, local, depth + 1)
+                sub_deny, sub_ask = _evaluate_command(inline_code, seg_cwd, depth + 1)
                 if sub_deny:
                     return (sub_deny, '')
                 ask_reason = ask_reason or sub_ask
             elif inline_kind == 'script':
                 for lit in _iter_inline_string_literals(inline_code):
-                    if is_local_secret_path(lit, local):
+                    if is_local_secret_path(lit, seg_cwd):
                         return ('禁止通过内联脚本读取本机秘密文件。', '')
-                    if sensitive_outside(lit, local):
+                    if sensitive_outside(lit, seg_cwd):
                         return ('禁止通过内联脚本读取仓库外密码库或密钥文件。', '')
-                deny = _raw_command_touches_secret_or_outside_vault(inline_code, local)
+                deny = _raw_command_touches_secret_or_outside_vault(inline_code, seg_cwd)
                 if deny:
                     return (deny, '')
 
-        ask_reason = ask_reason or command_requires_ask(tokens, local)
+        ask_reason = ask_reason or command_requires_ask(tokens, seg_cwd)
     return ('', ask_reason)
 
 

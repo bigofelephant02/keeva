@@ -64,7 +64,7 @@ def applicable_checks(paths, include_tokens=True):
     architecture = [
         p for p in relative
         if p.startswith(ARCH_PATHS)
-        or p == 'Makefile'
+        or p in {'Makefile', 'design/keeva-review.html'}
         or p.endswith('.md')
     ]
     if 'tools/check_arch.py' in relative:
