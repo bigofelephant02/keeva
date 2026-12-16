@@ -61,7 +61,7 @@ type Dictionary<'a> = BTreeMap<&'a str, (u8, &'a [u8])>;
 
 fn dictionary(data: &[u8]) -> Result<Dictionary<'_>, CoreError> {
     let mut cursor = Cursor(data);
-    if cursor.take(2)? != [0, 1] {
+    if cursor.take(2)?[1] != 1 {
         return Err(CoreError::UnsupportedFormat);
     }
     let mut entries = BTreeMap::new();
@@ -206,7 +206,7 @@ pub(super) fn inspect_kind(data: &[u8]) -> Result<KdfKind, CoreError> {
         seen[kind as usize] = true;
         match kind {
             0 => {
-                // keepass 0.17's synthetic writer emits an empty end marker.
+                // keepass's synthetic writer emits an empty end marker.
                 if !(value.is_empty() || value == [13, 10, 13, 10])
                     || ![2, 3, 4, 7, 11].iter().all(|id| seen[*id])
                 {
@@ -241,6 +241,25 @@ mod tests {
         out.extend_from_slice(key.as_bytes());
         out.extend_from_slice(&(value.len() as u32).to_le_bytes());
         out.extend_from_slice(value);
+    }
+
+    #[test]
+    fn dictionary_minor_versions_pass_preflight_but_other_majors_are_rejected() {
+        for version in [[1, 1], [0xff, 1]] {
+            let mut params = kdf(AES4, 0, 10, 0);
+            params[..2].copy_from_slice(&version);
+            assert_eq!(inspect_kind(&header(&params)), Ok(KdfKind::AesKdf));
+            assert!(dictionary(&[version[0], version[1], 0]).is_ok());
+        }
+        for version in [[0, 2], [1, 0]] {
+            let mut params = kdf(AES4, 0, 10, 0);
+            params[..2].copy_from_slice(&version);
+            assert_eq!(check(&header(&params)), Err(CoreError::UnsupportedFormat));
+            assert_eq!(
+                dictionary(&[version[0], version[1], 0]).err(),
+                Some(CoreError::UnsupportedFormat)
+            );
+        }
     }
 
     #[test]

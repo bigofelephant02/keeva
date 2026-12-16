@@ -13,7 +13,7 @@
 edition = "2018"
 rust-version = "1.89"
 name = "keepass"
-version = "0.17.0"
+version = "0.18.9"
 authors = ["Stefan Seemayer <stefan@seemayer.de>"]
 build = false
 include = [
@@ -218,7 +218,10 @@ features = ["serde"]
 
 [dependencies.quick-xml]
 version = "0.42"
-features = ["serialize"]
+features = [
+    "serialize",
+    "overlapped-lists",
+]
 
 [dependencies.rpassword]
 version = "7"

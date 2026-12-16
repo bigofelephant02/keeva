@@ -6,9 +6,11 @@ use thiserror::Error;
 use zeroize::Zeroizing;
 
 #[cfg(feature = "save_kdbx4")]
+use crate::crypt::ciphers::Cipher;
+#[cfg(feature = "save_kdbx4")]
 use crate::format::xml_db::tags::join_tags;
 use crate::{
-    crypt::{ciphers::Cipher, CryptographyError},
+    crypt::CryptographyError,
     db::{AttachmentId, Color, EntryId, EntryMut, GroupId},
     format::xml_db::{
         custom_serde::{cs_bool, cs_opt_bool, cs_opt_fromstr, cs_opt_string},
@@ -84,7 +86,6 @@ impl Entry {
         mut target: crate::db::EntryMut<'_>,
         attachments: &HashMap<crate::db::AttachmentId, crate::db::Attachment>,
         custom_icons: &HashMap<crate::db::CustomIconId, crate::db::CustomIcon>,
-        inner_decryptor: &mut dyn Cipher,
     ) -> Result<(), UnprotectError> {
         target.custom_icon_fallback = None;
         target.icon = if let Some(ci) = self.custom_icon_uuid.and_then(|ci| {
@@ -108,8 +109,7 @@ impl Entry {
             let fval = field.value.value.unwrap_or_default();
             let value = if field.value.protected {
                 let fval = Zeroizing::new(fval);
-                let decoded = Zeroizing::new(base64_engine::STANDARD.decode(fval.as_str())?);
-                let mut decrypted = inner_decryptor.decrypt(&decoded)?;
+                let mut decrypted = Zeroizing::new(base64_engine::STANDARD.decode(fval.as_str())?);
                 let plaintext = match String::from_utf8(std::mem::take(&mut *decrypted)) {
                     Ok(s) => s,
                     Err(err) => {
@@ -148,7 +148,7 @@ impl Entry {
                 }
 
                 let historical = EntryMut::new_historical(target.database_mut(), id, Some(i));
-                e.xml_to_db_handle(historical, attachments, custom_icons, inner_decryptor)?;
+                e.xml_to_db_handle(historical, attachments, custom_icons)?;
             }
         }
 
@@ -609,6 +609,59 @@ mod tests {
         assert!(deserialized.0.history.is_none());
     }
 
+    /// pykeepass appends a field it sets to the end of `<Entry>`, after
+    /// `<Times>` and `<AutoType>`. KeePass and KeePassXC read that.
+    #[test]
+    fn test_deserialize_entry_with_fields_after_other_elements() {
+        let xml = r#"<Entry>
+            <UUID>AAECAwQFBgcICQoLDA0ODw==</UUID>
+            <String>
+                <Key>Title</Key>
+                <Value>Example Title</Value>
+            </String>
+            <Binary>
+                <Key>first</Key>
+                <Value Ref="0"/>
+            </Binary>
+            <Times>
+                <CreationTime>2023-10-05T12:34:56Z</CreationTime>
+            </Times>
+            <String>
+                <Key>Notes</Key>
+                <Value>set later</Value>
+            </String>
+            <AutoType>
+                <Enabled>True</Enabled>
+            </AutoType>
+            <String>
+                <Key>Custom</Key>
+                <Value>also later</Value>
+            </String>
+            <Binary>
+                <Key>second</Key>
+                <Value Ref="1"/>
+            </Binary>
+        </Entry>"#;
+
+        let deserialized: Test<Entry> = quick_xml::de::from_str(xml).unwrap();
+        let keys: Vec<&str> = deserialized
+            .0
+            .string_fields
+            .iter()
+            .map(|f| f.key.as_str())
+            .collect();
+        assert_eq!(keys, ["Title", "Notes", "Custom"]);
+        let binaries: Vec<&str> = deserialized
+            .0
+            .binary_fields
+            .iter()
+            .map(|f| f.key.as_str())
+            .collect();
+        assert_eq!(binaries, ["first", "second"]);
+        assert!(deserialized.0.times.is_some());
+        assert!(deserialized.0.auto_type.is_some());
+    }
+
     #[test]
     fn test_deserialize_entry_minimal() {
         let xml = r#"<Entry>
@@ -642,32 +695,20 @@ mod tests {
         let mut enc = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
         let ct = enc.encrypt("synthetic-pass-🔑".as_bytes()).unwrap();
         let encoded = base64_engine::STANDARD.encode(&*ct);
-        let entry: Entry = quick_xml::de::from_str(&format!(
-            r#"<Entry><UUID>AAECAwQFBgcICQoLDA0ODw==</UUID><String><Key>Password</Key><Value Protected="True">{}</Value></String></Entry>"#,
-            encoded
-        ))
-        .unwrap();
-        let mut db = crate::db::Database::new();
-        let eid = crate::db::EntryId::from_uuid(entry.uuid.0);
+        let xml = format!(
+            r#"<KeePassFile><Meta/><Root><Group><UUID>AAAAAAAAAAAAAAAAAAAAAA==</UUID><Name>Synthetic</Name><Entry><UUID>AAECAwQFBgcICQoLDA0ODw==</UUID><String><Key>Password</Key><Value Protected="True">{encoded}</Value></String></Entry></Group></Root></KeePassFile>"#
+        );
         let mut dec = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
-        let mut root = db.root_mut();
-        let target = root.add_entry_with_id(eid).unwrap();
-        entry
-            .xml_to_db_handle(target, &HashMap::new(), &HashMap::new(), &mut *dec)
-            .unwrap();
-        assert_eq!(db.entry(eid).unwrap().get_password(), Some("synthetic-pass-🔑"));
-        assert!(db.entry(eid).unwrap().fields["Password"].is_protected());
+        let db = crate::format::xml_db::parse_xml(xml.as_bytes(), &[], &mut *dec).unwrap();
+        let entry = db.entries.values().next().unwrap();
+        assert_eq!(entry.get_password(), Some("synthetic-pass-🔑"));
+        assert!(entry.fields.get("Password").unwrap().is_protected());
 
-        let invalid_b64: Entry = quick_xml::de::from_str(
-            r#"<Entry><UUID>AQIDBAUGBwgJCgsMDQ4PEA==</UUID><String><Key>Password</Key><Value Protected="True">@@@</Value></String></Entry>"#,
-        )
-        .unwrap();
-        let eid2 = crate::db::EntryId::from_uuid(invalid_b64.uuid.0);
-        let mut root = db.root_mut();
-        let target2 = root.add_entry_with_id(eid2).unwrap();
+        let invalid_b64 = xml.replace(&encoded, "@@@");
+        let mut dec = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
         assert!(matches!(
-            invalid_b64.xml_to_db_handle(target2, &HashMap::new(), &HashMap::new(), &mut *dec),
-            Err(UnprotectError::Base64(_))
+            crate::format::xml_db::parse_xml(invalid_b64.as_bytes(), &[], &mut *dec),
+            Err(crate::format::xml_db::ParseXmlError::Unprotect(UnprotectError::Base64(_)))
         ));
     }
 }

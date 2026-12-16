@@ -60,7 +60,7 @@ mod otp;
 mod save;
 
 #[cfg(feature = "save_kdbx4")]
-pub use crate::db::save::{DatabaseSaveError, Kdbx4SaveLimits};
+pub use crate::db::save::{DatabaseSaveError, DatabaseUpgradeError, Kdbx4SaveLimits};
 
 pub use crate::db::{
     open::{DatabaseFormatError, DatabaseOpenError, Kdbx4ReadLimits},

@@ -9,6 +9,7 @@ pub mod custom_serde;
 pub mod entry;
 pub mod group;
 pub mod meta;
+mod protected;
 pub mod tags;
 pub mod times;
 pub mod timestamp;
@@ -67,8 +68,9 @@ pub(crate) fn parse_xml_limited(
     inner_decryptor: &mut dyn Cipher,
     binary_limit: Option<usize>,
 ) -> Result<crate::db::Database, ParseXmlError> {
-    let kdbx: KeePassFile = quick_xml::de::from_reader(data)?;
-    Ok(kdbx.xml_to_db(inner_decryptor, header_attachments, binary_limit)?)
+    let data = protected::unprotect_xml(data, inner_decryptor)?;
+    let kdbx: KeePassFile = quick_xml::de::from_reader(data.as_slice())?;
+    kdbx.xml_to_db(header_attachments, binary_limit)
 }
 
 /// Errors that can occur during parsing of the inner XML database of a KDBX file
@@ -83,6 +85,11 @@ pub enum ParseXmlError {
     /// encryption methods.
     #[error("Error unprotecting entry: {0}")]
     Unprotect(#[from] UnprotectError),
+
+    /// Two attachments have the same ID, in the inner header and `Meta/Binaries` or twice in
+    /// `Meta/Binaries`.
+    #[error("Attachment ID {0} is used more than once")]
+    DuplicateAttachmentId(usize),
 }
 
 #[cfg(feature = "save_kdbx4")]
@@ -198,13 +205,13 @@ struct KeePassFile {
 }
 
 impl KeePassFile {
-    /// Convert from XML representation to database representation.
+    /// Convert from XML representation, with its protected values already decrypted, to database
+    /// representation.
     fn xml_to_db(
         mut self,
-        inner_decryptor: &mut dyn Cipher,
         header_attachments: Vec<Value<Vec<u8>>>,
         mut binary_limit: Option<usize>,
-    ) -> Result<crate::db::Database, UnprotectError> {
+    ) -> Result<crate::db::Database, ParseXmlError> {
         let mut db = crate::db::Database::new_with_root_id(GroupId::from_uuid(self.root.group.uuid.0));
 
         let mut attachments = HashMap::new();
@@ -213,7 +220,7 @@ impl KeePassFile {
         for (i, header_attachment) in header_attachments.into_iter().enumerate() {
             if let Some(remaining) = &mut binary_limit {
                 *remaining = remaining.checked_sub(header_attachment.len())
-                    .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::FileTooLarge))?;
+                    .ok_or_else(|| UnprotectError::Io(std::io::Error::from(std::io::ErrorKind::FileTooLarge)))?;
             }
             let attachment = crate::db::Attachment {
                 id: crate::db::AttachmentId::new(i),
@@ -229,10 +236,13 @@ impl KeePassFile {
                 // Entries point at the pool by the ID attribute (`<Value Ref="N"/>`),
                 // so the attachment has to keep that ID.
                 let id = crate::db::AttachmentId::new(binary.id);
-                let data = binary.xml_to_db_limited(inner_decryptor, binary_limit)?;
+                if attachments.contains_key(&id) {
+                    return Err(ParseXmlError::DuplicateAttachmentId(binary.id));
+                }
+                let data = binary.xml_to_db_limited(binary_limit)?;
                 if let Some(remaining) = &mut binary_limit {
                     *remaining = remaining.checked_sub(data.len())
-                        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::FileTooLarge))?;
+                        .ok_or_else(|| UnprotectError::Io(std::io::Error::from(std::io::ErrorKind::FileTooLarge)))?;
                 }
 
                 attachments.insert(
@@ -277,10 +287,19 @@ impl KeePassFile {
 
         self.root
             .group
-            .xml_to_db_handle(db.root_mut(), &attachments, &custom_icons, inner_decryptor)?;
+            .xml_to_db_handle(db.root_mut(), &attachments, &custom_icons)?;
 
         db.attachments = attachments;
         db.custom_icons = custom_icons;
+
+        // Populate Attachment back-reference sets from the entries that refer to them, current
+        // versions and history alike. Without them, removing an attachment from one version
+        // would drop the data every other version and entry still uses.
+        let entry_ids: Vec<crate::db::EntryId> = db.entries.keys().copied().collect();
+        for entry_id in entry_ids {
+            let attachment_ids = db.entry_attachment_ids(entry_id);
+            db.sync_attachment_refs(entry_id, attachment_ids);
+        }
 
         // Re-populate CustomIcon back-reference sets.
         //
@@ -616,6 +635,94 @@ mod tests {
 
         assert!(serialized.contains("<DeletionTime>"));
         assert!(!serialized.contains("<deletion_time>"));
+    }
+
+    fn parse_binaries(
+        binaries: &str,
+        header_attachments: &[Value<Vec<u8>>],
+    ) -> Result<crate::db::Database, ParseXmlError> {
+        let xml = format!(
+            "<KeePassFile><Meta><Binaries>{binaries}</Binaries></Meta><Root><Group>\
+             <UUID>tP/vJ/3uSHyomfPZ4dXVlg==</UUID><Name></Name></Group></Root></KeePassFile>"
+        );
+        let mut cipher = crate::config::InnerCipherConfig::Plain.get_cipher(&[]).unwrap();
+        parse_xml(xml.as_bytes(), header_attachments, &mut *cipher)
+    }
+
+    #[test]
+    fn attachment_ids_are_unique() {
+        let header = [Value::unprotected(b"header".to_vec())];
+
+        // "eG1s" is "xml"
+        let res = parse_binaries(r#"<Binary ID="0">eG1s</Binary>"#, &header);
+        assert!(matches!(res, Err(ParseXmlError::DuplicateAttachmentId(0))));
+
+        let res = parse_binaries(r#"<Binary ID="1">eG1s</Binary><Binary ID="1">eG1s</Binary>"#, &[]);
+        assert!(matches!(res, Err(ParseXmlError::DuplicateAttachmentId(1))));
+
+        // Duplicate IDs are rejected before trying to decode the duplicate payload.
+        let res = parse_binaries(r#"<Binary ID="1">eG1s</Binary><Binary ID="1">@@@</Binary>"#, &[]);
+        assert!(matches!(res, Err(ParseXmlError::DuplicateAttachmentId(1))));
+
+        let db = parse_binaries(r#"<Binary ID="1">eG1s</Binary>"#, &header).unwrap();
+        let data = |id| {
+            db.attachments
+                .get(&crate::db::AttachmentId::new(id))
+                .map(|a| a.data.get().clone())
+        };
+        assert_eq!(data(0), Some(b"header".to_vec()));
+        assert_eq!(data(1), Some(b"xml".to_vec()));
+    }
+
+    /// The protected values of a file are encrypted with one key stream, in the order they have in
+    /// the document. pykeepass adds new fields to the end of `<Entry>`, after `<History>`.
+    #[test]
+    fn protected_values_are_decrypted_in_document_order() {
+        let cipher = || {
+            crate::config::InnerCipherConfig::ChaCha20
+                .get_cipher(b"key")
+                .unwrap()
+        };
+
+        let mut encryptor = cipher();
+        // decrypting and encrypting are the same for a stream cipher
+        let mut protect =
+            |value: &str| base64_engine::STANDARD.encode(&*encryptor.decrypt(value.as_bytes()).unwrap());
+
+        let xml = format!(
+            r#"<KeePassFile><Meta></Meta><Root><Group>
+                <UUID>tP/vJ/3uSHyomfPZ4dXVlg==</UUID><Name></Name>
+                <Entry>
+                    <UUID>AAECAwQFBgcICQoLDA0ODw==</UUID>
+                    <String><Key>PIN</Key><Value Protected="True">{}</Value></String>
+                    <History><Entry>
+                        <UUID>AAECAwQFBgcICQoLDA0ODw==</UUID>
+                        <String><Key>Password</Key><Value Protected="True">{}</Value></String>
+                    </Entry></History>
+                    <String><Key>Empty</Key><Value Protected="True"/></String>
+                    <Unknown Protected="True">{}</Unknown>
+                    <String><Key>Password</Key><Value Protected="True">{}</Value></String>
+                </Entry>
+            </Group></Root></KeePassFile>"#,
+            protect("1234"),
+            protect("old password"),
+            protect("not read"),
+            protect("new password"),
+        );
+
+        // with and without a byte order mark
+        for xml in [xml.clone(), format!("\u{feff}{xml}")] {
+            let db = parse_xml(xml.as_bytes(), &[], &mut *cipher()).unwrap();
+            let entry = db.entries.values().next().unwrap();
+
+            assert_eq!(entry.get("PIN"), Some("1234"));
+            assert_eq!(entry.get("Empty"), Some(""));
+            assert_eq!(entry.get("Password"), Some("new password"));
+            assert!(entry.fields.get("Password").unwrap().is_protected());
+
+            let old = entry.history.as_ref().unwrap().entries.first().unwrap();
+            assert_eq!(old.get("Password"), Some("old password"));
+        }
     }
 
     #[test]
