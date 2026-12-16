@@ -10,6 +10,7 @@ import '../src/rust/api/autofill.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
+import 'auto_quick_unlock.dart';
 import 'autofill_picker_views.dart';
 
 class AutofillFlowPage extends StatefulWidget {
@@ -30,12 +31,14 @@ class AutofillFlowPage extends StatefulWidget {
   State<AutofillFlowPage> createState() => _AutofillFlowPageState();
 }
 
-class _AutofillFlowPageState extends State<AutofillFlowPage> {
+class _AutofillFlowPageState extends State<AutofillFlowPage>
+    with WidgetsBindingObserver {
   final _confirmation = KConfirmationController();
   final _search = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'autofill-search');
 
   late AccessView _access;
+  late final AutoQuickUnlockController _autoQuickUnlock;
   late final StreamSubscription<void> _changes;
   Timer? _searchDebounce;
   String? _targetLabel;
@@ -55,7 +58,9 @@ class _AutofillFlowPageState extends State<AutofillFlowPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _access = accessView();
+    _autoQuickUnlock = AutoQuickUnlockController(initialPhase: _access.phase);
     _targetLabel =
         widget.request.targetLabel ??
         widget.request.webDomain ??
@@ -86,6 +91,10 @@ class _AutofillFlowPageState extends State<AutofillFlowPage> {
           widget.request.webDomain ??
           widget.request.appId;
       _access = accessView();
+      _autoQuickUnlock.syncPhase(_access.phase);
+      if (_access.phase == AccessPhase.locked) {
+        _autoQuickUnlock.handleWindowActivated();
+      }
       if (_access.phase == AccessPhase.unlocked) {
         final generation = _requestGeneration;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -98,7 +107,22 @@ class _AutofillFlowPageState extends State<AutofillFlowPage> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _autoQuickUnlock.handleLifecycleState(
+      state,
+      pageUnobstructed: _isUnlockPageUnobstructed(),
+    );
+  }
+
+  bool _isUnlockPageUnobstructed() =>
+      mounted &&
+      _access.phase != AccessPhase.unlocked &&
+      ModalRoute.of(context)?.isCurrent == true;
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _autoQuickUnlock.dispose();
     _requestGeneration++;
     _searchDebounce?.cancel();
     unawaited(_changes.cancel());
@@ -111,6 +135,7 @@ class _AutofillFlowPageState extends State<AutofillFlowPage> {
   void _onHostChanged() {
     if (!mounted) return;
     final next = accessView();
+    _autoQuickUnlock.syncPhase(next.phase);
     final becameUnlocked =
         _access.phase != AccessPhase.unlocked &&
         next.phase == AccessPhase.unlocked;
@@ -307,7 +332,10 @@ class _AutofillFlowPageState extends State<AutofillFlowPage> {
     }
   }
 
-  Future<void> _cancel() => widget.bridge.cancelFill();
+  Future<void> _cancel() {
+    _autoQuickUnlock.handleUserInput();
+    return widget.bridge.cancelFill();
+  }
 
   String _displayTarget() {
     final label = _targetLabel?.trim() ?? '';
@@ -357,6 +385,8 @@ class _AutofillFlowPageState extends State<AutofillFlowPage> {
                     )
                   : AutofillUnlockView(
                       access: _access,
+                      autoQuickUnlock: _autoQuickUnlock,
+                      isAutoQuickUnlockUnobstructed: _isUnlockPageUnobstructed,
                       onIntent: widget.host.submitAccessIntent,
                       onCancel: _cancel,
                     ),

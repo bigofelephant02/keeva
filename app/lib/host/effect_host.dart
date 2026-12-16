@@ -93,6 +93,7 @@ class EffectHost {
   // Deliver the reply's events before the caller starts its next action.
   final _events = StreamController<EventView>.broadcast(sync: true);
   final _changes = StreamController<void>.broadcast();
+  final _windowActivations = StreamController<void>.broadcast();
   final _accepted = <Future<List<EventView>>>{};
   final _disposers = <VoidCallback>[];
   late final LocalIpcRelay _ipcRelay;
@@ -108,6 +109,7 @@ class EffectHost {
 
   Stream<EventView> get events => _events.stream;
   Stream<void> get changes => _changes.stream;
+  Stream<void> get windowActivations => _windowActivations.stream;
 
   void addDisposer(VoidCallback disposer) {
     if (_disposed) {
@@ -299,6 +301,10 @@ class EffectHost {
     }
   }
 
+  void _notifyWindowActivated() {
+    if (!_disposed) _windowActivations.add(null);
+  }
+
   Future<void> _driveMutatingStep(
     EffectView effect,
     Future<void> Function(ReplyView) accept,
@@ -308,7 +314,12 @@ class EffectHost {
       await accept(await runHttpTask(token: token, nowMs: _clock()));
       return;
     }
-    final outcome = await executeEffect(_platform, effect, _scheduleWake);
+    final outcome = await executeEffect(
+      _platform,
+      effect,
+      _scheduleWake,
+      onWindowActivated: _notifyWindowActivated,
+    );
     if (outcome != null) await _reportOutcome(outcome, accept);
   }
 
@@ -376,5 +387,6 @@ class EffectHost {
     unawaited(_peer?.cancel().catchError((Object _) {}));
     _events.close();
     _changes.close();
+    _windowActivations.close();
   }
 }

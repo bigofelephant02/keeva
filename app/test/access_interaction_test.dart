@@ -87,7 +87,11 @@ void main() {
     return host;
   }
 
-  Future<void> pump(WidgetTester tester, List<VaultSummary> recent) async {
+  Future<void> pump(
+    WidgetTester tester,
+    List<VaultSummary> recent, {
+    bool settle = true,
+  }) async {
     api
       ..recent = recent
       ..startup = recent.isEmpty ? null : recent.first.id
@@ -109,7 +113,15 @@ void main() {
         home: AppShell(host: host, platform: platform),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      // 自动快速解锁后假 API 保持 unlocking，不等待持续转圈结束。
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+    }
   }
 
   Future<void> pumpWith(
@@ -1284,12 +1296,21 @@ void main() {
     expect(find.byKey(const Key('quick-unlock')), findsNothing);
   });
 
-  testWidgets('快速解锁：已配置显示按钮，主密码入口保留，点击提交快速解锁意图', (tester) async {
+  testWidgets('快速解锁：已配置自动提交一次，取消后保留主密码与手动快速解锁入口', (tester) async {
     api.quick = true;
     addTearDown(() {
       api.quick = false;
     });
-    await pump(tester, [_v('a')]);
+    await pump(tester, [_v('a')], settle: false);
+    expect(api.submitted(AccessIntentKind.quickUnlock), ['a']);
+    // 取消由 Rust 投影交回 locked，不因重建再次自动提交。
+    api
+      ..phase = AccessPhase.locked
+      ..fail(AccessIssueKind.quick, quickError: QuickUnlockErrorView.cancelled);
+    await host.notifyChanged();
+    await tester.pump();
+    await tester.pump();
+    expect(api.submitted(AccessIntentKind.quickUnlock), ['a']);
     final quickUnlock = find.byKey(const Key('quick-unlock'));
     expect(
       find.descendant(
@@ -1307,7 +1328,7 @@ void main() {
     // 解锁中转圈持续到 Rust 交回事件；假 API 不交回，只推进一帧。
     await tester.pump();
     // 不走主密码解锁；读 Keychain 与解锁由 Rust 决定。
-    expect(api.submitted(AccessIntentKind.quickUnlock), ['a']);
+    expect(api.submitted(AccessIntentKind.quickUnlock), ['a', 'a']);
     expect(api.submitted(AccessIntentKind.unlockWithPassword), isEmpty);
     // 进行中不能重复提交。
     final button = tester.widget<KButton>(
