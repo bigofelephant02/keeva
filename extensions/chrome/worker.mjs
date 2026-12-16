@@ -76,6 +76,19 @@ export function createWorkerHandlers(browser, broker, appearanceSettings = APPEA
     }
   }
   let shortcutScan;
+  let inlineScan;
+  const INLINE_TERMINAL = new Set([
+    'webTotpSaved', 'webTotpError', 'cancelled', 'offline', 'unpaired', 'revoked', 'hostChanged',
+  ]);
+  const INLINE_ACTIONABLE = new Set([
+    'webTotpSaved', 'webTotpError', 'webTotpLocked', 'offline', 'unpaired', 'revoked', 'hostChanged',
+  ]);
+  function sendInlineStatus(attempt, view) {
+    if (!attempt || !Number.isInteger(attempt.tabId) || attempt.tabId < 0 || !attempt.documentId) return;
+    void browser.tabs
+      .sendMessage(attempt.tabId, { action: 'webTotpStatus', view }, { documentId: attempt.documentId })
+      .catch(() => {});
+  }
   function toast(tabId, view) {
     let message = WEB_TOTP_TOASTS[view?.status];
     if (view?.status === 'webTotpError') {
@@ -93,8 +106,29 @@ export function createWorkerHandlers(browser, broker, appearanceSettings = APPEA
     shortcutScan = undefined;
     toast(attempt.tabId, view);
   }
+  function finishInline(attempt, view, { allowToast = true } = {}) {
+    if (inlineScan !== attempt) return;
+    inlineScan = undefined;
+    sendInlineStatus(attempt, view);
+    if (allowToast && INLINE_ACTIONABLE.has(view?.status)) toast(attempt.tabId, view);
+  }
   function onWebTotp(view) {
     void browser.runtime.sendMessage({ action: 'webTotpChanged', view }).catch(() => {});
+    const inline = inlineScan;
+    if (inline) {
+      inline.view = view;
+      sendInlineStatus(inline, view);
+      if (inline.phase !== 'starting') {
+        if (INLINE_TERMINAL.has(view?.status)) {
+          finishInline(inline, view, { allowToast: view.status !== 'cancelled' });
+        } else if (view?.status === 'webTotpLocked' && inline.lastToastStatus !== 'webTotpLocked') {
+          inline.lastToastStatus = 'webTotpLocked';
+          toast(inline.tabId, view);
+        } else if (view?.status === 'webTotpPending' || view?.status === 'webTotpUploading') {
+          inline.lastToastStatus = undefined;
+        }
+      }
+    }
     const attempt = shortcutScan;
     if (!attempt) return;
     attempt.view = view;
@@ -106,6 +140,44 @@ export function createWorkerHandlers(browser, broker, appearanceSettings = APPEA
         if (shortcutScan === attempt && attempt.view?.status === 'cancelled') shortcutScan = undefined;
       });
     }
+  }
+  async function webTotpElement(msg, sender, router) {
+    if (msg.op !== 'begin') return router.message(msg, sender);
+    const tabId = sender?.tab?.id;
+    const documentId = sender?.documentId;
+    const attempt = !inlineScan && Number.isInteger(tabId) && tabId >= 0 && documentId
+      ? { tabId, documentId, contextKey: msg.contextKey, phase: 'starting' }
+      : undefined;
+    if (attempt) inlineScan = attempt;
+    let view;
+    try {
+      view = await router.message(msg, sender);
+    } catch (error) {
+      if (inlineScan === attempt) inlineScan = undefined;
+      throw error;
+    }
+    if (!attempt) {
+      if (Number.isInteger(tabId) && tabId >= 0 && documentId) {
+        void browser.tabs
+          .sendMessage(tabId, { action: 'webTotpStatus', view }, { documentId })
+          .catch(() => {});
+      }
+      if (INLINE_ACTIONABLE.has(view?.status)) toast(tabId, view);
+      return view;
+    }
+    if (view?.status === 'webTotpPending' || view?.status === 'webTotpLocked') {
+      attempt.phase = view.status === 'webTotpLocked' ? 'locked' : 'pending';
+      if (INLINE_TERMINAL.has(attempt.view?.status)) {
+        finishInline(attempt, attempt.view, { allowToast: attempt.view.status !== 'cancelled' });
+      } else if (view.status === 'webTotpLocked' && attempt.lastToastStatus !== 'webTotpLocked') {
+        attempt.lastToastStatus = 'webTotpLocked';
+        sendInlineStatus(attempt, view);
+        toast(attempt.tabId, view);
+      }
+    } else {
+      finishInline(attempt, view, { allowToast: view?.status !== 'cancelled' });
+    }
+    return view;
   }
   async function scanTotp(tabId, router) {
     void browser.action?.openPopup?.()?.catch?.(() => {});
@@ -133,7 +205,7 @@ export function createWorkerHandlers(browser, broker, appearanceSettings = APPEA
     }
     return view;
   }
-  return { readAppearance, broadcast, onEvent, invalidate, onWebTotp, scanTotp };
+  return { readAppearance, broadcast, onEvent, invalidate, onWebTotp, scanTotp, webTotpElement };
 }
 
 if (globalThis.chrome?.runtime?.onMessage) {
@@ -157,8 +229,11 @@ if (globalThis.chrome?.runtime?.onMessage) {
   handlers = createWorkerHandlers(chrome, broker);
   const router = createRouter(chrome, broker, channel, handlers.readAppearance);
   chrome.runtime.onMessage.addListener((msg, sender, respond) => {
-    if (!['field', 'popup', 'appearance', 'focus', 'identity'].includes(msg?.action)) return;
-    router.message(msg, sender).then(respond, () => respond({ status: 'cancelled' }));
+    if (!['field', 'popup', 'appearance', 'focus', 'identity', 'probeQr', 'webTotpElement'].includes(msg?.action)) return;
+    const pending = msg.action === 'webTotpElement'
+      ? handlers.webTotpElement(msg, sender, router)
+      : router.message(msg, sender);
+    pending.then(respond, () => respond({ status: 'cancelled' }));
     return true;
   });
   for (const source of [

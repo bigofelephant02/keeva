@@ -517,3 +517,84 @@ test('plain invalidate cancels both ordinary requests and active webTotp while i
     assert.deepEqual(f.views.at(-1), { status: 'webTotpSaved', filled: false });
   }
 });
+
+test('beginWebTotpElement uploads element PNG without captureVisibleTab, supports unlock and fills OTP', async t => {
+  const original = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = async () => ({ width: 128, height: 128, close() {} });
+  t.after(() => { globalThis.createImageBitmap = original; });
+
+  const f = fixture();
+  let capturedVisibleTab = false;
+  f.browser.tabs.captureVisibleTab = async () => { capturedVisibleTab = true; return 'data:image/png;base64,AQID'; };
+  let reqId;
+  f.channel.webTotpBegin = async payload => {
+    f.calls.push(payload);
+    reqId = payload.requestId;
+    return { type: 'locked', requestId: reqId };
+  };
+  f.channel.webTotpUnlock = async payload => {
+    f.calls.push(payload);
+    return { type: 'webTotpReady', requestId: reqId };
+  };
+  f.channel.webTotpChunk = async payload => {
+    f.calls.push(payload);
+    return { type: 'webTotpPending', requestId: reqId };
+  };
+  f.channel.awaitWebTotp = async () => ({ type: 'webTotpReleased', requestId: reqId, fields: { totp: '123456' } });
+  const sender = {
+    id: 'extension',
+    tab: { id: 7 },
+    frameId: 0,
+    documentId: 'original',
+    origin: 'https://fixture.test',
+    url: f.top.url,
+  };
+  assert.equal(
+    (await f.broker.beginWebTotpElement(sender, 'inline-1', 'data:image/png;base64,AQID')).status,
+    'webTotpLocked',
+  );
+  assert.equal(capturedVisibleTab, false);
+  assert.equal((await f.broker.unlockWebTotp('inline-1')).status, 'webTotpPending');
+  f.release();
+  await flush();
+  assert.deepEqual(f.calls.find(call => call.message?.op === 'fillWebTotp')?.options, { documentId: 'original' });
+  assert.deepEqual(f.views.at(-1), { status: 'webTotpSaved', filled: true });
+});
+
+test('beginWebTotpElement enforces attestation, busy guard, and zeroes PNG bytes on abort', async t => {
+  const bitmap = globalThis.createImageBitmap, canvas = globalThis.OffscreenCanvas;
+  const encoded = Uint8Array.of(1, 2, 3);
+  globalThis.createImageBitmap = async () => ({ width: 4096, height: 2048, close() {} });
+  globalThis.OffscreenCanvas = class {
+    getContext() { return { drawImage() {} }; }
+    async convertToBlob() { return { arrayBuffer: async () => encoded.buffer }; }
+  };
+  t.after(() => { globalThis.createImageBitmap = bitmap; globalThis.OffscreenCanvas = canvas; });
+
+  const f = fixture();
+  t.after(() => f.broker.cancelWebTotp());
+  const sender = {
+    id: 'extension',
+    tab: { id: 7 },
+    frameId: 0,
+    documentId: 'original',
+    origin: 'https://fixture.test',
+    url: f.top.url,
+  };
+  assert.equal(
+    (await f.broker.beginWebTotpElement({ ...sender, origin: 'null' }, 'inline-bad', 'data:image/png;base64,AQID')).status,
+    'cancelled',
+  );
+  assert.equal(f.calls.some(call => call.type === 'webTotpBegin'), false);
+
+  assert.equal(
+    (await f.broker.beginWebTotpElement(sender, 'inline-ok', 'data:image/png;base64,AQID')).status,
+    'webTotpPending',
+  );
+  assert.deepEqual(
+    await f.broker.beginWebTotpElement(sender, 'inline-dup', 'data:image/png;base64,AQID'),
+    { status: 'webTotpError', code: 'busy' },
+  );
+  f.broker.cancelWebTotp('inline-ok');
+  assert.deepEqual([...encoded], [0, 0, 0]);
+});

@@ -2,6 +2,7 @@ import { MAX_NOISE_BYTES } from '../protocol.mjs';
 
 const empty = new Uint8Array();
 let modulePromise;
+let qrInstancePromise;
 
 function loadNoiseModule() {
   if (!modulePromise) {
@@ -18,11 +19,7 @@ function loadNoiseModule() {
   return modulePromise;
 }
 
-// Each connection owns its Wasm memory, handshake transcript and transport nonces.
-export async function openNoise(privateKey) {
-  if (!(privateKey instanceof Uint8Array) || privateKey.length !== 32) {
-    throw new TypeError('Noise requires a 32-byte private key');
-  }
+async function instantiateModule() {
   const module = await loadNoiseModule();
   let api;
   const instance = await WebAssembly.instantiate(module, {
@@ -38,6 +35,49 @@ export async function openNoise(privateKey) {
     },
   });
   api = instance.exports;
+  return api;
+}
+
+function loadQrInstance() {
+  if (!qrInstancePromise) {
+    const pending = instantiateModule().catch((error) => {
+      if (qrInstancePromise === pending) qrInstancePromise = undefined;
+      throw error;
+    });
+    qrInstancePromise = pending;
+  }
+  return qrInstancePromise;
+}
+
+export async function probeTotpQr(luma, width, height) {
+  if (
+    !(luma instanceof Uint8Array) ||
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width < 16 ||
+    width > 320 ||
+    height < 16 ||
+    height > 320 ||
+    luma.length !== width * height
+  ) {
+    return false;
+  }
+  const api = await loadQrInstance();
+  const inputPtr = api.qr_input();
+  try {
+    new Uint8Array(api.memory.buffer, inputPtr, luma.length).set(luma);
+    return api.probe_totp_qr(width, height) === 1;
+  } finally {
+    new Uint8Array(api.memory.buffer, inputPtr, luma.length).fill(0);
+  }
+}
+
+// Each connection owns its Wasm memory, handshake transcript and transport nonces.
+export async function openNoise(privateKey) {
+  if (!(privateKey instanceof Uint8Array) || privateKey.length !== 32) {
+    throw new TypeError('Noise requires a 32-byte private key');
+  }
+  let api = await instantiateModule();
   const input = api.noise_input();
   const output = api.noise_output();
 

@@ -1,11 +1,19 @@
 import { cancelPairing, connectionView } from './broker.mjs';
 import { origin } from './broker_context.mjs';
 
-export function createRouter(browser, broker, channel, readAppearance) {
+const MAX_PROBE_EDGE = 320;
+const MAX_PROBE_BASE64_CHARS = Math.ceil(MAX_PROBE_EDGE * MAX_PROBE_EDGE * 4 / 3) + 4;
+
+export function createRouter(browser, broker, channel, readAppearance, { probeTotpQr } = {}) {
   const popups = new Map();
   const focused = new Map();
   const scans = new Map();
   const cancelled = () => ({ status: 'cancelled' });
+  async function probeQr(luma, width, height) {
+    if (probeTotpQr) return probeTotpQr(luma, width, height);
+    const mod = await import('./crypto/noise.mjs');
+    return mod.probeTotpQr(luma, width, height);
+  }
   const activeTab = async () => (await browser.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id;
   const deliver = (target, command) =>
     browser.tabs.sendMessage(
@@ -151,6 +159,48 @@ export function createRouter(browser, broker, channel, readAppearance) {
     });
   }
 
+  async function handleProbeQr(msg) {
+    const { width, height, luma } = msg;
+    if (
+      !Number.isInteger(width) ||
+      !Number.isInteger(height) ||
+      width < 16 ||
+      width > MAX_PROBE_EDGE ||
+      height < 16 ||
+      height > MAX_PROBE_EDGE ||
+      typeof luma !== 'string' ||
+      !luma ||
+      luma.length > MAX_PROBE_BASE64_CHARS ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(luma)
+    ) {
+      return { isTotp: false };
+    }
+    let bytes;
+    try {
+      const binary = atob(luma);
+      if (binary.length !== width * height) return { isTotp: false };
+      bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+      return { isTotp: Boolean(await probeQr(bytes, width, height)) };
+    } catch {
+      return { isTotp: false };
+    } finally {
+      bytes?.fill(0);
+    }
+  }
+
+  async function handleWebTotpElement(msg, sender) {
+    if (typeof msg.contextKey !== 'string' || !msg.contextKey || msg.contextKey.length > 128) {
+      return cancelled();
+    }
+    if (msg.op === 'begin') {
+      if (typeof msg.imageDataUrl !== 'string') return cancelled();
+      return broker.beginWebTotpElement(sender, msg.contextKey, msg.imageDataUrl);
+    }
+    if (msg.op === 'unlock') return broker.unlockWebTotp(msg.contextKey);
+    if (msg.op === 'cancel') return broker.cancelWebTotp(msg.contextKey);
+    return cancelled();
+  }
+
   async function message(msg, sender) {
     if (!msg || sender.id !== browser.runtime.id) return cancelled();
     if (msg.action === 'appearance') return { appearance: await readAppearance() };
@@ -166,6 +216,8 @@ export function createRouter(browser, broker, channel, readAppearance) {
         documentId: sender.documentId,
         frameId: sender.frameId,
       };
+    if (msg.action === 'probeQr' && sender.tab) return handleProbeQr(msg);
+    if (msg.action === 'webTotpElement' && sender.tab) return handleWebTotpElement(msg, sender);
     if (msg.action === 'field') return broker.handle(sender, msg);
     if (
       msg.action !== 'popup' ||

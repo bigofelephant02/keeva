@@ -13,6 +13,7 @@ crate-type = ["cdylib"]
 [dependencies]
 subtle = { version = "2.6", default-features = false }
 snow = { version = "=0.10.3", default-features = false, features = ["std", "use-aes-gcm", "use-curve25519", "use-sha2", "use-getrandom"] }
+rqrr = { version = "=0.9.3", default-features = false }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = "0.4"

@@ -6,6 +6,8 @@ use std::cell::RefCell;
 
 const PROTOCOL: &str = "Noise_XX_25519_AESGCM_SHA256";
 const MAX_PACKET: usize = MAX_NOISE_BYTES;
+const MAX_QR_EDGE: usize = 320;
+const MAX_QR_LUMA: usize = MAX_QR_EDGE * MAX_QR_EDGE;
 const ERROR: i32 = -1;
 
 enum Session {
@@ -17,6 +19,7 @@ thread_local! {
     static SESSION: RefCell<Option<Session>> = const { RefCell::new(None) };
     static INPUT: RefCell<[u8; MAX_PACKET]> = const { RefCell::new([0; MAX_PACKET]) };
     static OUTPUT: RefCell<[u8; MAX_PACKET]> = const { RefCell::new([0; MAX_PACKET]) };
+    static QR_INPUT: RefCell<[u8; MAX_QR_LUMA]> = const { RefCell::new([0; MAX_QR_LUMA]) };
 }
 
 #[link(wasm_import_module = "webcrypto")]
@@ -196,5 +199,34 @@ pub extern "C" fn classify_field_role(len: usize) -> i32 {
                 bytes.len() as i32
             }
         }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn qr_input() -> *mut u8 {
+    QR_INPUT.with_borrow_mut(|buf| buf.as_mut_ptr())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn probe_totp_qr(width: usize, height: usize) -> i32 {
+    if !(16..=MAX_QR_EDGE).contains(&width) || !(16..=MAX_QR_EDGE).contains(&height) {
+        return ERROR;
+    }
+    let len = width * height;
+    QR_INPUT.with_borrow_mut(|buf| {
+        let mut matched = false;
+        let mut prepared =
+            rqrr::PreparedImage::prepare_from_greyscale(width, height, |x, y| buf[y * width + x]);
+        for grid in prepared.detect_grids() {
+            if let Ok((_, text)) = grid.decode() {
+                if text.starts_with("otpauth://totp/") {
+                    matched = true;
+                }
+                let mut raw = text.into_bytes();
+                raw.fill(0);
+            }
+        }
+        buf[..len].fill(0);
+        if matched { 1 } else { 0 }
     })
 }

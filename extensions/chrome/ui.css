@@ -247,6 +247,22 @@ body.kl-popup { margin: 0; inline-size: 352px; }
 .kl-trigger img { width: 20px; height: 20px; display: block; border-radius: 23%; }
 .kl-trigger:hover, .kl-trigger[aria-expanded="true"] { background: var(--kl-container); outline: 1px solid var(--kl-line); }
 .kl-panel :is(button, input):focus-visible, .kl-trigger:focus-visible { outline: 2px solid var(--kl-accent); outline-offset: -2px; }
+.kl-qr-badge {
+  appearance: none;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 10px 0 6px;
+  border: 1px solid var(--kl-line); border-radius: 999px;
+  background: var(--kl-surface); color: var(--kl-ink);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--kl-ink) 14%, transparent);
+  font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  white-space: nowrap; cursor: pointer;
+}
+.kl-qr-badge[hidden] { display: none; }
+.kl-qr-badge img { width: 18px; height: 18px; display: block; border-radius: 23%; }
+.kl-qr-badge:hover:not(:disabled) { background: var(--kl-hover); border-color: var(--kl-accent); }
+.kl-qr-badge:focus-visible { outline: 2px solid var(--kl-accent); outline-offset: 2px; }
+.kl-qr-badge:disabled { cursor: default; opacity: .72; }
+.kl-qr-badge[aria-busy="true"] { cursor: progress; }
 .kl-header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--kl-line); }
 .kl-brand { width: 34px; height: 34px; flex: none; border-radius: 23%; }
 .kl-labels { flex: 1; min-width: 0; }
@@ -351,9 +367,10 @@ body.kl-popup { margin: 0; inline-size: 352px; }
 @media (pointer: coarse) {
   .kl-panel :is(button,input) { min-height: 44px; }
   .kl-panel .kl-search-clear { min-width: 44px; }
+  .kl-qr-badge { min-height: 36px; }
 }
 @media (forced-colors: active) {
-  .kl-panel, .kl-panel button, .kl-trigger { border: 1px solid ButtonText; }
-  .kl-panel :is(button,input):focus-visible, .kl-trigger:focus-visible { outline-color: Highlight; }
+  .kl-panel, .kl-panel button, .kl-trigger, .kl-qr-badge { border: 1px solid ButtonText; }
+  .kl-panel :is(button,input):focus-visible, .kl-trigger:focus-visible, .kl-qr-badge:focus-visible { outline-color: Highlight; }
   .kl-spinner { border-color: CanvasText; border-top-color: Highlight; }
 }
