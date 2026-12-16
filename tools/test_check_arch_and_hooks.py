@@ -360,8 +360,23 @@ class CheckArchTest(unittest.TestCase):
                 ),
             )
             _write(tmp, 'README.zh-CN.md', '断链 [中文不存在](docs/missing-zh.md)。\n')
+            _write(
+                tmp,
+                '.agents/skills/.pstack-upstream.json',
+                json.dumps({'skills': ['poteto-help']}),
+            )
+            _write(
+                tmp,
+                '.agents/skills/poteto-help/SKILL.md',
+                '上游外部链接 [guide](../../docs/guide/01-setup.md) 应跳过。\n',
+            )
+            _write(
+                tmp,
+                '.agents/skills/ui-parity/SKILL.md',
+                '项目自有技能断链 [missing](../missing/SKILL.md)。\n',
+            )
             doc_problems = check_arch.check_docs(tmp)
-            self.assertEqual(len(doc_problems), 8, doc_problems)
+            self.assertEqual(len(doc_problems), 9, doc_problems)
             joined = '\n'.join(doc_problems)
             self.assertIn('KEEPLUNE_CARGO_ARGS', joined)
             self.assertIn('KEELUNE_CARGO_ARGS', joined)
@@ -370,6 +385,8 @@ class CheckArchTest(unittest.TestCase):
             self.assertIn('docs/deleted-guide.md', joined)
             self.assertIn('handoff/old.md', joined)
             self.assertIn('.agents/skills/arena/SKILL.md', joined)
+            self.assertIn('../missing/SKILL.md', joined)
+            self.assertNotIn('01-setup.md', joined)
             self.assertIn('secret-unregistered', joined)
 
             # Incremental main(['design/keeva-review.html']) must also catch H5 broken doc links.
@@ -381,6 +398,18 @@ class CheckArchTest(unittest.TestCase):
                 inc_code = check_arch.main(['design/keeva-review.html'], root=tmp)
             self.assertEqual(inc_code, 1)
             self.assertIn('handoff/old.md', inc_out.getvalue())
+
+            # Incremental main on an upstream pstack skill must skip upstream external links,
+            # while incremental main on a project-local skill must still report broken links.
+            up_out = io.StringIO()
+            with contextlib.redirect_stdout(up_out):
+                up_code = check_arch.main(['.agents/skills/poteto-help/SKILL.md'], root=tmp)
+            self.assertEqual(up_code, 0, up_out.getvalue())
+            local_out = io.StringIO()
+            with contextlib.redirect_stdout(local_out):
+                local_code = check_arch.main(['.agents/skills/ui-parity/SKILL.md'], root=tmp)
+            self.assertEqual(local_code, 1)
+            self.assertIn('../missing/SKILL.md', local_out.getvalue())
 
             sens_problems = check_arch.check_sensitive_files(
                 tmp,
@@ -480,7 +509,8 @@ class HooksConfigAndSessionStartTest(unittest.TestCase):
         parsed = json.loads(valid.stdout)
         self.assertEqual(set(parsed.keys()), {'injectSteps'})
         msg = parsed['injectSteps'][0]['systemMessage']['systemMessage']
-        self.assertIn('.agents/skills/keeva-mode/SKILL.md', msg)
+        self.assertIn('.agents/skills/poteto-mode/SKILL.md', msg)
+        self.assertIn('.agents/docs/harness/antigravity.md', msg)
         self.assertIn('.agents/skills/correct/SKILL.md', msg)
         self.assertIn('AGENTS.md', msg)
 

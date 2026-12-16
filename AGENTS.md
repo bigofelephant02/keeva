@@ -13,7 +13,7 @@ Keeva 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端；Rust 独占业�
 | `make frb` | 重新生成 FRB 绑定并格式化 |
 
 中国网络执行 `make` 时设置 `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'`（直接运行 `cargo` 时显式传 `--config config/cargo-china.toml`）。其余构建、打包、原生单测与互操作目标见 [测试规则](docs/testing.md)。
-复杂任务由 `SessionStart` 路由至 [keeva-mode](.agents/skills/keeva-mode/SKILL.md)；子代理开工前先读 [worker.md](.agents/skills/keeva-mode/worker.md)。
+复杂任务由 `SessionStart` 路由至上游原版 [poteto-mode](.agents/skills/poteto-mode/SKILL.md)（Antigravity 工具映射见 [antigravity.md](.agents/docs/harness/antigravity.md)）；子代理开工前按 `poteto-mode` 先读 [worker.md](.agents/skills/poteto-mode/worker.md)。
 
 ## 第一原则与机械门禁
 
@@ -37,7 +37,7 @@ Keeva 是跨平台 KeePass（KDBX 4.0/4.1）密码库客户端；Rust 独占业�
 
 ## Bug
 
-先复现流程，定位首个被违反的契约，在所属层修复并补根因回归测试；不特判数据、不压制症状、不放宽校验。
+先复现流程，定位首个被违反的契约，在所属层修复、清扫同类错误并补根因回归测试；假设被证伪立即回滚试验代码，不特判数据、不压制症状、不放宽校验。
 
 ## 按需文档
 

@@ -1,28 +1,11 @@
 ---
 name: architect
-description: "跨层与跨模块架构设计器：在写代码前追踪调用链、执行替换消费者测试、对比至少两套数据结构与边界方案，锁定单一状态拥有者。在修改跨模块接口、跨语言桥接、状态机或新增平台原子能力前触发。"
+description: "Sketch types, signatures, and module structure before code, then stay in the loop while implementation fills in. Use for /architect, 'architect this', 'design this', or non-trivial work where jumping to code would lock in the wrong shape."
+disable-model-invocation: true
 ---
 
-# 架构草图设计（Architect）
+# Architect
 
-在动手写跨函数、跨模块或跨语言代码前，先把系统边界与数据形状定准，防止第一行代码把系统锁死在错误结构上。
+Before writing code, trace every system the change touches, then sketch two different shapes for it (types, signatures, module boundaries) and pick the one where each piece of state has one owner, each task has one way to do it, and callers need to know least. Redesign instead of patching if workarounds repeat.
 
-## 执行步骤
-
-1. **全链路摸底**
-   读取变更触及的全部层级源码，并对照 [架构边界](../../../docs/architecture.md) 与 [安全与威胁边界](../../../docs/security-boundaries.md) 核对现行契约。
-2. **执行替换消费者测试（第一原则门禁）**
-   沿完整用户任务验证 [AGENTS.md](../../../AGENTS.md#第一原则与机械门禁) 的换 UI 与加平台两问，不以「底层调了某个 Rust 函数」作证；任一问题回答为「是」，逻辑必须完整收进 `keeva_core`。
-3. **画出至少两套不同形状并择优**
-   不要只写一个方案求批准。明确画出 **至少 2 套结构不同** 的候选设计（列出核心 Rust/Dart 类型、枚举状态机或表驱动结构、函数签名及模块边界），按四把标尺选出胜出方案：
-   - **单一状态拥有者**：每份业务状态只有一个模块拥有写权限，其余地方只读派生投影。
-   - **单一执行路径**：同一件事只有一条正式通道，不留新旧并存的双轨分支。
-   - **最小调用方知情面**：调用方无需了解底层传输细节、句柄生命周期或内部阶段顺序。
-   - **非法状态不可表示**：用 Rust `enum` 与专属新类型（Newtype）在编译期封死矛盾布尔组合与参数混传。
-   若发现旧代码已在同一处反复打特判补丁，直接从第一原则重塑模型。
-4. **平台原子能力前置登记（仅触及平台操作时）**
-   核对 [架构边界](../../../docs/architecture.md#判定条件须同时满足) 的五项原子条件；确认满足后，**先更新** [docs/architecture.md](../../../docs/architecture.md#能力清单)、`keeva_platform::CAPABILITIES` 与 [contract.rs](../../../crates/keeva_platform/tests/contract.rs)，随后再编写各端适配器代码。
-5. **实现途中与收尾的草图核对**
-   在每个实现单元结束或委派子代理前，将实际类型与签名同架构草图逐项比对：
-   - 经主代理或审查明确接受的合理调整，同步更新草图并记录原因。
-   - 未经确认的实现偏离必须显式暴露并修回正轨，**严禁事后篡改架构草图替妥协代码辩护**。
+For a large or contested design, run the **arena** skill instead of sketching alone.

@@ -1,24 +1,32 @@
 ---
 name: correct
-description: "外循环复盘与教训固化器：当 AI 重复犯错或收到纠正时，按信任倒金字塔优先转化为类型、静态检查、测试或 Hook，并删除已被机器拦住的旧文字规则。"
+description: "Find the mistakes agents keep repeating in this repo and make each one impossible. Try architecture first, then types, then a lint whose error names the fix, then a test, and write docs last. Prove each check fails on a real past mistake. Repeat this each time the operator corrects you. Use for /correct."
+disable-model-invocation: true
 ---
 
-# 外循环纠错与固化
+# Correct
 
-收到纠正时先判断根因。重复模式必须落实机械约束，不把提示词越写越长。遵循 [AGENTS.md](../../../AGENTS.md) 的安全与授权边界。
+The operator keeps correcting agents in this repo for the same mistakes. Change the repo so the next agent can't make them.
 
-## 执行步骤
+Assume every contributor is an agent that sees only the files it opened, copies the nearest example, and takes the shortest path that compiles. Design the repo so a change that looks right from one file is right for the whole repo.
 
-1. **定位模式与根因**
-   - 找到首次出错位置，确认是一类可复现模式，而非单次笔误。
-   - 区分实现缺陷、错误前提与规范冲突；以当前代码和真实运行核对证据。
-2. **选择唯一落点**
-   - 优先改架构、状态机或新类型，让非法状态无法表示或编译。
-   - 其次补确定性门禁或行为回归测试。按所属层使用 [check_arch.py](../../../tools/check_arch.py)、[check_ui.py](../../../tools/check_ui.py)、[contract.rs](../../../crates/keeva_platform/tests/contract.rs)、Clippy/Analyzer 或 [.agents/hooks/](../../hooks/)。
-   - 只有机器确实无法判断时，才在入口或对应技能加一条极短规则；不要伪造工具具备的能力。
-3. **同步做减法**
-   - 验证新门禁能真实拦住负样本后，删除已被它接管的旧口头叮嘱。
-   - 核对 `AGENTS.md`、文档与技能引用，不留新旧规则冲突。安全红线与用户授权要求不能因此删除。
-4. **实跑与交付**
-   - 运行对应检查，证明负样本按预期失败、正常代码通过。禁止压制报错或放宽门禁。
-   - 汇报根因、机械落点、实际退出结果、删除的重复规则与剩余缺口。进度与交接更新到 GitHub Issue，不另建仓库日志。
+## Find the mistake classes
+
+First, read recent commits, reverts, review comments, agent instruction files, and comments that explain workarounds. Group the mistakes into classes. A class counts once it has happened twice.
+
+## Fix each class at the highest level that works
+
+1. **Eliminate it with architecture.** Give each piece of state one owner and each task one supported way. Hide internals so the wrong import fails. Replace hand-synced lists with one source of truth. Delete old ways and dead code an agent would copy.
+2. **Enforce it with types so the bad state can't be written.** If bad code still compiles, add a lint or CI check whose error names the file, type, or function to use instead. If the pattern is already common, fail only when a change adds more.
+3. **Test the behavior.** Fix or delete any test that still passes when the behavior it checks breaks, or that fails when only the internals change.
+4. **Write docs or agent rules last, only for judgment calls.** Nothing fails when an agent skips them.
+
+## Fix and prove
+
+Then fix the most frequent classes now, one commit each. Prove each new check fails on a real past mistake. Run the same command locally and in CI. Exceptions go on the offending line with a reason, an expiry date, and a human's approval.
+
+## Keep the rule table
+
+Last, keep a table in the agent instruction file that pairs each rule with what enforces it. When the operator corrects you, fix the mistake and add the rule. If the rule was already there and nothing enforces it, that's a repeat, so fix it at the highest level in the same change. Drop a rule once its mistake can't happen.
+
+**Reply:** each class with its evidence, the level you picked, and why a higher level didn't work.
