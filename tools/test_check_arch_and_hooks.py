@@ -440,7 +440,7 @@ class CheckArchTest(unittest.TestCase):
 
 
 class HooksConfigAndSessionStartTest(unittest.TestCase):
-    def test_hooks_json_structure_and_apply_edits_excluded_from_post_hook(self):
+    def test_hooks_json_structure_and_post_hook_matchers(self):
         config = json.loads((ROOT / '.agents' / 'hooks.json').read_text(encoding='utf-8'))
 
         routing = config['keeva-routing']
@@ -455,7 +455,10 @@ class HooksConfigAndSessionStartTest(unittest.TestCase):
 
         fast = config['keeva-fast-checks']
         post_matchers = [g['matcher'] for g in fast['PostToolUse']]
-        self.assertEqual(post_matchers, ['edit_file|write_file'])
+        self.assertEqual(
+            post_matchers,
+            ['edit_file|write_file|mcp_agy-fast_fast_apply_edits|call_mcp_tool'],
+        )
         post_timeouts = [h['timeout'] for g in fast['PostToolUse'] for h in g['hooks']]
         stop_timeouts = [h['timeout'] for h in fast['Stop']]
         self.assertEqual(post_timeouts, [30])
@@ -955,15 +958,56 @@ class PostToolUseHookTest(unittest.TestCase):
                     [sys.executable, '-B', 'tools/check_arch.py', 'design/keeva-review.html'],
                 )
 
-    def test_apply_edits_not_intercepted_by_post_tool_use(self):
+    def test_apply_edits_intercepted_safely_by_post_tool_use(self):
         self.assertEqual(
-            post_tool_use.edited_paths({'edits': [{'path': 'app/lib/main.dart'}]}),
-            [],
+            post_tool_use.edited_paths({'edits': [{'path': 'app/lib/main.dart'}, {'path': 'app/lib/main.dart'}]}),
+            [(post_tool_use.ROOT / 'app/lib/main.dart').resolve()],
         )
         self.assertEqual(
-            post_tool_use.evaluate({'toolCall': {'name': 'mcp_agy-fast_fast_apply_edits', 'args': {'edits': []}}}),
-            {},
+            post_tool_use.edited_paths({'edits': json.dumps([{'path': 'docs/testing.md'}])}),
+            [(post_tool_use.ROOT / 'docs/testing.md').resolve()],
         )
+
+        # Safe eager apply_edits: pass returns {}, failure returns overwriteResult.
+        with mock.patch.object(post_tool_use, 'run_fast_checks', return_value=[]) as run_mock:
+            self.assertEqual(
+                post_tool_use.evaluate({
+                    'toolCall': {
+                        'name': 'mcp_agy-fast_fast_apply_edits',
+                        'args': {'edits': [{'path': 'docs/testing.md'}]},
+                    },
+                }),
+                {},
+            )
+            run_mock.assert_called_once_with([(post_tool_use.ROOT / 'docs/testing.md').resolve()])
+
+        with mock.patch.object(post_tool_use, 'run_fast_checks', return_value=['architecture 检查失败（exit 1）：bad']):
+            res = post_tool_use.evaluate({
+                'toolCall': {
+                    'name': 'call_mcp_tool',
+                    'args': {
+                        'ServerName': 'agy-fast_fast',
+                        'ToolName': 'apply_edits',
+                        'Arguments': json.dumps({'edits': [{'path': 'docs/testing.md'}]}),
+                    },
+                },
+            })
+            self.assertIn('overwriteResult', res)
+            self.assertIn('bad', res['overwriteResult'])
+
+        # dryRun, verify, bestEffort, diff, and non-apply_edits MCP calls must be skipped to preserve tool output.
+        skipped_payloads = [
+            {'toolCall': {'name': 'mcp_agy-fast_fast_apply_edits', 'args': {'edits': [{'path': 'docs/testing.md'}], 'dryRun': True}}},
+            {'toolCall': {'name': 'mcp_agy-fast_fast_apply_edits', 'args': {'edits': [{'path': 'docs/testing.md'}], 'verify': 'make check'}}},
+            {'toolCall': {'name': 'mcp_agy-fast_fast_apply_edits', 'args': {'edits': [{'path': 'docs/testing.md'}], 'bestEffort': True}}},
+            {'toolCall': {'name': 'mcp_agy-fast_fast_apply_edits', 'args': {'edits': [{'path': 'docs/testing.md'}], 'diff': True}}},
+            {'toolCall': {'name': 'call_mcp_tool', 'args': {'ServerName': 'agy-fast_fast', 'ToolName': 'batch_search', 'Arguments': '{}'}}},
+        ]
+        with mock.patch.object(post_tool_use, 'run_fast_checks') as run_mock:
+            for payload in skipped_payloads:
+                with self.subTest(payload=payload):
+                    self.assertEqual(post_tool_use.evaluate(payload), {})
+            run_mock.assert_not_called()
 
 
 class StopCheckHookTest(unittest.TestCase):

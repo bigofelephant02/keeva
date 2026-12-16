@@ -19,10 +19,10 @@
 
 ## 3. Hook、静态门禁与本地签名维护
 
-- **Agent Hook**：配置与脚本以 [.agents/hooks.json](../.agents/hooks.json) 为唯一事实源；`PreToolUse` 做安全与不可逆预检，`PostToolUse` 覆盖 `edit_file`/`write_file` 轻检查，`Stop` 对全量改动文件（含批量编辑）与文档断链兜底，不跑全量编译测试，也不替代独立审查。
+- **Agent Hook**：配置与脚本以 [.agents/hooks.json](../.agents/hooks.json) 为唯一事实源；`PreToolUse` 做安全与不可逆预检，`PostToolUse` 覆盖 `edit_file`/`write_file` 与常规 `apply_edits` 轻检查，`Stop` 对全量改动文件与文档断链兜底，不跑全量编译测试，也不替代独立审查。
 - **UI 与架构门禁**：检查范围与规则以 [check_ui.py](../tools/check_ui.py) 与 [check_arch.py](../tools/check_arch.py) 为唯一事实源。
 - **本地签名配置**：macOS 与 Android 签名变量按 [.signing.env.example](../.signing.env.example) 填入根目录 `.signing.env`（git 忽略，建议 `0600`），私钥与证书放仓库外 `~/.signing/`。
-- **失效清理与边界**：测试与现行契约脱节或功能退役时直接重写或同批删除，绝不保留僵尸测试。自动化门禁能力边界与交付红线以 [AGENTS.md](../AGENTS.md#检查通过不代表什么) 为准；所有门禁在本地提交前执行。
+- **失效清理与边界**：测试与现行契约脱节或功能退役时直接重写或同批删除，绝不保留僵尸测试。实跑验证与禁止外推红线以 [AGENTS.md](../AGENTS.md#安全红线与边界) 为准；所有门禁在本地提交前执行。
 
 ## 4. 门禁
 
