@@ -36,7 +36,7 @@ def run_repo_checks(root=ROOT, *, include_inventory_and_docs=True):
     if (root / '.git').exists():
         try:
             staged = subprocess.run(
-                ['git', 'diff', '--cached', '--name-only'],
+                ['git', 'diff', '--cached', '--name-only', '-z'],
                 cwd=root,
                 capture_output=True,
                 text=True,
@@ -44,7 +44,7 @@ def run_repo_checks(root=ROOT, *, include_inventory_and_docs=True):
                 check=False,
             )
             if staged.returncode == 0:
-                staged_rels = [line.strip() for line in staged.stdout.splitlines() if line.strip()]
+                staged_rels = [line for line in staged.stdout.split('\0') if line]
                 problems.extend(check_arch.check_sensitive_files(root, rel_paths=staged_rels))
         except (OSError, subprocess.TimeoutExpired):
             pass
