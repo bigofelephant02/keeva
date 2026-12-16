@@ -25,7 +25,7 @@
   "keeva-fast-checks": {
     "PostToolUse": [
       {
-        "matcher": "edit_file|write_file",
+        "matcher": "edit_file|write_file|mcp_agy-fast_fast_apply_edits|call_mcp_tool",
         "hooks": [
           {
             "type": "command",
