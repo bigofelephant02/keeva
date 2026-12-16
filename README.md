@@ -17,7 +17,7 @@
     <a href="#platform-support">Platforms</a> ·
     <a href="#architecture">Architecture</a> ·
     <a href="#build-from-source">Build</a> ·
-    <a href="#documentation">Docs</a>
+    <a href="#repository-layout">Layout</a>
   </p>
 </div>
 
@@ -29,7 +29,7 @@ Keeva manages KeePass KDBX 4.0 and 4.1 vaults stored locally or on WebDAV / Drop
 
 ### Standard KDBX 4.0 / 4.1 & Lossless Editing
 
-- **Full vault organization**: Infinite nested groups, multi-tag filtering, local per-vault favorites, recycle bin restore, and undo/redo for both draft edits and persisted structural operations.
+- **Full vault organization**: Infinite nested groups, multi-tag filtering, local per-vault favorites, recycle bin restore, Chinese Pinyin search, and undo/redo for both draft edits and persisted structural operations.
 - **Templates & protected fields**: Built-in entry templates with protected custom fields and timed auto-masking for revealed secrets.
 - **Attachments & history**: In-memory preview for bounded text and static images (PNG, JPEG, simple WebP) without temporary disk files, plus per-entry version history viewing, attachment export, and single-version deletion.
 - **Lossless round-trip**: Preserves unknown fields, custom icons, UUIDs, protection flags, and KDBX metadata; blocks writes if lossless round-trip cannot be guaranteed.
@@ -69,7 +69,7 @@ Keeva manages KeePass KDBX 4.0 and 4.1 vaults stored locally or on WebDAV / Drop
 | **Chrome Extension** | Chrome Desktop (`extensions/chrome/`) | Rust/WASM Noise pairing, two-phase read-only fill, same-origin relay, webpage QR scan |
 
 > [!NOTE]
-> Passing `make check`, `make test`, or native unit tests (`make test-swift`, `make test-android`, `make test-extension`) does not certify real-device hardware, signed PKG/APK distribution, or OS service acceptance. See [Testing Rules](docs/testing.md) and [AGENTS.md](AGENTS.md) for acceptance boundaries. Development progress and manual acceptance checklists are tracked in GitHub Issues.
+> Passing `make check`, `make test`, or native unit tests (`make test-swift`, `make test-android`, `make test-extension`) does not certify real-device hardware, signed PKG/APK distribution, or OS service acceptance. Development progress and manual acceptance checklists are tracked in GitHub Issues.
 
 ## Architecture
 
@@ -88,18 +88,44 @@ flowchart TD
 
 - **Strict dependency direction**: `keeva_facade` -> `keeva_core` -> `keeva_platform`. `keeva_core` contains zero `unsafe`, zero OS conditional compilation, and zero FRB or HTTP client dependencies.
 - **Network isolation**: All remote vault HTTPS traffic executes in `keeva_facade` background workers with OS certificate verification (`rustls-platform-verifier`). Native hosts and Dart never issue vault HTTP requests, and URLs/tokens/secret buffers do not cross Dart FFI.
-- **Mechanical enforcement**: `tools/check_arch.py`, `tools/check_ui.py`, `tools/gen_tokens.py --check`, and `crates/keeva_platform/tests/contract.rs` continuously enforce layer boundaries, design tokens, zero skipped tests, and cross-platform capability parity.
+- **Mechanical enforcement**: [`tools/check_arch.py`](tools/check_arch.py), [`tools/check_ui.py`](tools/check_ui.py), [`tools/gen_tokens.py`](tools/gen_tokens.py) (`--check`), and [`crates/keeva_platform/tests/contract.rs`](crates/keeva_platform/tests/contract.rs) continuously enforce layer boundaries, design tokens, zero skipped tests, and cross-platform capability parity.
 
 ## Build from Source
 
 ### Prerequisites
 
 - **Rust** pinned in [`rust-toolchain.toml`](rust-toolchain.toml) (includes `rustfmt` and `clippy`)
-- **Flutter** pinned in [`.flutter-version`](.flutter-version) via [fenv](https://github.com/gavinliu/fenv)
+- **Flutter** pinned in [`.flutter-version`](.flutter-version) via [fenv](https://github.com/gavinliu/fenv) (override with `FLUTTER=flutter DART=dart` if managed directly)
 - **Python 3** (for architecture checks, UI lints, token generation, and packaging scripts)
-- **Platform SDKs**: Xcode (macOS), Visual Studio / CMake / Inno Setup 6.6+ (Windows), Android SDK/NDK API 34+ (Android), Node.js + `wasm32-unknown-unknown` target (Chrome extension)
-- **Synthetic vaults only**: Always use locally generated synthetic KDBX fixtures during development and testing—never open real vaults.
+- **Platform SDKs**: Xcode (macOS), Visual Studio / CMake / Inno Setup 6.6+ (Windows), Android SDK/NDK `28.2.13676358` + `aarch64-linux-android` target (Android), Node.js + `wasm32-unknown-unknown` target (Chrome extension)
+- **Synthetic vaults only**: Always use locally generated synthetic KDBX fixtures (see [`test-vaults/`](test-vaults/)) during development and testing; never open real vaults.
 - **Mirror config (Mainland China)**: Export `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'` if needed.
+
+### Local Configuration (Optional)
+
+#### Dropbox OAuth App Key
+
+Source control does not bundle a hardcoded Dropbox App Key. You can either embed one at build time or set a custom App Key at runtime in **Settings -> Dropbox**.
+
+1. Copy [`.env.example`](.env.example) to `.env` (git-ignored):
+
+   ```sh
+   cp .env.example .env
+   ```
+
+2. Create a Scoped Access app in the [Dropbox App Console](https://www.dropbox.com/developers/apps):
+   - Add Redirect URI: `keeva://auth/dropbox`
+   - Enable permissions and click **Submit**: `account_info.read`, `files.metadata.read`, `files.content.read`, `files.content.write`
+3. Set `KEEVA_DROPBOX_CLIENT_ID` in `.env` to your public **App key** (never the App secret).
+
+#### Release Signing
+
+Debug builds and automated tests do not require release signing. For signed macOS or Android release builds, copy [`.signing.env.example`](.signing.env.example) to `.signing.env` (git-ignored) and configure your local signing identity or keystore:
+
+```sh
+cp .signing.env.example .signing.env
+chmod 600 .signing.env
+```
 
 ### Quick Start & Gates
 
@@ -113,11 +139,13 @@ make test     # Rust workspace + fake-platform flow tests and Flutter widget/uni
 
 ```sh
 # macOS (Apple Silicon)
+make build-rust
 make build-macos
 make build-macos-release
 make test-swift
 
 # Android (arm64-v8a, 16 KB page aligned)
+make build-rust-android
 make build-android
 make build-android-release
 make test-android
@@ -125,10 +153,13 @@ make test-android
 # Chrome Extension (load extensions/chrome/ in chrome://extensions after building)
 make build-extension
 make test-extension
+
+# Cross-tool KDBX interoperability tests
+make test-interop
 ```
 
-- **Windows 11 (`x64` / `arm64`)**: Run C++/WinRT native contract tests via `ctest --test-dir <build-dir> -C Release`; see [Testing Rules](docs/testing.md#4-门禁) and [Security & Threat Boundaries](docs/security-boundaries.md#3-平台宿主威胁边界macos--android--windows).
-- **Full command reference**: See [Testing Rules](docs/testing.md#4-门禁) for all registered Makefile targets (including `make tokens`, `make frb`, `make shots`, `make package-macos`, and Chrome dev host registration), and [User Guide (zh-CN)](docs/user-guide.zh-CN.md) for daily usage, upgrade, and uninstall instructions.
+- **Windows 11 (`x64` / `arm64`)**: Run C++/WinRT native contract tests via `ctest --test-dir <build-dir> -C Release`, and package installers with `make package-windows`.
+- **Full command reference**: See [`Makefile`](Makefile) for all build, check, test, codegen (`make tokens`, `make frb`), screenshot (`make shots`), and packaging targets.
 
 ## Repository Layout
 
@@ -140,18 +171,7 @@ make test-extension
 | [`crates/keeva_platform/`](crates/keeva_platform/) | Stateless platform atomic capabilities, request/outcome types, and cross-end contract tests |
 | [`extensions/chrome/`](extensions/chrome/) | Chrome autofill extension and shared Rust/WASM Noise encryption module |
 | [`vendor/keepass/`](vendor/keepass/) | Patched `keepass-rs` with bounded resource parsing limits |
-| [`design/`](design/) | [Unified H5 interactive spec](design/keeva-review.html), [design tokens](design/tokens.json), and brand mark |
+| [`design/`](design/) | [Design tokens](design/tokens.json), [icon glyph definitions](design/glyphs.json), and brand mark |
+| [`installer/`](installer/) | Shared macOS & Windows installer metadata and contract specification |
 | [`tools/`](tools/) | Token generator, architecture & UI static gates, and macOS/Windows/Android signing & packaging scripts |
-| [`docs/`](docs/) | Long-term specifications, security boundaries, and user guide |
-
-## Documentation
-
-| Document | Topic |
-| --- | --- |
-| [User Guide (zh-CN)](docs/user-guide.zh-CN.md) | Daily usage, Chrome/Android autofill setup, macOS & Windows upgrade/uninstall |
-| [Product Boundaries](docs/product.md) | Product positioning, data ownership & safety invariants |
-| [Architecture Boundaries](docs/architecture.md) | First-principle layering, atomic capabilities & transport contracts |
-| [UI Standard](docs/ui.md) · [H5 Spec](design/keeva-review.html) | Design tokens, shared components, responsive layout & menus |
-| [Testing Rules](docs/testing.md) | Allowed test suites, Makefile gates & local release signing |
-| [Security & Threat Boundaries](docs/security-boundaries.md) | Remote sources, Chrome/Android autofill, OS host threat models & installers |
-| [AGENTS.md](AGENTS.md) | Contributor rules, safety boundaries & verification disclaimers |
+| [`AGENTS.md`](AGENTS.md) | Concise repository rules and safety boundaries |

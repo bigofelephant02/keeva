@@ -601,3 +601,31 @@ fn clear_rejects_regular_file_at_diagnostics_dir_and_accepts_missing_dir() {
     fs::write(&diag_dir, b"not a directory").unwrap();
     assert_eq!(logger.clear(), Err(DiagnosticClearError::Io));
 }
+
+#[test]
+fn parse_complete_line_rejects_embedded_newlines_and_blank_lines() {
+    let valid_json = serde_json::to_string(&DiagnosticRecord {
+        ts_ms: 1,
+        level: DiagnosticLevel::INFO,
+        op: DiagnosticOp::SafeSave,
+        stage: DiagnosticStage::AtomicReplace,
+        outcome: DiagnosticOutcome::Succeeded,
+        op_id: 7,
+        vault_id: Some("11111111-1111-1111-1111-111111111111".into()),
+        related_op_id: None,
+        identity_fingerprint: None,
+        system_error: None,
+        reason: None,
+        meta: None,
+    })
+    .unwrap();
+    assert!(sanitize::parse_complete_line(format!("{valid_json}\n").as_bytes()).is_some());
+    assert!(sanitize::parse_complete_line(format!("{valid_json}\r\n").as_bytes()).is_some());
+    assert!(sanitize::parse_complete_line(format!("\n{valid_json}\n").as_bytes()).is_none());
+    assert!(
+        sanitize::parse_complete_line(format!("{valid_json}\n{valid_json}\n").as_bytes()).is_none()
+    );
+    assert!(
+        sanitize::parse_complete_line(format!("{valid_json}\r{valid_json}\n").as_bytes()).is_none()
+    );
+}

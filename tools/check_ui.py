@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""设计规范静态检查（docs/ui.md「页面不写尺寸数字」「页面只用共享组件」）。
+"""设计规范静态检查（页面不写尺寸数字、页面只用共享组件、禁止继承交互控件）。
 默认检查入口、主题、页面及共享组件。共享组件可以封装 Material 控件。
 用法：python3 tools/check_ui.py [文件 ...]"""
 import re
@@ -21,6 +21,10 @@ MATERIAL = [
     'AppBar', 'TabBar', 'LinearProgressIndicator', 'CircularProgressIndicator',
 ]
 WIDGET = re.compile(r'\b(' + '|'.join(MATERIAL) + r'|Cupertino[A-Z]\w*)\b(\.[a-zA-Z]+)?(?:\s*<[^;(){}]*>)?\s*\(')
+INTERACTIVE_INHERITANCE = re.compile(
+    r'\bclass\s+\w+(?:\s*<[^;{}]+>)?\s+extends\s+(?:\w+\s*\.\s*)?('
+    + '|'.join(MATERIAL) + r'|Cupertino[A-Z]\w*)\b',
+)
 HARDCODED_COLOR = re.compile(
     r'(?<![\w.])(?:Color(?:\s*\.\s*(?:fromARGB|fromRGBO|from))?\s*\(|Colors\s*\.\s*(?!transparent\b)[A-Za-z_]\w*)',
 )
@@ -147,6 +151,10 @@ def check(path, *, pages_dir=PAGES, ui_dir=UI, root=ROOT):
                 break
         return end
 
+    if path.is_relative_to(ui_dir):
+        for match in INTERACTIVE_INHERITANCE.finditer(text):
+            report(match.start(), f'共享交互组件不得继承 {match[1]}；通过组合封装并绑定 Keeva 令牌')
+
     if path.is_relative_to(pages_dir):
         for m in IMPORT_DIRECTIVE.finditer(uncommented):
             uri = m[1]
@@ -234,7 +242,7 @@ def main(argv=None):
     if missing: sys.exit('找不到待检查的文件：' + ', '.join(missing))
     problems = [p for t in targets for p in check(t)]
     for p in problems: print(p)
-    if problems: sys.exit(f'{len(problems)} 处违反设计规范检查（docs/ui.md）')
+    if problems: sys.exit(f'{len(problems)} 处违反设计规范检查')
     print(f'ui check ok ({len(targets)} 个 Dart 文件)')
 
 

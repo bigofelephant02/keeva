@@ -1,5 +1,7 @@
 //! Platform capability inventory, typed requests/receipts, and dispatch.
 
+#![forbid(unsafe_code)]
+
 mod effect;
 mod platform;
 mod types;

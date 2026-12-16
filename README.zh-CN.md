@@ -17,7 +17,7 @@
     <a href="#平台支持">平台</a> ·
     <a href="#架构设计">架构</a> ·
     <a href="#从源码构建">构建</a> ·
-    <a href="#文档导航">文档</a>
+    <a href="#仓库结构">结构</a>
   </p>
 </div>
 
@@ -29,7 +29,7 @@ Keeva 管理本机文件以及 WebDAV / Dropbox 远端存储上的 KeePass KDBX 
 
 ### 标准 KDBX 4.0 / 4.1 与无损编辑
 
-- **完整库组织能力**：无限层级嵌套分组、多标签筛选、按库本机收藏、回收站恢复，以及面向草稿输入和已持久化结构操作的撤销/重做。
+- **完整库组织能力**：无限层级嵌套分组、多标签筛选、中文拼音检索、按库本机收藏、回收站恢复，以及面向草稿输入和已持久化结构操作的撤销/重做。
 - **条目模板与字段保护**：内置多种条目模板与受保护自定义字段，明文显示敏感字段后按时自动重新遮蔽。
 - **附件与条目历史**：受限文本与静态图片（PNG、JPEG、简单 WebP）纯内存解码预览，不写临时文件；支持浏览条目历史版本、导出历史附件与确认删除单版本。
 - **严格无损往返**：完整保留未知字段、自定义图标、UUID、保护标记与 KDBX 元数据；无法证明无损时阻断写入。
@@ -69,7 +69,7 @@ Keeva 管理本机文件以及 WebDAV / Dropbox 远端存储上的 KeePass KDBX 
 | **Chrome 扩展** | Chrome 桌面端（`extensions/chrome/`） | Rust/WASM Noise 配对、两阶段只读填充、同源接力与网页扫码 |
 
 > [!NOTE]
-> `make check`、`make test` 或原生单测（`make test-swift`、`make test-android`、`make test-extension`）通过，不代表真机硬件、签名安装包（PKG / APK）或系统服务已完成验收。详见 [测试规则](docs/testing.md) 与 [AGENTS.md](AGENTS.md)。开发进度与人工实机验收统一在 GitHub Issues 追踪。
+> `make check`、`make test` 或原生单测（`make test-swift`、`make test-android`、`make test-extension`）通过，不代表真机硬件、签名安装包（PKG / APK）或系统服务已完成验收。开发进度与人工实机验收统一在 GitHub Issues 追踪。
 
 ## 架构设计
 
@@ -88,18 +88,44 @@ flowchart TD
 
 - **严格单向依赖**：`keeva_facade` -> `keeva_core` -> `keeva_platform`。`keeva_core` 不含 `unsafe`、不含平台条件编译、不依赖 FRB 或任何 HTTP 客户端。
 - **网络与内存隔离**：全部远端密码库 HTTPS 请求在 `keeva_facade` 后台线程执行并经系统证书校验（`rustls-platform-verifier`）；原生宿主与 Dart 严禁私接 HTTP，URL、OAuth 令牌与密文缓冲区不跨越 Dart FFI。
-- **机械门禁守护**：通过 `tools/check_arch.py`、`tools/check_ui.py`、`tools/gen_tokens.py --check` 与 `crates/keeva_platform/tests/contract.rs` 持续校验分层边界、设计令牌同步、零跳测及各端能力一致性。
+- **机械门禁守护**：通过 [`tools/check_arch.py`](tools/check_arch.py)、[`tools/check_ui.py`](tools/check_ui.py)、[`tools/gen_tokens.py`](tools/gen_tokens.py)（`--check`）与 [`crates/keeva_platform/tests/contract.rs`](crates/keeva_platform/tests/contract.rs) 持续校验分层边界、设计令牌同步、零跳测及各端能力一致性。
 
 ## 从源码构建
 
 ### 环境准备
 
 - **Rust**（版本锁定在 [`rust-toolchain.toml`](rust-toolchain.toml)，含 `rustfmt` 与 `clippy`）
-- **Flutter**（版本锁定在 [`.flutter-version`](.flutter-version)，通过 [fenv](https://github.com/gavinliu/fenv) 管理）
+- **Flutter**（版本锁定在 [`.flutter-version`](.flutter-version)，默认通过 [fenv](https://github.com/gavinliu/fenv) 调用；若直接使用全局 Flutter，可覆盖 `FLUTTER=flutter DART=dart`）
 - **Python 3**（用于架构门禁、UI 检查、设计令牌生成与打包脚本）
-- **各端工具链**：Xcode（macOS）、Visual Studio / CMake / Inno Setup 6.6+（Windows）、Android SDK/NDK API 34+（Android）、Node.js 与 `wasm32-unknown-unknown` 目标（Chrome 扩展）
-- **仅使用合成样本库**：开发调试只使用本机生成的合成 KDBX 文件，严禁读取真实密码库。
+- **各端工具链**：Xcode（macOS）、Visual Studio / CMake / Inno Setup 6.6+（Windows）、Android SDK/NDK `28.2.13676358` 与 `aarch64-linux-android` 目标（Android）、Node.js 与 `wasm32-unknown-unknown` 目标（Chrome 扩展）
+- **仅使用合成样本库**：开发调试只使用本机生成的合成 KDBX 文件（见 [`test-vaults/`](test-vaults/)），严禁读取真实密码库。
 - **中国网络加速**：可设置 `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'`。
+
+### 本地配置（可选）
+
+#### Dropbox OAuth App Key
+
+仓库源码不内置硬编码的 Dropbox App Key。你可以在编译期注入内置 Key，也可以在应用运行后前往 **设置 -> Dropbox** 手动配置自定义 App Key。
+
+1. 复制 [`.env.example`](.env.example) 为 `.env`（已被 `.gitignore` 忽略，不会入库）：
+
+   ```sh
+   cp .env.example .env
+   ```
+
+2. 在 [Dropbox 开发者后台](https://www.dropbox.com/developers/apps) 创建 Scoped access 应用：
+   - 在 `Settings -> OAuth 2 -> Redirect URIs` 添加：`keeva://auth/dropbox`
+   - 在 `Permissions` 勾选并点击底部 **Submit**：`account_info.read`、`files.metadata.read`、`files.content.read`、`files.content.write`
+3. 将公开的 **App key**（不要填写 App secret）写入 `.env` 中的 `KEEVA_DROPBOX_CLIENT_ID`。
+
+#### 正式版签名
+
+Debug 构建与自动化测试不需要正式签名。如需构建正式签名版 macOS 或 Android 安装包，请复制 [`.signing.env.example`](.signing.env.example) 为 `.signing.env`（已被 `.gitignore` 忽略）并填写本地证书或密钥库信息：
+
+```sh
+cp .signing.env.example .signing.env
+chmod 600 .signing.env
+```
 
 ### 快速检查与测试
 
@@ -113,11 +139,13 @@ make test     # Rust workspace + 假平台全流程测试，以及 Flutter 单�
 
 ```sh
 # macOS（Apple 芯片）
+make build-rust
 make build-macos
 make build-macos-release
 make test-swift
 
 # Android（arm64-v8a，16 KB 页对齐）
+make build-rust-android
 make build-android
 make build-android-release
 make test-android
@@ -125,10 +153,13 @@ make test-android
 # Chrome 扩展（构建后在 chrome://extensions 加载 extensions/chrome/）
 make build-extension
 make test-extension
+
+# KDBX 跨工具互操作测试
+make test-interop
 ```
 
-- **Windows 11（`x64` / `arm64`）**：C++/WinRT 原生合约测试运行 `ctest --test-dir <build-dir> -C Release`，详见 [测试规则](docs/testing.md#4-门禁) 与 [安全与威胁边界](docs/security-boundaries.md#3-平台宿主威胁边界macos--android--windows)。
-- **完整命令与日常使用**：Makefile 门禁目标见 [测试规则](docs/testing.md#4-门禁)（含 `make tokens`、`make frb`、`make shots`、`make package-macos` 与 Chrome 开发主机登记）；日常使用、升级与卸载见 [用户指南](docs/user-guide.zh-CN.md)。
+- **Windows 11（`x64` / `arm64`）**：C++/WinRT 原生合约测试运行 `ctest --test-dir <build-dir> -C Release`，安装包打包运行 `make package-windows`。
+- **完整命令列表**：查看 [`Makefile`](Makefile) 获取全部构建、校验、测试、代码生成（`make tokens`、`make frb`）、截图（`make shots`）与打包目标。
 
 ## 仓库结构
 
@@ -140,18 +171,7 @@ make test-extension
 | [`crates/keeva_platform/`](crates/keeva_platform/) | 无状态平台原子能力清单、请求回执类型与跨端合约测试 |
 | [`extensions/chrome/`](extensions/chrome/) | Chrome 自动填充扩展与共享 Rust/WASM Noise 加密通信模块 |
 | [`vendor/keepass/`](vendor/keepass/) | 带本地资源上限解析补丁的 `keepass-rs` |
-| [`design/`](design/) | [统一 H5 设计稿](design/keeva-review.html)、[设计令牌](design/tokens.json) 与品牌图形 |
+| [`design/`](design/) | [设计令牌](design/tokens.json)、[图标字形定义](design/glyphs.json) 与品牌图形 |
+| [`installer/`](installer/) | macOS 与 Windows 安装器共享元数据与契约规范 |
 | [`tools/`](tools/) | 令牌生成器、架构门禁、界面规范检查与 macOS / Windows / Android 打包签名脚本 |
-| [`docs/`](docs/) | 长期规范、安全边界与用户指南 |
-
-## 文档导航
-
-| 文档 | 内容 |
-| --- | --- |
-| [用户指南](docs/user-guide.zh-CN.md) | 日常使用、Chrome / Android 自动填充启用、macOS 与 Windows 升级卸载 |
-| [产品边界](docs/product.md) | 产品定位、数据归属与跨功能数据安全不变量 |
-| [架构边界](docs/architecture.md) | 第一原则分层、原子能力清单与跨层传输契约 |
-| [UI 标准](docs/ui.md) · [统一 H5](design/keeva-review.html) | 设计令牌、共享组件、响应式排版与系统菜单 |
-| [测试规则](docs/testing.md) | 测试准入、Makefile 门禁与本地签名配置 |
-| [安全与威胁边界](docs/security-boundaries.md) | 远端来源、自动填充、各端宿主威胁边界与桌面安装器 |
-| [AGENTS.md](AGENTS.md) | 贡献约定、安全边界与检查有效范围说明 |
+| [`AGENTS.md`](AGENTS.md) | 精简仓库开发约定与安全边界 |

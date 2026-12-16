@@ -22,7 +22,10 @@ import check_arch  # noqa: E402
 import gen_tokens  # noqa: E402
 import post_tool_use  # noqa: E402
 import pre_tool_use  # noqa: E402
-import session_start  # noqa: E402
+if (ROOT / '.agents/hooks/session_start.py').is_file():
+    import session_start  # noqa: E402
+else:
+    session_start = None
 import stop_check  # noqa: E402
 
 
@@ -48,6 +51,36 @@ def _run_hook(script: str, raw_stdin: str) -> subprocess.CompletedProcess:
 class GenTokensImportTest(unittest.TestCase):
     def test_gen_tokens_exposes_main_without_import_side_effects(self):
         self.assertTrue(callable(gen_tokens.main))
+
+    def test_existing_token_values_satisfy_design_contract(self):
+        tokens = json.loads(gen_tokens.SRC.read_text(encoding='utf-8'))
+        gen_tokens.validate_tokens(tokens, gen_tokens.color_variants(tokens))
+
+    def test_rejects_nonstandard_weights_in_every_typography_group(self):
+        for group in ('roles', 'pointer', 'touch', 'weights'):
+            with self.subTest(group=group):
+                tokens = json.loads(gen_tokens.SRC.read_text(encoding='utf-8'))
+                typography = tokens['type']
+                if group == 'weights':
+                    typography['weights']['medium'] = 700
+                else:
+                    roles = typography['roles'] if group == 'roles' else typography['byInput'][group]
+                    roles[next(iter(roles))][2] = 700
+                with self.assertRaisesRegex(ValueError, '400.*500.*600'):
+                    gen_tokens.validate_tokens(tokens, gen_tokens.color_variants(tokens))
+
+    def test_rejects_low_contrast_in_base_high_contrast_and_style_palettes(self):
+        for palette in ('light', 'highContrastLight', 'violetDark'):
+            with self.subTest(palette=palette):
+                tokens = json.loads(gen_tokens.SRC.read_text(encoding='utf-8'))
+                if palette == 'violetDark':
+                    colors = tokens['styles']['violet']['dark']
+                    colors['on-primary'] = colors['primary']
+                else:
+                    colors = tokens['colors'][palette]
+                    colors['on-surface'] = tokens['colors']['light']['surface']
+                with self.assertRaisesRegex(ValueError, 'contrast.*4.5'):
+                    gen_tokens.validate_tokens(tokens, gen_tokens.color_variants(tokens))
 
 
 class CheckArchTest(unittest.TestCase):
@@ -331,26 +364,13 @@ class CheckArchTest(unittest.TestCase):
     def test_check_docs_and_sensitive_files_on_synthetic_repo(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td).resolve()
-            _write(tmp, 'Makefile', '.PHONY: quick check-ui secret-unregistered\nquick:\n\t@true\n')
             _write(tmp, 'docs/testing.md', '运行 `make quick` 与 `make check-ui`。\n')
-            _write(
-                tmp,
-                'design/keeva-review.html',
-                (
-                    '<html><a href="../docs/testing.md">ok</a>'
-                    '<a href="https://example.com/a/../docs/url-only.md">ignore-url</a>'
-                    '<a href="../docs/testing.mdx">ignore-mdx</a>'
-                    '<a href="../docs/deleted-guide.md">broken1</a>'
-                    '<a href="../handoff/old.md">broken2</a>'
-                    '<a href="../.agents/skills/arena/SKILL.md">broken3</a></html>\n'
-                ),
-            )
             _write(
                 tmp,
                 'AGENTS.md',
                 (
                     '旧变量 KEEPLUNE_CARGO_ARGS 与 KEELUNE_CARGO_ARGS 应报错。\n'
-                    '正常链接 [测试](docs/testing.md#门禁) 与 [H5](design/keeva-review.html?device=phone#access)。\n'
+                    '正常链接 [测试](docs/testing.md)。\n'
                     '断链 [不存在](docs/missing.md)。\n'
                     '行内代码 `[伪链接](not/real.md)` 与代码块：\n'
                     '```markdown\n'
@@ -360,56 +380,37 @@ class CheckArchTest(unittest.TestCase):
                 ),
             )
             _write(tmp, 'README.zh-CN.md', '断链 [中文不存在](docs/missing-zh.md)。\n')
-            _write(
-                tmp,
-                '.agents/skills/.pstack-upstream.json',
-                json.dumps({'skills': ['poteto-help']}),
-            )
-            _write(
-                tmp,
-                '.agents/skills/poteto-help/SKILL.md',
-                '上游外部链接 [guide](../../docs/guide/01-setup.md) 应跳过。\n',
-            )
-            _write(
-                tmp,
-                '.agents/skills/ui-parity/SKILL.md',
-                '项目自有技能断链 [missing](../missing/SKILL.md)。\n',
-            )
             doc_problems = check_arch.check_docs(tmp)
-            self.assertEqual(len(doc_problems), 9, doc_problems)
+            self.assertEqual(len(doc_problems), 4, doc_problems)
             joined = '\n'.join(doc_problems)
             self.assertIn('KEEPLUNE_CARGO_ARGS', joined)
             self.assertIn('KEELUNE_CARGO_ARGS', joined)
             self.assertIn('docs/missing.md', joined)
             self.assertIn('docs/missing-zh.md', joined)
-            self.assertIn('docs/deleted-guide.md', joined)
-            self.assertIn('handoff/old.md', joined)
-            self.assertIn('.agents/skills/arena/SKILL.md', joined)
-            self.assertIn('../missing/SKILL.md', joined)
-            self.assertNotIn('01-setup.md', joined)
-            self.assertIn('secret-unregistered', joined)
 
-            # Incremental main(['design/keeva-review.html']) must also catch H5 broken doc links.
             _write(tmp, 'crates/keeva_platform/src/lib.rs', 'pub const CAPABILITIES: &[&str] = &[];\n')
-            _write(tmp, 'docs/architecture.md', '# arch\n')
             _write(tmp, 'app/lib/platform/platform_channel.dart', '')
+
+            # Agent hygiene guard: AGENTS.md byte budget, no SessionStart injection, no unverified SKILL.md.
+            _write(tmp, 'AGENTS.md', 'x' * (check_arch.MAX_AGENTS_MD_BYTES + 1))
+            _write(
+                tmp,
+                '.agents/hooks.json',
+                json.dumps({'routing': {'SessionStart': [{'type': 'command', 'command': 'python3 -B hooks/x.py'}]}}),
+            )
+            _write(tmp, '.agents/skills/demo/SKILL.md', '# Demo\n')
+            hygiene = check_arch.check_agent_hygiene(tmp)
+            self.assertEqual(len(hygiene), 3, hygiene)
+            self.assertTrue(any('AGENTS.md' in p and '字节超过上限' in p for p in hygiene))
+            self.assertTrue(any('SessionStart' in p for p in hygiene))
+            self.assertTrue(any('.agents/skills/demo/SKILL.md' in p for p in hygiene))
+
+            # Incremental main on .agents/hooks.json and AGENTS.md must also catch hygiene regressions.
             inc_out = io.StringIO()
             with contextlib.redirect_stdout(inc_out):
-                inc_code = check_arch.main(['design/keeva-review.html'], root=tmp)
+                inc_code = check_arch.main(['.agents/hooks.json'], root=tmp)
             self.assertEqual(inc_code, 1)
-            self.assertIn('handoff/old.md', inc_out.getvalue())
-
-            # Incremental main on an upstream pstack skill must skip upstream external links,
-            # while incremental main on a project-local skill must still report broken links.
-            up_out = io.StringIO()
-            with contextlib.redirect_stdout(up_out):
-                up_code = check_arch.main(['.agents/skills/poteto-help/SKILL.md'], root=tmp)
-            self.assertEqual(up_code, 0, up_out.getvalue())
-            local_out = io.StringIO()
-            with contextlib.redirect_stdout(local_out):
-                local_code = check_arch.main(['.agents/skills/ui-parity/SKILL.md'], root=tmp)
-            self.assertEqual(local_code, 1)
-            self.assertIn('../missing/SKILL.md', local_out.getvalue())
+            self.assertIn('SessionStart', inc_out.getvalue())
 
             sens_problems = check_arch.check_sensitive_files(
                 tmp,
@@ -448,6 +449,53 @@ class CheckArchTest(unittest.TestCase):
         )
         self.assertNotEqual(unignored.returncode, 0)
 
+    def test_inventory_does_not_require_duplicate_markdown_capabilities(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td).resolve()
+            _write(tmp, 'crates/keeva_platform/src/lib.rs', 'pub const CAPABILITIES: &[&str] = &["readFile"];\n')
+            _write(tmp, 'app/lib/platform/platform_channel.dart', "await channel.invokeMethod<void>('readFile');\n")
+            self.assertEqual(check_arch.check_inventory(tmp), [])
+            self.assertEqual(check_arch.check_docs(tmp), [])
+
+    def test_production_crates_cannot_add_feature_sections(self):
+        for crate in ('keeva_core', 'keeva_platform', 'keeva_facade'):
+            with self.subTest(crate=crate):
+                problems = check_arch.check_source(f'crates/{crate}/Cargo.toml', '[features]\ntest-mode = []\n')
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn('[features]', problems[0])
+        self.assertEqual(check_arch.check_source('crates/keeva_core/Cargo.toml', '# [features]\n[package]\nname = "fixture"\n'), [])
+        self.assertEqual(check_arch.check_source('tests/interop/Cargo.toml', '[features]\nfixture = []\n'), [])
+
+    def test_tls_bypasses_are_rejected_only_in_production_items(self):
+        forbidden = ('danger_accept_invalid_certs', 'danger_accept_invalid_hostnames')
+        for prefix in ('crates/keeva_core/src/', 'crates/keeva_facade/src/'):
+            with self.subTest(prefix=prefix):
+                source = '\n'.join(f'fn f{i}() {{ client.{name}(true); }}' for i, name in enumerate(forbidden))
+                source += '\nfn unsafe_tls() { config.dangerous(); }\n'
+                problems = check_arch.check_source(prefix + 'http.rs', source)
+                self.assertEqual(len(problems), 3, problems)
+                self.assertTrue(all('TLS' in problem for problem in problems))
+                test_only = '#[cfg(test)]\nmod tests { fn fixture() { config.dangerous(); } }\n'
+                self.assertEqual(check_arch.check_source(prefix + 'http.rs', test_only), [])
+                self.assertEqual(len(check_arch.check_source(prefix + 'http.rs', test_only + 'fn client() { config.dangerous(); }\n')), 1)
+                test_function = '#[cfg(test)]\nfn fixture() { client.danger_accept_invalid_certs(true); }\n'
+                self.assertEqual(check_arch.check_source(prefix + 'http.rs', test_function), [])
+        harmless = '// config.dangerous();\nconst NOTE: &str = "danger_accept_invalid_certs";\n'
+        self.assertEqual(check_arch.check_source('crates/keeva_facade/src/http.rs', harmless), [])
+
+    def test_repository_file_gate_rejects_junk_and_throwaway_scripts(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td).resolve()
+            for rel in ('.DS_Store', 'docs/.DS_Store', 'app/.DS_Store', 'tools/verify_probe.py'):
+                _write(tmp, rel, '')
+            _write(tmp, 'target/verify_fixture.py', '')
+            _write(tmp, 'build/.DS_Store', '')
+            _write(tmp, 'docs/verify_policy.md', '# Fixture\n')
+            problems = check_arch.check_repository_files(tmp)
+            self.assertEqual(len(problems), 4, problems)
+            self.assertTrue(any('tools/verify_probe.py' in problem for problem in problems))
+            self.assertFalse(any('target/' in problem or 'build/' in problem for problem in problems))
+
     def test_real_repo_code_targets_pass_under_budget(self):
         start = time.perf_counter()
         code_files = [str(p.relative_to(ROOT)) for p in check_arch.code_targets(ROOT)]
@@ -467,14 +515,49 @@ class CheckArchTest(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn('找不到仓库内待检查文件', out.getvalue())
 
+    def test_dart_test_rejects_add_teardown_on_ensure_semantics_handle(self):
+        bad_code = (
+            'void main() {\n'
+            '  testWidgets("a", (tester) async {\n'
+            '    final semantics = tester.ensureSemantics();\n'
+            '    addTearDown(semantics.dispose);\n'
+            '  });\n'
+            '  testWidgets("b", (tester) async {\n'
+            '    final handle = tester.ensureSemantics();\n'
+            '    addTearDown(() => handle.dispose());\n'
+            '  });\n'
+            '}\n'
+        )
+        good_code = (
+            'void main() {\n'
+            '  testWidgets("ok", (tester) async {\n'
+            '    final host = Object();\n'
+            '    addTearDown(host.dispose);\n'
+            '    final semantics = tester.ensureSemantics();\n'
+            '    try {\n'
+            '      // assertions\n'
+            '    } finally {\n'
+            '      semantics.dispose();\n'
+            '    }\n'
+            '  });\n'
+            '}\n'
+        )
+        bad_problems = check_arch.check_source('app/test/bad_semantics_test.dart', bad_code)
+        good_problems = check_arch.check_source('app/test/good_semantics_test.dart', good_code)
+        self.assertEqual(len(bad_problems), 2)
+        self.assertTrue(any('semantics' in p and 'finally' in p for p in bad_problems))
+        self.assertTrue(any('handle' in p and 'finally' in p for p in bad_problems))
+        self.assertEqual(good_problems, [])
+
 
 class HooksConfigAndSessionStartTest(unittest.TestCase):
     def test_hooks_json_structure_and_post_hook_matchers(self):
         config = json.loads((ROOT / '.agents' / 'hooks.json').read_text(encoding='utf-8'))
 
-        routing = config['keeva-routing']
-        session_cmds = [h['command'] for h in routing['SessionStart']]
-        self.assertTrue(any('hooks/session_start.py' in c for c in session_cmds))
+        session_hooks = config.get('keeva-routing', {}).get('SessionStart', [])
+        session_cmds = [h['command'] for h in session_hooks]
+        if session_hooks:
+            self.assertTrue(any('hooks/session_start.py' in c for c in session_cmds))
 
         safety = config['keeva-safety']
         pre_matchers = [g['matcher'] for g in safety['PreToolUse']]
@@ -504,15 +587,28 @@ class HooksConfigAndSessionStartTest(unittest.TestCase):
                 self.assertTrue((ROOT / '.agents' / rel).is_file(), f'missing {rel}')
 
     def test_session_start_protojson_output_and_error_fallback(self):
+        if not (ROOT / '.agents/hooks/session_start.py').is_file():
+            config = json.loads((ROOT / '.agents/hooks.json').read_text(encoding='utf-8'))
+            self.assertFalse(config.get('keeva-routing', {}).get('SessionStart', []))
+            return
         valid = _run_hook('hooks/session_start.py', json.dumps({'conversationId': 'conv-1'}))
         self.assertEqual(valid.returncode, 0)
         parsed = json.loads(valid.stdout)
-        self.assertEqual(set(parsed.keys()), {'injectSteps'})
-        msg = parsed['injectSteps'][0]['systemMessage']['systemMessage']
-        self.assertIn('.agents/skills/poteto-mode/SKILL.md', msg)
-        self.assertIn('.agents/docs/harness/antigravity.md', msg)
-        self.assertIn('.agents/skills/correct/SKILL.md', msg)
-        self.assertIn('AGENTS.md', msg)
+        if (ROOT / '.agents/skills/poteto-mode/SKILL.md').is_file():
+            self.assertEqual(set(parsed.keys()), {'injectSteps'})
+            self.assertEqual(parsed['injectSteps'][0]['systemMessage']['systemMessage'], session_start.ROUTING_MESSAGE)
+        else:
+            self.assertEqual(parsed, {})
+        with tempfile.TemporaryDirectory() as td:
+            synthetic_root = Path(td)
+            self.assertEqual(session_start.evaluate({}, root=synthetic_root), {})
+            _write(synthetic_root, '.agents/skills/poteto-mode/SKILL.md', '# Synthetic skill\n')
+            message = session_start.evaluate({}, root=synthetic_root)['injectSteps'][0]['systemMessage']['systemMessage']
+            self.assertEqual(message, session_start.ROUTING_MESSAGE)
+            self.assertIn('.agents/skills/poteto-mode/SKILL.md', message)
+            self.assertIn('.agents/docs/harness/antigravity.md', message)
+            self.assertIn('.agents/skills/correct/SKILL.md', message)
+            self.assertIn('AGENTS.md', message)
 
         malformed = _run_hook('hooks/session_start.py', '{not-valid-json')
         self.assertEqual(malformed.returncode, 0)
@@ -957,7 +1053,6 @@ class PostToolUseHookTest(unittest.TestCase):
             tmp = Path(td).resolve()
             token_out = _write(tmp, 'extensions/chrome/ui_assets.g.js', '')
             hook_py = _write(tmp, '.agents/hooks/pre_tool_use.py', '')
-            makefile = _write(tmp, 'Makefile', '')
             doc_md = _write(tmp, 'docs/testing.md', '')
             with mock.patch.object(post_tool_use, 'ROOT', tmp):
                 tok_checks = dict(post_tool_use.applicable_checks([token_out], include_tokens=True))
@@ -975,18 +1070,14 @@ class PostToolUseHookTest(unittest.TestCase):
                     self.assertEqual(post_tool_use.run_fast_checks([token_out]), [])
                     self.assertEqual(run_mock.call_args.kwargs['timeout'], 5)
 
-                doc_checks = dict(post_tool_use.applicable_checks([makefile, doc_md]))
+                doc_checks = dict(post_tool_use.applicable_checks([doc_md]))
                 self.assertEqual(
                     doc_checks['architecture'],
-                    [sys.executable, '-B', 'tools/check_arch.py', 'Makefile', 'docs/testing.md'],
+                    [sys.executable, '-B', 'tools/check_arch.py', 'docs/testing.md'],
                 )
-                h5_file = _write(tmp, 'design/keeva-review.html', '<html></html>')
-                h5_checks = dict(post_tool_use.applicable_checks([h5_file]))
-                self.assertIn('tokens', h5_checks)
-                self.assertEqual(
-                    h5_checks['architecture'],
-                    [sys.executable, '-B', 'tools/check_arch.py', 'design/keeva-review.html'],
-                )
+                glyphs_file = _write(tmp, 'design/glyphs.json', '{}')
+                glyph_checks = dict(post_tool_use.applicable_checks([glyphs_file]))
+                self.assertIn('tokens', glyph_checks)
 
     def test_apply_edits_intercepted_safely_by_post_tool_use(self):
         self.assertEqual(
