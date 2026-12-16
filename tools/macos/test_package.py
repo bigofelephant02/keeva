@@ -1,4 +1,5 @@
-"""Inspect a Distribution package without launching or installing its payload."""
+"""Inspect the DMG and embedded installer without launching or installing it."""
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import plistlib
@@ -96,16 +97,48 @@ def inspect_expanded(expanded: Path) -> Path:
     return app
 
 
-def inspect_package(package: Path) -> None:
-    verified = verify_sha256sums(package.parent / 'SHA256SUMS.txt', package.parent)
-    assert package.name in verified, 'Package checksum is missing'
+@contextmanager
+def mounted_disk_image(artifact: Path):
+    with tempfile.TemporaryDirectory() as temp:
+        mount = Path(temp).resolve() / 'mount'
+        mount.mkdir()
+        subprocess.run(['hdiutil', 'attach', '-readonly', '-nobrowse',
+                        '-mountpoint', mount, artifact], check=True)
+        try:
+            yield mount
+        finally:
+            subprocess.run(['hdiutil', 'detach', mount, '-force'], check=True)
+
+
+def inspect_package(artifact: Path, *, expanded_out: Path | None = None) -> None:
+    verified = verify_sha256sums(artifact.parent / 'SHA256SUMS.txt', artifact.parent)
+    assert artifact.name in verified, 'Package checksum is missing'
+    if artifact.suffix == '.dmg':
+        spec = load_spec()
+        with mounted_disk_image(artifact) as mount:
+            visible = sorted(path.name for path in mount.iterdir() if not path.name.startswith('.'))
+            assert visible == [f'{spec.app_name}.pkg'], 'DMG must contain only the PKG installer'
+            volume_icon = mount / '.VolumeIcon.icns'
+            assert volume_icon.is_file() and volume_icon.read_bytes().startswith(b'icns'), 'Missing volume icon'
+            for target in (mount, mount / f'{spec.app_name}.pkg'):
+                flag = subprocess.run(['/usr/bin/GetFileInfo', '-aC', target],
+                                      check=True, capture_output=True, text=True).stdout.strip()
+                assert flag == '1', f'Missing Finder custom icon flag: {target.name}'
+            inspect_pkg_file(mount / f'{spec.app_name}.pkg', expanded_out=expanded_out)
+    elif artifact.suffix == '.pkg':
+        inspect_pkg_file(artifact, expanded_out=expanded_out)
+    else:
+        raise AssertionError('Expected a DMG or PKG artifact')
+
+
+def inspect_pkg_file(package: Path, *, expanded_out: Path | None = None) -> None:
     dominfo = subprocess.run(['installer', '-dominfo', '-pkg', package], check=True, capture_output=True, text=True).stdout.strip()
     assert dominfo == '', f'Unexpected installer domains: {dominfo!r}'
     volinfo = subprocess.run(['installer', '-volinfo', '-pkg', package], check=True, capture_output=True, text=True).stdout.strip()
     assert volinfo == '/', f'Unexpected installer volumes: {volinfo!r}'
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp).resolve()
-        expanded = root / 'expanded'
+        expanded = expanded_out if expanded_out is not None else root / 'expanded'
         subprocess.run(['pkgutil', '--expand-full', package, expanded], check=True)
         app = inspect_expanded(expanded)
         check_development_registration(root, app)
@@ -132,4 +165,4 @@ def check_development_registration(root: Path, app: Path) -> None:
 
 if __name__ == '__main__':
     inspect_package(Path(sys.argv[1]).resolve(strict=True))
-    print('Verified Distribution, resources, signed payload, scripts, manifest and checksums.')
+    print('Verified artifact, Distribution, resources, signed payload, scripts, manifest and checksums.')

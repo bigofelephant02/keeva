@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import plistlib
 import pwd
+import shlex
 import shutil
 import subprocess
 import sys
@@ -26,6 +27,22 @@ from installer.spec import load_spec
 
 
 class MacOSInstallerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.binary_temporary = tempfile.TemporaryDirectory()
+        cls.synthetic_binary = Path(cls.binary_temporary.name) / 'Keeva'
+        try:
+            subprocess.run(['/usr/bin/clang', '-x', 'c', '-', '-o', cls.synthetic_binary],
+                           input='#include <unistd.h>\nint main(void) { sleep(30); return 0; }\n',
+                           text=True, check=True, capture_output=True)
+        except BaseException:
+            cls.binary_temporary.cleanup()
+            raise
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.binary_temporary.cleanup()
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -39,11 +56,12 @@ class MacOSInstallerTest(unittest.TestCase):
             'CFBundleIdentifier': self.spec.host_id, 'CFBundleExecutable': 'Keeva',
             'CFBundleShortVersionString': self.spec.version_short,
             'CFBundleVersion': self.spec.build_number, 'CFBundlePackageType': 'APPL',
+            'CFBundleIconFile': 'AppIcon',
         }))
+        (contents / 'Resources').mkdir()
+        (contents / 'Resources/AppIcon.icns').write_bytes(b'icns\x00\x00\x00\x08')
         executable = contents / 'MacOS/Keeva'
-        subprocess.run(['/usr/bin/clang', '-x', 'c', '-', '-o', executable],
-                       input='#include <unistd.h>\nint main(void) { sleep(30); return 0; }\n',
-                       text=True, check=True, capture_output=True)
+        shutil.copy2(self.synthetic_binary, executable)
         shutil.copyfile(executable, self.app / self.spec.macos.helper_rel_path)
         (self.app / self.spec.macos.helper_rel_path).chmod(0o755)
         self.home = self.root / '合成用户'
@@ -74,6 +92,58 @@ class MacOSInstallerTest(unittest.TestCase):
             stdout = plistlib.dumps(expected)
         return subprocess.CompletedProcess(args, 0, stdout, b'')
 
+    def codesign_and_hdiutil(self, args, **kwargs):
+        """Fake disk/icon operations here; test-package-macos exercises the real DMG."""
+        tool = str(args[0])
+        if tool == '/usr/bin/SetFile':
+            self.assertEqual(list(args[1:3]), ['-a', 'C'])
+            self.assertTrue(Path(args[-1]).is_dir())
+            return subprocess.CompletedProcess(args, 0, b'', b'')
+        if tool == '/usr/bin/GetFileInfo':
+            self.assertEqual(args[1], '-aC')
+            self.assertTrue(Path(args[-1]).exists())
+            return subprocess.CompletedProcess(args, 0, '1\n', '')
+        if tool == '/usr/bin/osascript' and 'setIconForFileOptions' in kwargs.get('input', ''):
+            self.assertEqual(list(args[1:4]), ['-l', 'JavaScript', '-'])
+            self.assertTrue(Path(args[-2]).is_file())
+            self.assertTrue(Path(args[-1]).is_file())
+            return subprocess.CompletedProcess(args, 0, 'ok\n', '')
+        if tool != 'hdiutil':
+            return self.codesign_only(args, **kwargs)
+        action = args[1]
+        sidecar = self.root / 'fake-image-contents'
+        if action == 'create':
+            source = Path(args[args.index('-srcfolder') + 1])
+            self.assertEqual(sorted(path.name for path in source.iterdir()), ['.VolumeIcon.icns', 'Keeva.pkg'])
+            self.assertEqual(args[args.index('-format') + 1], 'UDRW')
+            sidecar.mkdir()
+            for name in ('.VolumeIcon.icns', 'Keeva.pkg'):
+                shutil.copyfile(source / name, sidecar / name)
+            shutil.copyfile(source / 'Keeva.pkg', Path(args[-1]))
+        elif action == 'attach':
+            self.assertIn('-nobrowse', args)
+            if '-readwrite' in args:
+                self.assertIn('-noverify', args)
+            else:
+                self.assertIn('-readonly', args)
+                self.assertNotIn('-noverify', args)
+            mount = Path(args[args.index('-mountpoint') + 1])
+            self.assertEqual(Path(args[-1]).read_bytes(), (sidecar / 'Keeva.pkg').read_bytes())
+            for name in ('.VolumeIcon.icns', 'Keeva.pkg'):
+                shutil.copyfile(sidecar / name, mount / name)
+        elif action == 'detach':
+            mount = Path(args[2])
+            self.assertIn('-force', args)
+            self.assertEqual(sorted(path.name for path in mount.iterdir()), ['.VolumeIcon.icns', 'Keeva.pkg'])
+            for name in ('.VolumeIcon.icns', 'Keeva.pkg'):
+                (mount / name).unlink()
+        elif action == 'convert':
+            self.assertEqual(args[args.index('-format') + 1], 'UDZO')
+            shutil.copyfile(Path(args[2]), Path(args[args.index('-o') + 1]))
+        else:
+            raise AssertionError(f'Unexpected disk image action: {action}')
+        return subprocess.CompletedProcess(args, 0, b'', b'')
+
     def scripts(self, spec=None):
         directory = self.root / 'scripts'
         package.generate_scripts(directory, spec or self.spec)
@@ -91,24 +161,41 @@ class MacOSInstallerTest(unittest.TestCase):
         return self.real_run([script], env=env or self.environment, capture_output=True, text=True)
 
     def test_real_distribution_round_trip_and_checksum_tampering(self):
-        output = self.root / '输出' / 'Keeva.pkg'
-        with patch.object(package.subprocess, 'run', side_effect=self.codesign_only) as calls:
+        output = self.root / '输出' / 'Keeva.dmg'
+        expanded = self.root / 'expanded'
+        # Both modules use the same subprocess module, so this patches both call paths.
+        with patch.object(package.subprocess, 'run', side_effect=self.codesign_and_hdiutil) as calls:
             package.build(self.app, output, None, None)
-            test_package.inspect_package(output)
+            test_package.inspect_package(output, expanded_out=expanded)
         commands = [call.args[0] for call in calls.call_args_list]
         self.assertTrue(any(str(command[0]) == 'pkgbuild' for command in commands))
         product = next(command for command in commands if str(command[0]) == 'productbuild')
         self.assertIn('--distribution', product)
         self.assertIn('--resources', product)
         self.assertNotIn('--sign', product)
+        image = next(command for command in commands if str(command[0]) == 'hdiutil' and command[1] == 'create')
+        self.assertEqual(image[image.index('-format') + 1], 'UDRW')
+        self.assertEqual(image[image.index('-fs') + 1], 'HFS+')
+        self.assertEqual(image[image.index('-volname') + 1], self.spec.app_name)
+        disk_actions = [command[1] for command in commands if str(command[0]) == 'hdiutil']
+        self.assertEqual(disk_actions, ['create', 'attach', 'detach', 'convert', 'attach', 'detach'])
+        convert = next(command for command in commands if str(command[0]) == 'hdiutil' and command[1] == 'convert')
+        self.assertEqual(convert[convert.index('-format') + 1], 'UDZO')
+        flags = [command for command in commands if str(command[0]) == '/usr/bin/SetFile']
+        self.assertEqual(len(flags), 1)
+        self.assertEqual(list(flags[0][1:3]), ['-a', 'C'])
+        icon_calls = [call for call in calls.call_args_list
+                      if 'setIconForFileOptions' in call.kwargs.get('input', '')]
+        self.assertEqual([Path(call.args[0][-1]).name for call in icon_calls], ['Keeva.pkg', 'Keeva.dmg'])
+        icon_checks = [command for command in commands if str(command[0]) == '/usr/bin/GetFileInfo']
+        self.assertEqual(len(icon_checks), 2)
+        self.assertTrue(all(command[1] == '-aC' for command in icon_checks))
         verifications = [command for command in commands if str(command[0]) == 'codesign' and '--verify' in command]
         self.assertEqual(len(verifications), 4)
         for command in verifications:
             for flag in ('--deep', '--strict', '-R'):
                 self.assertIn(flag, command)
         self.assertEqual(verify_sha256sums(output.parent / 'SHA256SUMS.txt', output.parent), [output.name])
-        expanded = self.root / 'expanded'
-        self.real_run(['pkgutil', '--expand-full', output, expanded], check=True)
         component = expanded / 'Keeva-component.pkg'
         info = ET.parse(component / 'PackageInfo').getroot()
         bundle = info.find('bundle')
@@ -119,7 +206,9 @@ class MacOSInstallerTest(unittest.TestCase):
         self.assertEqual(info.find('./strict-identifier/bundle').get('id'), self.spec.host_id)
         self.assertIsNone(info.find('./relocate/bundle'))
         for name in ('preinstall', 'postinstall'):
-            self.assertEqual((component / 'Scripts' / name).stat().st_mode & 0o777, 0o755)
+            script = component / 'Scripts' / name
+            self.assertEqual(script.stat().st_mode & 0o777, 0o755)
+            self.real_run(['/bin/sh', '-n', script], check=True)
         postinstall = component / 'Scripts/postinstall'
         self.write_legacy()
         other = self.write_legacy(self.other_manifest)
@@ -156,12 +245,16 @@ class MacOSInstallerTest(unittest.TestCase):
 
     def test_preinstall_blocks_running_app_without_killing_it(self):
         spec = replace(self.spec, macos=replace(self.spec.macos, install_app_path=str(self.app)))
-        script = self.scripts(spec) / 'preinstall'
-        idle = self.execute(script)
+        scripts = self.scripts(spec)
+        for name in ('preinstall', 'postinstall'):
+            self.real_run(['/bin/sh', '-n', scripts / name], check=True)
+        script = scripts / 'preinstall'
+        environment = dict(self.environment, COMMAND_LINE_INSTALL='1')
+        idle = self.execute(script, environment)
         self.assertEqual(idle.returncode, 0, idle.stderr)
         with subprocess.Popen([self.app / 'Contents/MacOS/Keeva', '30']) as process:
             try:
-                conflict = self.execute(script)
+                conflict = self.execute(script, environment)
                 self.assertNotEqual(conflict.returncode, 0)
                 self.assertIn(self.spec.copy['conflict_message'], conflict.stderr)
                 self.assertIsNone(process.poll(), 'preinstall must not kill the running app')
@@ -170,6 +263,56 @@ class MacOSInstallerTest(unittest.TestCase):
                 process.wait(timeout=5)
         retry = self.execute(script)
         self.assertEqual(retry.returncode, 0, retry.stderr)
+
+    def test_preinstall_confirmation_cancels_or_closes_main_and_helper(self):
+        spec = replace(self.spec, macos=replace(self.spec.macos, install_app_path=str(self.app)))
+        original = (self.scripts(spec) / 'preinstall').read_text(encoding='utf-8')
+        for choice in ('cancel', 'close'):
+            with self.subTest(choice=choice):
+                prompt = self.root / f'prompt-{choice}'
+                arguments = self.root / f'prompt-{choice}-arguments'
+                prompt.write_text(
+                    '#!/bin/sh\n'
+                    f'printf "%s\\n" "$@" > {shlex.quote(str(arguments))}\n'
+                    '/bin/cat >/dev/null\n'
+                    f'printf "%s\\n" {shlex.quote(choice)}\n',
+                    encoding='utf-8',
+                )
+                prompt.chmod(0o755)
+                script = self.root / f'preinstall-{choice}'
+                script.write_text(original.replace('/usr/bin/osascript', shlex.quote(str(prompt))),
+                                  encoding='utf-8')
+                script.chmod(0o755)
+                environment = dict(self.environment)
+                environment.pop('COMMAND_LINE_INSTALL', None)
+                unrelated = self.root / 'other-app' / 'Keeva'
+                unrelated.parent.mkdir(exist_ok=True)
+                shutil.copyfile(self.app / 'Contents/MacOS/Keeva', unrelated)
+                unrelated.chmod(0o755)
+                with subprocess.Popen([self.app / 'Contents/MacOS/Keeva']) as main, \
+                        subprocess.Popen([self.app / spec.macos.helper_rel_path]) as helper, \
+                        subprocess.Popen([unrelated]) as other:
+                    try:
+                        result = self.execute(script, environment)
+                        self.assertEqual(arguments.read_text().splitlines()[-4:], [
+                            spec.copy['conflict_title'], spec.copy['macos_conflict_prompt'],
+                            spec.copy['macos_conflict_close_button'], spec.copy['macos_conflict_cancel_button'],
+                        ])
+                        self.assertIsNone(other.poll(), 'Other installation paths must not be terminated')
+                        if choice == 'cancel':
+                            self.assertNotEqual(result.returncode, 0)
+                            self.assertIn(spec.copy['conflict_message'], result.stderr)
+                            self.assertIsNone(main.poll())
+                            self.assertIsNone(helper.poll())
+                        else:
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertIsNotNone(main.wait(timeout=5))
+                            self.assertIsNotNone(helper.wait(timeout=5))
+                    finally:
+                        for process in (main, helper, other):
+                            if process.poll() is None:
+                                process.terminate()
+                            process.wait(timeout=5)
 
     def test_postinstall_preserves_unrelated_malformed_and_unsafe_manifests(self):
         script = self.scripts() / 'postinstall'
@@ -273,6 +416,8 @@ class MacOSInstallerTest(unittest.TestCase):
                 self.assertFalse(output.exists())
         with self.assertRaisesRegex(SystemExit, 'Notarization requires INSTALLER_IDENTITY'):
             package.build(self.app, output, None, 'synthetic-profile')
+        with self.assertRaisesRegex(SystemExit, 'Expected a .dmg or .pkg output path'):
+            package.build(self.app, self.root / 'rejected.zip', None, None)
 
     def test_uninstall_script_matches_spec_and_terminates_parent_symlink_loop(self):
         script = (TOOLS / 'macos/uninstall.sh').read_text(encoding='utf-8')
