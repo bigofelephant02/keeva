@@ -1,5 +1,5 @@
 import 'package:keeva/src/rust/api/remote.dart';
-// 欢迎页与解锁页的提示文案，对齐 H5 access-view（design/keeva-review.html）。
+// 欢迎页与解锁页的提示文案契约测试。
 
 import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';

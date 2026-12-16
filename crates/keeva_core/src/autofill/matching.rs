@@ -200,4 +200,16 @@ mod tests {
         assert!(https_entry.is_https());
         assert_eq!(http_target.classify_parsed(&https_entry), None);
     }
+
+    #[test]
+    fn mixed_http_top_https_frame_target_preserves_existing_consumer_behavior() {
+        let target = Target::new("http://example.com", "https://app.example.com").unwrap();
+        assert_eq!(target.origin_str(), "https://app.example.com");
+        assert_eq!(
+            target.classify("https://app.example.com/login"),
+            Some(Exact)
+        );
+        assert_eq!(target.classify("https://example.com/login"), Some(Domain));
+        assert_eq!(target.classify("http://app.example.com/login"), Some(Exact));
+    }
 }

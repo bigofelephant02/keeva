@@ -1,6 +1,8 @@
 //! Keeva 业务核心：规则、会话、epoch/generation 撤销。
 //! 使用 keepass-rs 模型。加密候选只接受能验证无损往返的内容。
 
+#![forbid(unsafe_code)]
+
 pub mod autofill;
 pub use autofill::system::{
     OWN_ANDROID_PACKAGE, PRIVILEGED_ANDROID_BROWSERS_JSON, SystemAssistNode, SystemCallingOrigin,

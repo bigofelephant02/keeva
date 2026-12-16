@@ -13,92 +13,172 @@ fn is_valid_fingerprint(fp: &str) -> bool {
 }
 
 fn allows_vault_id(op: DiagnosticOp) -> bool {
-    !matches!(
-        op,
-        DiagnosticOp::SettingsSave | DiagnosticOp::DiagnosticExport | DiagnosticOp::DiagnosticClear
-    )
+    match op {
+        DiagnosticOp::StartupRestore
+        | DiagnosticOp::OpenVault
+        | DiagnosticOp::RetryVault
+        | DiagnosticOp::ReauthorizeVault
+        | DiagnosticOp::ReloadVault
+        | DiagnosticOp::ChooseKeyFile
+        | DiagnosticOp::CreateVault
+        | DiagnosticOp::UnlockPassword
+        | DiagnosticOp::UnlockQuick
+        | DiagnosticOp::QuickUnlockEnroll
+        | DiagnosticOp::QuickUnlockDisable
+        | DiagnosticOp::Lock
+        | DiagnosticOp::CloseWindow
+        | DiagnosticOp::Quit
+        | DiagnosticOp::SafeSave
+        | DiagnosticOp::ClipboardWrite
+        | DiagnosticOp::ClipboardClear
+        | DiagnosticOp::AttachmentExport
+        | DiagnosticOp::VaultImport
+        | DiagnosticOp::VaultExport => true,
+        DiagnosticOp::SettingsSave
+        | DiagnosticOp::DiagnosticExport
+        | DiagnosticOp::DiagnosticClear => false,
+    }
 }
 
 fn allows_related_op_id(op: DiagnosticOp) -> bool {
-    matches!(
-        op,
+    match op {
         DiagnosticOp::StartupRestore
-            | DiagnosticOp::RetryVault
-            | DiagnosticOp::ReauthorizeVault
-            | DiagnosticOp::ReloadVault
-            | DiagnosticOp::UnlockPassword
-            | DiagnosticOp::UnlockQuick
-    )
+        | DiagnosticOp::RetryVault
+        | DiagnosticOp::ReauthorizeVault
+        | DiagnosticOp::ReloadVault
+        | DiagnosticOp::UnlockPassword
+        | DiagnosticOp::UnlockQuick => true,
+        DiagnosticOp::OpenVault
+        | DiagnosticOp::ChooseKeyFile
+        | DiagnosticOp::CreateVault
+        | DiagnosticOp::QuickUnlockEnroll
+        | DiagnosticOp::QuickUnlockDisable
+        | DiagnosticOp::Lock
+        | DiagnosticOp::CloseWindow
+        | DiagnosticOp::Quit
+        | DiagnosticOp::SafeSave
+        | DiagnosticOp::ClipboardWrite
+        | DiagnosticOp::ClipboardClear
+        | DiagnosticOp::AttachmentExport
+        | DiagnosticOp::VaultImport
+        | DiagnosticOp::VaultExport
+        | DiagnosticOp::SettingsSave
+        | DiagnosticOp::DiagnosticExport
+        | DiagnosticOp::DiagnosticClear => false,
+    }
 }
 
 fn allows_identity_fingerprint(op: DiagnosticOp) -> bool {
-    matches!(
-        op,
+    match op {
         DiagnosticOp::StartupRestore
-            | DiagnosticOp::OpenVault
-            | DiagnosticOp::RetryVault
-            | DiagnosticOp::ReauthorizeVault
-            | DiagnosticOp::ReloadVault
-            | DiagnosticOp::CreateVault
-            | DiagnosticOp::UnlockPassword
-            | DiagnosticOp::UnlockQuick
-            | DiagnosticOp::SafeSave
-    )
+        | DiagnosticOp::OpenVault
+        | DiagnosticOp::RetryVault
+        | DiagnosticOp::ReauthorizeVault
+        | DiagnosticOp::ReloadVault
+        | DiagnosticOp::CreateVault
+        | DiagnosticOp::UnlockPassword
+        | DiagnosticOp::UnlockQuick
+        | DiagnosticOp::SafeSave => true,
+        DiagnosticOp::ChooseKeyFile
+        | DiagnosticOp::QuickUnlockEnroll
+        | DiagnosticOp::QuickUnlockDisable
+        | DiagnosticOp::Lock
+        | DiagnosticOp::CloseWindow
+        | DiagnosticOp::Quit
+        | DiagnosticOp::ClipboardWrite
+        | DiagnosticOp::ClipboardClear
+        | DiagnosticOp::AttachmentExport
+        | DiagnosticOp::VaultImport
+        | DiagnosticOp::VaultExport
+        | DiagnosticOp::SettingsSave
+        | DiagnosticOp::DiagnosticExport
+        | DiagnosticOp::DiagnosticClear => false,
+    }
 }
 
 fn allows_system_error(op: DiagnosticOp, outcome: DiagnosticOutcome) -> bool {
-    !matches!(
-        op,
+    let op_allowed = match op {
+        DiagnosticOp::StartupRestore
+        | DiagnosticOp::OpenVault
+        | DiagnosticOp::RetryVault
+        | DiagnosticOp::ReauthorizeVault
+        | DiagnosticOp::ReloadVault
+        | DiagnosticOp::ChooseKeyFile
+        | DiagnosticOp::CreateVault
+        | DiagnosticOp::UnlockPassword
+        | DiagnosticOp::UnlockQuick
+        | DiagnosticOp::QuickUnlockEnroll
+        | DiagnosticOp::QuickUnlockDisable
+        | DiagnosticOp::SafeSave
+        | DiagnosticOp::ClipboardWrite
+        | DiagnosticOp::ClipboardClear
+        | DiagnosticOp::AttachmentExport
+        | DiagnosticOp::VaultImport
+        | DiagnosticOp::VaultExport
+        | DiagnosticOp::DiagnosticExport => true,
         DiagnosticOp::Lock
-            | DiagnosticOp::CloseWindow
-            | DiagnosticOp::Quit
-            | DiagnosticOp::SettingsSave
-            | DiagnosticOp::DiagnosticClear
-    ) && matches!(
-        outcome,
+        | DiagnosticOp::CloseWindow
+        | DiagnosticOp::Quit
+        | DiagnosticOp::SettingsSave
+        | DiagnosticOp::DiagnosticClear => false,
+    };
+    let outcome_allowed = match outcome {
         DiagnosticOutcome::Failed
-            | DiagnosticOutcome::Cancelled
-            | DiagnosticOutcome::Revoked
-            | DiagnosticOutcome::Uncertain
-            | DiagnosticOutcome::Unresolved
-    )
+        | DiagnosticOutcome::Cancelled
+        | DiagnosticOutcome::Revoked
+        | DiagnosticOutcome::Uncertain
+        | DiagnosticOutcome::Unresolved => true,
+        DiagnosticOutcome::Started
+        | DiagnosticOutcome::Succeeded
+        | DiagnosticOutcome::Blocked
+        | DiagnosticOutcome::Skipped
+        | DiagnosticOutcome::ConfirmRequired
+        | DiagnosticOutcome::Waiting
+        | DiagnosticOutcome::Allowed => false,
+    };
+    op_allowed && outcome_allowed
 }
 
 fn filter_meta_for_op(op: DiagnosticOp, mut meta: DiagnosticMeta) -> Option<DiagnosticMeta> {
-    if !matches!(
-        op,
+    let (allow_kdbx_kdf, allow_quick, allow_key_file, allow_writable, allow_can_save) = match op {
         DiagnosticOp::StartupRestore
-            | DiagnosticOp::OpenVault
-            | DiagnosticOp::RetryVault
-            | DiagnosticOp::ReauthorizeVault
-            | DiagnosticOp::ReloadVault
-            | DiagnosticOp::CreateVault
-    ) {
+        | DiagnosticOp::OpenVault
+        | DiagnosticOp::RetryVault
+        | DiagnosticOp::ReauthorizeVault
+        | DiagnosticOp::ReloadVault => (true, false, false, true, false),
+        DiagnosticOp::CreateVault => (true, false, true, false, false),
+        DiagnosticOp::UnlockPassword | DiagnosticOp::UnlockQuick => {
+            (false, true, true, true, false)
+        }
+        DiagnosticOp::CloseWindow | DiagnosticOp::Quit => (false, false, false, false, true),
+        DiagnosticOp::ChooseKeyFile
+        | DiagnosticOp::QuickUnlockEnroll
+        | DiagnosticOp::QuickUnlockDisable
+        | DiagnosticOp::Lock
+        | DiagnosticOp::SafeSave
+        | DiagnosticOp::ClipboardWrite
+        | DiagnosticOp::ClipboardClear
+        | DiagnosticOp::AttachmentExport
+        | DiagnosticOp::VaultImport
+        | DiagnosticOp::VaultExport
+        | DiagnosticOp::SettingsSave
+        | DiagnosticOp::DiagnosticExport
+        | DiagnosticOp::DiagnosticClear => (false, false, false, false, false),
+    };
+    if !allow_kdbx_kdf {
         meta.kdbx_minor = None;
         meta.kdf = None;
     }
-    if !matches!(op, DiagnosticOp::UnlockPassword | DiagnosticOp::UnlockQuick) {
+    if !allow_quick {
         meta.quick = None;
     }
-    if !matches!(
-        op,
-        DiagnosticOp::UnlockPassword | DiagnosticOp::UnlockQuick | DiagnosticOp::CreateVault
-    ) {
+    if !allow_key_file {
         meta.has_key_file = None;
     }
-    if !matches!(
-        op,
-        DiagnosticOp::StartupRestore
-            | DiagnosticOp::OpenVault
-            | DiagnosticOp::RetryVault
-            | DiagnosticOp::ReauthorizeVault
-            | DiagnosticOp::ReloadVault
-            | DiagnosticOp::UnlockPassword
-            | DiagnosticOp::UnlockQuick
-    ) {
+    if !allow_writable {
         meta.writable = None;
     }
-    if !matches!(op, DiagnosticOp::CloseWindow | DiagnosticOp::Quit) {
+    if !allow_can_save {
         meta.can_save = None;
     }
     (!meta.is_empty()).then_some(meta)
@@ -126,13 +206,11 @@ pub(super) fn sanitize_record(record: &mut DiagnosticRecord) {
 }
 
 pub(super) fn parse_complete_line(chunk: &[u8]) -> Option<DiagnosticRecord> {
-    if !chunk.ends_with(b"\n") {
+    let without_lf = chunk.strip_suffix(b"\n")?;
+    let body = without_lf.strip_suffix(b"\r").unwrap_or(without_lf);
+    if body.contains(&b'\n') || body.contains(&b'\r') {
         return None;
     }
-    let body = chunk
-        .strip_suffix(b"\n")?
-        .strip_suffix(b"\r")
-        .unwrap_or_else(|| chunk.strip_suffix(b"\n").unwrap_or(chunk));
     let text = std::str::from_utf8(body).ok()?.trim();
     if text.is_empty() {
         return None;

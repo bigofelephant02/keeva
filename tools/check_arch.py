@@ -4,6 +4,7 @@ Usage: python3 -B tools/check_arch.py [repo-relative files ...]
 The Rust contract tests remain authoritative for cross-platform dispatch parity.
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -126,7 +127,6 @@ INLINE_CODE = re.compile(r'(`+)(?!`)(.*?)(?<!`)\1(?!`)', re.S)
 HTML_COMMENT = re.compile(r'<!--.*?-->', re.S)
 MD_LINK = re.compile(r'\[[^\[\]\n]*\]\(([^)\n]+)\)')
 URI_SCHEME = re.compile(r'^[a-zA-Z][a-zA-Z0-9+.-]*:')
-HTML_DOC_REF = re.compile(r'(?<![A-Za-z0-9_./:-])\.\./(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.md(?![A-Za-z0-9_-])')
 
 
 def _blank_preserving_newlines(value):
@@ -278,6 +278,27 @@ def count_test_skips(rel_posix, raw):
     return len(pattern.findall(mask(raw, **mask_kwargs)))
 
 
+def _production_rust(raw):
+    """Preserve locations while excluding items guarded by exactly cfg(test)."""
+    code = mask(raw, rust=True)
+    chars = list(code)
+    for attribute in re.finditer(r'#\s*\[\s*cfg\s*\(\s*test\s*\)\s*\]', code):
+        opening = code.find('{', attribute.end())
+        semicolon = code.find(';', attribute.end())
+        if semicolon >= 0 and (opening < 0 or semicolon < opening):
+            end = semicolon + 1
+        elif opening >= 0:
+            depth = 1
+            end = opening + 1
+            while end < len(code) and depth:
+                depth += (code[end] == '{') - (code[end] == '}')
+                end += 1
+        else:
+            continue
+        chars[attribute.start():end] = _blank_preserving_newlines(code[attribute.start():end])
+    return ''.join(chars)
+
+
 def check_source(relative, raw):
     """Check one source without accessing vaults or parsing decrypted data."""
     problems = []
@@ -427,6 +448,21 @@ def check_source(relative, raw):
         for match in re.finditer(r'\bconsole\s*\.\s*(?:log|debug|info|warn|error)\b', mask(raw, js=True)):
             report(match.start(), 'Chrome 扩展源码禁止调用 console.log/debug/info/warn/error，防止控制台泄露字段或配对数据；请移除调试日志或返回结构化错误')
 
+    if relative in {
+        'crates/keeva_core/Cargo.toml',
+        'crates/keeva_facade/Cargo.toml',
+        'crates/keeva_platform/Cargo.toml',
+    }:
+        for match in re.finditer(r'^\s*\[\s*features\s*\]', _mask_toml_comments(raw), re.M):
+            report(match.start(), '生产 crate 禁止新增 [features] 产品开关；合成 fixture 放测试代码，不扩展生产 feature 表面')
+
+    if relative.startswith(('crates/keeva_core/src/', 'crates/keeva_facade/src/')) and relative.endswith('.rs'):
+        for match in re.finditer(
+            r'\bdanger_accept_invalid_(?:certs|hostnames)\s*\(|\.\s*dangerous\s*\(',
+            _production_rust(raw),
+        ):
+            report(match.start(), '生产 TLS 禁止绕过证书验证；使用 keeva_facade 的系统证书校验传输，测试 fixture 限 #[cfg(test)]')
+
     # 5. All-platform zero-skipped-tests static gate
     skip_rule = test_skip_rule(relative)
     if skip_rule is not None:
@@ -436,33 +472,54 @@ def check_source(relative, raw):
             for match in pattern.finditer(code):
                 report(match.start(), message)
 
+    # 6. Flutter widget test ensureSemantics() handles must dispose inside test body (try/finally),
+    # because addTearDown runs after Flutter's _verifySemanticsHandlesWereDisposed assertion.
+    if relative.endswith('.dart') and (
+        relative.startswith(('app/test/', 'test/', 'app/integration_test/', 'integration_test/'))
+        or '/test/' in relative
+        or '/integration_test/' in relative
+    ) and 'ensureSemantics' in raw and 'addTearDown' in raw:
+        masked_dart = mask(raw)
+        handles = {
+            m[1]
+            for m in re.finditer(
+                r'\b(?:final|var|SemanticsHandle)\s+([A-Za-z_]\w*)\s*=\s*[^;\n]*\.ensureSemantics\s*\(',
+                masked_dart,
+            )
+        }
+        for handle in sorted(handles):
+            pat = re.compile(
+                rf'\baddTearDown\s*\(\s*(?:{re.escape(handle)}\s*\.\s*dispose\b|'
+                rf'\(\s*\)\s*(?:=>|\{{[^}}]*)\s*{re.escape(handle)}\s*\.\s*dispose\s*\()'
+            )
+            for match in pat.finditer(masked_dart):
+                report(
+                    match.start(),
+                    f'禁止用 addTearDown 释放 ensureSemantics() 句柄 {handle}；改用 try {{ ... }} finally {{ {handle}.dispose(); }}',
+                )
+
     return problems
 
 
 def check_inventory(root=ROOT):
     """Exact registration check against CAPABILITIES + explicit UI/fill channel whitelists."""
     lib_path = root / 'crates/keeva_platform/src/lib.rs'
-    docs_path = root / 'docs/architecture.md'
     dart_path = root / 'app/lib/platform/platform_channel.dart'
     if not lib_path.is_file():
         return ['crates/keeva_platform/src/lib.rs:1: 找不到 CAPABILITIES 清单；请在 crates/keeva_platform/src/lib.rs 声明 pub const CAPABILITIES']
     source = lib_path.read_text(encoding='utf-8')
-    docs = docs_path.read_text(encoding='utf-8') if docs_path.is_file() else ''
     dart = dart_path.read_text(encoding='utf-8') if dart_path.is_file() else ''
     declaration = re.search(r'\bCAPABILITIES\s*:[^=]+?=\s*&\[(.*?)\];', source, re.S)
     if declaration is None:
         return ['crates/keeva_platform/src/lib.rs:1: 找不到 CAPABILITIES 清单；请在 crates/keeva_platform/src/lib.rs 声明 pub const CAPABILITIES']
     problems = []
     capabilities = re.findall(r'"([^"\n]+)"', declaration[1])
-    for method in capabilities:
-        if not re.search(r'\b' + re.escape(method) + r'\b', docs):
-            problems.append(f'docs/architecture.md:1: 原子能力 {method} 未登记；请先在 docs/architecture.md 能力清单登记后再改代码')
     registered = set(capabilities) | UI_CHANNEL_METHODS
     for match in CHANNEL_CALL.finditer(mask(dart, strings=False)):
         if match[1] not in registered:
             line = dart.count('\n', 0, match.start()) + 1
             problems.append(
-                f'app/lib/platform/platform_channel.dart:{line}: 通道方法 {match[1]} 未登记；请先在 docs/architecture.md 与 CAPABILITIES（或 UI_CHANNEL_METHODS）登记并更新 contract.rs',
+                f'app/lib/platform/platform_channel.dart:{line}: 通道方法 {match[1]} 未登记；请在 crates/keeva_platform/src/lib.rs 的 CAPABILITIES（或 UI_CHANNEL_METHODS）登记并更新 contract.rs',
             )
     fill_path = root / 'app/lib/platform/android_fill_bridge.dart'
     if fill_path.is_file():
@@ -471,7 +528,7 @@ def check_inventory(root=ROOT):
             if match[1] not in ANDROID_FILL_METHODS:
                 line = fill_dart.count('\n', 0, match.start()) + 1
                 problems.append(
-                    f'app/lib/platform/android_fill_bridge.dart:{line}: 系统填充通道方法 {match[1]} 未登记；请在 docs/architecture.md、contract.rs 与 check_arch.py ANDROID_FILL_METHODS 同步登记',
+                    f'app/lib/platform/android_fill_bridge.dart:{line}: 系统填充通道方法 {match[1]} 未登记；请在 contract.rs 与 check_arch.py ANDROID_FILL_METHODS 同步登记',
                 )
     return problems
 
@@ -521,26 +578,39 @@ def check_markdown(relative, raw, root=ROOT):
     return problems
 
 
-def _upstream_pstack_skills(root=ROOT):
-    manifest = root / '.agents/skills/.pstack-upstream.json'
-    if not manifest.is_file():
-        return frozenset()
-    try:
-        data = json.loads(manifest.read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return frozenset()
-    skills = data.get('skills') if isinstance(data, dict) else None
-    if not isinstance(skills, list):
-        return frozenset()
-    return frozenset(name for name in skills if isinstance(name, str) and name)
+MAX_AGENTS_MD_BYTES = 1024
 
 
-def _is_upstream_pstack_md(rel_posix, upstream):
-    if not upstream or not rel_posix.startswith('.agents/skills/'):
-        return False
-    tail = rel_posix[len('.agents/skills/'):]
-    top = tail.split('/', 1)[0]
-    return top in upstream
+def check_agent_hygiene(root=ROOT):
+    """Guard against agent-context bloat: byte budget on AGENTS.md, no SessionStart injection or unverified skills."""
+    problems = []
+    agents_md = root / 'AGENTS.md'
+    if agents_md.is_file():
+        size = len(agents_md.read_bytes())
+        if size > MAX_AGENTS_MD_BYTES:
+            problems.append(
+                f'AGENTS.md:1: AGENTS.md 体积 {size} 字节超过上限 {MAX_AGENTS_MD_BYTES} 字节；请优先将规则下沉为类型、门禁或测试，保持根规则精简',
+            )
+    hooks_json = root / '.agents/hooks.json'
+    if hooks_json.is_file():
+        try:
+            config = json.loads(hooks_json.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            config = {}
+        if isinstance(config, dict):
+            for group_name, group in config.items():
+                if isinstance(group, dict) and group.get('SessionStart'):
+                    problems.append(
+                        f'.agents/hooks.json:1: 禁止在 {group_name} 中配置 SessionStart 提示词注入；约束请下沉为门禁或测试',
+                    )
+    skills_dir = root / '.agents/skills'
+    if skills_dir.is_dir():
+        for skill_md in sorted(skills_dir.rglob('SKILL.md')):
+            rel = skill_md.relative_to(root).as_posix()
+            problems.append(
+                f'{rel}:1: 仓库默认禁止新增常驻 SKILL.md；高频流程优先封装为 Makefile 命令、脚本或门禁，确需技能须先过消融验证',
+            )
+    return problems
 
 
 def doc_targets(root=ROOT):
@@ -554,81 +624,27 @@ def doc_targets(root=ROOT):
         found.extend(sorted(docs_dir.rglob('*.md')))
     skills_dir = root / '.agents/skills'
     if skills_dir.is_dir():
-        upstream = _upstream_pstack_skills(root)
-        for path in sorted(skills_dir.rglob('*.md')):
-            rel = path.relative_to(root).as_posix()
-            if _is_upstream_pstack_md(rel, upstream):
-                continue
-            found.append(path)
+        found.extend(sorted(skills_dir.rglob('*.md')))
     return found
 
 
-def check_makefile_phony(root=ROOT):
-    makefile = root / 'Makefile'
-    testing_doc = root / 'docs/testing.md'
-    if not (makefile.is_file() and testing_doc.is_file()):
-        return []
-    mk_raw = makefile.read_text(encoding='utf-8')
-    testing_raw = testing_doc.read_text(encoding='utf-8')
-    problems = []
-    seen = set()
-    # Join backslash line continuations while preserving starting line numbers.
-    lines = mk_raw.splitlines()
-    idx = 0
-    while idx < len(lines):
-        start_line = idx + 1
-        logical = lines[idx]
-        while logical.endswith('\\') and idx + 1 < len(lines):
-            idx += 1
-            logical = logical[:-1] + ' ' + lines[idx]
-        logical = logical.split('#', 1)[0].strip()
-        if logical.startswith('.PHONY:'):
-            for target in logical[len('.PHONY:'):].split():
-                if target in seen:
-                    continue
-                seen.add(target)
-                if not re.search(r'(?<![\w-])' + re.escape(target) + r'(?![\w-])', testing_raw):
-                    problems.append(
-                        f'Makefile:{start_line}: .PHONY 目标 {target} 未在 docs/testing.md 登记；请在 docs/testing.md「4. 门禁」补充说明',
-                    )
-        idx += 1
-    return problems
-
-
-def check_html_doc_refs(root=ROOT):
-    html_path = root / 'design/keeva-review.html'
-    if not html_path.is_file():
-        return []
-    root_resolved = root.resolve()
-    raw = html_path.read_text(encoding='utf-8')
-    problems = []
-    for match in HTML_DOC_REF.finditer(raw):
-        target = match[0]
-        resolved = (html_path.parent / target).resolve()
-        if not resolved.is_relative_to(root_resolved) or not resolved.exists():
-            line = raw.count('\n', 0, match.start()) + 1
-            problems.append(
-                f'design/keeva-review.html:{line}: H5 文档引用目标不存在（{target}）；请修正为仓库内真实存在的文档路径',
-            )
-    return problems
-
-
-def check_docs(root=ROOT, *, md_paths=None, check_phony=True, check_html=None):
+def check_docs(root=ROOT, *, md_paths=None):
     problems = []
     root_resolved = root.resolve()
-    upstream = _upstream_pstack_skills(root_resolved)
     targets_to_scan = doc_targets(root_resolved) if md_paths is None else md_paths
     for path in targets_to_scan:
         resolved = path.resolve() if isinstance(path, Path) else (root_resolved / path).resolve()
         if resolved.is_relative_to(root_resolved) and resolved.is_file():
             rel = resolved.relative_to(root_resolved).as_posix()
-            if _is_upstream_pstack_md(rel, upstream):
-                continue
             problems.extend(check_markdown(rel, resolved.read_text(encoding='utf-8'), root_resolved))
-    if (md_paths is None) if check_html is None else check_html:
-        problems.extend(check_html_doc_refs(root_resolved))
-    if check_phony:
-        problems.extend(check_makefile_phony(root_resolved))
+    if md_paths is None or any(
+        (p.resolve() if isinstance(p, Path) else (root_resolved / p).resolve()).relative_to(root_resolved).as_posix()
+        in {'AGENTS.md', '.agents/hooks.json'}
+        or (p.resolve() if isinstance(p, Path) else (root_resolved / p).resolve()).relative_to(root_resolved).as_posix().startswith('.agents/skills/')
+        for p in targets_to_scan
+        if (p.resolve() if isinstance(p, Path) else (root_resolved / p).resolve()).is_relative_to(root_resolved)
+    ):
+        problems.extend(check_agent_hygiene(root_resolved))
     return problems
 
 
@@ -653,6 +669,25 @@ def check_sensitive_files(root=ROOT, *, rel_paths=None):
         reason = is_forbidden_tracked_secret(rel)
         if reason:
             problems.append(f'{rel}:1: {reason}')
+    return problems
+
+
+def check_repository_files(root=ROOT):
+    """Check filenames without reading secrets, vaults, or generated artifacts."""
+    excluded = {
+        '.git', 'target', 'build', '.dart_tool', 'node_modules', 'Pods',
+        '.symlinks', 'ephemeral', '__pycache__', '.gradle', '.fenv', '.idea', '.swiftpm', 'pkg',
+    }
+    scripts = {'.py', '.sh', '.js', '.mjs', '.cjs', '.ts', '.rs', '.dart'}
+    problems = []
+    for folder, dirs, files in os.walk(root, followlinks=False):
+        dirs[:] = sorted(name for name in dirs if name not in excluded)
+        for name in sorted(files):
+            rel = (Path(folder) / name).relative_to(root).as_posix()
+            if name == '.DS_Store':
+                problems.append(f'{rel}:1: 仓库禁止 .DS_Store 本机缓存；请删除该文件')
+            elif name.startswith('verify_') and Path(name).suffix in scripts:
+                problems.append(f'{rel}:1: 禁止一次性 verify_* 探针脚本；将契约断言纳入现有门禁的回归测试')
     return problems
 
 
@@ -688,7 +723,7 @@ def code_targets(root=ROOT):
                     if path.name.endswith(('.g.dart', '.freezed.dart', '.g.js', '.g.swift')):
                         continue
                     collected.append(path)
-    for manifest in ('crates/keeva_core/Cargo.toml', 'crates/keeva_platform/Cargo.toml'):
+    for manifest in ('crates/keeva_core/Cargo.toml', 'crates/keeva_facade/Cargo.toml', 'crates/keeva_platform/Cargo.toml'):
         candidate = root / manifest
         if candidate.is_file():
             collected.append(candidate)
@@ -701,8 +736,6 @@ def main(argv=None, *, root=ROOT):
     problems = []
     if args:
         md_paths = []
-        check_phony = False
-        check_html = False
         explicit_rels = []
         for arg in args:
             raw_path = Path(arg)
@@ -712,19 +745,13 @@ def main(argv=None, *, root=ROOT):
                 continue
             rel = path.relative_to(root).as_posix()
             explicit_rels.append(rel)
-            if rel.endswith('.md'):
+            if rel.endswith('.md') or rel == '.agents/hooks.json':
                 md_paths.append(path)
-            if rel in {'Makefile', 'docs/testing.md'}:
-                check_phony = True
-            if rel == 'design/keeva-review.html':
-                check_html = True
             problems.extend(check_source(rel, path.read_text(encoding='utf-8')))
         problems.extend(check_sensitive_files(root, rel_paths=explicit_rels))
         problems.extend(check_inventory(root))
-        if md_paths or check_phony or check_html:
-            problems.extend(
-                check_docs(root, md_paths=md_paths, check_phony=check_phony, check_html=check_html),
-            )
+        if md_paths:
+            problems.extend(check_docs(root, md_paths=md_paths))
     else:
         for path in code_targets(root):
             rel = path.relative_to(root).as_posix()
@@ -732,6 +759,7 @@ def main(argv=None, *, root=ROOT):
         problems.extend(check_inventory(root))
         problems.extend(check_sensitive_files(root))
         problems.extend(check_docs(root))
+    problems.extend(check_repository_files(root))
     if problems:
         print('\n'.join(problems))
     return int(bool(problems))

@@ -1,13 +1,4 @@
 {
-  "keeva-routing": {
-    "SessionStart": [
-      {
-        "type": "command",
-        "command": "python3 -B hooks/session_start.py",
-        "timeout": 3
-      }
-    ]
-  },
   "keeva-safety": {
     "PreToolUse": [
       {

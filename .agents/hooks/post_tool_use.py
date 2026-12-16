@@ -14,7 +14,7 @@ CHECK_TIMEOUT = 5
 SELF_TEST_TIMEOUT = 20
 TOKEN_FILES = frozenset({
     'design/tokens.json',
-    'design/keeva-review.html',
+    'design/glyphs.json',
     'extensions/chrome/ui.css',
     'extensions/chrome/brand.png',
     'app/lib/theme/tokens.g.dart',
@@ -118,7 +118,6 @@ def applicable_checks(paths, include_tokens=True):
     architecture = [
         p for p in relative
         if p.startswith(ARCH_PATHS)
-        or p in {'Makefile', 'design/keeva-review.html'}
         or p.endswith('.md')
     ]
     if 'tools/check_arch.py' in relative:

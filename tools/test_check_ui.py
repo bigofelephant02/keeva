@@ -205,6 +205,24 @@ class CheckUiTest(unittest.TestCase):
         ui_src = 'Widget buildShared() => Tooltip(message: "ok", child: CircularProgressIndicator());\n'
         self.assertEqual(self._check_snippet('app/lib/ui/shared.dart', ui_src), [])
 
+    def test_shared_interactive_components_use_composition_not_inheritance(self):
+        bad = (
+            'class BadButton extends FilledButton {}\n'
+            'class BadField<T> extends material.TextField {}\n'
+            'class BadSwitch extends CupertinoSwitch {}\n'
+        )
+        problems = self._check_snippet('app/lib/ui/src/controls.dart', bad)
+        self.assertEqual(len(problems), 3, problems)
+        self.assertTrue(all('组合' in problem for problem in problems))
+        good = (
+            '// class Comment extends FilledButton {}\n'
+            'const note = "class Text extends CupertinoSwitch {}";\n'
+            'class Composed extends StatelessWidget {\n'
+            '  Widget build() => FilledButton(onPressed: null, child: Text("action"));\n'
+            '}\n'
+        )
+        self.assertEqual(self._check_snippet('app/lib/ui/src/controls.dart', good), [])
+
     def test_pages_cannot_import_ui_src_internals(self):
         bad_page = (
             "import '../ui/ui.dart';\n"
