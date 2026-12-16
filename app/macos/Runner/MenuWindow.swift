@@ -35,6 +35,14 @@ class MenuWindow: NSWindow {
     applyScreenCaptureProtection()
   }
 
+  override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+    let changed = super.makeFirstResponder(responder)
+    if changed {
+      SecureKeyboardGuard.shared.firstResponderDidChange(in: self)
+    }
+    return changed
+  }
+
   static func statusBarIcon() -> NSImage {
     let image = NSImage(size: NSSize(width: 20, height: 20), flipped: false) { _ in
       guard let context = NSGraphicsContext.current?.cgContext else { return false }
