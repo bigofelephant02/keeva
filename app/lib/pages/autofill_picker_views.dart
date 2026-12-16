@@ -6,6 +6,7 @@ import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
+import 'auto_quick_unlock.dart';
 import 'unlock_page.dart';
 
 /// Direct primary display text projected by Core, with empty fallback.
@@ -41,11 +42,15 @@ class AutofillUnlockView extends StatelessWidget {
     required this.access,
     required this.onIntent,
     required this.onCancel,
+    this.autoQuickUnlock,
+    this.isAutoQuickUnlockUnobstructed,
   });
 
   final AccessView access;
   final ValueChanged<AccessIntent> onIntent;
   final VoidCallback onCancel;
+  final AutoQuickUnlockController? autoQuickUnlock;
+  final bool Function()? isAutoQuickUnlockUnobstructed;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +80,8 @@ class AutofillUnlockView extends StatelessWidget {
         Expanded(
           child: UnlockPage(
             view: access,
+            autoQuickUnlock: autoQuickUnlock,
+            isAutoQuickUnlockUnobstructed: isAutoQuickUnlockUnobstructed,
             onIntent: onIntent,
             onCreate: () => showToast(
               context,

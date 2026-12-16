@@ -22,6 +22,7 @@ import 'access_feedback.dart';
 import 'app_settings.dart';
 import 'app_shell_coordinator.dart';
 import 'app_shell_feedback.dart';
+import 'auto_quick_unlock.dart';
 import 'autofill_pairing.dart';
 import 'create_vault.dart';
 import 'native_menu.dart';
@@ -51,10 +52,12 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => AppShellState();
 }
 
-class AppShellState extends State<AppShell> {
+class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   late final AppShellCoordinator _coordinator;
   late final StreamSubscription<void> _updates;
   late final StreamSubscription<EventView> _events;
+  late final AutoQuickUnlockController _autoQuickUnlock;
+  late final StreamSubscription<void> _windowActivations;
   GlobalKey<WorkspaceState> _workspaceKey = GlobalKey<WorkspaceState>();
   (String?, Key)? _workspaceIdentity;
   final _nativeMenu = GlobalKey<NativeMenuHostState>();
@@ -69,6 +72,7 @@ class AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _coordinator = AppShellCoordinator()..addListener(_onCoordinatorChanged);
     _pairing = PairingConfirmationPresenter(
       host: widget.host,
@@ -84,6 +88,7 @@ class AppShellState extends State<AppShell> {
     _updates = widget.host.changes.listen((_) {
       if (!mounted) return;
       final lockedFromUnlocked = _coordinator.refreshAccess();
+      _autoQuickUnlock.syncPhase(_coordinator.access.phase);
       if (_coordinator.isUnlocked) _secondaryClosedOnLock = false;
       if (supportsBrowserAutofill(defaultTargetPlatform)) {
         _pairing.refresh(autofillView().pairing);
@@ -101,10 +106,45 @@ class AppShellState extends State<AppShell> {
     }
     FocusManager.instance.addListener(_bind.schedule);
     _coordinator.refreshAccess();
+    _autoQuickUnlock = AutoQuickUnlockController(
+      initialPhase: _coordinator.access.phase,
+    );
+    _windowActivations = widget.host.windowActivations.listen((_) {
+      if (_isUnlockPageUnobstructed()) {
+        _autoQuickUnlock.handleWindowActivated();
+      } else {
+        _autoQuickUnlock.handleUserInput();
+      }
+    });
     if (supportsBrowserAutofill(defaultTargetPlatform)) {
       _pairing.refresh(autofillView().pairing);
     }
     _bind.schedule();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _autoQuickUnlock.handleLifecycleState(
+      state,
+      pageUnobstructed: _isUnlockPageUnobstructed(),
+    );
+  }
+
+  bool _isUnlockPageUnobstructed() {
+    if (!mounted ||
+        _coordinator.isUnlocked ||
+        _coordinator.creating ||
+        _coordinator.generatorOpen ||
+        _coordinator.remoteTaskOpen ||
+        _settingsRoute != null) {
+      return false;
+    }
+    if (ModalRoute.of(context)?.isCurrent != true) return false;
+    if (supportsBrowserAutofill(defaultTargetPlatform) &&
+        autofillView().pairing != null) {
+      return false;
+    }
+    return true;
   }
 
   void _onCoordinatorChanged() {
@@ -281,6 +321,7 @@ class AppShellState extends State<AppShell> {
       case EventView_CreateFailed(:final error, :final keyFile):
         _coordinator.handleCreateFailedEvent(error, keyFile);
       case EventView_Locked(:final reason):
+        _autoQuickUnlock.handleLocked(reason);
         KStatusToast.dismiss(context);
         _coordinator.handleLockedEvent();
         _dismissLockedUi();
@@ -404,6 +445,9 @@ class AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _windowActivations.cancel();
+    _autoQuickUnlock.dispose();
     final settingsRoute = _settingsRoute;
     _settingsRoute = null;
     _settingsPageKey = null;
@@ -456,6 +500,8 @@ class AppShellState extends State<AppShell> {
     return UnlockPage(
       key: _coordinator.unlockFormKey,
       view: view,
+      autoQuickUnlock: _autoQuickUnlock,
+      isAutoQuickUnlockUnobstructed: _isUnlockPageUnobstructed,
       onIntent: widget.host.submitAccessIntent,
       onRemoteSources: _remoteSources,
       onReauthorizeWebdav: (id) => _remoteSources(reauthorizeConnectionId: id),

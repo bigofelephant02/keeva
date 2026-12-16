@@ -8,6 +8,7 @@ import '../ui/glyphs.dart' show Glyph;
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'access_recovery_card.dart';
+import 'auto_quick_unlock.dart';
 import 'shared/access_visuals.dart';
 import 'unlock_form_card.dart';
 import 'unlock_intro_overlay.dart';
@@ -21,6 +22,8 @@ class UnlockPage extends StatefulWidget {
     required this.onCreate,
     this.onRemoteSources,
     this.onReauthorizeWebdav,
+    this.autoQuickUnlock,
+    this.isAutoQuickUnlockUnobstructed,
   });
 
   final AccessView view;
@@ -28,6 +31,8 @@ class UnlockPage extends StatefulWidget {
   final VoidCallback onCreate;
   final VoidCallback? onRemoteSources;
   final ValueChanged<String>? onReauthorizeWebdav;
+  final AutoQuickUnlockController? autoQuickUnlock;
+  final bool Function()? isAutoQuickUnlockUnobstructed;
 
   @override
   State<UnlockPage> createState() => _UnlockPageState();
@@ -44,6 +49,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   bool _revealPassword = false;
   bool _pickerOverlayOpen = false;
   RecoveryActionKindView? _busyRecoveryAction;
+  bool _autoQuickCheckScheduled = false;
 
   String? get _selected => widget.view.target?.id;
   List<VaultSummary> get _recent => widget.view.recent;
@@ -66,8 +72,45 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       _action(kind, id)?.enabled ?? false;
 
   @override
+  void initState() {
+    super.initState();
+    widget.autoQuickUnlock?.addListener(_scheduleAutoQuickUnlockCheck);
+    _scheduleAutoQuickUnlockCheck();
+  }
+
+  void _scheduleAutoQuickUnlockCheck() {
+    if (widget.autoQuickUnlock == null || _autoQuickCheckScheduled) return;
+    _autoQuickCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _autoQuickCheckScheduled = false;
+      if (mounted) _tryAutoQuickUnlock();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _tryAutoQuickUnlock() {
+    final controller = widget.autoQuickUnlock;
+    if (controller == null) return;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final splash = _restoring || (_splashHold && !still);
+    final unobstructed =
+        !_pickerOverlayOpen &&
+        (widget.isAutoQuickUnlockUnobstructed?.call() ?? true);
+    final targetId = controller.consumeIfReady(
+      view: widget.view,
+      introDone: !splash && _introDone(context),
+      pageUnobstructed: unobstructed,
+      hasPasswordDraft: _password.text.isNotEmpty,
+    );
+    if (targetId != null) {
+      _send(AccessIntentKind.quickUnlock, id: targetId);
+    }
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _scheduleAutoQuickUnlockCheck();
     final still = MediaQuery.disableAnimationsOf(context);
     if (still) {
       _splashHold = false;
@@ -92,6 +135,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   void _onHoldStatusChanged(AnimationStatus status) {
     if (status == AnimationStatus.completed && mounted) {
       setState(() => _splashHold = false);
+      _scheduleAutoQuickUnlockCheck();
     }
   }
 
@@ -100,12 +144,18 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         mounted &&
         !_completingIntroInDependencies) {
       setState(() {});
+      _scheduleAutoQuickUnlockCheck();
     }
   }
 
   @override
   void didUpdateWidget(UnlockPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.autoQuickUnlock != widget.autoQuickUnlock) {
+      oldWidget.autoQuickUnlock?.removeListener(_scheduleAutoQuickUnlockCheck);
+      widget.autoQuickUnlock?.addListener(_scheduleAutoQuickUnlockCheck);
+    }
+    _scheduleAutoQuickUnlockCheck();
     final changedTarget = oldWidget.view.target?.id != _selected;
     final issue = widget.view.issue;
     if (changedTarget) {
@@ -331,6 +381,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     onBeforeOpenMenu: () => _passwordFocus.unfocus(),
     onFocusTargetAfterSelect: _focusCurrentTarget,
     onOverlayOpenChanged: (open) {
+      if (open) widget.autoQuickUnlock?.handleUserInput();
       if (mounted && _pickerOverlayOpen != open) {
         setState(() => _pickerOverlayOpen = open);
       }
@@ -450,7 +501,8 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     compact: compact,
     canUnlock: _enabled(AccessIntentKind.unlockWithPassword, current.id),
     passwordError: passwordError,
-    onPasswordChanged: (_) {
+    onPasswordChanged: (value) {
+      if (value.isNotEmpty) widget.autoQuickUnlock?.handleUserInput();
       if (passwordError != null) {
         setState(() => _editedSinceIssue = widget.view.issue?.serial);
       }
@@ -466,6 +518,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    widget.autoQuickUnlock?.removeListener(_scheduleAutoQuickUnlockCheck);
     _hold?.dispose();
     _intro?.dispose();
     _password.clear();
