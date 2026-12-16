@@ -775,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "keepass"
-version = "0.17.0"
+version = "0.18.9"
 dependencies = [
  "aes",
  "anyhow",

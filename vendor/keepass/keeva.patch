@@ -1,8 +1,8 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index 9ddcfd1..977ec67 100644
+index cebb16d..7fcb70e 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -287,20 +287,6 @@ features = ["js"]
+@@ -290,20 +290,6 @@ features = ["js"]
  [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dev-dependencies.wasm-bindgen-test]
  version = "0.3"
  
@@ -25,7 +25,7 @@ index 9ddcfd1..977ec67 100644
  expect_used = "deny"
 diff --git a/Cargo.toml.orig b/Cargo.toml.orig
 deleted file mode 100644
-index 19176e1..0000000
+index 474237f..0000000
 --- a/Cargo.toml.orig
 +++ /dev/null
 @@ -1,178 +0,0 @@
@@ -42,7 +42,7 @@ index 19176e1..0000000
 -repository = "https://github.com/sseemayer/keepass-rs"
 -documentation = "https://docs.rs/keepass"
 -
--version = "0.17.0"
+-version = "0.18.9"
 -authors = ["Stefan Seemayer <stefan@seemayer.de>"]
 -license = "MIT"
 -
@@ -72,7 +72,7 @@ index 19176e1..0000000
 -flate2 = "1"
 -base64 = "0.23"
 -serde = { version = "1",  features = ["derive"] }
--quick-xml = { version = "0.42", features = ["serialize"] }
+-quick-xml = { version = "0.42", features = ["serialize", "overlapped-lists"] }
 -hex-literal = "1"
 -secrecy = "0.10.3"
 -chrono = { version = "0.4.23", default-features = false, features = [
@@ -909,10 +909,10 @@ index acc5bb0..a468065 100644
  
  /// Errors that can occur during cryptographic operations
 diff --git a/src/db/merge.rs b/src/db/merge.rs
-index 1a221c3..f045976 100644
+index c13a8de..970e5d8 100644
 --- a/src/db/merge.rs
 +++ b/src/db/merge.rs
-@@ -183,6 +183,7 @@ fn merge_groups(dest_db: &mut Database, source_db: &Database, log: &mut MergeLog
+@@ -213,6 +213,7 @@ fn merge_groups(dest_db: &mut Database, source_db: &Database, log: &mut MergeLog
              dest_group.notes = source.notes.clone();
              dest_group.tags = source.tags.clone();
              dest_group.icon = source.icon.clone();
@@ -920,7 +920,7 @@ index 1a221c3..f045976 100644
              dest_group.custom_data = source.custom_data.clone();
              dest_group.is_expanded = source.is_expanded;
              dest_group.default_autotype_sequence = source.default_autotype_sequence.clone();
-@@ -343,6 +344,7 @@ fn merge_groups(dest_db: &mut Database, source_db: &Database, log: &mut MergeLog
+@@ -373,6 +374,7 @@ fn merge_groups(dest_db: &mut Database, source_db: &Database, log: &mut MergeLog
          dest.notes = source.notes.clone();
          dest.tags = source.tags.clone();
          dest.icon = source.icon.clone();
@@ -928,7 +928,7 @@ index 1a221c3..f045976 100644
          dest.custom_data = source.custom_data.clone();
          dest.times.last_modification = source.times.last_modification.or(dest.times.last_modification);
          dest.times.expiry = source.times.expiry;
-@@ -573,6 +575,7 @@ fn merge_entries(dest_db: &mut Database, source_db: &Database, log: &mut MergeLo
+@@ -688,6 +690,7 @@ fn merge_entries(dest_db: &mut Database, source_db: &Database, log: &mut MergeLo
              dest_entry.tags = source_entry.tags.clone();
              dest_entry.custom_data = source_entry.custom_data.clone();
              dest_entry.icon = source_entry.icon.clone();
@@ -937,15 +937,15 @@ index 1a221c3..f045976 100644
              dest_entry.background_color = source_entry.background_color.clone();
              dest_entry.override_url = source_entry.override_url.clone();
 diff --git a/src/db/mod.rs b/src/db/mod.rs
-index 94778e0..cb9f960 100644
+index 47ba580..a1e3bb7 100644
 --- a/src/db/mod.rs
 +++ b/src/db/mod.rs
 @@ -60,12 +60,13 @@ mod otp;
  mod save;
  
  #[cfg(feature = "save_kdbx4")]
--pub use crate::db::save::DatabaseSaveError;
-+pub use crate::db::save::{DatabaseSaveError, Kdbx4SaveLimits};
+-pub use crate::db::save::{DatabaseSaveError, DatabaseUpgradeError};
++pub use crate::db::save::{DatabaseSaveError, DatabaseUpgradeError, Kdbx4SaveLimits};
  
  pub use crate::db::{
 -    open::{DatabaseFormatError, DatabaseOpenError},
@@ -1065,19 +1065,19 @@ index 1118a88..5a2b8c3 100644
      #[error(transparent)]
      Io(#[from] std::io::Error),
 diff --git a/src/db/save.rs b/src/db/save.rs
-index 7859149..08f0a93 100644
+index 6dc4264..1ff2a2d 100644
 --- a/src/db/save.rs
 +++ b/src/db/save.rs
-@@ -1,8 +1,143 @@
+@@ -1,6 +1,26 @@
 +use std::{collections::HashMap, mem};
 +
  use thiserror::Error;
  
--use crate::{config::DatabaseVersion, db::Database, DatabaseKey};
+-use crate::{config::DatabaseVersion, db::Database, DatabaseKey, CURRENT_TARGET_DATABASE_VERSION};
 +use crate::{
 +    config::DatabaseVersion,
 +    db::{AttachmentId, Database, Entry},
-+    DatabaseKey,
++    DatabaseKey, CURRENT_TARGET_DATABASE_VERSION,
 +};
 +
 +/// Opt-in serialized limits and prospective conversion charge. These are not
@@ -1095,6 +1095,11 @@ index 7859149..08f0a93 100644
 +}
  
  impl Database {
+     /// Upgrades the database to the current format version supported for saving.
+@@ -25,6 +45,121 @@ impl Database {
+         })
+     }
+ 
 +    /// Checks a limited-save round trip against the complete persisted model.
 +    ///
 +    /// The writer orders the binary pool by its in-memory IDs. KDBX stores
@@ -1177,7 +1182,7 @@ index 7859149..08f0a93 100644
 +                    && !self.custom_icons.values().any(|icon| {
 +                        icon.name.is_some() || icon.last_modification_time.is_some()
 +                    }) => Ok(()),
-+            _ => Err(DatabaseSaveError::UnsupportedVersion),
++            _ => Err(DatabaseSaveError::UnsupportedVersion(self.config.version.clone())),
 +        }
 +    }
 +
@@ -1213,7 +1218,7 @@ index 7859149..08f0a93 100644
      /// Saves the database to the given destination, using the provided key for encryption.
      pub fn save(
          &self,
-@@ -24,6 +159,9 @@ impl Database {
+@@ -57,6 +192,9 @@ pub struct DatabaseUpgradeError {
  #[derive(Debug, Error)]
  #[non_exhaustive]
  pub enum DatabaseSaveError {
@@ -1223,12 +1228,43 @@ index 7859149..08f0a93 100644
      /// I/O errors that can occur while writing the database to the destination, such as file system errors
      #[error(transparent)]
      Io(#[from] std::io::Error),
-@@ -48,3 +186,55 @@ pub enum DatabaseSaveError {
-     #[error("Unsupported database version")]
-     UnsupportedVersion,
+@@ -85,6 +223,7 @@ pub enum DatabaseSaveError {
+ }
+ 
+ #[cfg(test)]
++#[allow(clippy::unwrap_used)]
+ mod tests {
+     use super::*;
+ 
+@@ -92,9 +231,11 @@ mod tests {
+     fn unsupported_version_error_suggests_kdbx41_upgrade() {
+         let mut db = Database::new();
+         db.config.version = DatabaseVersion::KDB4(0);
++        // Keeva supports clean 4.0 models; group tags require upgrading to 4.1.
++        db.root_mut().tags.push("v41".into());
+ 
+         let error = db
+-            .save(&mut Vec::new(), DatabaseKey::new().with_password("test"))
++            .save(&mut Vec::new(), DatabaseKey::new().with_password("synthetic-only"))
+             .unwrap_err();
+ 
+         assert_eq!(
+@@ -107,7 +248,7 @@ mod tests {
+     fn kdbx40_database_can_be_upgraded_and_saved() {
+         let mut db = Database::new();
+         db.config.version = DatabaseVersion::KDB4(0);
+-        let key = DatabaseKey::new().with_password("test");
++        let key = DatabaseKey::new().with_password("synthetic-only");
+         let mut output = Vec::new();
+ 
+         db.upgrade().unwrap();
+@@ -151,3 +292,56 @@ mod tests {
+         assert_eq!(db.config.version, DatabaseVersion::KDB3(1));
+     }
  }
 +
 +#[cfg(test)]
++#[allow(clippy::unwrap_used)]
 +mod keeva_tests {
 +    use super::*;
 +
@@ -1280,7 +1316,7 @@ index 7859149..08f0a93 100644
 +    }
 +}
 diff --git a/src/db/types/entry.rs b/src/db/types/entry.rs
-index 5fd7ba8..b8cd25e 100644
+index 27a81db..a08e68b 100644
 --- a/src/db/types/entry.rs
 +++ b/src/db/types/entry.rs
 @@ -73,6 +73,10 @@ pub struct Entry {
@@ -1335,7 +1371,7 @@ index 5fd7ba8..b8cd25e 100644
          if let Some(h) = &self.history {
              if index < h.entries.len() {
                  Some(EntryRef {
-@@ -511,6 +524,7 @@ impl EntryMut<'_> {
+@@ -509,6 +522,7 @@ impl EntryMut<'_> {
          }
  
          self.icon = None;
@@ -1343,7 +1379,7 @@ index 5fd7ba8..b8cd25e 100644
      }
  
      /// Set a built-in icon for this entry by its ID, removing any existing icon.
-@@ -521,6 +535,8 @@ impl EntryMut<'_> {
+@@ -519,6 +533,8 @@ impl EntryMut<'_> {
  
      /// Set a custom icon for this entry by its ID, removing any existing icon.
      pub fn set_icon_custom(&mut self, custom_icon_id: CustomIconId) -> Result<(), CustomIconNotFoundError> {
@@ -1352,7 +1388,7 @@ index 5fd7ba8..b8cd25e 100644
          self.set_icon_none();
  
          let id = self.id;
-@@ -534,6 +550,7 @@ impl EntryMut<'_> {
+@@ -532,6 +548,7 @@ impl EntryMut<'_> {
          custom_icon.entries.insert((id, history_index));
  
          self.icon = Some(Icon::Custom(custom_icon_id));
@@ -1360,7 +1396,7 @@ index 5fd7ba8..b8cd25e 100644
  
          Ok(())
      }
-@@ -541,6 +558,8 @@ impl EntryMut<'_> {
+@@ -539,6 +556,8 @@ impl EntryMut<'_> {
      /// Set a custom icon for this entry by providing the raw data, removing any existing icon.
      /// Returns a mutable reference to the newly created custom icon.
      pub fn set_icon_custom_new(&mut self, data: Vec<u8>) -> CustomIconMut<'_> {
@@ -1369,7 +1405,7 @@ index 5fd7ba8..b8cd25e 100644
          self.set_icon_none();
  
          let custom_icon_id = CustomIconId::new();
-@@ -561,6 +580,7 @@ impl EntryMut<'_> {
+@@ -559,6 +578,7 @@ impl EntryMut<'_> {
          );
  
          self.icon = Some(Icon::Custom(custom_icon_id));
@@ -1377,7 +1413,7 @@ index 5fd7ba8..b8cd25e 100644
  
          CustomIconMut::new(self.database, custom_icon_id)
      }
-@@ -799,6 +819,8 @@ impl EntryTrack<'_> {
+@@ -795,6 +815,8 @@ impl EntryTrack<'_> {
  
      /// Set a custom icon for this entry by providing the raw data, tracking changes. Returns a mutable reference to the newly created custom icon.
      pub fn set_icon_custom_new(&mut self, data: Vec<u8>) -> CustomIconMut<'_> {
@@ -1386,7 +1422,7 @@ index 5fd7ba8..b8cd25e 100644
          self.set_icon_none();
  
          let custom_icon_id = CustomIconId::new();
-@@ -819,6 +841,7 @@ impl EntryTrack<'_> {
+@@ -815,6 +837,7 @@ impl EntryTrack<'_> {
          );
  
          self.icon = Some(Icon::Custom(custom_icon_id));
@@ -1568,7 +1604,7 @@ index b6594f7..4d74a28 100644
      pub memory_protection: Option<MemoryProtection>,
  
 diff --git a/src/db/types/mod.rs b/src/db/types/mod.rs
-index 98f4b30..33ab97c 100644
+index db134f4..fc0d8ae 100644
 --- a/src/db/types/mod.rs
 +++ b/src/db/types/mod.rs
 @@ -7,6 +7,9 @@ pub(crate) mod group;
@@ -1581,7 +1617,7 @@ index 98f4b30..33ab97c 100644
  pub(crate) mod times;
  pub(crate) mod value;
  
-@@ -362,3 +365,541 @@ impl Database {
+@@ -416,3 +419,541 @@ impl Database {
              .then(move || GroupMut::new(self, id))
      }
  }
@@ -3502,7 +3538,7 @@ index 05a2f11..12730fb 100644
  
  /// Errors related to opening a KDBX3 database
 diff --git a/src/format/kdbx4/dump.rs b/src/format/kdbx4/dump.rs
-index 8bda3d0..a956fe5 100644
+index 7418900..a956fe5 100644
 --- a/src/format/kdbx4/dump.rs
 +++ b/src/format/kdbx4/dump.rs
 @@ -1,6 +1,7 @@
@@ -3513,20 +3549,12 @@ index 8bda3d0..a956fe5 100644
  
  use crate::{
      crypt,
-@@ -15,7 +16,6 @@ use crate::{
-             INNER_HEADER_RANDOM_STREAM_KEY,
-         },
-         variant_dictionary::VariantDictionary,
--        DatabaseVersion,
-     },
-     key::DatabaseKey,
- };
-@@ -28,9 +28,16 @@ pub fn dump_kdbx4(
+@@ -27,9 +28,16 @@ pub fn dump_kdbx4(
      db_key: &DatabaseKey,
      writer: &mut dyn Write,
  ) -> Result<(), DatabaseSaveError> {
--    if !matches!(db.config.version, DatabaseVersion::KDB4(1)) {
--        return Err(DatabaseSaveError::UnsupportedVersion);
+-    if db.config.version != crate::CURRENT_TARGET_DATABASE_VERSION {
+-        return Err(DatabaseSaveError::UnsupportedVersion(db.config.version.clone()));
 -    }
 +    dump_kdbx4_limited_with_key(db, db_key, writer, None).map(|_| ())
 +}
@@ -3541,7 +3569,7 @@ index 8bda3d0..a956fe5 100644
  
      // generate encryption keys and seeds on the fly when saving
      let mut master_seed = vec![0; HEADER_MASTER_SEED_SIZE];
-@@ -39,10 +46,11 @@ pub fn dump_kdbx4(
+@@ -38,10 +46,11 @@ pub fn dump_kdbx4(
      let mut outer_iv = vec![0; db.config.outer_cipher_config.get_iv_size()];
      getrandom::fill(&mut outer_iv)?;
  
@@ -3554,7 +3582,7 @@ index 8bda3d0..a956fe5 100644
  
      #[cfg(feature = "challenge_response")]
      let db_key = db_key.clone().perform_challenge(&kdf_seed)?;
-@@ -67,24 +75,30 @@ pub fn dump_kdbx4(
+@@ -66,24 +75,30 @@ pub fn dump_kdbx4(
  
      // write out header and header hash
      writer.write_all(&header_data)?;
@@ -3592,7 +3620,7 @@ index 8bda3d0..a956fe5 100644
  
      // Initialize inner encryptor from inner header params
      let mut inner_cipher = db
-@@ -93,34 +107,59 @@ pub fn dump_kdbx4(
+@@ -92,34 +107,59 @@ pub fn dump_kdbx4(
          .get_cipher(&inner_random_stream_key)?;
  
      // convert database to XML and header attachments
@@ -3664,7 +3692,7 @@ index 8bda3d0..a956fe5 100644
  }
  
  impl KDBX4OuterHeader {
-@@ -162,7 +201,7 @@ impl KDBX4OuterHeader {
+@@ -161,7 +201,7 @@ impl KDBX4OuterHeader {
  impl KDBX4InnerHeader {
      fn dump(
          &self,
@@ -4406,7 +4434,7 @@ index 2f87b13..406a5e2 100644
 +    }
 +}
 diff --git a/src/format/variant_dictionary.rs b/src/format/variant_dictionary.rs
-index 9454b5d..a3598e7 100644
+index b4e90e2..e69b7de 100644
 --- a/src/format/variant_dictionary.rs
 +++ b/src/format/variant_dictionary.rs
 @@ -1,10 +1,10 @@
@@ -4422,7 +4450,7 @@ index 9454b5d..a3598e7 100644
      ops::{Deref, DerefMut},
  };
  use thiserror::Error;
-@@ -49,8 +49,11 @@ impl VariantDictionary {
+@@ -51,8 +51,11 @@ impl VariantDictionary {
      }
  
      pub(crate) fn parse(buffer: &[u8]) -> Result<VariantDictionary, VariantDictionaryError> {
@@ -4434,9 +4462,9 @@ index 9454b5d..a3598e7 100644
 +            .ok_or(VariantDictionaryError::UnexpectedEof)?;
 +        let version = u16::from_le_bytes(version);
  
-         if version != VARIANT_DICTIONARY_VERSION {
-             return Err(VariantDictionaryError::InvalidVersion { version });
-@@ -59,39 +62,104 @@ impl VariantDictionary {
+         if version & VARIANT_DICTIONARY_MAJOR_VERSION_MASK
+             != VARIANT_DICTIONARY_VERSION & VARIANT_DICTIONARY_MAJOR_VERSION_MASK
+@@ -63,39 +66,104 @@ impl VariantDictionary {
          let mut pos = 2;
          let mut data = HashMap::new();
  
@@ -4559,7 +4587,7 @@ index 9454b5d..a3598e7 100644
                  STR_TYPE_ID => {
                      VariantDictionaryValue::String(String::from_utf8_lossy(value_buffer).to_string())
                  }
-@@ -106,6 +174,7 @@ impl VariantDictionary {
+@@ -110,6 +178,7 @@ impl VariantDictionary {
  
          if pos == buffer.len()
              || *buffer.get(pos).ok_or(VariantDictionaryError::UnexpectedEof)? != VARIANT_DICTIONARY_END
@@ -4567,7 +4595,7 @@ index 9454b5d..a3598e7 100644
          {
              // even though we can determine when to stop parsing a VariantDictionary by where we
              // are in the buffer, there should always be a value_type = 0 entry to denote that a
-@@ -344,6 +413,17 @@ pub enum VariantDictionaryError {
+@@ -348,6 +417,17 @@ pub enum VariantDictionaryError {
          value_type: u8,
      },
  
@@ -4585,7 +4613,7 @@ index 9454b5d..a3598e7 100644
      /// A required key was missing from the VariantDictionary.
      #[error("Missing key: {}", key)]
      MissingKey {
-@@ -439,4 +519,67 @@ mod variant_dictionary_tests {
+@@ -467,4 +547,67 @@ mod variant_dictionary_tests {
          let vd_parsed = VariantDictionary::parse(&vd_data).unwrap();
          assert_eq!(vd_parsed, vd);
      }
@@ -4820,7 +4848,7 @@ index 0000000..a27951c
 +    }
 +}
 diff --git a/src/format/xml_db/entry.rs b/src/format/xml_db/entry.rs
-index a9a5149..de0beb1 100644
+index 97b902d..ae17194 100644
 --- a/src/format/xml_db/entry.rs
 +++ b/src/format/xml_db/entry.rs
 @@ -1,9 +1,9 @@
@@ -4834,10 +4862,10 @@ index a9a5149..de0beb1 100644
 +use zeroize::Zeroizing;
  
  #[cfg(feature = "save_kdbx4")]
- use crate::format::xml_db::tags::join_tags;
-@@ -86,10 +86,12 @@ impl Entry {
+ use crate::crypt::ciphers::Cipher;
+@@ -87,10 +87,12 @@ impl Entry {
+         attachments: &HashMap<crate::db::AttachmentId, crate::db::Attachment>,
          custom_icons: &HashMap<crate::db::CustomIconId, crate::db::CustomIcon>,
-         inner_decryptor: &mut dyn Cipher,
      ) -> Result<(), UnprotectError> {
 +        target.custom_icon_fallback = None;
          target.icon = if let Some(ci) = self.custom_icon_uuid.and_then(|ci| {
@@ -4848,18 +4876,16 @@ index a9a5149..de0beb1 100644
              Some(crate::db::Icon::Custom(ci))
          } else {
              self.icon_id.map(crate::db::Icon::BuiltIn)
-@@ -105,11 +107,18 @@ impl Entry {
+@@ -106,10 +108,17 @@ impl Entry {
          for field in self.string_fields {
              let fval = field.value.value.unwrap_or_default();
              let value = if field.value.protected {
 -                let fval = base64_engine::STANDARD.decode(fval)?;
--                let fval = inner_decryptor.decrypt(&fval)?;
 -                let fval = String::from_utf8_lossy(&fval).to_string();
 -
 -                crate::db::Value::protected(fval)
 +                let fval = Zeroizing::new(fval);
-+                let decoded = Zeroizing::new(base64_engine::STANDARD.decode(fval.as_str())?);
-+                let mut decrypted = inner_decryptor.decrypt(&decoded)?;
++                let mut decrypted = Zeroizing::new(base64_engine::STANDARD.decode(fval.as_str())?);
 +                let plaintext = match String::from_utf8(std::mem::take(&mut *decrypted)) {
 +                    Ok(s) => s,
 +                    Err(err) => {
@@ -4902,7 +4928,7 @@ index a9a5149..de0beb1 100644
              previous_parent_group: db.previous_parent_group.map(|g| UUID(g.uuid())),
          })
      }
-@@ -624,4 +634,40 @@ mod tests {
+@@ -677,4 +687,28 @@ mod tests {
          assert!(deserialized.0.string_fields.is_empty());
          assert!(deserialized.0.binary_fields.is_empty());
      }
@@ -4914,40 +4940,28 @@ index a9a5149..de0beb1 100644
 +        let mut enc = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
 +        let ct = enc.encrypt("synthetic-pass-🔑".as_bytes()).unwrap();
 +        let encoded = base64_engine::STANDARD.encode(&*ct);
-+        let entry: Entry = quick_xml::de::from_str(&format!(
-+            r#"<Entry><UUID>AAECAwQFBgcICQoLDA0ODw==</UUID><String><Key>Password</Key><Value Protected="True">{}</Value></String></Entry>"#,
-+            encoded
-+        ))
-+        .unwrap();
-+        let mut db = crate::db::Database::new();
-+        let eid = crate::db::EntryId::from_uuid(entry.uuid.0);
++        let xml = format!(
++            r#"<KeePassFile><Meta/><Root><Group><UUID>AAAAAAAAAAAAAAAAAAAAAA==</UUID><Name>Synthetic</Name><Entry><UUID>AAECAwQFBgcICQoLDA0ODw==</UUID><String><Key>Password</Key><Value Protected="True">{encoded}</Value></String></Entry></Group></Root></KeePassFile>"#
++        );
 +        let mut dec = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
-+        let mut root = db.root_mut();
-+        let target = root.add_entry_with_id(eid).unwrap();
-+        entry
-+            .xml_to_db_handle(target, &HashMap::new(), &HashMap::new(), &mut *dec)
-+            .unwrap();
-+        assert_eq!(db.entry(eid).unwrap().get_password(), Some("synthetic-pass-🔑"));
-+        assert!(db.entry(eid).unwrap().fields["Password"].is_protected());
++        let db = crate::format::xml_db::parse_xml(xml.as_bytes(), &[], &mut *dec).unwrap();
++        let entry = db.entries.values().next().unwrap();
++        assert_eq!(entry.get_password(), Some("synthetic-pass-🔑"));
++        assert!(entry.fields.get("Password").unwrap().is_protected());
 +
-+        let invalid_b64: Entry = quick_xml::de::from_str(
-+            r#"<Entry><UUID>AQIDBAUGBwgJCgsMDQ4PEA==</UUID><String><Key>Password</Key><Value Protected="True">@@@</Value></String></Entry>"#,
-+        )
-+        .unwrap();
-+        let eid2 = crate::db::EntryId::from_uuid(invalid_b64.uuid.0);
-+        let mut root = db.root_mut();
-+        let target2 = root.add_entry_with_id(eid2).unwrap();
++        let invalid_b64 = xml.replace(&encoded, "@@@");
++        let mut dec = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
 +        assert!(matches!(
-+            invalid_b64.xml_to_db_handle(target2, &HashMap::new(), &HashMap::new(), &mut *dec),
-+            Err(UnprotectError::Base64(_))
++            crate::format::xml_db::parse_xml(invalid_b64.as_bytes(), &[], &mut *dec),
++            Err(crate::format::xml_db::ParseXmlError::Unprotect(UnprotectError::Base64(_)))
 +        ));
 +    }
  }
 diff --git a/src/format/xml_db/group.rs b/src/format/xml_db/group.rs
-index 6040c0f..17ea29e 100644
+index f60e671..f01f05b 100644
 --- a/src/format/xml_db/group.rs
 +++ b/src/format/xml_db/group.rs
-@@ -89,10 +89,12 @@ impl Group {
+@@ -87,10 +87,12 @@ impl Group {
          target.notes = self.notes;
          target.tags = self.tags.as_deref().map(split_tags).unwrap_or_default();
  
@@ -4960,7 +4974,7 @@ index 6040c0f..17ea29e 100644
              Some(crate::db::Icon::Custom(ci))
          } else {
              self.icon_id.map(crate::db::Icon::BuiltIn)
-@@ -131,15 +133,16 @@ impl Group {
+@@ -129,15 +131,16 @@ impl Group {
      pub(crate) fn db_to_xml(
          source: crate::db::GroupRef<'_>,
          inner_cipher: &mut dyn Cipher,
@@ -4979,7 +4993,7 @@ index 6040c0f..17ea29e 100644
          }
  
          let custom_data: Option<crate::format::xml_db::meta::CustomData> = if source.custom_data.is_empty() {
-@@ -149,7 +152,7 @@ impl Group {
+@@ -147,7 +150,7 @@ impl Group {
          };
  
          let (icon_id, custom_icon_uuid) = match source.icon {
@@ -4989,7 +5003,7 @@ index 6040c0f..17ea29e 100644
              _ => (None, None),
          };
 diff --git a/src/format/xml_db/meta.rs b/src/format/xml_db/meta.rs
-index 691d072..f11783b 100644
+index 9d35774..830caa0 100644
 --- a/src/format/xml_db/meta.rs
 +++ b/src/format/xml_db/meta.rs
 @@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
@@ -5026,26 +5040,21 @@ index 691d072..f11783b 100644
              memory_protection: db.memory_protection.as_ref().map(|mp| mp.clone().into()),
              custom_icons: None, // Handled separately
              recycle_bin_enabled: db.recyclebin_enabled,
-@@ -214,26 +220,38 @@ pub struct Binary {
+@@ -214,19 +220,33 @@ pub struct Binary {
  }
  
  impl Binary {
--    pub(crate) fn xml_to_db(
-+    pub(crate) fn xml_to_db_limited(
-         self,
-         inner_decryptor: &mut dyn crate::crypt::ciphers::Cipher,
-+        limit: Option<usize>,
-     ) -> Result<crate::db::Value<Vec<u8>>, UnprotectError> {
+-    pub(crate) fn xml_to_db(self) -> Result<crate::db::Value<Vec<u8>>, UnprotectError> {
 -        let mut data = base64_engine::STANDARD.decode(self.value)?;
++    pub(crate) fn xml_to_db_limited(
++        self,
++        limit: Option<usize>,
++    ) -> Result<crate::db::Value<Vec<u8>>, UnprotectError> {
          let protected = self.protected.unwrap_or(false);
 +        let compressed = self.compressed.unwrap_or(false);
 +        let value = Zeroizing::new(self.value);
 +        let mut data = Zeroizing::new(base64_engine::STANDARD.decode(value.as_str())?);
 +        drop(value);
- 
-         if protected {
-             data = inner_decryptor.decrypt(&data)?;
-         }
  
          // A self-closing element carries no gzip stream even when marked Compressed.
 -        if self.compressed.unwrap_or(false) && !data.is_empty() {
@@ -5071,7 +5080,7 @@ index 691d072..f11783b 100644
          };
  
          Ok(data)
-@@ -503,6 +521,22 @@ mod tests {
+@@ -496,6 +516,22 @@ mod tests {
  
      use super::*;
  
@@ -5094,7 +5103,7 @@ index 691d072..f11783b 100644
      #[test]
      fn test_serialize_custom_data() {
          let cd = CustomData {
-@@ -641,6 +675,7 @@ mod tests {
+@@ -634,6 +670,7 @@ mod tests {
              )),
              master_key_change_rec: Some(-1),
              master_key_change_force: Some(42),
@@ -5102,7 +5111,7 @@ index 691d072..f11783b 100644
              memory_protection: Some(MemoryProtection {
                  protect_title: Some(true),
                  protect_username: Some(false),
-@@ -914,4 +949,39 @@ mod tests {
+@@ -907,4 +944,33 @@ mod tests {
              NaiveDateTime::from_str("2023-10-05T12:34:56").unwrap()
          );
      }
@@ -5118,35 +5127,29 @@ index 691d072..f11783b 100644
 +        let encrypted = enc.encrypt(&compressed).unwrap();
 +        let encoded = base64_engine::STANDARD.encode(&*encrypted);
 +
-+        let bin = Binary {
-+            value: encoded.clone(),
-+            id: 0,
-+            compressed: Some(true),
-+            protected: Some(true),
-+        };
++        let xml = format!(
++            r#"<KeePassFile><Meta><Binaries><Binary ID="0" Compressed="True" Protected="True">{encoded}</Binary></Binaries></Meta><Root><Group><UUID>AAAAAAAAAAAAAAAAAAAAAA==</UUID><Name>Synthetic</Name></Group></Root></KeePassFile>"#
++        );
 +        let mut dec = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
-+        let ok_val = bin.xml_to_db_limited(&mut *dec, Some(512)).unwrap();
-+        assert!(ok_val.is_protected());
-+        assert_eq!(ok_val.get(), &payload);
++        let db = crate::format::xml_db::parse_xml_limited(xml.as_bytes(), Vec::new(), &mut *dec, Some(512))
++            .unwrap();
++        let attachment = db.attachments.get(&crate::db::AttachmentId::new(0)).unwrap();
++        assert!(attachment.data.is_protected());
++        assert_eq!(attachment.data.get(), &payload);
 +
-+        let too_small = Binary {
-+            value: encoded,
-+            id: 0,
-+            compressed: Some(true),
-+            protected: Some(true),
-+        };
-+        let mut dec2 = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
++        let mut dec = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
 +        assert!(matches!(
-+            too_small.xml_to_db_limited(&mut *dec2, Some(511)),
-+            Err(UnprotectError::Io(ref err)) if err.kind() == std::io::ErrorKind::FileTooLarge
++            crate::format::xml_db::parse_xml_limited(xml.as_bytes(), Vec::new(), &mut *dec, Some(511)),
++            Err(crate::format::xml_db::ParseXmlError::Unprotect(UnprotectError::Io(ref err)))
++                if err.kind() == std::io::ErrorKind::FileTooLarge
 +        ));
 +    }
  }
 diff --git a/src/format/xml_db/mod.rs b/src/format/xml_db/mod.rs
-index 67592c1..3664f83 100644
+index 6da3a7f..a4e09da 100644
 --- a/src/format/xml_db/mod.rs
 +++ b/src/format/xml_db/mod.rs
-@@ -12,6 +12,8 @@ pub mod meta;
+@@ -13,6 +13,8 @@ mod protected;
  pub mod tags;
  pub mod times;
  pub mod timestamp;
@@ -5155,7 +5158,7 @@ index 67592c1..3664f83 100644
  
  use serde::{Deserialize, Serialize, Serializer};
  
-@@ -20,6 +22,9 @@ use std::collections::{HashMap, HashSet};
+@@ -21,6 +23,9 @@ use std::collections::{HashMap, HashSet};
  use thiserror::Error;
  use uuid::Uuid;
  
@@ -5165,7 +5168,7 @@ index 67592c1..3664f83 100644
  use crate::{
      crypt::ciphers::Cipher,
      db::{GroupId, Value},
-@@ -34,9 +39,36 @@ pub fn parse_xml(
+@@ -35,10 +40,37 @@ pub fn parse_xml(
      data: &[u8],
      header_attachments: &[Value<Vec<u8>>],
      inner_decryptor: &mut dyn Cipher,
@@ -5197,13 +5200,14 @@ index 67592c1..3664f83 100644
 +    inner_decryptor: &mut dyn Cipher,
 +    binary_limit: Option<usize>,
  ) -> Result<crate::db::Database, ParseXmlError> {
-     let kdbx: KeePassFile = quick_xml::de::from_reader(data)?;
--    Ok(kdbx.xml_to_db(inner_decryptor, header_attachments)?)
-+    Ok(kdbx.xml_to_db(inner_decryptor, header_attachments, binary_limit)?)
+     let data = protected::unprotect_xml(data, inner_decryptor)?;
+     let kdbx: KeePassFile = quick_xml::de::from_reader(data.as_slice())?;
+-    kdbx.xml_to_db(header_attachments)
++    kdbx.xml_to_db(header_attachments, binary_limit)
  }
  
  /// Errors that can occur during parsing of the inner XML database of a KDBX file
-@@ -58,7 +90,17 @@ pub enum ParseXmlError {
+@@ -65,7 +97,17 @@ pub enum ParseXmlError {
  pub fn to_xml(
      db: &crate::db::Database,
      inner_encryptor: &mut dyn Cipher,
@@ -5222,7 +5226,7 @@ index 67592c1..3664f83 100644
      // The file refers to attachments by their position in the inner header,
      // so the IDs must run 0..n; removing an attachment leaves a gap.
      let renumbered;
-@@ -69,9 +111,9 @@ pub fn to_xml(
+@@ -76,9 +118,9 @@ pub fn to_xml(
          &renumbered
      };
      let kdbx = KeePassFile::db_to_xml(db, inner_encryptor)?;
@@ -5235,7 +5239,7 @@ index 67592c1..3664f83 100644
  
      let mut attachments: Vec<(usize, Value<Vec<u8>>)> = db
          .attachments
-@@ -86,6 +128,68 @@ pub fn to_xml(
+@@ -93,6 +135,68 @@ pub fn to_xml(
      Ok((xml, attachments))
  }
  
@@ -5304,14 +5308,14 @@ index 67592c1..3664f83 100644
  #[derive(Debug, Serialize, Deserialize)]
  #[serde(rename_all = "PascalCase")]
  struct KeePassFile {
-@@ -98,18 +202,23 @@ impl KeePassFile {
+@@ -105,18 +209,23 @@ impl KeePassFile {
+     /// representation.
      fn xml_to_db(
          mut self,
-         inner_decryptor: &mut dyn Cipher,
 -        header_attachments: &[Value<Vec<u8>>],
 +        header_attachments: Vec<Value<Vec<u8>>>,
 +        mut binary_limit: Option<usize>,
-     ) -> Result<crate::db::Database, UnprotectError> {
+     ) -> Result<crate::db::Database, ParseXmlError> {
          let mut db = crate::db::Database::new_with_root_id(GroupId::from_uuid(self.root.group.uuid.0));
  
          let mut attachments = HashMap::new();
@@ -5321,7 +5325,7 @@ index 67592c1..3664f83 100644
 +        for (i, header_attachment) in header_attachments.into_iter().enumerate() {
 +            if let Some(remaining) = &mut binary_limit {
 +                *remaining = remaining.checked_sub(header_attachment.len())
-+                    .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::FileTooLarge))?;
++                    .ok_or_else(|| UnprotectError::Io(std::io::Error::from(std::io::ErrorKind::FileTooLarge)))?;
 +            }
              let attachment = crate::db::Attachment {
                  id: crate::db::AttachmentId::new(i),
@@ -5331,20 +5335,20 @@ index 67592c1..3664f83 100644
              };
              attachments.insert(attachment.id, attachment);
          }
-@@ -120,7 +229,11 @@ impl KeePassFile {
-                 // Entries point at the pool by the ID attribute (`<Value Ref="N"/>`),
-                 // so the attachment has to keep that ID.
-                 let id = crate::db::AttachmentId::new(binary.id);
--                let data = binary.xml_to_db(inner_decryptor)?;
-+                let data = binary.xml_to_db_limited(inner_decryptor, binary_limit)?;
+@@ -130,7 +239,11 @@ impl KeePassFile {
+                 if attachments.contains_key(&id) {
+                     return Err(ParseXmlError::DuplicateAttachmentId(binary.id));
+                 }
+-                let data = binary.xml_to_db()?;
++                let data = binary.xml_to_db_limited(binary_limit)?;
 +                if let Some(remaining) = &mut binary_limit {
 +                    *remaining = remaining.checked_sub(data.len())
-+                        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::FileTooLarge))?;
++                        .ok_or_else(|| UnprotectError::Io(std::io::Error::from(std::io::ErrorKind::FileTooLarge)))?;
 +                }
  
                  attachments.insert(
                      id,
-@@ -222,7 +335,8 @@ impl KeePassFile {
+@@ -241,7 +354,8 @@ impl KeePassFile {
      fn db_to_xml(db: &crate::db::Database, inner_cipher: &mut dyn Cipher) -> Result<Self, CryptographyError> {
          use crate::format::xml_db::meta::Icon;
  
@@ -5354,7 +5358,7 @@ index 67592c1..3664f83 100644
  
          let mut meta: Meta = db.meta.clone().into();
          meta.custom_icons.get_or_insert_default().icons =
-@@ -319,9 +433,157 @@ mod tests {
+@@ -338,9 +452,157 @@ mod tests {
  
      use super::*;
  
@@ -5512,6 +5516,48 @@ index 67592c1..3664f83 100644
      #[test]
      fn test_deserialize_uuid() {
          let uuid_str = "AAECAwQFBgcICQoLDA0ODw==";
+@@ -398,6 +660,10 @@ mod tests {
+         let res = parse_binaries(r#"<Binary ID="1">eG1s</Binary><Binary ID="1">eG1s</Binary>"#, &[]);
+         assert!(matches!(res, Err(ParseXmlError::DuplicateAttachmentId(1))));
+ 
++        // Duplicate IDs are rejected before trying to decode the duplicate payload.
++        let res = parse_binaries(r#"<Binary ID="1">eG1s</Binary><Binary ID="1">@@@</Binary>"#, &[]);
++        assert!(matches!(res, Err(ParseXmlError::DuplicateAttachmentId(1))));
++
+         let db = parse_binaries(r#"<Binary ID="1">eG1s</Binary>"#, &header).unwrap();
+         let data = |id| {
+             db.attachments
+@@ -421,7 +687,7 @@ mod tests {
+         let mut encryptor = cipher();
+         // decrypting and encrypting are the same for a stream cipher
+         let mut protect =
+-            |value: &str| base64_engine::STANDARD.encode(encryptor.decrypt(value.as_bytes()).unwrap());
++            |value: &str| base64_engine::STANDARD.encode(&*encryptor.decrypt(value.as_bytes()).unwrap());
+ 
+         let xml = format!(
+             r#"<KeePassFile><Meta></Meta><Root><Group>
+@@ -454,7 +720,7 @@ mod tests {
+             assert_eq!(entry.get("Password"), Some("new password"));
+             assert!(entry.fields.get("Password").unwrap().is_protected());
+ 
+-            let old = &entry.history.as_ref().unwrap().entries[0];
++            let old = entry.history.as_ref().unwrap().entries.first().unwrap();
+             assert_eq!(old.get("Password"), Some("old password"));
+         }
+     }
+diff --git a/src/format/xml_db/protected.rs b/src/format/xml_db/protected.rs
+index 828645e..ff7dff4 100644
+--- a/src/format/xml_db/protected.rs
++++ b/src/format/xml_db/protected.rs
+@@ -42,7 +42,7 @@ pub(crate) fn unprotect_xml(
+                 let value = base64_engine::STANDARD
+                     .decode(value.trim_ascii())
+                     .map_err(UnprotectError::from)?;
+-                let value = Zeroizing::new(inner_decryptor.decrypt(&value).map_err(UnprotectError::from)?);
++                let value = inner_decryptor.decrypt(&value).map_err(UnprotectError::from)?;
+                 let value = Zeroizing::new(base64_engine::STANDARD.encode(&*value));
+ 
+                 unprotected.extend_from_slice(before);
 diff --git a/src/key/mod.rs b/src/key/mod.rs
 index 69ffdb6..e7fed95 100644
 --- a/src/key/mod.rs

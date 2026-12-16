@@ -222,7 +222,6 @@ pub struct Binary {
 impl Binary {
     pub(crate) fn xml_to_db_limited(
         self,
-        inner_decryptor: &mut dyn crate::crypt::ciphers::Cipher,
         limit: Option<usize>,
     ) -> Result<crate::db::Value<Vec<u8>>, UnprotectError> {
         let protected = self.protected.unwrap_or(false);
@@ -230,10 +229,6 @@ impl Binary {
         let value = Zeroizing::new(self.value);
         let mut data = Zeroizing::new(base64_engine::STANDARD.decode(value.as_str())?);
         drop(value);
-
-        if protected {
-            data = inner_decryptor.decrypt(&data)?;
-        }
 
         // A self-closing element carries no gzip stream even when marked Compressed.
         if compressed && !data.is_empty() {
@@ -961,27 +956,21 @@ mod tests {
         let encrypted = enc.encrypt(&compressed).unwrap();
         let encoded = base64_engine::STANDARD.encode(&*encrypted);
 
-        let bin = Binary {
-            value: encoded.clone(),
-            id: 0,
-            compressed: Some(true),
-            protected: Some(true),
-        };
+        let xml = format!(
+            r#"<KeePassFile><Meta><Binaries><Binary ID="0" Compressed="True" Protected="True">{encoded}</Binary></Binaries></Meta><Root><Group><UUID>AAAAAAAAAAAAAAAAAAAAAA==</UUID><Name>Synthetic</Name></Group></Root></KeePassFile>"#
+        );
         let mut dec = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
-        let ok_val = bin.xml_to_db_limited(&mut *dec, Some(512)).unwrap();
-        assert!(ok_val.is_protected());
-        assert_eq!(ok_val.get(), &payload);
+        let db = crate::format::xml_db::parse_xml_limited(xml.as_bytes(), Vec::new(), &mut *dec, Some(512))
+            .unwrap();
+        let attachment = db.attachments.get(&crate::db::AttachmentId::new(0)).unwrap();
+        assert!(attachment.data.is_protected());
+        assert_eq!(attachment.data.get(), &payload);
 
-        let too_small = Binary {
-            value: encoded,
-            id: 0,
-            compressed: Some(true),
-            protected: Some(true),
-        };
-        let mut dec2 = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
+        let mut dec = crate::config::InnerCipherConfig::ChaCha20.get_cipher(&key).unwrap();
         assert!(matches!(
-            too_small.xml_to_db_limited(&mut *dec2, Some(511)),
-            Err(UnprotectError::Io(ref err)) if err.kind() == std::io::ErrorKind::FileTooLarge
+            crate::format::xml_db::parse_xml_limited(xml.as_bytes(), Vec::new(), &mut *dec, Some(511)),
+            Err(crate::format::xml_db::ParseXmlError::Unprotect(UnprotectError::Io(ref err)))
+                if err.kind() == std::io::ErrorKind::FileTooLarge
         ));
     }
 }

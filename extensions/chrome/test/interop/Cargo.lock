@@ -917,56 +917,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "keeva_chrome_interop"
-version = "0.1.0"
-dependencies = [
- "keeva_core",
- "keeva_platform",
- "keepass",
- "serde_json",
- "tempfile",
- "zeroize",
-]
-
-[[package]]
-name = "keeva_core"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "curve25519-dalek",
- "getrandom 0.4.3",
- "hex",
- "hmac",
- "image",
- "keeva_platform",
- "keepass",
- "pinyin",
- "psl",
- "quick-xml",
- "rqrr",
- "rust-argon2",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "snow",
- "url",
- "uuid",
- "zeroize",
- "zxcvbn",
-]
-
-[[package]]
-name = "keeva_platform"
-version = "0.1.0"
-dependencies = [
- "serde",
- "zeroize",
-]
-
-[[package]]
 name = "keepass"
-version = "0.17.0"
+version = "0.18.9"
 dependencies = [
  "aes",
  "base64 0.23.1",
@@ -993,6 +945,54 @@ dependencies = [
  "thiserror",
  "twofish",
  "uuid",
+ "zeroize",
+]
+
+[[package]]
+name = "keeva_chrome_interop"
+version = "0.1.0"
+dependencies = [
+ "keepass",
+ "keeva_core",
+ "keeva_platform",
+ "serde_json",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "keeva_core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "curve25519-dalek",
+ "getrandom 0.4.3",
+ "hex",
+ "hmac",
+ "image",
+ "keepass",
+ "keeva_platform",
+ "pinyin",
+ "psl",
+ "quick-xml",
+ "rqrr",
+ "rust-argon2",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "snow",
+ "url",
+ "uuid",
+ "zeroize",
+ "zxcvbn",
+]
+
+[[package]]
+name = "keeva_platform"
+version = "0.1.0"
+dependencies = [
+ "serde",
  "zeroize",
 ]
 

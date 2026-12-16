@@ -285,7 +285,7 @@ fn encode(
 fn encode_error(error: DatabaseSaveError) -> WriteError {
     match error {
         DatabaseSaveError::ResourceLimit => WriteError::ResourceLimit,
-        DatabaseSaveError::UnsupportedVersion => {
+        DatabaseSaveError::UnsupportedVersion(_) => {
             WriteError::Restricted(WriteRestriction::UnsupportedModel)
         }
         _ => WriteError::Encode,

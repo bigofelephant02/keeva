@@ -161,7 +161,7 @@ pub(crate) fn save_kdbx4_limited_bytes(
         )
         .map_err(|error| match error {
             keepass::db::DatabaseSaveError::ResourceLimit => writer::WriteError::ResourceLimit,
-            keepass::db::DatabaseSaveError::UnsupportedVersion => {
+            keepass::db::DatabaseSaveError::UnsupportedVersion(_) => {
                 writer::WriteError::Restricted(writer::WriteRestriction::UnsupportedModel)
             }
             _ => writer::WriteError::Encode,
