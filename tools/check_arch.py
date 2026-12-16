@@ -3,6 +3,7 @@
 Usage: python3 -B tools/check_arch.py [repo-relative files ...]
 The Rust contract tests remain authoritative for cross-platform dispatch parity.
 """
+import json
 import re
 import subprocess
 import sys
@@ -520,16 +521,45 @@ def check_markdown(relative, raw, root=ROOT):
     return problems
 
 
+def _upstream_pstack_skills(root=ROOT):
+    manifest = root / '.agents/skills/.pstack-upstream.json'
+    if not manifest.is_file():
+        return frozenset()
+    try:
+        data = json.loads(manifest.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return frozenset()
+    skills = data.get('skills') if isinstance(data, dict) else None
+    if not isinstance(skills, list):
+        return frozenset()
+    return frozenset(name for name in skills if isinstance(name, str) and name)
+
+
+def _is_upstream_pstack_md(rel_posix, upstream):
+    if not upstream or not rel_posix.startswith('.agents/skills/'):
+        return False
+    tail = rel_posix[len('.agents/skills/'):]
+    top = tail.split('/', 1)[0]
+    return top in upstream
+
+
 def doc_targets(root=ROOT):
     found = []
     for rel in ('AGENTS.md', 'CLAUDE.md', 'README.md', 'README.zh-CN.md'):
         candidate = root / rel
         if candidate.is_file():
             found.append(candidate)
-    for folder in ('docs', '.agents/skills'):
-        directory = root / folder
-        if directory.is_dir():
-            found.extend(sorted(directory.rglob('*.md')))
+    docs_dir = root / 'docs'
+    if docs_dir.is_dir():
+        found.extend(sorted(docs_dir.rglob('*.md')))
+    skills_dir = root / '.agents/skills'
+    if skills_dir.is_dir():
+        upstream = _upstream_pstack_skills(root)
+        for path in sorted(skills_dir.rglob('*.md')):
+            rel = path.relative_to(root).as_posix()
+            if _is_upstream_pstack_md(rel, upstream):
+                continue
+            found.append(path)
     return found
 
 
@@ -586,11 +616,14 @@ def check_html_doc_refs(root=ROOT):
 def check_docs(root=ROOT, *, md_paths=None, check_phony=True, check_html=None):
     problems = []
     root_resolved = root.resolve()
+    upstream = _upstream_pstack_skills(root_resolved)
     targets_to_scan = doc_targets(root_resolved) if md_paths is None else md_paths
     for path in targets_to_scan:
         resolved = path.resolve() if isinstance(path, Path) else (root_resolved / path).resolve()
         if resolved.is_relative_to(root_resolved) and resolved.is_file():
             rel = resolved.relative_to(root_resolved).as_posix()
+            if _is_upstream_pstack_md(rel, upstream):
+                continue
             problems.extend(check_markdown(rel, resolved.read_text(encoding='utf-8'), root_resolved))
     if (md_paths is None) if check_html is None else check_html:
         problems.extend(check_html_doc_refs(root_resolved))
