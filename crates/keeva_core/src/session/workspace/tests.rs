@@ -94,12 +94,14 @@ fn index_builds_lazily_once_per_snapshot_across_queries_and_pref_updates() {
     let (_dir, core) = unlock_custom(&bytes);
 
     core.with(|state| {
-        assert!(state.unlocked.as_ref().unwrap().browse_index.is_none());
+        let unlocked = state.unlocked.as_ref().unwrap();
+        let index = unlocked.browse_index.as_ref().expect("prebuilt index");
+        assert_eq!(index.snapshot(), unlocked.snapshot);
     });
 
     reset_build_count();
     let start = core.workspace_start(1).unwrap();
-    assert_eq!(build_count(), 1);
+    assert_eq!(build_count(), 0);
     let group_id = start.groups.children[0].id.clone();
 
     let snapshot = core.with(|state| {
@@ -203,7 +205,7 @@ fn index_builds_lazily_once_per_snapshot_across_queries_and_pref_updates() {
     let draft_groups = core.workspace_draft_groups(&start.session).unwrap();
     assert_eq!(draft_groups.len(), 2);
 
-    assert_eq!(build_count(), 1);
+    assert_eq!(build_count(), 0);
     core.with(|state| {
         let unlocked = state.unlocked.as_ref().unwrap();
         assert_eq!(unlocked.snapshot, snapshot);
@@ -236,7 +238,7 @@ fn verified_save_clears_browse_index_and_stale_snapshot_rebuilds() {
         .unwrap()
         .entries
         .remove(0);
-    assert_eq!(build_count(), 1);
+    assert_eq!(build_count(), 0);
 
     let old_snapshot = core.with(|state| {
         let unlocked = state.unlocked.as_ref().unwrap();
@@ -275,7 +277,7 @@ fn verified_save_clears_browse_index_and_stale_snapshot_rebuilds() {
         assert!(unlocked.browse_index.is_none());
         unlocked.snapshot
     });
-    assert_eq!(build_count(), 1);
+    assert_eq!(build_count(), 0);
 
     let after_save = core
         .workspace_browse(
@@ -290,7 +292,7 @@ fn verified_save_clears_browse_index_and_stale_snapshot_rebuilds() {
         )
         .unwrap();
     assert_eq!(after_save.total, 1);
-    assert_eq!(build_count(), 2);
+    assert_eq!(build_count(), 1);
 
     // Direct unit mutation of database + snapshot without clearing browse_index still triggers rebuild.
     core.with(|state| {
@@ -320,12 +322,12 @@ fn verified_save_clears_browse_index_and_stale_snapshot_rebuilds() {
         )
         .unwrap();
     assert_eq!(after_mutation.total, 1);
-    assert_eq!(build_count(), 3);
+    assert_eq!(build_count(), 2);
 
     // Second query on same mutated snapshot does not rebuild again.
     let start_after = core.workspace_start(1).unwrap();
     assert_eq!(start_after.total_entries, 2);
-    assert_eq!(build_count(), 3);
+    assert_eq!(build_count(), 2);
 }
 
 #[test]

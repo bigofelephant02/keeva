@@ -298,9 +298,15 @@ fn perform_request(
             .map_err(|failure| response_failure(failure, request.mutating))?;
         let declared = parse_declared_content_length(&headers, cap)
             .map_err(|failure| response_failure(failure, request.mutating))?;
+        // A 304 Content-Length describes the selected representation, not a message body.
+        let body_declared = if response.status == 304 {
+            None
+        } else {
+            declared
+        };
         let body = read_response_body(
             response.body.as_mut(),
-            declared,
+            body_declared,
             cap,
             started_ms,
             total_budget_ms,
@@ -755,6 +761,20 @@ mod tests {
             detail: Some(SystemErrorDetail::new(SystemErrorDomain::Tls, 1)),
         };
         assert!(format!("{failure:?}").contains("BeforeSend"));
+    }
+
+    #[test]
+    fn not_modified_304_with_representation_content_length_allows_empty_body() {
+        let transport = FakeTransport::new();
+        transport.push(Ok(wire_response(304, &[("Content-Length", b"4096")], b"")));
+        let clock = FakeClock::new(1_000);
+        let mut req = base_request("https://example.test/vault.kdbx");
+        req.max_response_bytes = 4096;
+        let (response, detail) = execute(req, &transport, &clock);
+        let response = response.expect("304 has no representation body");
+        assert_eq!(detail, None);
+        assert_eq!(response.status, 304);
+        assert!(response.body.is_empty());
     }
 
     #[test]

@@ -53,6 +53,12 @@ impl fmt::Display for WebDavError {
 
 impl std::error::Error for WebDavError {}
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GetOutcome {
+    Modified(SourceRead),
+    NotModified { remote_version: RemoteVersion },
+}
+
 #[derive(Clone, Copy)]
 pub enum PutCondition<'a> {
     Update(&'a RemoteVersion),
@@ -303,6 +309,10 @@ fn strong_version(value: &str) -> Option<RemoteVersion> {
     Some(RemoteVersion(value.to_owned()))
 }
 
+pub fn is_strong_version(version: &RemoteVersion) -> bool {
+    strong_version(&version.0).is_some()
+}
+
 fn response_status(status: u16) -> Result<(), WebDavError> {
     match status {
         401 | 403 => Err(WebDavError::AuthExpired),
@@ -317,7 +327,16 @@ pub fn build_get_request(
     secret: &WebDavSecret,
     remote_path: &str,
 ) -> Result<HttpRequest, WebDavError> {
-    request(
+    build_conditional_get_request(connection, secret, remote_path, None)
+}
+
+pub fn build_conditional_get_request(
+    connection: &ConnectionRecord,
+    secret: &WebDavSecret,
+    remote_path: &str,
+    remote_version: Option<&RemoteVersion>,
+) -> Result<HttpRequest, WebDavError> {
+    let mut result = request(
         connection,
         secret,
         remote_path,
@@ -325,7 +344,14 @@ pub fn build_get_request(
         Zeroizing::new(Vec::new()),
         crate::kdbx::MAX_DATABASE_BYTES,
         false,
-    )
+    )?;
+    if let Some(version) = remote_version.filter(|version| is_strong_version(version)) {
+        result.headers.push(HttpHeader {
+            name: "If-None-Match".into(),
+            value: Zeroizing::new(version.0.clone()),
+        });
+    }
+    Ok(result)
 }
 
 fn response_header<'a>(
@@ -369,11 +395,20 @@ pub fn parse_get_response(
         }
     }
     let remote_version = response_header(&response, "ETag")?.and_then(strong_version);
+    source_read(connection, remote_path, response.body, remote_version)
+}
+
+fn source_read(
+    connection: &ConnectionRecord,
+    remote_path: &str,
+    bytes: Zeroizing<Vec<u8>>,
+    remote_version: Option<RemoteVersion>,
+) -> Result<SourceRead, WebDavError> {
     let path = normalize_path(connection, remote_path)?;
     let origin = base_url(connection)?.origin().ascii_serialization();
     Ok(SourceRead {
         file: FileRead {
-            bytes: response.body,
+            bytes,
             identity: Some(FileIdentity {
                 scope: format!("webdav:{}:{origin}", connection.connection_id),
                 value: path,
@@ -382,6 +417,49 @@ pub fn parse_get_response(
         },
         remote_version,
         mode: super::SourceMode::Online,
+    })
+}
+
+/// Reuse ciphertext only after a strong validator has confirmed it online.
+pub fn source_read_from_cached(
+    connection: &ConnectionRecord,
+    remote_path: &str,
+    bytes: Zeroizing<Vec<u8>>,
+    remote_version: RemoteVersion,
+) -> Result<SourceRead, WebDavError> {
+    if bytes.len() > crate::kdbx::MAX_DATABASE_BYTES {
+        return Err(WebDavError::TooLarge);
+    }
+    if !is_strong_version(&remote_version) {
+        return Err(WebDavError::InvalidResponse);
+    }
+    source_read(connection, remote_path, bytes, Some(remote_version))
+}
+
+pub fn parse_conditional_get_response(
+    connection: &ConnectionRecord,
+    remote_path: &str,
+    response: HttpResponse,
+    expected_version: Option<&RemoteVersion>,
+) -> Result<GetOutcome, WebDavError> {
+    if response.status != 304 {
+        return parse_get_response(connection, remote_path, response).map(GetOutcome::Modified);
+    }
+    normalize_path(connection, remote_path)?;
+    let expected = expected_version
+        .filter(|version| is_strong_version(version))
+        .ok_or(WebDavError::InvalidResponse)?;
+    if !response.body.is_empty() {
+        return Err(WebDavError::InvalidResponse);
+    }
+    if let Some(etag) = response_header(&response, "ETag")?
+        && strong_version(etag).as_ref() != Some(expected)
+    {
+        return Err(WebDavError::InvalidResponse);
+    }
+    // A 304 Content-Length describes the selected representation, not a body.
+    Ok(GetOutcome::NotModified {
+        remote_version: expected.clone(),
     })
 }
 

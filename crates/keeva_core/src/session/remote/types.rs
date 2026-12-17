@@ -44,6 +44,7 @@ pub(super) enum RemoteKind {
         owner_token: Token,
         source: VaultSource,
         owner: ReadOwner,
+        condition: ReadCondition,
     },
     CreateWrite {
         owner_token: Token,
@@ -55,6 +56,19 @@ pub(super) enum RemoteKind {
         source: VaultSource,
         version: crate::remote::RemoteVersion,
         bytes: Zeroizing<Vec<u8>>,
+    },
+}
+
+#[derive(Clone)]
+pub(super) enum ReadCondition {
+    Unconditional,
+    WebDavIfNoneMatch {
+        vault_id: String,
+        version: crate::remote::RemoteVersion,
+    },
+    DropboxMetadataCheck {
+        vault_id: String,
+        version: crate::remote::RemoteVersion,
     },
 }
 

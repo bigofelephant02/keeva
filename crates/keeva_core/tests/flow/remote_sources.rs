@@ -1975,6 +1975,127 @@ fn remote_unlocked() -> (Fixture, super::support::FakeHttp, String, Vec<u8>) {
     (fixture, http, session, bytes)
 }
 
+fn corrupt_cached_ciphertext_same_length(fixture: &Fixture) {
+    let ciphertext = std::fs::read_dir(fixture.dir.path().join("remote-cache"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "kdbx")
+        })
+        .expect("authenticated remote fixture must have a ciphertext cache");
+    let mut bytes = std::fs::read(&ciphertext).unwrap();
+    let middle = bytes.len() / 2;
+    bytes[middle] ^= 0x80;
+    std::fs::write(ciphertext, bytes).unwrap();
+}
+
+#[test]
+fn webdav_conditional_get_304_reuses_verified_cache_and_falls_back_on_corruption() {
+    use keeva_core::remote::cache::RemoteCacheStore;
+    use keeva_core::{AccessIntent, HttpMethod};
+
+    let (mut fixture, http, _, original) = remote_unlocked();
+    let id = fixture.core.access_view().target.unwrap().id;
+    let source = remote_selection(&fixture.core.list_connections()[0].id).source;
+    let not_modified = || {
+        let mut response = http_response(304, Some("\"v1\""), b"");
+        response.headers.push(keeva_core::HttpHeader {
+            name: "Content-Length".into(),
+            value: Zeroizing::new(original.len().to_string()),
+        });
+        response
+    };
+
+    fixture.run(fixture.core.shutdown());
+    fixture.core = Core::with_config(fixture.config.clone());
+    http.push(Ok(not_modified()));
+    let started = fixture.core.start(fixture.dir.path().to_owned());
+    http.drive(&fixture.core, &mut fixture.platform, started, 300);
+    let request = http.last_request().unwrap();
+    assert_eq!(request.method, HttpMethod::Get);
+    assert_eq!(request.header("If-None-Match"), Some("\"v1\""));
+    assert_eq!(http.count(HttpMethod::Get), 2);
+    let unlock = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        301,
+    );
+    let events = http.drive(&fixture.core, &mut fixture.platform, unlock, 301);
+    assert!(events.contains(&Event::Unlocked));
+    assert_eq!(http.count(HttpMethod::Get), 2);
+    let start = fixture.core.workspace_start(1).unwrap();
+    assert!(
+        start.write_restriction.is_none(),
+        "304 reuse is online, not offline recovery"
+    );
+
+    // Cache validation never replaces the authenticated original read used by saves.
+    let revision = remote_edit(&fixture.core, &start.session);
+    let save = fixture
+        .core
+        .request_draft_save(&start.session, &revision)
+        .unwrap();
+    let get = next_http(&mut fixture, save);
+    http.push(Ok(http_response(200, Some("\"v1\""), &original)));
+    let after_get = http.run_task(&fixture.core, get, 302).unwrap();
+    let request = http.last_request().unwrap();
+    assert_eq!(request.method, HttpMethod::Get);
+    assert_eq!(request.header("If-None-Match"), None);
+    let put = next_http(&mut fixture, after_get);
+    assert!(put.mutating);
+    http.push(Ok(http_response(412, None, b"")));
+    let _ = http.run_task(&fixture.core, put, 303).unwrap();
+    let request = http.last_request().unwrap();
+    assert_eq!(request.method, HttpMethod::Put);
+    assert_eq!(request.header("If-Match"), Some("\"v1\""));
+
+    fixture.run(fixture.core.shutdown());
+    corrupt_cached_ciphertext_same_length(&fixture);
+    let cache = RemoteCacheStore::load(fixture.dir.path().to_owned());
+    assert!(cache.cached_version_meta(&id, &source).is_some());
+    assert!(cache.read_verified(&id, &source).is_none());
+    fixture.core = Core::with_config(fixture.config.clone());
+    let before = http.requests().len();
+    http.push(Ok(not_modified()));
+    http.push(Ok(http_response(200, Some("\"v1\""), &original)));
+    let started = fixture.core.start(fixture.dir.path().to_owned());
+    http.drive(&fixture.core, &mut fixture.platform, started, 310);
+    let requests = http.requests();
+    let reads = &requests[before..];
+    assert_eq!(
+        reads.len(),
+        2,
+        "unverifiable cache requires exactly one full GET fallback"
+    );
+    assert_eq!(reads[0].header("If-None-Match"), Some("\"v1\""));
+    assert_eq!(reads[1].method, HttpMethod::Get);
+    assert_eq!(reads[1].header("If-None-Match"), None);
+    let unlock = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        311,
+    );
+    let events = http.drive(&fixture.core, &mut fixture.platform, unlock, 311);
+    assert!(events.contains(&Event::Unlocked));
+    assert!(
+        fixture
+            .core
+            .workspace_start(1)
+            .unwrap()
+            .write_restriction
+            .is_none()
+    );
+    let cached = RemoteCacheStore::load(fixture.dir.path().to_owned())
+        .read_verified(&id, &source)
+        .expect("fallback unlock must replace the corrupt cache with verified ciphertext");
+    assert_eq!(cached.bytes.as_slice(), original.as_slice());
+}
+
 fn remote_edit(core: &Core, session: &str) -> keeva_core::draft::Revision {
     use keeva_core::{draft, workspace::Scope};
     let row = super::support::entries(core, session, &Scope::All)
@@ -3041,6 +3162,251 @@ fn dropbox_unlocked() -> (Fixture, super::support::FakeHttp, String, Vec<u8>) {
     );
     let session = fixture.core.workspace_start(1).unwrap().session;
     (fixture, http, session, original)
+}
+
+fn synthetic_large_remote_vault(title: &str) -> Vec<u8> {
+    use keepass::{Database, DatabaseKey, config::KdfConfig, db::fields};
+
+    let mut database = Database::new();
+    database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    let mut state = 0x6d2b_79f5u32;
+    let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let padding: String = (0..384 * 1024)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            alphabet[(state & 63) as usize] as char
+        })
+        .collect();
+    {
+        let mut root = database.root_mut();
+        let mut entry = root.add_entry();
+        entry.set_unprotected(fields::TITLE, title);
+        entry.set_protected(fields::PASSWORD, super::support::SENTINEL);
+        entry.set_protected("Synthetic incompressible padding", &padding);
+    }
+    let mut bytes = Vec::new();
+    database
+        .save(
+            &mut bytes,
+            DatabaseKey::new().with_password(super::support::PASSWORD),
+        )
+        .unwrap();
+    assert!(bytes.len() as u64 >= keeva_core::remote::dropbox::METADATA_CHECK_MIN_BYTES);
+    bytes
+}
+
+fn dropbox_metadata(revision: &str) -> keeva_core::HttpResponse {
+    http_response(
+        200,
+        None,
+        &serde_json::to_vec(&serde_json::json!({
+            ".tag": "file", "id": "id:synthetic-file", "rev": revision,
+            "name": "renamed.kdbx", "path_display": "/renamed.kdbx"
+        }))
+        .unwrap(),
+    )
+}
+
+#[test]
+fn dropbox_large_cached_vault_uses_metadata_check_and_skips_unchanged_download() {
+    use keeva_core::AccessIntent;
+    use keeva_core::remote::cache::RemoteCacheStore;
+
+    let (mut fixture, http, connection) = dropbox_online_fixture();
+    let original = synthetic_large_remote_vault("Synthetic large v1");
+    let updated = synthetic_large_remote_vault("Synthetic large v2");
+    let metadata_count = |http: &super::support::FakeHttp| {
+        http.requests()
+            .iter()
+            .filter(|request| request.url.as_str().ends_with("/2/files/get_metadata"))
+            .count()
+    };
+    http.push(Ok(dropbox_download("synthetic-rev1", &original)));
+    let opened = fixture
+        .core
+        .open_remote_vault(dropbox_selection(&connection), 100)
+        .unwrap();
+    http.drive(&fixture.core, &mut fixture.platform, opened, 100);
+    let id = fixture.core.access_view().target.unwrap().id;
+    let unlock = |fixture: &Fixture, now| {
+        fixture.core.submit_access_at(
+            AccessIntent::UnlockWithPassword {
+                id: id.clone(),
+                secret: Zeroizing::new(super::support::PASSWORD.into()),
+            },
+            now,
+        )
+    };
+    let reply = unlock(&fixture, 101);
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 101);
+    assert!(events.contains(&Event::Unlocked));
+    assert_eq!(remote_download_count(&http, true), 1);
+    assert_eq!(metadata_count(&http), 0, "uncached reads download directly");
+
+    fixture.run(fixture.core.shutdown());
+    fixture.core = Core::with_config(fixture.config.clone());
+    http.push(Ok(dropbox_metadata("synthetic-rev1")));
+    let started = fixture.core.start(fixture.dir.path().to_owned());
+    http.drive(&fixture.core, &mut fixture.platform, started, 110);
+    let request = http.last_request().unwrap();
+    assert_eq!(
+        request.url.as_str(),
+        "https://api.dropboxapi.com/2/files/get_metadata"
+    );
+    assert_eq!(request.method, keeva_core::HttpMethod::Post);
+    let argument: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+    assert_eq!(argument["path"], "id:synthetic-file");
+    assert_eq!(metadata_count(&http), 1);
+    assert_eq!(remote_download_count(&http, true), 1);
+    let reply = unlock(&fixture, 111);
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 111);
+    assert!(events.contains(&Event::Unlocked));
+    let start = fixture.core.workspace_start(1).unwrap();
+    assert!(
+        start.write_restriction.is_none(),
+        "metadata reuse remains online and writable"
+    );
+    assert_eq!(
+        remote_entry_title(&fixture.core, &start.session).as_deref(),
+        Some("Synthetic large v1")
+    );
+    assert_eq!(remote_download_count(&http, true), 1);
+
+    // A metadata 401 retries that operation only after durable credential storage.
+    fixture.run(fixture.core.shutdown());
+    fixture.core = Core::with_config(fixture.config.clone());
+    let started = fixture.core.start(fixture.dir.path().to_owned());
+    let metadata = next_http(&mut fixture, started);
+    let metadata_token = metadata.token;
+    assert!(!metadata.mutating);
+    http.push(Ok(http_response(401, None, b"")));
+    let refresh = http.run_task(&fixture.core, metadata, 120).unwrap();
+    assert!(
+        http.last_request()
+            .unwrap()
+            .url
+            .as_str()
+            .ends_with("/2/files/get_metadata")
+    );
+    let refresh_task = next_http(&mut fixture, refresh);
+    http.push(Ok(http_response(
+        200,
+        None,
+        br#"{"access_token":"synthetic-new-access","expires_in":14400,"token_type":"bearer"}"#,
+    )));
+    let refreshed = http.run_task(&fixture.core, refresh_task, 121).unwrap();
+    assert!(
+        http.last_request()
+            .unwrap()
+            .url
+            .as_str()
+            .ends_with("/oauth2/token")
+    );
+    assert!(
+        refreshed.http_tasks.is_empty(),
+        "refresh cannot retry before KeychainPut succeeds"
+    );
+    let [put]: [Effect; 1] = refreshed
+        .effects
+        .try_into()
+        .expect("refresh must store exactly one credential");
+    assert!(matches!(
+        &put,
+        Effect::KeychainPut {
+            policy: KeychainPolicy::WhenUnlockedThisDeviceOnly,
+            ..
+        }
+    ));
+    let outcome = super::support::run_effect(&fixture.core, &mut fixture.platform, put)
+        .0
+        .unwrap();
+    let persisted = fixture.core.report(outcome, 122);
+    let retry = next_http(&mut fixture, persisted);
+    assert_ne!(retry.token, metadata_token);
+    assert!(!retry.mutating);
+    http.push(Ok(dropbox_metadata("synthetic-rev2")));
+    let changed = http.run_task(&fixture.core, retry, 123).unwrap();
+    let request = http.last_request().unwrap();
+    assert!(request.url.as_str().ends_with("/2/files/get_metadata"));
+    assert_eq!(
+        request.header("Authorization"),
+        Some("Bearer synthetic-new-access")
+    );
+    assert_eq!(remote_download_count(&http, true), 1);
+    http.push(Ok(dropbox_download("synthetic-rev2", &updated)));
+    http.drive(&fixture.core, &mut fixture.platform, changed, 123);
+    let reply = unlock(&fixture, 124);
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 124);
+    assert!(events.contains(&Event::Unlocked));
+    assert_eq!(metadata_count(&http), 3);
+    assert_eq!(remote_download_count(&http, true), 2);
+    let start = fixture.core.workspace_start(1).unwrap();
+    assert!(start.write_restriction.is_none());
+    assert_eq!(
+        remote_entry_title(&fixture.core, &start.session).as_deref(),
+        Some("Synthetic large v2")
+    );
+
+    fixture.run(fixture.core.shutdown());
+    corrupt_cached_ciphertext_same_length(&fixture);
+    let source = dropbox_selection(&connection).source;
+    let cache = RemoteCacheStore::load(fixture.dir.path().to_owned());
+    assert!(cache.cached_version_meta(&id, &source).is_some());
+    assert!(cache.read_verified(&id, &source).is_none());
+    fixture.core = Core::with_config(fixture.config.clone());
+    let before = http.requests().len();
+    http.push(Ok(dropbox_metadata("synthetic-rev2")));
+    http.push(Ok(dropbox_download("synthetic-rev2", &updated)));
+    let started = fixture.core.start(fixture.dir.path().to_owned());
+    http.drive(&fixture.core, &mut fixture.platform, started, 130);
+    let requests = http.requests();
+    let reads = &requests[before..];
+    assert_eq!(
+        reads.len(),
+        2,
+        "matching rev cannot reuse corrupt ciphertext"
+    );
+    assert!(reads[0].url.as_str().ends_with("/2/files/get_metadata"));
+    assert!(reads[1].url.as_str().ends_with("/2/files/download"));
+    let reply = unlock(&fixture, 131);
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 131);
+    assert!(events.contains(&Event::Unlocked));
+    assert_eq!(metadata_count(&http), 4);
+    assert_eq!(remote_download_count(&http, true), 3);
+    let start = fixture.core.workspace_start(1).unwrap();
+    assert!(start.write_restriction.is_none());
+    assert_eq!(
+        remote_entry_title(&fixture.core, &start.session).as_deref(),
+        Some("Synthetic large v2")
+    );
+    let cached = RemoteCacheStore::load(fixture.dir.path().to_owned())
+        .read_verified(&id, &source)
+        .unwrap();
+    assert_eq!(cached.bytes.as_slice(), updated.as_slice());
+
+    let (mut small, small_http, _, bytes) = dropbox_unlocked();
+    assert!((bytes.len() as u64) < keeva_core::remote::dropbox::METADATA_CHECK_MIN_BYTES);
+    small.run(small.core.shutdown());
+    small.core = Core::with_config(small.config.clone());
+    small_http.push(Ok(dropbox_download("synthetic-rev1", &bytes)));
+    let started = small.core.start(small.dir.path().to_owned());
+    small_http.drive(&small.core, &mut small.platform, started, 140);
+    assert_eq!(
+        metadata_count(&small_http),
+        0,
+        "small cached vaults must skip the metadata round trip"
+    );
+    assert_eq!(remote_download_count(&small_http, true), 2);
+    assert!(
+        small_http
+            .last_request()
+            .unwrap()
+            .url
+            .as_str()
+            .ends_with("/2/files/download")
+    );
 }
 
 #[test]
@@ -6286,4 +6652,296 @@ fn dropbox_authorization_rejects_callback_arriving_at_or_after_deadline() {
     );
     assert!(expired.effects.is_empty() && expired.http_tasks.is_empty());
     assert!(fixture.core.begin_dropbox_auth().is_ok());
+}
+
+#[test]
+fn healthy_remote_startup_restore_is_non_blocking_and_coalesces_unlocks() {
+    use keeva_core::remote::cache::{CacheMetadata, RemoteCacheStore};
+    use keeva_core::{
+        AccessActionKind, AccessIntent, AccessPhase, HttpMethod, UnavailableReason, VaultSource,
+    };
+
+    fn drain_effects_collecting_http(
+        fixture: &mut Fixture,
+        reply: keeva_core::Reply,
+        now_ms: u64,
+    ) -> Vec<keeva_core::HttpTaskSpec> {
+        let mut effects = std::collections::VecDeque::from(reply.effects);
+        let mut http_tasks = reply.http_tasks;
+        while let Some(effect) = effects.pop_front() {
+            if let (Some(outcome), _) =
+                super::support::run_effect(&fixture.core, &mut fixture.platform, effect)
+            {
+                let next = fixture.core.report(outcome, now_ms);
+                effects.extend(next.effects);
+                http_tasks.extend(next.http_tasks);
+            }
+        }
+        http_tasks
+    }
+
+    fn restart_with_webdav_vault(
+        enroll_quick: bool,
+    ) -> (Fixture, super::support::FakeHttp, String, String, Vec<u8>) {
+        let (mut fixture, http, connection) = online_fixture();
+        let bytes = super::support::synthetic_vault();
+        http.push(Ok(http_response(200, Some("\"v1\""), &bytes)));
+        let opened = fixture
+            .core
+            .open_remote_vault(remote_selection(&connection), 100)
+            .unwrap();
+        let events = http.drive(&fixture.core, &mut fixture.platform, opened, 100);
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, Event::RemoteVaultOpened { .. }))
+        );
+        let vault_id = fixture.core.access_view().target.unwrap().id;
+        let (unlocked_events, _) = fixture.unlock(&vault_id, super::support::PASSWORD);
+        assert!(unlocked_events.contains(&Event::Unlocked));
+        if enroll_quick {
+            fixture.run(fixture.core.set_quick_unlock(&vault_id, true, 101));
+        }
+        let locked = fixture.core.lock();
+        fixture.run(locked);
+        fixture.core = Core::with_config(fixture.config.clone());
+        (
+            fixture,
+            super::support::FakeHttp::default(),
+            connection,
+            vault_id,
+            bytes,
+        )
+    }
+
+    // 1. Password unlock while background restore is in flight coalesces onto the single GET.
+    {
+        let (mut fixture, http, _, vault_id, bytes) = restart_with_webdav_vault(false);
+        let start = fixture.core.start(fixture.dir.path().into());
+        assert_eq!(fixture.core.access_view().phase, AccessPhase::Locked);
+        assert!(
+            fixture
+                .core
+                .access_view()
+                .actions
+                .iter()
+                .any(|a| a.kind == AccessActionKind::UnlockWithPassword && a.enabled)
+        );
+        let pending_http = drain_effects_collecting_http(&mut fixture, start, 200);
+        assert_eq!(pending_http.len(), 1);
+        assert_eq!(fixture.core.access_view().phase, AccessPhase::Locked);
+
+        let unlock_reply = fixture.core.submit_access_at(
+            AccessIntent::UnlockWithPassword {
+                id: vault_id,
+                secret: Zeroizing::new(super::support::PASSWORD.into()),
+            },
+            201,
+        );
+        assert!(
+            unlock_reply.effects.is_empty() && unlock_reply.http_tasks.is_empty(),
+            "password unlock must coalesce onto the in-flight background restore"
+        );
+        assert_eq!(fixture.core.access_view().phase, AccessPhase::Unlocking);
+
+        http.push(Ok(http_response(200, Some("\"v1\""), &bytes)));
+        let next = http
+            .run_task(&fixture.core, pending_http.into_iter().next().unwrap(), 202)
+            .unwrap();
+        let events = http.drive(&fixture.core, &mut fixture.platform, next, 202);
+        assert!(events.contains(&Event::Unlocked));
+        assert_eq!(http.count(HttpMethod::Get), 1);
+    }
+
+    // 2. Quick unlock while background restore is in flight coalesces onto the single GET.
+    {
+        let (mut fixture, http, _, vault_id, bytes) = restart_with_webdav_vault(true);
+        let start = fixture.core.start(fixture.dir.path().into());
+        let pending_http = drain_effects_collecting_http(&mut fixture, start, 300);
+        assert_eq!(pending_http.len(), 1);
+        assert_eq!(fixture.core.access_view().phase, AccessPhase::Locked);
+        assert!(
+            fixture
+                .core
+                .access_view()
+                .actions
+                .iter()
+                .any(|a| a.kind == AccessActionKind::QuickUnlock && a.enabled)
+        );
+
+        let quick_reply = fixture
+            .core
+            .submit_access_at(AccessIntent::QuickUnlock(vault_id), 301);
+        let extra_http = drain_effects_collecting_http(&mut fixture, quick_reply, 302);
+        assert!(
+            extra_http.is_empty(),
+            "quick unlock must coalesce onto the in-flight background restore"
+        );
+        assert_eq!(fixture.core.access_view().phase, AccessPhase::Unlocking);
+
+        http.push(Ok(http_response(200, Some("\"v1\""), &bytes)));
+        let next = http
+            .run_task(&fixture.core, pending_http.into_iter().next().unwrap(), 303)
+            .unwrap();
+        let events = http.drive(&fixture.core, &mut fixture.platform, next, 303);
+        assert!(events.contains(&Event::Unlocked));
+        assert_eq!(http.count(HttpMethod::Get), 1);
+    }
+
+    // 3. Background restore finishing before unlock populates inspected_remote for single-GET unlock.
+    {
+        let (mut fixture, http, _, vault_id, bytes) = restart_with_webdav_vault(false);
+        http.push(Ok(http_response(200, Some("\"v1\""), &bytes)));
+        let start = fixture.core.start(fixture.dir.path().into());
+        assert_eq!(fixture.core.access_view().phase, AccessPhase::Locked);
+        let _ = http.drive(&fixture.core, &mut fixture.platform, start, 400);
+        let (events, _) = fixture.unlock(&vault_id, super::support::PASSWORD);
+        assert!(events.contains(&Event::Unlocked));
+        assert_eq!(http.count(HttpMethod::Get), 1);
+    }
+
+    // 4. Failing background restore updates unavailable_reason and offers offline cache recovery.
+    {
+        let (mut fixture, http, connection, vault_id, bytes) = restart_with_webdav_vault(false);
+        let cache = RemoteCacheStore::load(fixture.dir.path().to_owned());
+        let remote_source = VaultSource::WebDav {
+            connection_id: connection,
+            remote_path: "/dav/synthetic.kdbx".into(),
+        };
+        cache
+            .put(
+                &CacheMetadata {
+                    vault_id: vault_id.clone(),
+                    source: remote_source,
+                    remote_version: None,
+                    updated_at_ms: 499,
+                },
+                &bytes,
+            )
+            .unwrap();
+        http.push(Err(keeva_core::http::HttpWireFailure::BeforeSend {
+            kind: keeva_core::http::HttpError::Network,
+            detail: None,
+        }));
+        let start = fixture.core.start(fixture.dir.path().into());
+        assert_eq!(fixture.core.access_view().phase, AccessPhase::Locked);
+        assert_eq!(
+            fixture
+                .core
+                .access_view()
+                .target
+                .unwrap()
+                .unavailable_reason,
+            None
+        );
+        let _ = http.drive(&fixture.core, &mut fixture.platform, start, 500);
+        let after = fixture.core.access_view();
+        assert_eq!(after.phase, AccessPhase::Locked);
+        assert_eq!(
+            after.target.unwrap().unavailable_reason,
+            Some(UnavailableReason::NetworkUnavailable)
+        );
+        assert!(after.actions.iter().any(|a| {
+            a.kind == AccessActionKind::OpenOfflineCache
+                && a.enabled
+                && a.id.as_deref() == Some(vault_id.as_str())
+        }));
+    }
+}
+
+#[test]
+fn quick_unlock_on_remote_vault_prefetches_in_parallel_and_coalesces() {
+    use keeva_core::{AccessIntent, AccessPhase, HttpMethod};
+
+    fn setup_locked_remote_quick() -> (Fixture, super::support::FakeHttp, String, Vec<u8>) {
+        let (mut fixture, http, connection) = online_fixture();
+        let bytes = super::support::synthetic_vault();
+        http.push(Ok(http_response(200, Some("\"v1\""), &bytes)));
+        let opened = fixture
+            .core
+            .open_remote_vault(remote_selection(&connection), 100)
+            .unwrap();
+        let _ = http.drive(&fixture.core, &mut fixture.platform, opened, 100);
+        let vault_id = fixture.core.access_view().target.unwrap().id;
+        let (events, _) = fixture.unlock(&vault_id, super::support::PASSWORD);
+        assert!(events.contains(&Event::Unlocked));
+        fixture.run(fixture.core.set_quick_unlock(&vault_id, true, 101));
+        fixture.run(fixture.core.lock());
+        (fixture, http, vault_id, bytes)
+    }
+
+    // (a) Prefetch finishes while biometric prompt is still pending: inspected_remote is reused (single GET).
+    {
+        let (mut fixture, http, vault_id, bytes) = setup_locked_remote_quick();
+        let quick = fixture
+            .core
+            .submit_access_at(AccessIntent::QuickUnlock(vault_id), 200);
+        assert_eq!(fixture.core.access_view().phase, AccessPhase::Unlocking);
+        assert!(
+            matches!(
+                quick.effects.as_slice(),
+                [
+                    Effect::KeychainGet {
+                        interactive: true,
+                        ..
+                    },
+                    Effect::KeychainGet {
+                        interactive: false,
+                        ..
+                    }
+                ]
+            ),
+            "QuickUnlock on locked remote vault must launch interactive bio read and silent remote prefetch together"
+        );
+        let mut effects = quick.effects.into_iter();
+        let bio_effect = effects.next().unwrap();
+        let remote_cred_effect = effects.next().unwrap();
+
+        // Finish remote GET before biometric prompt completes.
+        let (cred_outcome, _) =
+            super::support::run_effect(&fixture.core, &mut fixture.platform, remote_cred_effect);
+        let http_reply = fixture.core.report(cred_outcome.unwrap(), 201);
+        http.push(Ok(http_response(200, Some("\"v1\""), &bytes)));
+        let _ = http.drive(&fixture.core, &mut fixture.platform, http_reply, 202);
+        assert_eq!(fixture.core.access_view().phase, AccessPhase::Unlocking);
+
+        // Now complete biometric prompt: must unlock immediately without another GET.
+        let (bio_outcome, _) =
+            super::support::run_effect(&fixture.core, &mut fixture.platform, bio_effect);
+        let unlock_reply = fixture.core.report(bio_outcome.unwrap(), 203);
+        assert!(unlock_reply.http_tasks.is_empty());
+        let events = http.drive(&fixture.core, &mut fixture.platform, unlock_reply, 203);
+        assert!(events.contains(&Event::Unlocked));
+        assert_eq!(http.count(HttpMethod::Get), 2); // 1 from initial open + 1 from QuickUnlock prefetch
+    }
+
+    // (b) Biometric finishes while prefetch HTTP is still in flight: coalesces onto single GET.
+    {
+        let (mut fixture, http, vault_id, bytes) = setup_locked_remote_quick();
+        let quick = fixture
+            .core
+            .submit_access_at(AccessIntent::QuickUnlock(vault_id), 300);
+        let mut effects = quick.effects.into_iter();
+        let bio_effect = effects.next().unwrap();
+        let remote_cred_effect = effects.next().unwrap();
+
+        let (cred_outcome, _) =
+            super::support::run_effect(&fixture.core, &mut fixture.platform, remote_cred_effect);
+        let http_reply = fixture.core.report(cred_outcome.unwrap(), 301);
+        assert_eq!(http_reply.http_tasks.len(), 1);
+        let pending_http = http_reply.http_tasks.into_iter().next().unwrap();
+
+        // Complete biometric prompt while GET is still in flight: must coalesce onto pending GET.
+        let (bio_outcome, _) =
+            super::support::run_effect(&fixture.core, &mut fixture.platform, bio_effect);
+        let bio_reply = fixture.core.report(bio_outcome.unwrap(), 302);
+        assert!(bio_reply.effects.is_empty() && bio_reply.http_tasks.is_empty());
+        assert_eq!(fixture.core.access_view().phase, AccessPhase::Unlocking);
+
+        http.push(Ok(http_response(200, Some("\"v1\""), &bytes)));
+        let next = http.run_task(&fixture.core, pending_http, 303).unwrap();
+        let events = http.drive(&fixture.core, &mut fixture.platform, next, 303);
+        assert!(events.contains(&Event::Unlocked));
+        assert_eq!(http.count(HttpMethod::Get), 2); // 1 from initial open + 1 coalesced GET
+    }
 }

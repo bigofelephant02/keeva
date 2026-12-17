@@ -36,6 +36,243 @@ fn header<'a>(request: &'a HttpRequest, name: &str) -> Option<&'a str> {
         .map(|header| header.value.as_str())
 }
 
+fn source() -> VaultSource {
+    VaultSource::Dropbox {
+        connection_id: "synthetic-dropbox".into(),
+        file_id: "id:synthetic-file".into(),
+        path_display: "/Team/Synthetic.kdbx".into(),
+    }
+}
+
+const FILE_METADATA: &[u8] =
+    br#"{".tag":"file","id":"id:synthetic-file","rev":"synthetic-revision"}"#;
+
+#[test]
+fn metadata_request_is_bounded_authenticated_and_nonmutating() {
+    let request = metadata_request(&connection(), &secret(), &source()).unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+    assert!(
+        request.method == HttpMethod::Post
+            && request.url.as_str() == "https://api.dropboxapi.com/2/files/get_metadata"
+            && !request.mutating
+            && body == serde_json::json!({"path": "id:synthetic-file"})
+            && request.max_response_bytes == MAX_METADATA_BYTES as u64
+            && request.connect_timeout_ms == 10_000
+            && request.total_timeout_ms == 30_000
+            && header(&request, "Authorization") == Some("Bearer synthetic-access")
+            && header(&request, "Content-Type") == Some("application/json")
+            && header(&request, "Accept-Encoding") == Some("identity")
+    );
+    const {
+        assert!(METADATA_CHECK_MIN_BYTES == 256 * 1024);
+    }
+    for token in [
+        String::new(),
+        "invalid\ntoken".into(),
+        "a".repeat(16 * 1024 + 1),
+    ] {
+        let mut invalid_secret = secret();
+        invalid_secret.access_token = Zeroizing::new(token);
+        assert!(matches!(
+            metadata_request(&connection(), &invalid_secret, &source()),
+            Err(RemoteError::AuthExpired)
+        ));
+    }
+}
+
+#[test]
+fn metadata_version_preserves_valid_file_revision() {
+    for status in [200, 201, 299] {
+        let version =
+            parse_metadata_version(&connection(), &source(), response(status, FILE_METADATA))
+                .unwrap();
+        assert!(version == RemoteVersion("synthetic-revision".into()));
+    }
+    let max_revision = "a".repeat(16 * 1024);
+    let body = serde_json::to_vec(&serde_json::json!({
+        ".tag": "file", "id": "id:synthetic-file", "rev": max_revision,
+    }))
+    .unwrap();
+    assert!(
+        parse_metadata_version(&connection(), &source(), response(200, &body)).unwrap()
+            == RemoteVersion(max_revision)
+    );
+}
+
+#[test]
+fn metadata_version_rejects_missing_mismatched_or_invalid_file_metadata() {
+    for body in [
+        b"".as_slice(),
+        b"not-json",
+        br#"{}"#,
+        br#"{"id":"id:synthetic-file","rev":"synthetic-revision"}"#,
+        br#"{".tag":"folder","id":"id:synthetic-file","rev":"synthetic-revision"}"#,
+        br#"{".tag":"unknown","id":"id:synthetic-file","rev":"synthetic-revision"}"#,
+        br#"{".tag":"file","rev":"synthetic-revision"}"#,
+        br#"{".tag":"file","id":"id:another-file","rev":"synthetic-revision"}"#,
+        br#"{".tag":"file","id":"id:synthetic-file"}"#,
+        br#"{".tag":"file","id":"id:synthetic-file","rev":""}"#,
+        br#"{".tag":"file","id":"id:synthetic-file","rev":"invalid\nrevision"}"#,
+    ] {
+        assert!(matches!(
+            parse_metadata_version(&connection(), &source(), response(200, body)),
+            Err(RemoteError::InvalidResponse)
+        ));
+    }
+    let body = serde_json::to_vec(&serde_json::json!({
+        ".tag": "file", "id": "id:synthetic-file", "rev": "a".repeat(16 * 1024 + 1),
+    }))
+    .unwrap();
+    assert!(matches!(
+        parse_metadata_version(&connection(), &source(), response(200, &body)),
+        Err(RemoteError::InvalidResponse)
+    ));
+    assert!(matches!(
+        parse_metadata_version(
+            &connection(),
+            &source(),
+            response(200, br#"{".tag":"deleted"}"#)
+        ),
+        Err(RemoteError::NotFound)
+    ));
+}
+
+#[test]
+fn metadata_version_classifies_status_and_enforces_body_bound() {
+    for status in [401, 403] {
+        assert!(matches!(
+            parse_metadata_version(&connection(), &source(), response(status, b"")),
+            Err(RemoteError::AuthExpired)
+        ));
+    }
+    assert!(matches!(
+        parse_metadata_version(&connection(), &source(), response(409, b"")),
+        Err(RemoteError::NotFound)
+    ));
+    for status in [429, 500, 503, 599] {
+        assert!(matches!(
+            parse_metadata_version(&connection(), &source(), response(status, b"")),
+            Err(RemoteError::NetworkUnavailable)
+        ));
+    }
+    for status in [199, 300, 400, 404, 600] {
+        assert!(matches!(
+            parse_metadata_version(&connection(), &source(), response(status, b"")),
+            Err(RemoteError::InvalidResponse)
+        ));
+    }
+    let mut boundary = FILE_METADATA.to_vec();
+    boundary.resize(MAX_METADATA_BYTES, b' ');
+    assert!(parse_metadata_version(&connection(), &source(), response(200, &boundary)).is_ok());
+    boundary.push(b' ');
+    for status in [200, 401, 409, 503] {
+        assert!(matches!(
+            parse_metadata_version(&connection(), &source(), response(status, &boundary)),
+            Err(RemoteError::TooLarge)
+        ));
+    }
+}
+
+#[test]
+fn cached_source_read_preserves_download_identity_and_online_mode() {
+    let read = source_read_from_cached(
+        &connection(),
+        &source(),
+        Zeroizing::new(vec![1, 2, 3]),
+        RemoteVersion("synthetic-revision".into()),
+    )
+    .unwrap();
+    let identity = read.file.identity.unwrap();
+    assert!(
+        read.file.bytes.as_slice() == [1, 2, 3]
+            && identity.scope == "dropbox:synthetic-dropbox"
+            && identity.value == "id:synthetic-file"
+            && read.file.writable == Some(true)
+            && read.remote_version == Some(RemoteVersion("synthetic-revision".into()))
+            && read.mode == SourceMode::Online
+    );
+}
+
+#[test]
+fn cached_source_read_rejects_invalid_revision_and_oversized_database() {
+    for revision in [
+        String::new(),
+        "invalid\nrevision".into(),
+        "a".repeat(16 * 1024 + 1),
+    ] {
+        assert!(matches!(
+            source_read_from_cached(
+                &connection(),
+                &source(),
+                Zeroizing::new(vec![1]),
+                RemoteVersion(revision)
+            ),
+            Err(RemoteError::InvalidResponse)
+        ));
+    }
+    assert!(matches!(
+        source_read_from_cached(
+            &connection(),
+            &source(),
+            Zeroizing::new(vec![0; crate::kdbx::MAX_DATABASE_BYTES + 1]),
+            RemoteVersion("synthetic-revision".into()),
+        ),
+        Err(RemoteError::TooLarge)
+    ));
+}
+
+#[test]
+fn metadata_and_cached_reads_validate_connection_and_source() {
+    let mut invalid_connection = connection();
+    invalid_connection.kind = ConnectionKind::WebDav;
+    assert!(matches!(
+        metadata_request(&invalid_connection, &secret(), &source()),
+        Err(RemoteError::InvalidConnection)
+    ));
+    assert!(matches!(
+        parse_metadata_version(&invalid_connection, &source(), response(200, FILE_METADATA)),
+        Err(RemoteError::InvalidConnection)
+    ));
+    assert!(matches!(
+        source_read_from_cached(
+            &invalid_connection,
+            &source(),
+            Zeroizing::new(vec![1]),
+            RemoteVersion("synthetic-revision".into()),
+        ),
+        Err(RemoteError::InvalidConnection)
+    ));
+    for (connection_id, file_id, path_display) in [
+        ("another-connection", "id:synthetic-file", "/Synthetic.kdbx"),
+        ("synthetic-dropbox", "not-an-id", "/Synthetic.kdbx"),
+        ("synthetic-dropbox", "id:invalid\nfile", "/Synthetic.kdbx"),
+        ("synthetic-dropbox", "id:synthetic-file", "relative.kdbx"),
+    ] {
+        let invalid_source = VaultSource::Dropbox {
+            connection_id: connection_id.into(),
+            file_id: file_id.into(),
+            path_display: path_display.into(),
+        };
+        assert!(matches!(
+            metadata_request(&connection(), &secret(), &invalid_source),
+            Err(RemoteError::InvalidPath)
+        ));
+        assert!(matches!(
+            parse_metadata_version(&connection(), &invalid_source, response(200, FILE_METADATA)),
+            Err(RemoteError::InvalidPath)
+        ));
+        assert!(matches!(
+            source_read_from_cached(
+                &connection(),
+                &invalid_source,
+                Zeroizing::new(vec![1]),
+                RemoteVersion("synthetic-revision".into()),
+            ),
+            Err(RemoteError::InvalidPath)
+        ));
+    }
+}
+
 #[test]
 fn create_upload_receipt_preserves_file_identity_path_and_revision() {
     let created = parse_upload_create(response(

@@ -1,4 +1,5 @@
 use super::http::Receipt;
+use super::types::ReadCondition;
 use super::*;
 use crate::connections::ConnectionKind;
 use crate::http::{HttpError, HttpResponse};
@@ -139,13 +140,11 @@ impl Core {
         if matches!(pending.kind, RemoteKind::Browse { .. }) {
             return self.complete_browse_http(pending, result, detail, now_ms);
         }
+        if matches!(pending.kind, RemoteKind::Read { .. }) {
+            return self.complete_read_http(pending, result, detail, now_ms);
+        }
         match &pending.kind {
-            RemoteKind::Browse { .. } => unreachable!("handled above"),
-            RemoteKind::Read {
-                owner_token,
-                source,
-                owner,
-            } => self.complete_read_http(&pending, *owner_token, source, *owner, result, now_ms),
+            RemoteKind::Browse { .. } | RemoteKind::Read { .. } => unreachable!("handled above"),
             RemoteKind::CreateWrite {
                 owner_token, path, ..
             } => self.complete_create_write_http(&pending, *owner_token, path, result, now_ms),
@@ -227,33 +226,167 @@ impl Core {
 
     fn complete_read_http(
         &self,
-        pending: &PendingRemote,
-        owner_token: Token,
-        source: &VaultSource,
-        owner: ReadOwner,
+        pending: PendingRemote,
         result: Result<HttpResponse, HttpError>,
+        detail: Option<SystemErrorDetail>,
         now_ms: u64,
     ) -> Reply {
-        let result =
-            result
-                .map_err(transport_error)
-                .and_then(|response| match pending.connection.kind {
-                    ConnectionKind::Dropbox => {
-                        dropbox::parse_download(&pending.connection, source, response)
+        let (owner_token, source, owner, condition) = match &pending.kind {
+            RemoteKind::Read {
+                owner_token,
+                source,
+                owner,
+                condition,
+            } => (*owner_token, source.clone(), *owner, condition.clone()),
+            _ => unreachable!("called only for RemoteKind::Read"),
+        };
+        let response = match result {
+            Ok(response) => response,
+            Err(error) => {
+                return self.report_remote_read_result(
+                    owner_token,
+                    source,
+                    owner,
+                    Err(transport_error(error)),
+                    now_ms,
+                );
+            }
+        };
+        let read = match condition {
+            ReadCondition::DropboxMetadataCheck { vault_id, version } => {
+                match dropbox::parse_metadata_version(&pending.connection, &source, response) {
+                    Err(error) => Err(error),
+                    Ok(remote_version) => {
+                        let cached = (remote_version == version)
+                            .then(|| {
+                                self.local_data
+                                    .get()
+                                    .and_then(|local| local.cache.read_verified(&vault_id, &source))
+                            })
+                            .flatten()
+                            .filter(|cached| {
+                                cached.remote_version.as_ref() == Some(&remote_version)
+                            });
+                        match cached {
+                            Some(cached) => dropbox::source_read_from_cached(
+                                &pending.connection,
+                                &source,
+                                cached.bytes,
+                                remote_version,
+                            ),
+                            None => {
+                                return self
+                                    .retry_unconditional_remote_read(pending, detail, now_ms);
+                            }
+                        }
                     }
-                    ConnectionKind::WebDav => {
-                        let VaultSource::WebDav { remote_path, .. } = source else {
-                            return Err(RemoteError::InvalidPath);
-                        };
-                        webdav::parse_get_response(&pending.connection, remote_path, response)
-                            .map_err(protocol_error)
+                }
+            }
+            ReadCondition::WebDavIfNoneMatch { vault_id, version } => {
+                let VaultSource::WebDav { remote_path, .. } = &source else {
+                    return self.fail_remote(pending, RemoteError::InvalidPath, detail, now_ms);
+                };
+                match webdav::parse_conditional_get_response(
+                    &pending.connection,
+                    remote_path,
+                    response,
+                    Some(&version),
+                )
+                .map_err(protocol_error)
+                {
+                    Err(error) => Err(error),
+                    Ok(webdav::GetOutcome::Modified(read)) => Ok(read),
+                    Ok(webdav::GetOutcome::NotModified { remote_version }) => {
+                        let cached = self
+                            .local_data
+                            .get()
+                            .and_then(|local| local.cache.read_verified(&vault_id, &source))
+                            .filter(|cached| {
+                                cached.remote_version.as_ref() == Some(&remote_version)
+                            });
+                        match cached {
+                            Some(cached) => webdav::source_read_from_cached(
+                                &pending.connection,
+                                remote_path,
+                                cached.bytes,
+                                remote_version,
+                            )
+                            .map_err(protocol_error),
+                            None => {
+                                return self
+                                    .retry_unconditional_remote_read(pending, detail, now_ms);
+                            }
+                        }
                     }
-                });
+                }
+            }
+            ReadCondition::Unconditional => match pending.connection.kind {
+                ConnectionKind::Dropbox => {
+                    dropbox::parse_download(&pending.connection, &source, response)
+                }
+                ConnectionKind::WebDav => {
+                    let VaultSource::WebDav { remote_path, .. } = &source else {
+                        return self.fail_remote(pending, RemoteError::InvalidPath, detail, now_ms);
+                    };
+                    webdav::parse_get_response(&pending.connection, remote_path, response)
+                        .map_err(protocol_error)
+                }
+            },
+        };
+        self.report_remote_read_result(owner_token, source, owner, read, now_ms)
+    }
+
+    fn retry_unconditional_remote_read(
+        &self,
+        mut pending: PendingRemote,
+        detail: Option<SystemErrorDetail>,
+        now_ms: u64,
+    ) -> Reply {
+        if let RemoteKind::Read { condition, .. } = &mut pending.kind {
+            *condition = ReadCondition::Unconditional;
+        }
+        if pending.connection.kind == ConnectionKind::Dropbox {
+            return match Self::dropbox_request(&pending) {
+                Ok(request) => self.start_remote_http(pending, request),
+                Err(error) => self.fail_remote(pending, error, detail, now_ms),
+            };
+        }
+        let (owner_token, source, owner) = match &pending.kind {
+            RemoteKind::Read {
+                owner_token,
+                source,
+                owner,
+                ..
+            } => (*owner_token, source.clone(), *owner),
+            _ => unreachable!("called only for RemoteKind::Read"),
+        };
+        let reply = self.with(|state| {
+            if state.epoch != pending.epoch || state.access.stopped {
+                return Ok(Reply::default());
+            }
+            self.queue_remote(state, pending.connection, pending.kind)
+        });
+        match reply {
+            Ok(reply) => reply,
+            Err(error) => {
+                self.report_remote_read_result(owner_token, source, owner, Err(error), now_ms)
+            }
+        }
+    }
+
+    fn report_remote_read_result(
+        &self,
+        owner_token: Token,
+        source: VaultSource,
+        owner: ReadOwner,
+        result: Result<crate::remote::SourceRead, RemoteError>,
+        now_ms: u64,
+    ) -> Reply {
         match owner {
             ReadOwner::Access => self.report_remote_access_read(owner_token, result, now_ms),
             ReadOwner::Save => self.report_remote_save_read(owner_token, result, now_ms),
             ReadOwner::Create => {
-                self.report_remote_create_read(owner_token, source.clone(), result, now_ms)
+                self.report_remote_create_read(owner_token, source, result, now_ms)
             }
         }
     }
@@ -387,6 +520,7 @@ impl Core {
                 owner_token,
                 owner,
                 source,
+                ..
             } => match owner {
                 ReadOwner::Access => {
                     self.report_remote_access_read(owner_token, Err(error), now_ms)

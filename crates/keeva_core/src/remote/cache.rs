@@ -34,6 +34,12 @@ impl fmt::Debug for CacheMetadata {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CachedVersionMeta {
+    pub remote_version: RemoteVersion,
+    pub byte_len: u64,
+}
+
 pub struct CachedCiphertext {
     pub bytes: Zeroizing<Vec<u8>>,
     pub remote_version: Option<RemoteVersion>,
@@ -261,6 +267,26 @@ impl RemoteCacheStore {
         check_write_target(&self.dir.join(INDEX_FILE_NAME), MAX_INDEX_BYTES)
             .map_err(|_| RemoteError::Storage)?;
         let content_sha256_hex = sha256_hex(bytes);
+        let fingerprint = source_fingerprint(&metadata.source)?;
+        if let Some(existing) = state
+            .by_vault
+            .get(&metadata.vault_id)
+            .map(|&position| &state.index.entries[position])
+            .filter(|entry| {
+                entry.connection_id == connection_id
+                    && entry.source_fingerprint == fingerprint
+                    && entry.remote_version == metadata.remote_version
+                    && entry.sha256_hex == content_sha256_hex
+                    && entry.byte_len == bytes.len() as u64
+                    && entry.file_name
+                        != format!("{}.kdbx", sha256_hex(metadata.vault_id.as_bytes()))
+            })
+            && read_regular(&self.dir.join(&existing.file_name), MAX_CIPHERTEXT_BYTES)
+                .ok()
+                .is_some_and(|disk| disk.as_slice() == bytes)
+        {
+            return Ok(());
+        }
         let new_file_name = next_ciphertext_file_name(
             &self.dir,
             &state.index.entries,
@@ -272,7 +298,7 @@ impl RemoteCacheStore {
         let entry = CacheEntry {
             vault_id: metadata.vault_id.clone(),
             connection_id: connection_id.to_owned(),
-            source_fingerprint: source_fingerprint(&metadata.source)?,
+            source_fingerprint: fingerprint,
             remote_version: metadata.remote_version.clone(),
             sha256_hex: content_sha256_hex,
             byte_len: bytes.len() as u64,
@@ -322,6 +348,26 @@ impl RemoteCacheStore {
             bytes,
             remote_version: entry.remote_version.clone(),
             updated_at_ms: entry.updated_at_ms,
+        })
+    }
+
+    /// Version hint only. Ciphertext must still pass read_verified before reuse.
+    pub fn cached_version_meta(
+        &self,
+        vault_id: &str,
+        source: &VaultSource,
+    ) -> Option<CachedVersionMeta> {
+        check_dir(&self.dir).ok()?;
+        let connection_id = source.connection_id()?;
+        let fingerprint = source_fingerprint(source).ok()?;
+        let state = self.state.lock().ok()?;
+        let entry = state.entry(vault_id, &fingerprint, connection_id)?;
+        let remote_version = entry.remote_version.as_ref()?.clone();
+        let metadata =
+            regular_metadata(&self.dir.join(&entry.file_name), MAX_CIPHERTEXT_BYTES).ok()?;
+        (metadata.len() == entry.byte_len).then_some(CachedVersionMeta {
+            remote_version,
+            byte_len: entry.byte_len,
         })
     }
 

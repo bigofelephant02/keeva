@@ -32,10 +32,12 @@ ExternalLibrary _rustLibrary() => Platform.isAndroid
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
-  await RustLib.init(externalLibrary: _rustLibrary());
   const platform = PlatformChannel();
+  final (_, support) = await (
+    RustLib.init(externalLibrary: _rustLibrary()),
+    platform.applicationSupportDirectory(),
+  ).wait;
   final host = EffectHost(platform);
-  final support = await platform.applicationSupportDirectory();
   final reply = await access.startAccess(supportDir: support);
   if (Platform.isWindows) {
     final windows = MultiViewWindowRegistry(
@@ -61,7 +63,7 @@ Future<void> main() async {
   } else {
     runApp(bindMainWindow(host, platform));
   }
-  WidgetsBinding.instance.addPostFrameCallback((_) => host.run(reply));
+  unawaited(host.run(reply));
 }
 
 KeevaApp bindMainWindow(
@@ -138,16 +140,20 @@ KeevaApp bindSettingsWindow(EffectHost host, PlatformChannel platform) {
 Future<void> autofillMain() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
-  await RustLib.init(externalLibrary: _rustLibrary());
   const platform = PlatformChannel();
+  final (_, support) = await (
+    RustLib.init(externalLibrary: _rustLibrary()),
+    platform.applicationSupportDirectory(),
+  ).wait;
   final host = EffectHost(platform, observeSystemEvents: false);
   const bridge = AndroidFillBridge();
-  final support = await platform.applicationSupportDirectory();
-  final reply = await access.startAccess(supportDir: support);
   final bound = bindAutofillApp(host: host, platform: platform, bridge: bridge);
-  await bound.controller.reloadPendingRequest();
+  final (reply, _) = await (
+    access.startAccess(supportDir: support),
+    bound.controller.reloadPendingRequest(),
+  ).wait;
   runApp(bound.app);
-  WidgetsBinding.instance.addPostFrameCallback((_) => host.run(reply));
+  unawaited(host.run(reply));
 }
 
 class _AutofillRouteTracker extends NavigatorObserver {

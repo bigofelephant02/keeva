@@ -96,19 +96,18 @@ impl Core {
             )
             .vault(vault_id.clone()),
         );
+        let background_restore =
+            v.source.connection_id().is_some() && v.unavailable_reason.is_none();
         self.select(s, v, reply);
-        s.begin(
-            self,
-            Job::new(
-                s.epoch,
-                op_id,
-                vault_id,
-                None,
-                Task::Inspect(Inspect::Restore),
-            ),
-            file,
-            reply,
+        let mut job = Job::new(
+            s.epoch,
+            op_id,
+            vault_id,
+            None,
+            Task::Inspect(Inspect::Restore),
         );
+        job.background_restore = background_restore;
+        s.begin(self, job, file, reply);
     }
 
     pub fn shutdown(&self) -> Reply {

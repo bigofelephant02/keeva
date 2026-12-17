@@ -1256,6 +1256,106 @@ void main() {
     );
   });
 
+  test('只读指令按完成顺序流式回执并立即启动后续只读指令，变更指令仍等待批内完成', () async {
+    final slow = Completer<Map<Object?, Object?>>();
+    final fast = Completer<Map<Object?, Object?>>();
+    final followUp = Completer<Map<Object?, Object?>>();
+    final log = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      final args = call.arguments as Map<Object?, Object?>;
+      if (call.method == 'readFile') {
+        final ref = args['reference'] as String;
+        log.add('read:$ref');
+        return switch (ref) {
+          'slow' => slow.future,
+          'fast' => fast.future,
+          'follow-up' => followUp.future,
+          _ => null,
+        };
+      }
+      if (call.method == 'atomicReplace') {
+        log.add('replace:${args['reference']}');
+        return null;
+      }
+      return null;
+    });
+
+    final slowToken = BigInt.from(1);
+    final fastToken = BigInt.from(2);
+    final followUpToken = BigInt.from(3);
+    final writeToken = BigInt.from(4);
+    api.available.add(writeToken);
+    api.next = (outcome) => switch (outcome) {
+      OutcomeInput_FileRead(:final token) when token == fastToken => ReplyView(
+        changed: true,
+        effects: [
+          EffectView.readFile(
+            token: followUpToken,
+            reference: 'follow-up',
+            maxBytes: BigInt.one,
+          ),
+        ],
+        events: const [],
+      ),
+      OutcomeInput_FileRead(:final token) when token == followUpToken => reply([
+        EffectView.atomicReplace(
+          token: writeToken,
+          reference: 'mutating',
+          bytes: Uint8List.fromList([1]),
+        ),
+      ]),
+      _ => unchanged,
+    };
+
+    final instance = host();
+    var changeCount = 0;
+    final sub = instance.changes.listen((_) => changeCount++);
+    addTearDown(sub.cancel);
+
+    final running = instance.run(
+      reply([
+        EffectView.readFile(
+          token: slowToken,
+          reference: 'slow',
+          maxBytes: BigInt.one,
+        ),
+        EffectView.readFile(
+          token: fastToken,
+          reference: 'fast',
+          maxBytes: BigInt.one,
+        ),
+      ]),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(log, ['read:slow', 'read:fast']);
+
+    fast.complete({
+      'bytes': Uint8List.fromList([2]),
+    });
+    await pumpEventQueue();
+    expect(api.outcomes.length, 1);
+    expect(changeCount, greaterThanOrEqualTo(1));
+    expect(log, ['read:slow', 'read:fast', 'read:follow-up']);
+
+    followUp.complete({
+      'bytes': Uint8List.fromList([3]),
+    });
+    await pumpEventQueue();
+    expect(log, ['read:slow', 'read:fast', 'read:follow-up']);
+
+    slow.complete({
+      'bytes': Uint8List.fromList([1]),
+    });
+    await running;
+    expect(log, [
+      'read:slow',
+      'read:fast',
+      'read:follow-up',
+      'replace:mutating',
+    ]);
+    expect(api.claims, [writeToken]);
+  });
+
   test('回执发出的后续指令加入 FIFO 队尾', () async {
     final calls = <String>[];
     messenger.setMockMethodCallHandler(channel, (call) async {

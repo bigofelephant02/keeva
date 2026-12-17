@@ -396,7 +396,7 @@ void main() {
       ),
     );
     final centerX = t.view.physicalSize.width / t.view.devicePixelRatio / 2;
-    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(KDurations.splashHold);
     for (var frame = 0; frame < 8; frame++) {
       await t.pump(const Duration(milliseconds: 80));
       final splash = find.byKey(const Key('splash'));

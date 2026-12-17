@@ -140,7 +140,7 @@ pub(super) fn ensure(u: &mut Unlocked) -> &BrowseIndex {
 }
 
 impl BrowseIndex {
-    fn build(snapshot: Token, workspace: &str, db: &Database) -> Self {
+    pub(in crate::session) fn build(snapshot: Token, workspace: &str, db: &Database) -> Self {
         #[cfg(test)]
         BUILD_COUNT.with(|count| count.set(count.get() + 1));
 

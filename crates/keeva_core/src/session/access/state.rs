@@ -175,6 +175,7 @@ pub(super) struct ActiveRead {
     pub(super) source: VaultSource,
     pub(super) phase: AccessPhase,
     pub(super) quick: bool,
+    pub(super) background_restore: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -241,9 +242,14 @@ pub(in crate::session) struct Job {
     pub(super) task: Task,
     pub(super) file: Option<SourceSelection>,
     pub(super) kind: ReceiptKind,
+    pub(super) background_restore: bool,
 }
 
 impl Job {
+    pub(super) fn is_background_restore(&self) -> bool {
+        self.background_restore && matches!(self.task, Task::Inspect(Inspect::Restore))
+    }
+
     pub(super) fn new(
         epoch: u64,
         op_id: u64,
@@ -275,6 +281,7 @@ impl Job {
             task,
             file: None,
             kind: ReceiptKind::Pick,
+            background_restore: false,
         }
     }
 }
@@ -364,6 +371,16 @@ impl State {
             .is_some_and(|file| file.reference == reference)
     }
 
+    pub(super) fn has_foreground_access_work(&self) -> bool {
+        self.access.inflight.values().any(|j| {
+            j.epoch == self.epoch && !matches!(j.task, Task::Revoked) && !j.is_background_restore()
+        }) || self
+            .access
+            .reading
+            .values()
+            .any(|read| read.epoch == self.epoch && !read.background_restore)
+    }
+
     pub(in crate::session) fn phase(&self) -> AccessPhase {
         if self
             .creation
@@ -394,19 +411,16 @@ impl State {
         {
             return AccessPhase::Checking;
         }
-        if let Some(j) = self
-            .access
-            .inflight
-            .values()
-            .find(|j| j.epoch == self.epoch && !matches!(j.task, Task::Revoked))
-        {
+        if let Some(j) = self.access.inflight.values().find(|j| {
+            j.epoch == self.epoch && !matches!(j.task, Task::Revoked) && !j.is_background_restore()
+        }) {
             return j.task.phase();
         }
         if let Some(read) = self
             .access
             .reading
             .values()
-            .find(|read| read.epoch == self.epoch)
+            .find(|read| read.epoch == self.epoch && !read.background_restore)
         {
             return read.phase;
         }
@@ -459,7 +473,7 @@ impl State {
             );
         } else {
             let token = self.tokens.issue(TokenOwner::Access);
-            match core.queue_remote_read(self, token, file.source) {
+            match core.queue_remote_read(self, token, file.source, job.vault_id.clone()) {
                 Ok(remote_reply) => {
                     self.access.inflight.insert(token, job);
                     reply.append(remote_reply);

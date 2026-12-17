@@ -1073,7 +1073,7 @@ FileResult<std::vector<uint8_t>> WindowsSecureStore::Get(
     if (trimmed_prompt.empty()) {
       return FileResult<std::vector<uint8_t>>::Err("unavailable");
     }
-    if (!hello_ || !hello_->IsAvailable()) {
+    if (!hello_) {
       return FileResult<std::vector<uint8_t>>::Err("unavailable");
     }
     auto wide_prompt = Utf16FromUtf8(trimmed_prompt);
@@ -1086,7 +1086,7 @@ FileResult<std::vector<uint8_t>> WindowsSecureStore::Get(
     }
   }
 
-  if (!wrapper_ || !wrapper_->IsAvailable()) {
+  if (!wrapper_) {
     return FileResult<std::vector<uint8_t>>::Err("unavailable");
   }
   auto dek = wrapper_->UnwrapKey(wrapped_dek);

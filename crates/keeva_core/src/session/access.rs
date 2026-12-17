@@ -395,6 +395,55 @@ impl Core {
             token,
             interactive: true,
         });
+        let can_prefetch_remote = v.source.connection_id().is_some()
+            && v.unavailable_reason.is_none()
+            && s.access.source_mode != Some(SourceMode::OfflineCache)
+            && (v.source.kind() != crate::remote::VaultSourceKind::Dropbox
+                || s.connections.dropbox_app_key.is_some())
+            && !s.access.inspected_remote.as_ref().is_some_and(|cached| {
+                cached.epoch == s.epoch
+                    && cached.vault_id == v.id
+                    && cached.source == v.source
+                    && cached.identity == v.identity
+            })
+            && !s.access.inflight.values().any(|job| {
+                job.epoch == s.epoch
+                    && job.is_background_restore()
+                    && job.vault_id.as_deref() == Some(v.id.as_str())
+                    && job
+                        .file
+                        .as_ref()
+                        .is_some_and(|file| file.source == v.source)
+            })
+            && !s.access.reading.values().any(|read| {
+                read.epoch == s.epoch
+                    && read.background_restore
+                    && read.vault_id.as_deref() == Some(v.id.as_str())
+                    && read.source == v.source
+            });
+        if can_prefetch_remote {
+            let selection = SourceSelection::from(&v);
+            let mut job = Job::new(
+                s.epoch,
+                self.diagnostics.next_op_id(),
+                Some(v.id.clone()),
+                None,
+                Task::Inspect(Inspect::Restore),
+            );
+            job.background_restore = true;
+            job.file = Some(selection.clone());
+            job.kind = ReceiptKind::Read;
+            let prefetch_token = s.tokens.issue(TokenOwner::Access);
+            match self.queue_remote_read(s, prefetch_token, selection.source, Some(v.id.clone())) {
+                Ok(remote_reply) => {
+                    s.access.inflight.insert(prefetch_token, job);
+                    reply.append(remote_reply);
+                }
+                Err(_) => {
+                    s.tokens.remove(prefetch_token);
+                }
+            }
+        }
         s.quick.pending = Some(PendingQuick::Unlock {
             token,
             op_id,

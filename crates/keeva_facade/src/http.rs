@@ -623,6 +623,34 @@ mod tests {
     }
 
     #[test]
+    fn ureq_transport_accepts_304_not_modified_with_content_length_and_empty_body() {
+        let fixture = Fixture::new(|_, _| {
+            Some(b"HTTP/1.1 304 Not Modified\r\nConnection: close\r\nETag: \"revision-1\"\r\nContent-Length: 4096\r\n\r\n".to_vec())
+        });
+        let transport = UreqTransport::with_roots(roots(&[&fixture]));
+        let request = keeva_core::http::HttpRequest {
+            method: HttpMethod::Get,
+            url: Zeroizing::new(fixture.origin.clone()),
+            headers: vec![keeva_core::http::HttpHeader {
+                name: "If-None-Match".into(),
+                value: Zeroizing::new("\"revision-1\"".into()),
+            }],
+            body: Zeroizing::new(Vec::new()),
+            max_response_bytes: 4096,
+            connect_timeout_ms: 1000,
+            total_timeout_ms: 2000,
+            mutating: false,
+        };
+        let clock = keeva_core::SystemClock::default();
+        let (response, detail) = keeva_core::http::execute(request, &transport, &clock);
+        let response = response.expect("real ureq 304 must not read representation bytes");
+        assert_eq!(detail, None);
+        assert_eq!(response.status, 304);
+        assert!(response.body.is_empty());
+        assert_eq!(fixture.captured_len(), 1);
+    }
+
+    #[test]
     fn tls_rejects_wrong_trust_and_hostname_without_sending_http() {
         let trusted = Fixture::new(|_, _| Some(body_response("200 OK", &[], b"ok")));
         let wrong_name = Fixture::with_san("wrong.example.test", |_, _| {

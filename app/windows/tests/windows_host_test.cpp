@@ -835,6 +835,7 @@ void TestWebAuthValidationAndLifecycle() {
 
 struct FakeWrapperState {
   bool available = true;
+  int is_available_calls = 0;
   int wrap_calls = 0;
   int unwrap_calls = 0;
 };
@@ -843,7 +844,10 @@ class FakeKeyWrapper final : public keeva::win::KeyWrappingBackend {
  public:
   explicit FakeKeyWrapper(FakeWrapperState* state) : state_(state) {}
 
-  bool IsAvailable() override { return state_->available; }
+  bool IsAvailable() override {
+    ++state_->is_available_calls;
+    return state_->available;
+  }
 
   keeva::win::FileResult<std::vector<uint8_t>> WrapKey(
       const std::vector<uint8_t>& dek) override {
@@ -877,6 +881,7 @@ class FakeKeyWrapper final : public keeva::win::KeyWrappingBackend {
 
 struct FakeHelloState {
   bool available = true;
+  int is_available_calls = 0;
   keeva::win::HelloVerifyStatus next_status = keeva::win::HelloVerifyStatus::kVerified;
   int verify_calls = 0;
 };
@@ -885,7 +890,10 @@ class FakeHelloVerifier final : public keeva::win::HelloVerifier {
  public:
   explicit FakeHelloVerifier(FakeHelloState* state) : state_(state) {}
 
-  bool IsAvailable() override { return state_->available; }
+  bool IsAvailable() override {
+    ++state_->is_available_calls;
+    return state_->available;
+  }
 
   keeva::win::HelloVerifyStatus Verify(HWND, std::wstring_view) override {
     ++state_->verify_calls;
@@ -924,8 +932,12 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
   CHECK(hello_state.verify_calls == 0);
   auto listed = store.List();
   CHECK(listed.ok() && listed.value->size() == 1 && (*listed.value)[0] == "conn-1");
+  const int wrapper_probes_before_get = wrap_state.is_available_calls;
+  const int hello_probes_before_get = hello_state.is_available_calls;
   auto got1 = store.Get(nullptr, "conn-1", "");
   CHECK(got1.ok() && *got1.value == secret1 && hello_state.verify_calls == 0);
+  CHECK(wrap_state.is_available_calls == wrapper_probes_before_get);
+  CHECK(hello_state.is_available_calls == hello_probes_before_get);
 
   // Overwrite works, Delete removes, repeat Get/Delete returns notFound.
   const std::vector<uint8_t> secret2 = Bytes("synthetic-remote-secret-v2");
@@ -979,10 +991,28 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
   CHECK(!cancelled_get.ok() && cancelled_get.error->code == "cancelled");
   CHECK(wrap_state.unwrap_calls == unwrap_before_list);
 
-  // Verified interactive read succeeds.
+  // Verified interactive read succeeds without redundant availability probes.
   hello_state.next_status = HelloVerifyStatus::kVerified;
+  const int wrapper_probes_before_verified_get = wrap_state.is_available_calls;
+  const int hello_probes_before_verified_get = hello_state.is_available_calls;
   auto verified_get = store.Get(nullptr, "quick-1", "Unlock");
   CHECK(verified_get.ok() && *verified_get.value == secret1);
+  CHECK(wrap_state.is_available_calls == wrapper_probes_before_verified_get);
+  CHECK(hello_state.is_available_calls == hello_probes_before_verified_get);
+
+  // Unavailable Hello must fail before unwrapping DEK.
+  const int unwrap_before_unavailable_hello = wrap_state.unwrap_calls;
+  hello_state.next_status = HelloVerifyStatus::kUnavailable;
+  auto unavailable_hello_get = store.Get(nullptr, "quick-1", "Unlock");
+  CHECK(!unavailable_hello_get.ok() && unavailable_hello_get.error->code == "unavailable");
+  CHECK(wrap_state.unwrap_calls == unwrap_before_unavailable_hello);
+  hello_state.next_status = HelloVerifyStatus::kVerified;
+
+  // UnwrapKey reports an unavailable TPM without a separate capability probe.
+  wrap_state.available = false;
+  auto unavailable_tpm_get = store.Get(nullptr, "quick-1", "Unlock");
+  CHECK(!unavailable_tpm_get.ok() && unavailable_tpm_get.error->code == "unavailable");
+  wrap_state.available = true;
 
   // 5. Tampering with policy byte (downgrade 2 -> 1) or ciphertext fails GCM AAD/tag check.
   WIN32_FIND_DATAW fd{};

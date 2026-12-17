@@ -1281,9 +1281,9 @@ abstract final class KDurations {
   static const actionToast = Duration(milliseconds: 8000);
   static const fieldCopied = Duration(milliseconds: 1200);
   static const press = Duration(milliseconds: 140);
-  static const splashHold = Duration(milliseconds: 600);
-  static const logoTravel = Duration(milliseconds: 700);
-  static const logoFade = Duration(milliseconds: 400);
+  static const splashHold = Duration(milliseconds: 180);
+  static const logoTravel = Duration(milliseconds: 450);
+  static const logoFade = Duration(milliseconds: 220);
 }
 
 /// 与输入方式无关的控件几何。
