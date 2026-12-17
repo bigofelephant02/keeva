@@ -7,7 +7,7 @@
     <string name="autofill_search_action">在 Keeva 中搜索…</string>
     <string name="credential_unlock_action">解锁 Keeva</string>
     <string name="credential_entry_fallback_title">Keeva</string>
-    <string name="credential_create_unsupported">Keeva Android 自动填充为只读模式，不支持创建或保存凭据。</string>
+    <string name="credential_create_unsupported">仅支持填充，不支持保存新密码</string>
     <string name="camera_scan_hint">将二维码放入框内自动扫描</string>
     <string name="camera_cancel">取消</string>
     <string name="camera_torch">手电筒</string>

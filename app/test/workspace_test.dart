@@ -84,7 +84,7 @@ void main() {
     api.websiteError = OpenErrorView.invalidWebsite;
     await tapWorkspace(t, 'workspace-open-website');
     expect(api.websiteRequests.single, ('fixture-session', 'synthetic'));
-    expect(find.text('网址无效。'), findsOneWidget);
+    expect(find.text('网址无效'), findsOneWidget);
     expect(workspaceKey('copy-URL'), findsOneWidget);
   });
 
@@ -290,7 +290,7 @@ void main() {
       'workspace.kdbx',
       '/synthetic',
       'KDBX 4.1',
-      '此位置无法安全写入',
+      '当前位置不支持写入',
     ]) {
       expect(
         find.descendant(of: card, matching: find.text(value)),
@@ -357,7 +357,7 @@ void main() {
       expect(find.bySemanticsLabel('个人密码库，只读'), findsOneWidget);
       expect(t.getCenter(status).dy, lessThan(t.getTopLeft(info).dy));
       await tapWorkspace(t, 'workspace-library-info');
-      expect(find.text('此位置无法安全写入'), findsOneWidget);
+      expect(find.text('当前位置不支持写入'), findsOneWidget);
       expect(
         find.descendant(
           of: workspaceKey('vault-info-panel'),

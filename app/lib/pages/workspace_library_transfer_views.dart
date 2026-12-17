@@ -63,9 +63,9 @@ class TransferImportSection extends StatelessWidget {
   final VoidCallback onConfirmImport;
 
   String _disabledMessage() {
-    if (!writable) return '当前密码库为只读，无法导入。';
-    if (hasSaveBlock) return '请先解决保存冲突后再导入。';
-    return '请先完成当前编辑或保存后再导入。';
+    if (!writable) return '只读库无法导入';
+    if (hasSaveBlock) return '请先解决保存冲突';
+    return '请先完成当前编辑';
   }
 
   @override
@@ -129,10 +129,7 @@ class TransferImportSection extends StatelessWidget {
             children: [
               const KSpinner(key: Key('transfer-import-saving-spinner')),
               Expanded(
-                child: Text(
-                  '正在导入并保存密码库…',
-                  style: ui.style(ui.settingsRowTitle),
-                ),
+                child: Text('正在导入…', style: ui.style(ui.settingsRowTitle)),
               ),
             ],
           ),
@@ -147,11 +144,11 @@ class TransferImportSection extends StatelessWidget {
         final disabledNotice = !canImport && phase is ImportPhaseView_Idle;
         content = SettingsActionRow(
           compact: compact,
-          title: '从文件导入',
-          subtitle: '支持 CSV、Bitwarden JSON 与 KDBX，放入新分组。',
+          title: '本地文件',
+          subtitle: 'CSV、Bitwarden JSON、KDBX',
           actions: [
             KButton(
-              '选择文件…',
+              '选择…',
               key: const Key('transfer-import-pick'),
               focusNode: pickFocusNode,
               kind: KButtonKind.tonal,
@@ -214,7 +211,7 @@ class TransferExportSection extends StatelessWidget {
           SettingsActionRow(
             compact: compact,
             title: '加密 KDBX 副本',
-            subtitle: '保留全部条目、分组、附件和历史版本。',
+            subtitle: '加密，含全部数据',
             actions: [
               KButton(
                 '导出…',
@@ -229,7 +226,7 @@ class TransferExportSection extends StatelessWidget {
           SettingsActionRow(
             compact: compact,
             title: '明文 CSV',
-            subtitle: '未加密，不含回收站、附件和历史版本，需验证主密码。',
+            subtitle: '不加密，仅含条目',
             actions: [
               KButton(
                 '导出…',

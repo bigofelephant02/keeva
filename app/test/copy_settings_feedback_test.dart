@@ -74,7 +74,7 @@ void main() {
       expect(quickUnlockSwitchTitle(BiometricMethod.faceId), '使用人脸识别');
       expect(
         quickUnlockUnavailableNotice(BiometricMethod.faceId),
-        '此设备不能使用人脸识别。',
+        '当前设备不支持人脸识别',
       );
 
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
@@ -83,7 +83,7 @@ void main() {
       expect(quickUnlockSwitchTitle(BiometricMethod.faceId), '使用 Face ID');
       expect(
         quickUnlockUnavailableNotice(BiometricMethod.faceId),
-        '此设备不能使用 Face ID。',
+        '当前设备不支持 Face ID',
       );
     });
 
@@ -102,35 +102,35 @@ void main() {
             QuickUnlockErrorView.busy,
             BiometricMethod.touchId,
           ),
-          '正在更新快速解锁，请稍候。',
+          '正在更新快速解锁，请稍候',
         );
         expect(
           quickUnlockEnableNotice(
             QuickUnlockErrorView.invalidated,
             BiometricMethod.touchId,
           ),
-          '快速解锁已失效，请重新开启。',
+          '快速解锁已失效，请重新开启',
         );
         expect(
           quickUnlockEnableNotice(
             QuickUnlockErrorView.notAvailable,
             BiometricMethod.touchId,
           ),
-          '请先用主密码解锁。',
+          '请先用主密码解锁',
         );
         expect(
           quickUnlockEnableNotice(
             QuickUnlockErrorView.failed,
             BiometricMethod.touchId,
           ),
-          '未能开启快速解锁。',
+          '开启快速解锁失败',
         );
         expect(
           quickUnlockEnableNotice(
             QuickUnlockErrorView.unavailable,
             BiometricMethod.touchId,
           ),
-          '此设备不能使用 Touch ID。',
+          '当前设备不支持 Touch ID',
         );
       },
     );
@@ -138,9 +138,9 @@ void main() {
     test('maps unreadable unavailableCopy hint', () {
       expect(
         unavailableCopy(UnavailableReasonView.unreadable).description,
-        '请检查文件位置或连接状态。',
+        '请检查文件位置或连接状态',
       );
-      expect(unavailableCopy(null).description, '请检查文件位置或连接状态。');
+      expect(unavailableCopy(null).description, '请检查文件位置或连接状态');
     });
   });
 

@@ -210,7 +210,7 @@ class KOfflineCacheBanner extends StatelessWidget {
             ),
             Expanded(
               child: Text(
-                '正在查看本机离线缓存。此密码库为只读。',
+                '离线缓存（只读）',
                 style: ui.style(ui.type.control, color: ui.colors.onOrangeC),
               ),
             ),

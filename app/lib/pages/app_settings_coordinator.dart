@@ -257,7 +257,7 @@ class AppSettingsCoordinator extends ChangeNotifier {
       );
     } on Object {
       if (!_disposed) {
-        onQuickUnlockNotice?.call('未能更新快速解锁。');
+        onQuickUnlockNotice?.call('更新快速解锁失败');
       }
     } finally {
       if (!_disposed) {

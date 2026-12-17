@@ -669,7 +669,7 @@ void main() {
       tester.getSemantics(dark).flagsCollection.isChecked,
       CheckedState.isFalse,
     );
-    expect(find.text('未能保存设置。'), findsOneWidget);
+    expect(find.text('保存设置失败'), findsOneWidget);
     expect(notified, 0);
   });
 
@@ -1051,9 +1051,9 @@ void main() {
 
     await tester.ensureVisible(keyed('settings-clipboard-time'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('30 秒后'));
+    await tester.tap(find.text('30 秒'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('15 秒后'));
+    await tester.tap(find.text('15 秒'));
     await tester.pumpAndSettle();
     expect(api.clipboard, ClipboardTimeoutView.fifteenSeconds);
 
@@ -1102,9 +1102,9 @@ void main() {
     await select(tester, 'security');
     await tester.ensureVisible(keyed('settings-clipboard-time'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('30 秒后'));
+    await tester.tap(find.text('30 秒'));
     await tester.pumpAndSettle();
-    final option = find.text('15 秒后');
+    final option = find.text('15 秒');
     expect(option.hitTestable(), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -1196,7 +1196,7 @@ void main() {
     expect(keyed('settings-category-remote'), findsNothing);
     expect(keyed('settings-category-diagnostics'), findsNothing);
     expect(find.text('安全与剪贴板'), findsOneWidget);
-    expect(find.text('蔚蓝星海 · 跟随系统'), findsOneWidget);
+    expect(find.text('海蓝 · 跟随系统'), findsOneWidget);
     expect(
       find.descendant(
         of: keyed('settings-category-general'),
@@ -1487,7 +1487,7 @@ void main() {
     );
     await host.notifyChanged();
     await tester.pumpAndSettle();
-    expect(find.text('日志已开启 · 有日志 · 自定义 Dropbox'), findsOneWidget);
+    expect(find.text('日志已开启 · 有记录 · 自定义 Dropbox'), findsOneWidget);
 
     await select(tester, 'advanced');
     expect(keyed('settings-detail-advanced'), findsOneWidget);
@@ -1511,7 +1511,7 @@ void main() {
       ('autofill', '自动填充'),
       ('advanced', '高级'),
       ('general', '常规'),
-      ('credentials', '解锁凭据'),
+      ('credentials', '密码与密钥'),
       ('transfer', '导入与导出'),
     ]) {
       await select(tester, id);

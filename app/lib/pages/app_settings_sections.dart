@@ -29,9 +29,9 @@ const kIdleOptions = {
 };
 
 const kClipboardOptions = {
-  ClipboardTimeoutView.fifteenSeconds: '15 秒后',
-  ClipboardTimeoutView.thirtySeconds: '30 秒后',
-  ClipboardTimeoutView.oneMinute: '1 分钟后',
+  ClipboardTimeoutView.fifteenSeconds: '15 秒',
+  ClipboardTimeoutView.thirtySeconds: '30 秒',
+  ClipboardTimeoutView.oneMinute: '1 分钟',
 };
 
 class SecuritySettingsSection extends StatelessWidget {
@@ -172,15 +172,15 @@ class QuickUnlockSettingRow extends StatelessWidget {
     final configured = projection.quickUnlockConfigured;
     if (target == null) {
       final note = loading
-          ? '正在检查快速解锁。'
+          ? '正在检查…'
           : method == null
-          ? '此设备不能使用快速解锁。'
-          : '请打开并解锁密码库。';
+          ? '当前设备不支持快速解锁'
+          : '请先打开并解锁密码库';
       return SettingsNote(note, key: const Key('quick-unlock-none'));
     }
     if (!configured && (loading || method == null)) {
       return SettingsNote(
-        loading ? '正在检查快速解锁。' : '此设备不能使用快速解锁。',
+        loading ? '正在检查…' : '当前设备不支持快速解锁',
         key: const Key('quick-unlock-unavailable'),
       );
     }
@@ -189,7 +189,7 @@ class QuickUnlockSettingRow extends StatelessWidget {
     final subtitle = busy
         ? '正在更新…'
         : !configured && !unlocked
-        ? '请先用主密码解锁「$name」。'
+        ? '请先用主密码解锁「$name」'
         : name;
     return KSwitchRow(
       key: const Key('quick-unlock-switch'),
@@ -218,7 +218,7 @@ class IdleTimeoutSettingRow extends StatelessWidget {
   Widget build(BuildContext context) => KSelectRow(
     key: const Key('settings-idle'),
     fill: Colors.transparent,
-    title: '闲置后锁定',
+    title: '闲置锁定',
     value: value,
     options: kIdleOptions,
     onChanged: (selected) {
@@ -268,7 +268,7 @@ class ClipboardTimeoutSettingRow extends StatelessWidget {
   Widget build(BuildContext context) => KSelectRow(
     key: const Key('settings-clipboard-time'),
     fill: Colors.transparent,
-    title: '清除复制的敏感内容',
+    title: '清除已复制内容',
     value: value,
     options: kClipboardOptions,
     onChanged: (selected) {

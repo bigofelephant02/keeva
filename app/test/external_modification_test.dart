@@ -23,7 +23,7 @@ void main() {
     (
       SaveBlockKindView.outcomeUncertain,
       DraftSaveIssueView.outcomeUncertain,
-      '无法确认本次保存是否写入文件',
+      '无法确认是否保存成功',
     ),
   ]) {
     for (final reload in [true, false]) {
@@ -52,7 +52,7 @@ void main() {
           find.descendant(of: banner, matching: find.textContaining(message)),
           findsOneWidget,
         );
-        expect(find.textContaining('重新加载会放弃当前草稿'), findsOneWidget);
+        expect(find.textContaining('重新加载将放弃草稿'), findsOneWidget);
         final field = t.widget<EditableText>(title);
         expect(field.controller.text, '保留合成草稿');
         expect(field.enableInteractiveSelection, isTrue);
@@ -63,7 +63,7 @@ void main() {
         expect(find.byType(ModalBarrier), findsNWidgets(barriers));
         final action = find.descendant(
           of: banner,
-          matching: find.text(reload ? '重新加载密码库' : '放弃修改'),
+          matching: find.text(reload ? '重新加载' : '放弃修改'),
         );
         await t.ensureVisible(action);
         await t.tap(action);
@@ -90,7 +90,7 @@ void main() {
         } else {
           expect(api.discarded, hasLength(1));
           expect(api.reloaded, isEmpty);
-          expect(find.text('重新加载密码库'), findsOneWidget);
+          expect(find.text('重新加载'), findsOneWidget);
           final rect = t.getRect(banner);
           expect(rect.top, KSpace.md);
           expect(rect.left, KSpace.md);

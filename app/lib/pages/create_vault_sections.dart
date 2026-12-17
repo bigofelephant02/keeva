@@ -200,10 +200,10 @@ class CreateKeyFileSection extends StatelessWidget {
         const SizedBox(height: KSpace.md),
         Text(
           generateKeyFile && hasRemoteDestination
-              ? '主密码无法找回，密钥文件仅存于本机。'
+              ? '主密码无法找回，密钥文件仅存于本机'
               : generateKeyFile
-              ? '主密码无法找回，请将密钥文件分开保管。'
-              : '主密码无法找回，请妥善保管。',
+              ? '主密码无法找回，请将密钥文件分开保管'
+              : '主密码无法找回，请妥善保管',
           key: const Key('create-notice'),
           textAlign: TextAlign.center,
           style: captionStyle,

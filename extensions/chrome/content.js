@@ -472,7 +472,7 @@
       if (qrContextKey !== contextKey || qrState !== 'uploading') return;
       if (!imageDataUrl) {
         resetQrState();
-        showToast({ title: '无法读取此二维码图片', text: '请使用工具栏图标或快捷键识别。', tone: 'warning' });
+        showToast({ title: '无法读取此二维码图片', text: '请使用工具栏图标或快捷键识别', tone: 'warning' });
         return;
       }
       const view = await send({ action: 'webTotpElement', op: 'begin', contextKey, imageDataUrl });

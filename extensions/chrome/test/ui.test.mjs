@@ -445,7 +445,7 @@ test('web OTP completion distinguishes saved-only from filled and never retries 
   menu.show({ status: 'webTotpSaved', filled: true });
   assert.ok(root.text.includes('已保存并填入验证码'));
   menu.show({ status: 'webTotpError', code: 'readbackUncertain' });
-  assert.ok(root.text.includes('无法确认保存结果，未填入验证码。'));
+  assert.ok(root.text.includes('无法确认保存结果，未填入验证码'));
   assert.ok(!button('识别当前页二维码'));
   assert.ok(!button('重新识别'));
   assert.deepEqual(calls, ['close']);
@@ -476,9 +476,9 @@ test('recognition becomes busy immediately and explicit cancellation discards it
 test('blocked web OTP saves expose cancellation instead of another save attempt', () => {
   const { menu, root, button } = fixture({ surface: 'popup', webTotp() {} });
   for (const [code, message] of [
-    ['readOnly', '密码库为只读，无法保存。'],
-    ['draftActive', '有未保存的编辑草稿，请先处理。'],
-    ['saveBlocked', '上次保存尚未恢复，请先处理。'],
+    ['readOnly', '密码库为只读，无法保存'],
+    ['draftActive', '有未保存的编辑草稿，请先处理'],
+    ['saveBlocked', '上次保存尚未恢复，请先处理'],
   ]) {
     menu.show({ status: 'webTotpError', code });
     assert.ok(root.text.includes(message));
@@ -575,25 +575,25 @@ test('web OTP error views map all 20 codes accurately and distinguish cancelled 
   assert.deepEqual(calls, ['close']);
 
   const expectedErrors = [
-    ['saveFailed', '无法保存验证码', '保存失败，修改尚未保存。', true],
-    ['busy', 'Keeva 正忙', '正在处理，请稍后重试。', true],
-    ['readbackUncertain', '保存结果待确认', '无法确认保存结果，未填入验证码。', false],
-    ['readOnly', '无法保存验证码', '密码库为只读，无法保存。', false],
-    ['draftActive', '无法保存验证码', '有未保存的编辑草稿，请先处理。', false],
-    ['saveBlocked', '无法保存验证码', '上次保存尚未恢复，请先处理。', false],
-    ['timeout', '无法绑定验证码', '请求已超时，请重新发起绑定。', true],
-    ['unavailable', '无法绑定验证码', '验证码服务暂不可用。', true],
-    ['denied', '无法绑定验证码', '没有权限绑定验证码。', false],
-    ['unsupported', '无法绑定验证码', '当前页面不支持绑定验证码。', false],
-    ['noQrFound', '无法识别二维码', '未识别到二维码。', true],
-    ['notOtpAuth', '无法识别二维码', '不是验证码二维码。', true],
-    ['invalidConfig', '无法识别二维码', '验证码配置无效。', true],
-    ['tooLarge', '无法识别二维码', '图片过大，请缩小后重试。', true],
-    ['unsupportedFormat', '无法识别二维码', '无法读取此二维码图片。', true],
-    ['invalidImage', '无法识别二维码', '无法读取此二维码图片。', true],
-    ['invalidUpload', '无法识别二维码', '无法读取此二维码图片。', true],
-    ['unsupportedHotp', '无法识别二维码', '不支持 HOTP 验证码。', true],
-    ['multipleQrCodes', '无法识别二维码', '不支持多个二维码。', true],
+    ['saveFailed', '无法保存验证码', '保存失败，修改未保存', true],
+    ['busy', 'Keeva 正忙', '正在处理，请稍后重试', true],
+    ['readbackUncertain', '保存结果待确认', '无法确认保存结果，未填入验证码', false],
+    ['readOnly', '无法保存验证码', '密码库为只读，无法保存', false],
+    ['draftActive', '无法保存验证码', '有未保存的编辑草稿，请先处理', false],
+    ['saveBlocked', '无法保存验证码', '上次保存尚未恢复，请先处理', false],
+    ['timeout', '无法绑定验证码', '请求已超时，请重新发起绑定', true],
+    ['unavailable', '无法绑定验证码', '验证码服务暂不可用', true],
+    ['denied', '无法绑定验证码', '没有权限绑定验证码', false],
+    ['unsupported', '无法绑定验证码', '当前页面不支持绑定验证码', false],
+    ['noQrFound', '无法识别二维码', '未识别到二维码', true],
+    ['notOtpAuth', '无法识别二维码', '不是验证码二维码', true],
+    ['invalidConfig', '无法识别二维码', '验证码配置无效', true],
+    ['tooLarge', '无法识别二维码', '图片过大，请缩小后重试', true],
+    ['unsupportedFormat', '无法识别二维码', '无法读取此二维码图片', true],
+    ['invalidImage', '无法识别二维码', '无法读取此二维码图片', true],
+    ['invalidUpload', '无法识别二维码', '无法读取此二维码图片', true],
+    ['unsupportedHotp', '无法识别二维码', '不支持 HOTP 验证码', true],
+    ['multipleQrCodes', '无法识别二维码', '不支持多个二维码', true],
   ];
 
   for (const [code, title, text, retryable] of expectedErrors) {

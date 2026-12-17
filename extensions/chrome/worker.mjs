@@ -4,34 +4,34 @@ import { createRouter } from './router.mjs';
 import { APPEARANCE_SETTINGS } from './protocol.mjs';
 
 const WEB_TOTP_TOASTS = {
-  webTotpLocked: { title: '扫码需要解锁', text: '请在 Keeva 中解锁密码库。', tone: 'warning' },
-  offline: { title: 'Keeva 未连接', text: '请打开 Keeva，然后重试扫码。', tone: 'warning' },
-  unpaired: { title: '扩展尚未配对', text: '请在扩展面板中连接 Keeva。', tone: 'warning' },
-  revoked: { title: '扩展授权已撤销', text: '请在扩展面板中重新连接 Keeva。', tone: 'warning' },
-  hostChanged: { title: 'Keeva 身份已变化', text: '仅在重装或重置 Keeva 后重新配对。', tone: 'warning' },
-  cancelled: { title: '扫码已取消', text: '请在支持的网页上重试扫码。', tone: 'info' },
+  webTotpLocked: { title: '扫码需要解锁', text: '请在 Keeva 中解锁密码库', tone: 'warning' },
+  offline: { title: 'Keeva 未连接', text: '请打开 Keeva，然后重试扫码', tone: 'warning' },
+  unpaired: { title: '扩展尚未配对', text: '请在扩展面板中连接 Keeva', tone: 'warning' },
+  revoked: { title: '扩展授权已撤销', text: '请在扩展面板中重新连接 Keeva', tone: 'warning' },
+  hostChanged: { title: 'Keeva 身份已变化', text: '仅在重装或重置 Keeva 后重新配对', tone: 'warning' },
+  cancelled: { title: '扫码已取消', text: '请在支持的网页上重试扫码', tone: 'info' },
 };
 const WEB_TOTP_ERRORS = {
-  readbackUncertain: ['保存结果待确认', '无法确认保存结果，未填入验证码。'],
-  readOnly: ['无法保存验证码', '密码库为只读，无法保存。'],
-  draftActive: ['无法保存验证码', '有未保存的编辑草稿，请先处理。'],
-  saveBlocked: ['无法保存验证码', '上次保存尚未恢复，请先处理。'],
-  saveFailed: ['无法保存验证码', '保存失败，修改尚未保存。'],
-  busy: ['Keeva 正忙', '正在处理，请稍后重试。'],
+  readbackUncertain: ['保存结果待确认', '无法确认保存结果，未填入验证码'],
+  readOnly: ['无法保存验证码', '密码库为只读，无法保存'],
+  draftActive: ['无法保存验证码', '有未保存的编辑草稿，请先处理'],
+  saveBlocked: ['无法保存验证码', '上次保存尚未恢复，请先处理'],
+  saveFailed: ['无法保存验证码', '保存失败，修改未保存'],
+  busy: ['Keeva 正忙', '正在处理，请稍后重试'],
   cancelled: ['已取消绑定', ''],
-  denied: ['无法绑定验证码', '没有权限绑定验证码。'],
-  unsupported: ['无法绑定验证码', '当前页面不支持绑定验证码。'],
-  timeout: ['无法绑定验证码', '请求已超时，请重新发起绑定。'],
-  unavailable: ['无法绑定验证码', '验证码服务暂不可用。'],
-  noQrFound: ['无法识别二维码', '未识别到二维码。'],
-  notOtpAuth: ['无法识别二维码', '不是验证码二维码。'],
-  unsupportedHotp: ['无法识别二维码', '不支持 HOTP 验证码。'],
-  multipleQrCodes: ['无法识别二维码', '不支持多个二维码。'],
-  invalidConfig: ['无法识别二维码', '验证码配置无效。'],
-  tooLarge: ['无法识别二维码', '图片过大，请缩小后重试。'],
-  invalidImage: ['无法识别二维码', '无法读取此二维码图片。'],
-  invalidUpload: ['无法识别二维码', '无法读取此二维码图片。'],
-  unsupportedFormat: ['无法识别二维码', '无法读取此二维码图片。'],
+  denied: ['无法绑定验证码', '没有权限绑定验证码'],
+  unsupported: ['无法绑定验证码', '当前页面不支持绑定验证码'],
+  timeout: ['无法绑定验证码', '请求已超时，请重新发起绑定'],
+  unavailable: ['无法绑定验证码', '验证码服务暂不可用'],
+  noQrFound: ['无法识别二维码', '未识别到二维码'],
+  notOtpAuth: ['无法识别二维码', '不是验证码二维码'],
+  unsupportedHotp: ['无法识别二维码', '不支持 HOTP 验证码'],
+  multipleQrCodes: ['无法识别二维码', '不支持多个二维码'],
+  invalidConfig: ['无法识别二维码', '验证码配置无效'],
+  tooLarge: ['无法识别二维码', '图片过大，请缩小后重试'],
+  invalidImage: ['无法识别二维码', '无法读取此二维码图片'],
+  invalidUpload: ['无法识别二维码', '无法读取此二维码图片'],
+  unsupportedFormat: ['无法识别二维码', '无法读取此二维码图片'],
 };
 
 export function createWorkerHandlers(browser, broker, appearanceSettings = APPEARANCE_SETTINGS) {
@@ -92,11 +92,11 @@ export function createWorkerHandlers(browser, broker, appearanceSettings = APPEA
   function toast(tabId, view) {
     let message = WEB_TOTP_TOASTS[view?.status];
     if (view?.status === 'webTotpError') {
-      const [title, text] = WEB_TOTP_ERRORS[view.code] || ['无法绑定验证码', '请在 Keeva 中检查本次请求。'];
+      const [title, text] = WEB_TOTP_ERRORS[view.code] || ['无法绑定验证码', '请在 Keeva 中检查本次请求'];
       message = { title, text, tone: view.code === 'cancelled' ? 'info' : 'error' };
     } else if (view?.status === 'webTotpSaved') {
       message = { title: view.filled === true ? '已保存并填入验证码' : '已保存到密码库',
-        text: view.filled === true ? '' : '可在条目详情中查看或复制验证码。', tone: 'success' };
+        text: view.filled === true ? '' : '可在条目详情中查看', tone: 'success' };
     }
     if (!message || !Number.isInteger(tabId) || tabId < 0) return;
     void browser.tabs.sendMessage(tabId, { action: 'toast', ...message }, { frameId: 0 }).catch(() => {});

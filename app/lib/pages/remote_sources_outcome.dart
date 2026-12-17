@@ -59,7 +59,7 @@ mapRemoteSubmitError(
     case RemoteSubmitErrorView_DropboxDisabled():
       return (
         error: null,
-        toastMessage: '请先在设置中配置 Dropbox App Key。',
+        toastMessage: '请先在设置中配置 Dropbox App Key',
         toastIsError: true,
       );
     case RemoteSubmitErrorView_Remote(:final error):

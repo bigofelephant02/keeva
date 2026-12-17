@@ -23,7 +23,7 @@ KConfirmation buildDraftDiscardDialog({
   required VoidCallback onDiscard,
 }) => KConfirmation(
   title: '放弃修改？',
-  detail: '未保存的修改将丢失。',
+  detail: '未保存的修改将丢失',
   cancel: '继续编辑',
   action: '放弃修改',
   danger: true,
@@ -37,7 +37,7 @@ KConfirmation buildAttachmentReplaceDialog(
   required VoidCallback onReplace,
 }) => KConfirmation(
   title: '替换同名附件？',
-  detail: '${decision.name}\n保存条目后替换原附件。',
+  detail: '${decision.name}\n保存后替换原附件',
   cancel: '取消',
   action: '替换',
   onCancel: onCancel,

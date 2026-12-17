@@ -122,11 +122,11 @@ void main() {
   testWidgets('设置显示平台错误，收到重试回执后更新服务状态', (t) async {
     api.view = _view(enabled: true, issue: AutofillIssueView.connection);
     await open(t);
-    expect(find.text('无法连接自动填充服务。'), findsOneWidget);
+    expect(find.text('无法连接自动填充服务'), findsOneWidget);
     api.replyView = _view(enabled: true, listening: true);
     await tapSettings(t, 'autofill-retry');
     expect(api.calls, ['enable true']);
-    expect(find.text('暂无已授权的浏览器。'), findsOneWidget);
+    expect(find.text('暂无'), findsOneWidget);
     expect(settingsKey('autofill-retry'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
@@ -135,7 +135,7 @@ void main() {
     const other = 'client02-synthetic';
     api.view = _view(enabled: true, listening: true);
     final host = await open(t);
-    expect(find.text('暂无已授权的浏览器。'), findsOneWidget);
+    expect(find.text('暂无'), findsOneWidget);
     api.view = _view(enabled: true, listening: true, clients: [first, other]);
     await host.notifyChanged();
     await t.pumpAndSettle();
@@ -188,8 +188,8 @@ void main() {
     await mount(tester);
     expect(settingsKey('settings-category-autofill'), findsOneWidget);
     await tapSettings(tester, 'settings-category-autofill');
-    expect(find.text('Chrome 自动填充'), findsOneWidget);
-    expect(find.text('已授权的浏览器'), findsOneWidget);
+    expect(find.text('Chrome 扩展'), findsOneWidget);
+    expect(find.text('已授权浏览器'), findsOneWidget);
     expect(find.byType(SettingsNote), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
@@ -250,12 +250,12 @@ void main() {
     expect(find.byType(SettingsSection), findsOneWidget);
     expect(find.byType(SettingsActionRow), findsOneWidget);
     expect(settingsKey('android-autofill-status'), findsOneWidget);
-    expect(find.text('未设为系统自动填充服务'), findsOneWidget);
-    expect(find.text('支持系统自动填充与凭据管理器，仅只读填充密码。'), findsOneWidget);
+    expect(find.text('未开启'), findsOneWidget);
+    expect(find.text('仅用于填充'), findsOneWidget);
     final openBtn = tester.widget<KButton>(
       settingsKey('android-autofill-open-settings'),
     );
-    expect(openBtn.label, '系统设置…');
+    expect(openBtn.label, '打开系统设置…');
     expect(openBtn.kind, KButtonKind.neutral);
     expect(openBtn.capsule, isTrue);
 
@@ -267,7 +267,7 @@ void main() {
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(find.text('已设为系统自动填充服务'), findsOneWidget);
+    expect(find.text('已开启'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets(

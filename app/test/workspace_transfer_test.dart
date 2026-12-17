@@ -132,7 +132,7 @@ void main() {
           reason: entry.key.name,
         );
       }
-      expect(fileTexts[FileErrorView.outcomeUncertain], contains('请检查所选位置'));
+      expect(fileTexts[FileErrorView.outcomeUncertain], contains('请检查目标位置'));
       expect(fileTexts[FileErrorView.alreadyExists], contains('文件已存在'));
       expect(fileTexts[FileErrorView.permissionDenied], contains('权限'));
     });
@@ -633,10 +633,7 @@ void main() {
 
         expect(keyed('transfer-export-csv-dialog'), findsOneWidget);
         expect(keyed('transfer-export-csv-warning'), findsOneWidget);
-        expect(
-          find.text('CSV 文件不加密，会以明文保存密码。回收站、附件和历史版本不会包含在内。'),
-          findsOneWidget,
-        );
+        expect(find.text('密码将以明文保存，不含回收站、附件和历史'), findsOneWidget);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(keyed('transfer-export-csv-dialog'), findsNothing);
@@ -693,7 +690,7 @@ void main() {
         await tester.tap(keyed('transfer-import-pick'));
         await tester.pumpAndSettle();
 
-        expect(find.text('操作失败，请稍后重试。'), findsOneWidget);
+        expect(find.text('操作失败，请稍后重试'), findsOneWidget);
       },
     );
 
@@ -768,7 +765,7 @@ void main() {
         await mountTransfer(tester);
         await tester.tap(keyed('transfer-import-confirm'));
         await tester.pumpAndSettle();
-        expect(find.text('无法写入文件，修改尚未保存'), findsOneWidget);
+        expect(find.text('写入失败，修改未保存'), findsOneWidget);
       },
     );
 
@@ -804,20 +801,17 @@ void main() {
       (tester) async {
         await mountTransfer(tester);
         expect(find.byType(SettingsActionRow), findsNWidgets(3));
-        expect(find.text('从文件导入'), findsOneWidget);
-        expect(
-          find.text('支持 CSV、Bitwarden JSON 与 KDBX，放入新分组。'),
-          findsOneWidget,
-        );
+        expect(find.text('本地文件'), findsOneWidget);
+        expect(find.text('CSV、Bitwarden JSON、KDBX'), findsOneWidget);
         expect(find.text('加密 KDBX 副本'), findsOneWidget);
-        expect(find.text('保留全部条目、分组、附件和历史版本。'), findsOneWidget);
+        expect(find.text('加密，含全部数据'), findsOneWidget);
         expect(find.text('明文 CSV'), findsOneWidget);
-        expect(find.text('未加密，不含回收站、附件和历史版本，需验证主密码。'), findsOneWidget);
+        expect(find.text('不加密，仅含条目'), findsOneWidget);
 
         final pickBtn = tester.widget<KButton>(keyed('transfer-import-pick'));
         final kdbxBtn = tester.widget<KButton>(keyed('transfer-export-kdbx'));
         final csvBtn = tester.widget<KButton>(keyed('transfer-export-csv'));
-        expect(pickBtn.label, '选择文件…');
+        expect(pickBtn.label, '选择…');
         expect(kdbxBtn.label, '导出…');
         expect(kdbxBtn.kind, KButtonKind.neutral);
         expect(kdbxBtn.capsule, isTrue);

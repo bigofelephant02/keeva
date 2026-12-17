@@ -131,7 +131,7 @@ class WebdavFormView extends StatelessWidget {
       focusNode: nameFocus,
       controller: nameController,
       reserveValidationSpace: false,
-      error: error == RemoteErrorView.invalidConnection ? '请检查连接名称。' : null,
+      error: error == RemoteErrorView.invalidConnection ? '请检查连接名称' : null,
       enabled: !busy,
       autofocus: true,
       onSubmitted: (_) => urlFocus?.requestFocus(),
@@ -156,7 +156,7 @@ class WebdavFormView extends StatelessWidget {
 
   List<Widget> _credentialFields() {
     final credentialError = error == RemoteErrorView.authExpired
-        ? '请检查账号和密码。'
+        ? '请检查账号和密码'
         : reauthorizing && error == RemoteErrorView.invalidConnection
         ? remoteErrorText(error!)
         : null;

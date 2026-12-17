@@ -183,13 +183,13 @@ void main() {
       t.getSize(countInput).width,
       t.getSize(settingsKey('library-settings-history-size')).width,
     );
-    expect(t.getCenter(countInput).dy, t.getCenter(find.text('每个条目最多保留')).dy);
+    expect(t.getCenter(countInput).dy, t.getCenter(find.text('最多保留')).dy);
     expect(
       t.widget<EditableText>(field('history-count')).textAlign,
       TextAlign.end,
     );
     await submit(t, 'history-count', '1');
-    expect(find.text('将从 2 个条目移除 3 个历史版本。此操作不可撤销。'), findsOneWidget);
+    expect(find.text('将删除 2 个条目中的 3 个旧版本，不可撤销'), findsOneWidget);
     expect(api.settingsCommits, isEmpty);
     expect(find.byType(KModalScrim), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -199,7 +199,7 @@ void main() {
     expect(input.focusNode.hasFocus, isTrue);
     expect(api.settingsCancelled, [BigInt.from(85)]);
     await submit(t, 'history-count', '1');
-    await t.tap(find.text('移除旧版本'));
+    await t.tap(find.text('删除旧版本'));
     await t.pumpAndSettle();
     expect(api.settingsCommits, [(BigInt.from(85), true)]);
     expect(
@@ -217,7 +217,7 @@ void main() {
       size: const Size(320, 640),
       textScale: 1.3,
     );
-    for (final unit in ['个版本', 'MiB']) {
+    for (final unit in ['个', 'MB']) {
       final paragraph = t.renderObject<RenderParagraph>(find.text(unit));
       expect(paragraph.textScaler.scale(10), 13);
       final boxes = paragraph.getBoxesForSelection(
@@ -237,7 +237,7 @@ void main() {
     await t.ensureVisible(field('history-count'));
     await t.enterText(field('history-count'), '1');
     await tapSettings(t, 'settings-category-security');
-    expect(find.text('永久移除旧版本？'), findsOneWidget);
+    expect(find.text('永久删除旧版本？'), findsOneWidget);
     await t.tap(find.text('取消'));
     await t.pumpAndSettle();
     expect(settingsKey('settings-detail-general'), findsOneWidget);
@@ -261,7 +261,7 @@ void main() {
       const LibrarySettingsEditView(historyEnabled: true),
     );
     expect(field('history-count'), findsOneWidget);
-    expect(find.text('永久移除旧版本？'), findsNothing);
+    expect(find.text('永久删除旧版本？'), findsNothing);
   });
 
   testWidgets('失焦写回小数 MiB，大整数容量可无损显示', (t) async {
@@ -273,7 +273,7 @@ void main() {
       '8589934592.00000095367431640625',
     );
     final colors = KUi.of(t.element(field('history-size'))).colors;
-    for (final unit in ['个版本', 'MiB']) {
+    for (final unit in ['个', 'MB']) {
       expect(
         t.widget<Text>(find.text(unit)).style?.color,
         colors.onSurfaceVariant,
@@ -316,14 +316,14 @@ void main() {
     api.failPreview = true;
     await mountLibrarySettings(t, api);
     await submit(t, 'name', '合成库');
-    expect(find.text('操作失败，请稍后重试。'), findsOneWidget);
+    expect(find.text('操作失败，请稍后重试'), findsOneWidget);
   });
 
   testWidgets('保存抛出未预期错误时显示失败提示', (t) async {
     api.failSave = true;
     await mountLibrarySettings(t, api);
     await submit(t, 'name', '合成库');
-    expect(find.text('操作失败，请稍后重试。'), findsOneWidget);
+    expect(find.text('操作失败，请稍后重试'), findsOneWidget);
   });
 
   testWidgets('空间恢复后重试同一设置，保留输入', (t) async {
@@ -353,7 +353,7 @@ void main() {
     await tapSettings(t, 'library-settings-retry');
     expect(api.settingsEdits, hasLength(1));
     expect(api.settingsCommits, [(ref, false), (ref, true), (ref, true)]);
-    expect(find.text('重新核对'), findsNothing);
+    expect(find.text('重新确认'), findsNothing);
   });
 
   testWidgets('锁定时撤销待确认的裁剪，关闭原会话对话框', (t) async {
@@ -364,7 +364,7 @@ void main() {
     await t.pumpAndSettle();
     expect(api.settingsCancelled, [BigInt.from(85)]);
     expect(api.settingsCommits, isEmpty);
-    expect(find.text('永久移除旧版本？'), findsNothing);
+    expect(find.text('永久删除旧版本？'), findsNothing);
     expect(t.takeException(), isNull);
   });
 
@@ -403,7 +403,7 @@ void main() {
     );
     final feedback = find
         .ancestor(
-          of: find.text('密码库已被其他应用修改。'),
+          of: find.text('密码库已被其他应用修改'),
           matching: find.byType(DecoratedBox),
         )
         .first;

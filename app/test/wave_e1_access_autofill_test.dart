@@ -354,7 +354,7 @@ void main() {
         );
         await tester.pump();
 
-        const wrongText = '请检查主密码和密钥文件。密码库文件也可能已更改。';
+        const wrongText = '请检查主密码和密钥文件，或确认文件未被修改';
         expect(find.text(wrongText), findsOneWidget);
 
         // Editing hides the current issue.
@@ -606,21 +606,21 @@ void main() {
           OpenErrorView.io,
           const CreatedKeyFileStateView.saved(displayName: null),
         ),
-        '读取失败。\n密钥文件「未命名文件」已保存。应用未自动删除此文件。',
+        '读取失败\n密钥文件「未命名文件」已保存，不会自动删除',
       );
       expect(
         createFailureText(
           OpenErrorView.io,
           const CreatedKeyFileStateView.uncertain(displayName: '  '),
         ),
-        '读取失败。\n密钥文件「未命名文件」可能存在。请检查所选目录。',
+        '读取失败\n密钥文件「未命名文件」可能已创建，请检查目标目录',
       );
       expect(
         createFailureText(
           OpenErrorView.alreadyExists,
           const CreatedKeyFileStateView.saved(displayName: 'Backup.keyx'),
         ),
-        '文件已存在，请选择新的文件名。\n密钥文件「Backup.keyx」已保存。应用未自动删除此文件。',
+        '文件已存在，请更换文件名\n密钥文件「Backup.keyx」已保存，不会自动删除',
       );
     });
 
@@ -745,7 +745,7 @@ void main() {
           ),
         );
 
-        expect(find.text('连接授权已失效。请重新授权后继续。'), findsOneWidget);
+        expect(find.text('连接授权已失效，请重新授权'), findsOneWidget);
 
         final reselectTop = tester
             .getTopLeft(find.byKey(const Key('reselect')))
@@ -996,7 +996,7 @@ void main() {
         );
 
         expect(find.text('无法连接远端'), findsOneWidget);
-        expect(find.text('请检查网络连接后重试。'), findsOneWidget);
+        expect(find.text('请检查网络连接后重试'), findsOneWidget);
       },
     );
 

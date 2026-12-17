@@ -467,12 +467,12 @@ void main() {
       // Active remember fails with io -> must toast.
       secondRemember.completeError(OpenErrorView.io);
       await Future<void>.delayed(Duration.zero);
-      expect(toasts, ['浏览位置未能保存']);
+      expect(toasts, ['保存浏览位置失败']);
 
       // Active remember fails with staleSession -> Core locked, must NOT toast.
       controller.navigate(const BrowseScopeView(kind: ScopeKindView.all));
       await Future<void>.delayed(Duration.zero);
-      expect(toasts, ['浏览位置未能保存']);
+      expect(toasts, ['保存浏览位置失败']);
     });
 
     test('awaits workspaceFavorite before updating state and prevents stale selection clobber', () async {

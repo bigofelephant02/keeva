@@ -89,9 +89,9 @@ class LibrarySettingsFeedbackPanel extends StatelessWidget {
         ..._recovery(
           ui,
           block == SaveBlockKindView.externalModification
-              ? '密码库已被其他应用修改。'
-              : '无法确认上次保存结果。',
-          btn: '重新加载密码库',
+              ? '密码库已被其他应用修改'
+              : '无法确认上次是否保存成功',
+          btn: '重新加载',
           key: 'library-settings-reload',
           busy: reloading,
           onPressed: busy ? null : onReload,
@@ -99,8 +99,8 @@ class LibrarySettingsFeedbackPanel extends StatelessWidget {
       if (!showCredentials && pendingCredentialsReadback != null)
         ..._recovery(
           ui,
-          '上次更新的解锁凭据仍待核对。',
-          btn: onOpenCredentials != null ? '前往核对解锁凭据' : null,
+          '上次修改的密码与密钥尚未确认结果',
+          btn: onOpenCredentials != null ? '前往确认' : null,
           key: 'library-settings-open-credentials-readback',
           onPressed: busy ? null : onOpenCredentials,
         ),
@@ -111,7 +111,7 @@ class LibrarySettingsFeedbackPanel extends StatelessWidget {
               ? draftSaveIssueText(DraftSaveIssueView.readbackUnavailable)
               : draftSaveIssueText(issue!),
           btn: pending != null
-              ? '重新核对'
+              ? '重新确认'
               : (hasRetryEdit && editable ? '重试保存' : null),
           key: pending != null
               ? 'library-settings-retry'
@@ -123,7 +123,7 @@ class LibrarySettingsFeedbackPanel extends StatelessWidget {
         ),
       if (showCredentials)
         if ((credentialIssue ??
-                (pendingCredentialsReadback != null ? '暂时无法确认保存结果' : null))
+                (pendingCredentialsReadback != null ? '暂时无法确认是否保存成功' : null))
             case final msg?)
           librarySaveFeedback(ui, msg),
     ];

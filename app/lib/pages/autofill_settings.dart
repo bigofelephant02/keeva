@@ -71,7 +71,7 @@ class _AutofillSettingsState extends State<AutofillSettings> {
       await widget.host.run(reply);
     } on Object {
       if (mounted) {
-        setState(() => _feedback = '未能更新自动填充设置。');
+        setState(() => _feedback = '更新自动填充设置失败');
       }
     } finally {
       onBusyChanged(false);
@@ -87,9 +87,9 @@ class _AutofillSettingsState extends State<AutofillSettings> {
   Future<void> _revokeClient(String id, String label, FocusNode trigger) async {
     final confirmed = await _confirmation.ask(
       context,
-      title: '撤销此浏览器的授权？',
+      title: '撤销浏览器授权？',
       subject: label,
-      detail: '此浏览器需要重新授权才能请求自动填充。',
+      detail: '撤销后需重新授权',
       action: '撤销授权',
       danger: true,
     );
@@ -120,19 +120,19 @@ class _AutofillSettingsState extends State<AutofillSettings> {
 
   Widget _buildServiceSection(AutofillView view, bool busy) {
     final status = busy
-        ? '正在更新自动填充服务…'
+        ? '正在更新…'
         : view.enabled && !view.listening
-        ? '自动填充服务尚未启动。'
+        ? '服务未启动'
         : null;
     return SettingsSection(
-      title: 'Chrome 自动填充',
+      title: 'Chrome 扩展',
       child: SettingsRows(
         children: [
           KSwitchRow(
             key: const Key('autofill-enabled'),
             focusNode: _enabledFocus,
             fill: Colors.transparent,
-            title: '启用自动填充',
+            title: '启用',
             subtitle: status,
             value: view.enabled,
             onChanged: busy
@@ -162,16 +162,16 @@ class _AutofillSettingsState extends State<AutofillSettings> {
   }
 
   Widget _buildClientsSection(AutofillView view, bool busy) => SettingsSection(
-    title: '已授权的浏览器',
+    title: '已授权浏览器',
     child: SettingsRows(
       children: [
         if (view.clientIds.isEmpty)
           SettingsNote(
             !view.listening
-                ? '启动自动填充服务后可查看已授权的浏览器。'
+                ? '启用后显示'
                 : view.issue == AutofillIssueView.secureStore || view.busy
-                ? '已授权的浏览器列表暂不可用。'
-                : '暂无已授权的浏览器。',
+                ? '暂不可用'
+                : '暂无',
           ),
         for (final id in view.clientIds)
           _AuthorizedBrowserRow(
@@ -184,8 +184,8 @@ class _AutofillSettingsState extends State<AutofillSettings> {
   );
 
   String _issueText(AutofillIssueView issue) => switch (issue) {
-    AutofillIssueView.secureStore => '无法访问系统安全存储。',
-    AutofillIssueView.connection => '无法连接自动填充服务。',
+    AutofillIssueView.secureStore => '无法访问系统安全存储',
+    AutofillIssueView.connection => '无法连接自动填充服务',
   };
 }
 
@@ -255,7 +255,7 @@ class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
         setState(() {
           _opening = false;
           if (!opened) {
-            _feedback = '未能打开系统自动填充设置，请在系统设置中手动开启。';
+            _feedback = '无法打开，请在系统设置中开启';
           }
         });
       }
@@ -266,12 +266,12 @@ class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
   Widget build(BuildContext context) {
     final status = _status;
     final statusLabel = !_loaded
-        ? '正在读取系统自动填充状态…'
+        ? '正在检查…'
         : status == null
-        ? '暂无法读取系统自动填充状态。'
+        ? '读取失败'
         : status.autofillEnabled
-        ? '已设为系统自动填充服务'
-        : '未设为系统自动填充服务';
+        ? '已开启'
+        : '未开启';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -282,10 +282,10 @@ class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
               SettingsActionRow(
                 key: const Key('android-autofill-status'),
                 title: statusLabel,
-                subtitle: '支持系统自动填充与凭据管理器，仅只读填充密码。',
+                subtitle: '仅用于填充',
                 actions: [
                   KButton(
-                    '系统设置…',
+                    '打开系统设置…',
                     key: const Key('android-autofill-open-settings'),
                     kind: KButtonKind.neutral,
                     capsule: true,

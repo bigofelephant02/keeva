@@ -96,7 +96,7 @@ class _WorkspaceReaderMediaState extends State<WorkspaceReaderMedia> {
             ),
             Expanded(
               child: Text(
-                '条目历史',
+                '历史版本',
                 style: ui.style(
                   ui.type.body,
                   color: _versions.isEmpty ? c.onSurfaceVariant : c.onSurface,
@@ -122,7 +122,7 @@ class _WorkspaceReaderMediaState extends State<WorkspaceReaderMedia> {
     );
     return KListAction(
       key: const Key('workspace-history'),
-      label: '条目历史，$count',
+      label: '历史版本，$count',
       focusNode: _historyFocus,
       onPressed: () => widget.onOpen(
         ReadHistoryRequest(

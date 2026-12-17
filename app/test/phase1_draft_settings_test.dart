@@ -876,7 +876,7 @@ void main() {
           platformCalls.where((c) => c.method == 'clipboardWrite'),
           hasLength(1),
         );
-        expect(find.text('已复制回调地址。'), findsOneWidget);
+        expect(find.text('已复制回调地址'), findsOneWidget);
 
         // Copy failure event must show failure feedback, not false success.
         api.copyRedirectReply = const ReplyView(
@@ -886,7 +886,7 @@ void main() {
         );
         await t.tap(find.byKey(const Key('dropbox-copy-redirect')));
         await t.pumpAndSettle();
-        expect(find.text('已复制回调地址。'), findsNothing);
+        expect(find.text('已复制回调地址'), findsNothing);
         expect(
           find.byKey(const Key('dropbox-app-key-feedback')),
           findsOneWidget,
@@ -978,7 +978,7 @@ void main() {
         toggleCompleter.complete(false);
         await t.pumpAndSettle();
         expect(busyHistory, [true, false]);
-        expect(find.text('未能保存诊断日志设置。'), findsOneWidget);
+        expect(find.text('保存诊断日志设置失败'), findsOneWidget);
 
         // Unmount during awaited clearDiagnosticLogs must not throw.
         final clearCompleter = Completer<void>();
@@ -1626,7 +1626,7 @@ void main() {
         await t.pumpAndSettle();
         expect(api.credentialValidations, hasLength(1));
         expect(find.byType(KConfirmation), findsNothing);
-        expect(reportedIssue, '两次输入的新主密码不同');
+        expect(reportedIssue, '两次输入的新主密码不一致');
 
         // When preflight passes, confirmation dialog appears and submits to Core.
         nextPreflightError = null;
@@ -1682,7 +1682,7 @@ void main() {
         await t.tap(
           find.descendant(
             of: find.byType(KConfirmation),
-            matching: find.text('更新凭据'),
+            matching: find.text('确认更新'),
           ),
         );
         await t.pumpAndSettle();
@@ -1719,7 +1719,7 @@ void main() {
         expect(api.credentialValidations.single.$1, 's-cred');
         expect(api.credentialChanges, isEmpty);
         expect(find.byType(KConfirmation), findsNothing);
-        expect(find.text('两次输入的新主密码不同'), findsOneWidget);
+        expect(find.text('两次输入的新主密码不一致'), findsOneWidget);
       },
     );
   });
@@ -2133,7 +2133,7 @@ void main() {
             ),
           );
           await t.pumpAndSettle();
-          expect(find.text('日志操作正在进行，请稍后重试。'), findsOneWidget);
+          expect(find.text('正在处理日志，请稍后重试'), findsOneWidget);
         },
       );
 

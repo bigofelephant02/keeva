@@ -272,7 +272,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(KConfirmation), findsOneWidget);
-    expect(find.text('将此条目的凭据填入 other.invalid。'), findsOneWidget);
+    expect(find.text('将此条目填入 other.invalid'), findsOneWidget);
 
     await tester.tap(
       find.descendant(
@@ -385,7 +385,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('autofill-candidate-tok-1')));
     await tester.pumpAndSettle();
 
-    expect(find.text('匹配结果已过期，已重新匹配。'), findsOneWidget);
+    expect(find.text('匹配结果已过期，已重新匹配'), findsOneWidget);
     expect(find.text('Fresh 2'), findsOneWidget);
   });
 
@@ -428,7 +428,7 @@ void main() {
 
     expect(mounted.bridgeCalls.single.method, 'completeFill');
     expect((mounted.bridgeCalls.single.arguments as Map)['confirmed'], isFalse);
-    expect(find.text('无法完成填充。'), findsOneWidget);
+    expect(find.text('无法完成填充'), findsOneWidget);
   });
 
   group('Autofill engine park acknowledgment', () {

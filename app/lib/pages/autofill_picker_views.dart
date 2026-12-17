@@ -83,11 +83,8 @@ class AutofillUnlockView extends StatelessWidget {
             autoQuickUnlock: autoQuickUnlock,
             isAutoQuickUnlockUnobstructed: isAutoQuickUnlockUnobstructed,
             onIntent: onIntent,
-            onCreate: () => showToast(
-              context,
-              '请在 Keeva 主应用中新建密码库。',
-              tone: KToastTone.info,
-            ),
+            onCreate: () =>
+                showToast(context, '请先在 Keeva 中新建密码库', tone: KToastTone.info),
           ),
         ),
       ],
@@ -142,7 +139,7 @@ class AutofillCandidatePickerView extends StatelessWidget {
           ),
           header: KPageHeader(
             compact: true,
-            title: '选择凭据',
+            title: '选择条目',
             titleKey: const Key('autofill-picker-title'),
             leading: KIconAction(
               key: const Key('autofill-cancel'),
@@ -243,7 +240,7 @@ class AutofillCandidatePickerView extends StatelessWidget {
           children: [
             SettingsActionRow(
               key: Key('autofill-empty'),
-              title: '未找到匹配的条目，可输入关键词搜索。',
+              title: '无匹配条目，可输入关键词搜索',
             ),
           ],
         ),

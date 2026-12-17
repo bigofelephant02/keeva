@@ -11,7 +11,7 @@ import 'workspace_save_resolution.dart';
 /// KDBX limits group nesting to 256 levels. The sidebar lists them all.
 const int kWorkspaceNavigationDepth = 255;
 
-const _unexpectedOperationErrorText = '操作失败，请稍后重试。';
+const _unexpectedOperationErrorText = '操作失败，请稍后重试';
 
 /// Maps operation errors to user-facing feedback, preserving silent save-block
 /// suppression when [suppressBlockedSave] is true.
@@ -181,7 +181,7 @@ Future<void> rememberWorkspaceScope({
     await workspaceRemember(session: session, scope: scope);
   } on OpenErrorView catch (error) {
     if (!isActive() || error == OpenErrorView.staleSession) return;
-    onError('浏览位置未能保存');
+    onError('保存浏览位置失败');
   }
 }
 

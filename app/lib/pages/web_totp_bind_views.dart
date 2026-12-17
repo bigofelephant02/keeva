@@ -6,26 +6,26 @@ import '../ui/ui.dart';
 import 'shared/totp_preview_card.dart';
 
 String webTotpErrorText(WebTotpBindErrorView error) => switch (error) {
-  WebTotpBindErrorView.unsupported => '当前页面不支持绑定验证码。',
-  WebTotpBindErrorView.unavailable => '验证码服务暂不可用。',
-  WebTotpBindErrorView.busy => '正在处理，请稍后重试。',
-  WebTotpBindErrorView.denied => '没有权限绑定验证码。',
-  WebTotpBindErrorView.cancelled => '已取消绑定。',
-  WebTotpBindErrorView.timeout => '请求已超时，请重新发起绑定。',
-  WebTotpBindErrorView.readOnly => '密码库为只读，无法保存。',
-  WebTotpBindErrorView.draftActive => '有未保存的编辑草稿，请先处理。',
-  WebTotpBindErrorView.saveBlocked => '上次保存尚未恢复，请先处理。',
+  WebTotpBindErrorView.unsupported => '当前页面不支持绑定验证码',
+  WebTotpBindErrorView.unavailable => '验证码服务暂不可用',
+  WebTotpBindErrorView.busy => '正在处理，请稍后重试',
+  WebTotpBindErrorView.denied => '没有权限绑定验证码',
+  WebTotpBindErrorView.cancelled => '已取消绑定',
+  WebTotpBindErrorView.timeout => '请求已超时，请重新发起绑定',
+  WebTotpBindErrorView.readOnly => '密码库为只读，无法保存',
+  WebTotpBindErrorView.draftActive => '有未保存的编辑草稿，请先处理',
+  WebTotpBindErrorView.saveBlocked => '上次保存尚未恢复，请先处理',
   WebTotpBindErrorView.invalidUpload ||
   WebTotpBindErrorView.invalidImage ||
-  WebTotpBindErrorView.unsupportedFormat => '无法读取此二维码图片。',
-  WebTotpBindErrorView.tooLarge => '图片过大，请缩小后重试。',
-  WebTotpBindErrorView.noQrFound => '未识别到二维码。',
-  WebTotpBindErrorView.notOtpAuth => '不是验证码二维码。',
-  WebTotpBindErrorView.unsupportedHotp => '不支持 HOTP 验证码。',
-  WebTotpBindErrorView.multipleQrCodes => '不支持多个二维码。',
-  WebTotpBindErrorView.invalidConfig => '验证码配置无效。',
-  WebTotpBindErrorView.saveFailed => '保存失败，修改尚未保存。',
-  WebTotpBindErrorView.readbackUncertain => '无法确认保存结果，未填入验证码。',
+  WebTotpBindErrorView.unsupportedFormat => '无法读取此二维码图片',
+  WebTotpBindErrorView.tooLarge => '图片过大，请缩小后重试',
+  WebTotpBindErrorView.noQrFound => '未识别到二维码',
+  WebTotpBindErrorView.notOtpAuth => '不是验证码二维码',
+  WebTotpBindErrorView.unsupportedHotp => '不支持 HOTP 验证码',
+  WebTotpBindErrorView.multipleQrCodes => '不支持多个二维码',
+  WebTotpBindErrorView.invalidConfig => '验证码配置无效',
+  WebTotpBindErrorView.saveFailed => '保存失败，修改未保存',
+  WebTotpBindErrorView.readbackUncertain => '无法确认保存结果，未填入验证码',
 };
 
 String webTotpMatchText(WebTotpMatchLevelView level) => switch (level) {
@@ -236,7 +236,7 @@ class WebTotpTargetDetails extends StatelessWidget {
           ),
         ],
         if (entry != null && entry!.requiresOverwriteConfirm) ...[
-          const WebTotpNoteBox(text: '此条目已有验证码，保存后将替换。', error: false),
+          const WebTotpNoteBox(text: '此条目已有验证码，保存将覆盖', error: false),
           KCheckChoice(
             key: const Key('workspace-web-totp-overwrite-confirm'),
             label: '确认替换已有验证码',
@@ -247,8 +247,8 @@ class WebTotpTargetDetails extends StatelessWidget {
         if (needsCross) ...[
           WebTotpNoteBox(
             text: view.crossSiteIframe
-                ? '二维码来自嵌入的其他站点。请确认来源可信。'
-                : '此条目与当前站点不匹配。请确认绑定目标。',
+                ? '二维码来自嵌入页面，请确认来源可信'
+                : '条目与当前站点不匹配，请确认目标',
             error: false,
           ),
           KCheckChoice(

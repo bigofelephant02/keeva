@@ -868,8 +868,8 @@ void main() {
           ),
         );
         await t.pumpAndSettle();
-        expect(find.text('移除密钥文件'), findsOneWidget);
-        await t.tap(find.text('更换密钥文件'));
+        expect(find.text('移除'), findsOneWidget);
+        await t.tap(find.text('更换'));
         await t.pumpAndSettle();
 
         await t.tap(find.byKey(const Key('library-credentials-key-file')));
@@ -878,14 +878,14 @@ void main() {
           find.byKey(const Key('library-credentials-key-file')),
         );
         expect(button.label, '未命名文件');
-        expect(button.actionLabel, '更换密钥文件 · 未命名文件');
+        expect(button.actionLabel, '更换 · 未命名文件');
 
         await t.tap(find.byKey(const Key('library-credentials-save')));
         await t.pumpAndSettle();
         await t.tap(
           find.descendant(
             of: find.byType(KConfirmation),
-            matching: find.text('更新凭据'),
+            matching: find.text('确认更新'),
           ),
         );
         await t.pumpAndSettle();
@@ -1008,7 +1008,7 @@ void main() {
           );
           await t.pump();
 
-          expect(find.text('无法读取本机诊断日志。'), findsOneWidget);
+          expect(find.text('读取失败'), findsOneWidget);
           final exportBtn = t.widget<KButton>(
             find.byKey(const Key('diagnostics-export')),
           );
@@ -1323,7 +1323,7 @@ void main() {
             ),
           );
           await t.pumpAndSettle();
-          await t.tap(find.text('更换密钥文件'));
+          await t.tap(find.text('更换'));
           await t.pumpAndSettle();
           expect(detailKey.currentState!.hasUnsubmittedInput, isTrue);
 
@@ -1376,7 +1376,7 @@ void main() {
             ),
           );
           await t.pumpAndSettle();
-          await t.tap(find.text('更换密钥文件'));
+          await t.tap(find.text('更换'));
           await t.pumpAndSettle();
           await t.tap(find.byKey(const Key('library-credentials-key-file')));
           await t.pumpAndSettle();
@@ -1736,7 +1736,7 @@ void main() {
             ],
           );
           await coordinator.toggleQuickUnlock(true);
-          expect(notices, ['正在更新快速解锁，请稍候。']);
+          expect(notices, ['正在更新快速解锁，请稍候']);
           expect(coordinator.isUpdatingQuickUnlock, isFalse);
 
           pageApi.onSetQuickUnlock = (_, _) async => const ReplyView(
@@ -1749,7 +1749,7 @@ void main() {
             ],
           );
           await coordinator.toggleQuickUnlock(true);
-          expect(notices, ['正在更新快速解锁，请稍候。', '快速解锁已失效，请重新开启。']);
+          expect(notices, ['正在更新快速解锁，请稍候', '快速解锁已失效，请重新开启']);
           expect(coordinator.isUpdatingQuickUnlock, isFalse);
         },
       );
@@ -1785,7 +1785,7 @@ void main() {
 
           pending.completeError(StateError('unexpected toggle failure'));
           await future;
-          expect(notices, ['未能更新快速解锁。']);
+          expect(notices, ['更新快速解锁失败']);
           expect(coordinator.isUpdatingQuickUnlock, isFalse);
           expect(notifications, greaterThanOrEqualTo(2));
         },
@@ -1838,7 +1838,7 @@ void main() {
           expect(
             find.descendant(
               of: feedback,
-              matching: find.text('未能打开系统自动填充设置，请在系统设置中手动开启。'),
+              matching: find.text('无法打开，请在系统设置中开启'),
             ),
             findsOneWidget,
           );

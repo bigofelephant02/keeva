@@ -310,7 +310,7 @@ class WorkspaceHistoryPanelState extends State<WorkspaceHistoryPanel> {
     final versions = _versions;
     final panel = KDialogShell(
       key: ValueKey(versions.isEmpty),
-      title: '条目历史',
+      title: '历史版本',
       leading: workspaceFieldBadge(
         context,
         const GlyphIcon(Glyph.versions),
@@ -359,7 +359,7 @@ class WorkspaceHistoryPanelState extends State<WorkspaceHistoryPanel> {
           child: KConfirmation(
             title: '永久删除此历史版本？',
             subject: formatHistoryVersionDate(confirmation),
-            detail: '删除后无法恢复。',
+            detail: '删除后无法恢复',
             cancel: '取消',
             action: _deleting ? '正在删除…' : '永久删除',
             danger: true,

@@ -133,7 +133,7 @@ class _CsvExportConfirmationDialogState
               borderRadius: BorderRadius.circular(KRadius.control),
             ),
             child: Text(
-              'CSV 文件不加密，会以明文保存密码。回收站、附件和历史版本不会包含在内。',
+              '密码将以明文保存，不含回收站、附件和历史',
               style: ui.style(ui.type.control, color: ui.colors.onOrangeC),
             ),
           ),

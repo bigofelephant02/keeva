@@ -274,10 +274,10 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
       _busyChanged();
       final confirmed = await _confirmation.ask(
         context,
-        title: '永久移除旧版本？',
+        title: '永久删除旧版本？',
         detail:
-            '将从 ${preview.affectedEntries} 个条目移除 ${preview.removedVersions} 个历史版本。此操作不可撤销。',
-        action: '移除旧版本',
+            '将删除 ${preview.affectedEntries} 个条目中的 ${preview.removedVersions} 个旧版本，不可撤销',
+        action: '删除旧版本',
         danger: true,
       );
       if (!mounted) return;
@@ -298,7 +298,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
       });
       if (hadPreview) _busyChanged();
       widget.onRefresh();
-      showToast(context, '操作失败，请稍后重试。', tone: KToastTone.error);
+      showToast(context, '操作失败，请稍后重试', tone: KToastTone.error);
     }
   }
 
@@ -373,7 +373,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
     } on Object {
       _retryEdit = null;
       if (mounted) {
-        showToast(context, '操作失败，请稍后重试。', tone: KToastTone.error);
+        showToast(context, '操作失败，请稍后重试', tone: KToastTone.error);
       }
     } finally {
       if (mounted) {
@@ -404,10 +404,10 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
     try {
       return await _confirmation.ask(
         context,
-        title: '放弃未完成的修改并重新加载？',
-        detail: '未保存的修改将丢失。',
+        title: '放弃修改并重载？',
+        detail: '未保存的修改将丢失',
         cancel: '继续编辑',
-        action: '放弃修改并重新加载',
+        action: '放弃并重载',
         danger: true,
       );
     } finally {
@@ -426,7 +426,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
       if (mounted) setState(() => _issue = issue);
     } on Object {
       if (mounted) {
-        showToast(context, '操作失败，请稍后重试。', tone: KToastTone.error);
+        showToast(context, '操作失败，请稍后重试', tone: KToastTone.error);
       }
     } finally {
       if (mounted) {

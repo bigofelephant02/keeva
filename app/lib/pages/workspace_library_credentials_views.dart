@@ -214,9 +214,9 @@ class LibraryCredentialKeyPolicyField extends StatelessWidget {
     final ui = KUi.of(context);
     final options = {
       LibraryKeyFilePolicy.keep: '保持不变',
-      LibraryKeyFilePolicy.replace: '更换密钥文件',
-      LibraryKeyFilePolicy.generate: '生成新密钥文件',
-      if (hasExistingKeyFile) LibraryKeyFilePolicy.remove: '移除密钥文件',
+      LibraryKeyFilePolicy.replace: '更换',
+      LibraryKeyFilePolicy.generate: '生成新文件',
+      if (hasExistingKeyFile) LibraryKeyFilePolicy.remove: '移除',
     };
     final label = options[policy]!;
     return Column(
@@ -299,10 +299,10 @@ class LibraryCredentialKeyFileField extends StatelessWidget {
             key: generating
                 ? const Key('library-credentials-generate-key-file')
                 : const Key('library-credentials-key-file'),
-            label: pickedLabel ?? (generating ? '生成密钥文件' : '选择密钥文件'),
+            label: pickedLabel ?? (generating ? '生成文件' : '选择文件'),
             actionLabel: generating
-                ? (pickedLabel == null ? '生成密钥文件' : '重新生成密钥文件 · $pickedLabel')
-                : (pickedLabel == null ? '选择密钥文件' : '更换密钥文件 · $pickedLabel'),
+                ? (pickedLabel == null ? '生成文件' : '重新生成 · $pickedLabel')
+                : (pickedLabel == null ? '选择文件' : '更换 · $pickedLabel'),
             identityGlyph: IdentityGlyph.keyFile,
             focusNode: focusNode,
             onPressed: editable ? onPickKeyFile : null,
@@ -319,9 +319,7 @@ class LibraryCredentialKeyFileField extends StatelessWidget {
                 borderRadius: BorderRadius.circular(KRadius.notice),
               ),
               child: Text(
-                picked == null
-                    ? '请分开保管密钥文件和密码库。'
-                    : '放弃修改不会删除此文件。请分开保管密钥文件和密码库。',
+                picked == null ? '请与密码库分开保管' : '取消不会删除此文件，请与密码库分开保管',
                 style: ui.style(ui.type.caption, color: ui.colors.onTealC),
               ),
             ),
@@ -367,7 +365,7 @@ class LibraryCredentialSubmitButton extends StatelessWidget {
       child: SizedBox(
         width: compact ? double.infinity : null,
         child: KButton(
-          verifying ? '重新核对' : '更新凭据',
+          verifying ? '重新确认' : '保存更改',
           key: const Key('library-credentials-save'),
           kind: KButtonKind.primary,
           busy: saving,

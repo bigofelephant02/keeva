@@ -372,7 +372,7 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     _openPrompt(
       (close) => KConfirmation(
         title: '重新加载密码库？',
-        detail: '当前未保存的草稿将丢失，应用将重新读取最新密码库。',
+        detail: '未保存的修改将丢失，并重新加载密码库',
         cancel: '继续编辑',
         action: '重新加载',
         danger: true,

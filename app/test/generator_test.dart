@@ -175,7 +175,7 @@ void main() {
     await t.pumpAndSettle();
     expect(api.random.last.excluded, '@#%');
     expect(api.random.last.excludeSimilar, isFalse);
-    expect(find.textContaining('请保留至少一类可用字符'), findsOneWidget);
+    expect(find.textContaining('请至少保留一类字符'), findsOneWidget);
     expect(
       t.widget<KIconAction>(workspaceKey('generator-copy')).onPressed,
       isNull,
@@ -198,7 +198,7 @@ void main() {
 
     api.refuseOptions = true;
     await tapWorkspace(t, 'generator-regenerate');
-    final feedback = find.textContaining('请保留至少一类可用字符');
+    final feedback = find.textContaining('请至少保留一类字符');
     await t.ensureVisible(feedback);
     await t.pumpAndSettle();
     expect(feedback.hitTestable(at: const Alignment(0, -.8)), findsOneWidget);

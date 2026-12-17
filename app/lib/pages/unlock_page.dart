@@ -443,7 +443,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         !_busy && issueForTarget && issue.kind == AccessIssueKind.keyFile
         ? (issue.openError == OpenErrorView.invalidKeyFile
               ? errorText(issue.openError)
-              : '无法读取密钥文件，请重新选择。')
+              : '无法读取密钥文件，请重新选择')
         : null;
     final unavailableReason = recovery?.reason ?? current?.unavailableReason;
     final unavailable = current != null && unavailableReason != null;

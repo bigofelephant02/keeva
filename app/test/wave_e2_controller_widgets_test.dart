@@ -416,7 +416,7 @@ void main() {
     toasts.clear();
     api.nextUndoError = StateError('unexpected failure');
     await controller.submitUndo(BigInt.one, StructureUndoDirectionView.redo);
-    expect(toasts, [('操作失败，请稍后重试。', true)]);
+    expect(toasts, [('操作失败，请稍后重试', true)]);
     expect(controller.undoBusy, isFalse);
     expect(controller.undoDirection, isNull);
 
@@ -457,7 +457,7 @@ void main() {
     toasts.clear();
     api.nextReloadError = StateError('unexpected reload failure');
     await controller.reloadLatest();
-    expect(toasts, [('操作失败，请稍后重试。', true)]);
+    expect(toasts, [('操作失败，请稍后重试', true)]);
     expect(controller.reloading, isFalse);
 
     toasts.clear();

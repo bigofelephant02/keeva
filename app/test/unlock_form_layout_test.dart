@@ -51,7 +51,7 @@ void main() {
     final password = find.byKey(const Key('password'));
     final keyFile = find.byKey(const Key('choose-key-file'));
     final unlock = find.byKey(const Key('unlock'));
-    final error = find.text('请输入主密码。');
+    final error = find.text('请输入主密码');
     final fieldToError =
         tester.getRect(error).top - tester.getRect(password).bottom;
     final keyFileRect = tester.getRect(keyFile);
