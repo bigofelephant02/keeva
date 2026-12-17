@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session_views.dart' show OpenErrorView;
 
@@ -45,6 +47,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   final _pickerKey = GlobalKey<VaultPickerMenuState>();
   final _formLogo = GlobalKey();
 
+  bool _precachedMark = false;
   BigInt? _editedSinceIssue;
   bool _revealPassword = false;
   bool _pickerOverlayOpen = false;
@@ -110,6 +113,15 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_precachedMark) {
+      _precachedMark = true;
+      unawaited(
+        precacheImage(
+          const AssetImage('assets/branding/keeva-mark.png'),
+          context,
+        ),
+      );
+    }
     _scheduleAutoQuickUnlockCheck();
     final still = MediaQuery.disableAnimationsOf(context);
     if (still) {
@@ -311,7 +323,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     return LayoutBuilder(
       builder: (context, box) => AnimatedBuilder(
         animation: _intro ?? const AlwaysStoppedAnimation<double>(1),
-        child: splash ? null : _access(context),
+        child: splash ? null : RepaintBoundary(child: _access(context)),
         builder: (context, access) => _buildAnimatedStack(
           context,
           box,

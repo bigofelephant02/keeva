@@ -1,3 +1,4 @@
+use super::types::ReadCondition;
 use super::*;
 use crate::http::HttpRequest;
 use crate::remote::{DropboxSecret, VaultSource, dropbox, webdav};
@@ -13,8 +14,20 @@ impl Core {
             }
             RemoteKind::Read {
                 source: VaultSource::WebDav { remote_path, .. },
+                condition,
                 ..
-            } => webdav::build_get_request(&pending.connection, secret, remote_path),
+            } => {
+                let expected = match condition {
+                    ReadCondition::WebDavIfNoneMatch { version, .. } => Some(version),
+                    _ => None,
+                };
+                webdav::build_conditional_get_request(
+                    &pending.connection,
+                    secret,
+                    remote_path,
+                    expected,
+                )
+            }
             RemoteKind::CreateWrite { path, bytes, .. } => webdav::build_put_request(
                 &pending.connection,
                 secret,
@@ -47,8 +60,14 @@ impl Core {
                 cursor,
                 ..
             } => dropbox::list_request(secret, folder_path, cursor.as_deref().map(String::as_str)),
-            RemoteKind::Read { source, .. } => {
-                dropbox::download_request(&pending.connection, secret, source)
+            RemoteKind::Read {
+                source, condition, ..
+            } => {
+                if matches!(condition, ReadCondition::DropboxMetadataCheck { .. }) {
+                    dropbox::metadata_request(&pending.connection, secret, source)
+                } else {
+                    dropbox::download_request(&pending.connection, secret, source)
+                }
             }
             RemoteKind::CreateWrite { path, bytes, .. } => {
                 dropbox::upload_create_request(&pending.connection, secret, path, bytes.clone())

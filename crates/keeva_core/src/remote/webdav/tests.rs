@@ -110,6 +110,236 @@ fn create_vault_path_rejects_unsafe_names_and_preserves_one_suffix() {
     );
 }
 
+#[test]
+fn conditional_get_only_sends_exact_strong_versions() {
+    let connection = connection();
+    let version = RemoteVersion("\"synthetic-etag\\opaque\"".into());
+    assert!(is_strong_version(&version));
+    let request =
+        build_conditional_get_request(&connection, &secret(), "synthetic.kdbx", Some(&version))
+            .unwrap();
+    assert_eq!(header(&request, "If-None-Match"), Some(version.0.as_str()));
+    assert_eq!(header(&request, "If-Match"), None);
+    assert!(!request.mutating && request.body.is_empty());
+    assert_eq!(
+        request.max_response_bytes,
+        crate::kdbx::MAX_DATABASE_BYTES as u64
+    );
+    let unconditional = build_get_request(&connection, &secret(), "synthetic.kdbx").unwrap();
+    assert_eq!(header(&unconditional, "If-None-Match"), None);
+    assert_eq!(
+        build_conditional_get_request(&connection, &secret(), "synthetic.kdbx", None).unwrap(),
+        unconditional
+    );
+    for invalid in [
+        "W/\"synthetic\"",
+        "*",
+        "\"\"",
+        "synthetic",
+        " \"synthetic\" ",
+        "\"synthetic\ncontrol\"",
+        "\"synthetic\"comma\"",
+    ] {
+        let version = RemoteVersion(invalid.into());
+        assert!(!is_strong_version(&version));
+        let request =
+            build_conditional_get_request(&connection, &secret(), "synthetic.kdbx", Some(&version))
+                .unwrap();
+        assert_eq!(header(&request, "If-None-Match"), None);
+    }
+}
+
+#[test]
+fn conditional_get_accepts_not_modified_with_exact_or_absent_etag() {
+    let connection = connection();
+    let version = RemoteVersion("\"synthetic-cached\"".into());
+    for headers in [
+        vec![("ETag", "\"synthetic-cached\"")],
+        vec![],
+        vec![("Content-Length", "33554433")],
+        vec![("etag", "\"synthetic-cached\""), ("Content-Length", "3")],
+    ] {
+        let outcome = parse_conditional_get_response(
+            &connection,
+            "synthetic.kdbx",
+            response_with_headers(304, &[], &headers),
+            Some(&version),
+        )
+        .unwrap();
+        assert_eq!(
+            outcome,
+            GetOutcome::NotModified {
+                remote_version: version.clone()
+            }
+        );
+        assert!(!format!("{outcome:?}").contains("synthetic"));
+    }
+}
+
+#[test]
+fn conditional_get_rejects_unconfirmed_not_modified_responses() {
+    let connection = connection();
+    let version = RemoteVersion("\"synthetic-cached\"".into());
+    for expected in [
+        None,
+        Some(RemoteVersion("W/\"synthetic-cached\"".into())),
+        Some(RemoteVersion("*".into())),
+        Some(RemoteVersion("synthetic-cached".into())),
+    ] {
+        assert_eq!(
+            parse_conditional_get_response(
+                &connection,
+                "synthetic.kdbx",
+                response(304, &[]),
+                expected.as_ref()
+            ),
+            Err(WebDavError::InvalidResponse)
+        );
+    }
+    assert_eq!(
+        parse_conditional_get_response(
+            &connection,
+            "synthetic.kdbx",
+            response(304, &[1]),
+            Some(&version)
+        ),
+        Err(WebDavError::InvalidResponse)
+    );
+    for headers in [
+        vec![("ETag", "\"synthetic-changed\"")],
+        vec![("ETag", "W/\"synthetic-cached\"")],
+        vec![("ETag", "synthetic-cached")],
+        vec![("ETag", "\"\"")],
+        vec![("ETag", " \"synthetic-cached\" ")],
+        vec![
+            ("ETag", "\"synthetic-cached\""),
+            ("etag", "\"synthetic-cached\""),
+        ],
+    ] {
+        assert_eq!(
+            parse_conditional_get_response(
+                &connection,
+                "synthetic.kdbx",
+                response_with_headers(304, &[], &headers),
+                Some(&version)
+            ),
+            Err(WebDavError::InvalidResponse)
+        );
+    }
+    for path in [
+        "../synthetic.kdbx",
+        "/outside/synthetic.kdbx",
+        "https://other.example/dav/synthetic.kdbx",
+    ] {
+        assert!(
+            parse_conditional_get_response(&connection, path, response(304, &[]), Some(&version))
+                .is_err()
+        );
+    }
+    let mut invalid_connection = connection;
+    invalid_connection.webdav_base_url = Some("https://synthetic.example/dav/../escape/".into());
+    assert_eq!(
+        parse_conditional_get_response(
+            &invalid_connection,
+            "synthetic.kdbx",
+            response(304, &[]),
+            Some(&version)
+        ),
+        Err(WebDavError::InvalidConnection)
+    );
+}
+
+#[test]
+fn conditional_get_falls_back_to_bounded_download_for_modified_responses() {
+    let connection = connection();
+    let old_version = RemoteVersion("\"synthetic-old\"".into());
+    let headers = [("ETag", "\"synthetic-new\""), ("Content-Length", "3")];
+    let read = parse_get_response(
+        &connection,
+        "synthetic.kdbx",
+        response_with_headers(200, &[1, 2, 3], &headers),
+    )
+    .unwrap();
+    assert_eq!(
+        parse_conditional_get_response(
+            &connection,
+            "synthetic.kdbx",
+            response_with_headers(200, &[1, 2, 3], &headers),
+            Some(&old_version)
+        ),
+        Ok(GetOutcome::Modified(read))
+    );
+    assert_eq!(
+        parse_conditional_get_response(
+            &connection,
+            "synthetic.kdbx",
+            response_with_headers(200, &[1], &[("Content-Length", "2")]),
+            Some(&old_version)
+        ),
+        Err(WebDavError::InvalidResponse)
+    );
+    assert_eq!(
+        parse_conditional_get_response(
+            &connection,
+            "synthetic.kdbx",
+            response(401, &[]),
+            Some(&old_version)
+        ),
+        Err(WebDavError::AuthExpired)
+    );
+}
+
+#[test]
+fn validated_cached_source_matches_online_download_identity_and_permissions() {
+    let mut connection = connection();
+    connection.webdav_base_url = Some("HTTPS://SYNTHETIC.EXAMPLE:443/dav".into());
+    let version = RemoteVersion("\"synthetic-cached\"".into());
+    let read = parse_get_response(
+        &connection,
+        "a%20folder/synthetic.kdbx",
+        response_with_headers(200, &[1, 2, 3], &[("ETag", "\"synthetic-cached\"")]),
+    )
+    .unwrap();
+    let cached = source_read_from_cached(
+        &connection,
+        "/dav/a%20folder/synthetic.kdbx",
+        Zeroizing::new(vec![1, 2, 3]),
+        version.clone(),
+    )
+    .unwrap();
+    assert_eq!(cached, read);
+    assert!(cached.file.writable == Some(true) && cached.mode == super::super::SourceMode::Online);
+    assert_eq!(
+        source_read_from_cached(
+            &connection,
+            "synthetic.kdbx",
+            Zeroizing::new(vec![0; crate::kdbx::MAX_DATABASE_BYTES + 1]),
+            version.clone()
+        ),
+        Err(WebDavError::TooLarge)
+    );
+    for invalid in ["W/\"synthetic-cached\"", "*", "\"\""] {
+        assert_eq!(
+            source_read_from_cached(
+                &connection,
+                "synthetic.kdbx",
+                Zeroizing::new(vec![1]),
+                RemoteVersion(invalid.into())
+            ),
+            Err(WebDavError::InvalidResponse)
+        );
+    }
+    assert!(
+        source_read_from_cached(
+            &connection,
+            "/outside/synthetic.kdbx",
+            Zeroizing::new(vec![1]),
+            version
+        )
+        .is_err()
+    );
+}
+
 // This seam ensures a remote content version never becomes file identity,
 // and that only an exact strong validator grants write capability.
 #[test]

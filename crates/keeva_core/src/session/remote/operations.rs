@@ -1,3 +1,4 @@
+use super::types::ReadCondition;
 use super::*;
 use crate::connections::{ConnectionKind, ConnectionRecord};
 use crate::remote::{RemoteBrowse, SourceSelection, VaultSource, dropbox, webdav};
@@ -45,7 +46,7 @@ impl Core {
         Ok(connection)
     }
 
-    fn queue_remote(
+    pub(super) fn queue_remote(
         &self,
         state: &mut State,
         connection: ConnectionRecord,
@@ -192,6 +193,7 @@ impl Core {
                 owner_token,
                 source,
                 owner: ReadOwner::Create,
+                condition: ReadCondition::Unconditional,
             },
         )
     }
@@ -201,8 +203,15 @@ impl Core {
         state: &mut State,
         owner_token: Token,
         source: VaultSource,
+        cache_vault_id: Option<String>,
     ) -> Result<Reply, RemoteError> {
-        self.queue_remote_read_owned(state, owner_token, source, ReadOwner::Access)
+        self.queue_remote_read_owned(
+            state,
+            owner_token,
+            source,
+            ReadOwner::Access,
+            cache_vault_id,
+        )
     }
 
     pub(in crate::session) fn queue_remote_save_read(
@@ -211,7 +220,7 @@ impl Core {
         owner_token: Token,
         source: VaultSource,
     ) -> Result<Reply, RemoteError> {
-        self.queue_remote_read_owned(state, owner_token, source, ReadOwner::Save)
+        self.queue_remote_read_owned(state, owner_token, source, ReadOwner::Save, None)
     }
 
     fn queue_remote_read_owned(
@@ -220,8 +229,34 @@ impl Core {
         owner_token: Token,
         mut source: VaultSource,
         owner: ReadOwner,
+        cache_vault_id: Option<String>,
     ) -> Result<Reply, RemoteError> {
         let connection = self.validate_remote_source(&mut source)?;
+        let condition = if matches!(owner, ReadOwner::Access)
+            && let Some(vault_id) = cache_vault_id
+            && let Some(meta) = self
+                .local_data
+                .get()
+                .and_then(|local| local.cache.cached_version_meta(&vault_id, &source))
+        {
+            match connection.kind {
+                ConnectionKind::WebDav if webdav::is_strong_version(&meta.remote_version) => {
+                    ReadCondition::WebDavIfNoneMatch {
+                        vault_id,
+                        version: meta.remote_version,
+                    }
+                }
+                ConnectionKind::Dropbox if meta.byte_len >= dropbox::METADATA_CHECK_MIN_BYTES => {
+                    ReadCondition::DropboxMetadataCheck {
+                        vault_id,
+                        version: meta.remote_version,
+                    }
+                }
+                _ => ReadCondition::Unconditional,
+            }
+        } else {
+            ReadCondition::Unconditional
+        };
         self.queue_remote(
             state,
             connection,
@@ -229,6 +264,7 @@ impl Core {
                 owner_token,
                 source,
                 owner,
+                condition,
             },
         )
     }

@@ -20,6 +20,9 @@ use super::{
 use crate::connections::{ConnectionKind, ConnectionRecord};
 use keeva_platform::{FileIdentity, FileRead};
 
+/// Cached databases at least this large benefit from a revision check before download.
+pub const METADATA_CHECK_MIN_BYTES: u64 = 256 * 1024;
+
 pub(crate) fn normalize_folder(path: &str) -> Result<String, RemoteError> {
     if path == "/" || path.is_empty() {
         return Ok(String::new());
@@ -205,6 +208,107 @@ pub(crate) fn parse_list(response: HttpResponse) -> Result<ListPage, RemoteError
         entries,
         entry_count,
         cursor: list.has_more.then_some(list.cursor),
+    })
+}
+
+pub(crate) fn metadata_request(
+    connection: &ConnectionRecord,
+    secret: &DropboxSecret,
+    source: &VaultSource,
+) -> Result<HttpRequest, RemoteError> {
+    validate_source(connection, source)?;
+    if !valid_token(&secret.access_token) {
+        return Err(RemoteError::AuthExpired);
+    }
+    let VaultSource::Dropbox { file_id, .. } = source else {
+        return Err(RemoteError::InvalidPath);
+    };
+    Ok(request(
+        "https://api.dropboxapi.com/2/files/get_metadata",
+        Zeroizing::new(
+            serde_json::to_vec(&serde_json::json!({"path": file_id}))
+                .map_err(|_| RemoteError::InvalidResponse)?,
+        ),
+        Some(&secret.access_token),
+        MAX_METADATA_BYTES,
+        false,
+    ))
+}
+
+#[derive(Deserialize)]
+struct MetadataResponse {
+    #[serde(rename = ".tag")]
+    tag: String,
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    rev: Option<String>,
+}
+
+pub(crate) fn parse_metadata_version(
+    connection: &ConnectionRecord,
+    source: &VaultSource,
+    response: HttpResponse,
+) -> Result<RemoteVersion, RemoteError> {
+    validate_source(connection, source)?;
+    if response.body.len() > MAX_METADATA_BYTES {
+        return Err(RemoteError::TooLarge);
+    }
+    match response.status {
+        200..=299 => {}
+        401 | 403 => return Err(RemoteError::AuthExpired),
+        409 => return Err(RemoteError::NotFound),
+        429 | 500..=599 => return Err(RemoteError::NetworkUnavailable),
+        _ => return Err(RemoteError::InvalidResponse),
+    }
+    let file: MetadataResponse =
+        serde_json::from_slice(&response.body).map_err(|_| RemoteError::InvalidResponse)?;
+    if file.tag == "deleted" {
+        return Err(RemoteError::NotFound);
+    }
+    if file.tag != "file" {
+        return Err(RemoteError::InvalidResponse);
+    }
+    let VaultSource::Dropbox { file_id, .. } = source else {
+        return Err(RemoteError::InvalidPath);
+    };
+    if file.id.as_ref() != Some(file_id) {
+        return Err(RemoteError::InvalidResponse);
+    }
+    let revision = file
+        .rev
+        .filter(|revision| valid_token(revision))
+        .ok_or(RemoteError::InvalidResponse)?;
+    Ok(RemoteVersion(revision))
+}
+
+pub(crate) fn source_read_from_cached(
+    connection: &ConnectionRecord,
+    source: &VaultSource,
+    bytes: Zeroizing<Vec<u8>>,
+    version: RemoteVersion,
+) -> Result<SourceRead, RemoteError> {
+    validate_source(connection, source)?;
+    if bytes.len() > crate::kdbx::MAX_DATABASE_BYTES {
+        return Err(RemoteError::TooLarge);
+    }
+    if !valid_token(&version.0) {
+        return Err(RemoteError::InvalidResponse);
+    }
+    let VaultSource::Dropbox { file_id, .. } = source else {
+        return Err(RemoteError::InvalidPath);
+    };
+    Ok(SourceRead {
+        file: FileRead {
+            bytes,
+            identity: Some(FileIdentity {
+                scope: format!("dropbox:{}", connection.connection_id),
+                value: file_id.clone(),
+            }),
+            writable: Some(true),
+        },
+        remote_version: Some(version),
+        mode: SourceMode::Online,
     })
 }
 

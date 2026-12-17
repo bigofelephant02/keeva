@@ -36,12 +36,11 @@ impl Kdf for AesKdf {
         block1.copy_from_slice(&composite_key[..16]);
         let mut block2 = Zeroizing::new([0_u8; 16]);
         block2.copy_from_slice(&composite_key[16..]);
-        let mut g1 = GenericArray::from(*block1);
-        let mut g2 = GenericArray::from(*block2);
+        let mut blocks = [GenericArray::from(*block1), GenericArray::from(*block2)];
         for _ in 0..self.rounds {
-            cipher.encrypt_block(&mut g1);
-            cipher.encrypt_block(&mut g2);
+            cipher.encrypt_blocks(&mut blocks);
         }
+        let [mut g1, mut g2] = blocks;
         block1.copy_from_slice(&g1);
         block2.copy_from_slice(&g2);
         g1.as_mut_slice().zeroize();
@@ -144,5 +143,37 @@ mod tests {
             variant: Variant::Argon2id,
         };
         assert!(invalid_salt_kdf.transform_key(&[7_u8; 32]).is_err());
+    }
+
+    #[test]
+    fn aes_kdf_pipelined_blocks_match_single_block_rounds() {
+        use aes::Aes256;
+        use cipher::{BlockCipherEncrypt, KeyInit};
+        use hybrid_array::Array as GenericArray;
+
+        let seed = [0x42_u8; 32];
+        let left = [0x17_u8; 16];
+        let right = [0x29_u8; 16];
+        let mut composite_key = [0_u8; 32];
+        for (dst, &src) in composite_key.iter_mut().zip(left.iter().chain(right.iter())) {
+            *dst = src;
+        }
+        let rounds = 17_u64;
+        let actual = super::AesKdf {
+            seed: seed.to_vec(),
+            rounds,
+        }
+        .transform_key(&composite_key)
+        .expect("aes kdf should derive successfully");
+
+        let cipher = Aes256::new((&seed).into());
+        let mut b1 = GenericArray::from(left);
+        let mut b2 = GenericArray::from(right);
+        for _ in 0..rounds {
+            cipher.encrypt_block(&mut b1);
+            cipher.encrypt_block(&mut b2);
+        }
+        let expected = super::super::calculate_sha256(&[b1.as_slice(), b2.as_slice()]);
+        assert_eq!(actual.as_slice(), expected.as_slice());
     }
 }

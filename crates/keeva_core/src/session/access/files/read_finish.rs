@@ -44,6 +44,7 @@ impl Core {
                 source: selection.source.clone(),
                 phase: job.task.phase(),
                 quick: job.task.is_quick(),
+                background_restore: job.is_background_restore(),
             },
         );
         let placeholder = Job::new(0, 0, None, None, Task::Revoked);
@@ -218,7 +219,14 @@ impl Core {
         let selected = job.file.clone().expect("read jobs have a file reference");
         let source_enabled = selected.source.kind() != crate::remote::VaultSourceKind::Dropbox
             || s.connections.dropbox_app_key.is_some();
-        if active && source_enabled && s.epoch == job.epoch && !s.access.stopped {
+        let background_ok = !job.is_background_restore()
+            || (s.unlocked.is_none()
+                && s.access.source_mode != Some(SourceMode::OfflineCache)
+                && !s.has_foreground_access_work()
+                && s.access.target.as_ref().is_some_and(|t| {
+                    Some(t.id.as_str()) == job.vault_id.as_deref() && t.source == selected.source
+                }));
+        if active && source_enabled && s.epoch == job.epoch && !s.access.stopped && background_ok {
             match result {
                 Err(error) => {
                     if let Some(id) = job.vault_id.as_ref() {

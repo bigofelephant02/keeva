@@ -12,6 +12,14 @@ type StoredUnlockRecent = (
     Option<FileSelection>,
 );
 
+struct UnlockPersistPlan {
+    before: AccessView,
+    cache_target: Option<RecentVault>,
+    recent_plan: Option<UnlockRecentPlan>,
+    workspace_id: String,
+    snapshot: Token,
+}
+
 fn source_is_enabled(s: &State, selected: &SourceSelection) -> bool {
     selected.source.kind() != crate::remote::VaultSourceKind::Dropbox
         || s.connections.dropbox_app_key.is_some()
@@ -45,10 +53,10 @@ impl Core {
                 reply,
             )
         });
-        let Some((before, cache_target, recent_plan)) = planned else {
+        let Some(plan) = planned else {
             return;
         };
-        let cache_ok = match cache_target {
+        let cache_ok = match plan.cache_target {
             Some(target) => self.cache_authenticated_remote_raw(
                 &target,
                 unlocked.remote_version.clone(),
@@ -57,7 +65,7 @@ impl Core {
             ),
             None => true,
         };
-        let recent_outcome = recent_plan.and_then(|plan| {
+        let recent_outcome = plan.recent_plan.and_then(|recent_plan| {
             let still_current = self.with(|s| {
                 s.access.reading.contains_key(&token)
                     && source_is_enabled(s, &selected)
@@ -71,12 +79,14 @@ impl Core {
             super::notify_disk_persist(super::DiskPersistHookPoint::RecentStoreEntry, self);
             self.recent().map(|r| {
                 (
-                    r.store_entry(plan.entry_to_store, false),
-                    plan.updated_target,
-                    plan.old_key_file,
+                    r.store_entry(recent_plan.entry_to_store, false),
+                    recent_plan.updated_target,
+                    recent_plan.old_key_file,
                 )
             })
         });
+        let browse_index =
+            workspace::BrowseIndex::build(plan.snapshot, &plan.workspace_id, &unlocked.database);
         self.with(|s| {
             self.commit_unlock_read(
                 s,
@@ -85,7 +95,10 @@ impl Core {
                 &selected,
                 unlocked,
                 now_ms,
-                before,
+                plan.before,
+                plan.workspace_id,
+                plan.snapshot,
+                browse_index,
                 cache_ok,
                 recent_outcome,
                 selected_local_refs,
@@ -104,7 +117,7 @@ impl Core {
         unlocked: &AuthenticatedRead,
         selected_local_refs: &[String],
         reply: &mut Reply,
-    ) -> Option<(AccessView, Option<RecentVault>, Option<UnlockRecentPlan>)> {
+    ) -> Option<UnlockPersistPlan> {
         let before = self.project_access(s);
         let active = s.access.reading.contains_key(&token);
         if !(active && source_is_enabled(s, selected) && s.epoch == job.epoch && !s.access.stopped)
@@ -133,7 +146,13 @@ impl Core {
             unlocked.writable,
             unlocked.remote_version.clone(),
         );
-        Some((before, cache_target, recent_plan))
+        Some(UnlockPersistPlan {
+            before,
+            cache_target,
+            recent_plan,
+            workspace_id: uuid::Uuid::new_v4().to_string(),
+            snapshot: s.token(),
+        })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -146,6 +165,9 @@ impl Core {
         unlocked: AuthenticatedRead,
         now_ms: u64,
         before: AccessView,
+        workspace_id: String,
+        snapshot: Token,
+        browse_index: workspace::BrowseIndex,
         cache_ok: bool,
         recent_outcome: Option<StoredUnlockRecent>,
         selected_local_refs: Vec<String>,
@@ -173,6 +195,9 @@ impl Core {
         self.publish_unlock(
             s,
             unlocked,
+            workspace_id,
+            snapshot,
+            browse_index,
             job.op,
             job.op_id,
             job.related_op_id,
@@ -238,6 +263,9 @@ impl Core {
         &self,
         s: &mut State,
         unlocked: AuthenticatedRead,
+        workspace_id: String,
+        snapshot: Token,
+        browse_index: workspace::BrowseIndex,
         op: DiagnosticOp,
         op_id: u64,
         related_op_id: Option<u64>,
@@ -269,7 +297,8 @@ impl Core {
                 ..DiagnosticMeta::default()
             }),
         );
-        let mut live = Self::build_unlocked_session(s, unlocked, now);
+        let mut live =
+            Self::build_unlocked_session(s, unlocked, workspace_id, snapshot, browse_index, now);
         live.remember_history_limits();
         s.unlocked = Some(live);
         s.access.issue = None;
@@ -278,9 +307,16 @@ impl Core {
         self.apply_unlock_recent_and_enrollment(s, quick, mode, recent_outcome, reply);
     }
 
-    fn build_unlocked_session(s: &mut State, unlocked: AuthenticatedRead, now: u64) -> Unlocked {
+    fn build_unlocked_session(
+        s: &mut State,
+        unlocked: AuthenticatedRead,
+        workspace: String,
+        snapshot: Token,
+        browse_index: workspace::BrowseIndex,
+        now: u64,
+    ) -> Unlocked {
         Unlocked {
-            workspace: uuid::Uuid::new_v4().to_string(),
+            workspace,
             generator: None,
             draft_auth: unlocked.draft_auth,
             source_mode: unlocked.mode,
@@ -297,8 +333,8 @@ impl Core {
             pending_export: None,
             pending_import: None,
             pending_vault_export: None,
-            browse_index: None,
-            snapshot: s.token(),
+            browse_index: Some(browse_index),
+            snapshot,
             database: *unlocked.database,
             digest: unlocked.digest,
             key_file: unlocked.key_file,

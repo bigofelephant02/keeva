@@ -254,31 +254,48 @@ class EffectHost {
     Queue<EffectView> queue,
     Future<void> Function(ReplyView) accept,
   ) async {
-    final batch = <EffectView>[];
-    while (queue.isNotEmpty && isReadOnlyEffect(queue.first)) {
-      batch.add(queue.removeFirst());
-    }
-    final results = await Future.wait(batch.map(_runReadOnlyEffect));
+    var inFlight = 0;
+    final done = Completer<void>();
     (Object, StackTrace)? batchError;
-    for (final item in results) {
-      if (item.error case final captured?) {
-        batchError ??= captured;
-        continue;
-      }
-      final outcome = item.outcome;
-      try {
-        if (item.httpReply case final httpReply?) {
-          await accept(httpReply);
-          continue;
-        }
-        if (outcome == null) continue;
-        await accept(await reportEffect(outcome: outcome, nowMs: _clock()));
-      } catch (error, stackTrace) {
-        batchError ??= (error, stackTrace);
-      } finally {
-        wipeBytes(outcomeSecretBytes(outcome));
+    var reportChain = Future<void>.value();
+
+    void launchReady() {
+      while (!_disposed && queue.isNotEmpty && isReadOnlyEffect(queue.first)) {
+        final effect = queue.removeFirst();
+        inFlight++;
+        unawaited(
+          _runReadOnlyEffect(effect).then((item) {
+            reportChain = reportChain.then((_) async {
+              final outcome = item.outcome;
+              try {
+                if (item.error case final captured?) {
+                  batchError ??= captured;
+                } else if (item.httpReply case final httpReply?) {
+                  await accept(httpReply);
+                } else if (outcome != null) {
+                  await accept(
+                    await reportEffect(outcome: outcome, nowMs: _clock()),
+                  );
+                }
+              } catch (error, stackTrace) {
+                batchError ??= (error, stackTrace);
+              } finally {
+                wipeBytes(outcomeSecretBytes(outcome));
+                inFlight--;
+                launchReady();
+                if (inFlight == 0 && !done.isCompleted) {
+                  done.complete();
+                }
+              }
+            });
+          }),
+        );
       }
     }
+
+    launchReady();
+    if (inFlight == 0) return null;
+    await done.future;
     return batchError;
   }
 

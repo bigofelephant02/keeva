@@ -31,7 +31,17 @@ impl Core {
                         return;
                     };
                     state.tokens.remove(token);
-                    if job.epoch != state.epoch || state.access.stopped {
+                    if job.epoch != state.epoch
+                        || state.access.stopped
+                        || (job.is_background_restore()
+                            && (state.unlocked.is_some()
+                                || state.access.source_mode == Some(SourceMode::OfflineCache)
+                                || state.has_foreground_access_work()
+                                || !state.access.target.as_ref().is_some_and(|t| {
+                                    Some(t.id.as_str()) == job.vault_id.as_deref()
+                                        && job.file.as_ref().is_some_and(|f| f.source == t.source)
+                                })))
+                    {
                         return;
                     }
                     state.clear_inspected_remote();
@@ -221,6 +231,7 @@ impl Core {
                 source,
                 phase: AccessPhase::Unlocking,
                 quick: false,
+                background_restore: false,
             },
         );
         Some((token, job, read))
@@ -235,40 +246,91 @@ impl Core {
         op_id: u64,
         reply: &mut Reply,
     ) -> Option<(Token, Job, SourceRead)> {
-        let Some(read) = take_matching_inspected_remote(state, target) else {
-            self.begin_unlock(state, target, digest, quick, op_id, reply);
-            return None;
-        };
-        let vault_id = Some(target.id.clone());
-        let related_op_id = state.access.last_failure_op_id.get(&target.id).copied();
-        self.record_cached_remote_diagnostics(state, &vault_id, related_op_id, quick, op_id, &read);
-        let mut job = Job::new(
-            state.epoch,
-            op_id,
-            vault_id.clone(),
-            related_op_id,
-            Task::Unlock {
+        if let Some(read) = take_matching_inspected_remote(state, target) {
+            let vault_id = Some(target.id.clone());
+            let related_op_id = state.access.last_failure_op_id.get(&target.id).copied();
+            self.record_cached_remote_diagnostics(
+                state,
+                &vault_id,
+                related_op_id,
+                quick,
+                op_id,
+                &read,
+            );
+            let mut job = Job::new(
+                state.epoch,
+                op_id,
+                vault_id.clone(),
+                related_op_id,
+                Task::Unlock {
+                    digest,
+                    quick,
+                    key: state.access.key.clone(),
+                },
+            );
+            job.file = Some(SourceSelection::from(target));
+            job.kind = ReceiptKind::Read;
+            let token = state.token();
+            let source = job.file.as_ref()?.source.clone();
+            state.access.issue = None;
+            state.access.reading.insert(
+                token,
+                ActiveRead {
+                    epoch: state.epoch,
+                    vault_id,
+                    source,
+                    phase: AccessPhase::Unlocking,
+                    quick,
+                    background_restore: false,
+                },
+            );
+            return Some((token, job, read));
+        }
+
+        if let Some(job) = state.access.inflight.values_mut().find(|job| {
+            job.epoch == state.epoch
+                && job.is_background_restore()
+                && job.vault_id.as_deref() == Some(target.id.as_str())
+                && job.file.as_ref().is_some_and(|f| f.source == target.source)
+        }) {
+            let vault_id = Some(target.id.clone());
+            let related_op_id = state.access.last_failure_op_id.get(&target.id).copied();
+            let op = if quick {
+                DiagnosticOp::UnlockQuick
+            } else {
+                DiagnosticOp::UnlockPassword
+            };
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    op,
+                    DiagnosticStage::FileRead,
+                    DiagnosticOutcome::Started,
+                    op_id,
+                )
+                .vault(vault_id)
+                .related_op(related_op_id)
+                .meta(DiagnosticMeta {
+                    quick: Some(quick),
+                    has_key_file: Some(state.access.key.is_some()),
+                    ..DiagnosticMeta::default()
+                }),
+            );
+            job.background_restore = false;
+            job.op = op;
+            job.op_id = op_id;
+            job.related_op_id = related_op_id;
+            job.task = Task::Unlock {
                 digest,
                 quick,
                 key: state.access.key.clone(),
-            },
-        );
-        job.file = Some(SourceSelection::from(target));
-        job.kind = ReceiptKind::Read;
-        let token = state.token();
-        let source = job.file.as_ref()?.source.clone();
-        state.access.issue = None;
-        state.access.reading.insert(
-            token,
-            ActiveRead {
-                epoch: state.epoch,
-                vault_id,
-                source,
-                phase: AccessPhase::Unlocking,
-                quick,
-            },
-        );
-        Some((token, job, read))
+            };
+            state.access.issue = None;
+            return None;
+        }
+
+        self.begin_unlock(state, target, digest, quick, op_id, reply);
+        None
     }
 
     fn record_cached_remote_diagnostics(

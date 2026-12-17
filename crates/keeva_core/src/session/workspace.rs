@@ -635,7 +635,7 @@ mod metadata_tests {
                 ]),
             )
             .unwrap();
-        assert_eq!(build_count(), 1);
+        assert_eq!(build_count(), 0);
         assert!(core.with(|s| s.unlocked.as_ref().unwrap().browse_index.is_some()));
         assert_eq!(
             rev1.form
@@ -659,7 +659,7 @@ mod metadata_tests {
             )
             .unwrap();
         let _ = core.workspace_start(1).unwrap();
-        assert_eq!(build_count(), 1);
+        assert_eq!(build_count(), 0);
 
         // Verified save clears BrowseIndex; next SetTags rebuilds and canonicalizes new tag "Urgent".
         let file = dir.path().join("fixture.kdbx");
@@ -722,7 +722,7 @@ mod metadata_tests {
                 draft::Change::SetTags(vec![Zeroizing::new("urgent".into())]),
             )
             .unwrap();
-        assert_eq!(build_count(), 2);
+        assert_eq!(build_count(), 1);
         assert_eq!(
             second_tags
                 .form
@@ -785,7 +785,7 @@ mod metadata_tests {
                 draft::Change::SetTags(vec![Zeroizing::new("urgent".into())]),
             )
             .unwrap();
-        assert_eq!(build_count(), 3);
+        assert_eq!(build_count(), 2);
         assert_eq!(
             third_tags
                 .form

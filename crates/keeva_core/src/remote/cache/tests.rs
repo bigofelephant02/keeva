@@ -65,6 +65,39 @@ fn cache_files_are_private_to_the_current_user() {
 }
 
 #[test]
+fn cached_version_metadata_requires_version_and_matching_ciphertext_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = RemoteCacheStore::load(dir.path().into());
+    let mut metadata = metadata("synthetic-vault", "synthetic-connection");
+    cache.put(&metadata, b"synthetic ciphertext").unwrap();
+    let hint = cache
+        .cached_version_meta(&metadata.vault_id, &metadata.source)
+        .unwrap();
+    assert_eq!(Some(hint.remote_version), metadata.remote_version);
+    assert_eq!(hint.byte_len, b"synthetic ciphertext".len() as u64);
+    let path = ciphertext_path(dir.path());
+    std::fs::write(&path, b"short").unwrap();
+    assert!(
+        cache
+            .cached_version_meta(&metadata.vault_id, &metadata.source)
+            .is_none()
+    );
+    std::fs::remove_file(path).unwrap();
+    assert!(
+        cache
+            .cached_version_meta(&metadata.vault_id, &metadata.source)
+            .is_none()
+    );
+    metadata.remote_version = None;
+    cache.put(&metadata, b"synthetic ciphertext").unwrap();
+    assert!(
+        cache
+            .cached_version_meta(&metadata.vault_id, &metadata.source)
+            .is_none()
+    );
+}
+
+#[test]
 fn changed_source_identity_cannot_reuse_cached_ciphertext() {
     let dir = tempfile::tempdir().unwrap();
     let cache = RemoteCacheStore::load(dir.path().into());
@@ -869,4 +902,68 @@ fn legacy_vault_id_named_index_loads_compatibly_and_retains_other_legacy_vaults(
             .as_slice(),
         bytes_b
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn unchanged_put_skips_disk_rewrite_and_recovers_when_file_is_compromised() {
+    use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let dir = tempfile::tempdir().unwrap();
+    let writes = std::sync::Arc::new(AtomicUsize::new(0));
+    let writes_hook = std::sync::Arc::clone(&writes);
+    let cache = RemoteCacheStore::load_with_index_writer(
+        dir.path().into(),
+        std::sync::Arc::new(move |path, data| {
+            writes_hook.fetch_add(1, Ordering::Relaxed);
+            crate::storage::write_bytes_checked(path, data)
+        }),
+    );
+    let meta = metadata("synthetic-vault", "synthetic-connection");
+    let payload = b"synthetic unchanged ciphertext";
+    cache.put(&meta, payload).unwrap();
+    assert_eq!(writes.load(Ordering::Relaxed), 1);
+
+    let first_path = ciphertext_path(dir.path());
+    let first_ino = std::fs::metadata(&first_path).unwrap().ino();
+
+    // Repeat put with identical metadata and bytes must not rewrite index or ciphertext.
+    cache.put(&meta, payload).unwrap();
+    assert_eq!(writes.load(Ordering::Relaxed), 1);
+    let after_path = ciphertext_path(dir.path());
+    assert_eq!(after_path, first_path);
+    assert_eq!(std::fs::metadata(&after_path).unwrap().ino(), first_ino);
+
+    // Same-length corruption must also trigger a rewrite, even when index metadata matches.
+    let mut corrupted = payload.to_vec();
+    corrupted[0] ^= 1;
+    std::fs::write(&first_path, corrupted).unwrap();
+    assert!(cache.read_verified(&meta.vault_id, &meta.source).is_none());
+    cache.put(&meta, payload).unwrap();
+    assert_eq!(writes.load(Ordering::Relaxed), 2);
+    assert_eq!(
+        cache
+            .read_verified(&meta.vault_id, &meta.source)
+            .unwrap()
+            .bytes
+            .as_slice(),
+        payload
+    );
+    let first_path = ciphertext_path(dir.path());
+
+    // If the backing ciphertext file disappears or becomes a symlink, put must still fail closed / recover.
+    std::fs::remove_file(&first_path).unwrap();
+    cache.put(&meta, payload).unwrap();
+    assert_eq!(writes.load(Ordering::Relaxed), 3);
+    let recovered_path = ciphertext_path(dir.path());
+    assert!(recovered_path.exists());
+
+    let outside = dir.path().join("outside-symlink.kdbx");
+    std::fs::write(&outside, payload).unwrap();
+    std::fs::set_permissions(&outside, std::fs::Permissions::from_mode(0o600)).unwrap();
+    std::fs::remove_file(&recovered_path).unwrap();
+    symlink(&outside, &recovered_path).unwrap();
+    assert_eq!(cache.put(&meta, payload), Err(RemoteError::Storage));
+    assert_eq!(writes.load(Ordering::Relaxed), 3);
 }
