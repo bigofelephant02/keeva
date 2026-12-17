@@ -841,14 +841,14 @@ void main() {
             TotpSetupErrorView.screenPermissionDenied,
             TotpSetupSourceView.cameraImage,
           ),
-          '未获得相机权限，请在系统设置中开启。',
+          '未获得相机权限，请在系统设置中开启',
         );
         expect(
           totpSetupErrorText(
             TotpSetupErrorView.screenPermissionDenied,
             TotpSetupSourceView.screenCapture,
           ),
-          '未获得屏幕录制权限，请在系统设置中开启。',
+          '未获得屏幕录制权限，请在系统设置中开启',
         );
         expect(
           isPersistentTotpSetupError(TotpSetupErrorView.screenPermissionDenied),
@@ -877,7 +877,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const Key('workspace-totp-guard')), findsOneWidget);
-        expect(find.text('密码库只读，无法设置验证码。'), findsOneWidget);
+        expect(find.text('密码库只读，无法设置验证码'), findsOneWidget);
       },
     );
   });

@@ -121,7 +121,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     if (mounted) showToast(context, text, tone: tone);
   }
 
-  void _preferenceFailed() => _toast('未能保存设置。');
+  void _preferenceFailed() => _toast('保存设置失败');
 
   void _applicationBusyChanged(bool value) {
     if (mounted) setState(() => _applicationBusy = value);
@@ -221,7 +221,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       try {
         await widget.platform.closeWindow();
       } on MissingPluginException {
-        _toast('此平台暂不支持关闭设置窗口');
+        _toast('当前系统暂不支持关闭设置窗口');
         return false;
       } on PlatformException {
         _toast('无法关闭设置窗口');

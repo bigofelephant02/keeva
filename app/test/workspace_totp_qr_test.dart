@@ -729,7 +729,7 @@ void main() {
     await t.pumpAndSettle();
     expect(api.totpConfirmations.single.candidate, candidateA);
     final field = find.ancestor(of: input(), matching: find.byType(KField));
-    expect(t.widget<KField>(field).error, '验证码配置无效。');
+    expect(t.widget<KField>(field).error, '验证码配置无效');
     await tapWorkspace(t, 'workspace-totp-close');
   });
 

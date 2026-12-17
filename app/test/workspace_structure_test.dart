@@ -301,7 +301,7 @@ void main() {
     final confirm = t.widget<KConfirmation>(find.byType(KConfirmation));
     expect(confirm.title, '永久删除？');
     expect(confirm.subject, recycledWorkspaceEntry.title);
-    expect(confirm.detail, '将永久删除此项及其历史版本和附件。此操作不可撤销。');
+    expect(confirm.detail, '将永久删除此项及历史版本和附件，不可撤销');
     expect(api.committed, isEmpty);
     await t.tap(find.widgetWithText(KButton, '取消'));
     await t.pumpAndSettle();
@@ -723,30 +723,30 @@ void main() {
     test('covers trash branches without printing zero counts', () {
       expect(
         structureConfirmationDetail(preview(StructureActionView.trash)),
-        '可以从回收站恢复。',
+        '可从回收站恢复',
       );
       expect(
         structureConfirmationDetail(
           preview(StructureActionView.trash, groups: 0, entries: 0),
         ),
-        '可以从回收站恢复。',
+        '可从回收站恢复',
       );
       expect(
         structureConfirmationDetail(
           preview(StructureActionView.trash, groups: 2, entries: 3),
         ),
-        '将把 2 个分组和 3 个条目 移入回收站，稍后可从回收站恢复。',
+        '将把 2 个分组和 3 个条目 移入回收站，可随时恢复',
       );
       final groupsOnly = structureConfirmationDetail(
         preview(StructureActionView.trash, groups: 2, entries: 0),
       );
-      expect(groupsOnly, '将把 2 个分组 移入回收站，稍后可从回收站恢复。');
+      expect(groupsOnly, '将把 2 个分组 移入回收站，可随时恢复');
       expect(groupsOnly, isNot(contains('0 个')));
 
       final entriesOnly = structureConfirmationDetail(
         preview(StructureActionView.trash, groups: 0, entries: 5),
       );
-      expect(entriesOnly, '将把 5 个条目 移入回收站，稍后可从回收站恢复。');
+      expect(entriesOnly, '将把 5 个条目 移入回收站，可随时恢复');
       expect(entriesOnly, isNot(contains('0 个')));
     });
 
@@ -759,28 +759,28 @@ void main() {
         ]) {
           expect(
             structureConfirmationDetail(preview(action)),
-            '将永久删除此项及其历史版本和附件。此操作不可撤销。',
+            '将永久删除此项及历史版本和附件，不可撤销',
           );
           expect(
             structureConfirmationDetail(preview(action, groups: 0, entries: 0)),
-            '将永久删除此项及其历史版本和附件。此操作不可撤销。',
+            '将永久删除此项及历史版本和附件，不可撤销',
           );
 
           final both = structureConfirmationDetail(
             preview(action, groups: 1, entries: 2),
           );
-          expect(both, '将永久删除 1 个分组和 2 个条目（含历史版本和附件）。此操作不可撤销。');
+          expect(both, '将永久删除 1 个分组和 2 个条目（含历史版本和附件），不可撤销');
 
           final entriesOnly = structureConfirmationDetail(
             preview(action, groups: 0, entries: 4),
           );
-          expect(entriesOnly, '将永久删除 4 个条目（含历史版本和附件）。此操作不可撤销。');
+          expect(entriesOnly, '将永久删除 4 个条目（含历史版本和附件），不可撤销');
           expect(entriesOnly, isNot(contains('0 个')));
 
           final groupsOnly = structureConfirmationDetail(
             preview(action, groups: 3, entries: 0),
           );
-          expect(groupsOnly, '将永久删除 3 个分组。此操作不可撤销。');
+          expect(groupsOnly, '将永久删除 3 个分组，不可撤销');
           expect(groupsOnly, isNot(contains('0 个')));
         }
       },

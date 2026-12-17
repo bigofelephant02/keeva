@@ -11,30 +11,30 @@ String totpSetupErrorText(
   TotpSetupErrorView error, [
   TotpSetupSourceView? source,
 ]) => switch (error) {
-  TotpSetupErrorView.multipleQrCodes => '不支持多个二维码。',
-  TotpSetupErrorView.noQrFound => '未识别到二维码。',
-  TotpSetupErrorView.notOtpAuth => '不是验证码二维码。',
-  TotpSetupErrorView.unsupportedHotp => '不支持 HOTP 验证码。',
+  TotpSetupErrorView.multipleQrCodes => '不支持多个二维码',
+  TotpSetupErrorView.noQrFound => '未识别到二维码',
+  TotpSetupErrorView.notOtpAuth => '不是验证码二维码',
+  TotpSetupErrorView.unsupportedHotp => '不支持 HOTP 验证码',
   TotpSetupErrorView.fileReadFailed ||
-  TotpSetupErrorView.invalidImage => '无法读取此图片。',
-  TotpSetupErrorView.unsupportedFormat => '仅支持 PNG 或 JPEG。',
-  TotpSetupErrorView.tooLarge => '图片过大，请缩小后重试。',
-  TotpSetupErrorView.clipboardEmpty => '剪贴板中没有图片。',
+  TotpSetupErrorView.invalidImage => '无法读取此图片',
+  TotpSetupErrorView.unsupportedFormat => '仅支持 PNG 或 JPEG',
+  TotpSetupErrorView.tooLarge => '图片过大，请缩小后重试',
+  TotpSetupErrorView.clipboardEmpty => '剪贴板中没有图片',
   TotpSetupErrorView.screenUnavailable =>
-    source == TotpSetupSourceView.cameraImage ? '当前设备没有可用相机。' : '当前没有可用显示器。',
-  TotpSetupErrorView.unsupportedPlatform => '当前平台暂不支持此操作。',
+    source == TotpSetupSourceView.cameraImage ? '当前设备没有可用相机' : '当前没有可用显示器',
+  TotpSetupErrorView.unsupportedPlatform => '当前系统暂不支持此操作',
   TotpSetupErrorView.invalidConfig ||
-  TotpSetupErrorView.unrecognizedTotp => '验证码配置无效。',
+  TotpSetupErrorView.unrecognizedTotp => '验证码配置无效',
   TotpSetupErrorView.screenPermissionDenied =>
     source == TotpSetupSourceView.cameraImage
-        ? '未获得相机权限，请在系统设置中开启。'
-        : '未获得屏幕录制权限，请在系统设置中开启。',
-  TotpSetupErrorView.readOnly => '密码库只读，无法设置验证码。',
-  TotpSetupErrorView.saveBlocked => '保存已阻塞，请先处理密码库冲突。',
-  TotpSetupErrorView.busy => '正在处理验证码，请稍后重试。',
+        ? '未获得相机权限，请在系统设置中开启'
+        : '未获得屏幕录制权限，请在系统设置中开启',
+  TotpSetupErrorView.readOnly => '密码库只读，无法设置验证码',
+  TotpSetupErrorView.saveBlocked => '请先解决保存冲突',
+  TotpSetupErrorView.busy => '正在处理验证码，请稍后重试',
   TotpSetupErrorView.staleSession ||
   TotpSetupErrorView.staleRevision ||
-  TotpSetupErrorView.noDraft => '草稿已失效，请关闭后重试。',
+  TotpSetupErrorView.noDraft => '草稿已失效，请关闭后重试',
 };
 
 bool isPersistentTotpSetupError(TotpSetupErrorView error) => switch (error) {
@@ -112,7 +112,7 @@ class TotpSetupDropzone extends StatelessWidget {
       ),
       child: canRead
           ? KListAction(
-              label: '拖入二维码图片，或点击选择。支持 PNG、JPEG',
+              label: '拖入二维码图片或点击选择，支持 PNG、JPEG',
               focusNode: focusNode,
               onPressed: onPickImage,
               child: body,
@@ -120,7 +120,7 @@ class TotpSetupDropzone extends StatelessWidget {
           : Semantics(
               button: true,
               enabled: false,
-              label: '拖入二维码图片，或点击选择。支持 PNG、JPEG',
+              label: '拖入二维码图片或点击选择，支持 PNG、JPEG',
               child: ExcludeSemantics(child: body),
             ),
     );

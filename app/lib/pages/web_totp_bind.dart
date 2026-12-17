@@ -346,7 +346,7 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
         onPressed: _busy ? null : _dismiss,
       ),
       KButton(
-        '重新核对',
+        '重新确认',
         key: const Key('workspace-web-totp-retry-readback'),
         kind: KButtonKind.primary,
         capsule: true,
@@ -361,10 +361,10 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
     filled == true ? '已保存并填入验证码' : '已保存到密码库',
     [
       if (filled == false) ...const [
-        WebTotpStatusText('未自动填入网页。'),
-        WebTotpStatusText('可在条目详情中查看或复制验证码。'),
+        WebTotpStatusText('未自动填入'),
+        WebTotpStatusText('可在条目详情中查看'),
       ] else if (filled == null)
-        const WebTotpStatusText('可在条目详情中查看或复制验证码。'),
+        const WebTotpStatusText('可在条目详情中查看'),
     ],
     [
       KButton(

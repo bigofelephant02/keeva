@@ -329,7 +329,7 @@ class _RemoteDeleteConfirmationDialogState
       key: const Key('remote-delete'),
       title: '删除连接？',
       subject: widget.connection.displayName,
-      detail: '只删除本机连接和缓存。远端密码库不受影响。',
+      detail: '仅删除本机连接与缓存，不影响远端文件',
       error: _error == null ? null : remoteErrorText(_error!),
       cancel: '取消',
       action: _busy ? '正在删除…' : '删除连接',

@@ -88,7 +88,8 @@ class LibraryCredentialBridge {
     required BigInt? Function() pendingCredentialsReadback,
   }) => buildLibraryCredentialsCallbacks(
     onStateChanged: onStateChanged,
-    onSaved: () => showToast(toastContext(), '已更新凭据', tone: KToastTone.success),
+    onSaved: () =>
+        showToast(toastContext(), '已更新密码与密钥', tone: KToastTone.success),
     onPickKeyFile: () =>
         selectKeyFile(workspacePickCredentialKeyFile(session: session)),
     onGenerateKeyFile: () =>

@@ -86,7 +86,7 @@ void main() {
     await t.ensureVisible(trigger);
     await t.tap(trigger);
     await t.pumpAndSettle();
-    await t.tap(find.text('更换密钥文件'));
+    await t.tap(find.text('更换'));
     await t.pumpAndSettle();
     await tapSettings(t, 'library-credentials-key-file');
     expect(

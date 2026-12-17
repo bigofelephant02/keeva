@@ -216,7 +216,7 @@ void main() {
   testWidgets('桌面窗口端口缺失时报告失败，保留工作区', (t) async {
     await setupMenu(t, platform: TargetPlatform.macOS, windowUnavailable: true);
     await tapWorkspace(t, 'workspace-settings');
-    expect(find.text('此平台暂不支持设置窗口'), findsOneWidget);
+    expect(find.text('当前系统暂不支持设置窗口'), findsOneWidget);
     expect(workspaceKey('entry-synthetic').hitTestable(), findsOneWidget);
   });
 

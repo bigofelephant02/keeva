@@ -19,7 +19,7 @@ enum SettingsCategory {
   autofill('自动填充', IdentityGlyph.key),
   advanced('高级', IdentityGlyph.terminal),
   general('常规', IdentityGlyph.vault, LibrarySettingsSection.general),
-  credentials('解锁凭据', IdentityGlyph.lock, LibrarySettingsSection.credentials),
+  credentials('密码与密钥', IdentityGlyph.lock, LibrarySettingsSection.credentials),
   transfer('导入与导出', IdentityGlyph.folder, LibrarySettingsSection.transfer);
 
   const SettingsCategory(this.title, this.glyph, [this.section]);
@@ -146,13 +146,12 @@ class SettingsNavigationPane extends StatelessWidget {
         return '${colorStyleLabel(projection.colorStyle)} · ${kAppearanceModeLabels[projection.appearanceMode]}';
       case SettingsCategory.general:
         if (library == null) return null;
-        final name = _vaultDisplayName(library!.name);
         final hist = library!.historyEnabled
             ? (library!.historyMaxItems != null
                   ? '历史 ${library!.historyMaxItems} 个版本'
                   : '保留历史')
             : '不保留历史';
-        return '$name · $hist';
+        return hist;
       case SettingsCategory.credentials:
         return accessTarget?.keyFileName != null ? '主密码 · 密钥文件' : '主密码';
       case SettingsCategory.transfer:
@@ -161,7 +160,7 @@ class SettingsNavigationPane extends StatelessWidget {
         final diag = !diagnostics.enabled
             ? '日志未开启'
             : diagnostics.hasLogs == true
-            ? '日志已开启 · 有日志'
+            ? '日志已开启 · 有记录'
             : '日志已开启';
         final hasCustomDropbox =
             (projection.customDropboxAppKey ?? '').isNotEmpty;

@@ -232,7 +232,7 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
           context,
           title: '确认自动填充？',
           subject: autofillCandidatePrimaryLabel(item),
-          detail: '将此条目的凭据填入 $target。',
+          detail: '将此条目填入 $target',
           action: '确认填充',
         );
         if (!_isActiveGeneration(generation) || !accepted) return;
@@ -292,7 +292,7 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
           context,
           title: '确认自动填充？',
           subject: completion.entryTitle ?? title ?? '',
-          detail: '将此条目的凭据填入 ${completion.targetLabel ?? _displayTarget()}。',
+          detail: '将此条目填入 ${completion.targetLabel ?? _displayTarget()}',
           action: '确认填充',
         );
         if (!_isActiveGeneration(generation)) return;
@@ -321,14 +321,14 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
       case SystemFillStatus.expired:
       case SystemFillStatus.invalidToken:
         setState(() => _busy = false);
-        showToast(context, '匹配结果已过期，已重新匹配。', tone: KToastTone.info);
+        showToast(context, '匹配结果已过期，已重新匹配', tone: KToastTone.info);
         _runQuery(generation);
       case SystemFillStatus.unavailable:
         setState(() => _busy = false);
-        showToast(context, '此条目缺少当前表单所需字段。', tone: KToastTone.error);
+        showToast(context, '此条目缺少当前表单所需字段', tone: KToastTone.error);
       case SystemFillStatus.failed:
         setState(() => _busy = false);
-        showToast(context, '无法完成填充。', tone: KToastTone.error);
+        showToast(context, '无法完成填充', tone: KToastTone.error);
     }
   }
 

@@ -109,11 +109,11 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
 
   String _errorText(GeneratorErrorView error) => switch (error) {
     GeneratorErrorView.invalidOptions =>
-      '请保留至少一类可用字符。排除项最多 ${_limits.maxExcludedChars} 个字符。',
+      '请至少保留一类字符，排除项最多 ${_limits.maxExcludedChars} 个',
     GeneratorErrorView.staleSession =>
-      widget.session == null ? '生成器已关闭。' : '密码库已锁定。',
-    GeneratorErrorView.candidateExpired => '候选密码已失效。请重新生成。',
-    GeneratorErrorView.randomUnavailable => '生成失败。请重试。',
+      widget.session == null ? '生成器已关闭' : '密码库已锁定',
+    GeneratorErrorView.candidateExpired => '候选密码已失效，请重新生成',
+    GeneratorErrorView.randomUnavailable => '生成失败，请重试',
   };
 
   void _change(VoidCallback change) {

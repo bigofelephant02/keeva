@@ -143,9 +143,9 @@ void main() {
       }
       expect(
         workspaceOperationErrorText(StateError('unexpected')),
-        '操作失败，请稍后重试。',
+        '操作失败，请稍后重试',
       );
-      expect(workspaceOperationErrorText(const Object()), '操作失败，请稍后重试。');
+      expect(workspaceOperationErrorText(const Object()), '操作失败，请稍后重试');
     });
   });
 

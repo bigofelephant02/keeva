@@ -129,7 +129,7 @@ class TransferNeedsCredentialsCard extends StatelessWidget {
               onPressed: canCancel ? onCancel : null,
             ),
             KButton(
-              '解析密码库',
+              '解锁文件',
               key: const Key('transfer-import-unlock'),
               kind: KButtonKind.primary,
               capsule: true,
@@ -173,12 +173,12 @@ class TransferReadyCard extends StatelessWidget {
       spacing: KSpace.settingsCredentialGap,
       children: [
         _FileHeaderRow(fileName: fallbackFileName(ready.fileName)),
-        _SummaryRow(label: '格式与来源', value: formatSource),
+        _SummaryRow(label: '文件格式', value: formatSource),
         _SummaryRow(label: '目标分组', value: ready.targetGroupName),
         _SummaryRow(label: '条目', value: '${preview.entryCount}'),
         _SummaryRow(label: '分组', value: '${preview.groupCount}'),
         _SummaryRow(label: '附件', value: '${preview.attachmentCount}'),
-        _SummaryRow(label: '跳过的行', value: '${preview.skippedRows}'),
+        _SummaryRow(label: '已跳过', value: '${preview.skippedRows}'),
         OverflowBar(
           alignment: MainAxisAlignment.end,
           spacing: KSpace.sm,

@@ -97,13 +97,13 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
       if (!mounted) return;
       final copied = events.any((event) => event is EventView_ClipboardCopied);
       setState(() {
-        _feedback = copied ? '已复制回调地址。' : '未能复制回调地址。';
+        _feedback = copied ? '已复制回调地址' : '复制回调地址失败';
         _feedbackError = !copied;
       });
     } on Object {
       if (!mounted) return;
       setState(() {
-        _feedback = '未能复制回调地址。';
+        _feedback = '复制回调地址失败';
         _feedbackError = true;
       });
     } finally {
@@ -118,7 +118,7 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
     if (_saving || !allowed) return;
     final trimmed = _appKey.text.trim();
     if (!resetToDefault && trimmed.isEmpty) {
-      setState(() => _appKeyError = '请输入自定义 App Key。');
+      setState(() => _appKeyError = '请输入 App Key');
       _appKeyFocus.requestFocus();
       return;
     }
@@ -145,7 +145,7 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
     } on Object {
       if (!mounted) return;
       setState(() {
-        _feedback = '未能保存 Dropbox App Key 设置。';
+        _feedback = '保存失败';
         _feedbackError = true;
       });
     } finally {
@@ -156,18 +156,18 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
   void _handleSaveError(DropboxSupportErrorView error) {
     switch (error) {
       case DropboxSupportErrorView.invalidAppKey:
-        setState(() => _appKeyError = 'App Key 格式无效，请检查后重试。');
+        setState(() => _appKeyError = 'App Key 格式无效');
         _appKeyFocus.requestFocus();
       case DropboxSupportErrorView.activeDropboxVault:
         final next = settingsProjection();
         setState(() {
           _settings = next;
-          _feedback = '请先锁定当前 Dropbox 密码库后再修改 App Key。';
+          _feedback = '请先锁定当前密码库';
           _feedbackError = false;
         });
       case DropboxSupportErrorView.storage:
         setState(() {
-          _feedback = '未能保存 Dropbox App Key 设置。';
+          _feedback = '保存失败';
           _feedbackError = true;
         });
     }

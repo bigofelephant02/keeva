@@ -334,7 +334,7 @@ KModalRoute<CloseDecisionView> closeConfirmationRoute(
     builder: (choose) => KConfirmation(
       key: const Key('close-confirmation'),
       title: title,
-      detail: canSave ? '放弃后，未保存的修改将丢失。' : '未保存的修改将丢失。',
+      detail: '未保存的修改将丢失',
       cancel: '继续编辑',
       onCancel: () => choose(CloseDecisionView.continueEditing),
       action: action,

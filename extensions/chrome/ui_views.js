@@ -4,26 +4,26 @@
   const fieldNames = { username: '用户名', password: '密码', usernamePassword: '用户名和密码', totp: '验证码' };
   const matchLabels = { host: '精确匹配', site: '同注册域名', manual: '手动搜索结果' };
   const webTotpErrors = {
-    unsupported: '当前页面不支持绑定验证码。',
-    unavailable: '验证码服务暂不可用。',
-    busy: '正在处理，请稍后重试。',
-    denied: '没有权限绑定验证码。',
-    cancelled: '已取消绑定。',
-    timeout: '请求已超时，请重新发起绑定。',
-    readOnly: '密码库为只读，无法保存。',
-    draftActive: '有未保存的编辑草稿，请先处理。',
-    saveBlocked: '上次保存尚未恢复，请先处理。',
-    invalidUpload: '无法读取此二维码图片。',
-    tooLarge: '图片过大，请缩小后重试。',
-    unsupportedFormat: '无法读取此二维码图片。',
-    invalidImage: '无法读取此二维码图片。',
-    noQrFound: '未识别到二维码。',
-    notOtpAuth: '不是验证码二维码。',
-    unsupportedHotp: '不支持 HOTP 验证码。',
-    multipleQrCodes: '不支持多个二维码。',
-    invalidConfig: '验证码配置无效。',
-    saveFailed: '保存失败，修改尚未保存。',
-    readbackUncertain: '无法确认保存结果，未填入验证码。',
+    unsupported: '当前页面不支持绑定验证码',
+    unavailable: '验证码服务暂不可用',
+    busy: '正在处理，请稍后重试',
+    denied: '没有权限绑定验证码',
+    cancelled: '已取消绑定',
+    timeout: '请求已超时，请重新发起绑定',
+    readOnly: '密码库为只读，无法保存',
+    draftActive: '有未保存的编辑草稿，请先处理',
+    saveBlocked: '上次保存尚未恢复，请先处理',
+    invalidUpload: '无法读取此二维码图片',
+    tooLarge: '图片过大，请缩小后重试',
+    unsupportedFormat: '无法读取此二维码图片',
+    invalidImage: '无法读取此二维码图片',
+    noQrFound: '未识别到二维码',
+    notOtpAuth: '不是验证码二维码',
+    unsupportedHotp: '不支持 HOTP 验证码',
+    multipleQrCodes: '不支持多个二维码',
+    invalidConfig: '验证码配置无效',
+    saveFailed: '保存失败，修改未保存',
+    readbackUncertain: '无法确认保存结果，未填入验证码',
   };
   const webTotpErrorGroups = [
     { codes: new Set(['readbackUncertain']), title: '保存结果待确认', retry: false },
@@ -55,7 +55,7 @@
     unpaired: {
       title: 'Chrome 扩展尚未连接',
       tone: 'warning', icon: 'key',
-      text: '发起请求后，请在 Keeva 中允许连接。',
+      text: '发起后请在 Keeva 中允许连接',
       button: ['连接 Keeva', 'retry', { pair: true }, 'kl-primary'],
     },
     paired: { title: 'Chrome 扩展已连接', tone: 'success', icon: 'check', button: ['查看账号', 'retry', undefined, 'kl-primary'] },
@@ -63,22 +63,22 @@
     revoked: {
       title: '连接授权已撤销',
       tone: 'warning', icon: 'key',
-      text: '发起新请求后，请在 Keeva 中允许连接。',
+      text: '重新发起后请在 Keeva 中允许连接',
       button: ['重新连接', 'retry', { pair: true }, 'kl-primary'],
     },
     hostChanged: {
       title: 'Keeva 主机身份已变更',
-      text: '仅在重装或重置 Keeva 后继续；否则请勿重新配对。',
+      text: '仅在重装或重置 Keeva 后继续，否则请勿重新配对',
       tone: 'warning', icon: 'warning',
       button: ['重置并重新配对', 'retry', { pair: true, resetHost: true }, 'kl-danger'],
     },
     busy: { title: 'Keeva 正忙', button: ['重试', 'retry'] },
-    denied: { title: '已阻止填充', text: 'Keeva 未允许此次填充请求。', tone: 'error', icon: 'error' },
-    cancelled: { title: '本次请求已取消', text: '请重新打开菜单。' },
-    copied: { title: '已复制验证码', text: '验证码已复制到剪贴板，稍后将自动清除。', tone: 'success', icon: 'check' },
+    denied: { title: '已阻止填充', text: 'Keeva 未允许此次填充请求', tone: 'error', icon: 'error' },
+    cancelled: { title: '本次请求已取消', text: '请重新打开菜单' },
+    copied: { title: '已复制验证码', text: '已复制验证码，稍后自动清除', tone: 'success', icon: 'check' },
     filled: { title: '已填写', tone: 'success', icon: 'check' },
   };
-  const fallbackStatusSpec = { title: '自动填充未就绪', text: '请在 Keeva 设置中检查浏览器连接。' };
+  const fallbackStatusSpec = { title: '自动填充未就绪', text: '请在 Keeva 设置中检查自动填充' };
 
   function createNode(doc, tag, className, text) {
     const el = doc.createElement(tag);
@@ -278,7 +278,7 @@
       return {
         title: view.filled ? '已保存并填入验证码' : '已保存到密码库',
         tone: 'success', icon: 'check',
-        text: view.filled ? undefined : '可在条目详情中查看或复制验证码。',
+        text: view.filled ? undefined : '可在条目详情中查看',
         buttons: [['完成', 'close', 'kl-primary']],
       };
     }
@@ -298,8 +298,8 @@
   function resolveStatusSpec(view, pendingPairingId, host) {
     if (view?.status === 'unsupported') {
       return host.canWebTotp() && host.pageCanWebTotp
-        ? { title: '当前页没有可填充的登录表单', text: '如果页面显示了两步验证二维码，可直接识别并保存到 Keeva。', icon: 'qr' }
-        : { title: '此页面不支持填充', text: '仅支持普通网页（http/https）。' };
+        ? { title: '当前页没有可填充的登录表单', text: '若页面有两步验证二维码，可直接扫码保存', icon: 'qr' }
+        : { title: '此页面不支持填充', text: '仅支持普通网页（http/https）' };
     }
     if (view?.status === 'pairing') {
       return {
@@ -310,7 +310,7 @@
     if (view?.status === 'offline') {
       return {
         title: view.pairingId ? '连接未获允许或已断开' : '无法连接到 Keeva',
-        text: view.pairingId ? undefined : '请确认已打开 Keeva，并在「设置 → 自动填充」中启用服务后重试。',
+        text: view.pairingId ? undefined : '请打开 Keeva，在「设置 → 自动填充」中启用后重试',
         tone: 'error', icon: 'error',
         button: ['重试连接', 'retry', { pair: true }],
       };
@@ -365,7 +365,7 @@
     const { body } = host.dom;
     const title = host.selectedEntry?.title?.trim() || '（无标题）';
     const action = view.intent === 'copyTotp' ? '复制验证码' : `填写${fieldNames[host.fieldSet] || '登录信息'}`;
-    appendNotice(host.doc, body, '核对接收信息的网站', `${title} · ${action}`, { tone: 'warning', icon: 'warning' });
+    appendNotice(host.doc, body, '确认接收网站', `${title} · ${action}`, { tone: 'warning', icon: 'warning' });
     const origins = createNode(host.doc, 'dl', 'kl-origins');
     const addOrigin = (label, value) => {
       const destination = createNode(host.doc, 'dd', 'kl-destination', value);

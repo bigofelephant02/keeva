@@ -115,7 +115,7 @@ class LibrarySettingsBodyState extends State<LibrarySettingsBody> {
           Padding(
             padding: const EdgeInsets.only(top: KSpace.lg),
             child: SettingsSection(
-              title: '条目历史',
+              title: '历史版本',
               child: widget.buildHistory(context),
             ),
           ),
@@ -192,12 +192,12 @@ class LibraryGeneralSection extends StatelessWidget {
             LibrarySettingsRow(
               compact: compact,
               name: true,
-              label: '库名',
+              label: '名称',
               value: KInputSurface(
                 key: const Key('library-settings-name'),
                 controller: nameController,
                 focusNode: nameFocusNode,
-                semanticLabel: '库名',
+                semanticLabel: '名称',
                 enabled: editable,
                 hint: '未设置名称',
                 textAlign: TextAlign.start,
@@ -218,22 +218,14 @@ class LibraryGeneralSection extends StatelessWidget {
                 ),
               ),
             ),
+            KSwitchRow(
+              key: const Key('library-settings-recycle'),
+              fill: Colors.transparent,
+              title: '回收站',
+              value: recycleEnabled,
+              onChanged: editable ? onRecycleChanged : null,
+            ),
           ],
-        ),
-        const SizedBox(height: KSpace.lg),
-        SettingsSection(
-          title: '回收站',
-          child: SettingsRows(
-            children: [
-              KSwitchRow(
-                key: const Key('library-settings-recycle'),
-                fill: Colors.transparent,
-                title: '启用回收站',
-                value: recycleEnabled,
-                onChanged: editable ? onRecycleChanged : null,
-              ),
-            ],
-          ),
         ),
       ],
     );
@@ -272,15 +264,15 @@ class LibraryHistorySection extends StatelessWidget {
         child: KSwitchRow(
           key: const Key('library-settings-history-enabled'),
           fill: Colors.transparent,
-          title: '保留条目历史',
+          title: '保留历史',
           value: historyEnabled,
           onChanged: editable ? onHistoryEnabledChanged : null,
         ),
       ),
       if (historyEnabled) ...[
         LibraryHistoryLimitRow(
-          label: '每个条目最多保留',
-          unit: '个版本',
+          label: '最多保留',
+          unit: '个',
           fieldKey: 'history-count',
           controller: countController,
           focusNode: countFocusNode,
@@ -289,8 +281,8 @@ class LibraryHistorySection extends StatelessWidget {
           onChanged: onInputChanged,
         ),
         LibraryHistoryLimitRow(
-          label: '单个条目历史上限',
-          unit: 'MiB',
+          label: '大小上限',
+          unit: 'MB',
           fieldKey: 'history-size',
           controller: sizeController,
           focusNode: sizeFocusNode,

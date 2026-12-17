@@ -85,7 +85,7 @@ void main() {
       id: id,
       serial: serial,
     );
-    final feedback = find.text('请检查主密码和密钥文件。密码库文件也可能已更改。');
+    final feedback = find.text('请检查主密码和密钥文件，或确认文件未被修改');
     await showAccess(
       t,
       locked(target, issue: wrong('a', BigInt.one)),
@@ -942,7 +942,7 @@ void main() {
       t.getTopLeft(find.byKey(const Key('key-file-error'))).dy,
       greaterThan(t.getBottomLeft(find.byKey(const Key('choose-key-file'))).dy),
     );
-    expect(find.text('密钥文件格式无效，请重新选择。'), findsOneWidget);
+    expect(find.text('密钥文件格式无效，请重新选择'), findsOneWidget);
     await t.enterText(field, 'local draft');
     await t.tap(find.byKey(const Key('choose-key-file')));
     await t.tap(find.byKey(const Key('clear-key-file')));

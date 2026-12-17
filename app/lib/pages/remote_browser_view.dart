@@ -39,7 +39,7 @@ class RemoteBrowserView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final conn = connection;
-    if (conn == null) return const KRemoteStatus(message: '连接不存在。');
+    if (conn == null) return const KRemoteStatus(message: '连接不存在');
     return KRemoteBrowser(
       connection: conn,
       view: browse?.connectionId == conn.id ? browse : null,

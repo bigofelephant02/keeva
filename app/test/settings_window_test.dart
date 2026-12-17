@@ -157,7 +157,7 @@ void main() {
     await t.pumpAndSettle();
     await t.ensureVisible(find.byKey(const Key('settings-clipboard-time')));
     await t.pumpAndSettle();
-    expect(find.text('30 秒后'), findsOneWidget);
+    expect(find.text('30 秒'), findsOneWidget);
     events.success({'event': 'windowArgument', 'argument': 'vault-general'});
     await t.pumpAndSettle();
     expect(find.byKey(const Key('library-settings-recycle')), findsOneWidget);
@@ -181,12 +181,12 @@ void main() {
     await t.pumpAndSettle();
     await t.ensureVisible(find.byKey(const Key('settings-clipboard-time')));
     await t.pumpAndSettle();
-    await t.tap(find.text('30 秒后'));
+    await t.tap(find.text('30 秒'));
     await t.pumpAndSettle();
     expect(await requestClose(t, 'window'), isFalse);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
-    expect(find.text('15 秒后'), findsNothing);
+    expect(find.text('15 秒'), findsNothing);
     expect(closes.length, 1);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
@@ -202,7 +202,7 @@ void main() {
     await t.pumpAndSettle();
     await t.ensureVisible(find.byKey(const Key('settings-clipboard-time')));
     await t.pumpAndSettle();
-    await t.tap(find.text('30 秒后'));
+    await t.tap(find.text('30 秒'));
     events.success({'event': 'menuSelected', 'item': 'menuOpened'});
     await t.pumpAndSettle();
     expect(api.menuContext.modal, isTrue);

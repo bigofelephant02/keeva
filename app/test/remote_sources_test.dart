@@ -188,7 +188,7 @@ void main() {
       );
       if (error == RemoteErrorView.authExpired) {
         expect(fields.single.fieldKey, const Key('webdav-password'));
-        expect(fields.single.error, '请检查账号和密码。');
+        expect(fields.single.error, '请检查账号和密码');
       }
       expect(find.byType(KStatusToast), findsNothing);
     });
@@ -1378,7 +1378,7 @@ void main() {
       await tapRemote(tester, 'create-key-file');
       expect(
         tester.widget<Text>(remoteKey('create-notice')).data,
-        '主密码无法找回，密钥文件仅存于本机。',
+        '主密码无法找回，密钥文件仅存于本机',
       );
       await tester.enterText(remoteKey('create-name'), '合成远端新库');
       await tester.enterText(remoteKey('create-password'), 'synthetic-pass-1');
@@ -1627,7 +1627,7 @@ void main() {
       await tapRemote(tester, 'add-dropbox');
       expect(remoteKey('dropbox-app-key-dialog'), findsNothing);
       expect(api.dropboxAuthRequests, 0);
-      expect(find.text('请先在设置中配置 Dropbox App Key。'), findsOneWidget);
+      expect(find.text('请先在设置中配置 Dropbox App Key'), findsOneWidget);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();

@@ -110,12 +110,12 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
   }
 
   String? get _nameError => switch (_validationError) {
-    CreateValidationErrorView.emptyName => '请输入库名。',
+    CreateValidationErrorView.emptyName => '请输入名称',
     _ => null,
   };
 
   String? get _masterError => switch (_validationError) {
-    CreateValidationErrorView.emptyPassword => '请输入主密码。',
+    CreateValidationErrorView.emptyPassword => '请输入主密码',
     CreateValidationErrorView.passwordTooLong => errorText(
       OpenErrorView.passwordTooLong,
     ),
@@ -123,7 +123,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
   };
 
   String? get _confirmError => switch (_validationError) {
-    CreateValidationErrorView.passwordConfirmationMismatch => '两次输入的主密码不同。',
+    CreateValidationErrorView.passwordConfirmationMismatch => '两次输入的主密码不一致',
     _ => null,
   };
 
@@ -257,7 +257,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
         const SizedBox(height: KSpace.xl),
       ],
       KField(
-        label: '库名',
+        label: '名称',
         fieldKey: const Key('create-name'),
         controller: _name,
         focusNode: _nameFocus,

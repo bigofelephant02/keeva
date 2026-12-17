@@ -129,7 +129,7 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
   Future<void> _pickKeyFile() async {
     if (!_editable) return;
     final generate = _generatingKeyFile;
-    const generationUncertain = '无法确认密钥文件是否已生成。请检查所选位置。';
+    const generationUncertain = '无法确认是否已生成，请检查目标位置';
     _change(() {
       _visible.clear();
       _picking = true;
@@ -201,9 +201,9 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
       try {
         confirmed = await _confirmationDialog.ask(
           context,
-          title: '更新解锁凭据？',
-          detail: '下次解锁须使用更新后的凭据。',
-          action: '更新凭据',
+          title: '更新密码与密钥？',
+          detail: '下次解锁需使用新密码或密钥',
+          action: '确认更新',
         );
       } finally {
         if (mounted && widget.session == session) {
@@ -249,7 +249,7 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
     } on DraftSaveIssueView catch (issue) {
       result = (issue: draftSaveIssueText(issue), verify: false);
     } on Exception {
-      result = (issue: '暂时无法确认保存结果', verify: true);
+      result = (issue: '暂时无法确认是否保存成功', verify: true);
     }
     if (!mounted || widget.session != session) {
       if (picked != null && result.issue != null && !result.verify) {

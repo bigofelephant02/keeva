@@ -1042,7 +1042,7 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(find.text('允许'));
         await t.pumpAndSettle();
-        expect(find.text('未能处理浏览器授权请求。'), findsOneWidget);
+        expect(find.text('处理浏览器授权失败'), findsOneWidget);
         expect(api.pairingDecisions, isEmpty);
       },
     );
@@ -1228,7 +1228,7 @@ void main() {
           master: 'pw',
           confirmation: 'pw',
         ));
-        expect(find.text('请输入库名。'), findsOneWidget);
+        expect(find.text('请输入名称'), findsOneWidget);
 
         // Core rejects PasswordTooLong without Dart hardcoding the byte limit.
         api.onCreateValidated = ({
@@ -1242,7 +1242,7 @@ void main() {
         await t.enterText(find.byKey(const Key('create-name')), 'Synthetic');
         await t.tap(find.byKey(const Key('create-submit')));
         await t.pumpAndSettle();
-        expect(find.text('主密码超出长度限制。'), findsOneWidget);
+        expect(find.text('主密码超出长度限制'), findsOneWidget);
       },
     );
 
@@ -1495,7 +1495,7 @@ void main() {
         await t.tap(find.text('大写字母'));
         await t.pumpAndSettle();
         expect(api.toggleLog.last, 'uppercase:false');
-        expect(find.textContaining('请保留至少一类可用字符'), findsOneWidget);
+        expect(find.textContaining('请至少保留一类字符'), findsOneWidget);
         expect(api.randomClassesCalls.last, 1);
       },
     );
@@ -1598,7 +1598,7 @@ void main() {
         final args = calls.single.arguments as Map<Object?, Object?>;
         expect(args['confirmed'], isFalse);
         expect(args.containsKey('password'), isFalse);
-        expect(find.text('此条目缺少当前表单所需字段。'), findsOneWidget);
+        expect(find.text('此条目缺少当前表单所需字段'), findsOneWidget);
       },
     );
 
@@ -1800,7 +1800,7 @@ void main() {
         nextStatus = 'invalidToken';
         await t.tap(find.byKey(const ValueKey('autofill-candidate-tok-1')));
         await t.pumpAndSettle();
-        expect(find.text('匹配结果已过期，已重新匹配。'), findsOneWidget);
+        expect(find.text('匹配结果已过期，已重新匹配'), findsOneWidget);
         expect(queryCount, 2);
 
         // Clear search immediately triggers query without waiting 250ms.

@@ -371,12 +371,12 @@ void main() {
     expect(meter().empty, isTrue);
     await t.enterText(field('name'), '  ');
     await submit();
-    expect(find.text('请输入库名。'), findsOneWidget);
+    expect(find.text('请输入名称'), findsOneWidget);
     expect(focused(t, const Key('create-name')), isTrue);
 
     await t.enterText(field('name'), '合成库');
     await submit();
-    expect(find.text('请输入主密码。'), findsOneWidget);
+    expect(find.text('请输入主密码'), findsOneWidget);
     expect(focused(t, const Key('create-password')), isTrue);
     api.strengthScore = 4;
     addTearDown(() => api.strengthScore = 2);
@@ -390,14 +390,14 @@ void main() {
       await t.pump();
     }
     await submit();
-    expect(find.text('两次输入的主密码不同。'), findsOneWidget);
+    expect(find.text('两次输入的主密码不一致'), findsOneWidget);
     expect(focused(t, const Key('create-confirm')), isTrue);
     expect(obscured('password'), isTrue);
     expect(obscured('confirm'), isTrue);
     expect(api.created, isEmpty);
     await t.enterText(field('confirm'), 'x');
     await t.pump();
-    expect(find.text('两次输入的主密码不同。'), findsNothing);
+    expect(find.text('两次输入的主密码不一致'), findsNothing);
     await t.enterText(field('password'), '');
     await t.pump();
     expect(meter().empty, isTrue);
@@ -457,7 +457,7 @@ void main() {
     expect(tester.getRect(name), fieldBefore);
     expect(tester.getRect(submit).top, greaterThan(submitBefore.top));
     expect(submit.hitTestable(), findsOneWidget);
-    final nameError = tester.getRect(find.text('请输入库名。'));
+    final nameError = tester.getRect(find.text('请输入名称'));
     final locationLabel = tester.getRect(find.text('存储位置'));
     expect(locationLabel.top, greaterThan(nameError.bottom));
     final nameErrorGap = locationLabel.top - nameError.bottom;
@@ -467,7 +467,7 @@ void main() {
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(api.created, isEmpty);
-    final confirmError = tester.getRect(find.text('两次输入的主密码不同。'));
+    final confirmError = tester.getRect(find.text('两次输入的主密码不一致'));
     final keyFile = tester.getRect(find.byKey(const Key('create-key-file')));
     expect(keyFile.top - confirmError.bottom, closeTo(nameErrorGap, 1));
   });
@@ -545,12 +545,12 @@ void main() {
     final notice = find.byKey(const Key('create-notice'));
     String? reminder() => tester.widget<Text>(notice).data;
     expect(tester.widget<KSwitchRow>(keyFile).value, isFalse);
-    expect(reminder(), '主密码无法找回，请妥善保管。');
+    expect(reminder(), '主密码无法找回，请妥善保管');
     await tester.ensureVisible(keyFile);
     await tester.tap(keyFile);
     await tester.pumpAndSettle();
     expect(tester.widget<KSwitchRow>(keyFile).value, isTrue);
-    expect(reminder(), '主密码无法找回，请将密钥文件分开保管。');
+    expect(reminder(), '主密码无法找回，请将密钥文件分开保管');
     await tester.ensureVisible(notice);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -562,7 +562,7 @@ void main() {
     await tester.tap(create);
     await tester.pumpAndSettle();
     expect(tester.widget<KSwitchRow>(keyFile).value, isFalse);
-    expect(reminder(), '主密码无法找回，请妥善保管。');
+    expect(reminder(), '主密码无法找回，请妥善保管');
     expect(api.created, isEmpty);
   });
 
@@ -1401,7 +1401,7 @@ void main() {
       _v('b'),
     ]);
     expect(find.text('需要文件访问权限'), findsOneWidget);
-    expect(find.text('Keeva 无权读取此密码库。'), findsOneWidget);
+    expect(find.text('Keeva 无权读取此密码库'), findsOneWidget);
     expect(find.text('a.kdbx'), findsOneWidget);
     expectUnlockFormHidden();
     expect(recoveryOrder(tester), ['reauthorize']);
@@ -1423,14 +1423,14 @@ void main() {
     expect(find.byKey(const Key('reauthorize')), findsNothing);
     expect(recoveryOrder(tester), ['retry', 'reselect']);
     expect(find.text('找不到密码库文件'), findsOneWidget);
-    expect(find.text('原文件可能已移动或删除。'), findsOneWidget);
+    expect(find.text('原文件可能已移动或删除'), findsOneWidget);
     expectUnlockFormHidden();
   });
 
   testWidgets('文件无法读取：显示原因和恢复操作，不显示解锁表单', (tester) async {
     await pump(tester, [_v('a', unavailable: true)]);
     expect(find.text('无法读取密码库'), findsOneWidget);
-    expect(find.text('请检查文件位置或连接状态。'), findsOneWidget);
+    expect(find.text('请检查文件位置或连接状态'), findsOneWidget);
     expectUnlockFormHidden();
   });
 
@@ -1473,9 +1473,9 @@ void main() {
   }
 
   for (final (reason, text) in const [
-    (LockReasonView.idle, '闲置后已自动锁定。'),
-    (LockReasonView.screenLocked, '锁屏后已自动锁定。'),
-    (LockReasonView.sleep, '睡眠后已自动锁定。'),
+    (LockReasonView.idle, '闲置已自动锁定'),
+    (LockReasonView.screenLocked, '锁屏已自动锁定'),
+    (LockReasonView.sleep, '睡眠已自动锁定'),
   ]) {
     testWidgets('自动锁定提示原因：$reason', (tester) async {
       await pump(tester, [_v('a')]);

@@ -55,10 +55,7 @@ void main() {
   testWidgets('新浏览器请求连接时默认聚焦拒绝', (t) async {
     await mount(t);
     expect(find.text('允许新的浏览器扩展连接？'), findsOneWidget);
-    expect(
-      find.text('仅在你刚在 Chrome 中点击 Keeva 扩展时允许。允许后，该扩展可在密码库解锁时请求自动填充。'),
-      findsOneWidget,
-    );
+    expect(find.text('仅在你刚点击 Chrome 扩展时允许，允许后可在解锁时自动填充'), findsOneWidget);
     expect(find.byType(KConfirmation), findsOneWidget);
     final focus = find.descendant(
       of: find.widgetWithText(KButton, '拒绝'),

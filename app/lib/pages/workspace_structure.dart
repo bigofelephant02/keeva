@@ -51,17 +51,17 @@ String structureConfirmationDetail(StructurePreviewView preview) {
   };
   if (permanent) {
     if (target == null) {
-      return '将永久删除此项及其历史版本和附件。此操作不可撤销。';
+      return '将永久删除此项及历史版本和附件，不可撤销';
     }
     if (hasEntries) {
-      return '将永久删除 $target（含历史版本和附件）。此操作不可撤销。';
+      return '将永久删除 $target（含历史版本和附件），不可撤销';
     }
-    return '将永久删除 $target。此操作不可撤销。';
+    return '将永久删除 $target，不可撤销';
   }
   if (target == null) {
-    return '可以从回收站恢复。';
+    return '可从回收站恢复';
   }
-  return '将把 $target 移入回收站，稍后可从回收站恢复。';
+  return '将把 $target 移入回收站，可随时恢复';
 }
 
 /// Modal coordinator for previewing, selecting destinations, confirming, and

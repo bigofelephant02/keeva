@@ -80,14 +80,14 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
       persisted = await setDiagnosticLoggingEnabled(enabled: enabled);
       if (!mounted) return;
       setState(() {
-        _feedback = persisted ? null : '未能保存诊断日志设置。';
+        _feedback = persisted ? null : '保存诊断日志设置失败';
         _feedbackError = !persisted;
         _status = diagnosticStatus();
       });
     } on Object {
       if (!mounted) return;
       setState(() {
-        _feedback = '未能保存诊断日志设置。';
+        _feedback = '保存诊断日志设置失败';
         _feedbackError = true;
         _status = diagnosticStatus();
       });
@@ -102,13 +102,13 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
   }
 
   String _exportError(DiagnosticExportErrorView error) => switch (error) {
-    DiagnosticExportErrorView_NoLogs() => '没有可导出的诊断日志。',
-    DiagnosticExportErrorView_Busy() => '日志操作正在进行，请稍后重试。',
+    DiagnosticExportErrorView_NoLogs() => '没有可导出的日志',
+    DiagnosticExportErrorView_Busy() => '正在处理日志，请稍后重试',
     DiagnosticExportErrorView_File(field0: FileErrorView.alreadyExists) =>
-      '文件已存在，请选择新的文件名。',
+      '文件已存在，请更换文件名',
     DiagnosticExportErrorView_File(field0: FileErrorView.permissionDenied) =>
-      '没有权限导出诊断日志。',
-    _ => '未能导出诊断日志。',
+      '没有权限导出日志',
+    _ => '导出诊断日志失败',
   };
 
   Future<void> _export() async {
@@ -124,10 +124,10 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
       if (!mounted) return;
       final status = diagnosticStatus();
       final (feedback, isError) = switch (status.lastExport) {
-        DiagnosticExportOutcomeView_Succeeded() => ('已导出诊断日志。', false),
+        DiagnosticExportOutcomeView_Succeeded() => ('已导出诊断日志', false),
         DiagnosticExportOutcomeView_Cancelled() => (null, false),
         DiagnosticExportOutcomeView_OutcomeUncertain() ||
-        null => ('无法确认导出结果，请检查目标文件。', true),
+        null => ('无法确认是否导出成功，请检查目标文件', true),
         DiagnosticExportOutcomeView_Failed(:final field0) => (
           _exportError(field0),
           true,
@@ -149,7 +149,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
       if (!mounted) return;
       setState(() {
         _status = diagnosticStatus();
-        _feedback = '未能导出诊断日志。';
+        _feedback = '导出诊断日志失败';
         _feedbackError = true;
       });
     } finally {
@@ -167,7 +167,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
     final confirmed = await _confirmation.ask(
       context,
       title: '清除诊断日志？',
-      detail: '将删除本机保留的全部诊断日志。此操作不可撤销。',
+      detail: '删除全部本机日志，不可撤销',
       action: '清除日志',
       danger: true,
     );
@@ -192,15 +192,15 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
       if (!mounted) return;
       setState(() {
         _feedback = error == DiagnosticClearErrorView.busy
-            ? '日志操作正在进行，请稍后重试。'
-            : '未能清除全部诊断日志。';
+            ? '正在处理日志，请稍后重试'
+            : '无法清除全部诊断日志';
         _feedbackError = true;
         _status = diagnosticStatus();
       });
     } on Object {
       if (!mounted) return;
       setState(() {
-        _feedback = '未能清除全部诊断日志。';
+        _feedback = '无法清除全部诊断日志';
         _feedbackError = true;
         _status = diagnosticStatus();
       });
@@ -221,11 +221,11 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
     final canExport = !_busy && _status.canExport;
     final canClear = !_busy && _status.canClear;
     final retainedTitle = _status.clearing || _clearing
-        ? '正在清除诊断日志…'
+        ? '正在清除…'
         : switch (_status.hasLogs) {
-            true => '已有诊断日志',
-            false => '暂无诊断日志',
-            null => '无法读取本机诊断日志。',
+            true => '已有日志',
+            false => '暂无日志',
+            null => '读取失败',
           };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -238,8 +238,8 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
                 key: const Key('diagnostics-enabled'),
                 focusNode: _recordingFocus,
                 fill: Colors.transparent,
-                title: '记录诊断日志',
-                subtitle: '仅存于本机，不含密码与路径。',
+                title: '记录日志',
+                subtitle: '仅存本机，不含密码与路径',
                 value: _status.enabled,
                 onChanged: _busy ? null : _toggle,
               ),

@@ -13,24 +13,24 @@ const kAppearanceModeLabels = {
 };
 
 const kSurfaceMaterialLabels = {
-  SurfaceMaterialView.liquid: '高通透液态',
-  SurfaceMaterialView.standard: '标准材质',
+  SurfaceMaterialView.liquid: '液态玻璃',
+  SurfaceMaterialView.standard: '标准',
 };
 
 const kIconPackOptions = {
-  IconPackView.solar: (KIconPack.solar, 'Solar 双层'),
-  IconPackView.phosphor: (KIconPack.phosphor, 'Phosphor 双色'),
-  IconPackView.mingcute: (KIconPack.mingcute, 'MingCute 柔润'),
+  IconPackView.solar: (KIconPack.solar, 'Solar'),
+  IconPackView.phosphor: (KIconPack.phosphor, 'Phosphor'),
+  IconPackView.mingcute: (KIconPack.mingcute, 'MingCute'),
   IconPackView.hugeicons: (KIconPack.hugeicons, 'Hugeicons'),
 };
 
 String colorStyleLabel(ColorStyleView style) => switch (style) {
-  ColorStyleView.ocean => '蔚蓝星海',
-  ColorStyleView.violet => '暮光鸢尾',
-  ColorStyleView.emerald => '翡翠森境',
-  ColorStyleView.terracotta => '落日陶红',
-  ColorStyleView.amber => '琥珀流金',
-  ColorStyleView.berry => '浆果玫瑰',
+  ColorStyleView.ocean => '海蓝',
+  ColorStyleView.violet => '鸢尾紫',
+  ColorStyleView.emerald => '森绿',
+  ColorStyleView.terracotta => '陶红',
+  ColorStyleView.amber => '琥珀',
+  ColorStyleView.berry => '莓红',
 };
 
 class AppearanceSettingsSection extends StatelessWidget {
@@ -77,7 +77,7 @@ class AppearanceSettingsSection extends StatelessWidget {
         ),
         gap,
         _segmented<SurfaceMaterialView>(
-          title: '表面材质',
+          title: '窗口材质',
           options: kSurfaceMaterialLabels,
           keyPrefix: 'material',
           selected: projection.surfaceMaterial,
