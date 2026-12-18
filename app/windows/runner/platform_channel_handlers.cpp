@@ -280,24 +280,30 @@ void HandleWriteNewFileCall(
 
 void HandleCreateReferenceCall(
     const flutter::EncodableMap* args,
-    DroppedFileHandles& drops,
+    const std::shared_ptr<DroppedFileHandles>& drops,
+    const AsyncRunner& run_async,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
   auto handle = GetStringArg(args, "handle");
-  if (!handle.has_value()) {
+  if (!handle.has_value() || !drops) {
     result->Error("io");
     return;
   }
-  auto path = drops.TakeDrop(*handle);
+  auto path = drops->TakeDrop(*handle);
   if (!path.ok()) {
     ReplyFileOpError(result.get(), *path.error);
     return;
   }
-  auto described = DescribePathReference(*path.value);
-  if (!described.ok()) {
-    ReplyFileOpError(result.get(), *described.error);
-  } else {
-    result->Success(flutter::EncodableValue(EncodeReferenceMap(*described.value)));
-  }
+  std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+  run_async([shared, dropped_path = std::move(*path.value)](auto post) {
+    auto described = DescribePathReference(dropped_path);
+    post([shared, described = std::move(described)]() {
+      if (!described.ok()) {
+        ReplyFileOpError(shared.get(), *described.error);
+      } else {
+        shared->Success(flutter::EncodableValue(EncodeReferenceMap(*described.value)));
+      }
+    });
+  });
 }
 
 void HandlePickOpenFileCall(
@@ -365,8 +371,9 @@ void HandleClipboardClearCall(
 }
 
 void HandleClipboardReadImageCall(
-    HWND owner,
+    HWND /*owner*/,
     const flutter::EncodableMap* args,
+    const AsyncRunner& run_async,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
   auto max_edge = GetIntArg(args, "maxEdgePx");
   auto max_bytes = GetIntArg(args, "maxBytes");
@@ -374,17 +381,22 @@ void HandleClipboardReadImageCall(
     result->Error("failed");
     return;
   }
-  auto image = ReadClipboardImage(owner, *max_edge, *max_bytes);
-  if (!image.ok()) {
-    ReplyFileOpError(result.get(), *image.error);
-    return;
-  }
-  flutter::EncodableValue reply_value(std::move(*image.value));
-  SecureWipe(*image.value);
-  result->Success(reply_value);
-  if (auto* vec = std::get_if<std::vector<uint8_t>>(&reply_value)) {
-    SecureWipe(*vec);
-  }
+  std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+  run_async([shared, max_edge = *max_edge, max_bytes = *max_bytes](auto post) {
+    auto image = ReadClipboardImage(nullptr, max_edge, max_bytes);
+    post([shared, image = std::move(image)]() mutable {
+      if (!image.ok()) {
+        ReplyFileOpError(shared.get(), *image.error);
+        return;
+      }
+      flutter::EncodableValue reply_value(std::move(*image.value));
+      SecureWipe(*image.value);
+      shared->Success(reply_value);
+      if (auto* vec = std::get_if<std::vector<uint8_t>>(&reply_value)) {
+        SecureWipe(*vec);
+      }
+    });
+  });
 }
 
 std::optional<TrayItemPresentation> ParseTrayItemPresentation(
@@ -454,6 +466,7 @@ std::optional<TrayItemPresentation> ParseTrayItemPresentation(
 
 void HandleCaptureScreenImageCall(
     HWND owner,
+    const std::vector<HWND>& extra_windows,
     const flutter::EncodableMap* args,
     const AsyncRunner& run_async,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
@@ -487,7 +500,8 @@ void HandleCaptureScreenImageCall(
     display_id = static_cast<uint32_t>(parsed_id);
   }
 
-  const ScreenCaptureContext context = SnapshotScreenCaptureContext(owner, *exclude_self);
+  const ScreenCaptureContext context =
+      SnapshotScreenCaptureContext(owner, *exclude_self, extra_windows);
   std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
   run_async([shared,
              context,

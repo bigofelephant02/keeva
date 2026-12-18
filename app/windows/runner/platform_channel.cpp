@@ -140,6 +140,9 @@ void PlatformChannel::Shutdown() {
   if (host_ != nullptr) {
     host_->CancelActiveWebAuth();
   }
+  if (secure_store_) {
+    secure_store_->CancelPendingAuth();
+  }
   if (local_ipc_) {
     local_ipc_->Shutdown();
     local_ipc_.reset();
@@ -363,10 +366,8 @@ void PlatformChannel::BeginCloseCoordination(
   });
   auto reply_handler = std::make_unique<flutter::MethodResultFunctions<flutter::EncodableValue>>(
       [](const flutter::EncodableValue*) {},
-      [state](const std::string&, const std::string&, const flutter::EncodableValue*) {
-        PostApprovedClose(state);
-      },
-      [state]() { PostApprovedClose(state); });
+      [](const std::string&, const std::string&, const flutter::EncodableValue*) {},
+      []() {});
   methods_->InvokeMethod("coordinateTermination", std::move(args), std::move(reply_handler));
 }
 
@@ -625,7 +626,7 @@ void PlatformChannel::DispatchMethod(
     HandlePickSaveFileCall(owner, *grants_, args, std::move(result));
     FinishModalDialog();
   } else if (method == "createReference") {
-    HandleCreateReferenceCall(args, *drops_, std::move(result));
+    HandleCreateReferenceCall(args, drops_, async_runner, std::move(result));
   } else if (method == "releaseReference") {
     auto ref = GetStringArg(args, "reference");
     if (!ref.has_value() || !DecodePathReference(*ref).ok()) {
@@ -660,7 +661,7 @@ void PlatformChannel::DispatchMethod(
   } else if (method == "clipboardClearIfToken") {
     HandleClipboardClearCall(owner, args, std::move(result));
   } else if (method == "clipboardReadImage") {
-    HandleClipboardReadImageCall(owner, args, std::move(result));
+    HandleClipboardReadImageCall(owner, args, async_runner, std::move(result));
   } else if (method == "openURL") {
     auto url = GetStringArg(args, "url");
     result->Success(flutter::EncodableValue(url.has_value() && OpenHttpOrHttpsUrl(*url)));
@@ -670,12 +671,17 @@ void PlatformChannel::DispatchMethod(
       result->Error("invalidReference");
       return;
     }
-    auto revealed = RevealReferenceInExplorer(*ref);
-    if (!revealed.ok()) {
-      ReplyFileOpError(result.get(), *revealed.error);
-    } else {
-      result->Success();
-    }
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
+    RunAsync([shared, target = std::move(*ref)](auto post) {
+      auto revealed = RevealReferenceInExplorer(target);
+      post([shared, revealed = std::move(revealed)]() {
+        if (!revealed.ok()) {
+          ReplyFileOpError(shared.get(), *revealed.error);
+        } else {
+          shared->Success();
+        }
+      });
+    });
   } else if (method == "biometricCapability") {
     std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
     auto store = secure_store_;
@@ -790,7 +796,9 @@ void PlatformChannel::DispatchMethod(
       });
     });
   } else if (method == "captureScreenImage") {
-    HandleCaptureScreenImageCall(owner, args, async_runner, std::move(result));
+    const std::vector<HWND> extra_windows =
+        window_manager != nullptr ? window_manager->OpenSecondaryHandles() : std::vector<HWND>{};
+    HandleCaptureScreenImageCall(owner, extra_windows, args, async_runner, std::move(result));
   } else if (method == "pickPhotoImage") {
     result->Error("unsupported");
   } else if (method == "captureCameraImage") {
@@ -953,6 +961,10 @@ void PlatformChannel::DispatchMethod(
     }
   } else if (method == "hideWindow") {
     if (host_ != nullptr) {
+      host_->CancelActiveWebAuth();
+      if (secure_store_) {
+        secure_store_->CancelPendingAuth();
+      }
       host_->HideMainWindow();
       result->Success();
     } else {

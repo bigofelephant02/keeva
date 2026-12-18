@@ -34,6 +34,7 @@ class HelloVerifier {
   virtual ~HelloVerifier() = default;
   virtual bool IsAvailable() = 0;
   virtual HelloVerifyStatus Verify(HWND owner, std::wstring_view prompt) = 0;
+  virtual void CancelActive() {}
 };
 
 std::unique_ptr<KeyWrappingBackend> CreateTpmKeyWrapper();
@@ -61,6 +62,7 @@ class WindowsSecureStore {
       std::string_view prompt);
   FileResult<bool> Delete(std::string_view account);
   FileResult<std::vector<std::string>> List();
+  void CancelPendingAuth();
 
  private:
   std::wstring EnvelopePathForAccount(std::string_view account) const;

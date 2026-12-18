@@ -417,6 +417,20 @@ void WindowManager::DrainAndCloseSecondary(const std::string& id, std::function<
   channel->BeginSecondaryWindowDrain(id, view_id, finish_drain);
 }
 
+std::vector<HWND> WindowManager::OpenSecondaryHandles() const {
+  std::vector<HWND> handles;
+  handles.reserve(open_secondary_.size());
+  for (const auto& [_, win] : open_secondary_) {
+    if (win) {
+      HWND hwnd = win->GetHandle();
+      if (hwnd != nullptr) {
+        handles.push_back(hwnd);
+      }
+    }
+  }
+  return handles;
+}
+
 void WindowManager::BeginMainCloseCoordination(const std::string& kind) {
   if (termination_draining_ || main_window_ == nullptr || main_window_->channel() == nullptr) {
     return;
@@ -472,7 +486,7 @@ void WindowManager::PromptWindowClose(
       SecondaryWindowVisibility{win->IsVisible(), win->IsMinimized()});
   win->ActivateWindow();
   MainChannel()->InvokeRequestClose(
-      request_id, "secondaryWindow", [this, request_id, window_id, reply](bool approved) {
+      request_id, scope, [this, request_id, window_id, reply](bool approved) {
         held_.FinishPrompt(request_id, window_id, approved);
         reply(approved, std::nullopt);
       }, window_id);
