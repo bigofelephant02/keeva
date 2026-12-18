@@ -18,6 +18,10 @@ pub(super) struct CachedLogHandle {
     dev: u64,
     #[cfg(unix)]
     ino: u64,
+    #[cfg(windows)]
+    creation_time: u64,
+    #[cfg(windows)]
+    file_attributes: u32,
     len: u64,
 }
 
@@ -35,7 +39,17 @@ impl CachedLogHandle {
                 len,
             })
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt as _;
+            Ok(Self {
+                file,
+                creation_time: meta.creation_time(),
+                file_attributes: meta.file_attributes(),
+                len,
+            })
+        }
+        #[cfg(not(any(unix, windows)))]
         {
             Ok(Self { file, len })
         }
@@ -47,7 +61,13 @@ impl CachedLogHandle {
             use std::os::unix::fs::MetadataExt as _;
             self.dev == meta.dev() && self.ino == meta.ino()
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt as _;
+            self.creation_time == meta.creation_time()
+                && self.file_attributes == meta.file_attributes()
+        }
+        #[cfg(not(any(unix, windows)))]
         {
             let _ = meta;
             true

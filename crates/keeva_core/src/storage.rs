@@ -79,6 +79,17 @@ pub(crate) fn check_regular_0600(meta: &fs::Metadata) -> io::Result<()> {
             ));
         }
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt as _;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+        if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "target is a reparse point",
+            ));
+        }
+    }
     Ok(())
 }
 
@@ -88,7 +99,15 @@ pub(crate) fn same_file_identity(expected: &fs::Metadata, opened: &fs::Metadata)
         use std::os::unix::fs::MetadataExt as _;
         expected.dev() == opened.dev() && expected.ino() == opened.ino()
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt as _;
+        expected.creation_time() == opened.creation_time()
+            && expected.last_write_time() == opened.last_write_time()
+            && expected.file_size() == opened.file_size()
+            && expected.file_attributes() == opened.file_attributes()
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = (expected, opened);
         true
@@ -191,6 +210,20 @@ mod tests {
         });
         assert!(matches!(post_err, Err(WriteError::PublishedUnsynced(_))));
         assert_eq!(fs::read(&path).unwrap(), b"synthetic-v2");
+    }
+
+    #[test]
+    fn same_file_identity_detects_distinct_replaced_files() {
+        let root = tempfile::tempdir().unwrap();
+        let a = root.path().join("a.json");
+        let b = root.path().join("b.json");
+        write_bytes(&a, b"synthetic-a").unwrap();
+        write_bytes(&b, b"synthetic-b-longer").unwrap();
+        let meta_a = fs::metadata(&a).unwrap();
+        let meta_a2 = fs::metadata(&a).unwrap();
+        let meta_b = fs::metadata(&b).unwrap();
+        assert!(same_file_identity(&meta_a, &meta_a2));
+        assert!(!same_file_identity(&meta_a, &meta_b));
     }
 
     #[cfg(unix)]
