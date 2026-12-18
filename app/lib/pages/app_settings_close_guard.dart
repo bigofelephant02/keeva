@@ -27,30 +27,21 @@ class SettingsRouteLeaveGuard {
   }
 }
 
-({
-  SettingsCategory selected,
-  LibrarySettingsSection? librarySection,
-  bool compactDetail,
-  bool focusNav,
-  bool focusDetailHeading,
-})
+({bool compactDetail, bool focusNav, bool focusDetailHeading})
 syncSettingsLayout({
   required bool compact,
   required bool? wasCompact,
   required SettingsCategory selected,
-  required LibrarySettingsSection? librarySection,
   required bool compactDetail,
   required bool navHasFocus,
   required bool detailHeadingHasFocus,
   required bool backHasFocus,
 }) {
-  var nextSelected = selected;
-  var nextSection = librarySection;
   var nextCompactDetail = compactDetail;
   var focusNav = false;
   var focusDetailHeading = false;
   if (compact && wasCompact != null) {
-    if (nextSelected == SettingsCategory.security) {
+    if (selected == SettingsCategory.security) {
       nextCompactDetail = false;
       if (detailHeadingHasFocus) focusNav = true;
     } else {
@@ -61,8 +52,6 @@ syncSettingsLayout({
     focusNav = true;
   }
   return (
-    selected: nextSelected,
-    librarySection: nextSection,
     compactDetail: nextCompactDetail,
     focusNav: focusNav,
     focusDetailHeading: focusDetailHeading,

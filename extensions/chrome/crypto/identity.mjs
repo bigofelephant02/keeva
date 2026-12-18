@@ -1,3 +1,5 @@
+import { equalBytes } from './codec.mjs';
+
 const STORE = 'identity';
 const RECORD = 'static';
 const CONTEXT = new TextEncoder().encode('Keeva Chrome identity v1');
@@ -121,16 +123,9 @@ export async function loadIdentity() {
   }
 }
 
-function sameBytes(left, right) {
-  if (!(left instanceof Uint8Array) || left.length !== right.length) return false;
-  let difference = 0;
-  for (let index = 0; index < left.length; index++) difference |= left[index] ^ right[index];
-  return difference === 0;
-}
-
 function verifyHost(identity, expected, remote) {
-  if (!sameBytes(identity.privateKey, expected)) throw new Error('Extension identity changed');
-  if (identity.pin && !sameBytes(identity.pin, remote)) throw new Error('Pinned host changed');
+  if (!equalBytes(identity.privateKey, expected)) throw new Error('Extension identity changed');
+  if (identity.pin && !equalBytes(identity.pin, remote)) throw new Error('Pinned host changed');
 }
 
 export async function pinHost(expectedPrivateKey, remote, signal) {
@@ -166,7 +161,7 @@ export async function pinHost(expectedPrivateKey, remote, signal) {
     // Compare and write in one transaction. A competing pin is accepted only
     // after authenticating the committed record and comparing both identities.
     const committed = await accessRecord(db, current => {
-      if (sameBytes(current.iv, observed.iv) && sameBytes(current.ciphertext, observed.ciphertext)) {
+      if (equalBytes(current.iv, observed.iv) && equalBytes(current.ciphertext, observed.ciphertext)) {
         return { ...sealed, key: current.key };
       }
     }, signal);
@@ -200,7 +195,7 @@ export async function resetIdentity(signal) {
     signal?.throwIfAborted();
     const replacement = await createSealedIdentity();
     await accessRecord(db, record => {
-      if (sameBytes(record.iv, observed.iv) && sameBytes(record.ciphertext, observed.ciphertext)) {
+      if (equalBytes(record.iv, observed.iv) && equalBytes(record.ciphertext, observed.ciphertext)) {
         return replacement;
       }
     }, signal);

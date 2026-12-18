@@ -171,9 +171,7 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
       _saving = save;
     });
     try {
-      final task = save
-          ? widget.host.runSave(action())
-          : widget.host.run(action());
+      final task = save ? widget.host.run(action()) : widget.host.run(action());
       final events = await task;
       if (!mounted) return;
       if (saveResult(events) case SaveEventView_Failed(:final issue)) {

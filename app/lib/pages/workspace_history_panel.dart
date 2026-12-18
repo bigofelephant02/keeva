@@ -117,7 +117,7 @@ class WorkspaceHistoryPanelState extends State<WorkspaceHistoryPanel> {
     if (version == null || _deleting) return;
     setState(() => _deleting = true);
     try {
-      final outcome = await widget.host.runSave(
+      final outcome = await widget.host.run(
         workspaceDeleteHistory(
           session: widget.session,
           entryId: widget.request.entryId,

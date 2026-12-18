@@ -196,7 +196,7 @@ void main() {
     api.afterSave = const CloseReplyView.allow(reply: unchanged);
     await buildApp(t);
     final pendingSave = Completer<ReplyView>();
-    final done = host.runSave(pendingSave.future);
+    final done = host.run(pendingSave.future);
     final closing = request(scope: CloseScopeView.window);
     await t.pump();
     await t.pump(const Duration(milliseconds: 50));
@@ -220,7 +220,7 @@ void main() {
     api.status = const CloseReplyView.waitForSave();
     await buildApp(t);
     final pendingSave = Completer<ReplyView>();
-    final done = host.runSave(pendingSave.future);
+    final done = host.run(pendingSave.future);
     final closing = request(scope: CloseScopeView.window);
     await t.pump();
     await t.pump(const Duration(milliseconds: 50));

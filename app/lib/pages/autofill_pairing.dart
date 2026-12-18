@@ -49,10 +49,7 @@ class PairingConfirmationPresenter {
     final route = _route;
     if (route != null) {
       if (pending?.id != _displayedRequestId) {
-        final nav = route.navigator;
-        if (route.isActive && nav != null && nav.mounted) {
-          nav.removeRoute(route);
-        }
+        removeRouteSafely(route);
       }
       return;
     }
@@ -107,13 +104,6 @@ class PairingConfirmationPresenter {
     final route = _route;
     _route = null;
     _displayedRequestId = null;
-    if (route != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final nav = route.navigator;
-        if (route.isActive && nav != null && nav.mounted) {
-          nav.removeRoute(route);
-        }
-      });
-    }
+    scheduleSafeRouteRemoval(route);
   }
 }

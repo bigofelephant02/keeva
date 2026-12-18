@@ -160,6 +160,11 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
   @override
   void didUpdateWidget(LibrarySettingsDetail oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != widget.session ||
+        oldWidget.host != widget.host ||
+        oldWidget.onRefresh != widget.onRefresh) {
+      _cachedCredentialCallbacks = null;
+    }
     if (oldWidget.session != widget.session) {
       _confirmation.dispose();
       _credentials = GlobalKey();
@@ -349,7 +354,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
     _busyChanged();
     final host = widget.host;
     try {
-      final events = await host.runSave(
+      final events = await host.run(
         workspaceSaveLibrarySettings(
           session: widget.session,
           reference: reference,
@@ -384,18 +389,21 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
     }
   }
 
+  LibraryCredentialsCallbacks? _cachedCredentialCallbacks;
+
   LibraryCredentialsCallbacks _credentialCallbacks() =>
-      LibraryCredentialBridge(
-        host: widget.host,
-        session: widget.session,
-        isMounted: () => mounted,
-        onRefresh: widget.onRefresh,
-        toastContext: () => context,
-      ).buildCallbacks(
-        onStateChanged: _credentialChanged,
-        pendingCredentialsReadback: () =>
-            widget.settings.pendingCredentialsReadback,
-      );
+      _cachedCredentialCallbacks ??=
+          LibraryCredentialBridge(
+            host: widget.host,
+            session: widget.session,
+            isMounted: () => mounted,
+            onRefresh: widget.onRefresh,
+            toastContext: () => context,
+          ).buildCallbacks(
+            onStateChanged: _credentialChanged,
+            pendingCredentialsReadback: () =>
+                widget.settings.pendingCredentialsReadback,
+          );
 
   Future<bool> _confirmDiscardForReload() async {
     if (_busy || _reloadingConfirm) return false;

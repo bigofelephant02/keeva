@@ -163,7 +163,7 @@ class WorkspaceStructureTaskState extends State<WorkspaceStructureTask> {
       _submittedDestination = destination;
     });
     try {
-      final result = await widget.host.runSave(
+      final result = await widget.host.run(
         workspaceCommitStructure(
           session: widget.session,
           reference: preview.reference,
@@ -263,6 +263,7 @@ class WorkspaceStructureTaskState extends State<WorkspaceStructureTask> {
     return KDialogShell(
       title: title,
       compact: widget.compact,
+      scrollable: false,
       maxHeight: KReadMedia.historyHeight,
       maxWidth: widget.compact ? double.infinity : KLayout.dialogMax,
       showClose: false,

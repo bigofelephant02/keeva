@@ -1,5 +1,5 @@
 import { cancelPairing, connectionView } from './broker.mjs';
-import { origin } from './broker_context.mjs';
+import { cancelled, origin } from './broker_context.mjs';
 import { decodeBase64 } from './crypto/codec.mjs';
 
 const MAX_PROBE_EDGE = 320;
@@ -9,7 +9,6 @@ export function createRouter(browser, broker, channel, readAppearance, { probeTo
   const popups = new Map();
   const focused = new Map();
   const scans = new Map();
-  const cancelled = () => ({ status: 'cancelled' });
   async function probeQr(luma, width, height) {
     if (probeTotpQr) return probeTotpQr(luma, width, height);
     const mod = await import('./crypto/noise.mjs');

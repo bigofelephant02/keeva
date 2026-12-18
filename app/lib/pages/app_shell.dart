@@ -429,7 +429,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final route = _settingsRoute;
     _settingsRoute = null;
     _settingsPageKey = null;
-    dismissRouteSafely(route);
+    removeRouteSafely(route);
   }
 
   Future<void> _runCreate(Future<ReplyView> Function() submit) async {
@@ -453,7 +453,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _settingsPageKey = null;
     if (settingsRoute != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        dismissRouteSafely(settingsRoute);
+        removeRouteSafely(settingsRoute);
       });
     }
     FocusManager.instance.removeListener(_pairing.schedule);

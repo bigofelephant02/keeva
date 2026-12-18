@@ -40,7 +40,6 @@ class TotpCountdownController extends ValueNotifier<int> {
   bool _paused = false;
   bool _disposed = false;
 
-  int? get validUntilMs => _validUntilMs;
   bool get isActive => _validUntilMs != null && !_disposed;
 
   int get remainingMs {

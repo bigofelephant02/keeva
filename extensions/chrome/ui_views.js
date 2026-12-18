@@ -206,7 +206,7 @@
     const source = createNode(doc, 'bdi', 'kl-origin');
     source.dir = 'ltr';
     const brand = createNode(doc, 'img', 'kl-brand');
-    brand.src = globalThis.KeevaAssets?.brandUrl || globalThis.chrome?.runtime?.getURL('brand.png') || 'brand.png';
+    brand.src = globalThis.KeevaAssets?.brandUrl || 'brand.png';
     brand.alt = '';
     const labels = createNode(doc, 'div', 'kl-labels');
     labels.append(heading, source);

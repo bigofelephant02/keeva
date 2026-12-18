@@ -5,6 +5,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/theme.dart';
 import 'k_surface.dart';
 
+void removeRouteSafely(Route<dynamic>? route) {
+  if (route == null || !route.isActive) return;
+  final nav = route.navigator;
+  if (nav != null && nav.mounted) nav.removeRoute(route);
+}
+
+void scheduleSafeRouteRemoval(Route<dynamic>? route) {
+  if (route == null || !route.isActive) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) => removeRouteSafely(route));
+}
+
 /// Keeps the backdrop in the route barrier, outside content opacity layers.
 class KModalRoute<T> extends RawDialogRoute<T> {
   factory KModalRoute({

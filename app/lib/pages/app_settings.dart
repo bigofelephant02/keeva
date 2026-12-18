@@ -272,23 +272,17 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       compact: compact,
       wasCompact: _wasCompact,
       selected: _selected,
-      librarySection: _librarySection,
       compactDetail: _compactDetail,
       navHasFocus: _focus.navScope.hasFocus,
       detailHeadingHasFocus: _focus.detailHeading.hasFocus,
       backHasFocus: _focus.backFocus.hasFocus,
     );
-    if (next.focusNav) _focusAfterLayout(_focus.navFocus[next.selected]!);
+    if (next.focusNav) _focusAfterLayout(_focus.navFocus[_selected]!);
     if (next.focusDetailHeading) _focusAfterLayout(_focus.detailHeading);
-    final changed =
-        next.selected != _selected ||
-        next.librarySection != _librarySection ||
-        next.compactDetail != _compactDetail;
+    final changed = next.compactDetail != _compactDetail;
     _wasCompact = compact;
     if (changed) {
       setState(() {
-        _selected = next.selected;
-        _librarySection = next.librarySection;
         _compactDetail = next.compactDetail;
       });
     }

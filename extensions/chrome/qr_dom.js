@@ -345,21 +345,9 @@
   }
 
   globalThis.KeevaQrDom = Object.freeze({
-    MIN_QR_PX,
-    MAX_QR_PX,
-    MAX_ASPECT,
-    MAX_CANDIDATES,
-    MAX_PROBES_PER_PASS,
-    PROBE_EDGE,
-    PROBE_PAD,
-    CAPTURE_EDGE,
-    CAPTURE_PAD,
-    isTotpUri,
     elementSignature,
     isQrCandidate,
     collectQrCandidates,
-    drawElementToCanvas,
-    extractLuma,
     rasterizeToPng,
     createQrScanner,
     isRelevantQrMutation,

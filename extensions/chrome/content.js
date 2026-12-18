@@ -71,6 +71,16 @@
     toastTimer = setTimeout(() => { toast.hidden = true; toast.textContent = ''; }, 3600);
   }
 
+  function fillInputs(pairs) {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    // Assign before dispatch. Page handlers may synchronously replace the entire form.
+    for (const [input, value] of pairs) setValue.call(input, value);
+    for (const [input] of pairs) {
+      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+
   function fillWebTotp(code) {
     if (isOpaqueOrigin() || typeof code !== 'string' || !/^\d{6,8}$/.test(code)) return { filled: false };
     const fields = webTotpFields();
@@ -78,9 +88,7 @@
       ? document.activeElement
       : fields.length === 1 ? fields[0] : null;
     if (!target) return { filled: false };
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(target, code);
-    target.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-    target.dispatchEvent(new Event('change', { bubbles: true }));
+    fillInputs([[target, code]]);
     return { filled: true };
   }
 
@@ -166,7 +174,7 @@
 
   function applyQrStatus(view) {
     const status = view?.status;
-    if (status === 'webTotpUploading' || status === 'webTotpUnlocking') {
+    if (status === 'webTotpUploading') {
       qrState = 'uploading';
       setQrBadgeLabel('正在保存…', { disabled: true, busy: true });
     } else if (status === 'webTotpLocked') {
@@ -368,13 +376,7 @@
     )
       return { valid: false };
     selection.applied = true;
-    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-    // Assign before dispatch. Page handlers may synchronously replace the entire form.
-    for (const [role, input] of Object.entries(expected)) setValue.call(input, fields[role]);
-    for (const input of Object.values(expected)) {
-      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    }
+    fillInputs(Object.entries(expected).map(([role, input]) => [input, fields[role]]));
     return { valid: true };
   }
 

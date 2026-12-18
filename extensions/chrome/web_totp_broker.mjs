@@ -4,10 +4,9 @@ import {
   isValidPageUrl,
   isValidTotpCode,
 } from './protocol.mjs';
+import { cancelled, sameContext } from './broker_context.mjs';
 
 const NON_TERMINAL_WEB_TOTP = new Set(['webTotpUploading', 'webTotpLocked', 'webTotpPending']);
-const cancelled = () => ({ status: 'cancelled' });
-const sameContext = (a, b) => b && Object.keys(a).every((key) => a[key] === b[key]);
 
 export class WebTotpBroker {
   constructor(browser, channel, { onWebTotp = () => {}, resolveContext, makeRequestId, connectionView }) {

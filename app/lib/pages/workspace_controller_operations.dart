@@ -208,7 +208,7 @@ Future<StructureActionView?> commitWorkspaceStructureUndo({
   required void Function(String message) onError,
 }) async {
   try {
-    final response = await host.runSave(
+    final response = await host.run(
       workspaceUndoStructure(
         session: session,
         reference: reference,
@@ -253,7 +253,7 @@ Future<PostSaveResolution?> commitWorkspaceDraftSave({
   required BrowseScopeView currentScope,
   required bool Function() isSameSession,
 }) async {
-  final result = await host.runSave(
+  final result = await host.run(
     workspaceSaveDraft(session: session, revision: draft.revision),
   );
   if (!isSameSession()) return null;

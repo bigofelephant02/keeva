@@ -319,7 +319,6 @@ body.kl-popup { margin: 0; inline-size: 352px; }
 .kl-destination:last-child { margin-bottom: 0; }
 .kl-footer-divider { padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--kl-line) 32%, transparent); }
 .kl-actions .kl-qr-footer { display: inline-flex; align-items: center; gap: 5px; padding: 5px 4px; background: transparent; color: var(--kl-accent); font-size: 12px; font-weight: 500; }
-.kl-qr-footer .kl-icon { width: 15px; height: 15px; }
 .kl-loading { display: flex; align-items: center; gap: 7px; margin: 10px 0 0; font-size: 13px; color: var(--kl-muted); }
 .kl-spinner {
   width: 14px; height: 14px; flex: none; border-radius: 50%;

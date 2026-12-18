@@ -386,7 +386,7 @@ Future<void> _testSafeModalRouteRemoval(WidgetTester t) async {
     onPush: (r) => activeRoute = r,
     onDisposeRoute: (r) {
       disposed = true;
-      scheduleSafeModalRouteRemoval(r);
+      scheduleSafeRouteRemoval(r);
     },
   );
 

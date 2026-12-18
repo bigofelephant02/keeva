@@ -197,9 +197,6 @@ class EffectHost {
           ),
         );
 
-  Future<List<EventView>> runSave(FutureOr<ReplyView> response) =>
-      run(response);
-
   Future<List<EventView>> _drive(FutureOr<ReplyView> response) async {
     final events = <EventView>[];
     final queue = Queue<EffectView>();
