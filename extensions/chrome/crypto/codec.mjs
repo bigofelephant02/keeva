@@ -133,6 +133,19 @@ export function decodePacket(packet, expectedKind) {
   return decodeBase64Url(body);
 }
 
+export function decodeBase64(value) {
+  if (typeof value !== 'string' || !value || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+    throw invalidChannelMessage();
+  }
+  if (typeof Uint8Array.fromBase64 === 'function') {
+    return Uint8Array.fromBase64(value);
+  }
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
 export function encodeJsonBytes(message) {
   return utf8.encode(JSON.stringify(message));
 }

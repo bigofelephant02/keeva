@@ -56,10 +56,13 @@ function createQrDomContext({ barcodeDetector, svgDrawThrows = false, taintGetIm
       this.height = 200;
       this.pixelValue = 255;
       this.drawn = [];
+      this.contextCalls = [];
+      this.imageDataReads = [];
       canvases.push(this);
     }
-    getContext() {
+    getContext(type, options) {
       const canvas = this;
+      canvas.contextCalls.push({ type, options });
       return {
         fillStyle: '',
         fillRect() {},
@@ -69,6 +72,7 @@ function createQrDomContext({ barcodeDetector, svgDrawThrows = false, taintGetIm
           canvas.pixelValue = src._pixelValue ?? src.pixelValue ?? 123;
         },
         getImageData(_x, _y, w, h) {
+          canvas.imageDataReads.push({ w, h });
           if (taintGetImageData || canvas.drawn.some((d) => d.src._tainted)) {
             throw new DOMException('Tainted', 'SecurityError');
           }
@@ -252,6 +256,8 @@ test('scanner uses BarcodeDetector fast path, caches non-TOTP/tainted elements, 
   for (const tempCanvas of f.canvases) {
     assert.equal(tempCanvas.width, 0);
     assert.equal(tempCanvas.height, 0);
+    assert.equal(tempCanvas.contextCalls.every((c) => c.type === '2d' && c.options?.willReadFrequently === true), true);
+    assert.equal(tempCanvas.imageDataReads.every((r) => r.w === 1 && r.h === 1), true, 'BarcodeDetector fast path must skip full extractLuma on non-canvas elements');
   }
 });
 

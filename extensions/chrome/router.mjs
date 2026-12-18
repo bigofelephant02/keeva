@@ -1,5 +1,6 @@
 import { cancelPairing, connectionView } from './broker.mjs';
 import { origin } from './broker_context.mjs';
+import { decodeBase64 } from './crypto/codec.mjs';
 
 const MAX_PROBE_EDGE = 320;
 const MAX_PROBE_BASE64_CHARS = Math.ceil(MAX_PROBE_EDGE * MAX_PROBE_EDGE * 4 / 3) + 4;
@@ -170,16 +171,14 @@ export function createRouter(browser, broker, channel, readAppearance, { probeTo
       height > MAX_PROBE_EDGE ||
       typeof luma !== 'string' ||
       !luma ||
-      luma.length > MAX_PROBE_BASE64_CHARS ||
-      !/^[A-Za-z0-9+/]+={0,2}$/.test(luma)
+      luma.length > MAX_PROBE_BASE64_CHARS
     ) {
       return { isTotp: false };
     }
     let bytes;
     try {
-      const binary = atob(luma);
-      if (binary.length !== width * height) return { isTotp: false };
-      bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+      bytes = decodeBase64(luma);
+      if (bytes.length !== width * height) return { isTotp: false };
       return { isTotp: Boolean(await probeQr(bytes, width, height)) };
     } catch {
       return { isTotp: false };

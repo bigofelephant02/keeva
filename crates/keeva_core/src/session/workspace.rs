@@ -188,7 +188,7 @@ pub(super) fn group_id(db: &Database, id: &str) -> Result<GroupId, OpenError> {
     db.group(id).map(|g| g.id()).ok_or(OpenError::NoSuchItem)
 }
 
-pub(super) fn known_tags(unlocked: &mut Unlocked) -> BTreeSet<String> {
+pub(super) fn known_tags(unlocked: &mut Unlocked) -> &[String] {
     index::ensure(unlocked).known_tags()
 }
 

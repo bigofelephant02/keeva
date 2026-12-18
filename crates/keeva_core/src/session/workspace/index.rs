@@ -32,7 +32,6 @@ struct IndexedGroup {
     id_str: String,
     name: String,
     row_group_name: String,
-    title_key: String,
     parent: Option<GroupId>,
     entry_count: u32,
     in_trash: bool,
@@ -46,7 +45,6 @@ struct IndexedEntry {
     title: Option<String>,
     username: Option<String>,
     search_terms: Box<[String]>,
-    title_key: String,
     title_rank: u32,
     title_section: char,
     group_idx: usize,
@@ -150,6 +148,7 @@ impl BrowseIndex {
         let root_group_id = db.root().id();
 
         let mut groups = Vec::new();
+        let mut group_keys = Vec::new();
         let mut group_index = HashMap::new();
         for g in db.iter_all_groups() {
             let id = g.id();
@@ -161,12 +160,12 @@ impl BrowseIndex {
             } else {
                 g.name.clone()
             };
+            group_keys.push(title_key(&g.name));
             groups.push(IndexedGroup {
                 id,
                 id_str,
                 name: g.name.clone(),
                 row_group_name,
-                title_key: title_key(&g.name),
                 parent: g.parent().map(|parent| parent.id()),
                 entry_count: g.entry_ids().count() as u32,
                 in_trash: trash.contains(&id),
@@ -182,16 +181,16 @@ impl BrowseIndex {
                 .filter_map(|child_id| group_index.get(&child_id).copied())
                 .collect();
             children.sort_by(|&ia, &ib| {
-                groups[ia]
-                    .title_key
-                    .cmp(&groups[ib].title_key)
+                group_keys[ia]
+                    .cmp(&group_keys[ib])
                     .then_with(|| groups[ia].id_str.cmp(&groups[ib].id_str))
             });
             groups[idx].sorted_children = children;
         }
+        drop(group_keys);
 
         let raw_id_offset = workspace.len() + 1;
-        let mut staged: Vec<(IndexedEntry, Vec<String>)> = Vec::new();
+        let mut staged: Vec<(IndexedEntry, String, Vec<String>)> = Vec::new();
         for e in db.iter_all_entries() {
             let group_id = e.parent().id();
             let group_idx = group_index[&group_id];
@@ -233,7 +232,6 @@ impl BrowseIndex {
                     title,
                     username,
                     search_terms,
-                    title_key: key,
                     title_rank: 0,
                     title_section,
                     group_idx,
@@ -246,15 +244,12 @@ impl BrowseIndex {
                     glyph,
                     tone_slot,
                 },
+                key,
                 entry_tags,
             ));
         }
 
-        staged.sort_by(|(a, _), (b, _)| {
-            a.title_key
-                .cmp(&b.title_key)
-                .then_with(|| a.row_id.cmp(&b.row_id))
-        });
+        staged.sort_by(|(a, ka, _), (b, kb, _)| ka.cmp(kb).then_with(|| a.row_id.cmp(&b.row_id)));
 
         let mut entries: Vec<IndexedEntry> = Vec::with_capacity(staged.len());
         let mut active_entry_indices = Vec::new();
@@ -262,13 +257,15 @@ impl BrowseIndex {
         let mut active_tags = BTreeSet::new();
         let mut tag_entries: HashMap<String, Vec<usize>> = HashMap::new();
         let mut rank: u32 = 0;
+        let mut prev_key: Option<String> = None;
 
-        for (idx, (mut entry, entry_tags)) in staged.into_iter().enumerate() {
-            if let Some(prev) = entries.last()
-                && prev.title_key != entry.title_key
+        for (idx, (mut entry, key, entry_tags)) in staged.into_iter().enumerate() {
+            if let Some(prev) = prev_key.as_deref()
+                && prev != key
             {
                 rank += 1;
             }
+            prev_key = Some(key);
             entry.title_rank = rank;
             groups[entry.group_idx].entry_indices.push(idx);
             if !entry.in_trash {
@@ -314,8 +311,8 @@ impl BrowseIndex {
         self.trash.contains(&group_id)
     }
 
-    pub(super) fn known_tags(&self) -> BTreeSet<String> {
-        self.tags.iter().cloned().collect()
+    pub(super) fn known_tags(&self) -> &[String] {
+        &self.tags
     }
 
     pub(super) fn draft_groups(&self) -> Vec<super::DraftGroup> {
