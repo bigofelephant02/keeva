@@ -1,5 +1,6 @@
 #include "secure_store.h"
 
+#include <asyncinfo.h>
 #include <bcrypt.h>
 #include <ncrypt.h>
 #include <roapi.h>
@@ -734,8 +735,25 @@ class AsyncOperationWaiter final : public THandler {
     return S_OK;
   }
 
-  bool Wait() const {
-    return event_ != nullptr && ::WaitForSingleObject(event_, INFINITE) == WAIT_OBJECT_0;
+  bool Wait(HANDLE cancel_event = nullptr, bool* cancelled = nullptr) const {
+    if (cancelled != nullptr) {
+      *cancelled = false;
+    }
+    if (event_ == nullptr) {
+      return false;
+    }
+    if (cancel_event == nullptr) {
+      return ::WaitForSingleObject(event_, INFINITE) == WAIT_OBJECT_0;
+    }
+    HANDLE handles[2] = {event_, cancel_event};
+    const DWORD wait_res = ::WaitForMultipleObjects(2, handles, FALSE, INFINITE);
+    if (wait_res == WAIT_OBJECT_0) {
+      return true;
+    }
+    if (wait_res == WAIT_OBJECT_0 + 1 && cancelled != nullptr) {
+      *cancelled = true;
+    }
+    return false;
   }
 
  private:
@@ -745,6 +763,25 @@ class AsyncOperationWaiter final : public THandler {
 
 class WinRtHelloVerifier final : public HelloVerifier {
  public:
+  void CancelActive() override {
+    std::vector<IAsyncInfo*> to_cancel;
+    {
+      std::lock_guard<std::mutex> lock(active_mutex_);
+      for (auto& entry : active_ops_) {
+        if (entry.cancel_event != nullptr) {
+          ::SetEvent(entry.cancel_event);
+        }
+        if (entry.async_info != nullptr) {
+          entry.async_info->AddRef();
+          to_cancel.push_back(entry.async_info);
+        }
+      }
+    }
+    for (IAsyncInfo* info : to_cancel) {
+      info->Cancel();
+      info->Release();
+    }
+  }
   bool IsAvailable() override {
     RoInitScope ro;
     if (!ro.ok()) {
@@ -823,8 +860,37 @@ class WinRtHelloVerifier final : public HelloVerifier {
     ComPtr<__FIAsyncOperationCompletedHandler_1_Windows__CSecurity__CCredentials__CUI__CUserConsentVerificationResult>
         waiter_guard;
     waiter_guard.ptr = waiter;
+
+    HANDLE cancel_event = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    ComPtr<IAsyncInfo> async_info;
+    op.ptr->QueryInterface(IID_PPV_ARGS(&async_info.ptr));
+    {
+      std::lock_guard<std::mutex> lock(active_mutex_);
+      active_ops_.push_back(ActiveVerify{cancel_event, async_info.ptr});
+    }
+    auto unregister_active = [this, cancel_event]() {
+      std::lock_guard<std::mutex> lock(active_mutex_);
+      active_ops_.erase(
+          std::remove_if(
+              active_ops_.begin(),
+              active_ops_.end(),
+              [cancel_event](const ActiveVerify& entry) {
+                return entry.cancel_event == cancel_event;
+              }),
+          active_ops_.end());
+      if (cancel_event != nullptr) {
+        ::CloseHandle(cancel_event);
+      }
+    };
+
     hr = op.ptr->put_Completed(waiter);
-    if (FAILED(hr) || !waiter->Wait()) {
+    bool cancelled = false;
+    const bool completed = SUCCEEDED(hr) && waiter->Wait(cancel_event, &cancelled);
+    unregister_active();
+    if (cancelled) {
+      return HelloVerifyStatus::kCancelled;
+    }
+    if (!completed) {
       return HelloVerifyStatus::kFailed;
     }
     ABI::Windows::Security::Credentials::UI::UserConsentVerificationResult result =
@@ -851,6 +917,14 @@ class WinRtHelloVerifier final : public HelloVerifier {
   }
 
  private:
+  struct ActiveVerify {
+    HANDLE cancel_event = nullptr;
+    IAsyncInfo* async_info = nullptr;
+  };
+
+  std::mutex active_mutex_;
+  std::vector<ActiveVerify> active_ops_;
+
   static bool ActivateVerifierStatics(
       ABI::Windows::Security::Credentials::UI::IUserConsentVerifierStatics** out) {
     HStringGuard class_name;
@@ -1109,11 +1183,17 @@ FileResult<bool> WindowsSecureStore::Delete(std::string_view account) {
   if (!::DeleteFileW(target_path.c_str())) {
     const DWORD err = ::GetLastError();
     if (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND) {
-      return FileResult<bool>::Err("notFound");
+      return FileResult<bool>::Ok(true);
     }
     return FileResult<bool>::Err("failed", Win32Error(err));
   }
   return FileResult<bool>::Ok(true);
+}
+
+void WindowsSecureStore::CancelPendingAuth() {
+  if (hello_) {
+    hello_->CancelActive();
+  }
 }
 
 FileResult<std::vector<std::string>> WindowsSecureStore::List() {

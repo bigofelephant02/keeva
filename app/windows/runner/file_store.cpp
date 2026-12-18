@@ -526,7 +526,9 @@ FileResult<FileIdentity> AtomicReplaceFile(
     const DWORD err = ::GetLastError();
     return FileResult<FileIdentity>::Err(MapWin32FileCode(err), Win32Error(err));
   }
-  if ((attrs & FILE_ATTRIBUTE_DIRECTORY) != 0 || (attrs & FILE_ATTRIBUTE_READONLY) != 0) {
+  if ((attrs & FILE_ATTRIBUTE_DIRECTORY) != 0 ||
+      (attrs & FILE_ATTRIBUTE_READONLY) != 0 ||
+      (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
     return FileResult<FileIdentity>::Err("permissionDenied");
   }
 

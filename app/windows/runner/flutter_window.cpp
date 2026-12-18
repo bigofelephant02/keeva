@@ -336,6 +336,24 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       }
       break;
 
+    case WM_QUERYENDSESSION:
+      if (platform_channel_) {
+        platform_channel_->EmitSystemEvent("willSleep");
+      }
+      if (!closing_approved() && window_manager_ != nullptr) {
+        window_manager_->BeginMainCloseCoordination("termination");
+      }
+      return TRUE;
+
+    case WM_ENDSESSION:
+      if (wparam != FALSE) {
+        web_auth_.CancelActive();
+        if (platform_channel_) {
+          platform_channel_->Shutdown();
+        }
+      }
+      return 0;
+
     case WM_WTSSESSION_CHANGE:
       if (wparam == WTS_SESSION_LOCK && platform_channel_) {
         platform_channel_->EmitSystemEvent("screenLocked");

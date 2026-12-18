@@ -64,6 +64,7 @@ class WindowManager {
   void BeginMainCloseCoordination(const std::string& kind);
   void BroadcastStateChanged(PlatformChannel* sender);
   std::vector<std::string> OrderedSecondaryIds() const;
+  std::vector<HWND> OpenSecondaryHandles() const;
 
   void PromptWindowClose(
       const std::string& request_id,

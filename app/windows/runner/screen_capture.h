@@ -40,7 +40,8 @@ FileResult<std::vector<uint8_t>> EncodeBoundedGrayscalePng(
     int64_t max_edge_px,
     int64_t max_bytes);
 
-ScreenCaptureContext SnapshotScreenCaptureContext(HWND owner, bool exclude_self);
+ScreenCaptureContext SnapshotScreenCaptureContext(
+    HWND owner, bool exclude_self, const std::vector<HWND>& extra_windows = {});
 
 FileResult<std::vector<uint8_t>> CaptureScreenImagePng(
     const ScreenCaptureContext& context,

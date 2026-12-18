@@ -879,6 +879,7 @@ struct FakeHelloState {
   int is_available_calls = 0;
   keeva::win::HelloVerifyStatus next_status = keeva::win::HelloVerifyStatus::kVerified;
   int verify_calls = 0;
+  int cancel_calls = 0;
 };
 
 class FakeHelloVerifier final : public keeva::win::HelloVerifier {
@@ -894,6 +895,8 @@ class FakeHelloVerifier final : public keeva::win::HelloVerifier {
     ++state_->verify_calls;
     return state_->next_status;
   }
+
+  void CancelActive() override { ++state_->cancel_calls; }
 
  private:
   FakeHelloState* state_;
@@ -940,7 +943,10 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
   auto missing_get = store.Get(nullptr, "conn-1", "");
   CHECK(!missing_get.ok() && missing_get.error->code == "notFound");
   auto missing_del = store.Delete("conn-1");
-  CHECK(!missing_del.ok() && missing_del.error->code == "notFound");
+  CHECK(missing_del.ok() && *missing_del.value);
+
+  store.CancelPendingAuth();
+  CHECK(hello_state.cancel_calls == 1);
 
   wrap_state.available = false;
   auto no_tpm = store.Put(nullptr, "conn-no-tpm", secret1, "whenUnlockedThisDeviceOnly", "");

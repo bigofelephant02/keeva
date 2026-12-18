@@ -52,7 +52,8 @@ void HandleWriteNewFileCall(
 
 void HandleCreateReferenceCall(
     const flutter::EncodableMap* args,
-    DroppedFileHandles& drops,
+    const std::shared_ptr<DroppedFileHandles>& drops,
+    const AsyncRunner& run_async,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
 
 void HandlePickOpenFileCall(
@@ -79,6 +80,7 @@ void HandleClipboardClearCall(
 void HandleClipboardReadImageCall(
     HWND owner,
     const flutter::EncodableMap* args,
+    const AsyncRunner& run_async,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
 
 std::optional<TrayItemPresentation> ParseTrayItemPresentation(
@@ -86,6 +88,7 @@ std::optional<TrayItemPresentation> ParseTrayItemPresentation(
 
 void HandleCaptureScreenImageCall(
     HWND owner,
+    const std::vector<HWND>& extra_windows,
     const flutter::EncodableMap* args,
     const AsyncRunner& run_async,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);

@@ -192,7 +192,18 @@ std::optional<DisplayMonitorInfo> SelectCaptureDisplay(
   return monitors.front();
 }
 
-ScreenCaptureContext SnapshotScreenCaptureContext(HWND owner, bool exclude_self) {
+bool EnsureWindowExcludedFromCapture(HWND hwnd) {
+  DWORD affinity = WDA_NONE;
+  if (!::GetWindowDisplayAffinity(hwnd, &affinity) || affinity != WDA_EXCLUDEFROMCAPTURE) {
+    ::SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+    affinity = WDA_NONE;
+    ::GetWindowDisplayAffinity(hwnd, &affinity);
+  }
+  return affinity == WDA_EXCLUDEFROMCAPTURE;
+}
+
+ScreenCaptureContext SnapshotScreenCaptureContext(
+    HWND owner, bool exclude_self, const std::vector<HWND>& extra_windows) {
   ScreenCaptureContext ctx{};
   if (owner == nullptr) {
     ctx.self_exclusion_verified = !exclude_self;
@@ -200,13 +211,16 @@ ScreenCaptureContext SnapshotScreenCaptureContext(HWND owner, bool exclude_self)
   }
   ctx.owner_monitor = ::MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST);
   if (exclude_self) {
-    DWORD affinity = WDA_NONE;
-    if (!::GetWindowDisplayAffinity(owner, &affinity) || affinity != WDA_EXCLUDEFROMCAPTURE) {
-      ::SetWindowDisplayAffinity(owner, WDA_EXCLUDEFROMCAPTURE);
-      affinity = WDA_NONE;
-      ::GetWindowDisplayAffinity(owner, &affinity);
+    bool all_excluded = EnsureWindowExcludedFromCapture(owner);
+    for (HWND extra : extra_windows) {
+      if (extra == nullptr || extra == owner || !::IsWindow(extra) || !::IsWindowVisible(extra)) {
+        continue;
+      }
+      if (!EnsureWindowExcludedFromCapture(extra)) {
+        all_excluded = false;
+      }
     }
-    ctx.self_exclusion_verified = (affinity == WDA_EXCLUDEFROMCAPTURE);
+    ctx.self_exclusion_verified = all_excluded;
   }
   return ctx;
 }
