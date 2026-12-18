@@ -14,56 +14,89 @@
   if (!isHtmlDocument()) return;
   const qrDom = globalThis.KeevaQrDom;
   const send = (message) => chrome.runtime.sendMessage(message).catch(() => ({ status: 'offline' }));
-  const host = document.createElement('div');
-  if (!host?.style || typeof host.attachShadow !== 'function') return;
-  host.style.cssText =
-    'all:initial!important;display:block!important;position:fixed!important;inset:0!important;pointer-events:none!important;z-index:2147483647!important';
-  const root = host.attachShadow({ mode: 'closed' });
-  const sheet = document.createElement('style');
-  sheet.textContent = KeevaAssets.css;
-  const surface = document.createElement('div');
-  const trigger = document.createElement('button');
-  trigger.type = 'button';
-  trigger.className = 'kl-trigger';
-  trigger.setAttribute('aria-label', '选择 Keeva 账号');
-  trigger.setAttribute('aria-haspopup', 'dialog');
-  trigger.setAttribute('aria-expanded', 'false');
-  trigger.style.cssText =
-    'position:fixed;pointer-events:auto;box-sizing:border-box;padding:0;margin:0;width:26px;height:26px';
-  const mark = document.createElement('img');
-  mark.src = KeevaAssets.brandUrl;
-  mark.alt = '';
-  mark.width = mark.height = 20;
-  trigger.append(mark);
-  const panel = document.createElement('div');
-  panel.style.cssText =
-    'position:fixed;pointer-events:auto;width:min(340px, 96vw);max-height:70vh;overflow:auto';
-  const toast = document.createElement('div');
-  toast.className = 'kl-toast';
-  toast.hidden = true;
-  toast.setAttribute('role', 'status');
-  const qrBadge = document.createElement('button');
-  qrBadge.type = 'button';
-  qrBadge.className = 'kl-qr-badge';
-  qrBadge.hidden = true;
-  qrBadge.style.cssText = 'position:fixed;pointer-events:auto;box-sizing:border-box;margin:0';
-  const qrMark = document.createElement('img');
-  qrMark.src = KeevaAssets.brandUrl;
-  qrMark.alt = '';
-  qrMark.width = qrMark.height = 18;
-  const qrLabel = document.createElement('span');
-  qrLabel.textContent = '保存到 Keeva';
-  qrBadge.setAttribute('aria-label', '保存到 Keeva');
-  qrBadge.setAttribute('aria-busy', 'false');
-  qrBadge.append(qrMark, qrLabel);
-  surface.append(trigger, panel, toast, qrBadge);
-  root.append(sheet, surface);
-  let anchor, selection, menu, scheduled, appearance, cancelledTarget, hoverField, toastTimer;
+  let host = null, root = null, surface = null, trigger = null, panel = null, toast = null, qrBadge = null, qrLabel = null;
+  let anchor, selection, menu, scheduled, appearance, appearanceRequested = false, cancelledTarget, hoverField, toastTimer;
   let qrTarget = null, qrTargetSig = '', qrState = 'idle', qrContextKey = null, qrScanTimer, qrScanRunning = false;
   const savedQrSigs = new WeakMap();
+  const hasDocumentInputs = () => document.querySelectorAll('input').length > 0;
+  const hasDocumentMedia = () => Boolean(qrDom && document.querySelectorAll('img,canvas,svg').length > 0);
+  let hasInputs = hasDocumentInputs();
+  let hasMedia = hasDocumentMedia();
+
+  function ensureUi() {
+    if (host) return true;
+    const el = document.createElement('div');
+    if (!el?.style || typeof el.attachShadow !== 'function') return false;
+    el.style.cssText =
+      'all:initial!important;display:block!important;position:fixed!important;inset:0!important;pointer-events:none!important;z-index:2147483647!important';
+    root = el.attachShadow({ mode: 'closed' });
+    const sheet = document.createElement('style');
+    sheet.textContent = KeevaAssets.css;
+    surface = document.createElement('div');
+    trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'kl-trigger';
+    trigger.hidden = true;
+    trigger.setAttribute('aria-label', '选择 Keeva 账号');
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.style.cssText =
+      'position:fixed;pointer-events:auto;box-sizing:border-box;padding:0;margin:0;width:26px;height:26px';
+    const mark = document.createElement('img');
+    mark.src = KeevaAssets.brandUrl;
+    mark.alt = '';
+    mark.width = mark.height = 20;
+    trigger.append(mark);
+    panel = document.createElement('div');
+    panel.hidden = true;
+    panel.style.cssText =
+      'position:fixed;pointer-events:auto;width:min(340px, 96vw);max-height:70vh;overflow:auto';
+    toast = document.createElement('div');
+    toast.className = 'kl-toast';
+    toast.hidden = true;
+    toast.setAttribute('role', 'status');
+    qrBadge = document.createElement('button');
+    qrBadge.type = 'button';
+    qrBadge.className = 'kl-qr-badge';
+    qrBadge.hidden = true;
+    qrBadge.style.cssText = 'position:fixed;pointer-events:auto;box-sizing:border-box;margin:0';
+    const qrMark = document.createElement('img');
+    qrMark.src = KeevaAssets.brandUrl;
+    qrMark.alt = '';
+    qrMark.width = qrMark.height = 18;
+    qrLabel = document.createElement('span');
+    qrLabel.textContent = '保存到 Keeva';
+    qrBadge.setAttribute('aria-label', '保存到 Keeva');
+    qrBadge.setAttribute('aria-busy', 'false');
+    qrBadge.append(qrMark, qrLabel);
+    surface.append(trigger, panel, toast, qrBadge);
+    root.append(sheet, surface);
+    host = el;
+
+    qrBadge.addEventListener('click', onQrBadgeClick);
+    trigger.addEventListener('click', (event) => {
+      if (event.isTrusted) menu ? close(true) : void openMenu(true);
+    });
+    root.addEventListener('keydown', (event) => {
+      if (event.isTrusted && event.key === 'Escape' && menu) {
+        event.preventDefault();
+        event.stopPropagation();
+        close(true);
+      }
+    });
+    KeevaUI.applyAppearance(surface, appearance ?? {});
+    if (!appearanceRequested && appearance === undefined) {
+      appearanceRequested = true;
+      void send({ action: 'appearance' }).then((view) => {
+        if (view?.appearance) theme(view.appearance);
+      });
+    }
+    return true;
+  }
 
   function showToast(message) {
     clearTimeout(toastTimer);
+    if (!ensureUi()) return;
     if (!host.isConnected) document.documentElement?.append(host);
     toast.textContent = [message.title, message.text].filter(Boolean).join(' ');
     toast.dataset.tone = ['info', 'success', 'warning', 'error'].includes(message.tone) ? message.tone : 'info';
@@ -120,6 +153,7 @@
   });
 
   function setQrBadgeLabel(text, { disabled = false, busy = false } = {}) {
+    if (!qrBadge || !qrLabel) return;
     qrLabel.textContent = text;
     qrBadge.disabled = disabled;
     qrBadge.setAttribute('aria-busy', busy ? 'true' : 'false');
@@ -136,7 +170,7 @@
       isOpaqueOrigin() ||
       savedQrSigs.get(qrTarget) === qrTargetSig
     ) {
-      qrBadge.hidden = true;
+      if (qrBadge) qrBadge.hidden = true;
       return;
     }
     const rect = qrTarget.getBoundingClientRect?.();
@@ -149,9 +183,10 @@
       !qrDom.isQrCandidate(qrTarget, host)
     ) {
       if (qrState === 'idle') qrTarget = null;
-      qrBadge.hidden = true;
+      if (qrBadge) qrBadge.hidden = true;
       return;
     }
+    if (!ensureUi()) return;
     if (!host.isConnected) document.documentElement?.append(host);
     qrBadge.hidden = false;
     const badgeRect = qrBadge.getBoundingClientRect?.();
@@ -175,12 +210,15 @@
   function applyQrStatus(view) {
     const status = view?.status;
     if (status === 'webTotpUploading') {
+      ensureUi();
       qrState = 'uploading';
       setQrBadgeLabel('正在保存…', { disabled: true, busy: true });
     } else if (status === 'webTotpLocked') {
+      ensureUi();
       qrState = 'locked';
       setQrBadgeLabel('打开 Keeva 解锁');
     } else if (status === 'webTotpPending') {
+      ensureUi();
       qrState = 'pending';
       setQrBadgeLabel('请在 Keeva 确认', { disabled: true });
     } else if (status === 'webTotpSaved') {
@@ -233,8 +271,8 @@
     selection = null;
     menu?.destroy();
     menu = null;
-    panel.hidden = true;
-    trigger.setAttribute('aria-expanded', 'false');
+    if (panel) panel.hidden = true;
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
     if (old) {
       if (notifyWorker) void send({ action: 'field', op: 'close', marker: old.marker });
       if (restore && old.field.isConnected) old.field.focus({ preventScroll: true });
@@ -263,12 +301,14 @@
       rect.left < innerWidth &&
       !document.hidden &&
       !cancelledTarget;
-    trigger.hidden = !visible;
     if (!visible) {
+      if (trigger) trigger.hidden = true;
       if (menu) close();
       placeQrBadge();
       return;
     }
+    if (!ensureUi()) return;
+    trigger.hidden = false;
     if (!host.isConnected) document.documentElement?.append(host);
     const size = Math.max(24, Math.min(30, Math.round(rect.height - 4)));
     trigger.style.width = trigger.style.height = `${size}px`;
@@ -284,7 +324,14 @@
   function schedule() {
     if (!scheduled) {
       scheduled = true;
-      requestAnimationFrame(() => place());
+      requestAnimationFrame(() => {
+        if (hasInputs || anchor || selection) {
+          place();
+        } else {
+          scheduled = false;
+          if (qrTarget) placeQrBadge();
+        }
+      });
     }
   }
 
@@ -293,7 +340,7 @@
     const collection = forms();
     place(collection);
     const targetPlan = plan(collection, anchor);
-    if (!targetPlan || trigger.hidden) return null;
+    if (!targetPlan || !trigger || trigger.hidden) return null;
     selection = {
       contextKey,
       marker: [...crypto.getRandomValues(new Uint8Array(16))]
@@ -385,6 +432,7 @@
     const field = event.target;
     if (event.type === 'pointerover') {
       if (field instanceof HTMLInputElement && (field !== anchor || cancelledTarget)) {
+        hasInputs = true;
         hoverField = field;
         schedule();
       }
@@ -392,21 +440,23 @@
     }
     hoverField = null;
     if (field instanceof HTMLInputElement) {
+      hasInputs = true;
       cancelledTarget = !plan(forms(), field);
       if (!cancelledTarget) {
         anchor = field;
         void send({ action: 'focus' });
       }
       schedule();
-    } else {
+    } else if (hasInputs || anchor) {
       cancelledTarget = false;
       schedule();
     }
   }
 
   function theme(value) {
+    if (value === undefined && appearance !== undefined) return;
     appearance = value;
-    KeevaUI.applyAppearance(surface, value);
+    if (surface) KeevaUI.applyAppearance(surface, value);
   }
 
   function handlePopupCommand(msg, respond) {
@@ -448,7 +498,7 @@
       const groups = collectFormGroups();
       place(groups.map((group) => group.form));
       return respond({
-        supported: !trigger.hidden,
+        supported: Boolean(trigger && !trigger.hidden),
         hasTotp: webTotpFields(groups).length > 0,
         focused: document.hasFocus() && document.activeElement === anchor,
       });
@@ -456,7 +506,7 @@
     if (msg.op === 'popup') return handlePopupCommand(msg, respond);
   }
 
-  qrBadge.addEventListener('click', async (event) => {
+  async function onQrBadgeClick(event) {
     if (!event.isTrusted || !qrDom || !qrTarget || isOpaqueOrigin()) return;
     if (qrState === 'idle') {
       const target = qrTarget;
@@ -488,42 +538,52 @@
       if (qrContextKey !== contextKey) return;
       applyQrStatus(view);
     }
-  });
-  trigger.addEventListener('click', (event) => {
-    if (event.isTrusted) menu ? close(true) : void openMenu(true);
-  });
+  }
+
   document.addEventListener('pointerdown', (event) => {
     if (event.isTrusted && menu && event.target !== host) close();
   }, true);
   document.addEventListener('focusin', move, true);
   document.addEventListener('pointerover', move, true);
   document.addEventListener('load', (event) => {
-    if (qrDom && event.target?.tagName?.toUpperCase?.() === 'IMG') scheduleQrScan(120);
-  }, true);
-  root.addEventListener('keydown', (event) => {
-    if (event.isTrusted && event.key === 'Escape' && menu) {
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
+    if (qrDom && event.target?.tagName?.toUpperCase?.() === 'IMG') {
+      hasMedia = true;
+      scheduleQrScan(120);
     }
+  }, true);
+  window.addEventListener('scroll', () => {
+    if (hasInputs || anchor || selection || qrTarget) schedule();
+    if (hasMedia || qrTarget) scheduleQrScan(350);
+  }, true);
+  window.addEventListener('resize', () => {
+    if (hasInputs || anchor || selection || qrTarget) schedule();
+    if (hasMedia || qrTarget) scheduleQrScan(350);
   });
-  window.addEventListener('scroll', () => { schedule(); scheduleQrScan(350); }, true);
-  window.addEventListener('resize', () => { schedule(); scheduleQrScan(350); });
   window.addEventListener('pagehide', () => {
     close();
     resetQrState();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) close();
-    schedule();
-    if (!document.hidden) scheduleQrScan(250);
+    if (hasInputs || anchor || selection || qrTarget) schedule();
+    if (!document.hidden && (hasMedia || qrTarget)) scheduleQrScan(250);
   });
   new MutationObserver((records) => {
-    if (records.some((record) => isRelevantMutation(record, { host, anchor, selectionField: selection?.field }))) {
+    const formRelevant = hasInputs || anchor || selection
+      ? records.some((record) => isRelevantMutation(record, { host, anchor, selectionField: selection?.field }))
+      : records.some((record) => record.type === 'childList' && isRelevantMutation(record, { host, anchor, selectionField: null }));
+    if (formRelevant) {
+      hasInputs = true;
       schedule();
     }
-    if (qrDom && records.some((record) => qrDom.isRelevantQrMutation(record, { host, qrTarget }))) {
-      scheduleQrScan(250);
+    if (qrDom) {
+      const qrRelevant = hasMedia || qrTarget
+        ? records.some((record) => qrDom.isRelevantQrMutation(record, { host, qrTarget }))
+        : records.some((record) => record.type === 'childList' && qrDom.isRelevantQrMutation(record, { host, qrTarget: null }));
+      if (qrRelevant) {
+        hasMedia = true;
+        scheduleQrScan(250);
+      }
     }
   }).observe(document.documentElement, {
     childList: true,
@@ -544,8 +604,6 @@
     }
     if (msg.action === 'document') return handleDocumentMessage(msg, respond);
   });
-  theme({});
-  void send({ action: 'appearance' }).then((view) => theme(view?.appearance));
-  place();
-  scheduleQrScan(250);
+  if (hasInputs) place();
+  if (hasMedia) scheduleQrScan(250);
 })();
