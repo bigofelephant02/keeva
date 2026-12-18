@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / 'tools') not in sys.path:
     sys.path.insert(0, str(ROOT / 'tools'))
 
-import check_ui  # noqa: E402
+import check_ui
 
 
 def _write(base: Path, rel: str, content: str) -> Path:
@@ -201,7 +201,6 @@ class CheckUiTest(unittest.TestCase):
             self.assertIn(forbidden, joined)
         self.assertNotIn('Divider', joined)
 
-        # Shared components under app/lib/ui/ are allowed to encapsulate Material widgets.
         ui_src = 'Widget buildShared() => Tooltip(message: "ok", child: CircularProgressIndicator());\n'
         self.assertEqual(self._check_snippet('app/lib/ui/shared.dart', ui_src), [])
 

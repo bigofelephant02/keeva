@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {captureElementPng, capturePage, encodeChunk} from '../capture.mjs';
 
-// Synthetic PNG bytes only. Browser decoding is the atomic platform seam.
 function platform(t, {width = 4096, height = 1024, output = Uint8Array.of(137, 80, 78, 71), fail} = {}) {
   const calls = [], bitmap = {width, height, close() { calls.push(['close']); }};
   let canvas;

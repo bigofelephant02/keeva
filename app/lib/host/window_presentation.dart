@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/services.dart'
-    show KeyDownEvent, MissingPluginException, PlatformException;
+import 'package:flutter/services.dart' show KeyDownEvent;
 import 'package:material_ui/material_ui.dart';
 
 import '../platform/platform_channel.dart';
@@ -171,12 +170,8 @@ class WindowPresentationSync {
         minHeight: spec.minHeight,
         backgroundArgb: spec.backgroundArgb,
       );
-    } on MissingPluginException {
-      // Desktop hosts without window presentation support ignore safely.
-    } on PlatformException {
-      // Presentation channel errors do not block Flutter UI rendering.
     } on Object {
-      // Ignore unexpected presentation failures.
+      // Presentation channel errors do not block Flutter UI rendering.
     }
   }
 }

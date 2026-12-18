@@ -6,7 +6,6 @@ import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'workspace_navigation_items.dart' show kSidebarIndentCap;
 
-/// Shared navigation item row supporting expanded sidebar, rail, and drawer modes.
 class NavigationRow extends StatelessWidget {
   const NavigationRow({
     super.key,
@@ -48,7 +47,6 @@ class NavigationRow extends StatelessWidget {
   final VoidCallback? onToggleExpand;
   final Key? toggleKey;
 
-  /// Overrides the hover tooltip, for example with the full group path.
   final String? tooltipMessage;
 
   @override
@@ -258,7 +256,6 @@ class NavigationRow extends StatelessWidget {
   }
 }
 
-/// Square rounded identity icon container used in navigation rows and tag menus.
 class NavigationIcon extends StatelessWidget {
   const NavigationIcon({
     super.key,
@@ -312,7 +309,6 @@ Widget tagOptionIcon(KUi ui, BrowseScopeView option) {
   );
 }
 
-/// Tag filter navigation row with adaptive drawer sheet or inline menu trigger.
 class NavigationTagRow extends StatelessWidget {
   const NavigationTagRow({
     super.key,
@@ -368,7 +364,6 @@ class NavigationTagRow extends StatelessWidget {
   }
 }
 
-/// Modal tag selector presented from the compact navigation drawer.
 class WorkspaceTagSheet extends StatefulWidget {
   const WorkspaceTagSheet({
     super.key,

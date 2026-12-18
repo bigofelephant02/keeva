@@ -333,7 +333,6 @@ fn resident_unlocked_charge_is_counted_against_max_parse_bytes_on_open_and_prepa
     source.meta.database_name = Some("synthetic budget source".to_owned());
     let encrypted = save(&source, DatabaseKey::new().with_password(PASSWORD));
 
-    // Exhausting MAX_PARSE_BYTES with a resident unlocked model rejects before parsing.
     assert_eq!(
         CertifiedSource::open_with_resident_charge(&encrypted, &digest(), None, MAX_PARSE_BYTES)
             .err(),
@@ -350,7 +349,6 @@ fn resident_unlocked_charge_is_counted_against_max_parse_bytes_on_open_and_prepa
         Some(WriteError::ResourceLimit)
     );
 
-    // Fits at open, but after editing, resident + source leaves insufficient budget for encode/verify.
     let small_headroom = MAX_PARSE_BYTES - 256 * 1024;
     let certified =
         CertifiedSource::open_with_resident_charge(&encrypted, &digest(), None, small_headroom)
@@ -361,7 +359,6 @@ fn resident_unlocked_charge_is_counted_against_max_parse_bytes_on_open_and_prepa
     });
     assert_eq!(rejected.err(), Some(WriteError::ResourceLimit));
 
-    // With sufficient remaining parse budget, the exact same edit succeeds and round-trips.
     let ample_headroom = MAX_PARSE_BYTES - 4 * 1024 * 1024;
     let candidate =
         CertifiedSource::open_with_resident_charge(&encrypted, &digest(), None, ample_headroom)

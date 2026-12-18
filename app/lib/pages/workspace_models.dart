@@ -9,7 +9,6 @@ import 'workspace_structure_menus.dart';
 
 typedef WorkspaceListLocation = ({BrowseScopeView scope, double offset});
 
-/// Immutable presentation snapshot for [WorkspaceEntryList].
 @immutable
 class WorkspaceListModel {
   const WorkspaceListModel({
@@ -51,7 +50,6 @@ class WorkspaceListModel {
   final Object? refreshToken;
 }
 
-/// UI controllers, focus nodes, and keys owned by the workspace list pane.
 class WorkspaceListControls {
   const WorkspaceListControls({
     required this.searchController,
@@ -70,7 +68,6 @@ class WorkspaceListControls {
   final GlobalKey savedEntryKey;
 }
 
-/// Semantic user actions emitted by [WorkspaceEntryList].
 class WorkspaceListActions {
   const WorkspaceListActions({
     required this.onOpenDrawer,
@@ -102,7 +99,6 @@ class WorkspaceListActions {
   final VoidCallback onRetry;
 }
 
-/// Immutable presentation snapshot for [WorkspaceNavigationPane].
 @immutable
 class WorkspaceNavigationModel {
   const WorkspaceNavigationModel({
@@ -132,14 +128,12 @@ class WorkspaceNavigationModel {
   final int? totalEntries;
 }
 
-/// UI focus controls owned by [WorkspaceNavigationPane].
 class WorkspaceNavigationControls {
   const WorkspaceNavigationControls({required this.generatorFocus});
 
   final FocusNode generatorFocus;
 }
 
-/// Semantic user actions emitted by [WorkspaceNavigationPane].
 class WorkspaceNavigationActions {
   const WorkspaceNavigationActions({
     required this.onNavigateScope,
@@ -161,7 +155,6 @@ class WorkspaceNavigationActions {
   final VoidCallback? onOpenSettings;
 }
 
-/// Returns the list index of [entryId] inside [page] (`groups.length + entryIndex`).
 int? savedEntryListIndex(BrowsePageView? page, String entryId) {
   if (page == null) return null;
   final index = page.entries.indexWhere((entry) => entry.id == entryId);
@@ -169,7 +162,6 @@ int? savedEntryListIndex(BrowsePageView? page, String entryId) {
   return page.groups.length + index;
 }
 
-/// Computes a single-jump scroll offset that centers [itemIndex] in the viewport.
 double savedEntryScrollOffset({
   required int itemIndex,
   required int itemCount,

@@ -213,7 +213,6 @@ class CameraCaptureActivity : ComponentActivity() {
             if (image.format != ImageFormat.YUV_420_888) {
                 return
             }
-            // Throttle before touching pixel data: skipped frames allocate and copy nothing.
             if (!captureGate.acquireAnalysisSlot(SystemClock.elapsedRealtime())) {
                 return
             }

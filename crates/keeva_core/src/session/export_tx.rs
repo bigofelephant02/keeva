@@ -421,7 +421,6 @@ mod tests {
                     == Some("claimed-grant")
         }));
 
-        // Late NewFileWritten releases reference and clears retired_new_writes.
         let mut late_reply = Reply::default();
         core.with(|state| {
             core.release_late_file_receipt(

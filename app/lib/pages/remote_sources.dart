@@ -13,7 +13,6 @@ import 'remote_sources_views.dart';
 
 export 'remote_sources_controller.dart' show RemoteFolderPick;
 
-/// One adaptive task route serves connection management and remote browsing.
 Future<RemoteFolderPick?> showRemoteSources(
   BuildContext context, {
   required EffectHost host,

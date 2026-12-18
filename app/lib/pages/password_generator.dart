@@ -10,7 +10,6 @@ import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'password_generator_views.dart';
 
-/// Password generator task panel. Generation and clipboard authorization belong to Rust.
 class PasswordGeneratorPanel extends StatefulWidget {
   const PasswordGeneratorPanel({
     super.key,

@@ -307,7 +307,6 @@ class _SwitchTrack extends StatelessWidget {
     final inactive = enabled ? c.onSurfaceVariant : ui.disabled;
     final liquid = ui.liquid;
     final compactGeometry = compact || liquid;
-    // 桌面字段标题用 36×20 的滑轨，触屏用 38×22。
     final inset = compact && !ui.touch ? KLiquid.switchPad : 0.0;
     final trackHeight = compactGeometry
         ? KLiquid.switchTrackHeight - inset

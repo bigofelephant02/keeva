@@ -557,12 +557,10 @@ class PlatformChannelHandlerTest {
         assertTrue(registry.isOwner(messengerKey, host1))
         assertFalse(registry.isOwner(messengerKey, host2))
 
-        // Host 2 binds the same messenger before Host 1 detaches.
         registry.claim(messengerKey, host2)
         assertFalse(registry.releaseIfOwner(messengerKey, host1))
         assertTrue(registry.isOwner(messengerKey, host2))
 
-        // Host 2 detaching clears the messenger binding cleanly.
         assertTrue(registry.releaseIfOwner(messengerKey, host2))
         assertFalse(registry.isOwner(messengerKey, host2))
     }
@@ -627,7 +625,6 @@ class PlatformChannelHandlerTest {
         assertTrue(activeHandlers[SystemFillBridgeHandler.CHANNEL] != null)
         assertTrue(activeHandlers[AndroidHostWiring.EVENT_CHANNEL] != null)
 
-        // Host 2 claims the same messenger and sends one-way refresh signal.
         registry.claim(messenger, host2)
         val handler2 = PlatformChannelHandler(supportDirectoryProvider = { "/synthetic" })
         fillChannel.setMethodCallHandler(
@@ -644,7 +641,6 @@ class PlatformChannelHandlerTest {
         assertEquals("pendingFillRequestChanged", sentMessages[0].second.method)
         assertEquals(null, sentMessages[0].second.arguments)
 
-        // Late detach of host 1 must NOT wipe host 2's active handlers.
         if (registry.releaseIfOwner(messenger, host1)) {
             fillChannel.setMethodCallHandler(null)
             eventChannel.setStreamHandler(null)
@@ -652,7 +648,6 @@ class PlatformChannelHandlerTest {
         assertTrue(activeHandlers[SystemFillBridgeHandler.CHANNEL] != null)
         assertTrue(activeHandlers[AndroidHostWiring.EVENT_CHANNEL] != null)
 
-        // Detach of active owner host 2 clears handlers cleanly.
         if (registry.releaseIfOwner(messenger, host2)) {
             fillChannel.setMethodCallHandler(null)
             eventChannel.setStreamHandler(null)
@@ -683,7 +678,6 @@ class PlatformChannelHandlerTest {
         val fillChannel = io.flutter.plugin.common.MethodChannel(messenger, SystemFillBridgeHandler.CHANNEL)
         val notifier = SystemFillNotifier()
 
-        // Detached notifier reports false immediately.
         val detachedAcks = mutableListOf<Boolean>()
         notifier.notifyPendingFillRequestChanged { detachedAcks += it }
         assertEquals(listOf(false), detachedAcks)
@@ -703,10 +697,8 @@ class PlatformChannelHandlerTest {
         assertEquals(listOf(false), runCase(codec.encodeSuccessEnvelope(false)))
         assertEquals(listOf(false), runCase(codec.encodeSuccessEnvelope("true")))
         assertEquals(listOf(false), runCase(codec.encodeErrorEnvelope("failed", null, null)))
-        // Empty byte buffer triggers MethodChannel.Result.notImplemented().
         assertEquals(listOf(false), runCase(null))
 
-        // Detaching while reply is in flight settles false once and ignores late success(true).
         val inflightAcks = mutableListOf<Boolean>()
         notifier.notifyPendingFillRequestChanged { inflightAcks += it }
         val lateReply = pendingReplies.removeFirst()

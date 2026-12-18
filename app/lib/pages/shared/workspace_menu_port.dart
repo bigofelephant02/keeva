@@ -1,4 +1,3 @@
-/// Narrow UI command and state port exposed by the workspace to `AppShell`.
 abstract interface class WorkspaceMenuPort {
   bool get suppressesCopyToast;
   bool get hasUnsubmittedInput;

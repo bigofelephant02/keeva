@@ -148,7 +148,6 @@ pids=$(find_pids)
 [ -z "${{COMMAND_LINE_INSTALL:-}}" ] || conflict
 choice=$(confirm_close) || conflict
 [ "$choice" = close ] || conflict
-# Only the confirmed installation target's processes may be terminated.
 pids=$(find_pids)
 [ -n "$pids" ] || exit 0
 for pid in $pids; do /bin/kill -TERM "$pid" 2>/dev/null || :; done

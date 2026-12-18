@@ -198,14 +198,12 @@ final class ScopedFiles {
     }
   }
 
-  /// Rejects symlinks and non-regular targets using `lstat` to match `DroppedFileHandles`.
   static func isRegularNonSymlinkFile(_ url: URL) -> Bool {
     var info = stat()
     guard let status = try? withFilePath(url, { lstat($0, &info) }) else { return false }
     return status == 0 && (info.st_mode & S_IFMT) == S_IFREG
   }
 
-  /// Selects the first non-symlink regular file from dropped pasteboard URLs.
   static func firstDroppedRegularFile(in urls: [URL]) -> URL? {
     urls.first(where: isRegularNonSymlinkFile)
   }
@@ -290,7 +288,6 @@ final class ScopedFiles {
                             value: "\(info.st_ino):\(info.st_gen):\(birth.tv_sec):\(birth.tv_nsec)")
   }
 
-  /// Derives an opaque destination identity from OS parent directory and volume semantics without exposing paths.
   private static func destinationIdentity(for url: URL) -> OpenFileIdentity? {
     let name = url.lastPathComponent
     guard !name.isEmpty, name != ".", name != "..", !name.contains("/") else { return nil }

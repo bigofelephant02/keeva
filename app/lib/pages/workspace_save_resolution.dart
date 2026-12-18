@@ -1,7 +1,6 @@
 import '../src/rust/api/workspace.dart';
 import '../src/rust/api/workspace_save.dart';
 
-/// Pure post-save navigation and detail-visibility resolution derived from Rust.
 class PostSaveResolution {
   const PostSaveResolution({
     required this.entryId,
@@ -19,12 +18,10 @@ class PostSaveResolution {
   final bool rememberScope;
   final bool newlyCreated;
 
-  /// Shows the reader when an entry matched and is not a newly created single-pane item.
   bool showDetail({required bool hasSelectedEntry, required bool single}) =>
       hasSelectedEntry && !(newlyCreated && single);
 }
 
-/// Resolves post-save workspace transitions directly from Rust's [SaveEventView_Saved].
 PostSaveResolution resolvePostSave({
   required SaveEventView_Saved saved,
   required BrowseScopeView currentScope,

@@ -11,7 +11,6 @@ import 'shared/core_labels.dart';
 import 'vault_info_panel.dart';
 import 'workspace_navigation_items.dart';
 
-/// Vault identity header shown at the top of [WorkspaceNavigationPane].
 class WorkspaceNavigationVaultIdentity extends StatelessWidget {
   const WorkspaceNavigationVaultIdentity({
     super.key,

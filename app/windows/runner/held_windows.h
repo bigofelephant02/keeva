@@ -18,7 +18,6 @@ struct SecondaryWindowVisibility {
   }
 };
 
-// Tracks secondary-window pre-prompt and held visibility snapshots for multi-window quit coordination.
 class HeldSecondaryWindows {
  public:
   static std::vector<std::string> OrderedIds(

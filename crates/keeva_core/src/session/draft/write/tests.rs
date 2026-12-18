@@ -608,7 +608,6 @@ fn draft_projections_and_begin_draft_for_and_save_outcome_navigation() {
     let fixture = Fixture::new(&database);
     let core = &fixture.core;
 
-    // begin_draft_for sinks defaults and group validation into Core.
     assert_eq!(
         core.begin_draft_for(SESSION, None, Some("not-a-uuid"))
             .err(),
@@ -621,7 +620,6 @@ fn draft_projections_and_begin_draft_for_and_save_outcome_navigation() {
         Some(Error::InvalidGroup)
     );
 
-    // Existing BankCard with configured TOTP still supports TOTP.
     let existing_card = core
         .begin_draft_for(SESSION, Some(&existing_ref), None)
         .unwrap();
@@ -630,7 +628,6 @@ fn draft_projections_and_begin_draft_for_and_save_outcome_navigation() {
     core.discard_draft(SESSION, &existing_card.revision)
         .unwrap();
 
-    // New BankCard without TOTP does not support TOTP; Login does.
     let card_draft = core
         .begin_draft(
             SESSION,
@@ -647,7 +644,6 @@ fn draft_projections_and_begin_draft_for_and_save_outcome_navigation() {
     assert!(login.supports_totp);
     assert!(login.last_added_field.is_none());
 
-    // Password remains secret even when stored protection bit is toggled off.
     let unprotected_pw = fixture.update(
         login,
         1,
@@ -664,7 +660,6 @@ fn draft_projections_and_begin_draft_for_and_save_outcome_navigation() {
     assert!(!pw_item.is_protected());
     assert!(pw_item.is_secret());
 
-    // last_added_field tracks AddField and AddStandardField (including retry), then clears.
     let retry_base_rev = unprotected_pw.revision.clone();
     let added_custom = fixture.update(
         unprotected_pw,
@@ -743,7 +738,6 @@ fn draft_projections_and_begin_draft_for_and_save_outcome_navigation() {
     let after_value = fixture.update(readded_std, 7, title("Done"));
     assert!(after_value.last_added_field.is_none());
 
-    // SaveOutcome navigation scope target rules.
     use crate::workspace::Scope;
     let group_str = other_group.to_string();
     let new_outcome = SaveOutcome::resolve(

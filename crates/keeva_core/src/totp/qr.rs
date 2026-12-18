@@ -622,7 +622,6 @@ mod tests {
         let width_usize = width as usize;
         let height_usize = height as usize;
 
-        // 1. Tight QR frame.
         assert!(probe_luma_qr_presence(
             qr.as_raw(),
             width,
@@ -630,7 +629,6 @@ mod tests {
             width_usize
         ));
 
-        // 2. Padded-stride QR frame with unpadded final row (Camera2 Y-plane layout).
         let row_stride = width_usize + 24;
         let needed = (height_usize - 1) * row_stride + width_usize;
         let mut padded = vec![0xAAu8; needed];
@@ -641,11 +639,9 @@ mod tests {
         }
         assert!(probe_luma_qr_presence(&padded, width, height, row_stride));
 
-        // 3. Blank frame.
         let blank = vec![0xFFu8; width_usize * height_usize];
         assert!(!probe_luma_qr_presence(&blank, width, height, width_usize));
 
-        // 4. Deterministic pseudo-random noise frame.
         let mut seed = 0x1234_5678_9ABC_DEF0u64;
         let noise: Vec<u8> = (0..width_usize * height_usize)
             .map(|_| {
@@ -655,7 +651,6 @@ mod tests {
             .collect();
         assert!(!probe_luma_qr_presence(&noise, width, height, width_usize));
 
-        // 5. Invalid positive dimensions, stride < width, and stride arithmetic overflow.
         assert!(!probe_luma_qr_presence(&blank, 0, height, width_usize));
         assert!(!probe_luma_qr_presence(&blank, width, 0, width_usize));
         assert!(!probe_luma_qr_presence(
@@ -666,7 +661,6 @@ mod tests {
         ));
         assert!(!probe_luma_qr_presence(&blank, width, height, usize::MAX));
 
-        // 6. Truncated tight and padded buffers.
         assert!(!probe_luma_qr_presence(
             &qr.as_raw()[..qr.as_raw().len() - 1],
             width,
@@ -681,7 +675,6 @@ mod tests {
         ));
         assert!(!probe_luma_qr_presence(&[], 1, 1, 1));
 
-        // 7. Oversized dimensions (> 4096 edge or > 16_777_216 pixels).
         let row_4097 = vec![0xFFu8; 4097];
         assert!(!probe_luma_qr_presence(&row_4097, 4097, 1, 4097));
         assert!(!probe_luma_qr_presence(&row_4097, 1, 4097, 1));

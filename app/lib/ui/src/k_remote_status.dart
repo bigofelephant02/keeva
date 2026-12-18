@@ -59,7 +59,6 @@ class KRemoteInlineMark extends StatelessWidget {
   }
 }
 
-/// Rounded square icon container used by remote providers, folders and vaults.
 class KRemoteMark extends StatelessWidget {
   const KRemoteMark.provider(
     ConnectionKindView kind, {
@@ -108,7 +107,6 @@ class KRemoteMark extends StatelessWidget {
   }
 }
 
-/// Inset grouped container for remote connection and directory rows.
 class KRemoteGroup extends StatelessWidget {
   const KRemoteGroup({super.key, required this.children});
   final List<Widget> children;
@@ -144,7 +142,6 @@ class KRemoteGroup extends StatelessWidget {
   }
 }
 
-/// Persistent remote failures and in-flight status stay within the active task panel.
 class KRemoteStatus extends StatelessWidget {
   const KRemoteStatus({
     super.key,
@@ -185,7 +182,6 @@ class KRemoteStatus extends StatelessWidget {
   }
 }
 
-/// This mode is projected by Core; navigation and clipboard actions stay available.
 class KOfflineCacheBanner extends StatelessWidget {
   const KOfflineCacheBanner({super.key});
 

@@ -94,7 +94,6 @@ fn replacing_and_removing_attachments_writes_one_history_snapshot() {
     let edit = existing(&fixture, id);
     let size = CHUNK_BYTES + 3;
 
-    // Invalid attachment name from picker is rejected cleanly.
     let invalid = pick_file(core, &edit.revision, 1, "ref-invalid", "../unsafe");
     assert!(matches!(
         invalid.events.as_slice(),
@@ -106,7 +105,6 @@ fn replacing_and_removing_attachments_writes_one_history_snapshot() {
         reference: "ref-invalid".into(),
     }));
 
-    // Missing display_name from OS picker is rejected without fabricating a name and releases reference.
     let pick_missing = core
         .pick_draft_attachment(SESSION, &edit.revision, 1)
         .unwrap();
@@ -141,7 +139,6 @@ fn replacing_and_removing_attachments_writes_one_history_snapshot() {
         reference: "ref-missing-name".into(),
     }));
 
-    // Selecting an existing name requires replacement confirmation; cancelling keeps original.
     let prompt = pick_file(core, &edit.revision, 1, "ref-cancel", "same.bin");
     let confirm_token = match prompt.events.as_slice() {
         [Event::AttachmentPicker(AttachmentPickerStatus::ConfirmReplacement { token, .. })] => {

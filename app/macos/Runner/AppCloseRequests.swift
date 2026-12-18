@@ -120,7 +120,6 @@ final class CloseReplyOnce {
   }
 }
 
-/// Coordinates one-shot channel teardown and timeout settlement when closing a window or app.
 struct ClosePrepareCoordinator {
   typealias TimeoutScheduler = (@escaping () -> Void) -> () -> Void
 

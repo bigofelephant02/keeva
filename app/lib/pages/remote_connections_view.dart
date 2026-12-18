@@ -7,7 +7,6 @@ import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'remote_sources_controller.dart';
 
-/// Pure view for remote connections, unified local picker, and provider setup.
 class RemoteConnectionsView extends StatelessWidget {
   const RemoteConnectionsView({
     super.key,

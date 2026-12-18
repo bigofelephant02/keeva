@@ -43,7 +43,6 @@ pub fn draft_save_issue_retryable(issue: DraftSaveIssueView) -> bool {
     save::Error::from(issue).is_retryable()
 }
 
-/// 该保存错误是否阻断继续保存。
 #[flutter_rust_bridge::frb(sync)]
 pub fn draft_save_issue_blocks_save(issue: DraftSaveIssueView) -> bool {
     save::Error::from(issue).blocks_save()

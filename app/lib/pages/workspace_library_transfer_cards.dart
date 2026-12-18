@@ -6,7 +6,6 @@ import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'shared/core_labels.dart';
 
-/// Credential prompt card for unlocking an imported KDBX file.
 class TransferNeedsCredentialsCard extends StatelessWidget {
   const TransferNeedsCredentialsCard({
     super.key,
@@ -143,7 +142,6 @@ class TransferNeedsCredentialsCard extends StatelessWidget {
   }
 }
 
-/// Preview summary card shown before committing a parsed import.
 class TransferReadyCard extends StatelessWidget {
   const TransferReadyCard({
     super.key,

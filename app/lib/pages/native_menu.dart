@@ -68,7 +68,6 @@ MenuItemActionView? menuCommandForActionId(String action) => switch (action) {
   _ => null,
 };
 
-/// Window, selection and unsubmitted input belong to the foreground UI.
 class NativeMenuContext {
   const NativeMenuContext({
     required this.window,

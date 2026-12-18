@@ -14,7 +14,6 @@ import 'workspace_library_transfer_views.dart';
 
 export 'workspace_library_transfer_feedback.dart';
 
-/// Vault import and export controls inside Library Settings.
 class WorkspaceLibraryTransfer extends StatefulWidget {
   const WorkspaceLibraryTransfer({
     super.key,

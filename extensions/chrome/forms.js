@@ -1,4 +1,3 @@
-// Inputs are grouped by their actual form owner, including inputs with a form attribute.
 (() => {
   const login = /sign[\s_-]*in|log[\s_-]*in|登录|登入/i;
   const nonLogin =

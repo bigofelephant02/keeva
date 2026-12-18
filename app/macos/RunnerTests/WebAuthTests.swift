@@ -64,7 +64,6 @@ final class WebAuthTests: XCTestCase {
     XCTAssertEqual(firstResults, [.failure(.cancelled)])
     XCTAssertTrue(secondResults.isEmpty)
 
-    // The platform forwards the opaque URL. Rust owns query and state validation.
     let callback = "keeva://callback?code=synthetic-current&state=synthetic-second"
     second.completion?(URL(string: callback), nil)
     second.completion?(nil, NSError(domain: "synthetic.failure", code: 1))

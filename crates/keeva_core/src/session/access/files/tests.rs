@@ -142,7 +142,6 @@ fn setup_webdav_vault(
         .unwrap();
     drive_remote(&core, &transport, open, &mut keychain);
     let id = core.access_view().target.unwrap().id;
-    // Clear `inspected_remote` and advance remote ETag so unlock exercises both cache + recent store.
     drive_remote(&core, &transport, core.lock(), &mut keychain);
     *transport.etag.lock().unwrap() = "v2";
     (core, transport, keychain, id)

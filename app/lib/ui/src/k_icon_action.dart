@@ -36,10 +36,8 @@ class KIconAction extends StatelessWidget {
     this.autofocus = false,
   }) : _selection = selected;
 
-  /// 浮层打开时把焦点放在这个按钮上（如关闭按钮）。
   final bool autofocus;
 
-  /// 外部焦点：关闭浮层后把焦点还给这个按钮。
   final FocusNode? focusNode;
   final Glyph glyph;
   final String label;

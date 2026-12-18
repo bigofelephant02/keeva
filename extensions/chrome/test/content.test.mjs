@@ -4,7 +4,6 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { setImmediate as settle } from 'node:timers/promises';
 
-// Synthetic document port. No real pages, browser profiles, or credentials.
 function documentPort({ qrElements = [], isTotpProbe = false, xhtml = false } = {}) {
   const fields = [],
     sent = [],
@@ -681,7 +680,6 @@ test('inline QR badge appears for TOTP QR, handles begin/unlock/saved lifecycle,
   await page.flushTimers();
   assert.equal(page.qrBadge.hidden, true);
 
-  // Add QR canvas via relevant mutation and run scan.
   const img = new page.Element('img');
   img.complete = true;
   img.naturalWidth = 180;
@@ -700,19 +698,16 @@ test('inline QR badge appears for TOTP QR, handles begin/unlock/saved lifecycle,
   assert.equal(page.qrBadge.hidden, false);
   assert.equal(page.qrBadge.children[1].textContent, '保存到 Keeva');
 
-  // Opening inline login menu hides QR badge; closing restores it.
   page.trigger.emit('click');
   await settle();
   assert.equal(page.qrBadge.hidden, true);
   page.options.close();
   assert.equal(page.qrBadge.hidden, false);
 
-  // Untrusted click is ignored.
   page.qrBadge.emit('click', { isTrusted: false });
   await settle();
   assert.equal(page.sent.some((m) => m.action === 'webTotpElement'), false);
 
-  // Trusted click starts element capture -> locked -> unlock -> saved hides badge for same signature.
   page.qrBadge.emit('click');
   await settle();
   const beginMsg = page.sent.find((m) => m.action === 'webTotpElement' && m.op === 'begin');
@@ -725,7 +720,6 @@ test('inline QR badge appears for TOTP QR, handles begin/unlock/saved lifecycle,
   assert.ok(page.sent.some((m) => m.action === 'webTotpElement' && m.op === 'unlock' && m.contextKey === beginMsg.contextKey));
   assert.equal(page.qrBadge.children[1].textContent, '请在 Keeva 确认');
 
-  // Simulate worker webTotpSaved status message and verify badge hides and stays suppressed for same signature.
   page.deliverWorker({ action: 'webTotpStatus', view: { status: 'webTotpSaved', filled: true } });
   assert.equal(page.qrBadge.hidden, true);
   page.mutate([{ type: 'childList', target: parent, addedNodes: [img], removedNodes: [] }]);

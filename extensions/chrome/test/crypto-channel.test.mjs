@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EncryptedConnection } from '../crypto/connection.mjs';
 
-// This peer exercises the port state machine. The WASM tests cover Noise itself.
 const remote = new Uint8Array(32).fill(5);
 const hash = new Uint8Array(32).fill(19);
 const id = 'AgICAgICAgICAgICAgICAg';
@@ -589,17 +588,14 @@ test('NativeChannel reports hostChanged on host pin mismatch and only resets ide
   await pinHost(initial.privateKey, oldHost);
 
   const channel = new NativeChannel();
-  // Calling resetHost before observing hostChanged must NOT wipe the existing pin.
   assert.deepEqual(await channel.connect({pair: true, resetHost: true}), {status: 'hostChanged'});
   assert.deepEqual((await loadIdentity()).pin, oldHost);
   assert.equal(seenClientPublicKeys.length, 0);
 
-  // Calling retry without resetHost from hostChanged must still fail closed.
   assert.deepEqual(await channel.connect({pair: true}), {status: 'hostChanged'});
   assert.deepEqual((await loadIdentity()).pin, oldHost);
   assert.equal(seenClientPublicKeys.length, 0);
 
-  // Explicit resetHost from hostChanged rotates local identity and enters pairing.
   const pairing = await channel.connect({pair: true, resetHost: true});
   assert.equal(pairing.status, 'pairing');
   assert.match(pairing.pairingId, /^[A-Za-z0-9_-]{22}$/);

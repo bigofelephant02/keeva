@@ -3,7 +3,6 @@ use keeva_core::{
     SystemFillTarget, SystemRawOriginQuery,
 };
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum JsonFieldSet {
@@ -35,7 +34,6 @@ impl From<SystemFillFieldSet> for JsonFieldSet {
     }
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(Default, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct JsonFieldHint {
@@ -69,7 +67,6 @@ impl From<JsonFieldHint> for SystemFieldHint {
     }
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct JsonAssistNode {
@@ -100,7 +97,6 @@ impl From<JsonAssistNode> for SystemAssistNode {
     }
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct JsonClassifyAssistRequest {
@@ -109,7 +105,6 @@ pub(crate) struct JsonClassifyAssistRequest {
     pub(crate) nodes: Vec<JsonAssistNode>,
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum JsonClassifyFieldSet {
@@ -130,7 +125,6 @@ impl From<SystemFillFieldSet> for JsonClassifyFieldSet {
     }
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(serde::Serialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub(crate) enum JsonClassifyAssistResponse {
@@ -148,7 +142,6 @@ pub(crate) enum JsonClassifyAssistResponse {
     InvalidRequest,
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct JsonQueryRequest {
@@ -167,7 +160,6 @@ pub(crate) struct JsonQueryRequest {
     require_username_and_password: bool,
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 impl JsonQueryRequest {
     pub(crate) fn into_core_query(self) -> SystemFillQuery {
         if self.raw_verified_origin.is_some() {
@@ -194,7 +186,6 @@ impl JsonQueryRequest {
     }
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum JsonMatchLevel {
@@ -215,7 +206,6 @@ impl From<SystemFillMatchLevel> for JsonMatchLevel {
     }
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct JsonCandidateItem {
@@ -243,7 +233,6 @@ impl std::fmt::Debug for JsonCandidateItem {
     }
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(serde::Serialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub(crate) enum JsonQueryResponse {
@@ -282,7 +271,6 @@ impl std::fmt::Debug for JsonQueryResponse {
     }
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(serde::Serialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub(crate) enum JsonConfirmResponse {
@@ -301,7 +289,6 @@ pub(crate) enum JsonConfirmResponse {
     Unavailable,
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(serde::Serialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub(crate) enum JsonReleaseResponse<'a> {

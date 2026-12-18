@@ -9,7 +9,6 @@ import 'shared/entry_visuals.dart';
 import 'workspace_structure_menus.dart';
 import 'workspace_text_layout.dart';
 
-/// Localized label for a workspace browse sort order.
 String browseOrderLabel(BrowseOrderView order) => switch (order) {
   BrowseOrderView.title => '标题',
   BrowseOrderView.created => '创建时间',
@@ -29,7 +28,6 @@ String browseEntrySection(BrowseEntryView entry, BrowseOrderView order) {
   return '${date.year} 年 ${date.month} 月';
 }
 
-/// Subgroup row inside [WorkspaceEntryList], with optional desktop context menu.
 class WorkspaceListGroupRow extends StatelessWidget {
   const WorkspaceListGroupRow({
     super.key,
@@ -86,7 +84,6 @@ class WorkspaceListGroupRow extends StatelessWidget {
   }
 }
 
-/// Entry row inside [WorkspaceEntryList] with optional section heading and menu.
 class WorkspaceListEntryRow extends StatelessWidget {
   const WorkspaceListEntryRow({
     super.key,
@@ -173,7 +170,6 @@ class WorkspaceListEntryRow extends StatelessWidget {
   }
 }
 
-/// Interactive row container shared by subgroup and entry rows.
 class WorkspaceListItem extends StatelessWidget {
   const WorkspaceListItem({
     super.key,
@@ -354,7 +350,6 @@ class _WorkspaceEntrySummaryLineState extends State<WorkspaceEntrySummaryLine> {
   }
 }
 
-/// Rounded icon slot used by subgroup rows in the entry list.
 class WorkspaceListBadge extends StatelessWidget {
   const WorkspaceListBadge({
     super.key,

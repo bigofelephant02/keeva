@@ -8,7 +8,6 @@ import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 
-/// Intent request passed to workspace structural operations.
 class StructureRequest {
   const StructureRequest(this.intent, {this.nameTitle, this.initialName});
 
@@ -50,7 +49,6 @@ String structureSuccessText(StructureActionView action) => switch (action) {
   StructureActionView.redo => '已重做',
 };
 
-/// Anchor or context menu wrapper for workspace structure commands.
 class StructureMenu extends StatelessWidget {
   const StructureMenu({
     super.key,
@@ -113,7 +111,6 @@ KMenuRow _removeMenuRow({
   onPressed: onPressed,
 );
 
-/// Structure action menu for a single entry, driven by Core's [BrowseEntryView.removeMenu].
 class EntryStructureMenu extends StatelessWidget {
   const EntryStructureMenu({
     super.key,
@@ -161,7 +158,6 @@ class EntryStructureMenu extends StatelessWidget {
   }
 }
 
-/// Structure action menu for a group, driven by Core's [RemoveMenuKindView].
 class GroupStructureMenu extends StatelessWidget {
   const GroupStructureMenu({
     super.key,

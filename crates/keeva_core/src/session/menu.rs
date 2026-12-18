@@ -182,6 +182,24 @@ struct BoundAction {
     focused_text: bool,
 }
 
+struct CommandFlags<'a> {
+    window: &'a str,
+    interactive: bool,
+    ready: bool,
+    lifecycle: bool,
+    may_close: bool,
+    may_switch: bool,
+    can_search: bool,
+    new_entry: bool,
+    edit_entry: bool,
+    recycle: bool,
+    save: bool,
+    import_vault: bool,
+    has_vault: bool,
+    has_session: bool,
+    has_workspace: bool,
+}
+
 const STATUS_ACTIONS: [MenuItemAction; 5] = [
     MenuItemAction::OpenMain,
     MenuItemAction::Generator,
@@ -237,24 +255,23 @@ impl Projection {
                     })
             });
         let (undo, redo) = Self::history_flags(s, writable, draft.as_ref(), workspace);
-        let mut actions = Self::command_actions(
+        let mut actions = Self::command_actions(CommandFlags {
             window,
             interactive,
             ready,
             lifecycle,
             may_close,
             may_switch,
-            browse && !ctx.in_recycle,
-            edit && valid_group,
-            editable_entry,
+            can_search: browse && !ctx.in_recycle,
+            new_entry: edit && valid_group,
+            edit_entry: editable_entry,
             recycle,
             save,
-            writable && draft.is_none() && workspace.is_some(),
-            vault.is_some(),
-            session.is_some(),
-            workspace.is_some(),
-            ctx.in_recycle,
-        );
+            import_vault: writable && draft.is_none() && workspace.is_some(),
+            has_vault: vault.is_some(),
+            has_session: session.is_some(),
+            has_workspace: workspace.is_some(),
+        });
         Self::push_text_actions(
             &mut actions,
             ctx,
@@ -331,54 +348,42 @@ impl Projection {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn command_actions(
-        window: &str,
-        interactive: bool,
-        ready: bool,
-        lifecycle: bool,
-        may_close: bool,
-        may_switch: bool,
-        can_search: bool,
-        new_entry: bool,
-        edit_entry: bool,
-        recycle: bool,
-        save: bool,
-        import_vault: bool,
-        has_vault: bool,
-        has_session: bool,
-        has_workspace: bool,
-        _in_recycle: bool,
-    ) -> Vec<BoundAction> {
+    fn command_actions(flags: CommandFlags<'_>) -> Vec<BoundAction> {
         [
-            (MenuItemAction::OpenMain, interactive),
-            (MenuItemAction::Generator, ready),
-            (MenuItemAction::Lock, lifecycle && has_vault),
-            (MenuItemAction::AppSettings, ready),
-            (MenuItemAction::Quit, may_close),
-            (MenuItemAction::NewVault, may_switch),
-            (MenuItemAction::OpenVault, may_switch),
+            (MenuItemAction::OpenMain, flags.interactive),
+            (MenuItemAction::Generator, flags.ready),
+            (MenuItemAction::Lock, flags.lifecycle && flags.has_vault),
+            (MenuItemAction::AppSettings, flags.ready),
+            (MenuItemAction::Quit, flags.may_close),
+            (MenuItemAction::NewVault, flags.may_switch),
+            (MenuItemAction::OpenVault, flags.may_switch),
             (
                 MenuItemAction::CloseWindow,
-                may_close && window != "background",
+                flags.may_close && flags.window != "background",
             ),
-            (MenuItemAction::NewEntry, new_entry),
-            (MenuItemAction::EditEntry, edit_entry),
-            (MenuItemAction::RecycleEntry, recycle),
-            (MenuItemAction::Save, save),
+            (MenuItemAction::NewEntry, flags.new_entry),
+            (MenuItemAction::EditEntry, flags.edit_entry),
+            (MenuItemAction::RecycleEntry, flags.recycle),
+            (MenuItemAction::Save, flags.save),
             (
                 MenuItemAction::VaultSettings,
-                ready && matches!(window, "main" | "settings") && has_session,
+                flags.ready && matches!(flags.window, "main" | "settings") && flags.has_session,
             ),
-            (MenuItemAction::ImportVault, import_vault),
-            (MenuItemAction::ExportVault, ready && has_workspace),
-            (MenuItemAction::Search, can_search),
-            (MenuItemAction::ToggleSidebar, ready && has_workspace),
+            (MenuItemAction::ImportVault, flags.import_vault),
+            (
+                MenuItemAction::ExportVault,
+                flags.ready && flags.has_workspace,
+            ),
+            (MenuItemAction::Search, flags.can_search),
+            (
+                MenuItemAction::ToggleSidebar,
+                flags.ready && flags.has_workspace,
+            ),
         ]
         .into_iter()
         .map(|(item, enabled)| BoundAction {
             item,
-            visible: !item.requires_unlocked() || has_vault,
+            visible: !item.requires_unlocked() || flags.has_vault,
             enabled: enabled.then_some(item),
             focused_text: false,
         })

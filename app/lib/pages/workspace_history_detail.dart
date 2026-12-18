@@ -12,7 +12,6 @@ import 'shared/entry_visuals.dart';
 import 'workspace_media_requests.dart';
 import 'workspace_reader_fields.dart';
 
-/// Formats a history version timestamp into local `YYYY-MM-DD HH:MM`.
 String formatHistoryVersionDate(WorkspaceHistoryVersionView version) {
   final stamp = version.modifiedAt;
   if (stamp == null) return '时间未知';
@@ -24,7 +23,6 @@ String formatHistoryVersionDate(WorkspaceHistoryVersionView version) {
       '${twoDigits(date.hour)}:${twoDigits(date.minute)}';
 }
 
-/// Detail pane for a single historical entry version inside [WorkspaceHistoryPanel].
 class WorkspaceHistoryDetail extends StatefulWidget {
   const WorkspaceHistoryDetail({
     super.key,

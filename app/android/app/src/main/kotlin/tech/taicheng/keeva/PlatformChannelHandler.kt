@@ -61,12 +61,10 @@ internal class PlatformChannelHandler(
 
         when (method) {
             "stateChanged" -> {
-                // Notify other Flutter engines in this process to re-read shared Rust state.
                 stateNotifier?.notifyOthers(this)
                 respond(DispatchResult.Success(null))
             }
             "applicationSupportDirectory" -> respond(DispatchResult.Success(supportDirectoryProvider()))
-            // Desktop and non-Android capabilities: explicitly report unsupported.
             "createReference",
             "discardHandle",
             "localIpcListen",

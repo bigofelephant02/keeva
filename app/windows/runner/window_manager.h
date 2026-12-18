@@ -31,7 +31,6 @@ struct OpenWindowSpec {
   std::optional<uint32_t> background_argb;
 };
 
-// Owns native secondary window instances and their resource drain callbacks.
 class WindowManager {
  public:
   WindowManager();

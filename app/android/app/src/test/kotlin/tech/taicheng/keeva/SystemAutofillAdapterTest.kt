@@ -136,7 +136,6 @@ class SystemAutofillAdapterTest {
         )
         val expectedFlags = PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE
 
-        // First service instance: Locked + Candidates.
         val service1 = KeevaAutofillService()
         val locked1 = requireNotNull(
             service1.fillWithBackend(
@@ -164,7 +163,6 @@ class SystemAutofillAdapterTest {
         assertEquals(AutofillActivity::class.java, candidates1[2].spec.targetActivity)
         assertEquals(listOf("user-id", "pass-id"), candidates1[0].fieldIds)
 
-        // Recreate a brand-new KeevaAutofillService instance: request codes and intent identities must NOT reset or collide.
         val service2 = KeevaAutofillService()
         val candidates2 = requireNotNull(
             service2.fillWithBackend(
@@ -184,7 +182,6 @@ class SystemAutofillAdapterTest {
         assertTrue(allSpecs.all { !it.toPendingMapFields().containsKey("webOriginVerifiedByOs") })
         assertTrue(allSpecs.all { !it.toPendingMapFields().containsKey("pendingRequiresConfirmation") })
 
-        // InvalidRequest returns null response.
         assertNull(
             service2.fillWithBackend(
                 backend = StubBackend(SystemFillQueryResponse.InvalidRequest),
@@ -249,7 +246,6 @@ class SystemAutofillAdapterTest {
         assertEquals("", datasets[1].subtitle)
         assertEquals("str-${R.string.autofill_search_action}", datasets[2].title)
 
-        // When showAppSearch=false and items empty, service returns null instead of forcing search dataset.
         val suppressed = service.fillWithBackend(
             backend = StubBackend(
                 SystemFillQueryResponse.Candidates(
@@ -295,7 +291,6 @@ class SystemAutofillAdapterTest {
         )
         val expectedFlags = PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE
 
-        // First service instance.
         val service1 = KeevaCredentialProviderService()
         val lockedSink1 = RecordingCredentialSink()
         assertTrue(
@@ -332,7 +327,6 @@ class SystemAutofillAdapterTest {
         assertEquals(AutofillActivity::class.java, sink1.items[1].spec.targetActivity)
         assertEquals(AutofillIntentContract.MODE_CREDENTIAL_AUTH, sink1.items[2].spec.mode)
 
-        // Second recreated service instance: must not reset requestCodeSeq or reuse action/identifier.
         val service2 = KeevaCredentialProviderService()
         val sink2 = RecordingCredentialSink()
         assertTrue(
@@ -357,7 +351,6 @@ class SystemAutofillAdapterTest {
         assertTrue(allSpecs.all { !it.toPendingMapFields().containsKey("webOriginVerifiedByOs") })
         assertTrue(allSpecs.all { !it.toPendingMapFields().containsKey("pendingRequiresConfirmation") })
 
-        // Cross-check uniqueness across AutofillService, CredentialProviderService, and buildCredentialAuthResult.
         val autofillService = KeevaAutofillService()
         val autofillDatasets = requireNotNull(
             autofillService.fillWithBackend(

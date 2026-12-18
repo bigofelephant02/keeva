@@ -5,7 +5,6 @@ import '../glyphs.dart';
 import 'k_action.dart';
 import 'k_context.dart';
 
-/// Non-input read-only monospace bar with copy icon and optional helper text.
 class KRemoteCopyBar extends StatelessWidget {
   const KRemoteCopyBar({
     super.key,
@@ -74,7 +73,6 @@ class KRemoteCopyBar extends StatelessWidget {
   }
 }
 
-/// Labelled field-style dropdown trigger for CreateVaultForm storage location.
 class KCreateLocationField extends StatelessWidget {
   const KCreateLocationField({
     super.key,

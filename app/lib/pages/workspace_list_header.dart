@@ -9,7 +9,6 @@ import 'workspace_list_rows.dart';
 import 'workspace_models.dart';
 import 'workspace_structure_menus.dart';
 
-/// Top header with navigation toggle, title, structure actions, search, and sort.
 class WorkspaceListHeader extends StatelessWidget {
   const WorkspaceListHeader({
     super.key,

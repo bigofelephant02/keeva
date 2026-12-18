@@ -1711,7 +1711,6 @@ mod tests {
 
     const PASSWORD: &str = "synthetic-transfer-session-pw";
     const IMPORT_PASSWORD: &str = "synthetic-import-kdbx-pw";
-    // 2026-12-10T00:00:00Z
     const WALL_2026_12_10: u64 = 20_797 * 86_400_000;
 
     #[derive(Default)]
@@ -1973,7 +1972,6 @@ mod tests {
             other => panic!("expected NeedsCredentials, got {other:?}"),
         }
 
-        // Wrong password without key file stays in NeedsCredentials with WrongPassword.
         let wrong_reply = core
             .workspace_import_unlock_kdbx(&session, Zeroizing::new("wrong-pw".to_owned()))
             .unwrap();
@@ -1992,7 +1990,6 @@ mod tests {
             other => panic!("expected NeedsCredentials, got {other:?}"),
         }
 
-        // Pick key file, clear it, pick again, then unlock.
         platform.next_open = Some("/syn/src.keyx".into());
         let pick_kf = core.workspace_import_pick_key_file(&session).unwrap();
         drive_with(&core, &mut platform, pick_kf);
@@ -2081,7 +2078,6 @@ mod tests {
 
     #[test]
     fn lock_mid_import_and_mid_export_revokes_effects_and_discards_grants() {
-        // 1. Lock mid-import while PickOpenFile/ReadFile is pending releases late refs.
         let (_dir, core, mut platform, session) = setup_unlocked(true, None);
         let csv = "Title,Password\nA,p1\n";
         platform.add_file("/syn/late.csv", csv.as_bytes(), false);
@@ -2116,7 +2112,6 @@ mod tests {
             }]
         );
 
-        // 2. Lock mid-export after SaveFilePicked discards unclaimed grant and blocks claim.
         let (_dir, core, mut platform, session) = setup_unlocked(true, None);
         platform.next_save = Some("/syn/late-export.kdbx".into());
         let start_export = core
@@ -2212,7 +2207,6 @@ mod tests {
     fn import_cancel_save_retry_export_cancel_and_failures_work_cleanly() {
         let (_dir, core, mut platform, session) = setup_unlocked(true, None);
 
-        // 1. Cancel CSV import from Ready returns to Idle cleanly.
         platform.add_file("/syn/c.csv", b"Title,Password\nOne,p1\n", false);
         platform.next_open = Some("/syn/c.csv".into());
         let pick = core.workspace_import_pick_file(&session).unwrap();
@@ -2232,7 +2226,6 @@ mod tests {
             ImportPhase::Idle
         );
 
-        // 2. Commit import with injected readback failure -> Unresolved -> retry_save succeeds!
         platform.next_open = Some("/syn/c.csv".into());
         let pick = core.workspace_import_pick_file(&session).unwrap();
         drive_with(&core, &mut platform, pick);
@@ -2260,12 +2253,10 @@ mod tests {
         assert!(events.contains(&Event::Save(save::Event::Failed(
             save::Error::ReadbackUnavailable
         ))));
-        // Cannot cancel while unresolved readback is pending.
         assert_eq!(
             core.workspace_import_cancel(&session).err(),
             Some(TransferApiError::Busy)
         );
-        // Retrying commit_import executes readback verification and succeeds!
         commit_reply = core.workspace_commit_import(&session).unwrap();
         let retry_events = drive_with(&core, &mut platform, commit_reply);
         assert!(retry_events.iter().any(|e| matches!(
@@ -2282,7 +2273,6 @@ mod tests {
             ImportPhase::Idle
         );
 
-        // 3. Cancelled PickSaveFile emits no event and resets export_phase to Idle.
         platform.next_save = None;
         let exp = core
             .workspace_export_vault(&session, ExportFormat::Kdbx, None)
@@ -2296,7 +2286,6 @@ mod tests {
             ExportPhase::Idle
         );
 
-        // 4. WriteNewFile failure (AlreadyExists) emits VaultExportFailed(File(AlreadyExists)).
         platform.next_save = Some("/syn/base.kdbx".into());
         let exp_exists = core
             .workspace_export_vault(&session, ExportFormat::Kdbx, None)
@@ -2309,7 +2298,6 @@ mod tests {
             ))]
         );
 
-        // 5. Corrupted CSV import releases ref and emits ImportFailed.
         platform.add_file("/syn/bad.csv", b"foo,bar\n1,2\n", false);
         platform.next_open = Some("/syn/bad.csv".into());
         let bad_pick = core.workspace_import_pick_file(&session).unwrap();
@@ -2326,7 +2314,6 @@ mod tests {
             )))
         );
 
-        // 6. Snapshot advance revokes pending_import and pending_vault_export.
         platform.next_open = Some("/syn/c.csv".into());
         let p = core.workspace_import_pick_file(&session).unwrap();
         drive_with(&core, &mut platform, p);
@@ -2367,7 +2354,6 @@ mod tests {
         else {
             panic!("expected WriteNewFile");
         };
-        // Commit a different save (library settings rename) to advance snapshot.
         let preview = core
             .preview_library_settings(
                 &session,
@@ -2407,7 +2393,6 @@ mod tests {
         }"#;
         platform.add_file("/syn/bw.json", bw.as_bytes(), false);
 
-        // Cancel mid-ReadingFile releases reference immediately.
         let pick = core.workspace_import_pick_file(&session).unwrap();
         let [Effect::PickOpenFile { token, .. }] = pick.effects.as_slice() else {
             panic!("expected PickOpenFile");
@@ -2434,7 +2419,6 @@ mod tests {
         assert!(cancel_reply.events.contains(&Event::ImportChanged));
         drive_with(&core, &mut platform, cancel_reply);
         assert!(!platform.references().values().any(|p| p == "/syn/bw.json"));
-        // Late FileRead produces no events.
         let late = core.report(
             Outcome::FileRead {
                 token: *read_token,
@@ -2448,7 +2432,6 @@ mod tests {
         );
         assert!(late.events.is_empty());
 
-        // Full Bitwarden JSON import flow succeeds.
         platform.next_open = Some("/syn/bw.json".into());
         let pick2 = core.workspace_import_pick_file(&session).unwrap();
         drive_with(&core, &mut platform, pick2);

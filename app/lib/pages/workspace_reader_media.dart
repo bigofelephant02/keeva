@@ -19,7 +19,6 @@ export 'workspace_history_panel.dart'
 export 'workspace_media_requests.dart'
     show ReadAttachmentRequest, ReadHistoryRequest, ReaderMediaRequest;
 
-/// Current attachments, live TOTP card, and entry history trigger.
 class WorkspaceReaderMedia extends StatefulWidget {
   const WorkspaceReaderMedia({
     super.key,

@@ -7,8 +7,6 @@ import '../ui/glyphs.dart' show Glyph, GlyphIcon;
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 
-/// Recovery reason card and Core-authorized recovery actions for an unavailable
-/// vault target.
 class AccessRecoveryCard extends StatelessWidget {
   const AccessRecoveryCard({
     super.key,

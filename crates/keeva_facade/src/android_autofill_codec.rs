@@ -8,14 +8,13 @@ use keeva_core::{
 };
 
 use crate::android_autofill_json::*;
+#[cfg(target_os = "android")]
 use crate::api::session::core;
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) fn privileged_browser_allowlist_json() -> &'static str {
     privileged_android_browsers_json()
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) fn classify_assist_json(query_json: &str) -> String {
     let Ok(parsed) = serde_json::from_str::<JsonClassifyAssistRequest>(query_json) else {
         return serde_json::to_string(&JsonClassifyAssistResponse::InvalidRequest)
@@ -38,7 +37,6 @@ pub(crate) fn classify_assist_json(query_json: &str) -> String {
         .unwrap_or_else(|_| String::from(r#"{"status":"invalidRequest"}"#))
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) fn system_autofill_query_json_with(
     core_ref: &Core,
     query_json: &str,
@@ -79,7 +77,6 @@ pub(crate) fn system_autofill_query_json_with(
         .unwrap_or_else(|_| String::from(r#"{"status":"invalidRequest"}"#))
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn serialize_release_error(error: SystemFillReleaseError) -> serde_json::Result<String> {
     match error {
         SystemFillReleaseError::NeedsConfirmation {
@@ -100,7 +97,6 @@ fn serialize_release_error(error: SystemFillReleaseError) -> serde_json::Result<
     }
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn serialize_released(released: &SystemFillRelease) -> serde_json::Result<String> {
     serde_json::to_string(&JsonReleaseResponse::Released {
         username: released.username.as_deref().map(String::as_str),
@@ -109,7 +105,6 @@ fn serialize_released(released: &SystemFillRelease) -> serde_json::Result<String
     })
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) fn system_autofill_confirm_json_with(
     core_ref: &Core,
     entry_token: &str,
@@ -141,7 +136,6 @@ pub(crate) fn system_autofill_confirm_json_with(
     Zeroizing::new(payload)
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) fn system_autofill_release_json_with(
     core_ref: &Core,
     entry_token: &str,
@@ -167,7 +161,6 @@ pub(crate) fn system_autofill_release_json_with(
     Zeroizing::new(payload)
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) fn probe_luma_qr_presence_i32(
     luma: &[u8],
     width: i32,
@@ -184,17 +177,17 @@ pub(crate) fn probe_luma_qr_presence_i32(
     probe_luma_qr_presence(luma, width, height, row_stride)
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg(target_os = "android")]
 pub(crate) fn system_autofill_query_json(query_json: &str, now_ms: u64) -> String {
     system_autofill_query_json_with(core(), query_json, now_ms)
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg(target_os = "android")]
 pub(crate) fn system_autofill_confirm_json(entry_token: &str, now_ms: u64) -> Zeroizing<String> {
     system_autofill_confirm_json_with(core(), entry_token, now_ms)
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg(target_os = "android")]
 pub(crate) fn system_autofill_release_json(
     entry_token: &str,
     confirmation_token: Option<&str>,
@@ -203,7 +196,7 @@ pub(crate) fn system_autofill_release_json(
     system_autofill_release_json_with(core(), entry_token, confirmation_token, now_ms)
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg(target_os = "android")]
 pub(crate) fn system_autofill_clear_internal() {
     core().system_autofill_clear();
 }
@@ -289,7 +282,6 @@ mod tests {
         .unwrap();
         assert_eq!(own["status"], "none");
 
-        // Legacy Android bitmask fields without neutral fieldHint must not classify.
         let legacy_bitmask_only: serde_json::Value = serde_json::from_str(&classify_assist_json(
             r#"{"packageName":"com.android.chrome","nodes":[{"autofillType":1,"inputType":129,"autofillHints":["password"]}]}"#,
         ))

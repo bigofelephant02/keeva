@@ -343,16 +343,12 @@ mod tests {
     #[test]
     fn utc_date_formats_epoch_leap_days_and_century_boundaries() {
         assert_eq!(format_utc_date(0), "1970-01-01");
-        // 2000-02-29 23:59:59.999 UTC (11016 days * 86400s + 86399s)
         assert_eq!(
             format_utc_date(11_016 * 86_400_000 + 86_399_999),
             "2000-02-29"
         );
-        // 2024-02-29 (leap year)
         assert_eq!(format_utc_date(19_782 * 86_400_000), "2024-02-29");
-        // 2100-03-01 (non-leap century year: 47541 days since 1970-01-01)
         assert_eq!(format_utc_date(47_541 * 86_400_000), "2100-03-01");
-        // 2026-12-10
         assert_eq!(format_utc_date(20_797 * 86_400_000), "2026-12-10");
     }
 
@@ -362,7 +358,6 @@ mod tests {
         let wall_ms = 20_797 * 86_400_000; // 2026-12-10
         assert_eq!(unique_import_group_name(&db, wall_ms), "导入 · 2026-12-10");
 
-        // Nested child with the same name must not cause collision at root.
         {
             let mut root = db.root_mut();
             let mut parent = root.add_group();
@@ -372,7 +367,6 @@ mod tests {
         }
         assert_eq!(unique_import_group_name(&db, wall_ms), "导入 · 2026-12-10");
 
-        // Direct root children collide and increment (2), (3).
         {
             let mut root = db.root_mut();
             let mut g1 = root.add_group();

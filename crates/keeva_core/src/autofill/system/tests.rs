@@ -162,7 +162,6 @@ fn strict_matching_separates_app_trusted_browser_and_untrusted_web_domain() {
     let vault = open_vault(&db, 1, 1, "v1");
     let mut state = SystemFillState::default();
 
-    // 1. Native app exact match (including KP2A_URL), trash excluded.
     let SystemFillQueryResult::Candidates {
         target_label,
         show_app_search,
@@ -187,14 +186,12 @@ fn strict_matching_separates_app_trusted_browser_and_untrusted_web_domain() {
     };
     assert_eq!(target_label, "com.example.bank");
     assert!(show_app_search);
-    // Untrusted app's web_domain MUST NOT auto-match Web Exact or Web Site.
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].title, "Example App");
     assert_eq!(items[0].match_level, SystemFillMatchLevel::App);
     assert!(!items[0].requires_confirmation);
     assert!(items[0].has_totp);
 
-    // 2. Trusted browser matches Host before Site.
     let SystemFillQueryResult::Candidates {
         target_label,
         show_app_search,
@@ -225,7 +222,6 @@ fn strict_matching_separates_app_trusted_browser_and_untrusted_web_domain() {
     assert_eq!(items[1].title, "Web Site");
     assert_eq!(items[1].match_level, SystemFillMatchLevel::Site);
 
-    // 3. HTTP target rejects HTTPS entries even when searched manually.
     let SystemFillQueryResult::Candidates { items, .. } = state.query(
         &SystemFillQuery {
             target: SystemFillTarget {
@@ -245,7 +241,6 @@ fn strict_matching_separates_app_trusted_browser_and_untrusted_web_domain() {
     };
     assert!(items.is_empty());
 
-    // 4. Custom KP2A_URL field matches native package.
     let SystemFillQueryResult::Candidates { items, .. } = state.query(
         &SystemFillQuery {
             target: SystemFillTarget {
@@ -265,7 +260,6 @@ fn strict_matching_separates_app_trusted_browser_and_untrusted_web_domain() {
     assert_eq!(items[0].title, "Multi URL Custom");
     assert_eq!(items[0].match_level, SystemFillMatchLevel::App);
 
-    // 5. CredentialProviderService requires both username and password.
     let SystemFillQueryResult::Candidates { items, .. } = state.query(
         &SystemFillQuery {
             target: SystemFillTarget {
@@ -290,7 +284,6 @@ fn release_enforces_confirmation_single_use_totp_and_epoch_generation_revocation
     let vault = open_vault(&db, 2, 10, "v1");
     let mut state = SystemFillState::default();
 
-    // Manual search across unrelated entry requires confirmation.
     let SystemFillQueryResult::Candidates { items, .. } = state.query(
         &SystemFillQuery {
             target: SystemFillTarget {
@@ -311,7 +304,6 @@ fn release_enforces_confirmation_single_use_totp_and_epoch_generation_revocation
     assert!(items[0].requires_confirmation);
     let token = items[0].entry_token.clone();
 
-    // First unconfirmed release returns NeedsConfirmation and keeps token alive.
     assert_eq!(
         state.release_with_confirmation(&token, None, vault, 10_500),
         Ok(SystemFillConfirmedRelease::NeedsConfirmation {
@@ -337,13 +329,11 @@ fn release_enforces_confirmation_single_use_totp_and_epoch_generation_revocation
     );
     assert!(released.totp.is_none());
 
-    // Single-use token cannot be replayed.
     assert_eq!(
         state.release_with_confirmation(&token, Some(&confirmation), vault, 10_601),
         Err(SystemFillReleaseError::InvalidToken)
     );
 
-    // TOTP query and release.
     let SystemFillQueryResult::Candidates { items, .. } = state.query(
         &SystemFillQuery {
             target: SystemFillTarget {
@@ -372,7 +362,6 @@ fn release_enforces_confirmation_single_use_totp_and_epoch_generation_revocation
             .is_some_and(|code| code.len() == 6 && code.chars().all(|c| c.is_ascii_digit()))
     );
 
-    // Generation bump revokes previous offers.
     let SystemFillQueryResult::Candidates { items, .. } = state.query(
         &SystemFillQuery {
             target: SystemFillTarget {
@@ -394,7 +383,6 @@ fn release_enforces_confirmation_single_use_totp_and_epoch_generation_revocation
         Err(SystemFillReleaseError::Expired)
     );
 
-    // Wall-clock rollback or timeout > 60s revokes offers.
     let SystemFillQueryResult::Candidates { items, .. } = state.query(
         &SystemFillQuery {
             target: SystemFillTarget {
@@ -712,7 +700,6 @@ fn classify_assist_form_uses_platform_neutral_field_hints_and_rejects_multiline_
 
 #[test]
 fn classify_assist_form_enforces_self_exclusion_field_classification_focus_and_precedence() {
-    // 1. Self package is excluded.
     let basic_nodes = vec![
         SystemAssistNode {
             field_hint: SystemFieldHint {
@@ -737,7 +724,6 @@ fn classify_assist_form_enforces_self_exclusion_field_classification_focus_and_p
     );
     assert_eq!(classify_assist_form("  ", &basic_nodes), None);
 
-    // 2. Non-input origin node provides web_domain/web_scheme (first wins); HTML + hint classification.
     let html_nodes = vec![
         SystemAssistNode {
             web_domain: Some("  login.example.com  ".into()),
@@ -779,7 +765,6 @@ fn classify_assist_form_enforces_self_exclusion_field_classification_focus_and_p
         })
     );
 
-    // 3. Focus wins over earlier unfocused of same kind; first focused wins among multiple focused.
     let focus_nodes = vec![
         SystemAssistNode {
             field_hint: SystemFieldHint {
@@ -841,7 +826,6 @@ fn classify_assist_form_enforces_self_exclusion_field_classification_focus_and_p
         })
     );
 
-    // 4. Precedence: OTP hint beats password flag on the same node; Password beats TOTP; TOTP beats Username.
     let otp_and_user = vec![
         SystemAssistNode {
             field_hint: SystemFieldHint {
@@ -926,7 +910,6 @@ fn classify_assist_form_enforces_self_exclusion_field_classification_focus_and_p
         })
     );
 
-    // 5. Non-credential form returns None.
     let non_credential = vec![SystemAssistNode {
         field_hint: SystemFieldHint {
             focusable_input: true,
@@ -977,7 +960,6 @@ fn parse_calling_origin_and_authoritative_target_label_enforce_origin_and_trust_
         );
     }
 
-    // Untrusted app cannot spoof web domain in authoritative target_label.
     assert_eq!(
         resolve_target_label(&SystemFillTarget {
             app_id: Some("com.untrusted.app".into()),
@@ -987,7 +969,6 @@ fn parse_calling_origin_and_authoritative_target_label_enforce_origin_and_trust_
         }),
         "com.untrusted.app"
     );
-    // Self package yields empty authoritative label even with verified web origin.
     assert_eq!(
         resolve_target_label(&SystemFillTarget::from_raw_calling_origin(
             Some("tech.taicheng.keeva"),
@@ -995,7 +976,6 @@ fn parse_calling_origin_and_authoritative_target_label_enforce_origin_and_trust_
         )),
         ""
     );
-    // Verified calling origin yields normalized origin label and works in raw-origin query.
     let db = build_db();
     let vault = open_vault(&db, 1, 1, "v1");
     let mut state = SystemFillState::default();
@@ -1033,7 +1013,6 @@ fn parse_calling_origin_and_authoritative_target_label_enforce_origin_and_trust_
         "verified calling origin yields normalized label and host candidate"
     );
 
-    // Malformed raw calling origin never promotes web matching.
     assert!(
         matches!(
             state.query(
@@ -1064,7 +1043,6 @@ fn opaque_confirmation_token_enforces_single_use_and_epoch_generation_expiry_rev
     let vault = open_vault(&db, 2, 10, "v1");
     let mut state = SystemFillState::default();
 
-    // 1. Direct non-manual offer releases without token and rejects unexpected token.
     let SystemFillQueryResult::Candidates { items, .. } = state.query(
         &SystemFillQuery {
             target: SystemFillTarget {
@@ -1127,7 +1105,6 @@ fn opaque_confirmation_token_enforces_single_use_and_epoch_generation_expiry_rev
         "non-manual offer with unexpected confirmation token must fail closed"
     );
 
-    // 2. Manual offer returns NeedsConfirmation without minting token; explicit confirm_candidate mints once.
     let manual_query = SystemFillQuery {
         target: SystemFillTarget {
             app_id: Some("com.example.bank".into()),
@@ -1144,7 +1121,6 @@ fn opaque_confirmation_token_enforces_single_use_and_epoch_generation_expiry_rev
     assert!(items[0].requires_confirmation);
     let manual_token = items[0].entry_token.clone();
 
-    // Bypass attempt with an unissued/forged token fails before confirmation.
     assert!(
         matches!(
             state.release_with_confirmation(&manual_token, Some("true"), vault, 10_105),
@@ -1168,7 +1144,6 @@ fn opaque_confirmation_token_enforces_single_use_and_epoch_generation_expiry_rev
         ),
         "unconfirmed manual release must return NeedsConfirmation summary only"
     );
-    // Calling release(None) must NOT have minted a token; empty/arbitrary Some still fails.
     assert!(
         matches!(
             state.release_with_confirmation(&manual_token, Some(""), vault, 10_208),
@@ -1209,7 +1184,6 @@ fn opaque_confirmation_token_enforces_single_use_and_epoch_generation_expiry_rev
         released.password.as_deref().map(String::as_str) == Some("synthetic-other-pw"),
         "confirmed manual offer must release expected credential"
     );
-    // Replay fails.
     assert!(
         matches!(
             state.release_with_confirmation(
@@ -1223,7 +1197,6 @@ fn opaque_confirmation_token_enforces_single_use_and_epoch_generation_expiry_rev
         "replayed confirmation token must be rejected"
     );
 
-    // 3. Wrong token or cross-offer token fails and cannot be used to bypass.
     let SystemFillQueryResult::Candidates { items, .. } = state.query(&manual_query, vault, 10_300)
     else {
         panic!("expected manual candidate");
@@ -1259,7 +1232,6 @@ fn opaque_confirmation_token_enforces_single_use_and_epoch_generation_expiry_rev
         "burned offer must reject subsequent valid confirmation token"
     );
 
-    // 4. Generation bump, epoch bump, lock, and timeout revoke issued confirmation token (and prevent confirm).
     assert!(
         matches!(
             state.confirm_candidate(
@@ -1352,7 +1324,6 @@ fn opaque_confirmation_token_enforces_single_use_and_epoch_generation_expiry_rev
         "post-lock re-unlock must not revive confirmation token"
     );
 
-    // 5. Monotonic/wall 60s expiry revokes an issued confirmation token.
     use std::sync::atomic::{AtomicU64, Ordering};
     struct FakeClock(AtomicU64);
     impl crate::Clock for FakeClock {
@@ -1494,7 +1465,6 @@ fn query_populates_ready_to_render_display_fields_show_app_search_and_redacts_de
     assert_eq!(items[0].primary_display, None);
     assert_eq!(items[0].secondary_display, None);
 
-    // Unknown valid app has empty items, still allows manual app search.
     let SystemFillQueryResult::Candidates {
         target_label,
         show_app_search,
@@ -1507,7 +1477,6 @@ fn query_populates_ready_to_render_display_fields_show_app_search_and_redacts_de
     assert!(show_app_search);
     assert!(items.is_empty());
 
-    // Missing/invalid target with no items disables app search.
     let SystemFillQueryResult::Candidates {
         target_label,
         show_app_search,
@@ -1520,7 +1489,6 @@ fn query_populates_ready_to_render_display_fields_show_app_search_and_redacts_de
     assert!(!show_app_search);
     assert!(items.is_empty());
 
-    // NeedsConfirmation Debug must also redact entry_title and target_label.
     let err = SystemFillReleaseError::NeedsConfirmation {
         target_label: "com.secret.target".into(),
         entry_title: "Secret Title".into(),

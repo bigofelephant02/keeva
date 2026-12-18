@@ -13,7 +13,6 @@ import 'workspace_models.dart';
 import 'workspace_navigation.dart';
 import 'workspace_reader.dart';
 
-/// Builds the [WorkspaceNavigationPane] bound to current [controller] state.
 Widget buildWorkspaceNavigationPane({
   required WorkspaceController controller,
   required GlobalKey<ScaffoldState> scaffoldKey,
@@ -60,7 +59,6 @@ Widget buildWorkspaceNavigationPane({
   );
 }
 
-/// Builds the [WorkspaceEntryList] bound to current [controller] state.
 Widget buildWorkspaceListPane({
   required WorkspaceController controller,
   required GlobalKey<ScaffoldState> scaffoldKey,
@@ -397,7 +395,6 @@ Widget _buildScaffoldBody({
   ],
 );
 
-/// Builds the 3-pane responsive [Scaffold] using pane-scoped listenables.
 Widget buildWorkspaceScaffold({
   required BuildContext context,
   required GlobalKey<ScaffoldState> scaffoldKey,

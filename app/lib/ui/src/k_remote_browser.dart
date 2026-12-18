@@ -10,7 +10,6 @@ import 'k_remote_status.dart';
 export 'k_remote_inputs.dart';
 export 'k_remote_status.dart';
 
-/// Both remote providers use the same projected folder and vault rows.
 class KRemoteBrowser extends StatelessWidget {
   const KRemoteBrowser({
     super.key,

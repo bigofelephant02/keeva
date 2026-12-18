@@ -12,7 +12,6 @@ typedef _ActiveReveal = ({
   Timer timer,
 });
 
-/// Tracks temporary field reveal grants with lifecycle hiding and clock expiry.
 class ReaderRevealTracker {
   ReaderRevealTracker({DateTime Function()? clock, required this.onChanged})
     : _clock = clock ?? DateTime.now;
@@ -23,7 +22,6 @@ class ReaderRevealTracker {
   int _nextGeneration = 0;
   bool _disposed = false;
 
-  /// Updates the clock used for expiry checks without recreating the tracker.
   set clock(DateTime Function()? value) => _clock = value ?? DateTime.now;
 
   bool get isEmpty => _reveals.isEmpty;
@@ -42,8 +40,6 @@ class ReaderRevealTracker {
     return entry.value;
   }
 
-  /// Purges all expired grants according to the current clock; returns whether
-  /// any grant was removed.
   bool purgeExpired() {
     if (_reveals.isEmpty) return false;
     final now = _nowMs();
@@ -57,7 +53,6 @@ class ReaderRevealTracker {
     return expired.isNotEmpty;
   }
 
-  /// Cancels and removes the reveal grant for [key], if present.
   bool hide(String key) {
     final removed = _reveals.remove(key);
     if (removed == null) return false;
@@ -65,7 +60,6 @@ class ReaderRevealTracker {
     return true;
   }
 
-  /// Cancels all active timers and removes all revealed grants.
   bool clear() {
     if (_reveals.isEmpty) return false;
     for (final entry in _reveals.values) {
@@ -75,8 +69,6 @@ class ReaderRevealTracker {
     return true;
   }
 
-  /// Toggles the reveal state of [key], purging expired grants and respecting
-  /// [hideRevealed] before calling [loadGrant].
   void toggle(
     String key,
     RevealGrant Function() loadGrant, {
@@ -132,7 +124,6 @@ class ReaderRevealTracker {
     onChanged();
   }
 
-  /// Disposes the tracker and cancels all active reveal timers.
   void dispose() {
     _disposed = true;
     clear();

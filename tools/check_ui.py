@@ -121,7 +121,6 @@ def check(path, *, pages_dir=PAGES, ui_dir=UI, root=ROOT):
         elif stack:
             pairs[stack.pop()] = m.start()
 
-    # Track each declaration's position and direct enclosing block (block_start, block_end).
     aliases = defaultdict(list)
     scopes = [(-1, len(text))]
     declarations = {m.start(): m for m in DECLARATION.finditer(text)}

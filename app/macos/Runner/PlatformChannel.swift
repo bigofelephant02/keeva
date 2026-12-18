@@ -228,8 +228,6 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, WindowChannelHost {
     NotificationCenter.default.post(name: Self.stateChangedNotification, object: self)
   }
 
-  // MARK: WindowChannelHost
-
   func setSecureInputActive(_ active: Bool) -> OSStatus? {
     guard let window else { return nil }
     return SecureKeyboardGuard.shared.setActive(active, for: window)
@@ -394,8 +392,6 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, WindowChannelHost {
       return false
     }
   }
-
-  // MARK: FlutterStreamHandler
 
   func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
     removeObservers()

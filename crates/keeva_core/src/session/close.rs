@@ -799,7 +799,6 @@ mod tests {
             CloseReply::WaitForSave
         ));
 
-        // Simulate a save completion that leaves a dirty draft for close to discard.
         core.with(|state| {
             let save = state.save.pending.take().unwrap();
             state.close_save_finished(save.id(), true);
@@ -851,7 +850,6 @@ mod tests {
         let session = core.workspace_start(1).unwrap().session;
         let revision = dirty_draft(&core, &session);
 
-        // Dirty main vault draft alone does NOT block SecondaryWindow close, and never locks or hides main window.
         let CloseReply::Allow(allow) =
             core.request_close("sec-clean".into(), Scope::SecondaryWindow)
         else {
@@ -874,7 +872,6 @@ mod tests {
                 .is_some_and(|d| d.dirty)
         );
 
-        // Unsubmitted input in SecondaryWindow requires confirmation with can_save: false; Save cancels and Discard preserves main draft.
         assert!(matches!(
             core.request_close_with_input("sec-unsub-save".into(), Scope::SecondaryWindow, true),
             CloseReply::Confirm { can_save: false }
@@ -904,7 +901,6 @@ mod tests {
                 .is_some_and(|d| d.dirty)
         );
 
-        // Active save.pending makes SecondaryWindow wait until save finishes, then Allows without locking.
         core.request_draft_save(&session, &revision).unwrap();
         assert!(matches!(
             core.request_close("sec-wait".into(), Scope::SecondaryWindow),
@@ -1000,7 +996,6 @@ mod tests {
         assert_eq!(s1, Scope::SecondaryWindow);
         assert_eq!(t1, 120_000);
 
-        // Stale or unknown request_id must be ignored without changing active state.
         assert_eq!(
             coord.advance("wrong-id", true, clock.advance_by(10)),
             CloseCoordinationStep::NoOp
@@ -1075,7 +1070,6 @@ mod tests {
             panic!("expected HideAndPromptNext to main");
         };
 
-        // Main window rejects termination: restore held secondary windows in reverse hide order.
         let abort = coord.advance(&r3, false, 160);
         assert_eq!(
             abort,
@@ -1101,7 +1095,6 @@ mod tests {
         assert_eq!(window_id, "main");
         assert_eq!(scope, Scope::Window);
 
-        // Termination arriving mid-window-close is queued without disrupting the active prompt.
         assert_eq!(
             coord.begin_close_coordination(
                 CloseCoordinationKind::Termination,
@@ -1111,13 +1104,11 @@ mod tests {
             CloseCoordinationStep::NoOp
         );
 
-        // Approving window close triggers StartQueuedTermination.
         assert_eq!(
             coord.advance(&w1, true, 520),
             CloseCoordinationStep::StartQueuedTermination
         );
 
-        // Cancelling a window close clears any queued termination.
         let CloseCoordinationStep::PromptWindow { request_id: w2, .. } =
             coord.begin_close_coordination(CloseCoordinationKind::Window, vec![], 600)
         else {
@@ -1158,12 +1149,10 @@ mod tests {
             panic!("expected HideAndPromptNext");
         };
 
-        // Just before 120,000ms deadline from step 2 start (15_000 + 119_999 = 134_999).
         assert_eq!(
             coord.timeout(&r2, clock.advance_by(119_999)),
             CloseCoordinationStep::NoOp
         );
-        // At exact 120,000ms deadline (135_000), timeout aborts and restores held window.
         assert_eq!(
             coord.timeout(&r2, clock.advance_by(1)),
             CloseCoordinationStep::AbortTerminate {
@@ -1171,7 +1160,6 @@ mod tests {
             }
         );
 
-        // Even without calling timeout first, a late approval at/after deadline aborts instead of committing.
         let CloseCoordinationStep::PromptWindow { request_id: r3, .. } = coord
             .begin_close_coordination(
                 CloseCoordinationKind::Termination,

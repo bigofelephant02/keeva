@@ -64,8 +64,6 @@ String structureConfirmationDetail(StructurePreviewView preview) {
   return '将把 $target 移入回收站，可随时恢复';
 }
 
-/// Modal coordinator for previewing, selecting destinations, confirming, and
-/// committing a single structural operation validated by Core.
 class WorkspaceStructureTask extends StatefulWidget {
   const WorkspaceStructureTask({
     super.key,
@@ -206,7 +204,6 @@ class WorkspaceStructureTaskState extends State<WorkspaceStructureTask> {
     }
   }
 
-  /// Cancels any active Core preview reference and closes the task overlay.
   void cancel() {
     if (_saving) return;
     if (_preview case final preview?) {

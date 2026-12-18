@@ -7,7 +7,6 @@ import '../src/rust/api/workspace_draft.dart';
 import '../src/rust/api/workspace_save.dart';
 import '../src/rust/api/workspace_structure.dart';
 
-/// Immutable snapshot of controller state used to compute per-pane changes.
 class WorkspacePaneSnapshot {
   const WorkspacePaneSnapshot({
     this.start,
@@ -175,7 +174,6 @@ class WorkspaceControllerPanes {
     _snapshot = snapshot;
   }
 
-  /// Diffs [next] against the prior snapshot and notifies only affected panes.
   void sync(WorkspacePaneSnapshot next) {
     if (_disposed || identical(_snapshot, next)) return;
     final prev = _snapshot;
@@ -194,7 +192,6 @@ class WorkspaceControllerPanes {
     if (singleStageChanged) _singleStageActive.notify();
   }
 
-  /// Disposes all pane-scoped [ChangeNotifier] instances.
   void dispose() {
     if (_disposed) return;
     _disposed = true;

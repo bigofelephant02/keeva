@@ -93,8 +93,6 @@ fn text_preview<'a>(name: &str, bytes: &'a [u8]) -> Option<&'a str> {
     (!text.contains('\0')).then_some(text)
 }
 
-/// Access only while holding the state guard. Export must re-resolve this reference
-/// at the publication boundary after the system picker returns.
 pub(super) struct ResolvedAttachment<'a> {
     pub name: String,
     pub bytes: &'a [u8],

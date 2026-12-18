@@ -12,8 +12,6 @@ import 'remote_sources_outcome.dart';
 export 'remote_sources_outcome.dart'
     show RemoteActionOutcome, RemoteBusyKind, RemoteFolderPick, RemotePage;
 
-/// Coordinates remote connections, WebDAV credentials flow, and remote folder
-/// browsing against explicit Core submit resolution (`resolveRemoteSubmit`).
 class RemoteSourcesController extends ChangeNotifier {
   RemoteSourcesController({
     required this._host,

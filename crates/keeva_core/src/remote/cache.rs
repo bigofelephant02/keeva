@@ -209,7 +209,6 @@ impl RemoteCacheStore {
         }
     }
 
-    /// Serializes a valid, bounded index once.
     fn encode_index(index: &CacheIndex) -> Result<Vec<u8>, RemoteError> {
         if !index.valid() {
             return Err(RemoteError::Storage);
@@ -307,7 +306,6 @@ impl RemoteCacheStore {
         };
         next.entries.retain(|old| old.vault_id != entry.vault_id);
         next.entries.push(entry.clone());
-        // Validate the bounded index before writing any ciphertext.
         let index_data = Self::encode_index(&next)?;
         let new_path = self.dir.join(&entry.file_name);
         write_ciphertext(&new_path, bytes).map_err(|_| RemoteError::Storage)?;

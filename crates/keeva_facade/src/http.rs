@@ -23,8 +23,6 @@ const MAX_RESPONSE_HEADER_BLOCK_BYTES: usize = 64 * 1024;
 
 type RawHeader = (String, Zeroizing<Vec<u8>>);
 
-// Approved ring provider keeps the Android cross-build independent of AWS-LC.
-// This provider does not claim post-quantum support.
 #[allow(
     deprecated,
     reason = "ring is the approved cross-platform provider; no post-quantum support is claimed"
@@ -33,7 +31,6 @@ fn ring_provider() -> Arc<rustls::crypto::CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }
 
-/// Pooled single-hop HTTPS wire transport backed by `ureq` and `rustls`.
 pub(crate) struct UreqTransport {
     roots: RootCerts,
     use_system_proxy: bool,
@@ -1271,8 +1268,6 @@ mod tests {
         assert!(body.iter().all(|byte| *byte == 0x5a));
     }
 }
-// Test-only helper for crates/keeva_facade/src/http.rs.
-// Generated keys and request/response bytes must never be logged.
 #[cfg(test)]
 mod tls_fixture {
     use std::io::{self, Read, Write};
@@ -1482,8 +1477,6 @@ mod tls_fixture {
 
         if let Ok(connection) = rustls::ServerConnection::new(Arc::clone(config)) {
             let mut stream = rustls::StreamOwned::new(connection, socket);
-            // Expected TLS failures (unknown CA / wrong SAN) close this connection.
-            // The listener remains available for later requests.
             if let Ok(request) = read_request(&mut stream, stop) {
                 let index = {
                     let mut requests = lock(captured);
@@ -1498,7 +1491,6 @@ mod tls_fixture {
                     let _ = write_response(&mut stream, &response, stop);
                 }
             }
-            // None, incomplete requests and completed responses all close the socket.
             let _ = stream.sock.shutdown(Shutdown::Both);
         }
         let _ = lock(active).take();
@@ -1588,7 +1580,6 @@ mod tls_fixture {
             };
             let name = &line[..colon];
             if name.eq_ignore_ascii_case(b"transfer-encoding") {
-                // This fixture deliberately reads only Content-Length request bodies.
                 return Err(invalid_request());
             }
             if name.eq_ignore_ascii_case(b"content-length") {

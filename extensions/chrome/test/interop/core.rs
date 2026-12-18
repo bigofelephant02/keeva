@@ -73,7 +73,6 @@ fn extension_pairs_unlocks_and_releases_one_field_once() {
             .any(|effect| matches!(effect, Effect::ActivateWindow));
         fixture.run(reply);
         if activate && fixture.core.autofill_view().pairing.is_none() {
-            // Only the user at the simulated native window supplies the vault password.
             assert_eq!(fixture.core.access_view().phase, AccessPhase::Locked);
             fixture.unlock(&library, PASSWORD);
             assert_eq!(fixture.core.access_view().phase, AccessPhase::Unlocked);
@@ -159,7 +158,6 @@ fn unlocked_web_totp_fixture() -> (Fixture, String, String) {
     (fixture, session, source_entry)
 }
 
-/// Drive only public platform capabilities, withhold each file receipt in turn.
 struct AuthenticatedBindSave {
     effects: VecDeque<Effect>,
 }

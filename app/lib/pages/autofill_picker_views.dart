@@ -9,13 +9,11 @@ import 'access_feedback.dart';
 import 'auto_quick_unlock.dart';
 import 'unlock_page.dart';
 
-/// Direct primary display text projected by Core, with empty fallback.
 String autofillCandidatePrimaryLabel(SystemAutofillCandidateView item) {
   final primary = item.primaryDisplay?.trim();
   return (primary != null && primary.isNotEmpty) ? primary : '未命名条目';
 }
 
-/// Match-level badge text with optional TOTP suffix.
 String autofillMatchLabel(SystemAutofillCandidateView item) {
   final level = switch (item.matchLevel) {
     SystemAutofillMatchLevelView.app => '应用匹配',
@@ -26,7 +24,6 @@ String autofillMatchLabel(SystemAutofillCandidateView item) {
   return item.hasTotp ? '$level · 含验证码' : level;
 }
 
-/// Direct secondary display text projected by Core combined with match metadata.
 String autofillCandidateSubtitle(SystemAutofillCandidateView item) {
   final match = autofillMatchLabel(item);
   final secondary = item.secondaryDisplay?.trim();
@@ -35,7 +32,6 @@ String autofillCandidateSubtitle(SystemAutofillCandidateView item) {
       : match;
 }
 
-/// Locked-vault stage shown while the system autofill session awaits unlock.
 class AutofillUnlockView extends StatelessWidget {
   const AutofillUnlockView({
     super.key,
@@ -92,8 +88,6 @@ class AutofillUnlockView extends StatelessWidget {
   }
 }
 
-/// Unlocked candidate picker stage showing target origin, optional search bar,
-/// and Core-projected candidate entries.
 class AutofillCandidatePickerView extends StatelessWidget {
   const AutofillCandidatePickerView({
     super.key,

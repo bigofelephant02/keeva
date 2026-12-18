@@ -112,7 +112,6 @@ final class LocalIPC {
         guard deliver(.message(connectionId: connection.id, bytes: bytes), on: connection) else { return }
       }
     } catch {
-      // A rejected identity, truncated frame or I/O error closes this connection.
       return
     }
   }

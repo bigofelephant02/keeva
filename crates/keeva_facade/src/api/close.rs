@@ -290,7 +290,6 @@ mod tests {
         let clock = Arc::new(FakeClock(AtomicU64::new(50_000)));
         let local = Core::with_config_and_clock(CoreConfig::default(), clock.clone());
 
-        // 1. Window close coordination timeout revokes active pending request.
         let CloseCoordinationStepView::PromptWindow {
             request_id: r_win,
             scope,
@@ -330,7 +329,6 @@ mod tests {
             CloseReply::Cancel
         ));
 
-        // 2. Termination close coordination timeout and negative advance clear active state.
         let CloseCoordinationStepView::PromptWindow {
             request_id: r_sec, ..
         } = begin_close_coordination_with(

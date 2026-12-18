@@ -78,7 +78,6 @@ class ExternalUrlOpenerTest {
         monitor.close()
         assertEquals(1, registrar.unregisterCount)
 
-        // Events after close are ignored cleanly.
         monitor.onResume(isDeviceLocked = true)
         monitor.onStop()
         monitor.handleBroadcastAction(Intent.ACTION_SCREEN_OFF)

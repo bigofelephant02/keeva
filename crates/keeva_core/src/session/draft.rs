@@ -627,7 +627,6 @@ fn encode(value: &impl Serialize) -> Result<Zeroizing<Vec<u8>>, Error> {
 }
 
 fn encode_bounded(value: &impl Serialize, limit: usize) -> Result<Zeroizing<Vec<u8>>, Error> {
-    // Bound the serialized size as well as the size of each editable field.
     struct Buffer {
         bytes: Zeroizing<Vec<u8>>,
         overflow: bool,
@@ -731,7 +730,6 @@ impl Payload {
                 .iter()
                 .map(|step| step.pair_bytes + SNAPSHOT_FRAME_BYTES)
                 .sum::<usize>();
-            // Elements are comma separated; empty lists are already counted.
             total += bytes + steps.len().saturating_sub(1);
         }
         Ok(total)
@@ -791,7 +789,6 @@ impl Store {
         self.current_record(session, auth, revision).is_ok()
     }
 
-    #[allow(dead_code)]
     pub(super) fn save_origin(&self) -> Option<(bool, Uuid)> {
         self.record
             .as_ref()
@@ -1097,7 +1094,6 @@ impl Core {
         })
     }
 
-    /// Formal entry point sinking facade's default template and entry/group validation into Core.
     pub fn begin_draft_for(
         &self,
         session: &str,

@@ -135,7 +135,6 @@ fn receive_web_split_preserves_state_transitions_typed_upload_errors_and_clock()
     core.start(dir.path().into());
     let (mut conn, identity, mut client) = pair(&core, clock.clone());
 
-    // 1. Unavailable vault returns "unavailable".
     let begin_unavailable = send(
         &mut client,
         json!({
@@ -156,7 +155,6 @@ fn receive_web_split_preserves_state_transitions_typed_upload_errors_and_clock()
         "unavailable"
     );
 
-    // Unlock vault, then lock it to test Locked -> Unlock -> Resume -> Chunk -> Decode -> Cancel.
     crate::session::tests::unlock_fixture(
         &core,
         dir.path(),
@@ -226,7 +224,6 @@ fn receive_web_split_preserves_state_transitions_typed_upload_errors_and_clock()
         "webTotpReady"
     );
 
-    // Chunk 0 -> ack, Chunk 1 -> decode outside lock with FakeClock start.
     let chunk_0 = send(
         &mut client,
         json!({"type":"webTotpChunk","requestId":req_id(2),"index":0,"data":"AQ"}),
@@ -247,7 +244,6 @@ fn receive_web_split_preserves_state_transitions_typed_upload_errors_and_clock()
     assert_eq!(decode.started_monotonic_ms, 1_250);
     assert_eq!(decode.bytes.as_slice(), &[1, 2, 3]);
 
-    // Cancel clears active capture and emits cancelled wire response.
     let cancel = send(&mut client, json!({"type":"cancel","requestId":req_id(2)}));
     let step = conn.receive(&cancel, &identity, &core, now).unwrap();
     assert_eq!(
@@ -255,7 +251,6 @@ fn receive_web_split_preserves_state_transitions_typed_upload_errors_and_clock()
         "cancelled"
     );
 
-    // Open state: typed Upload errors map to exact wire codes; monotonic timeout works.
     for (seq, total, mime, expected) in [
         (3, 2_097_153usize, "image/png", "tooLarge"),
         (4, 1usize, "image/gif", "unsupportedFormat"),
@@ -348,7 +343,6 @@ fn web_totp_bind_view_and_can_save_project_exact_core_save_validation() {
     );
     let (mut conn, identity, mut client) = pair(&core, clock.clone());
 
-    // Start a cross-site iframe capture so NewLogin also tests cross_site_confirmed gate.
     let mut cross_ctx = ctx();
     cross_ctx["frameId"] = json!(1);
     cross_ctx["documentId"] = json!("iframe-doc");
@@ -391,7 +385,6 @@ fn web_totp_bind_view_and_can_save_project_exact_core_save_validation() {
     let view = conn.web_view(&core, now as i64).unwrap();
     assert!(matches!(view.phase, WebTotpBindPhase::PendingConfirm));
     assert!(view.cross_site_iframe);
-    // Must NOT disable pending actions that merely await user input or confirmation checkboxes.
     assert!(view.can_save);
 
     let existing = &view.entries[0];
@@ -421,7 +414,6 @@ fn web_totp_bind_view_and_can_save_project_exact_core_save_validation() {
         now,
     ));
 
-    // NewLogin validation matches confirm_web validator without divergence.
     let empty_title = WebTotpBindConfirm {
         bind_id: view.bind_id.clone(),
         target: WebTotpBindTarget::NewLogin {
@@ -466,7 +458,6 @@ fn web_totp_bind_view_and_can_save_project_exact_core_save_validation() {
         now,
     ));
 
-    // Active edit draft blocks saving via shared `eligible` check.
     let ws = core.workspace_start(1).unwrap().session;
     let _draft = core
         .begin_draft(
@@ -481,7 +472,6 @@ fn web_totp_bind_view_and_can_save_project_exact_core_save_validation() {
     assert!(!blocked_view.can_save);
     assert!(!conn.can_save_web(&core, &valid_new, now));
 
-    // ReadOnly target also projects can_save == false.
     core.with(|s| {
         s.unlocked.as_mut().unwrap().drafts = Default::default();
         s.access.target.as_mut().unwrap().read_only = true;
@@ -490,7 +480,6 @@ fn web_totp_bind_view_and_can_save_project_exact_core_save_validation() {
     assert!(!ro_view.can_save);
     assert!(!conn.can_save_web(&core, &valid_new, now));
 
-    // Expired capture lifetime projects can_save == false.
     core.with(|s| {
         s.access.target.as_mut().unwrap().read_only = false;
     });

@@ -68,7 +68,6 @@ List<Widget> buildShellGeneratorOverlay({
   ),
 ];
 
-/// Displays transient shell toast feedback for non-lifecycle Core events.
 void showShellEventToast(
   BuildContext context,
   EventView event, {

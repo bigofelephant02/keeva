@@ -100,34 +100,28 @@ class AutofillEngineCacheTest {
         assertEquals(1, created.size)
         assertTrue(signals.registered)
 
-        // Activity finishes with "done": keeps engine warm for 60s.
         cache.release(first.lease, reusable = true)
         assertFalse(created[0].destroyed)
         assertTrue(scheduler.hasPending())
 
-        // At 59,999ms engine is still warm.
         scheduler.advanceBy(59_999L)
         assertFalse(created[0].destroyed)
         assertTrue(scheduler.hasPending())
 
-        // Second Activity acquires within TTL -> cancels idle timer and reuses same handle.
         val second = cache.acquire { FakeEngineHandle(2).also(created::add) }
         assertTrue(second.isWarm)
         assertSame(first.handle, second.handle)
         assertEquals(1, created.size)
         assertFalse(scheduler.hasPending())
 
-        // Release reusable again -> new 60s TTL countdown starts.
         cache.release(second.lease, reusable = true)
         scheduler.advanceBy(59_999L)
         assertFalse(created[0].destroyed)
 
-        // Crossing 60,000ms evicts, destroys engine, and unregisters signals.
         scheduler.advanceBy(1L)
         assertTrue(created[0].destroyed)
         assertFalse(signals.registered)
 
-        // Next acquire allocates a brand-new engine.
         val third = cache.acquire { FakeEngineHandle(3).also(created::add) }
         assertFalse(third.isWarm)
         assertNotSame(first.handle, third.handle)
@@ -148,14 +142,12 @@ class AutofillEngineCacheTest {
             signalRegistrar = signals,
         )
 
-        // Cancel / Locked / failure exit must not stay cached.
         val lease1 = cache.acquire { FakeEngineHandle(1).also(created::add) }
         cache.release(lease1.lease, reusable = false)
         assertTrue(created[0].destroyed)
         assertFalse(scheduler.hasPending())
         assertFalse(signals.registered)
 
-        // Overlapping retire() (e.g., inside cancelFill before Activity.onDestroy) prevents reuse.
         val lease2 = cache.acquire { FakeEngineHandle(2).also(created::add) }
         cache.retire(lease2.lease)
         assertFalse(created[1].destroyed) // Still attached until Activity #2 finishes onDestroy.
@@ -164,7 +156,6 @@ class AutofillEngineCacheTest {
         assertFalse(lease3.isWarm)
         assertNotSame(lease2.handle, lease3.handle)
 
-        // Now retired lease2 finishes onDestroy -> destroys E2 without disturbing E3.
         cache.release(lease2.lease, reusable = true)
         assertTrue(created[1].destroyed)
         assertFalse(created[2].destroyed)
@@ -183,34 +174,29 @@ class AutofillEngineCacheTest {
             signalRegistrar = signals,
         )
 
-        // Below TRIM_MEMORY_UI_HIDDEN must NOT evict idle cached engine.
         val a1 = cache.acquire { FakeEngineHandle(1).also(created::add) }
         cache.release(a1.lease, reusable = true)
         signals.dispatchTrim(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN - 1)
         assertFalse(created[0].destroyed)
         assertTrue(scheduler.hasPending())
 
-        // TRIM_MEMORY_UI_HIDDEN (>= UI_HIDDEN) immediately evicts idle engine.
         signals.dispatchTrim(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
         assertTrue(created[0].destroyed)
         assertFalse(scheduler.hasPending())
         assertFalse(signals.registered)
 
-        // onLowMemory immediately evicts idle engine.
         val a2 = cache.acquire { FakeEngineHandle(2).also(created::add) }
         cache.release(a2.lease, reusable = true)
         signals.dispatchLowMemory()
         assertTrue(created[1].destroyed)
         assertFalse(signals.registered)
 
-        // ACTION_SCREEN_OFF immediately evicts idle engine.
         val a3 = cache.acquire { FakeEngineHandle(3).also(created::add) }
         cache.release(a3.lease, reusable = true)
         signals.dispatchScreenOff()
         assertTrue(created[2].destroyed)
         assertFalse(signals.registered)
 
-        // Signal firing while engine is active defers eviction to release (even if reusable=true).
         val active = cache.acquire { FakeEngineHandle(4).also(created::add) }
         signals.dispatchScreenOff()
         assertFalse(created[3].destroyed)
@@ -231,23 +217,19 @@ class AutofillEngineCacheTest {
         )
 
         val lease1 = cache.acquire { FakeEngineHandle(1).also(created::add) }
-        // Activity 1 is STILL active (currentLease != null): Activity 2 must NOT share Activity 1's engine.
         val lease2 = cache.acquire { FakeEngineHandle(2).also(created::add) }
         assertFalse(lease2.isWarm)
         assertNotSame(lease1.handle, lease2.handle)
         assertEquals(2, created.size)
-        // Old handle stays alive until old Activity finishes detaching.
         assertFalse(created[0].destroyed)
         assertFalse(created[1].destroyed)
 
-        // Late old release (even with reusable=true) destroys ONLY retired handle 1, never current handle 2.
         cache.release(lease1.lease, reusable = true)
         assertTrue(created[0].destroyed)
         assertFalse(created[1].destroyed)
         assertFalse(scheduler.hasPending())
         assertTrue(signals.registered)
 
-        // Idle-success release of current lease 2 caches handle 2 for warm reuse.
         cache.release(lease2.lease, reusable = true)
         assertFalse(created[1].destroyed)
         assertTrue(scheduler.hasPending())
@@ -278,7 +260,6 @@ class AutofillEngineCacheTest {
         cache.release(lease.lease, reusable = true)
         signals.dispatchScreenOff()
 
-        // Destruction was queued on mainDispatcher rather than executing directly on caller thread.
         assertFalse(created[0].destroyed)
         assertEquals(1, queuedDestroy.size)
 

@@ -9,8 +9,6 @@ import 'native_menu.dart';
 import 'remote_sources_controller.dart' show RemoteFolderPick;
 import 'shared/workspace_menu_port.dart';
 
-/// Coordinates UI/modal shell state and native menu/close queries without
-/// accessing private workspace internals or duplicating Core business state.
 class AppShellCoordinator extends ChangeNotifier {
   AppShellCoordinator({
     AccessView Function()? readAccess,

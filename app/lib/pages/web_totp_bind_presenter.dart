@@ -9,8 +9,6 @@ import '../ui/ui.dart';
 import '../theme/theme.dart';
 import 'web_totp_bind.dart';
 
-/// Presents one pending Rust web TOTP bind via small callbacks and the Core
-/// projection, without depending on `AppShellState` internals.
 class WebTotpBindPresenter {
   WebTotpBindPresenter({
     required this._host,

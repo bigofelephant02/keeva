@@ -379,7 +379,6 @@ test('broker tracks latest non-terminal webTotpView and clears it on terminal st
   f.release();
   await flush();
   assert.equal(f.broker.activeWebTotpView(), null);
-  // Stale context from first binding cannot cancel a newer binding; restored context can cancel its own.
   assert.equal((await f.broker.beginWebTotp(target, 'popup-3')).status, 'webTotpLocked');
   assert.equal(f.broker.cancelWebTotp('popup-1').status, 'cancelled');
   assert.deepEqual(f.broker.activeWebTotpView(), { status: 'webTotpLocked' });
@@ -393,7 +392,6 @@ test('upload and capture timeout at 15s, cleared on locked and pending so Core o
   t.after(() => { globalThis.createImageBitmap = original; });
   t.mock.timers.enable({ apis: ['setTimeout'] });
 
-  // 1. Capture hang times out at 15,000ms (not 120,000ms).
   {
     const f = fixture();
     let releaseCapture;
@@ -409,7 +407,6 @@ test('upload and capture timeout at 15s, cleared on locked and pending so Core o
     assert.equal((await pending).status, 'cancelled');
   }
 
-  // 2. Locked clears timer across long wait; unlock re-arms 15s upload timer; pending clears timer again.
   {
     const f = fixture();
     let resolveChunk;
@@ -437,7 +434,6 @@ test('upload and capture timeout at 15s, cleared on locked and pending so Core o
     assert.equal((await unlocked).status, 'cancelled');
   }
 
-  // 3. Pending interactive confirmation has no broker timer even past 120,000ms.
   {
     const f = fixture();
     assert.equal((await f.broker.beginWebTotp({ tabId: 7, frameId: 0, documentId: 'original' }, 'popup')).status, 'webTotpPending');
@@ -469,7 +465,6 @@ test('plain invalidate cancels both ordinary requests and active webTotp while i
   globalThis.createImageBitmap = async () => ({ width: 128, height: 128, close() {} });
   t.after(() => { globalThis.createImageBitmap = original; });
 
-  // 1. Plain invalidate cancels both ordinary and webTotp flows.
   {
     const f = fixture();
     const ordinarySender = {
@@ -497,7 +492,6 @@ test('plain invalidate cancels both ordinary requests and active webTotp while i
     assert.equal(f.views.at(-1).status, 'cancelled');
   }
 
-  // 2. Non-numeric or out-of-range TOTP release fails protocol isValidTotpCode check before page fill.
   for (const badCode of ['12345', '123456789', '12345a']) {
     const f = fixture();
     let reqId;

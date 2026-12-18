@@ -1,7 +1,3 @@
-/// Keeva 共享组件（docs/ui.md「设计来源与 token 规则」）。
-///
-/// 页面只用这里的交互组件。组件用组合封装，不继承 Material 组件：
-/// 尺寸全部来自 design/tokens.json，调用方不能覆盖高度、内边距和状态反馈。
 library;
 
 export 'src/k_chrome.dart';

@@ -122,7 +122,6 @@ class _AmbientPainter extends CustomPainter {
   }
 
   void _paintOrbs(Canvas canvas) {
-    // 按 H5 的窗口比例绘制椭圆。第一层主色最后绘制。
     if (kind == _CanvasKind.workspace) {
       _drawWash(
         canvas,

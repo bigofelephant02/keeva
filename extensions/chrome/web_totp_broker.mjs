@@ -281,7 +281,6 @@ export class WebTotpBroker {
         }
       }
       // The authenticated release proves save. Failed fill never requests a second save.
-      // Revoked requests cannot publish over a newer binding's global status.
       if (this.webTotp !== req) return;
       this.webTotp = undefined;
       this.clearTimer(req);

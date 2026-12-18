@@ -67,7 +67,6 @@ impl Authorization {
             if !fields.insert(name.to_string()) {
                 return Err(RemoteError::InvalidResponse);
             }
-            // Query order is irrelevant. Secret values move into zeroizing buffers.
             match name.as_ref() {
                 "state" => state = Some(Zeroizing::new(value.into_owned())),
                 "code" => code = Some(Zeroizing::new(value.into_owned())),

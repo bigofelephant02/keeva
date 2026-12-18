@@ -7,7 +7,6 @@
 use std::{fmt, time::Duration};
 use zeroize::Zeroizing;
 
-/// Methods accepted by the shared Rust HTTP transport.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HttpMethod {
     Get,
@@ -71,7 +70,6 @@ impl fmt::Debug for HttpResponse {
     }
 }
 
-/// Failures reported by the shared Rust HTTP transport.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HttpError {
     InvalidUrl,
@@ -816,7 +814,6 @@ mod tests {
             crate::MAX_DATABASE_BYTES as u64
         );
 
-        // connect_timeout clamped to 120_000 and bounded by remaining total_timeout
         let transport2 = FakeTransport::new();
         transport2.push(Ok(wire_response(200, &[], b"ok")));
         let mut req2 = base_request("https://example.test/vault.kdbx");
@@ -827,7 +824,6 @@ mod tests {
         assert_eq!(recorded2[0].connect_timeout, Duration::from_millis(5_000));
         assert_eq!(recorded2[0].io_timeout, Duration::from_millis(5_000));
 
-        // Post-send elapsed >= total_budget_ms rejects with Timeout (or OutcomeUncertain if mutating)
         for mutating in [false, true] {
             let clock = std::sync::Arc::new(FakeClock::new(1_000));
             let clock_for_wire = clock.clone();
@@ -852,7 +848,6 @@ mod tests {
     fn outbound_url_header_limits_syntax_and_identity_encoding_are_enforced_before_send() {
         let clock = FakeClock::new(0);
 
-        // Plaintext HTTP & embedded credentials rejected even when mutating
         for (url, expected) in [
             ("http://127.0.0.1/vault", HttpError::PlaintextDisallowed),
             (
@@ -868,7 +863,6 @@ mod tests {
             assert!(transport.recorded().is_empty());
         }
 
-        // 33 caller headers rejected with TooLarge; 32 allowed
         let transport_33 = FakeTransport::new();
         let mut req_33 = base_request("https://example.test/vault");
         req_33.headers = (0..33)
@@ -894,7 +888,6 @@ mod tests {
             .collect();
         assert!(execute(req_32, &transport_32, &clock).0.is_ok());
 
-        // Header > 8 KiB rejected with TooLarge; exact 8 KiB allowed
         let transport_big = FakeTransport::new();
         let mut req_big = base_request("https://example.test/vault");
         req_big.headers.push(HttpHeader {
@@ -916,7 +909,6 @@ mod tests {
         });
         assert!(execute(req_exact, &transport_exact, &clock).0.is_ok());
 
-        // Invalid header name / CRLF value rejected with InvalidUrl
         for (name, value) in [("", "v"), ("X Bad", "v"), ("X-Ok", "line1\r\nInjected: 1")] {
             let transport = FakeTransport::new();
             let mut req = base_request("https://example.test/vault");
@@ -931,7 +923,6 @@ mod tests {
             assert!(transport.recorded().is_empty());
         }
 
-        // Caller Accept-Encoding stripped and forced to identity
         let transport_enc = FakeTransport::new();
         transport_enc.push(Ok(wire_response(200, &[], b"ok")));
         let mut req_enc = base_request("https://example.test/vault");
@@ -1023,7 +1014,6 @@ mod tests {
         );
         assert_eq!(res.headers[4].value.as_str(), r#"{"id":"id:1"}"#);
 
-        // Non-UTF8 allowlisted header fails with Network (or OutcomeUncertain when mutating)
         for mutating in [false, true] {
             let transport = FakeTransport::new();
             transport.push(Ok(wire_response(200, &[("ETag", &[0xFF, 0xFE])], b"")));
@@ -1042,7 +1032,6 @@ mod tests {
     fn content_length_validation_and_post_response_body_errors_preserve_uncertainty_and_detail() {
         let clock = FakeClock::new(0);
 
-        // Bad / conflicting / mismatched Content-Length
         for headers in [
             vec![("Content-Length", b"abc".as_slice())],
             vec![("Content-Length", b"".as_slice())],
@@ -1068,7 +1057,6 @@ mod tests {
             }
         }
 
-        // Body read error during streaming converts even BeforeSend to OutcomeUncertain on mutating writes while keeping detail
         let detail = SystemErrorDetail::new(SystemErrorDomain::Tls, 7);
         for mutating in [false, true] {
             let transport = FakeTransport::new();
@@ -1152,7 +1140,6 @@ mod tests {
                 .any(|(k, v)| k == "Authorization" && v == "Bearer same-origin")
         );
 
-        // Fifth redirect (hop 5) is allowed when returning 200; sixth redirect returns TooManyRedirects unread
         let transport5 = FakeTransport::new();
         for hop in 0..5 {
             transport5.push(Ok(HttpWireResponse {
@@ -1179,7 +1166,6 @@ mod tests {
         );
         assert_eq!(transport5.recorded().len(), 6);
 
-        // AfterSend retains detail while converting kind to OutcomeUncertain for writes
         let tls_detail = SystemErrorDetail::new(SystemErrorDomain::Tls, 42);
         for mutating in [false, true] {
             let t = FakeTransport::new();
@@ -1314,7 +1300,6 @@ mod tests {
     fn response_budget_accepts_exact_limit_and_rejects_known_or_chunked_overflow() {
         let clock = FakeClock::new(0);
 
-        // Known Content-Length > cap rejects before reading body
         let transport_known = FakeTransport::new();
         transport_known.push(Ok(HttpWireResponse {
             status: 200,
@@ -1328,7 +1313,6 @@ mod tests {
             Err(HttpError::TooLarge)
         );
 
-        // Chunked / unknown-length > cap rejects during streaming
         let transport_chunked = FakeTransport::new();
         transport_chunked.push(Ok(HttpWireResponse {
             status: 200,
@@ -1342,7 +1326,6 @@ mod tests {
             Err(HttpError::TooLarge)
         );
 
-        // Exact budget accepted
         for with_length in [false, true] {
             let transport = FakeTransport::new();
             let headers = if with_length {
@@ -1519,7 +1502,6 @@ mod tests {
 
     #[test]
     fn total_deadline_spans_redirects_and_mid_body_reads_and_mutating_disconnect_is_uncertain() {
-        // Redirect loop exhausts total deadline before hop 2
         let clock = std::sync::Arc::new(FakeClock::new(0));
         let clock_for_wire = clock.clone();
         let slow_redirect = FakeTransport::new();
@@ -1540,7 +1522,6 @@ mod tests {
         );
         assert_eq!(slow_redirect.recorded().len(), 2);
 
-        // Mid-stream body read deadline expiry
         struct ClockAdvancingBody {
             clock: std::sync::Arc<FakeClock>,
             step: usize,
@@ -1585,7 +1566,6 @@ mod tests {
             assert_eq!(execute(req, &t, clock.as_ref()).0, Err(expected));
         }
 
-        // Disconnect after mutating send is OutcomeUncertain
         let disconnected = FakeTransport::new();
         disconnected.push(Err(HttpWireFailure::AfterSend {
             kind: HttpError::Network,
@@ -1624,7 +1604,6 @@ mod tests {
             );
         }
 
-        // 32 allowed + extra unlisted headers succeeds
         let transport_32 = FakeTransport::new();
         let mut headers_32: Vec<_> = (0..32)
             .map(|_| ("ETag".to_owned(), Zeroizing::new(b"ok".to_vec())))
@@ -1717,7 +1696,6 @@ mod tests {
             assert_eq!(t.recorded().len(), 1);
         }
 
-        // Proven BeforeSend failures retain original error class even when mutating
         for (kind, detail) in [
             (
                 HttpError::Tls,

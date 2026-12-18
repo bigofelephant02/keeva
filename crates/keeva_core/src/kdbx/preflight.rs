@@ -333,7 +333,6 @@ mod tests {
     }
 
     fn header(kdf: &[u8]) -> Vec<u8> {
-        // Preflight starts after version validation; authentication is a separate layer.
         let mut out = vec![0; 12];
         field(&mut out, 2, &[0; 16]);
         field(&mut out, 3, &[0; 4]);
@@ -441,7 +440,6 @@ mod tests {
         assert_eq!(check(&huge), Err(CoreError::ResourceLimit));
         let mut at_limit = vec![0; 12];
         field(&mut at_limit, 1, &vec![0; MAX_HEADER_BYTES - 17]);
-        // Even a zero-length next field must not exceed the total header budget.
         field(&mut at_limit, 0, &[]);
         assert_eq!(check(&at_limit), Err(CoreError::ResourceLimit));
         let mut many = vec![0; 12];

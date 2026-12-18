@@ -10,7 +10,6 @@ import 'shared/core_labels.dart';
 import 'shared/entry_visuals.dart';
 import 'workspace_draft_fields.dart';
 
-/// Focus nodes owned by [WorkspaceDraftEditorState] across sections.
 class DraftEditorFocus {
   final title = FocusNode();
   final form = FocusScopeNode();
@@ -41,7 +40,6 @@ class DraftEditorFocus {
   }
 }
 
-/// Entry badge, title field, group selector, and template switcher header.
 class WorkspaceDraftIdentity extends StatelessWidget {
   const WorkspaceDraftIdentity({
     super.key,

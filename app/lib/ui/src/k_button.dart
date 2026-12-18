@@ -434,7 +434,6 @@ class KSpinner extends StatelessWidget {
         dimension: size ?? ui.metrics.buttonIcon,
         child: CircularProgressIndicator(
           strokeWidth: KStroke.progress,
-          // 减少动态效果时静止为 3/4 圆环。
           value: MediaQuery.disableAnimationsOf(context)
               ? KControlShared.reducedMotionSpinner
               : null,

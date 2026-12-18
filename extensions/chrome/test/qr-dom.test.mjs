@@ -236,7 +236,6 @@ test('scanner uses BarcodeDetector fast path, caches non-TOTP/tainted elements, 
   assert.equal(detectCalls.length, 2);
   assert.equal(remoteCalls, 0);
 
-  // Second pass with unchanged signatures skips tainted and cached non-TOTP images.
   const second = await scanner.scan(null, new WeakMap());
   assert.equal(second.target, null);
   assert.equal(detectCalls.length, 2);
@@ -276,13 +275,11 @@ test('scanner falls back to probeRemote when BarcodeDetector is absent and handl
   assert.equal(probes.length, 1);
   assert.equal(probes[0].luma.every((b) => b === 0), true, 'luma must be zeroed after probe');
 
-  // Unchanged pixel hash skips probeRemote on retry 2 and stops followups after 2 checks.
   const pass2 = await scanner.scan(null, new WeakMap());
   assert.equal(pass2.target, null);
   assert.equal(pass2.needsFollowup, false);
   assert.equal(probes.length, 1);
 
-  // Signature change (canvas resize) resets cache and triggers new probe.
   canvas.width = 220;
   canvas.pixelValue = 99;
   const pass3 = await scanner.scan(null, new WeakMap());

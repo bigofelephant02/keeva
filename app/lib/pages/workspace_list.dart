@@ -10,7 +10,6 @@ import 'workspace_list_rows.dart';
 import 'workspace_models.dart';
 import 'workspace_text_layout.dart';
 
-/// Middle entry and subgroup list pane backed by Core browse projections.
 class WorkspaceEntryList extends StatefulWidget {
   const WorkspaceEntryList({
     super.key,

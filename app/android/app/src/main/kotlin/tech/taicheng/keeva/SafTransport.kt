@@ -186,10 +186,8 @@ internal class ContentResolverSafTransport(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
             } catch (_: Throwable) {
-                // Best-effort release.
             }
         } catch (_: Throwable) {
-            // Best-effort release.
         }
     }
 
@@ -367,7 +365,6 @@ internal class ContentResolverSafTransport(
                 DocumentsContract.deleteDocument(contentResolver, uri)
             }
         } catch (_: Throwable) {
-            // Best-effort delete for unused 0-byte placeholder.
         }
     }
 }

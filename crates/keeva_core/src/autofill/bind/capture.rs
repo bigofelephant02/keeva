@@ -166,13 +166,7 @@ impl Connection {
             }
         };
         let lifetime = Lifetime::new(now, Arc::clone(&self.clock));
-        let Some(StagedBegin {
-            epoch,
-            snapshot,
-            library,
-            phase,
-            response,
-        }) = self.stage_begin_phase(
+        let Some(staged) = self.stage_begin_phase(
             identity,
             state,
             dispatch,
@@ -186,19 +180,15 @@ impl Connection {
         else {
             return Ok(());
         };
-        let capture = build_capture(
+        let has_snapshot = staged.snapshot.is_some();
+        let (capture, response) = build_capture(
             req.request_id.clone(),
             req.context,
             req.page_url,
-            epoch,
-            snapshot,
-            library,
             lifetime.clone(),
-            phase,
+            staged,
         )?;
-        if snapshot.is_some()
-            && let Err(error) = eligible(state, &capture, now, false)
-        {
+        if has_snapshot && let Err(error) = eligible(state, &capture, now, false) {
             return self.web_error(identity, state, dispatch, &req.request_id, error);
         }
         self.web_totp = Some(capture);
@@ -447,35 +437,34 @@ struct StagedBegin {
     response: Response<'static>,
 }
 
-#[allow(clippy::too_many_arguments)]
 fn build_capture(
     id: String,
     context: crate::autofill::requests::Context,
     page_url: String,
-    epoch: u64,
-    snapshot: Option<u64>,
-    library: String,
     lifetime: Lifetime,
-    phase: Phase,
-) -> Result<Capture, ChannelError> {
+    staged: StagedBegin,
+) -> Result<(Capture, Response<'static>), ChannelError> {
     let Some(bind_id) = nonce() else {
         return Err(ChannelError);
     };
-    Ok(Capture {
-        id,
-        bind_id,
-        context,
-        page_url,
-        epoch,
-        snapshot,
-        library,
-        lifetime,
-        phase,
-        prepared: None,
-        issuer: None,
-        account: String::new(),
-        digits: 6,
-        period: 30,
-        revocation: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
-    })
+    Ok((
+        Capture {
+            id,
+            bind_id,
+            context,
+            page_url,
+            epoch: staged.epoch,
+            snapshot: staged.snapshot,
+            library: staged.library,
+            lifetime,
+            phase: staged.phase,
+            prepared: None,
+            issuer: None,
+            account: String::new(),
+            digits: 6,
+            period: 30,
+            revocation: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
+        },
+        staged.response,
+    ))
 }

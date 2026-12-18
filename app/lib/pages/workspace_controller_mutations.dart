@@ -15,7 +15,6 @@ import 'workspace_controller_state.dart';
 import 'workspace_reader_media.dart';
 import 'workspace_structure.dart';
 
-/// Owns host change subscriptions, drafts, task panels, structure undo, and saving.
 class WorkspaceMutationCoordinator {
   WorkspaceMutationCoordinator(this._store, this._browse);
 
@@ -61,7 +60,6 @@ class WorkspaceMutationCoordinator {
     }
   }
 
-  // W-09: 网页绑定验证码保存后，立即刷新列表和同条目详情。
   void _onHostEvent(EventView event) {
     if (_store.disposed || _store.start == null) return;
     if (event is EventView_Save && event.event is SaveEventView_WebTotpSaved) {

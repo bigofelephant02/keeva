@@ -1,4 +1,3 @@
-// Rust owns operation rules and tokens. This host transports effects and receipts.
 import 'dart:async';
 import 'dart:collection';
 
@@ -119,7 +118,6 @@ class EffectHost {
     _disposers.add(disposer);
   }
 
-  /// Registers the active window drop context until its owner releases it.
   VoidCallback pushDropContext(
     DropContextView context, {
     void Function(Future<List<EventView>> task)? onDrop,

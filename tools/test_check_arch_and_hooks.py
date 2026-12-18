@@ -18,15 +18,15 @@ for _path in (ROOT / 'tools', ROOT / '.agents' / 'hooks'):
     if _text not in sys.path:
         sys.path.insert(0, _text)
 
-import check_arch  # noqa: E402
-import gen_tokens  # noqa: E402
-import post_tool_use  # noqa: E402
-import pre_tool_use  # noqa: E402
+import check_arch
+import gen_tokens
+import post_tool_use
+import pre_tool_use
 if (ROOT / '.agents/hooks/session_start.py').is_file():
-    import session_start  # noqa: E402
+    import session_start
 else:
     session_start = None
-import stop_check  # noqa: E402
+import stop_check
 
 
 def _write(base: Path, rel: str, content: str = '') -> Path:
@@ -113,7 +113,6 @@ class CheckArchTest(unittest.TestCase):
         )
         self.assertEqual(check_arch.check_source('app/lib/pages/sample.dart', commented), [])
 
-        # Raw string ending with backslash r'\' must not swallow subsequent code.
         after_raw_backslash = (
             "const backslash = r'\\';\n"
             "const tripleRaw = r'''\\''';\n"
@@ -138,7 +137,6 @@ class CheckArchTest(unittest.TestCase):
                 problems = check_arch.check_source(rel, bad_http)
                 self.assertEqual(len(problems), 2, problems)
 
-        # Generated FRB and *.g.dart files remain exempt.
         self.assertEqual(check_arch.check_source('app/lib/src/rust/frb_generated.dart', bad_http), [])
         self.assertEqual(check_arch.check_source('app/lib/theme/tokens.g.dart', bad_http), [])
 
@@ -167,7 +165,6 @@ class CheckArchTest(unittest.TestCase):
         self.assertEqual(len(check_arch.check_source('app/lib/pages/sub/autofill_picker.dart', fill_import)), 1)
         self.assertEqual(len(check_arch.check_source('app/lib/pages/app_shell.dart', other_import)), 1)
 
-        # Shared UI boundary: only app/lib/ui/src/k_chrome.dart may import platform_channel.dart.
         self.assertEqual(
             check_arch.check_source('app/lib/ui/src/k_chrome.dart', "import '../../platform/platform_channel.dart';\n"),
             [],
@@ -267,7 +264,6 @@ class CheckArchTest(unittest.TestCase):
         self.assertEqual(len(check_arch.check_source('app/windows/runner/net.hxx', 'InternetConnectW(0);\n')), 1)
 
     def test_all_platform_zero_skip_static_gate(self):
-        # 1. Rust
         rs_bad = (
             '// #[ignore]\n'
             'const S: &str = "#[ignore]";\n'
@@ -279,7 +275,6 @@ class CheckArchTest(unittest.TestCase):
         self.assertEqual(len(check_arch.check_source('extensions/chrome/crypto/wasm/src/lib.rs', rs_bad)), 2)
         self.assertEqual(check_arch.count_test_skips('extensions/chrome/crypto/wasm/src/lib.rs', rs_bad), 2)
 
-        # 2. Dart
         dart_bad = "test('x', () {}, skip: true);\n"
         self.assertEqual(len(check_arch.check_source('app/test/foo_test.dart', dart_bad)), 1)
         self.assertEqual(len(check_arch.check_source('app/integration_test/foo_test.dart', dart_bad)), 1)
@@ -291,15 +286,12 @@ class CheckArchTest(unittest.TestCase):
             [],
         )
 
-        # 3. Swift
         swift_bad = 'func testA() throws { throw XCTSkip("no") }\n'
         self.assertEqual(len(check_arch.check_source('app/macos/PlatformContractsTests/A.swift', swift_bad)), 1)
 
-        # 4. Kotlin
         kt_bad = '@Ignore("todo")\n@Disabled\nfun testA() {}\n'
         self.assertEqual(len(check_arch.check_source('app/android/app/src/test/kotlin/A.kt', kt_bad)), 2)
 
-        # 5. Node extension tests
         mjs_bad = (
             'test.skip("a", () => {});\n'
             'it.skip("b", () => {});\n'
@@ -308,7 +300,6 @@ class CheckArchTest(unittest.TestCase):
         )
         self.assertEqual(len(check_arch.check_source('extensions/chrome/test/a.test.mjs', mjs_bad)), 4)
 
-        # 6. Windows C++ native tests
         cpp_bad = 'const int n = 1\'000\'000;\nTEST(Host, Case) { GTEST_SKIP() << "todo"; }\nconst int m = 2\'000;\n// GTEST_SKIP()\n'
         self.assertEqual(len(check_arch.check_source('app/windows/tests/host_test.cxx', cpp_bad)), 1)
 
@@ -339,7 +330,6 @@ class CheckArchTest(unittest.TestCase):
             )
             self.assertEqual(check_arch.check_inventory(tmp), [])
 
-            # Strings present in contract.rs or outside CAPABILITIES must NOT be accepted!
             _write(
                 tmp,
                 'app/lib/platform/platform_channel.dart',
@@ -391,7 +381,6 @@ class CheckArchTest(unittest.TestCase):
             _write(tmp, 'crates/keeva_platform/src/lib.rs', 'pub const CAPABILITIES: &[&str] = &[];\n')
             _write(tmp, 'app/lib/platform/platform_channel.dart', '')
 
-            # Agent hygiene guard: AGENTS.md byte budget, no SessionStart injection, no unverified SKILL.md.
             _write(tmp, 'AGENTS.md', 'x' * (check_arch.MAX_AGENTS_MD_BYTES + 1))
             _write(
                 tmp,
@@ -405,7 +394,6 @@ class CheckArchTest(unittest.TestCase):
             self.assertTrue(any('SessionStart' in p for p in hygiene))
             self.assertTrue(any('.agents/skills/demo/SKILL.md' in p for p in hygiene))
 
-            # Incremental main on .agents/hooks.json and AGENTS.md must also catch hygiene regressions.
             inc_out = io.StringIO()
             with contextlib.redirect_stdout(inc_out):
                 inc_code = check_arch.main(['.agents/hooks.json'], root=tmp)
@@ -731,7 +719,6 @@ class PreToolUseHookTest(unittest.TestCase):
                 self._eval('run_command', {'CommandLine': 'git commit --message="mention .signing.env"'}),
                 {'decision': 'allow'},
             )
-            # git commit -F / --file must NOT be treated like -m prose!
             for bad_commit in (
                 'git commit -F .env',
                 'git commit --file=.env',
@@ -758,7 +745,6 @@ class PreToolUseHookTest(unittest.TestCase):
                 )
 
     def test_subshells_substitutions_globs_inline_scripts_and_lazy_mcp(self):
-        # 1. Subshell & command/process substitution secret/outside vault denies
         for cmd in (
             '(cat .env)',
             '(cd /tmp && cat real.kdbx)',
@@ -770,7 +756,6 @@ class PreToolUseHookTest(unittest.TestCase):
             with self.subTest(subshell_deny=cmd):
                 self.assertEqual(self._eval('run_command', {'CommandLine': cmd})['decision'], 'deny')
 
-        # 2. Subshell risky ops & non-secret command substitutions degrade to force_ask
         for cmd in (
             '(sudo rm -rf app)',
             'echo "$(whoami)"',
@@ -783,13 +768,11 @@ class PreToolUseHookTest(unittest.TestCase):
                 res = self._eval('run_command', {'CommandLine': cmd})
                 self.assertEqual(res['decision'], 'force_ask', cmd)
 
-        # Single-quoted backticks / $(...) are pure literals and must not trigger substitution force_ask
         self.assertEqual(
             self._eval('run_command', {'CommandLine': "echo '$(whoami)' '`make check`'"}),
             {'decision': 'allow'},
         )
 
-        # 3. Brace expansion & case-insensitive fnmatchcase secret globs vs common valid batch_search globs
         secret_globs = [
             '.e*',
             '.E*',
@@ -839,7 +822,6 @@ class PreToolUseHookTest(unittest.TestCase):
                     {'decision': 'allow'},
                 )
 
-        # 4. Inline scripts: trailing-space fix, python3 -Bc, node -e/-p, perl/ruby/osascript -e, and paths with spaces
         inline_denies = [
             'python3 -c \'open(".env")\'',
             'python3 -Bc "open(\'.signing.env\')"',
@@ -854,7 +836,6 @@ class PreToolUseHookTest(unittest.TestCase):
             with self.subTest(inline_cmd=cmd):
                 self.assertEqual(self._eval('run_command', {'CommandLine': cmd})['decision'], 'deny')
 
-        # 5. Lazy MCP call_mcp_tool & JSON-encoded Arguments / edits
         self.assertEqual(
             self._eval(
                 'call_mcp_tool',
@@ -918,7 +899,6 @@ class PreToolUseHookTest(unittest.TestCase):
             with self.subTest(tool=tool_name, args=args):
                 self.assertEqual(self._eval(tool_name, args)['decision'], 'deny')
 
-        # Existing ignore count unchanged -> allowed.
         self.assertEqual(
             self._eval(
                 'edit_file',
@@ -1089,7 +1069,6 @@ class PostToolUseHookTest(unittest.TestCase):
             [(post_tool_use.ROOT / 'docs/testing.md').resolve()],
         )
 
-        # Safe eager apply_edits: pass returns {}, failure returns overwriteResult.
         with mock.patch.object(post_tool_use, 'run_fast_checks', return_value=[]) as run_mock:
             self.assertEqual(
                 post_tool_use.evaluate({
@@ -1116,7 +1095,6 @@ class PostToolUseHookTest(unittest.TestCase):
             self.assertIn('overwriteResult', res)
             self.assertIn('bad', res['overwriteResult'])
 
-        # dryRun, verify, bestEffort, diff, and non-apply_edits MCP calls must be skipped to preserve tool output.
         skipped_payloads = [
             {'toolCall': {'name': 'mcp_agy-fast_fast_apply_edits', 'args': {'edits': [{'path': 'docs/testing.md'}], 'dryRun': True}}},
             {'toolCall': {'name': 'mcp_agy-fast_fast_apply_edits', 'args': {'edits': [{'path': 'docs/testing.md'}], 'verify': 'make check'}}},
@@ -1175,8 +1153,6 @@ class StopCheckHookTest(unittest.TestCase):
         ):
             self.assertEqual(stop_check.evaluate(normal), {'decision': 'allow'})
 
-        # When tools/check_arch.py is among changed files, run_fast_checks runs full check_arch.py,
-        # so stop_check skips duplicate check_inventory / check_docs calls.
         arch_modified = subprocess.CompletedProcess(['git'], 0, stdout=' M tools/check_arch.py\0', stderr='')
         with (
             mock.patch.object(stop_check.subprocess, 'run', return_value=arch_modified),

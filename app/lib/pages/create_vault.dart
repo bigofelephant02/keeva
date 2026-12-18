@@ -14,8 +14,6 @@ import 'create_vault_sections.dart';
 import 'remote_sources_controller.dart' show RemoteFolderPick;
 import 'shared/access_visuals.dart';
 
-// Flutter 只管理未提交输入；创建校验与持久化由 Rust 负责。
-
 typedef CreateVaultValidatedRunner = Future<ReplyView> Function({
   required String name,
   required String master,

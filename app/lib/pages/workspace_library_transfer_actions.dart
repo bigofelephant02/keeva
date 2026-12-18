@@ -16,7 +16,6 @@ enum TransferImportOp {
   cancel,
 }
 
-/// Coordinates vault import/export state transitions and EffectHost interactions.
 class WorkspaceTransferController extends ChangeNotifier {
   WorkspaceTransferController({
     required this.host,

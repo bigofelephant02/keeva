@@ -10,7 +10,6 @@ enum PlatformWebAuthError: String, Error, Equatable {
   case unsupported
 }
 
-/// The system-session boundary allows native contracts without a browser or window.
 protocol WebAuthSession: AnyObject {
   var prefersEphemeralWebBrowserSession: Bool { get set }
   func start() -> Bool

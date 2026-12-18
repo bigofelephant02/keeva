@@ -61,7 +61,6 @@ class KUi {
         )
       : KTypeTokens.settingsRowTitle;
 
-  /// 把 token 字号角色转成带平台字体的 TextStyle。
   TextStyle style(KTypeRole role, {Color? color}) {
     final base = Theme.of(context).textTheme.bodyMedium;
     return TextStyle(
@@ -88,7 +87,6 @@ class KUi {
     );
   }
 
-  /// 某个字号角色在当前文字缩放下的行高。
   double line(KTypeRole role) =>
       MediaQuery.textScalerOf(context).scale(role.size) * role.line / role.size;
 
@@ -113,7 +111,6 @@ class KUi {
   Color get disabled =>
       Color.lerp(colors.surface, colors.onSurface, KStateOpacity.disabled)!;
 
-  /// 悬停与按下：在底色上叠加一层前景色。
   Color overlay(
     Color base,
     Color foreground, {

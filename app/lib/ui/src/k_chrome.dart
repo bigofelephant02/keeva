@@ -220,7 +220,6 @@ abstract final class KWindowChrome {
   static WindowInsets insetsOf(BuildContext context) =>
       _KWindowChromeScope.maybeOf(context)?.insets ?? WindowInsets.zero;
 
-  /// 返回当前子树仍需避让的窗口边距。
   static EdgeInsets paddingOf(BuildContext context) {
     final media = MediaQuery.paddingOf(context);
     final topConsumed = _KChromeScope.topConsumedOf(context);
@@ -230,7 +229,6 @@ abstract final class KWindowChrome {
     return EdgeInsets.fromLTRB(media.left, top, media.right, media.bottom);
   }
 
-  /// 按当前文本方向返回各边安全边距。
   static EdgeInsetsDirectional directionalPaddingOf(BuildContext context) {
     final padding = paddingOf(context);
     return switch (Directionality.of(context)) {
@@ -282,7 +280,6 @@ abstract final class KWindowChrome {
     },
   );
 
-  /// 与当前深浅亮度匹配的透明边到边系统栏样式。
   static SystemUiOverlayStyle overlayStyleFor(Brightness brightness) {
     final dark = brightness == Brightness.dark;
     final iconBrightness = dark ? Brightness.light : Brightness.dark;
@@ -297,7 +294,6 @@ abstract final class KWindowChrome {
     );
   }
 
-  /// 为顶级页面或路由提供随亮度同步的 [AnnotatedRegion]。
   static Widget systemOverlay({
     Key? key,
     required Brightness brightness,

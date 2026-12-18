@@ -10,7 +10,6 @@ import 'shared/entry_visuals.dart';
 import 'shared/totp_preview_card.dart';
 import 'workspace_reader_fields.dart';
 
-/// Standalone TOTP display row with countdown tick and Core-controlled copy.
 class TotpRow extends StatefulWidget {
   const TotpRow({
     super.key,
@@ -176,7 +175,6 @@ class _TotpRowState extends State<TotpRow> with WidgetsBindingObserver {
   );
 }
 
-/// Shared card grouping an entry's live TOTP row and attachment rows.
 class WorkspaceRelatedCard extends StatefulWidget {
   const WorkspaceRelatedCard({
     super.key,

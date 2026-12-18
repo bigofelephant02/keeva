@@ -169,7 +169,6 @@ internal class SystemFillCompletionCoordinator(
 }
 
 class AutofillActivity : FlutterFragmentActivity() {
-    // The autofill host never opens web auth, camera or photo import.
     private val results = ActivityResultBridge(this, withMedia = false)
     private val pendingState: AutofillPendingRequestState = AutofillPendingRequestState(
         onNotify = { onAck -> host.notifyPendingFillRequestChanged(onAck) },

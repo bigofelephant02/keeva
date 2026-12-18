@@ -306,7 +306,6 @@ def check_source(relative, raw):
     def report(pos, message):
         problems.append(f'{relative}:{raw.count(chr(10), 0, pos) + 1}: {message}')
 
-    # 1. Flutter pages boundary
     if relative.startswith('app/lib/pages/') and relative.endswith('.dart'):
         is_top_page = relative == 'app/lib/pages/' + Path(relative).name
         page_name = Path(relative).name
@@ -338,7 +337,6 @@ def check_source(relative, raw):
             for match in re.finditer(r'\bHttpClient\b', masked_dart):
                 report(match.start(), '页面不得直接使用 HttpClient；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
 
-    # 2. Flutter shared UI & remaining non-generated app/lib/ HTTP boundaries
     if relative.startswith('app/lib/ui/') and relative.endswith('.dart'):
         for match in IMPORT.finditer(mask(raw, strings=False)):
             name = match[1]
@@ -372,7 +370,6 @@ def check_source(relative, raw):
             for match in re.finditer(r'\bHttpClient\b', mask(raw)):
                 report(match.start(), 'app/lib/ 不得直接使用 HttpClient；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
 
-    # 3. Rust Core & Platform boundaries
     rust_masked = None
     if relative.startswith('crates/keeva_core/src/') and relative.endswith('.rs'):
         if any(k in raw for k in ('unsafe', 'target_os', 'target_arch')):
@@ -400,7 +397,6 @@ def check_source(relative, raw):
         for match in _PLATFORM_FORBIDDEN_TOML.finditer(toml_code):
             report(match.start(), 'keeva_platform Cargo.toml 不得依赖 keeva_core、keeva_facade、flutter_rust_bridge、ureq 或 rustls；业务与网络传输统一放上层 crate')
 
-    # 4. Native hosts & Chrome extension boundaries
     if relative.startswith('app/macos/Runner/') and relative.endswith('.swift') and 'URLSession' in raw:
         for match in re.finditer(r'\bURLSession\b', mask(raw)):
             report(match.start(), 'macOS 原生层禁止使用 URLSession；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
@@ -463,7 +459,6 @@ def check_source(relative, raw):
         ):
             report(match.start(), '生产 TLS 禁止绕过证书验证；使用 keeva_facade 的系统证书校验传输，测试 fixture 限 #[cfg(test)]')
 
-    # 5. All-platform zero-skipped-tests static gate
     skip_rule = test_skip_rule(relative)
     if skip_rule is not None:
         pattern, mask_kwargs, keywords, message = skip_rule

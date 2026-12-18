@@ -451,7 +451,6 @@ mod tests {
             panic!("expected PickOpenFile");
         };
 
-        // Simulate picker cleared before OS receipt arrives while token still maps to DraftAttachmentPicker.
         core.with(|state| {
             state.unlocked.as_mut().unwrap().draft_picker = None;
         });

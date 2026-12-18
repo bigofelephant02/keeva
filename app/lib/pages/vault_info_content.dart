@@ -10,8 +10,6 @@ import '../ui/ui.dart';
 import 'access_feedback.dart' show VaultLabel;
 import 'shared/core_labels.dart';
 
-/// Shared metadata body used by both compact modal and desktop popover variants
-/// of `VaultInfoPanel`.
 class VaultInfoBody extends StatelessWidget {
   const VaultInfoBody({
     super.key,

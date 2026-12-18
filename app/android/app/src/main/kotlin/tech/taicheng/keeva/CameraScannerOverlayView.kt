@@ -298,7 +298,6 @@ internal class CameraScannerOverlayView(context: Context) : View(context) {
             focusRect.set(focusX - half, focusY - half, focusX + half, focusY + half)
             focusPaint.alpha = focusAlpha
             canvas.drawRoundRect(focusRect, focusCornerRadiusPx, focusCornerRadiusPx, focusPaint)
-            // Subtle iOS-style inner midpoint ticks
             canvas.drawLine(focusX, focusRect.top, focusX, focusRect.top + focusTickPx, focusPaint)
             canvas.drawLine(focusX, focusRect.bottom - focusTickPx, focusX, focusRect.bottom, focusPaint)
             canvas.drawLine(focusRect.left, focusY, focusRect.left + focusTickPx, focusY, focusPaint)

@@ -32,21 +32,17 @@ test('encodeBase64Url and decodeBase64Url round-trip across mod classes and maxi
 });
 
 test('decodeBase64Url rejects mod-1 lengths, non-zero trailing bits, padding, and oversized strings', () => {
-  // mod 4 === 1 lengths
   for (const bad of ['A', 'AAAAA', 'A'.repeat(MAX_NOISE_BASE64URL_BYTES + 1)]) {
     assert.throws(() => decodeBase64Url(bad), /Invalid native channel message/);
   }
-  // mod 4 === 2 requires low 4 bits of second char to be zero
   assert.deepEqual(decodeBase64Url('AA'), Uint8Array.of(0));
   for (let low4 = 1; low4 < 16; low4++) {
     assert.throws(() => decodeBase64Url(`A${ALPHABET[low4]}`), /Invalid native channel message/);
   }
-  // mod 4 === 3 requires low 2 bits of third char to be zero
   assert.deepEqual(decodeBase64Url('AQI'), Uint8Array.of(1, 2));
   for (let low2 = 1; low2 < 4; low2++) {
     assert.throws(() => decodeBase64Url(`AQ${ALPHABET[8 | low2]}`), /Invalid native channel message/);
   }
-  // non-alphabet, padding, wrong type, wrong expected length, > 87380
   for (const bad of ['AA==', 'AA+', 'AA/', 'AA\n', 'AAé', 'AAAA'.repeat(21846), null, 123, {}]) {
     assert.throws(() => decodeBase64Url(bad), /Invalid native channel message/);
   }

@@ -354,7 +354,6 @@ Widget buildPreferenceSettingsSection({
   };
 }
 
-/// Builds the active non-library detail pane content for [category].
 Widget buildApplicationSettingsSection({
   required SettingsCategory category,
   required bool compact,
@@ -390,7 +389,6 @@ Widget buildApplicationSettingsSection({
   _ => throw StateError('Expected an application category'),
 };
 
-/// Builds the active library settings pane when a vault session is open.
 Widget? buildLibrarySettingsPane({
   required GlobalKey<LibrarySettingsDetailState> libraryKey,
   required LibrarySettingsSection? section,

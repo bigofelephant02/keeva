@@ -16,7 +16,6 @@ import 'workspace_navigation.dart';
 import 'workspace_reader_media.dart';
 import 'workspace_structure.dart';
 
-/// Wraps [child] with workspace keyboard shortcuts and back-navigation handling.
 Widget buildWorkspaceShortcutsAndPopScope({
   required WorkspaceController controller,
   required GlobalKey<ScaffoldState> scaffoldKey,
@@ -83,7 +82,6 @@ Widget buildWorkspaceShortcutsAndPopScope({
   );
 }
 
-/// Builds top status banners above [workspaceStack] without rebuilding panes.
 Widget buildWorkspaceBannerColumn({
   required BuildContext context,
   required WorkspaceController controller,
@@ -241,7 +239,6 @@ List<Widget> _buildGeneratorLayers({
   ),
 ];
 
-/// Builds the modal overlay stack wrapping [scaffoldChild].
 Widget buildWorkspaceOverlayStack({
   required KUi ui,
   required WorkspaceController controller,

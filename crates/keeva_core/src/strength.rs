@@ -1,12 +1,10 @@
 //! 主密码强度评估（product.md §2.1）。规则在 Rust，换 UI 不重写。
 //! 只返回分数与猜测量级，不保存、不记录密码。
 
-/// 强度评估结果。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Strength {
     /// 0（极弱）到 4（很强），与 zxcvbn 分档一致。
     pub score: u8,
-    /// 预计猜测次数的以 10 为底对数。
     pub guesses_log10: f64,
 }
 

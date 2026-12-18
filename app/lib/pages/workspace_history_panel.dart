@@ -16,7 +16,6 @@ import 'workspace_history_detail.dart';
 import 'workspace_media_requests.dart';
 import 'workspace_text_layout.dart';
 
-/// Standalone modal panel displaying entry history versions, details, and deletion.
 class WorkspaceHistoryPanel extends StatefulWidget {
   const WorkspaceHistoryPanel({
     super.key,

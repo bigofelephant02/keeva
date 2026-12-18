@@ -22,7 +22,6 @@ pub enum ImageReadErrorView {
     Failed,
 }
 
-/// Failure of one system web authorization operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WebAuthErrorView {
     Cancelled,
@@ -39,7 +38,6 @@ pub enum KeychainErrorView {
     Failed,
 }
 
-/// 快速解锁失败的分类，UI 按它选择文案（§2.5）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QuickUnlockErrorView {
     Cancelled,
@@ -53,7 +51,6 @@ pub enum QuickUnlockErrorView {
     Busy,
 }
 
-/// 打开或解锁失败的分类。UI 按它选择文案。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenErrorView {
     TooLarge,
@@ -72,7 +69,6 @@ pub enum OpenErrorView {
     Busy,
     /// id 不存在或在回收站中。
     NoSuchItem,
-    /// 新建时主密码为空。
     EmptyPassword,
     InvalidWebsite,
     AlreadyExists,
@@ -89,7 +85,6 @@ pub enum CreateValidationErrorView {
     PasswordConfirmationMismatch,
 }
 
-/// 锁定原因。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LockReasonView {
     Manual,

@@ -84,7 +84,6 @@ class NavGroupItem extends NavItem {
   /// Names from the sidebar root to this group, joined with ` / `.
   final String fullPath;
 
-  /// True for deleted groups listed under the recycle bin.
   final bool recycled;
 }
 
@@ -266,8 +265,6 @@ class WorkspaceNavigationCache {
   }
 }
 
-/// Builds the flat navigation item list for [WorkspaceNavigationPane] while
-/// reusing [groupCache] for group tree traversal.
 List<NavItem> buildNavigationItems({
   required bool rail,
   required bool drawer,
@@ -392,8 +389,6 @@ void _appendGroupsSection(
   }
 }
 
-/// Schedules post-frame removal of [route] only if it remains active and its
-/// hosting [Navigator] is still mounted.
 void scheduleSafeModalRouteRemoval(Route<dynamic>? route) {
   if (route == null || !route.isActive) return;
   WidgetsBinding.instance.addPostFrameCallback((_) {

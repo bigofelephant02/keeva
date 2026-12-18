@@ -219,7 +219,6 @@ impl Core {
             decode = s.runtime.ipc(self, event, now, reply);
         });
         if let Some(mut job) = decode {
-            // Both service and state mutexes are released during image decoding.
             let decoded = crate::autofill::decode_web_image(&job.bytes);
             job.bytes = crate::Zeroizing::new(Vec::new());
             let now = job.now.saturating_add(
@@ -798,7 +797,6 @@ mod tests {
             }
         ));
 
-        // Upload timeout also fires when system_event(DidWake) wakes autofill without caller now_ms.
         let wake_clock = Arc::new(FakeClock::new(NOW));
         let (core, _directory, mut client) = setup_with_clock(wake_clock.clone());
         core.configure(120_000, 1_000);
@@ -827,7 +825,6 @@ mod tests {
         let (core, _directory, mut client) = setup();
         assert_eq!(core.with(|s| s.system_fill.lookup_build_count()), 0);
 
-        // 1. Browser extension query builds the cache once.
         let browser_query = receive(
             &core,
             command(
@@ -845,7 +842,6 @@ mod tests {
         assert_eq!(plaintext(&mut client, &frames[0])["type"], "candidates");
         assert_eq!(core.with(|s| s.system_fill.lookup_build_count()), 1);
 
-        // 2. System autofill query on the same snapshot reuses the exact same cache (build_count stays 1).
         let sys_query = crate::SystemFillQuery {
             target: crate::SystemFillTarget {
                 app_id: Some("com.android.chrome".into()),
@@ -860,7 +856,6 @@ mod tests {
         let _ = core.system_autofill_query(&sys_query, NOW);
         assert_eq!(core.with(|s| s.system_fill.lookup_build_count()), 1);
 
-        // 3. Web TOTP bind view on the same snapshot also reuses the same cache (build_count stays 1).
         let bytes = image("CacheShare");
         begin(&core, &mut client, &bytes);
         let pending_reply = receive(&core, chunk(&mut client, &bytes));
@@ -872,7 +867,6 @@ mod tests {
         ));
         assert_eq!(core.with(|s| s.system_fill.lookup_build_count()), 1);
 
-        // 4. Locking immediately clears the cache.
         core.lock();
         assert!(!core.with(|s| s.system_fill.has_lookup_cache()));
     }
@@ -919,7 +913,6 @@ mod tests {
             ..valid.clone()
         }));
 
-        // Active edit draft blocks saving.
         let ws = core.workspace_start(1).unwrap().session;
         let _draft = core
             .begin_draft(
@@ -932,14 +925,12 @@ mod tests {
             .unwrap();
         assert!(!core.can_save_web_totp_bind(valid.clone()));
 
-        // Read-only vault blocks saving.
         core.with(|s| {
             s.unlocked.as_mut().unwrap().drafts = Default::default();
             s.access.target.as_mut().unwrap().read_only = true;
         });
         assert!(!core.can_save_web_totp_bind(valid.clone()));
 
-        // Expired capture lifetime blocks saving.
         core.with(|s| {
             s.access.target.as_mut().unwrap().read_only = false;
         });
@@ -947,7 +938,6 @@ mod tests {
         clock.advance(60_000);
         assert!(!core.can_save_web_totp_bind(valid.clone()));
 
-        // Locked vault blocks saving.
         let (locked_core, _dir2, mut client2) = setup();
         begin(&locked_core, &mut client2, &bytes);
         let _ = deliver(

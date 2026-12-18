@@ -27,7 +27,6 @@ def endpoint(initiator, static, ephemeral):
 
 
 def main():
-    # Public byte sequences, including ephemeral keys, are only used for this vector.
     client_static, client_ephemeral, host_static, host_ephemeral = (
         bytes(range(start, start + 32)) for start in (0, 32, 64, 96)
     )
