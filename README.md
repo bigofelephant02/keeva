@@ -96,9 +96,9 @@ flowchart TD
 
 - Rust pinned in [`rust-toolchain.toml`](rust-toolchain.toml), including `rustfmt` and `clippy`.
 - Flutter pinned in [`.flutter-version`](.flutter-version) via [fenv](https://github.com/gavinliu/fenv). Override with `FLUTTER=flutter DART=dart` if you manage Flutter directly.
-- Python 3 for architecture checks, UI lints, token generation, and packaging scripts.
+- Python 3 (plus `Pillow` for installer packaging and installer tests) for architecture checks, UI lints, token generation, and packaging scripts.
 - Platform SDKs: Xcode on macOS, Visual Studio, CMake, and Inno Setup 6.6+ on Windows, Android SDK and NDK `28.2.13676358` with the `aarch64-linux-android` Rust target on Android, and Node.js with the `wasm32-unknown-unknown` target for the Chrome extension.
-- Use only locally generated synthetic KDBX files from [`test-vaults/`](test-vaults/) during development and testing. Never open real vaults.
+- Use only locally generated synthetic KDBX files from `test-vaults/` during development and testing. Never open real vaults.
 - In Mainland China, export `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'` when needed.
 
 ### Local configuration

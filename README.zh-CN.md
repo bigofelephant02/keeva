@@ -96,9 +96,9 @@ flowchart TD
 
 - Rust，版本锁定在 [`rust-toolchain.toml`](rust-toolchain.toml)，包含 `rustfmt` 与 `clippy`。
 - Flutter，版本锁定在 [`.flutter-version`](.flutter-version)，默认经 [fenv](https://github.com/gavinliu/fenv) 调用。若使用全局 Flutter，可覆盖 `FLUTTER=flutter DART=dart`。
-- Python 3，用于架构门禁、UI 检查、设计令牌生成与打包脚本。
+- Python 3（打包与安装包测试还需 `Pillow`），用于架构门禁、UI 检查、设计令牌生成与打包脚本。
 - 各端工具链：macOS 需要 Xcode；Windows 需要 Visual Studio、CMake 与 Inno Setup 6.6+；Android 需要 Android SDK、NDK `28.2.13676358` 与 `aarch64-linux-android` Rust 目标；Chrome 扩展需要 Node.js 与 `wasm32-unknown-unknown` 目标。
-- 开发与测试仅使用本机生成的合成 KDBX 文件，见 [`test-vaults/`](test-vaults/)，严禁读取真实密码库。
+- 开发与测试仅使用本机生成的合成 KDBX 文件（存放于 `test-vaults/`），严禁读取真实密码库。
 - 中国大陆网络环境可按需设置 `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'`。
 
 ### 本地配置

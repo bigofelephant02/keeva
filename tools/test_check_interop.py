@@ -19,12 +19,18 @@ class InteropGateTest(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
-        self.cli = self.root / 'keepassxc-cli'
-        self.app = self.root / 'app' / 'keepassxc-cli'
-        self.cache = self.root / 'cache' / 'keepassxc-cli'
+        exe_ext = '.cmd' if os.name == 'nt' else ''
+        self.cli = self.root / f'keepassxc-cli{exe_ext}'
+        self.app = self.root / 'app' / f'keepassxc-cli{exe_ext}'
+        self.cache = self.root / 'cache' / f'keepassxc-cli{exe_ext}'
+        self.explicit = self.root / f'explicit{exe_ext}'
         self.marker = self.root / 'cargo-ran'
         self.env = {'PATH': str(self.root), 'KEEVA_CARGO_ARGS': '--config "dir with spaces/config.toml"'}
-        self.executable(self.root / 'cargo', f'''
+        if os.name == 'nt':
+            for key in ('SYSTEMROOT', 'COMSPEC', 'PATHEXT', 'WINDIR'):
+                if key in os.environ:
+                    self.env[key] = os.environ[key]
+        self.executable(self.root / f'cargo{exe_ext}', f'''
 import os, sys
 from pathlib import Path
 Path({str(self.marker)!r}).write_text(os.environ['KEEVA_KEEPASSXC_CLI'])
@@ -38,8 +44,13 @@ sys.exit(int(os.environ['STATUS']))
 
     def executable(self, path, body):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(f'#!{sys.executable}\n{body}\n')
-        path.chmod(0o700)
+        if os.name == 'nt':
+            script = path.with_suffix('.py')
+            script.write_text(f'{body}\n', encoding='utf-8')
+            path.write_text(f'@echo off\r\n"{sys.executable}" "{script}" %*\r\n', encoding='utf-8')
+        else:
+            path.write_text(f'#!{sys.executable}\n{body}\n')
+            path.chmod(0o700)
 
     def cli_script(self, path, status=0):
         self.executable(path, f'''
@@ -56,6 +67,7 @@ sys.exit({status})
             patch.dict(os.environ, self.env, RESULT=result, STATUS=str(status), clear=True),
             patch.object(gate, 'APP_CLI', self.app),
             patch.object(gate, 'CACHE_CLI', self.cache),
+            patch.object(gate, 'WIN_CLI_CANDIDATES', ()),
             contextlib.redirect_stdout(output), contextlib.redirect_stderr(output),
         ):
             code = gate.main()
@@ -98,9 +110,9 @@ sys.exit({status})
     def test_discovery_order_and_sanitized_summary(self):
         self.env['CARGO_ARGS'] = self.env['KEEVA_CARGO_ARGS']
         self.env['KEEVA_CARGO_ARGS'] = '--offline'
-        for path in (self.cache, self.app, self.cli, self.root / 'explicit'):
+        for path in (self.cache, self.app, self.cli, self.explicit):
             self.cli_script(path)
-            if path.name == 'explicit':
+            if path == self.explicit:
                 self.env['KEEVA_KEEPASSXC_CLI'] = str(path)
             code, output = self.invoke(f'{EMPTY}\ntest smoke::round_trip ... ok\n{PASS}\n{PASS}')
             self.assertEqual(code, 0)

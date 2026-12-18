@@ -270,9 +270,27 @@ class InstallerChecksumsTest(unittest.TestCase):
             root = Path(temp)
             target = Path(external) / 'external.pkg'
             target.write_bytes(b'synthetic')
-            (root / 'linked.pkg').symlink_to(target)
+            linked = root / 'linked.pkg'
             sums = root / 'SHA256SUMS.txt'
             sums.write_text(f'{sha256_file(target)}  linked.pkg\n', encoding='utf-8', newline='\n')
+            try:
+                linked.symlink_to(target)
+            except OSError as exc:
+                if os.name != 'nt' or getattr(exc, 'winerror', None) != 1314:
+                    raise
+                linked.write_bytes(b'synthetic')
+                real_resolve = Path.resolve
+                expected_linked = real_resolve(linked)
+                expected_target = real_resolve(target)
+
+                def fake_resolve(path_self, strict=False):
+                    resolved = real_resolve(path_self, strict=strict)
+                    return expected_target if resolved == expected_linked else resolved
+
+                with patch.object(Path, 'resolve', fake_resolve):
+                    with self.assertRaises(ValueError):
+                        verify_sha256sums(sums, root)
+                return
             with self.assertRaises(ValueError):
                 verify_sha256sums(sums, root)
 

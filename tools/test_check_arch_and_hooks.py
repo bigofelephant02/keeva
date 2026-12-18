@@ -262,6 +262,11 @@ class CheckArchTest(unittest.TestCase):
         self.assertEqual(len(win_problems), 3, win_problems)
         self.assertIn('keeva_facade', win_problems[0])
         self.assertEqual(len(check_arch.check_source('app/windows/runner/net.hxx', 'InternetConnectW(0);\n')), 1)
+        self.assertEqual(
+            len(check_arch.check_source('app/windows/native_messaging_host/main.cpp', 'WinHttpOpen(L"Keeva", 0, 0, 0, 0);\n')),
+            1,
+        )
+        self.assertIn('app/windows/native_messaging_host/', check_arch.ARCH_PATHS)
 
     def test_all_platform_zero_skip_static_gate(self):
         rs_bad = (
