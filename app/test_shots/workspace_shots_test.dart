@@ -8,7 +8,7 @@ import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'
-    show FontLoader, LogicalKeyboardKey, MethodChannel, rootBundle;
+    show FontLoader, LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64Util;
 import 'package:flutter_test/flutter_test.dart';
@@ -48,9 +48,6 @@ Future<void> loadFonts() async {
       family,
     )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
   }
-  await (FontLoader(
-    'MaterialIcons',
-  )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
 }
 
 Future<void> capture(

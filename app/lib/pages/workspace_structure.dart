@@ -270,25 +270,39 @@ class WorkspaceStructureTaskState extends State<WorkspaceStructureTask> {
       footer: widget.compact
           ? select
           : _footerActions([_cancelButton(autofocus: true), select]),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: KSpace.xs,
-        children: [
-          _targetPickerCurrentRow(ui, targets),
-          for (final group in targets.children)
-            _WorkspaceGroupPickerRow(
-              key: Key('workspace-structure-target-${group.id}'),
-              name: group.name,
-              minHeight: KControlShared.moveGroupRow,
-              showChevron: group.hasChildren,
-              onPressed: _saving || _submitBlocked
-                  ? null
-                  : () => _loadTargets(group.id),
+      child: CustomScrollView(
+        primary: false,
+        shrinkWrap: targets.children.length <= 12,
+        slivers: [
+          SliverToBoxAdapter(child: _targetPickerCurrentRow(ui, targets)),
+          if (targets.children.isNotEmpty) ...[
+            const SliverToBoxAdapter(child: SizedBox(height: KSpace.xs)),
+            SliverList.builder(
+              itemCount: targets.children.length * 2 - 1,
+              itemBuilder: (context, index) {
+                if (index.isOdd) return const SizedBox(height: KSpace.xs);
+                final group = targets.children[index ~/ 2];
+                return _WorkspaceGroupPickerRow(
+                  key: Key('workspace-structure-target-${group.id}'),
+                  name: group.name,
+                  minHeight: KControlShared.moveGroupRow,
+                  showChevron: group.hasChildren,
+                  onPressed: _saving || _submitBlocked
+                      ? null
+                      : () => _loadTargets(group.id),
+                );
+              },
             ),
+          ],
           if (_issue case final message?)
-            Text(
-              message,
-              style: ui.style(ui.type.caption, color: ui.colors.error),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: KSpace.xs),
+                child: Text(
+                  message,
+                  style: ui.style(ui.type.caption, color: ui.colors.error),
+                ),
+              ),
             ),
         ],
       ),

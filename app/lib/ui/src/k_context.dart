@@ -7,29 +7,30 @@ enum KInput { pointer, touch }
 
 /// 组件读取 token 的唯一入口。
 class KUi {
-  KUi._(this.context, this.input, this._tokens);
+  KUi._(this.context, this.input, this._theme, this._tokens);
 
   factory KUi.of(BuildContext context) {
-    final platform = Theme.of(context).platform;
-    final input = switch (platform) {
+    final theme = Theme.of(context);
+    final input = switch (theme.platform) {
       TargetPlatform.iOS ||
       TargetPlatform.android ||
       TargetPlatform.fuchsia => KInput.touch,
       _ => KInput.pointer,
     };
-    return KUi._(context, input, KeevaTokens.of(context));
+    return KUi._(context, input, theme, theme.extension<KeevaTokens>()!);
   }
 
   final BuildContext context;
   final KInput input;
+  final ThemeData _theme;
   final KeevaTokens _tokens;
 
   KColors get colors => _tokens.colors;
   KIconPack get iconPack => _tokens.iconPack;
   bool get liquid => _tokens.surfaceMaterial == KSurfaceMaterial.liquid;
-  bool get dark => Theme.of(context).brightness == Brightness.dark;
+  bool get dark => _theme.brightness == Brightness.dark;
   Color buttonShadow(Color accent) => dark ? colors.shadowNeutral : accent;
-  KLiquidTone get liquidTone => Theme.of(context).brightness == Brightness.light
+  KLiquidTone get liquidTone => _theme.brightness == Brightness.light
       ? KLiquidTone.light
       : KLiquidTone.dark;
   Color get liquidRim =>
@@ -62,7 +63,7 @@ class KUi {
       : KTypeTokens.settingsRowTitle;
 
   TextStyle style(KTypeRole role, {Color? color}) {
-    final base = Theme.of(context).textTheme.bodyMedium;
+    final base = _theme.textTheme.bodyMedium;
     return TextStyle(
       fontFamily: base?.fontFamily,
       fontFamilyFallback: base?.fontFamilyFallback,
@@ -76,14 +77,20 @@ class KUi {
 
   /// 让密码和纯文本附件保持等宽，缺少字体时回到应用正文。
   TextStyle monospace(KTypeRole role) {
-    final body = style(role);
-    return body.copyWith(
-      fontFamily: switch (Theme.of(context).platform) {
-        TargetPlatform.macOS || TargetPlatform.iOS => 'Menlo',
-        TargetPlatform.windows => 'Consolas',
-        _ => 'monospace',
-      },
-      fontFamilyFallback: [?body.fontFamily, ...?body.fontFamilyFallback],
+    final base = _theme.textTheme.bodyMedium;
+    final family = switch (_theme.platform) {
+      TargetPlatform.macOS || TargetPlatform.iOS => 'Menlo',
+      TargetPlatform.windows => 'Consolas',
+      _ => 'monospace',
+    };
+    return TextStyle(
+      fontFamily: family,
+      fontFamilyFallback: [?base?.fontFamily, ...?base?.fontFamilyFallback],
+      fontSize: role.size,
+      height: role.line / role.size,
+      fontWeight: role.weight,
+      leadingDistribution: TextLeadingDistribution.even,
+      color: colors.onSurface,
     );
   }
 

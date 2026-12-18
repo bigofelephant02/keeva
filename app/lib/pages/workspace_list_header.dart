@@ -251,24 +251,24 @@ class WorkspaceListHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controls.searchController,
-            builder: (context, value, _) => KInputSurface(
-              key: const Key('workspace-search'),
-              pill: true,
-              controller: controls.searchController,
-              focusNode: controls.searchFocus,
-              leading: GlyphIcon(
-                Glyph.search,
-                size: ui.metrics.buttonIcon,
-                color: c.onSurfaceVariant,
-              ),
-              hint: '搜索条目',
-              semanticLabel: '搜索条目',
-              onChanged: actions.onQueryChanged,
-              onSubmitted: (_) => controls.searchFocus.unfocus(),
-              trailing: value.text.isEmpty
-                  ? null
+          child: KInputSurface(
+            key: const Key('workspace-search'),
+            pill: true,
+            controller: controls.searchController,
+            focusNode: controls.searchFocus,
+            leading: GlyphIcon(
+              Glyph.search,
+              size: ui.metrics.buttonIcon,
+              color: c.onSurfaceVariant,
+            ),
+            hint: '搜索条目',
+            semanticLabel: '搜索条目',
+            onChanged: actions.onQueryChanged,
+            onSubmitted: (_) => controls.searchFocus.unfocus(),
+            trailing: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controls.searchController,
+              builder: (context, value, _) => value.text.isEmpty
+                  ? SizedBox(width: ui.metrics.fieldPadH - KSpace.xs)
                   : KIconAction(
                       key: const Key('workspace-search-clear'),
                       label: '清除搜索',

@@ -51,16 +51,23 @@ class KAmbientCanvas extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return RepaintBoundary(
-      child: CustomPaint(
-        painter: _AmbientPainter(
-          ui.colors,
-          ui.liquidTone,
-          _kind,
-          ui.liquid,
-          ui.dark,
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: _AmbientPainter(
+                ui.colors,
+                ui.liquidTone,
+                _kind,
+                ui.liquid,
+                ui.dark,
+              ),
+            ),
+          ),
         ),
-        child: Padding(
+        Padding(
           padding: EdgeInsets.only(bottom: bottomInset),
           child: MediaQuery.removeViewInsets(
             context: context,
@@ -68,7 +75,7 @@ class KAmbientCanvas extends StatelessWidget {
             child: child,
           ),
         ),
-      ),
+      ],
     );
   }
 }

@@ -55,10 +55,8 @@ dev_dependencies:
 # The following section is specific to Flutter packages.
 flutter:
 
-  # The following line ensures that the Material Icons font is
-  # included with your application, so that you can use the icons in
-  # the material Icons class.
-  uses-material-design: true
+  # Icons use custom SVG glyphs in app/lib/ui/glyphs.dart; skip MaterialIcons font.
+  uses-material-design: false
 
   # 非 Apple 平台字体；来源与校验值见 SOURCE.json，许可见 LICENSE.txt。
   assets:
