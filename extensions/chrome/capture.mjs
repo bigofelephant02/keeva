@@ -1,4 +1,4 @@
-import { encodeBase64Url } from './crypto/codec.mjs';
+import { decodeBase64, encodeBase64Url } from './crypto/codec.mjs';
 import { CHUNK_BYTES, MAX_CAPTURE_BYTES, MAX_CHUNKS, MAX_EDGE_PX } from './protocol.mjs';
 
 function failure(code) {
@@ -25,12 +25,8 @@ export async function captureElementPng(dataUrl) {
     if (payload.length > MAX_BASE64_PNG_CHARS) {
       throw failure('tooLarge');
     }
-    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(payload)) {
-      throw failure('invalidImage');
-    }
     try {
-      const binary = atob(payload);
-      raw = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+      raw = decodeBase64(payload);
       bitmap = await createImageBitmap(new Blob([raw], {type: 'image/png'}));
     } catch { throw failure('invalidImage'); }
     if (!Number.isSafeInteger(bitmap.width) || !Number.isSafeInteger(bitmap.height) || bitmap.width < 1 || bitmap.height < 1) {

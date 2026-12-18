@@ -127,7 +127,7 @@
     const canvas = document.createElement('canvas');
     canvas.width = innerW + pad * 2;
     canvas.height = innerH + pad * 2;
-    const ctx = canvas.getContext?.('2d');
+    const ctx = canvas.getContext?.('2d', { willReadFrequently: true });
     if (!ctx) {
       canvas.width = 0;
       canvas.height = 0;
@@ -146,8 +146,19 @@
     }
   }
 
+  function isCanvasTainted(canvas) {
+    const ctx = canvas.getContext?.('2d', { willReadFrequently: true });
+    if (!ctx) return true;
+    try {
+      ctx.getImageData(0, 0, 1, 1);
+      return false;
+    } catch {
+      return true;
+    }
+  }
+
   function extractLuma(canvas) {
-    const ctx = canvas.getContext?.('2d');
+    const ctx = canvas.getContext?.('2d', { willReadFrequently: true });
     if (!ctx) return { tainted: true };
     let imageData;
     try {
@@ -217,18 +228,32 @@
       }
       let luma;
       try {
-        const extracted = extractLuma(canvas);
-        if (extracted.tainted) {
-          cache.set(el, { sig, hash: 0, status: 'tainted', canvasRetries: 99 });
-          return 'tainted';
-        }
-        luma = extracted.luma;
-        if (el.tagName?.toUpperCase?.() === 'CANVAS' && cached && cached.sig === sig && cached.hash === extracted.hash) {
-          cached.canvasRetries = retries + 1;
-          return cached.status;
+        const isCanvasEl = el.tagName?.toUpperCase?.() === 'CANVAS';
+        let hash = 0;
+        let width = canvas.width;
+        let height = canvas.height;
+        const detector = await getDetector();
+        if (isCanvasEl) {
+          const extracted = extractLuma(canvas);
+          if (extracted.tainted) {
+            cache.set(el, { sig, hash: 0, status: 'tainted', canvasRetries: 99 });
+            return 'tainted';
+          }
+          luma = extracted.luma;
+          hash = extracted.hash;
+          width = extracted.width;
+          height = extracted.height;
+          if (cached && cached.sig === sig && cached.hash === hash) {
+            cached.canvasRetries = retries + 1;
+            return cached.status;
+          }
+        } else if (detector) {
+          if (isCanvasTainted(canvas)) {
+            cache.set(el, { sig, hash: 0, status: 'tainted', canvasRetries: 99 });
+            return 'tainted';
+          }
         }
         let status;
-        const detector = await getDetector();
         if (detector) {
           try {
             const codes = await detector.detect(canvas);
@@ -240,15 +265,22 @@
           }
         }
         if (status === undefined && typeof probeRemote === 'function') {
-          const res = await probeRemote({
-            luma,
-            width: extracted.width,
-            height: extracted.height,
-          });
+          if (!luma) {
+            const extracted = extractLuma(canvas);
+            if (extracted.tainted) {
+              cache.set(el, { sig, hash: 0, status: 'tainted', canvasRetries: 99 });
+              return 'tainted';
+            }
+            luma = extracted.luma;
+            hash = extracted.hash;
+            width = extracted.width;
+            height = extracted.height;
+          }
+          const res = await probeRemote({ luma, width, height });
           status = res?.isTotp === true ? 'totp' : 'other';
         }
         status ??= 'unreadable';
-        cache.set(el, { sig, hash: extracted.hash, status, canvasRetries: retries + 1 });
+        cache.set(el, { sig, hash, status, canvasRetries: retries + 1 });
         return status;
       } finally {
         luma?.fill(0);

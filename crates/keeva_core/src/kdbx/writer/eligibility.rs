@@ -35,96 +35,103 @@ enum Node {
     Leaf,
 }
 
-fn child(parent: Node, tag: &[u8]) -> Result<Node, CoreError> {
+/// Returns `(child_node, unique_bit)` where `None` marks repeatable children
+/// and `Some(bit)` assigns a unique bit (0..32) per non-repeatable child tag under `parent`.
+fn child(parent: Node, tag: &[u8]) -> Result<(Node, Option<u8>), CoreError> {
     use Node::*;
-    let node = match (parent, tag) {
-        (Document, b"Meta") => Meta,
-        (Document, b"Root") => Root,
-        (Meta, b"MemoryProtection") => Memory,
-        (Meta, b"CustomIcons") => Icons,
-        (Meta, b"Binaries") => Binaries,
-        (Meta | Group | Entry, b"CustomData") => Custom,
-        (
-            Meta,
-            b"Generator"
-            | b"DatabaseName"
-            | b"DatabaseNameChanged"
-            | b"DatabaseDescription"
-            | b"DatabaseDescriptionChanged"
-            | b"DefaultUserName"
-            | b"DefaultUserNameChanged"
-            | b"MaintenanceHistoryDays"
-            | b"Color"
-            | b"MasterKeyChanged"
-            | b"MasterKeyChangeRec"
-            | b"MasterKeyChangeForce"
-            | b"MasterKeyChangeForceOnce"
-            | b"RecycleBinEnabled"
-            | b"RecycleBinUUID"
-            | b"RecycleBinChanged"
-            | b"EntryTemplatesGroup"
-            | b"EntryTemplatesGroupChanged"
-            | b"HistoryMaxItems"
-            | b"HistoryMaxSize"
-            | b"LastSelectedGroup"
-            | b"LastTopVisibleGroup"
-            | b"SettingsChanged",
-        ) => Leaf,
-        (Root | Group, b"Group") => Group,
-        (Root, b"DeletedObjects") => Deleted,
-        (Group | History, b"Entry") => Entry,
-        (Group | Entry, b"Times") => Times,
-        (
-            Group | Entry,
-            b"UUID" | b"IconID" | b"CustomIconUUID" | b"Tags" | b"PreviousParentGroup",
-        ) => Leaf,
-        (
-            Group,
-            b"Name"
-            | b"Notes"
-            | b"IsExpanded"
-            | b"DefaultAutoTypeSequence"
-            | b"EnableAutoType"
-            | b"EnableSearching"
-            | b"LastTopVisibleEntry",
-        ) => Leaf,
-        (Entry, b"String") => String,
-        (Entry, b"Binary") => Binary,
-        (Entry, b"AutoType") => AutoType,
-        (Entry, b"History") => History,
-        (Entry, b"ForegroundColor" | b"BackgroundColor" | b"OverrideURL" | b"QualityCheck") => Leaf,
-        (
-            Times,
-            b"CreationTime"
-            | b"LastModificationTime"
-            | b"LastAccessTime"
-            | b"ExpiryTime"
-            | b"Expires"
-            | b"UsageCount"
-            | b"LocationChanged",
-        ) => Leaf,
-        (
-            Memory,
-            b"ProtectTitle" | b"ProtectUserName" | b"ProtectPassword" | b"ProtectURL"
-            | b"ProtectNotes",
-        ) => Leaf,
-        (Icons, b"Icon") => Icon,
-        (Icon, b"UUID" | b"Data" | b"Name" | b"LastModificationTime") => Leaf,
-        (Custom, b"Item") => Item,
-        (Item, b"Key" | b"LastModificationTime") => Leaf,
-        (Item, b"Value") => ItemValue,
-        (Binaries, b"Binary") => PoolBinary,
-        (String | Binary, b"Key") => Leaf,
-        (String, b"Value") => StringValue,
-        (Binary, b"Value") => BinaryValue,
-        (AutoType, b"Enabled" | b"DataTransferObfuscation" | b"DefaultSequence") => Leaf,
-        (AutoType, b"Association") => Association,
-        (Association, b"Window" | b"KeystrokeSequence") => Leaf,
-        (Deleted, b"DeletedObject") => DeletedObject,
-        (DeletedObject, b"UUID" | b"DeletionTime") => Leaf,
+    let mapped = match (parent, tag) {
+        (Document, b"Meta") => (Meta, Some(0)),
+        (Document, b"Root") => (Root, Some(1)),
+        (Meta, b"MemoryProtection") => (Memory, Some(0)),
+        (Meta, b"CustomIcons") => (Icons, Some(1)),
+        (Meta, b"Binaries") => (Binaries, Some(2)),
+        (Meta, b"CustomData") => (Custom, Some(3)),
+        (Meta, b"Generator") => (Leaf, Some(4)),
+        (Meta, b"DatabaseName") => (Leaf, Some(5)),
+        (Meta, b"DatabaseNameChanged") => (Leaf, Some(6)),
+        (Meta, b"DatabaseDescription") => (Leaf, Some(7)),
+        (Meta, b"DatabaseDescriptionChanged") => (Leaf, Some(8)),
+        (Meta, b"DefaultUserName") => (Leaf, Some(9)),
+        (Meta, b"DefaultUserNameChanged") => (Leaf, Some(10)),
+        (Meta, b"MaintenanceHistoryDays") => (Leaf, Some(11)),
+        (Meta, b"Color") => (Leaf, Some(12)),
+        (Meta, b"MasterKeyChanged") => (Leaf, Some(13)),
+        (Meta, b"MasterKeyChangeRec") => (Leaf, Some(14)),
+        (Meta, b"MasterKeyChangeForce") => (Leaf, Some(15)),
+        (Meta, b"MasterKeyChangeForceOnce") => (Leaf, Some(16)),
+        (Meta, b"RecycleBinEnabled") => (Leaf, Some(17)),
+        (Meta, b"RecycleBinUUID") => (Leaf, Some(18)),
+        (Meta, b"RecycleBinChanged") => (Leaf, Some(19)),
+        (Meta, b"EntryTemplatesGroup") => (Leaf, Some(20)),
+        (Meta, b"EntryTemplatesGroupChanged") => (Leaf, Some(21)),
+        (Meta, b"HistoryMaxItems") => (Leaf, Some(22)),
+        (Meta, b"HistoryMaxSize") => (Leaf, Some(23)),
+        (Meta, b"LastSelectedGroup") => (Leaf, Some(24)),
+        (Meta, b"LastTopVisibleGroup") => (Leaf, Some(25)),
+        (Meta, b"SettingsChanged") => (Leaf, Some(26)),
+        (Root, b"Group") => (Group, Some(0)),
+        (Root, b"DeletedObjects") => (Deleted, Some(1)),
+        (Group, b"Group") => (Group, None),
+        (Group | History, b"Entry") => (Entry, None),
+        (Group | Entry, b"CustomData") => (Custom, Some(0)),
+        (Group | Entry, b"Times") => (Times, Some(1)),
+        (Group | Entry, b"UUID") => (Leaf, Some(2)),
+        (Group | Entry, b"IconID") => (Leaf, Some(3)),
+        (Group | Entry, b"CustomIconUUID") => (Leaf, Some(4)),
+        (Group | Entry, b"Tags") => (Leaf, Some(5)),
+        (Group | Entry, b"PreviousParentGroup") => (Leaf, Some(6)),
+        (Group, b"Name") => (Leaf, Some(7)),
+        (Group, b"Notes") => (Leaf, Some(8)),
+        (Group, b"IsExpanded") => (Leaf, Some(9)),
+        (Group, b"DefaultAutoTypeSequence") => (Leaf, Some(10)),
+        (Group, b"EnableAutoType") => (Leaf, Some(11)),
+        (Group, b"EnableSearching") => (Leaf, Some(12)),
+        (Group, b"LastTopVisibleEntry") => (Leaf, Some(13)),
+        (Entry, b"String") => (String, None),
+        (Entry, b"Binary") => (Binary, None),
+        (Entry, b"AutoType") => (AutoType, Some(7)),
+        (Entry, b"History") => (History, Some(8)),
+        (Entry, b"ForegroundColor") => (Leaf, Some(9)),
+        (Entry, b"BackgroundColor") => (Leaf, Some(10)),
+        (Entry, b"OverrideURL") => (Leaf, Some(11)),
+        (Entry, b"QualityCheck") => (Leaf, Some(12)),
+        (Times, b"CreationTime") => (Leaf, Some(0)),
+        (Times, b"LastModificationTime") => (Leaf, Some(1)),
+        (Times, b"LastAccessTime") => (Leaf, Some(2)),
+        (Times, b"ExpiryTime") => (Leaf, Some(3)),
+        (Times, b"Expires") => (Leaf, Some(4)),
+        (Times, b"UsageCount") => (Leaf, Some(5)),
+        (Times, b"LocationChanged") => (Leaf, Some(6)),
+        (Memory, b"ProtectTitle") => (Leaf, Some(0)),
+        (Memory, b"ProtectUserName") => (Leaf, Some(1)),
+        (Memory, b"ProtectPassword") => (Leaf, Some(2)),
+        (Memory, b"ProtectURL") => (Leaf, Some(3)),
+        (Memory, b"ProtectNotes") => (Leaf, Some(4)),
+        (Icons, b"Icon") => (Icon, None),
+        (Icon, b"UUID") => (Leaf, Some(0)),
+        (Icon, b"Data") => (Leaf, Some(1)),
+        (Icon, b"Name") => (Leaf, Some(2)),
+        (Icon, b"LastModificationTime") => (Leaf, Some(3)),
+        (Custom, b"Item") => (Item, None),
+        (Item, b"Key") => (Leaf, Some(0)),
+        (Item, b"LastModificationTime") => (Leaf, Some(1)),
+        (Item, b"Value") => (ItemValue, Some(2)),
+        (Binaries, b"Binary") => (PoolBinary, None),
+        (String | Binary, b"Key") => (Leaf, Some(0)),
+        (String, b"Value") => (StringValue, Some(1)),
+        (Binary, b"Value") => (BinaryValue, Some(1)),
+        (AutoType, b"Enabled") => (Leaf, Some(0)),
+        (AutoType, b"DataTransferObfuscation") => (Leaf, Some(1)),
+        (AutoType, b"DefaultSequence") => (Leaf, Some(2)),
+        (AutoType, b"Association") => (Association, None),
+        (Association, b"Window") => (Leaf, Some(0)),
+        (Association, b"KeystrokeSequence") => (Leaf, Some(1)),
+        (Deleted, b"DeletedObject") => (DeletedObject, None),
+        (DeletedObject, b"UUID") => (Leaf, Some(0)),
+        (DeletedObject, b"DeletionTime") => (Leaf, Some(1)),
         _ => return Err(CoreError::UnsupportedFormat),
     };
-    Ok(node)
+    Ok(mapped)
 }
 
 const UNMODELED: WriteRestriction = WriteRestriction::UnmodeledData;
@@ -145,7 +152,7 @@ enum Capture {
 
 struct Frame {
     node: Node,
-    children: HashSet<Vec<u8>>,
+    children: u32,
     capture: Capture,
     text: String,
     key: Option<String>,
@@ -161,7 +168,7 @@ impl Frame {
     fn new(node: Node, capture: Capture, historical: bool) -> Self {
         Self {
             node,
-            children: HashSet::new(),
+            children: 0,
             capture,
             text: String::new(),
             key: None,
@@ -218,13 +225,17 @@ impl Audit {
             return;
         }
         let (node, historical) = if let Some(parent) = self.stack.last_mut() {
-            let Ok(node) = child(parent.node, tag) else {
+            let Ok((node, unique_bit)) = child(parent.node, tag) else {
                 self.restriction(UNMODELED);
                 return;
             };
-            if !repeatable(parent.node, node) && !parent.children.insert(tag.to_vec()) {
-                self.restriction(UNMODELED);
-                return;
+            if let Some(bit) = unique_bit {
+                let mask = 1u32 << bit;
+                if parent.children & mask != 0 {
+                    self.restriction(UNMODELED);
+                    return;
+                }
+                parent.children |= mask;
             }
             (node, parent.historical || parent.node == Node::History)
         } else if tag == b"KeePassFile" {
@@ -446,20 +457,6 @@ impl Node {
             Self::Leaf | Self::StringValue | Self::BinaryValue | Self::PoolBinary | Self::ItemValue
         )
     }
-}
-
-fn repeatable(parent: Node, child: Node) -> bool {
-    matches!(
-        (parent, child),
-        (Node::Group, Node::Group | Node::Entry)
-            | (Node::Entry, Node::String | Node::Binary)
-            | (Node::History, Node::Entry)
-            | (Node::Icons, Node::Icon)
-            | (Node::Custom, Node::Item)
-            | (Node::Binaries, Node::PoolBinary)
-            | (Node::AutoType, Node::Association)
-            | (Node::Deleted, Node::DeletedObject)
-    )
 }
 
 pub(super) fn header(data: &[u8]) -> Result<(), CoreError> {

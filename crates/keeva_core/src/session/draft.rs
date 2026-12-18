@@ -906,7 +906,7 @@ impl Store {
         let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
         unlocked.drafts.check(&unlocked.workspace, auth, revision)?;
         let known_tags: Vec<String> = if matches!(change, Change::SetTags(_)) {
-            super::workspace::known_tags(unlocked).into_iter().collect()
+            super::workspace::known_tags(unlocked).to_vec()
         } else {
             Vec::new()
         };
