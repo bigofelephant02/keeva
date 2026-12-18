@@ -143,11 +143,11 @@ class DraftTextState extends State<DraftText> {
   }
 
   Widget _contextMenu(BuildContext context, EditableTextState field) {
-    final items = field.contextMenuButtonItems;
     final history = field.widget.undoController;
-    return AdaptiveTextSelectionToolbar.buttonItems(
-      anchors: field.contextMenuAnchors,
-      buttonItems: [
+    return KInputSurface.contextMenu(
+      context,
+      field,
+      leading: [
         if (history?.value.canUndo == true)
           ContextMenuButtonItem(
             label: '撤销',
@@ -164,7 +164,6 @@ class DraftTextState extends State<DraftText> {
               history!.redo();
             },
           ),
-        ...items,
       ],
     );
   }

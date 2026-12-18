@@ -45,9 +45,6 @@ Future<void> _loadFonts() async {
       family,
     )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
   }
-  await (FontLoader(
-    'MaterialIcons',
-  )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   const dir = 'assets/fonts/misans_10k';
   await (FontLoader(kBundledFontFamily)
         ..addFont(rootBundle.load('$dir/MiSans_Regular.ttf'))

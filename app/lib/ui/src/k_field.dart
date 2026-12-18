@@ -124,6 +124,85 @@ class KInputSurface extends StatefulWidget {
   final KTypeRole? inlineTextRole;
   final EditableTextContextMenuBuilder? contextMenuBuilder;
 
+  /// 共享文本选择上下文菜单；Android 端使用水平可滚动工具栏避免依赖 MaterialIcons。
+  static Widget contextMenu(
+    BuildContext context,
+    EditableTextState field, {
+    List<ContextMenuButtonItem> leading = const [],
+  }) {
+    final items = [...leading, ...field.contextMenuButtonItems];
+    if (Theme.of(context).platform == TargetPlatform.android) {
+      return _androidContextMenu(context, field.contextMenuAnchors, items);
+    }
+    if (leading.isEmpty && SystemContextMenu.isSupportedByField(field)) {
+      return SystemContextMenu.editableText(editableTextState: field);
+    }
+    return AdaptiveTextSelectionToolbar.buttonItems(
+      anchors: field.contextMenuAnchors,
+      buttonItems: items,
+    );
+  }
+
+  static Widget _androidContextMenu(
+    BuildContext context,
+    TextSelectionToolbarAnchors anchors,
+    List<ContextMenuButtonItem> items,
+  ) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    final ui = KUi.of(context);
+    final pad = KSpace.sm;
+    final topPad = MediaQuery.paddingOf(context).top + pad;
+    final offset = Offset(pad, topPad);
+    final radius = BorderRadius.circular(KRadius.pill);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(pad, topPad, pad, pad),
+      child: CustomSingleChildLayout(
+        delegate: TextSelectionToolbarLayoutDelegate(
+          anchorAbove: anchors.primaryAnchor - offset,
+          anchorBelow:
+              (anchors.secondaryAnchor ?? anchors.primaryAnchor) - offset,
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: ui.colors.containerHigh,
+            borderRadius: radius,
+            border: Border.all(color: ui.colors.outline, width: KStroke.border),
+            boxShadow: [KShadow.dialog.resolve(ui.colors.materialShadow)],
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: Material(
+              type: MaterialType.transparency,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      TextSelectionToolbarTextButton(
+                        padding: TextSelectionToolbarTextButton.getPadding(
+                          i,
+                          items.length,
+                        ),
+                        onPressed: items[i].onPressed,
+                        child: Text(
+                          AdaptiveTextSelectionToolbar.getButtonLabel(
+                            context,
+                            items[i],
+                          ),
+                          style: ui.style(ui.type.control),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   State<KInputSurface> createState() => _KInputSurfaceState();
 }
@@ -412,12 +491,7 @@ class _KInputSurfaceState extends State<KInputSurface> {
   static Widget _defaultContextMenu(
     BuildContext context,
     EditableTextState field,
-  ) {
-    if (SystemContextMenu.isSupportedByField(field)) {
-      return SystemContextMenu.editableText(editableTextState: field);
-    }
-    return AdaptiveTextSelectionToolbar.editableText(editableTextState: field);
-  }
+  ) => KInputSurface.contextMenu(context, field);
 }
 
 /// 带标签和校验行的字段。默认预留校验行，避免短错误移动下方控件。

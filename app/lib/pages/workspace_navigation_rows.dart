@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/workspace.dart';
@@ -384,10 +386,31 @@ class WorkspaceTagSheet extends StatefulWidget {
 
 class _WorkspaceTagSheetState extends State<WorkspaceTagSheet> {
   final _initialFocus = FocusNode();
+  final _scroll = ScrollController();
+  int _initialIndex = -1;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focusInitial());
+  }
+
+  void _focusInitial() {
+    if (!mounted) return;
+    if (_initialFocus.context case final target?) {
+      _initialFocus.requestFocus();
+      Scrollable.ensureVisible(target);
+      return;
+    }
+    if (_initialIndex <= 0 || !_scroll.hasClients) {
+      _initialFocus.requestFocus();
+      return;
+    }
+    final ui = KUi.of(context);
+    final rowHeight = math.max(ui.metrics.menuRow, ui.actionExtent);
+    _scroll.jumpTo(
+      (_initialIndex * rowHeight).clamp(0.0, _scroll.position.maxScrollExtent),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _initialFocus.requestFocus();
@@ -399,6 +422,7 @@ class _WorkspaceTagSheetState extends State<WorkspaceTagSheet> {
 
   @override
   void dispose() {
+    _scroll.dispose();
     _initialFocus.dispose();
     super.dispose();
   }
@@ -410,40 +434,51 @@ class _WorkspaceTagSheetState extends State<WorkspaceTagSheet> {
     final initial = options.containsKey(widget.scope)
         ? widget.scope
         : options.keys.firstOrNull;
+    final optionList = options.entries.toList(growable: false);
+    _initialIndex = initial == null
+        ? -1
+        : optionList.indexWhere((entry) => entry.key == initial);
     return KDialogShell(
       title: '标签',
       showClose: true,
       compact: true,
+      scrollable: false,
       onClose: widget.onClose,
       maxWidth: double.infinity,
       maxHeight:
           MediaQuery.sizeOf(context).height * KLayout.tagSheetViewportFraction,
       bodyPadding: const EdgeInsets.all(KControlShared.menuInset),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final entry in options.entries)
-            Semantics(
-              selected: entry.key.kind == ScopeKindView.tag
-                  ? entry.key == widget.scope
-                  : null,
-              child: KMenuRow(
-                key: tagOptionKey(entry.key),
-                label: entry.value,
-                leading: tagOptionIcon(ui, entry.key),
-                selected: entry.key == widget.scope,
-                focusNode: entry.key == initial ? _initialFocus : null,
-                onPressed: () => widget.onPick(entry.key),
-              ),
-            ),
-          if (widget.tags.isEmpty)
-            Focus(
-              focusNode: options.isEmpty ? _initialFocus : null,
-              canRequestFocus: options.isEmpty,
+      child: widget.tags.isEmpty && optionList.isEmpty
+          ? Focus(
+              focusNode: _initialFocus,
+              canRequestFocus: true,
               child: const KMenuRow(label: '暂无标签'),
+            )
+          : ListView.builder(
+              controller: _scroll,
+              primary: false,
+              shrinkWrap: optionList.length <= 12,
+              itemCount: optionList.length + (widget.tags.isEmpty ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index == optionList.length) {
+                  return const KMenuRow(label: '暂无标签');
+                }
+                final entry = optionList[index];
+                return Semantics(
+                  selected: entry.key.kind == ScopeKindView.tag
+                      ? entry.key == widget.scope
+                      : null,
+                  child: KMenuRow(
+                    key: tagOptionKey(entry.key),
+                    label: entry.value,
+                    leading: tagOptionIcon(ui, entry.key),
+                    selected: entry.key == widget.scope,
+                    focusNode: entry.key == initial ? _initialFocus : null,
+                    onPressed: () => widget.onPick(entry.key),
+                  ),
+                );
+              },
             ),
-        ],
-      ),
     );
   }
 }

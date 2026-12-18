@@ -270,16 +270,18 @@ Widget _buildDesktopNavigation({
   listenable: controller.navigationListenable,
   builder: (context, _) {
     final rail = controller.isRailForWidth(width);
-    return SizedBox(
-      width: rail ? KLayout.rail : KLayout.sidebar,
-      child: buildWorkspaceNavigationPane(
-        controller: controller,
-        scaffoldKey: scaffoldKey,
-        target: target,
-        onLock: onLock,
-        onSettings: onSettings,
-        rail: rail,
-        drawer: false,
+    return RepaintBoundary(
+      child: SizedBox(
+        width: rail ? KLayout.rail : KLayout.sidebar,
+        child: buildWorkspaceNavigationPane(
+          controller: controller,
+          scaffoldKey: scaffoldKey,
+          target: target,
+          onLock: onLock,
+          onSettings: onSettings,
+          rail: rail,
+          drawer: false,
+        ),
       ),
     );
   },

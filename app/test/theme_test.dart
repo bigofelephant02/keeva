@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/theme/theme.dart';
 import 'package:keeva/ui/ui.dart';
@@ -434,4 +435,101 @@ void main() {
       KControlMetrics.touch.target,
     );
   });
+
+  testWidgets('KAmbientCanvas 背景层独立 RepaintBoundary，前台更新不触发背景重绘', (
+    tester,
+  ) async {
+    final counter = ValueNotifier<int>(0);
+    addTearDown(counter.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: keevaTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: KAmbientCanvas.workspace(
+            child: Center(
+              child: ValueListenableBuilder<int>(
+                valueListenable: counter,
+                builder: (_, v, _) => Text('tick $v'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final renderPaint = tester.renderObject<RenderCustomPaint>(
+      find
+          .descendant(
+            of: find.byType(KAmbientCanvas),
+            matching: find.byType(CustomPaint),
+          )
+          .first,
+    );
+    final spy = _CountingCustomPainter(renderPaint.painter!);
+    renderPaint.painter = spy;
+    await tester.pump();
+    spy.paints = 0;
+
+    for (var i = 1; i <= 20; i++) {
+      counter.value = i;
+      await tester.pump();
+    }
+    expect(spy.paints, 0);
+  });
+
+  testWidgets('Android 窄屏 KInputSurface 选择工具栏不依赖 MaterialIcons 字体', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final controller = TextEditingController(text: 'hello world');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: keevaTheme(
+          brightness: Brightness.light,
+          platform: TargetPlatform.android,
+        ),
+        home: Scaffold(
+          body: Center(
+            child: KInputSurface(
+              key: const Key('android-toolbar-field'),
+              controller: controller,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(EditableText));
+    await tester.pump();
+    final field = tester.state<EditableTextState>(find.byType(EditableText));
+    controller.selection = const TextSelection(baseOffset: 0, extentOffset: 5);
+    await tester.pump();
+    field.showToolbar();
+    await tester.pumpAndSettle();
+
+    final materialIcons = tester
+        .widgetList<Text>(find.byType(Text))
+        .where((w) => w.style?.fontFamily == 'MaterialIcons')
+        .toList();
+    expect(materialIcons, isEmpty);
+    expect(find.byType(TextSelectionToolbarTextButton), findsWidgets);
+  });
+}
+
+class _CountingCustomPainter extends CustomPainter {
+  _CountingCustomPainter(this.inner);
+  final CustomPainter inner;
+  int paints = 0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    paints++;
+    inner.paint(canvas, size);
+  }
+
+  @override
+  bool shouldRepaint(_CountingCustomPainter oldDelegate) =>
+      inner.shouldRepaint(oldDelegate.inner);
 }

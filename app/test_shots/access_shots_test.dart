@@ -50,9 +50,6 @@ Future<void> _loadFonts() async {
   }
   await _loadFile('ShotLatin', _latin);
   await _loadFile('ShotHan', _han);
-  await (FontLoader(
-    'MaterialIcons',
-  )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   const latinDir = 'assets/fonts/misans_latin';
   await (FontLoader(kBundledLatinFontFamily)
         ..addFont(rootBundle.load('$latinDir/MiSansLatin_Regular.ttf'))

@@ -68,12 +68,17 @@ class _DraftTagPickerState extends State<DraftTagPicker> {
         error: _error ? '标签名称无效' : null,
         reserveValidationSpace: false,
         onSubmitted: (_) => _add(),
-        onChanged: (_) => setState(() => _error = false),
-        besideInput: KButton(
-          '添加',
-          capsule: true,
-          kind: KButtonKind.tonal,
-          onPressed: _tag.text.trim().isEmpty ? null : _add,
+        onChanged: (_) {
+          if (_error) setState(() => _error = false);
+        },
+        besideInput: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _tag,
+          builder: (context, value, _) => KButton(
+            '添加',
+            capsule: true,
+            kind: KButtonKind.tonal,
+            onPressed: value.text.trim().isEmpty ? null : _add,
+          ),
         ),
       );
     }
@@ -92,33 +97,35 @@ class _DraftTagPickerState extends State<DraftTagPicker> {
     );
   }
 
-  Widget _buildOptions(Set<String> options) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: KSpace.xs,
-    children: [
-      for (final tag in options)
-        KCheckChoice(
-          label: tag,
-          key: Key('draft-tag-$tag'),
-          cardRow: true,
-          trailing: true,
-          value: _selected.contains(tag),
-          onChanged: (selected) => _select(
-            selected
-                ? [..._selected, tag]
-                : _selected.where((other) => other != tag).toList(),
-          ),
+  Widget _buildOptionSliver(List<String> options) => SliverList.builder(
+    itemCount: options.length * 2 - 1,
+    itemBuilder: (context, index) {
+      if (index.isOdd) return const SizedBox(height: KSpace.xs);
+      final tag = options[index ~/ 2];
+      return KCheckChoice(
+        label: tag,
+        key: Key('draft-tag-$tag'),
+        cardRow: true,
+        trailing: true,
+        value: _selected.contains(tag),
+        onChanged: (selected) => _select(
+          selected
+              ? [..._selected, tag]
+              : _selected.where((other) => other != tag).toList(),
         ),
-    ],
+      );
+    },
   );
 
   @override
   Widget build(BuildContext context) {
-    final options = {...widget.available, ..._selected};
+    final options = {...widget.available, ..._selected}.toList(growable: false);
     return KDialogShell(
       title: '标签',
       showClose: false,
       compact: widget.compact,
+      scrollable: false,
+      maxHeight: KReadMedia.historyHeight,
       onClose: widget.onClose,
       trailing: KButton(
         '完成',
@@ -127,13 +134,14 @@ class _DraftTagPickerState extends State<DraftTagPicker> {
         kind: KButtonKind.tonal,
         onPressed: widget.onClose,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildCreateRow(),
+      child: CustomScrollView(
+        primary: false,
+        shrinkWrap: options.length <= 12,
+        slivers: [
+          SliverToBoxAdapter(child: _buildCreateRow()),
           if (options.isNotEmpty) ...[
-            const SizedBox(height: KSpace.sm),
-            _buildOptions(options),
+            const SliverToBoxAdapter(child: SizedBox(height: KSpace.sm)),
+            _buildOptionSliver(options),
           ],
         ],
       ),
@@ -238,22 +246,31 @@ class _DraftGroupPickerState extends State<DraftGroupPicker> {
       title: '所属分组',
       focusClose: true,
       compact: widget.compact,
+      scrollable: groups == null,
+      maxHeight: KReadMedia.historyHeight,
       onClose: widget.onClose,
       footer: _buildFooter(select),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: KSpace.xs,
-        children: [
-          if (groups == null) ...[
-            Text(
-              '无法读取分组列表',
-              style: ui.style(ui.type.caption, color: ui.colors.error),
+      child: groups == null
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: KSpace.xs,
+              children: [
+                Text(
+                  '无法读取分组列表',
+                  style: ui.style(ui.type.caption, color: ui.colors.error),
+                ),
+                KButton('重试', onPressed: () => setState(_load)),
+              ],
+            )
+          : ListView.separated(
+              primary: false,
+              shrinkWrap: groups.length <= 12,
+              itemCount: groups.length,
+              separatorBuilder: (_, _) => const SizedBox(height: KSpace.xs),
+              itemBuilder: (context, index) =>
+                  _buildGroupRow(ui, groups[index]),
             ),
-            KButton('重试', onPressed: () => setState(_load)),
-          ] else
-            for (final group in groups) _buildGroupRow(ui, group),
-        ],
-      ),
     );
   }
 }
