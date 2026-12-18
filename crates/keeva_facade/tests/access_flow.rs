@@ -1,6 +1,5 @@
 //! Exercise the same facade that the generated Dart calls. Only the file picker,
 //! device capability are substituted. The host reads bounded bytes.
-#![cfg(unix)]
 use keepass::{
     Database, DatabaseKey,
     config::{DatabaseVersion, KdfConfig},
@@ -13,9 +12,31 @@ use std::{
     collections::{HashMap, VecDeque},
     fs::{self, File},
     io::Read,
-    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
 };
+
+fn host_file_identity(path: &Path, metadata: &fs::Metadata) -> FileIdentityView {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let _ = path;
+        FileIdentityView {
+            scope: metadata.dev().to_string(),
+            value: metadata.ino().to_string(),
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = metadata;
+        FileIdentityView {
+            scope: "path".into(),
+            value: fs::canonicalize(path)
+                .unwrap_or_else(|_| path.to_path_buf())
+                .to_string_lossy()
+                .into_owned(),
+        }
+    }
+}
 
 #[derive(Default)]
 struct Host {
@@ -88,10 +109,10 @@ impl Host {
                             (
                                 Some(FileReadView {
                                     bytes,
-                                    identity: Some(FileIdentityView {
-                                        scope: metadata.dev().to_string(),
-                                        value: metadata.ino().to_string(),
-                                    }),
+                                    identity: Some(host_file_identity(
+                                        &self.refs[&reference],
+                                        &metadata,
+                                    )),
                                     writable: Some(true),
                                 }),
                                 None,

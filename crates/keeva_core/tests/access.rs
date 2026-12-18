@@ -975,7 +975,6 @@ fn actual_screen_lock_notifies_the_locked_form_but_deactivation_keeps_its_draft(
     assert_eq!(c.access_view().phase, AccessPhase::Locked);
 }
 
-#[cfg(unix)]
 #[test]
 fn late_read_finishes_without_broadcasting_another_windows_lock() {
     let f = Fixture::new();
