@@ -46,11 +46,25 @@ pub(crate) struct JsonFieldHint {
     #[serde(default)]
     pub(crate) is_multiline: bool,
     #[serde(default)]
+    pub(crate) is_hidden: bool,
+    #[serde(default)]
     pub(crate) focusable_input: bool,
     #[serde(default)]
     pub(crate) autofill_hints: Vec<String>,
     #[serde(default)]
     pub(crate) html_input_type: Option<String>,
+    #[serde(default)]
+    pub(crate) view_hint: Option<String>,
+    #[serde(default)]
+    pub(crate) view_id_entry: Option<String>,
+    #[serde(default)]
+    pub(crate) html_name: Option<String>,
+    #[serde(default)]
+    pub(crate) html_id: Option<String>,
+    #[serde(default)]
+    pub(crate) html_label: Option<String>,
+    #[serde(default)]
+    pub(crate) ua_autofill_hints: Option<String>,
 }
 
 impl From<JsonFieldHint> for SystemFieldHint {
@@ -60,9 +74,16 @@ impl From<JsonFieldHint> for SystemFieldHint {
             is_email: hint.is_email,
             is_numeric: hint.is_numeric,
             is_multiline: hint.is_multiline,
+            is_hidden: hint.is_hidden,
             focusable_input: hint.focusable_input,
             autofill_hints: hint.autofill_hints,
             html_input_type: hint.html_input_type,
+            view_hint: hint.view_hint,
+            view_id_entry: hint.view_id_entry,
+            html_name: hint.html_name,
+            html_id: hint.html_id,
+            html_label: hint.html_label,
+            ua_autofill_hints: hint.ua_autofill_hints,
         }
     }
 }

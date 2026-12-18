@@ -917,6 +917,123 @@ fn classify_assist_form_enforces_self_exclusion_field_classification_focus_and_p
         classify_assist_form("com.example.app", &non_credential),
         None
     );
+
+    let chrome_ua_and_baidu_nodes = vec![
+        SystemAssistNode {
+            web_domain: Some("passport.baidu.com".into()),
+            web_scheme: Some("https".into()),
+            ..Default::default()
+        },
+        SystemAssistNode {
+            field_hint: SystemFieldHint {
+                focusable_input: true,
+                is_password: true,
+                is_hidden: true,
+                html_input_type: Some("password".into()),
+                ..Default::default()
+            },
+            html_tag: Some("input".into()),
+            ..Default::default()
+        },
+        SystemAssistNode {
+            field_hint: SystemFieldHint {
+                focusable_input: true,
+                html_input_type: Some("text".into()),
+                html_name: Some("userName".into()),
+                html_id: Some("TANGRAM__PSP_11__userName".into()),
+                html_label: Some("手机号/用户名/邮箱".into()),
+                ..Default::default()
+            },
+            html_tag: Some("input".into()),
+            html_autocomplete: Some("off".into()),
+            ..Default::default()
+        },
+        SystemAssistNode {
+            field_hint: SystemFieldHint {
+                focusable_input: true,
+                is_password: true,
+                html_input_type: Some("password".into()),
+                ..Default::default()
+            },
+            html_tag: Some("input".into()),
+            html_autocomplete: Some("off".into()),
+            is_focused: true,
+            ..Default::default()
+        },
+    ];
+    assert_eq!(
+        classify_assist_form("com.android.chrome", &chrome_ua_and_baidu_nodes),
+        Some(SystemParsedAssistForm {
+            app_id: "com.android.chrome".into(),
+            web_domain: Some("passport.baidu.com".into()),
+            web_scheme: Some("https".into()),
+            username_node: Some(2),
+            password_node: Some(3),
+            otp_node: None,
+            field_set: SystemFillFieldSet::UsernamePassword,
+        })
+    );
+
+    let ua_hint_step1 = vec![SystemAssistNode {
+        field_hint: SystemFieldHint {
+            focusable_input: true,
+            html_input_type: Some("text".into()),
+            ua_autofill_hints: Some("SINGLE_USERNAME".into()),
+            ..Default::default()
+        },
+        html_tag: Some("input".into()),
+        web_domain: Some("login.example.test".into()),
+        web_scheme: Some("https".into()),
+        is_focused: true,
+        ..Default::default()
+    }];
+    assert_eq!(
+        classify_assist_form("com.android.chrome", &ua_hint_step1),
+        Some(SystemParsedAssistForm {
+            app_id: "com.android.chrome".into(),
+            web_domain: Some("login.example.test".into()),
+            web_scheme: Some("https".into()),
+            username_node: Some(0),
+            password_node: None,
+            otp_node: None,
+            field_set: SystemFillFieldSet::Username,
+        })
+    );
+
+    let unlabeled_before_password = vec![
+        SystemAssistNode {
+            field_hint: SystemFieldHint {
+                focusable_input: true,
+                html_input_type: Some("text".into()),
+                html_name: Some("search_box".into()),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        SystemAssistNode {
+            field_hint: SystemFieldHint {
+                focusable_input: true,
+                html_input_type: Some("text".into()),
+                html_name: Some("x9a2".into()),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        SystemAssistNode {
+            field_hint: SystemFieldHint {
+                focusable_input: true,
+                is_password: true,
+                html_input_type: Some("password".into()),
+                ..Default::default()
+            },
+            is_focused: true,
+            ..Default::default()
+        },
+    ];
+    let inferred = classify_assist_form("com.android.chrome", &unlabeled_before_password).unwrap();
+    assert_eq!(inferred.username_node, Some(1));
+    assert_eq!(inferred.password_node, Some(2));
+    assert_eq!(inferred.field_set, SystemFillFieldSet::UsernamePassword);
 }
 
 #[test]

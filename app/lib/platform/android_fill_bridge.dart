@@ -8,10 +8,18 @@ import 'package:flutter/widgets.dart'
 
 import '../src/rust/api/autofill.dart';
 
+enum ChromeThirdPartyAutofillStatus { enabled, disabled, unknown }
+
 class AndroidFillStatus {
-  const AndroidFillStatus({required this.autofillEnabled});
+  const AndroidFillStatus({
+    required this.autofillEnabled,
+    this.chromeThirdPartyAutofill = ChromeThirdPartyAutofillStatus.unknown,
+    this.chromePackage,
+  });
 
   final bool autofillEnabled;
+  final ChromeThirdPartyAutofillStatus chromeThirdPartyAutofill;
+  final String? chromePackage;
 }
 
 class PendingSystemFillRequest {
@@ -145,7 +153,19 @@ class AndroidFillBridge {
         'getSystemFillStatus',
       );
       if (raw == null) return null;
-      return AndroidFillStatus(autofillEnabled: raw['autofillEnabled'] == true);
+      final chromeStatus = switch (raw['chromeThirdPartyAutofill']) {
+        'enabled' => ChromeThirdPartyAutofillStatus.enabled,
+        'disabled' => ChromeThirdPartyAutofillStatus.disabled,
+        _ => ChromeThirdPartyAutofillStatus.unknown,
+      };
+      final chromePkg = raw['chromePackage'];
+      return AndroidFillStatus(
+        autofillEnabled: raw['autofillEnabled'] == true,
+        chromeThirdPartyAutofill: chromeStatus,
+        chromePackage: chromePkg is String && chromePkg.isNotEmpty
+            ? chromePkg
+            : null,
+      );
     } on MissingPluginException {
       return null;
     } on PlatformException {
@@ -153,9 +173,18 @@ class AndroidFillBridge {
     }
   }
 
-  Future<bool> openSystemFillSettings() async {
+  Future<bool> openSystemFillSettings({
+    String? target,
+    String? packageName,
+  }) async {
     try {
-      return await _channel.invokeMethod<bool>('openSystemFillSettings') ??
+      final args = target == null
+          ? null
+          : <String, Object?>{'target': target, 'packageName': ?packageName};
+      return await _channel.invokeMethod<bool>(
+            'openSystemFillSettings',
+            args,
+          ) ??
           false;
     } on MissingPluginException {
       return false;

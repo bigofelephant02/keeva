@@ -231,9 +231,16 @@ pub struct SystemFieldHint {
     pub is_email: bool,
     pub is_numeric: bool,
     pub is_multiline: bool,
+    pub is_hidden: bool,
     pub focusable_input: bool,
     pub autofill_hints: Vec<String>,
     pub html_input_type: Option<String>,
+    pub view_hint: Option<String>,
+    pub view_id_entry: Option<String>,
+    pub html_name: Option<String>,
+    pub html_id: Option<String>,
+    pub html_label: Option<String>,
+    pub ua_autofill_hints: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

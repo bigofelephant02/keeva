@@ -19,6 +19,9 @@ class AssistStructureParserTest {
         override val webDomain: String? = null,
         override val webScheme: String? = null,
         override val isFocused: Boolean = false,
+        override val visibility: Int = View.VISIBLE,
+        override val hint: String? = null,
+        override val idEntry: String? = null,
         override val children: List<AssistNodeSource<String>> = emptyList(),
     ) : AssistNodeSource<String>
 
@@ -136,6 +139,53 @@ class AssistStructureParserTest {
 
         assertTrue(collected[3].fieldHint.focusableInput)
         assertTrue(collected[3].fieldHint.isMultiline)
+    }
+
+    @Test
+    fun collectNodesExtractsChromeUaHintsHtmlMetadataVisibilityAndFocusedOrigin() {
+        val tree = FakeAssistNode(
+            webDomain = "passport.baidu.com",
+            webScheme = "https",
+            children = listOf(
+                FakeAssistNode(
+                    autofillId = "hidden-pass",
+                    autofillType = View.AUTOFILL_TYPE_TEXT,
+                    htmlTag = "input",
+                    htmlAttributes = listOf("type" to "password"),
+                    visibility = View.GONE,
+                ),
+                FakeAssistNode(
+                    autofillId = "user-1",
+                    autofillType = View.AUTOFILL_TYPE_TEXT,
+                    htmlTag = "input",
+                    htmlAttributes = listOf(
+                        "type" to "text",
+                        "name" to "userName",
+                        "id" to "TANGRAM__PSP_11__userName",
+                        "placeholder" to "手机号/用户名/邮箱",
+                        "ua-autofill-hints" to "SINGLE_USERNAME",
+                    ),
+                    hint = "账号",
+                    idEntry = "login_user",
+                    isFocused = true,
+                ),
+            ),
+        )
+        val collected = mutableListOf<AutofillNodeSnapshot<String>>()
+        AssistStructureParser.collectNodes(tree, collected)
+
+        assertEquals(3, collected.size)
+        assertTrue(collected[1].fieldHint.isHidden)
+        val userHint = collected[2].fieldHint
+        assertFalse(userHint.isHidden)
+        assertEquals("userName", userHint.htmlName)
+        assertEquals("TANGRAM__PSP_11__userName", userHint.htmlId)
+        assertEquals("手机号/用户名/邮箱", userHint.htmlLabel)
+        assertEquals("SINGLE_USERNAME", userHint.uaAutofillHints)
+        assertEquals("账号", userHint.viewHint)
+        assertEquals("login_user", userHint.viewIdEntry)
+        assertEquals("passport.baidu.com", collected[2].webDomain)
+        assertEquals("https", collected[2].webScheme)
     }
 
     @Test

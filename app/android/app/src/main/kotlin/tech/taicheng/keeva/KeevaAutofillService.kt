@@ -15,6 +15,7 @@ import android.service.autofill.SaveRequest
 import android.view.View
 import android.view.autofill.AutofillId
 import android.widget.RemoteViews
+import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
@@ -250,15 +251,18 @@ class KeevaAutofillService : AutofillService() {
                 )
                 val remoteViews = buildMenuRemoteViews(title, subtitle)
                 val presentations = Presentations.Builder().setMenuPresentation(remoteViews)
-                if (inlineIndex < maxInline && inlineIndex < specs.size) {
-                    val sliceBuilder = InlineSuggestionUi.newContentBuilder(pending).setTitle(title)
-                    if (subtitle.isNotEmpty()) {
-                        sliceBuilder.setSubtitle(subtitle)
+                if (inlineIndex < maxInline && specs.isNotEmpty()) {
+                    val spec = specs[minOf(inlineIndex, specs.lastIndex)]
+                    if (UiVersions.getVersions(spec.style).contains(UiVersions.INLINE_UI_VERSION_1)) {
+                        val sliceBuilder = InlineSuggestionUi.newContentBuilder(pending).setTitle(title)
+                        if (subtitle.isNotEmpty()) {
+                            sliceBuilder.setSubtitle(subtitle)
+                        }
+                        presentations.setInlinePresentation(
+                            InlinePresentation(sliceBuilder.build().slice, spec, false),
+                        )
+                        inlineIndex++
                     }
-                    presentations.setInlinePresentation(
-                        InlinePresentation(sliceBuilder.build().slice, specs[inlineIndex], false),
-                    )
-                    inlineIndex++
                 }
                 val datasetBuilder = Dataset.Builder(presentations.build())
                     .setAuthentication(pending.intentSender)

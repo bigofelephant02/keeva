@@ -100,6 +100,11 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Chrome channels for AutofillThirdPartyModeContentProvider queries and settings deep-link. -->
+        <package android:name="com.android.chrome" />
+        <package android:name="com.chrome.beta" />
+        <package android:name="com.chrome.dev" />
+        <package android:name="com.chrome.canary" />
         <!-- Custom Tabs package discovery uses documented package visibility. -->
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />

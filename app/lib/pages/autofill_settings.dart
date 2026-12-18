@@ -262,6 +262,32 @@ class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
     }
   }
 
+  Future<void> _openChromeSettings() async {
+    if (_opening) return;
+    setState(() {
+      _opening = true;
+      _feedback = null;
+    });
+    var opened = false;
+    try {
+      opened = await widget.bridge.openSystemFillSettings(
+        target: 'chrome',
+        packageName: _status?.chromePackage,
+      );
+    } on Object {
+      opened = false;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _opening = false;
+          if (!opened) {
+            _feedback = '无法打开 Chrome 设置，请在 Chrome 中开启“使用其他服务自动填充”';
+          }
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = _status;
@@ -272,6 +298,9 @@ class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
         : status.autofillEnabled
         ? '已开启'
         : '未开启';
+    final chromeStatus =
+        status?.chromeThirdPartyAutofill ??
+        ChromeThirdPartyAutofillStatus.unknown;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -294,6 +323,28 @@ class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
                   ),
                 ],
               ),
+              if (chromeStatus != ChromeThirdPartyAutofillStatus.unknown)
+                SettingsActionRow(
+                  key: const Key('android-chrome-autofill-status'),
+                  title: chromeStatus == ChromeThirdPartyAutofillStatus.enabled
+                      ? 'Chrome 第三方填充已开启'
+                      : 'Chrome 第三方填充未开启',
+                  subtitle:
+                      chromeStatus == ChromeThirdPartyAutofillStatus.enabled
+                      ? 'Chrome 已启用原生第三方自动填充'
+                      : '请在 Chrome 设置开启“使用其他服务自动填充”并重启 Chrome',
+                  actions: [
+                    if (chromeStatus == ChromeThirdPartyAutofillStatus.disabled)
+                      KButton(
+                        '打开 Chrome 设置…',
+                        key: const Key('android-chrome-autofill-open-settings'),
+                        kind: KButtonKind.neutral,
+                        capsule: true,
+                        busy: _opening,
+                        onPressed: _opening ? null : _openChromeSettings,
+                      ),
+                  ],
+                ),
             ],
           ),
         ),
