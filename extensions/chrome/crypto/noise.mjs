@@ -9,6 +9,13 @@ function loadNoiseModule() {
     const pending = (async () => {
       const resource = await fetch(new URL('./noise.wasm', import.meta.url), { redirect: 'error' });
       if (!resource.ok) throw new Error('Noise module unavailable');
+      if (typeof WebAssembly.compileStreaming === 'function' && typeof resource.clone === 'function') {
+        try {
+          return await WebAssembly.compileStreaming(resource.clone());
+        } catch {
+          // Fall back when the host response lacks application/wasm MIME (e.g. test fixtures).
+        }
+      }
       return WebAssembly.compile(await resource.arrayBuffer());
     })().catch((error) => {
       if (modulePromise === pending) modulePromise = undefined;

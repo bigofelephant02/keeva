@@ -145,7 +145,7 @@ export function createRouter(browser, broker, channel, readAppearance, { probeTo
     )
       return cancelled();
     if (msg.op === 'close') popups.delete(key);
-    return deliver(target, {
+    const reply = await deliver(target, {
       op: 'popup',
       command: msg.op,
       opening,
@@ -157,6 +157,10 @@ export function createRouter(browser, broker, channel, readAppearance, { probeTo
       entryToken: msg.entryToken,
       confirmationToken: msg.confirmationToken,
     });
+    if (reply && reply.appearance === undefined) {
+      return { ...reply, appearance: await readAppearance() };
+    }
+    return reply;
   }
 
   async function handleProbeQr(msg) {

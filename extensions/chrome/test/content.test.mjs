@@ -779,3 +779,97 @@ test('XHTML documents still initialize the shadow UI and worker listener', () =>
   assert.equal(page.deliver({ op: 'describe' }).supported, true);
   assert.ok(page.sent.some(message => message.action === 'appearance'));
 });
+
+test('frames without inputs or media defer shadow UI, appearance IPC, and scroll work until SPA inserts a form', async () => {
+  const fields = [], sent = [], timers = [];
+  let attachCalls = 0, nextFrame, mutationCallback, worker;
+  class El {
+    constructor(tag) {
+      this.tagName = tag.toUpperCase();
+      this.style = {};
+      this.dataset = {};
+      this.children = [];
+      this.listeners = {};
+      this.isConnected = true;
+      this.nodeType = 1;
+    }
+    append(...items) { this.children.push(...items); }
+    setAttribute() {}
+    getAttribute() { return null; }
+    attachShadow() {
+      attachCalls++;
+      this.shadow = new El('shadow');
+      this.isConnected = false;
+      return this.shadow;
+    }
+    getBoundingClientRect() { return { left: 20, right: 160, top: 20, bottom: 48, width: 140, height: 28 }; }
+    matches() { return false; }
+    closest() { return null; }
+    querySelector() { return null; }
+    contains() { return false; }
+    checkVisibility() { return true; }
+    addEventListener(type, fn) { this.listeners[type] = fn; }
+    emit(type, opts = {}) { this.listeners[type]?.({ type, target: this, isTrusted: true, ...opts }); }
+  }
+  class Input extends El {
+    constructor(role, type) { super('input'); this.autocomplete = role; this.type = type; this.form = null; this.value = ''; }
+  }
+  const doc = new El('document');
+  doc.documentElement = new El('html');
+  doc.documentElement.append = (n) => { n.isConnected = true; };
+  doc.createElement = (tag) => new El(tag);
+  doc.querySelectorAll = (sel) => (sel === 'input' ? fields : []);
+  doc.hasFocus = () => true;
+  const win = new El('window');
+  const ctx = vm.createContext({
+    document: doc,
+    window: win,
+    HTMLInputElement: Input,
+    Event,
+    crypto,
+    btoa,
+    Uint8Array,
+    Uint8ClampedArray,
+    location: new URL('https://idle.fixture.test/article'),
+    origin: 'https://idle.fixture.test',
+    innerWidth: 600,
+    innerHeight: 700,
+    MutationObserver: class { constructor(cb) { mutationCallback = cb; } observe() {} },
+    setTimeout: (fn) => { const t = { cb: fn, cancelled: false }; timers.push(t); return t; },
+    clearTimeout: (t) => { if (t) t.cancelled = true; },
+    requestAnimationFrame: (fn) => { nextFrame = fn; },
+    chrome: {
+      runtime: {
+        id: 'fixture',
+        onMessage: { addListener(cb) { worker = cb; } },
+        sendMessage: async (m) => { sent.push(m); return { appearance: {} }; },
+      },
+    },
+    KeevaUI: { applyAppearance() {}, mount() { return { show() {}, destroy() {} }; } },
+  });
+  for (const p of ['../ui_assets.g.js', '../forms.js', '../content_dom.js', '../qr_dom.js', '../content.js']) {
+    vm.runInContext(readFileSync(new URL(p, import.meta.url), 'utf8'), ctx);
+  }
+  // Idle page: zero ShadowRoot, zero appearance IPC, zero scroll rAF or QR scan timers.
+  win.emit('scroll');
+  win.emit('resize');
+  mutationCallback([{ type: 'attributes', target: new El('div'), attributeName: 'class' }]);
+  assert.equal(attachCalls, 0);
+  assert.equal(sent.length, 0);
+  assert.equal(nextFrame, undefined);
+  assert.equal(timers.length, 0);
+
+  // SPA dynamically inserts a login form -> mounts ShadowRoot + requests appearance cleanly.
+  const user = new Input('username', 'text');
+  const pass = new Input('current-password', 'password');
+  fields.push(user, pass);
+  mutationCallback([{ type: 'childList', target: doc.documentElement, addedNodes: [user, pass], removedNodes: [] }]);
+  assert.ok(nextFrame, 'SPA form insertion must schedule place()');
+  nextFrame();
+  await settle();
+  assert.equal(attachCalls, 1);
+  assert.ok(sent.some(m => m.action === 'appearance'));
+  let described;
+  worker({ action: 'document', op: 'describe' }, { id: 'fixture' }, (r) => { described = r; });
+  assert.equal(described.supported, true);
+});

@@ -592,3 +592,80 @@ test('beginWebTotpElement enforces attestation, busy guard, and zeroes PNG bytes
   f.broker.cancelWebTotp('inline-ok');
   assert.deepEqual([...encoded], [0, 0, 0]);
 });
+
+test('multi-chunk upload attests at start and final chunk only while honoring mid-upload revocation', async t => {
+  const bitmap = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = async () => ({ width: 256, height: 256, close() {} });
+  t.after(() => { globalThis.createImageBitmap = bitmap; });
+
+  const twoMiB = Buffer.alloc(64 * 32 * 1024, 0x42);
+  const dataUrl = `data:image/png;base64,${twoMiB.toString('base64')}`;
+
+  // 1. 64-chunk upload performs only 2 upload-phase attestations (start + final chunk) instead of 64.
+  {
+    const f = fixture();
+    t.after(() => f.broker.cancelWebTotp());
+    f.browser.tabs.captureVisibleTab = async () => dataUrl;
+    let attestDuringUpload = 0;
+    let inUpload = false;
+    const origSend = f.browser.tabs.sendMessage;
+    f.browser.tabs.sendMessage = async (tabId, message, options) => {
+      if (inUpload && message?.op === 'attest') attestDuringUpload++;
+      return origSend(tabId, message, options);
+    };
+    const origBegin = f.channel.webTotpBegin;
+    f.channel.webTotpBegin = async (payload) => {
+      const reply = await origBegin(payload);
+      inUpload = true;
+      return reply;
+    };
+    f.channel.webTotpChunk = async (payload) => {
+      f.calls.push(payload);
+      if (payload.index === 63) {
+        inUpload = false;
+        return { type: 'webTotpPending', requestId: payload.requestId };
+      }
+      return { type: 'webTotpAck', requestId: payload.requestId, nextIndex: payload.index + 1 };
+    };
+    assert.equal(
+      (await f.broker.beginWebTotp({ tabId: 7, frameId: 0, documentId: 'original' }, 'popup')).status,
+      'webTotpPending',
+    );
+    assert.equal(attestDuringUpload, 2);
+    assert.equal(f.calls.filter(c => c.type === 'webTotpChunk').length, 64);
+  }
+
+  // 2. Mid-upload navigation cancels immediately without sending remaining chunks.
+  {
+    const f = fixture();
+    t.after(() => f.broker.cancelWebTotp());
+    f.browser.tabs.captureVisibleTab = async () => dataUrl;
+    f.channel.webTotpChunk = async (payload) => {
+      f.calls.push(payload);
+      if (payload.index === 5) f.broker.navigate(7, 0, 'https://other.fixture.test');
+      return { type: 'webTotpAck', requestId: payload.requestId, nextIndex: payload.index + 1 };
+    };
+    assert.equal(
+      (await f.broker.beginWebTotp({ tabId: 7, frameId: 0, documentId: 'original' }, 'popup')).status,
+      'cancelled',
+    );
+    assert.equal(f.calls.filter(c => c.type === 'webTotpChunk').length, 6);
+  }
+
+  // 3. Silent document replacement before final chunk is caught by final attestation before commit.
+  {
+    const f = fixture();
+    t.after(() => f.broker.cancelWebTotp());
+    f.browser.tabs.captureVisibleTab = async () => dataUrl;
+    f.channel.webTotpChunk = async (payload) => {
+      f.calls.push(payload);
+      if (payload.index === 62) f.top.documentId = 'replaced-silently';
+      return { type: 'webTotpAck', requestId: payload.requestId, nextIndex: payload.index + 1 };
+    };
+    assert.equal(
+      (await f.broker.beginWebTotp({ tabId: 7, frameId: 0, documentId: 'original' }, 'popup')).status,
+      'cancelled',
+    );
+    assert.equal(f.calls.filter(c => c.type === 'webTotpChunk').length, 63);
+  }
+});

@@ -237,8 +237,12 @@ export class WebTotpBroker {
     this.armUploadTimer(req);
     const chunkCount = Math.ceil(req.bytes.length / CHUNK_BYTES);
     try {
+      // Attest at upload start and before the final committing chunk; webNavigation and
+      // tab lifecycle listeners cancel this.webTotp immediately on mid-upload navigation.
+      if (!(await this.current(req))) return cancelled();
       for (let index = 0; index < chunkCount; index++) {
-        if (!(await this.current(req))) return cancelled();
+        if (req.signal?.aborted || this.webTotp !== req) return cancelled();
+        if (index === chunkCount - 1 && chunkCount > 1 && !(await this.current(req))) return cancelled();
         const data = encodeChunk(req.bytes.subarray(index * CHUNK_BYTES, (index + 1) * CHUNK_BYTES));
         const reply = await this.channel.webTotpChunk({ type: 'webTotpChunk', requestId: req.id, index, data });
         if (this.webTotp !== req) return cancelled();
