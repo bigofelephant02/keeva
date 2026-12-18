@@ -146,12 +146,5 @@ Future<void> selectSettingsCategory(
       workspaceKey('settings-category-$category').evaluate().isEmpty) {
     await tapWorkspace(tester, 'settings-back');
   }
-  if (workspaceKey('settings-category-$category').evaluate().isEmpty) {
-    if (category == 'security') {
-      await tester.ensureVisible(workspaceKey('settings-idle'));
-      await tester.pumpAndSettle();
-      return;
-    }
-  }
   await tapWorkspace(tester, 'settings-category-$category');
 }

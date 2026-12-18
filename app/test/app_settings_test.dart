@@ -1070,16 +1070,16 @@ void main() {
 
   testWidgets('Esc 先关闭底部时长菜单，再从子页返回分类', (tester) async {
     await pump(tester, size: const Size(560, 400));
+    await select(tester, 'security');
+    expect(keyed('settings-detail-security'), findsOneWidget);
     await tester.tap(find.text('5 分钟'));
     await tester.pumpAndSettle();
     expect(find.text('15 分钟'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('15 分钟'), findsNothing);
-    expect(keyed('settings-category-list'), findsOneWidget);
+    expect(keyed('settings-detail-security'), findsOneWidget);
 
-    await select(tester, 'appearance');
-    expect(keyed('settings-detail-appearance'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(keyed('settings-category-list'), findsOneWidget);
@@ -1171,7 +1171,7 @@ void main() {
     expect(row(tester).onChanged, isNotNull);
   });
 
-  testWidgets('手机设置首页拍平分组与实时摘要、内联安全与底部选择器', (tester) async {
+  testWidgets('手机设置首页统一分组、图标入口与实时摘要，安全二级页支持底部选择器', (tester) async {
     api.unlocked = true;
     await pump(
       tester,
@@ -1179,13 +1179,18 @@ void main() {
       platform: TargetPlatform.iOS,
     );
     expect(keyed('settings-category-list'), findsOneWidget);
-    expect(keyed('settings-category-security'), findsNothing);
+    expect(keyed('settings-category-security'), findsOneWidget);
     expect(keyed('settings-category-clipboard'), findsNothing);
     expect(keyed('settings-category-history'), findsNothing);
     expect(keyed('settings-category-remote'), findsNothing);
     expect(keyed('settings-category-diagnostics'), findsNothing);
+    expect(keyed('settings-idle'), findsNothing);
+    expect(keyed('settings-clipboard-time'), findsNothing);
+    expect(find.text('应用'), findsOneWidget);
+    expect(find.text('其他'), findsNothing);
     expect(find.text('安全与剪贴板'), findsOneWidget);
     expect(find.text('海蓝 · 跟随系统'), findsOneWidget);
+    expect(find.text('闲置 5 分钟 · 剪贴板 30 秒'), findsOneWidget);
     expect(
       find.descendant(
         of: keyed('settings-category-general'),
@@ -1194,32 +1199,39 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('常规与条目历史'), findsNothing);
-    expect(find.text('其他'), findsOneWidget);
     expect(keyed('settings-category-advanced'), findsOneWidget);
-    expect(keyed('settings-idle'), findsOneWidget);
-    expect(keyed('settings-clipboard-time'), findsOneWidget);
 
-    final appearanceGroup = find
+    final appGroup = find
         .descendant(
           of: keyed('settings-category-list'),
-          matching: find.text('外观'),
+          matching: find.text('应用'),
         )
         .first;
-    final securitySection = find.text('安全与剪贴板');
+    final libraryGroup = find
+        .descendant(
+          of: keyed('settings-category-list'),
+          matching: find.textContaining('当前密码库 ·'),
+        )
+        .first;
     expect(
-      tester.getTopLeft(appearanceGroup).dx,
-      closeTo(tester.getTopLeft(securitySection).dx, 1),
+      tester.getTopLeft(appGroup).dx,
+      closeTo(tester.getTopLeft(libraryGroup).dx, 1),
     );
-    expect(
-      tester.widget<Text>(appearanceGroup).style?.fontWeight,
-      FontWeight.w500,
-    );
+    expect(tester.widget<Text>(appGroup).style?.fontWeight, FontWeight.w500);
 
+    await select(tester, 'security');
+    expect(keyed('settings-detail-security'), findsOneWidget);
+    expect(keyed('settings-idle'), findsOneWidget);
+    expect(keyed('settings-clipboard-time'), findsOneWidget);
     await tester.tap(find.text('5 分钟'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('15 分钟'));
     await tester.pumpAndSettle();
     expect(api.idle, IdleTimeoutView.fifteenMinutes);
+
+    await tester.tap(keyed('settings-back'));
+    await tester.pumpAndSettle();
+    expect(find.text('闲置 15 分钟 · 剪贴板 30 秒'), findsOneWidget);
   });
 
   testWidgets('手机设置二级详情页不显示关闭按钮，返回后可在首页退回且未保存触发放弃确认', (tester) async {
@@ -1485,24 +1497,46 @@ void main() {
     expect(find.text('自定义'), findsOneWidget);
   });
 
-  testWidgets('紧凑首页保持安全内联，其余分类均进入二级详情页且常规包含条目历史', (tester) async {
-    api.unlocked = true;
+  testWidgets('紧凑首页所有分类均以图标入口呈现并进入二级详情页，且常规包含条目历史', (tester) async {
+    api
+      ..unlocked = true
+      ..configured = true;
     await pump(
       tester,
       size: const Size(390, 844),
       platform: TargetPlatform.android,
     );
-    expect(keyed('settings-idle'), findsOneWidget);
-    expect(keyed('settings-clipboard-time'), findsOneWidget);
+    expect(keyed('settings-idle'), findsNothing);
+    expect(keyed('settings-clipboard-time'), findsNothing);
+    expect(
+      find.descendant(
+        of: keyed('settings-category-list'),
+        matching: find.byType(KSwitchRow),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: keyed('settings-category-list'),
+        matching: find.text('快速解锁 · 闲置 5 分钟 · 剪贴板 30 秒'),
+      ),
+      findsOneWidget,
+    );
 
     for (final (id, title) in [
       ('appearance', '外观'),
+      ('security', '安全与剪贴板'),
       ('autofill', '自动填充'),
       ('advanced', '高级'),
       ('general', '常规'),
       ('credentials', '密码与密钥'),
       ('transfer', '导入与导出'),
     ]) {
+      final item = keyed('settings-category-$id');
+      expect(
+        find.descendant(of: item, matching: find.byType(IdentityGlyphIcon)),
+        findsOneWidget,
+      );
       await select(tester, id);
       expect(keyed('settings-detail-$id'), findsOneWidget);
       expect(
@@ -1512,6 +1546,10 @@ void main() {
         ),
         findsOneWidget,
       );
+      if (id == 'security') {
+        expect(keyed('settings-idle'), findsOneWidget);
+        expect(keyed('settings-clipboard-time'), findsOneWidget);
+      }
       if (id == 'general') {
         expect(keyed('library-settings-name'), findsOneWidget);
         expect(keyed('library-settings-recycle'), findsOneWidget);

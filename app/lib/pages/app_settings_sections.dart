@@ -20,19 +20,7 @@ import 'workspace_library_settings.dart';
 
 export 'app_settings_appearance.dart';
 export 'app_settings_detail_pane.dart' show SettingsNote;
-
-const kIdleOptions = {
-  IdleTimeoutView.oneMinute: '1 分钟',
-  IdleTimeoutView.fiveMinutes: '5 分钟',
-  IdleTimeoutView.fifteenMinutes: '15 分钟',
-  IdleTimeoutView.thirtyMinutes: '30 分钟',
-};
-
-const kClipboardOptions = {
-  ClipboardTimeoutView.fifteenSeconds: '15 秒',
-  ClipboardTimeoutView.thirtySeconds: '30 秒',
-  ClipboardTimeoutView.oneMinute: '1 分钟',
-};
+export 'app_settings_navigation.dart' show kClipboardOptions, kIdleOptions;
 
 class SecuritySettingsSection extends StatelessWidget {
   const SecuritySettingsSection({
@@ -275,42 +263,6 @@ class ClipboardTimeoutSettingRow extends StatelessWidget {
       if (!busy) onChanged(selected);
     },
   );
-}
-
-List<Widget> buildSecuritySettingRows({
-  required AppSettingsSnapshot snapshot,
-  required AppSettingsCoordinator coordinator,
-  required VoidCallback onFailure,
-}) {
-  final projection = snapshot.projection;
-  return [
-    QuickUnlockSettingRow(
-      projection: projection,
-      access: snapshot.access,
-      busy: coordinator.isUpdatingQuickUnlock,
-      onToggle: (on) => unawaited(coordinator.toggleQuickUnlock(on)),
-    ),
-    IdleTimeoutSettingRow(
-      value: projection.idleTimeout,
-      busy: coordinator.isSavingPreference,
-      onChanged: (v) =>
-          unawaited(coordinator.changeIdleTimeout(v, onFailure: onFailure)),
-    ),
-    LockOnScreenSleepSettingRow(
-      value: projection.lockOnScreenSleep,
-      busy: coordinator.isSavingPreference,
-      onChanged: (v) => unawaited(
-        coordinator.changeLockOnScreenSleep(v, onFailure: onFailure),
-      ),
-    ),
-    ClipboardTimeoutSettingRow(
-      value: projection.clipboardTimeout,
-      busy: coordinator.isSavingPreference,
-      onChanged: (v) => unawaited(
-        coordinator.changeClipboardTimeout(v, onFailure: onFailure),
-      ),
-    ),
-  ];
 }
 
 Widget buildPreferenceSettingsSection({
