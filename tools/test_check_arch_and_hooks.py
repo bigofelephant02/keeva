@@ -537,6 +537,44 @@ class CheckArchTest(unittest.TestCase):
         self.assertTrue(any('handle' in p and 'finally' in p for p in bad_problems))
         self.assertEqual(good_problems, [])
 
+    def test_vendor_patch_gate_detects_missing_and_drifted_patch(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td).resolve()
+            self.assertEqual(check_arch.check_vendor_patch(tmp), [])
+
+            _write(tmp, 'crates/keeva_platform/src/lib.rs', 'pub const CAPABILITIES: &[&str] = &[];\n')
+            _write(tmp, 'vendor/keepass/Cargo.toml', '[package]\nname = "keepass"\n')
+            _write(tmp, 'vendor/keepass/src/a.rs', 'fn new() {}\n')
+
+            missing = check_arch.check_vendor_patch(tmp)
+            self.assertEqual(len(missing), 1, missing)
+            self.assertIn('缺少 vendor/keepass/keeva.patch', missing[0])
+
+            _write(
+                tmp,
+                'vendor/keepass/keeva.patch',
+                'diff --git a/src/a.rs b/src/a.rs\n--- a/src/a.rs\n+++ b/src/a.rs\n@@ -1 +1 @@\n-fn old() {}\n+fn new() {}\n',
+            )
+            self.assertEqual(check_arch.check_vendor_patch(tmp), [])
+
+            ok_out = io.StringIO()
+            with contextlib.redirect_stdout(ok_out):
+                ok_code = check_arch.main(['vendor/keepass/src/a.rs'], root=tmp)
+            self.assertEqual(ok_code, 0, ok_out.getvalue())
+
+            _write(tmp, 'vendor/keepass/src/a.rs', 'fn drifted() {}\n')
+            drifted = check_arch.check_vendor_patch(tmp)
+            self.assertEqual(len(drifted), 1, drifted)
+            self.assertIn('不同步', drifted[0])
+
+            bad_out = io.StringIO()
+            with contextlib.redirect_stdout(bad_out):
+                bad_code = check_arch.main(['vendor/keepass/src/a.rs'], root=tmp)
+            self.assertEqual(bad_code, 1)
+            self.assertIn('不同步', bad_out.getvalue())
+
+        self.assertEqual(check_arch.check_vendor_patch(ROOT), [])
+
 
 class HooksConfigAndSessionStartTest(unittest.TestCase):
     def test_hooks_json_structure_and_post_hook_matchers(self):
@@ -976,6 +1014,12 @@ class PostToolUseHookTest(unittest.TestCase):
                 glyphs_file = _write(tmp, 'design/glyphs.json', '{}')
                 glyph_checks = dict(post_tool_use.applicable_checks([glyphs_file]))
                 self.assertIn('tokens', glyph_checks)
+                vendor_rs = _write(tmp, 'vendor/keepass/src/db/save.rs', '')
+                vendor_checks = dict(post_tool_use.applicable_checks([vendor_rs]))
+                self.assertEqual(
+                    vendor_checks['architecture'],
+                    [sys.executable, '-B', 'tools/check_arch.py', 'vendor/keepass/src/db/save.rs'],
+                )
 
     def test_apply_edits_intercepted_safely_by_post_tool_use(self):
         self.assertEqual(
