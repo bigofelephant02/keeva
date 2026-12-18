@@ -504,48 +504,42 @@ void main() {
                   : null,
               writable: true,
               navFocus: navFocus,
-              securityRows: const [
-                SizedBox(key: Key('security-probe-row'), height: 48),
-              ],
               onSelectCategory: (_) {},
               onLeaveRoute: () {},
             ),
           );
         }
 
-        // Unlocked: single KSpace.lg between 安全与剪贴板 and 当前密码库.
+        // Unlocked: single KSpace.lg between 应用 and 当前密码库.
         await t.pumpWidget(buildNav(unlocked: true));
         await t.pumpAndSettle();
-        final unlockedSecurityCard = t.getRect(
+        final unlockedAppCard = t.getRect(
           find
               .ancestor(
-                of: find.byKey(const Key('security-probe-row')),
+                of: find.byKey(const Key('settings-category-appearance')),
                 matching: find.byType(SettingsRows),
               )
               .first,
         );
         final libraryHeading = t.getTopLeft(find.text('当前密码库 · 个人密码库'));
         expect(
-          libraryHeading.dy - unlockedSecurityCard.bottom,
+          libraryHeading.dy - unlockedAppCard.bottom,
           closeTo(KSpace.lg, 0.01),
+        );
+        expect(
+          find.byKey(const Key('settings-category-security')),
+          findsOneWidget,
         );
 
-        // Locked: single KSpace.lg between 安全与剪贴板 and 其他.
+        // Locked: only 应用 group renders (with 安全与剪贴板 inside), no 当前密码库 group.
         await t.pumpWidget(buildNav(unlocked: false));
         await t.pumpAndSettle();
-        final lockedSecurityCard = t.getRect(
-          find
-              .ancestor(
-                of: find.byKey(const Key('security-probe-row')),
-                matching: find.byType(SettingsRows),
-              )
-              .first,
-        );
-        final networkHeading = t.getTopLeft(find.text('其他'));
+        expect(find.text('应用'), findsOneWidget);
         expect(
-          networkHeading.dy - lockedSecurityCard.bottom,
-          closeTo(KSpace.lg, 0.01),
+          find.byKey(const Key('settings-category-security')),
+          findsOneWidget,
         );
+        expect(find.text('当前密码库 · 个人密码库'), findsNothing);
       },
     );
 

@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../host/effect_host.dart' show supportsSystemAutofillSettings;
 import '../src/rust/api/access.dart';
 import '../src/rust/api/diagnostics.dart';
-import '../src/rust/api/vault.dart' show SettingsProjectionView;
+import '../src/rust/api/vault.dart'
+    show ClipboardTimeoutView, IdleTimeoutView, SettingsProjectionView;
 import '../src/rust/api/workspace_save.dart';
 import '../theme/theme.dart';
 import '../ui/glyphs.dart';
@@ -12,6 +13,19 @@ import '../ui/ui.dart';
 import 'app_settings_appearance.dart';
 import 'shared/core_labels.dart';
 import 'workspace_library_settings_views.dart';
+
+const kIdleOptions = {
+  IdleTimeoutView.oneMinute: '1 分钟',
+  IdleTimeoutView.fiveMinutes: '5 分钟',
+  IdleTimeoutView.fifteenMinutes: '15 分钟',
+  IdleTimeoutView.thirtyMinutes: '30 分钟',
+};
+
+const kClipboardOptions = {
+  ClipboardTimeoutView.fifteenSeconds: '15 秒',
+  ClipboardTimeoutView.thirtySeconds: '30 秒',
+  ClipboardTimeoutView.oneMinute: '1 分钟',
+};
 
 enum SettingsCategory {
   appearance('外观', IdentityGlyph.palette),
@@ -107,7 +121,6 @@ class SettingsNavigationPane extends StatelessWidget {
     required this.library,
     required this.writable,
     required this.navFocus,
-    required this.securityRows,
     required this.onSelectCategory,
     required this.onLeaveRoute,
     this.onPrepareLeaveRoute,
@@ -124,7 +137,6 @@ class SettingsNavigationPane extends StatelessWidget {
   final LibrarySettingsView? library;
   final bool writable;
   final Map<SettingsCategory, FocusNode> navFocus;
-  final List<Widget> securityRows;
   final ValueChanged<SettingsCategory> onSelectCategory;
   final VoidCallback onLeaveRoute;
   final VoidCallback? onPrepareLeaveRoute;
@@ -142,6 +154,12 @@ class SettingsNavigationPane extends StatelessWidget {
     switch (category) {
       case SettingsCategory.appearance:
         return '${colorStyleLabel(projection.colorStyle)} · ${kAppearanceModeLabels[projection.appearanceMode]}';
+      case SettingsCategory.security:
+        final idle = kIdleOptions[projection.idleTimeout]!;
+        final clipboard = kClipboardOptions[projection.clipboardTimeout]!;
+        return projection.quickUnlockConfigured
+            ? '快速解锁 · 闲置 $idle · 剪贴板 $clipboard'
+            : '闲置 $idle · 剪贴板 $clipboard';
       case SettingsCategory.general:
         if (library == null) return null;
         final hist = library!.historyEnabled
@@ -180,9 +198,7 @@ class SettingsNavigationPane extends StatelessWidget {
       container: true,
       explicitChildNodes: true,
       label: '设置分类',
-      child: compact
-          ? _buildCompactCategories(ui, hasAutofill)
-          : _buildSidebarCategories(ui, hasAutofill),
+      child: _buildCategories(ui, hasAutofill),
     );
     final list = _buildScrollArea(context, ui, categories);
     if (compact) {
@@ -202,45 +218,13 @@ class SettingsNavigationPane extends StatelessWidget {
     );
   }
 
-  Widget _buildCompactCategories(KUi ui, bool hasAutofill) {
-    return Column(
-      spacing: KSpace.lg,
-      children: [
-        _categoryGroup(ui, true, '外观', const [SettingsCategory.appearance]),
-        SettingsSection(
-          title: '安全与剪贴板',
-          child: SettingsRows(
-            radius: KRadius.settingsCategoryGroup,
-            children: securityRows,
-          ),
-        ),
-        if (library case final activeLibrary?)
-          _categoryGroup(
-            ui,
-            true,
-            '当前密码库 · ${_vaultDisplayName(activeLibrary.name)}',
-            const [
-              SettingsCategory.general,
-              SettingsCategory.credentials,
-              SettingsCategory.transfer,
-            ],
-            readOnly: !writable,
-          ),
-        _categoryGroup(ui, true, '其他', [
-          if (hasAutofill) SettingsCategory.autofill,
-          SettingsCategory.advanced,
-        ]),
-      ],
-    );
-  }
-
-  Widget _buildSidebarCategories(KUi ui, bool hasAutofill) {
+  Widget _buildCategories(KUi ui, bool hasAutofill) {
     return Column(
       spacing: KSpace.lg,
       children: [
         _categoryGroup(
           ui,
-          false,
+          compact,
           '应用',
           SettingsCategory.values.where(
             (category) =>
@@ -251,7 +235,7 @@ class SettingsNavigationPane extends StatelessWidget {
         if (library case final activeLibrary?)
           _categoryGroup(
             ui,
-            false,
+            compact,
             '当前密码库 · ${_vaultDisplayName(activeLibrary.name)}',
             SettingsCategory.values.where((c) => c.section != null),
             readOnly: !writable,

@@ -1937,11 +1937,15 @@ void main() {
           expect(pageState.hasUnsubmittedInput, isFalse);
 
           // Quick unlock switch obeys Core SettingsProjectionView directly.
+          await t.tap(find.byKey(const Key('settings-category-security')));
+          await t.pumpAndSettle();
           final quickSwitch = t.widget<KSwitchRow>(
             find.byKey(const Key('quick-unlock-switch')),
           );
           expect(quickSwitch.value, isTrue);
           expect(quickSwitch.onChanged, isNull);
+          await t.tap(find.byKey(const Key('settings-back')));
+          await t.pumpAndSettle();
 
           // Enter unsubmitted input in LibraryCredentialsForm and verify hasUnsubmittedInput propagates.
           await t.tap(find.byKey(const Key('settings-category-credentials')));

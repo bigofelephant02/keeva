@@ -247,7 +247,6 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     final next = resolveSettingsCategoryOpen(
       category: category,
       currentSection: _librarySection,
-      compact: compact,
     );
     setState(() {
       _selected = next.selected;
@@ -271,10 +270,8 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     final next = syncSettingsLayout(
       compact: compact,
       wasCompact: _wasCompact,
-      selected: _selected,
       compactDetail: _compactDetail,
       navHasFocus: _focus.navScope.hasFocus,
-      detailHeadingHasFocus: _focus.detailHeading.hasFocus,
       backHasFocus: _focus.backFocus.hasFocus,
     );
     if (next.focusNav) _focusAfterLayout(_focus.navFocus[_selected]!);
@@ -411,11 +408,6 @@ class AppSettingsPageState extends State<AppSettingsPage> {
               library: snapshot.library,
               writable: snapshot.writable,
               navFocus: _focus.navFocus,
-              securityRows: buildSecuritySettingRows(
-                snapshot: snapshot,
-                coordinator: _coordinator,
-                onFailure: _preferenceFailed,
-              ),
               onSelectCategory: _openCategory,
               onLeaveRoute: () => unawaited(_leaveRoute()),
               onPrepareLeaveRoute: _prepareLeaveRoute,

@@ -31,23 +31,16 @@ class SettingsRouteLeaveGuard {
 syncSettingsLayout({
   required bool compact,
   required bool? wasCompact,
-  required SettingsCategory selected,
   required bool compactDetail,
   required bool navHasFocus,
-  required bool detailHeadingHasFocus,
   required bool backHasFocus,
 }) {
   var nextCompactDetail = compactDetail;
   var focusNav = false;
   var focusDetailHeading = false;
   if (compact && wasCompact != null) {
-    if (selected == SettingsCategory.security) {
-      nextCompactDetail = false;
-      if (detailHeadingHasFocus) focusNav = true;
-    } else {
-      nextCompactDetail = true;
-      if (navHasFocus) focusDetailHeading = true;
-    }
+    nextCompactDetail = true;
+    if (navHasFocus) focusDetailHeading = true;
   } else if (!compact && backHasFocus) {
     focusNav = true;
   }
@@ -66,12 +59,8 @@ syncSettingsLayout({
 resolveSettingsCategoryOpen({
   required SettingsCategory category,
   required LibrarySettingsSection? currentSection,
-  required bool compact,
-}) {
-  final inlineOnHome = compact && category == SettingsCategory.security;
-  return (
-    selected: category,
-    librarySection: category.section ?? currentSection,
-    compactDetail: !inlineOnHome,
-  );
-}
+}) => (
+  selected: category,
+  librarySection: category.section ?? currentSection,
+  compactDetail: true,
+);
