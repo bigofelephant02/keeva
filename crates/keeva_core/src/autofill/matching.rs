@@ -31,9 +31,45 @@ pub(crate) struct ParsedWebUrl {
 
 impl ParsedWebUrl {
     pub(crate) fn parse(entry_url: &str) -> Option<Self> {
-        let entry = website_address(entry_url).ok()?;
+        let trimmed = entry_url.trim();
+        if let Ok(entry) = website_address(trimmed) {
+            return Some(Self {
+                is_https: entry.scheme() == "https",
+                host: entry.host().map(|h| h.to_owned()),
+                port_sensitive: port_sensitive(&entry),
+                port: entry.port_or_known_default(),
+                registrable: registrable(&entry).map(str::to_owned),
+            });
+        }
+        if trimmed.is_empty() || trimmed.contains("://") || trimmed.starts_with('/') {
+            return None;
+        }
+        let authority = trimmed.split(['/', '?', '#']).next().unwrap_or("");
+        if authority.is_empty()
+            || authority.contains(['@', '\\'])
+            || authority
+                .chars()
+                .any(|c| c.is_whitespace() || c.is_control())
+        {
+            return None;
+        }
+        let candidate = format!("https://{trimmed}");
+        let entry = website_address(&candidate).ok()?;
+        let valid_bare_host = match entry.host() {
+            Some(Host::Domain(domain)) => {
+                let host = domain.trim_end_matches('.');
+                host == "localhost"
+                    || host.ends_with(".localhost")
+                    || (host.contains('.') && !host.starts_with('.') && !host.contains(".."))
+            }
+            Some(Host::Ipv4(_) | Host::Ipv6(_)) => true,
+            None => false,
+        };
+        if !valid_bare_host {
+            return None;
+        }
         Some(Self {
-            is_https: entry.scheme() == "https",
+            is_https: false,
             host: entry.host().map(|h| h.to_owned()),
             port_sensitive: port_sensitive(&entry),
             port: entry.port_or_known_default(),
@@ -199,6 +235,21 @@ mod tests {
         let https_entry = ParsedWebUrl::parse("https://example.com/login").unwrap();
         assert!(https_entry.is_https());
         assert_eq!(http_target.classify_parsed(&https_entry), None);
+    }
+
+    #[test]
+    fn bare_domains_parse_and_match_without_accepting_arbitrary_non_urls() {
+        let target =
+            Target::new("https://passport.baidu.com", "https://passport.baidu.com").unwrap();
+        assert_eq!(target.classify("baidu.com"), Some(Domain));
+        assert_eq!(target.classify("passport.baidu.com/v2/?login"), Some(Exact));
+        assert_eq!(target.classify("not-a-url"), None);
+        assert_eq!(target.classify("ftp://baidu.com"), None);
+        assert_eq!(target.classify("me@baidu.com"), None);
+
+        let http_target = Target::new("http://baidu.com", "http://baidu.com").unwrap();
+        assert_eq!(http_target.classify("baidu.com"), Some(Exact));
+        assert_eq!(http_target.classify("https://baidu.com"), None);
     }
 
     #[test]

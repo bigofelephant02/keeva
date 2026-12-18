@@ -873,3 +873,110 @@ test('frames without inputs or media defer shadow UI, appearance IPC, and scroll
   worker({ action: 'document', op: 'describe' }, { id: 'fixture' }, (r) => { described = r; });
   assert.equal(described.supported, true);
 });
+
+test('baidu login dialog with secondary forgot/register buttons and hidden honeypot fills username and password', async () => {
+  const page = documentPort();
+  page.fields.length = 0;
+  const heading = new page.Element('h2');
+  heading.textContent = '账号登录';
+  const submit = new page.Element('input');
+  submit.value = '登录';
+  const forgot = new page.Element('button');
+  forgot.textContent = '忘记密码';
+  const register = new page.Element('button');
+  register.textContent = '立即注册';
+  const modalForm = {
+    action: 'https://passport.baidu.com/v2/api/?login',
+    id: 'TANGRAM__PSP_11__form',
+    name: '',
+    getAttribute: () => null,
+    querySelectorAll: () => [heading, submit, forgot, register],
+  };
+  const honeypot = new page.ctx.HTMLInputElement('off', 'password');
+  honeypot.hidden = true;
+  honeypot.form = modalForm;
+  const user = new page.ctx.HTMLInputElement('off', 'text');
+  user.name = 'userName';
+  user.id = 'TANGRAM__PSP_11__userName';
+  user.placeholder = '手机号/用户名/邮箱';
+  user.form = modalForm;
+  const pass = new page.ctx.HTMLInputElement('off', 'password');
+  pass.name = 'password';
+  pass.id = 'TANGRAM__PSP_11__password';
+  pass.placeholder = '密码';
+  pass.form = modalForm;
+  page.fields.push(honeypot, user, pass);
+
+  assert.equal(page.deliver({ op: 'describe' }).supported, true);
+  page.trigger.emit('click');
+  await settle();
+  const applied = await page.documentMessage({
+    op: 'apply',
+    fieldSet: 'usernamePassword',
+    marker: page.targets.at(-1),
+    fields: { username: 'synthetic-baidu-user', password: 'synthetic-baidu-pass' },
+  });
+  assert.equal(applied.valid, true);
+  assert.equal(user.value, 'synthetic-baidu-user');
+  assert.equal(pass.value, 'synthetic-baidu-pass');
+  assert.equal(honeypot.value, '');
+});
+
+test('focused unrecognized input supports explicit popup fallback without showing automatic trigger', async () => {
+  const page = documentPort();
+  page.fields.length = 0;
+  const obscure = new page.ctx.HTMLInputElement('', 'text');
+  obscure.name = 'x9a2';
+  obscure.id = 'f0';
+  page.fields.push(obscure);
+  page.doc.emit('focusin', { target: obscure });
+  page.refresh();
+  assert.equal(page.trigger.hidden, true);
+
+  page.doc.activeElement = obscure;
+  assert.equal(page.deliver({ op: 'describe' }).supported, true);
+  const popupReply = await page.documentMessage({
+    op: 'popup',
+    command: 'open',
+    opening: true,
+    pair: false,
+    contextKey: 'fallback-ctx',
+  });
+  assert.equal(popupReply.status, 'ready');
+  assert.equal(popupReply.fieldSet, 'username');
+  const applied = await page.documentMessage({
+    op: 'apply',
+    fieldSet: 'username',
+    marker: page.targets.at(-1),
+    fields: { username: 'synthetic-fallback-user' },
+  });
+  assert.equal(applied.valid, true);
+  assert.equal(obscure.value, 'synthetic-fallback-user');
+});
+
+test('split 6-cell OTP fills one digit per cell with input and change events', async () => {
+  const page = documentPort();
+  page.fields.length = 0;
+  const cells = Array.from({ length: 6 }, (_, i) => {
+    const cell = new page.ctx.HTMLInputElement('one-time-code', 'text');
+    cell.id = `code-${i}`;
+    cell.maxLength = 1;
+    return cell;
+  });
+  page.fields.push(...cells);
+  assert.equal(page.deliver({ op: 'describe' }).supported, true);
+  page.trigger.emit('click');
+  await settle();
+  const applied = await page.documentMessage({
+    op: 'apply',
+    fieldSet: 'totp',
+    marker: page.targets.at(-1),
+    fields: { totp: '482619' },
+  });
+  assert.equal(applied.valid, true);
+  assert.deepEqual(
+    cells.map((c) => c.value),
+    ['4', '8', '2', '6', '1', '9'],
+  );
+  assert.ok(cells.every((c) => c.events.map((e) => e.type).join(',') === 'input,change'));
+});

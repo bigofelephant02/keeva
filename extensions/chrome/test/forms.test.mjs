@@ -26,11 +26,50 @@ test('ordinary text, registration and change-password forms never expose an entr
   for (const [fields, context] of [
     [[field(''), field('email', 'email')], 'Subscribe'],
     [[user, password], 'Create an account'],
-    [[user, password, field('new-password', 'password', { hidden: true })], 'Sign in'],
+    [[user, password, field('new-password', 'password')], 'Sign in'],
     [[password, field('', 'password')], 'Change password'],
     [[field('current-password', 'text')], 'Sign in'],
   ])
     assert.deepEqual(inspectForm(fields, context), {});
+});
+
+test('baidu-style login with hidden password honeypot, off autocomplete, and unlabeled username is recognized', () => {
+  const honeypot = field('off', 'password', { hidden: true });
+  const baiduUser = field('off', 'text', {
+    name: 'userName',
+    id: 'TANGRAM__PSP_11__userName',
+    placeholder: '手机号/用户名/邮箱',
+  });
+  const baiduPass = field('off', 'password', {
+    name: 'password',
+    id: 'TANGRAM__PSP_11__password',
+    placeholder: '密码',
+  });
+  const form = inspectForm([honeypot, baiduUser, baiduPass], '');
+  assert.equal(form.username, baiduUser);
+  assert.equal(form.password, baiduPass);
+  assert.equal(planFor(form, baiduUser).fieldSet, 'usernamePassword');
+
+  const unlabeledUser = field('nope', 'text', { name: 'acct_x1', id: 'f0' });
+  const plainPass = field('false', 'password', { name: 'p0' });
+  const inferred = inspectForm([unlabeledUser, plainPass], '');
+  assert.equal(inferred.username, unlabeledUser);
+  assert.equal(inferred.password, plainPass);
+
+  const searchBeforePass = field('', 'text', { name: 'search_query', placeholder: '搜索' });
+  const noSearch = inspectForm([searchBeforePass, plainPass], '');
+  assert.equal(noSearch.username, undefined);
+  assert.equal(noSearch.password, plainPass);
+});
+
+test('split 6-cell OTP inputs produce a single totp plan targeting all cells', () => {
+  const cells = Array.from({ length: 6 }, (_, i) =>
+    field('one-time-code', 'text', { id: `otp-${i}`, maxLength: 1 }),
+  );
+  const form = inspectForm(cells, 'Sign in');
+  assert.equal(form.totp, cells[0]);
+  assert.deepEqual(form.totpCells, cells);
+  assert.deepEqual(planFor(form, cells[3]), { fieldSet: 'totp', targets: { totp: cells } });
 });
 
 test('read-only, disabled, and hidden fields cannot receive credentials', () => {

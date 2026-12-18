@@ -4,9 +4,15 @@
   const OWNER_SEL = 'input,form,[role="form"],dialog,fieldset,section,main';
   const CONTEXT_SEL = 'button,legend,h1,h2,[role="heading"]';
   const RELEVANT_SEL = `${OWNER_SEL},${CONTEXT_SEL}`;
-  const FIELD_ATTRS = new Set(['type', 'autocomplete', 'name', 'id', 'action', 'form', 'disabled', 'readonly']);
+  const FIELD_ATTRS = new Set(['type', 'autocomplete', 'name', 'id', 'placeholder', 'aria-label', 'action', 'form', 'disabled', 'readonly']);
   const VIS_ATTRS = new Set(['hidden', 'inert', 'aria-hidden', 'style', 'class']);
   const RELEVANT_ATTRS = [...FIELD_ATTRS, ...VIS_ATTRS];
+  const LOGIN_LABEL = /sign[\s_-]*in|log[\s_-]*in|登录|登入/i;
+  const SECONDARY_AUTH_LINK =
+    /sign[\s_-]*up|register|create[\s_-]*(an?[\s_-]*)?account|forgot[\s_-]*(?:your[\s_-]*)?password|立即注册|免费注册|注册账号|注册|忘记密码|找回密码/i;
+  const HARD_NON_LOGIN_PATH =
+    /sign[\s_-]*up|register|registration|create[\s_-]*(an?[\s_-]*)?account|(?:change|reset|forgot|recover|update)[\s_-]*(?:your[\s_-]*)?password|subscribe|newsletter|checkout|shipping|contact[\s_-]*us/i;
+  const MAX_SHADOW_DEPTH = 6;
   const isOpaqueOrigin = () => globalThis.location?.origin === 'null' || globalThis.origin === 'null';
 
   function isHtmlDocument(doc = document) {
@@ -17,19 +23,69 @@
     return true;
   }
 
-  function contextText(owner) {
-    const controls = (owner || document).querySelectorAll(
-      'button[type="submit"],button:not([type]),input[type="submit"],legend,h1,h2,[role="heading"]',
-    );
-    const labels = Array.from(controls, (node) => (node.tagName === 'INPUT' ? node.value : node.textContent));
-    if (owner) labels.push(owner.id, owner.name, owner.action, owner.getAttribute('aria-label'));
-    return [location.pathname, ...labels].join(' ');
+  function queryInputsDeep(host) {
+    const collected = Array.from(document.querySelectorAll('input') || []);
+    if (typeof document.createTreeWalker !== 'function' || !globalThis.NodeFilter?.SHOW_ELEMENT) {
+      return collected;
+    }
+    const seen = new Set(collected);
+    const visitRoot = (root, depth) => {
+      if (!root || depth > MAX_SHADOW_DEPTH) return;
+      const walker = document.createTreeWalker(root, globalThis.NodeFilter.SHOW_ELEMENT);
+      let node = walker.nextNode();
+      while (node) {
+        if (node !== host && node.shadowRoot) {
+          for (const input of node.shadowRoot.querySelectorAll?.('input') || []) {
+            if (!seen.has(input)) {
+              seen.add(input);
+              collected.push(input);
+            }
+          }
+          visitRoot(node.shadowRoot, depth + 1);
+        }
+        node = walker.nextNode();
+      }
+    };
+    visitRoot(document.documentElement, 0);
+    return collected;
   }
 
-  function collectFormGroups() {
+  function activeElementDeep() {
+    let active = document.activeElement;
+    let depth = 0;
+    while (active?.shadowRoot?.activeElement && depth < MAX_SHADOW_DEPTH) {
+      active = active.shadowRoot.activeElement;
+      depth++;
+    }
+    return active || null;
+  }
+
+  function contextText(owner) {
+    const path = location.pathname || '';
+    if (!owner) return path;
+    const controls = owner.querySelectorAll?.(
+      'button[type="submit"],button:not([type]),input[type="submit"],legend,h1,h2,[role="heading"]',
+    ) || [];
+    const controlLabels = Array.from(controls, (node) =>
+      String(node.tagName === 'INPUT' ? node.value || '' : node.textContent || '').trim(),
+    ).filter(Boolean);
+    const ownerMeta = [owner.id, owner.name, owner.action, owner.getAttribute?.('aria-label')]
+      .filter(Boolean)
+      .map(String);
+    const hasExplicitLoginControl =
+      !HARD_NON_LOGIN_PATH.test(path) &&
+      (controlLabels.some((label) => LOGIN_LABEL.test(label) && !SECONDARY_AUTH_LINK.test(label)) ||
+        ownerMeta.some((label) => LOGIN_LABEL.test(label)));
+    const filteredLabels = hasExplicitLoginControl
+      ? controlLabels.filter((label) => !(SECONDARY_AUTH_LINK.test(label) && !LOGIN_LABEL.test(label)))
+      : controlLabels;
+    return [path, ...filteredLabels, ...ownerMeta].join(' ');
+  }
+
+  function collectFormGroups(host) {
     const groups = new Map();
-    for (const field of document.querySelectorAll('input')) {
-      const owner = field.form || field.closest('[role="form"],dialog,fieldset,section,main') || null;
+    for (const field of queryInputsDeep(host)) {
+      const owner = field.form || field.closest?.('[role="form"],dialog,fieldset,section,main') || null;
       if (!groups.has(owner)) groups.set(owner, []);
       groups.get(owner).push(field);
     }
@@ -39,8 +95,8 @@
     });
   }
 
-  function forms() {
-    return collectFormGroups().map((group) => group.form);
+  function forms(host) {
+    return collectFormGroups(host).map((group) => group.form);
   }
 
   function plan(collection, field) {
@@ -56,7 +112,8 @@
     const matches = [];
     for (const group of groups) {
       for (const field of group.fields) {
-        if (!field.isConnected || inspectForm([field], group.description).totp !== field) continue;
+        const tokens = (field.autocomplete || '').toLowerCase().split(/\s+/);
+        if (!field.isConnected || !tokens.includes('one-time-code') || inspectForm([field], group.description).totp !== field) continue;
         const rect = field.getBoundingClientRect();
         if (rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth) {
           matches.push(field);
@@ -68,7 +125,7 @@
 
   function isRelevantNode(node, host) {
     if (!node || node === host || (node.nodeType !== undefined && node.nodeType !== 1)) return false;
-    return Boolean(node.tagName === 'INPUT' || node.matches?.(RELEVANT_SEL) || node.querySelector?.(RELEVANT_SEL));
+    return Boolean(node.tagName === 'INPUT' || node.matches?.(RELEVANT_SEL) || node.querySelector?.(RELEVANT_SEL) || node.shadowRoot);
   }
 
   function isRelevantMutation(record, { host, anchor, selectionField }) {
@@ -97,6 +154,8 @@
   globalThis.KeevaContentDom = Object.freeze({
     isHtmlDocument,
     isOpaqueOrigin,
+    queryInputsDeep,
+    activeElementDeep,
     collectFormGroups,
     forms,
     plan,

@@ -200,6 +200,36 @@ fn extract_android_app_package(raw: &str) -> Option<&str> {
     (!pkg.is_empty()).then_some(pkg)
 }
 
+const KEEPASSXC_BROWSER_SETTINGS_KEY: &str = "KeePassXC-Browser Settings";
+
+fn collect_keepassxc_additional_urls(entry: &EntryRef<'_>, urls: &mut Vec<CachedUrl>) {
+    let Some(keepass::db::CustomDataValue::String(raw)) = entry
+        .custom_data
+        .get(KEEPASSXC_BROWSER_SETTINGS_KEY)
+        .and_then(|item| item.value.as_ref())
+    else {
+        return;
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return;
+    };
+    let Some(list) = value
+        .get("additional_urls")
+        .or_else(|| value.get("additionalUrls"))
+        .and_then(serde_json::Value::as_array)
+    else {
+        return;
+    };
+    for item in list {
+        if let Some(raw_url) = item.as_str() {
+            let trimmed = raw_url.trim();
+            if !trimmed.is_empty() {
+                urls.push(CachedUrl::parse(trimmed));
+            }
+        }
+    }
+}
+
 fn collect_extra_system_urls(entry: &EntryRef<'_>) -> Box<[CachedUrl]> {
     let mut urls = Vec::new();
     for (name, value) in &entry.fields {
@@ -235,6 +265,7 @@ fn collect_extra_system_urls(entry: &EntryRef<'_>) -> Box<[CachedUrl]> {
             urls.push(CachedUrl::parse(trimmed));
         }
     }
+    collect_keepassxc_additional_urls(entry, &mut urls);
     urls.into_boxed_slice()
 }
 
@@ -369,5 +400,55 @@ mod tests {
 
         let active_ref = db.entry(active_id).unwrap();
         assert!(!is_entry_in_recycle_bin(&db, &active_ref));
+    }
+
+    #[test]
+    fn lookup_cache_reads_keepassxc_additional_urls_and_bare_domains() {
+        let mut db = Database::new();
+        let entry_id;
+        {
+            let mut root = db.root_mut();
+            let mut entry = root.add_entry();
+            entry.set_unprotected(fields::TITLE, "Synthetic Portal");
+            entry.set_unprotected(fields::URL, "baidu.com");
+            entry.custom_data.insert(
+                KEEPASSXC_BROWSER_SETTINGS_KEY.to_owned(),
+                keepass::db::CustomDataItem {
+                    value: Some(keepass::db::CustomDataValue::String(
+                        r#"{"additional_urls":["https://passport.baidu.com","sso.example.test"]}"#
+                            .to_owned(),
+                    )),
+                    last_modification_time: None,
+                },
+            );
+            entry_id = entry.id();
+        }
+        let mut cache = AutofillLookupCache::default();
+        let lookup = cache
+            .sync_vault(Vault::Open {
+                epoch: 1,
+                generation: 1,
+                library: "lib-extra",
+                database: &db,
+            })
+            .expect("open vault builds cache");
+        let cached = lookup.entry(entry_id).expect("cached entry exists");
+        let passport = Target::new("https://passport.baidu.com", "https://passport.baidu.com")
+            .expect("valid target");
+        let sso =
+            Target::new("https://sso.example.test", "https://sso.example.test").expect("valid");
+        assert_eq!(
+            cached.standard_url.classify_web(&passport),
+            Some(MatchLevel::Domain)
+        );
+        assert_eq!(cached.extra_system_urls.len(), 2);
+        assert_eq!(
+            cached.extra_system_urls[0].classify_web(&passport),
+            Some(MatchLevel::Exact)
+        );
+        assert_eq!(
+            cached.extra_system_urls[1].classify_web(&sso),
+            Some(MatchLevel::Exact)
+        );
     }
 }
