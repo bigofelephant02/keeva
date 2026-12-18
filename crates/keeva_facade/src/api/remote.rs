@@ -386,13 +386,6 @@ pub fn reauthorize_dropbox_connection(connection_id: String) -> Result<ReplyView
         .map_err(Into::into)
 }
 
-pub fn begin_dropbox_auth() -> Result<ReplyView, RemoteErrorView> {
-    core()
-        .begin_dropbox_auth()
-        .map(Into::into)
-        .map_err(Into::into)
-}
-
 pub(crate) fn begin_dropbox_connect_with(
     target: &domain::Core,
 ) -> Result<ReplyView, RemoteSubmitErrorView> {

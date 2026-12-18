@@ -9,11 +9,11 @@ use jni::sys::{jboolean, jint, jlong};
 use zeroize::Zeroizing;
 
 use crate::android_autofill_codec::{
-    classify_assist_json, privileged_browser_allowlist_json, probe_luma_qr_presence_i32,
-    system_autofill_clear_internal, system_autofill_confirm_json, system_autofill_query_json,
-    system_autofill_release_json,
+    classify_assist_json, probe_luma_qr_presence_i32, system_autofill_clear_internal,
+    system_autofill_confirm_json, system_autofill_query_json, system_autofill_release_json,
 };
 use crate::android_tls::init_android_tls;
+use keeva_core::PRIVILEGED_ANDROID_BROWSERS_JSON;
 
 fn clamp_now_ms(now_ms: jlong) -> u64 {
     if now_ms <= 0 { 0 } else { now_ms as u64 }
@@ -44,7 +44,7 @@ pub extern "system" fn Java_tech_taicheng_keeva_SystemAutofillNative_nativePrivi
     _class: JClass<'caller>,
 ) -> JString<'caller> {
     unowned_env
-        .with_env(|env| JString::from_str(env, privileged_browser_allowlist_json()))
+        .with_env(|env| JString::from_str(env, PRIVILEGED_ANDROID_BROWSERS_JSON))
         .resolve::<ThrowRuntimeExAndDefault>()
 }
 

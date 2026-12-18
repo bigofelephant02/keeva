@@ -322,6 +322,7 @@ fn response_status(status: u16) -> Result<(), WebDavError> {
     }
 }
 
+#[cfg(test)]
 pub fn build_get_request(
     connection: &ConnectionRecord,
     secret: &WebDavSecret,

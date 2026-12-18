@@ -201,16 +201,12 @@ class _Phase1MockApi implements RustLibApi {
       const ReplyView(changed: false, effects: [], events: []);
 
   @override
-  Future<ReplyView> crateApiRemoteBeginDropboxAuth() async =>
-      await onBeginDropbox?.call() ??
-      const ReplyView(changed: false, effects: [], events: []);
-
-  @override
   Future<ReplyView> crateApiRemoteBeginDropboxConnect() async {
     if (!dropboxEnabled) {
       throw const RemoteSubmitErrorView.dropboxDisabled();
     }
-    return crateApiRemoteBeginDropboxAuth();
+    return await onBeginDropbox?.call() ??
+        const ReplyView(changed: false, effects: [], events: []);
   }
 
   @override

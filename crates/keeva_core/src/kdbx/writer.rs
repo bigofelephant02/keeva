@@ -255,7 +255,7 @@ fn read_certified_cached(
     Ok((database, kdf_key))
 }
 
-fn encode(
+pub(super) fn encode(
     database: &Database,
     key: DatabaseKey,
     conversion_bytes: usize,

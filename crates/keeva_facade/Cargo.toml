@@ -17,16 +17,18 @@ zeroize.workspace = true
 flutter_rust_bridge = "=2.13.0"
 ureq.workspace = true
 rustls.workspace = true
-rustls-platform-verifier.workspace = true
-serde.workspace = true
-serde_json.workspace = true
 # Dependency log records can contain URLs and credentials. Core diagnostics are separate.
 log = { workspace = true, features = ["max_level_off", "release_max_level_off"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni.workspace = true
+rustls-platform-verifier.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 rcgen.workspace = true
-tempfile = "3"
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
 keepass = { workspace = true, features = ["save_kdbx4"] }

@@ -690,11 +690,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_list_system_autofill_candidate_view(dynamic raw);
 
   @protected
-  List<TemplateFieldSpecView> dco_decode_list_template_field_spec_view(
-    dynamic raw,
-  );
-
-  @protected
   List<VaultSummary> dco_decode_list_vault_summary(dynamic raw);
 
   @protected
@@ -1102,9 +1097,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TemplateFieldKindView dco_decode_template_field_kind_view(dynamic raw);
-
-  @protected
-  TemplateFieldSpecView dco_decode_template_field_spec_view(dynamic raw);
 
   @protected
   TotpCodeView dco_decode_totp_code_view(dynamic raw);
@@ -2045,11 +2037,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   sse_decode_list_system_autofill_candidate_view(SseDeserializer deserializer);
 
   @protected
-  List<TemplateFieldSpecView> sse_decode_list_template_field_spec_view(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   List<VaultSummary> sse_decode_list_vault_summary(
     SseDeserializer deserializer,
   );
@@ -2565,11 +2552,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TemplateFieldKindView sse_decode_template_field_kind_view(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  TemplateFieldSpecView sse_decode_template_field_spec_view(
     SseDeserializer deserializer,
   );
 
@@ -3769,12 +3751,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_list_template_field_spec_view(
-    List<TemplateFieldSpecView> self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_list_vault_summary(
     List<VaultSummary> self,
     SseSerializer serializer,
@@ -4413,12 +4389,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_template_field_kind_view(
     TemplateFieldKindView self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_template_field_spec_view(
-    TemplateFieldSpecView self,
     SseSerializer serializer,
   );
 

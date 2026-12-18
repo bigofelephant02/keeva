@@ -1,8 +1,9 @@
 //! Atomic writes for device-local JSON metadata.
 
+use std::ffi::OsStr;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::Serialize;
@@ -37,6 +38,63 @@ pub(crate) fn write_bytes_checked(path: &Path, data: &[u8]) -> Result<(), WriteE
     write_bytes_with(path, data, sync_parent_dir)
 }
 
+pub(crate) fn create_temp_0600(
+    parent: &Path,
+    base_name: &OsStr,
+) -> io::Result<(PathBuf, fs::File)> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.mode(0o600);
+    }
+    loop {
+        let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
+        let mut temp_name = base_name.to_os_string();
+        temp_name.push(format!(".{}.{id}.tmp", std::process::id()));
+        let temp = parent.join(temp_name);
+        match options.open(&temp) {
+            Ok(file) => return Ok((temp, file)),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+pub(crate) fn check_regular_0600(meta: &fs::Metadata) -> io::Result<()> {
+    if !meta.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "target is not a regular file",
+        ));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        if meta.permissions().mode() & 0o777 != 0o600 {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "unsafe file permissions",
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn same_file_identity(expected: &fs::Metadata, opened: &fs::Metadata) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        expected.dev() == opened.dev() && expected.ino() == opened.ino()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (expected, opened);
+        true
+    }
+}
+
 pub(crate) fn write_bytes_with<F>(
     path: &Path,
     data: &[u8],
@@ -55,24 +113,7 @@ where
         .unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent).map_err(WriteError::NotPublished)?;
 
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt as _;
-        options.mode(0o600);
-    }
-    let (temp, mut file) = loop {
-        let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
-        let mut temp_name = name.to_os_string();
-        temp_name.push(format!(".{}.{id}.tmp", std::process::id()));
-        let temp = parent.join(temp_name);
-        match options.open(&temp) {
-            Ok(file) => break (temp, file),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(WriteError::NotPublished(error)),
-        }
-    };
+    let (temp, mut file) = create_temp_0600(parent, name).map_err(WriteError::NotPublished)?;
 
     let written = file.write_all(data).and_then(|()| file.sync_all());
     drop(file);

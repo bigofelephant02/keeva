@@ -9,8 +9,7 @@ pub use autofill::system::{
     SystemFieldHint, SystemFillCandidate, SystemFillConfirmedRelease, SystemFillFieldSet,
     SystemFillMatchLevel, SystemFillQuery, SystemFillQueryResult, SystemFillRelease,
     SystemFillReleaseError, SystemFillTarget, SystemParsedAssistForm, SystemRawOriginQuery,
-    classify_assist_form, parse_calling_origin, privileged_android_browsers_json,
-    resolve_target_label,
+    classify_assist_form, parse_calling_origin,
 };
 pub use autofill::web_totp::{
     WebTotpBindConfirm, WebTotpBindEntry, WebTotpBindError, WebTotpBindPhase, WebTotpBindTarget,
@@ -46,7 +45,7 @@ pub use kdbx::writer::vault_settings::{
     format_history_count, format_history_size_mib, parse_history_count, parse_history_size_mib,
 };
 pub use kdbx::{
-    CreateError, MAX_DATABASE_BYTES, MAX_PASSWORD_BYTES, ReadError, create, inspect_header, read,
+    CreateError, MAX_DATABASE_BYTES, MAX_PASSWORD_BYTES, ReadError, inspect_header, read,
 };
 pub use kdbx::{KdfKind, inspect_kdf};
 pub use keeva_platform::{
@@ -69,7 +68,7 @@ pub use session::access::{
 pub use session::close::{
     CloseCoordinationKind, CloseCoordinationStep, TERMINATION_STEP_TIMEOUT_MS,
 };
-pub use session::draft::{DropContext, SaveOutcome, TemplateFieldKind, TemplateFieldSpec};
+pub use session::draft::{DropContext, SaveOutcome, TemplateFieldKind};
 pub use session::generator::{CharacterClass, CharacterClasses};
 pub use session::menu::{MenuItemAction, StatusAction, StatusProjection, StatusTitleKind};
 pub use session::transfer::{
@@ -96,15 +95,3 @@ pub use totp::qr::probe_luma_qr_presence;
 pub use transfer::{ExportFormat, ImportFormat, ImportPreview, ImportSourceHint, TransferError};
 pub use view::{EntryDetail, EntryGlyphKind, FieldRole, FieldView, GroupNode, RemoveMenuKind};
 pub use zeroize::Zeroizing;
-
-pub fn version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn version_is_package_version() {
-        assert_eq!(super::version(), "0.1.0");
-    }
-}

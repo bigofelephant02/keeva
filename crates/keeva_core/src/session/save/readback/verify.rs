@@ -79,13 +79,14 @@ pub(super) fn resolve_draft_save_outcome(
     let group = group_id.uuid().to_string();
     let (current_scope, was_favorite) = pre_save_nav?;
     let entry_visible_in_current = match current_scope {
-        workspace::Scope::All => !workspace::trash_groups(db).contains(&group_id),
+        workspace::Scope::All => !crate::view::is_group_in_recycle_bin(db, group_id),
         workspace::Scope::Group(id) => group == *id,
         workspace::Scope::Favorites => {
-            *was_favorite && !workspace::trash_groups(db).contains(&group_id)
+            *was_favorite && !crate::view::is_group_in_recycle_bin(db, group_id)
         }
         workspace::Scope::Tag(tag) => {
-            !workspace::trash_groups(db).contains(&group_id) && entry.tags.iter().any(|t| t == tag)
+            !crate::view::is_group_in_recycle_bin(db, group_id)
+                && entry.tags.iter().any(|t| t == tag)
         }
         workspace::Scope::Recycle => crate::view::bin(db) == Some(group_id),
     };

@@ -65,7 +65,9 @@ class _WaveE1RemoteApi extends RemoteFixture {
     if (!dropboxEnabled) {
       throw const RemoteSubmitErrorView.dropboxDisabled();
     }
-    return crateApiRemoteBeginDropboxAuth();
+    dropboxAuthRequests++;
+    return dropboxReply?.call() ??
+        remoteEvents([const EventView.dropboxAuthCancelled()]);
   }
 
   @override

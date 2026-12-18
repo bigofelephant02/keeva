@@ -391,10 +391,8 @@ enum ImageReadErrorView {
 /// Keychain 操作的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
 enum KeychainErrorView { cancelled, notFound, unavailable, failed }
 
-/// 锁定原因。
 enum LockReasonView { manual, idle, screenLocked, sleep, switched }
 
-/// 打开或解锁失败的分类。UI 按它选择文案。
 enum OpenErrorView {
   tooLarge,
   passwordTooLong,
@@ -414,8 +412,6 @@ enum OpenErrorView {
 
   /// id 不存在或在回收站中。
   noSuchItem,
-
-  /// 新建时主密码为空。
   emptyPassword,
   invalidWebsite,
   alreadyExists,
@@ -555,7 +551,6 @@ sealed class OutcomeInput with _$OutcomeInput {
   const factory OutcomeInput.woke() = OutcomeInput_Woke;
 }
 
-/// 快速解锁失败的分类，UI 按它选择文案（§2.5）。
 enum QuickUnlockErrorView {
   cancelled,
 
@@ -740,5 +735,4 @@ enum SystemEventView {
   appDeactivated,
 }
 
-/// Failure of one system web authorization operation.
 enum WebAuthErrorView { cancelled, unsupported, failed }

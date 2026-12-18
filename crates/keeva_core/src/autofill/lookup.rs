@@ -186,19 +186,7 @@ impl AutofillLookupCache {
 }
 
 pub(crate) fn is_entry_in_recycle_bin(db: &Database, entry: &EntryRef<'_>) -> bool {
-    let Some(bin_id) = crate::view::bin(db) else {
-        return false;
-    };
-    let mut current_id = Some(entry.parent().id());
-    while let Some(group_id) = current_id {
-        if group_id == bin_id {
-            return true;
-        }
-        current_id = db
-            .group(group_id)
-            .and_then(|group| group.parent().map(|parent| parent.id()));
-    }
-    false
+    crate::view::is_group_in_recycle_bin(db, entry.parent().id())
 }
 
 fn extract_android_app_package(raw: &str) -> Option<&str> {

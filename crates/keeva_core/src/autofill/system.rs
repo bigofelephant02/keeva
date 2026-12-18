@@ -10,10 +10,9 @@ mod tests;
 
 use zeroize::Zeroizing;
 
-pub use allowlist::{
-    OWN_ANDROID_PACKAGE, PRIVILEGED_ANDROID_BROWSERS_JSON, parse_calling_origin,
-    privileged_android_browsers_json, resolve_target_label,
-};
+#[cfg(test)]
+use allowlist::resolve_target_label;
+pub use allowlist::{OWN_ANDROID_PACKAGE, PRIVILEGED_ANDROID_BROWSERS_JSON, parse_calling_origin};
 pub use assist::classify_assist_form;
 pub(crate) use engine::SystemFillState;
 

@@ -121,6 +121,22 @@ pub(crate) fn compare_field_names(a: &str, b: &str) -> std::cmp::Ordering {
         .then_with(|| a.cmp(b))
 }
 
+pub(crate) fn is_group_in_recycle_bin(db: &Database, group_id: GroupId) -> bool {
+    let Some(bin_id) = bin(db) else {
+        return false;
+    };
+    let mut current = Some(group_id);
+    while let Some(id) = current {
+        if id == bin_id {
+            return true;
+        }
+        current = db
+            .group(id)
+            .and_then(|group| group.parent().map(|parent| parent.id()));
+    }
+    false
+}
+
 /// 字段。`protected` 为 true 时 `value` 为 None。
 #[derive(Clone, PartialEq, Eq)]
 pub struct FieldView {

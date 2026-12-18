@@ -1,6 +1,6 @@
 //! Bounded device-local ciphertext and directory filesystem helpers.
 
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{self, Read as _, Write as _};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -83,15 +83,9 @@ pub(super) fn prepare_dir(dir: &Path) -> io::Result<()> {
 
 pub(super) fn regular_metadata(path: &Path, max_bytes: usize) -> io::Result<fs::Metadata> {
     let metadata = fs::symlink_metadata(path)?;
-    if !metadata.is_file() || metadata.len() > max_bytes as u64 {
+    crate::storage::check_regular_0600(&metadata)?;
+    if metadata.len() > max_bytes as u64 {
         return Err(io::Error::other("invalid cache file"));
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        if metadata.permissions().mode() & 0o777 != 0o600 {
-            return Err(io::Error::other("unsafe cache file permissions"));
-        }
     }
     Ok(metadata)
 }
@@ -103,12 +97,8 @@ pub(super) fn read_regular(path: &Path, max_bytes: usize) -> io::Result<Zeroizin
     if !opened.is_file() || opened.len() > max_bytes as u64 {
         return Err(io::Error::other("invalid opened cache file"));
     }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt as _;
-        if entry.dev() != opened.dev() || entry.ino() != opened.ino() {
-            return Err(io::Error::other("cache file identity changed"));
-        }
+    if !crate::storage::same_file_identity(&entry, &opened) {
+        return Err(io::Error::other("cache file identity changed"));
     }
     let mut bytes = Zeroizing::new(Vec::new());
     file.take(max_bytes as u64 + 1).read_to_end(&mut bytes)?;
@@ -146,24 +136,7 @@ pub(super) fn write_ciphertext(path: &Path, bytes: &[u8]) -> io::Result<()> {
         .ok_or_else(|| io::Error::other("missing cache file name"))?;
     check_dir(parent)?;
     check_new_target(path)?;
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt as _;
-        options.mode(0o600);
-    }
-    let (temp, mut file) = loop {
-        let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
-        let mut temp_name = name.to_os_string();
-        temp_name.push(format!(".{}.{id}.tmp", std::process::id()));
-        let temp = parent.join(temp_name);
-        match options.open(&temp) {
-            Ok(file) => break (temp, file),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(error),
-        }
-    };
+    let (temp, mut file) = crate::storage::create_temp_0600(parent, name)?;
     let written = file.write_all(bytes).and_then(|()| file.sync_all());
     drop(file);
     let result = written.and_then(|()| {

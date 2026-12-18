@@ -54,9 +54,6 @@ Future<ReplyView> reauthorizeDropboxConnection({
   connectionId: connectionId,
 );
 
-Future<ReplyView> beginDropboxAuth() =>
-    RustLib.instance.api.crateApiRemoteBeginDropboxAuth();
-
 Future<ReplyView> beginDropboxConnect() =>
     RustLib.instance.api.crateApiRemoteBeginDropboxConnect();
 
