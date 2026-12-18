@@ -31,6 +31,13 @@ internal data class AutofillNodeSnapshot<ID : Any>(
             htmlTag: String? = null,
             htmlInputType: String? = null,
             htmlAutocomplete: String? = null,
+            htmlName: String? = null,
+            htmlId: String? = null,
+            htmlLabel: String? = null,
+            uaAutofillHints: String? = null,
+            viewHint: String? = null,
+            viewIdEntry: String? = null,
+            visibility: Int = View.VISIBLE,
             webDomain: String? = null,
             webScheme: String? = null,
             inputType: Int = 0,
@@ -43,6 +50,13 @@ internal data class AutofillNodeSnapshot<ID : Any>(
                 autofillHints = autofillHints,
                 htmlTag = htmlTag,
                 htmlInputType = htmlInputType,
+                htmlName = htmlName,
+                htmlId = htmlId,
+                htmlLabel = htmlLabel,
+                uaAutofillHints = uaAutofillHints,
+                viewHint = viewHint,
+                viewIdEntry = viewIdEntry,
+                visibility = visibility,
                 inputType = inputType,
             ),
             htmlTag = htmlTag,
@@ -74,6 +88,9 @@ internal interface AssistNodeSource<ID : Any> {
     val webDomain: String?
     val webScheme: String?
     val isFocused: Boolean
+    val visibility: Int get() = View.VISIBLE
+    val hint: String? get() = null
+    val idEntry: String? get() = null
     val children: List<AssistNodeSource<ID>>
 }
 
@@ -91,6 +108,9 @@ private class ViewNodeAdapter(
     override val webDomain: String? get() = node.webDomain
     override val webScheme: String? get() = node.webScheme
     override val isFocused: Boolean get() = node.isFocused
+    override val visibility: Int get() = node.visibility
+    override val hint: String? get() = node.hint
+    override val idEntry: String? get() = node.idEntry
     override val children: List<AssistNodeSource<AutofillId>>
         get() = buildList(node.childCount) {
             for (i in 0 until node.childCount) {
@@ -122,6 +142,13 @@ internal object AssistStructureParser {
         autofillHints: List<String> = emptyList(),
         htmlTag: String? = null,
         htmlInputType: String? = null,
+        htmlName: String? = null,
+        htmlId: String? = null,
+        htmlLabel: String? = null,
+        uaAutofillHints: String? = null,
+        viewHint: String? = null,
+        viewIdEntry: String? = null,
+        visibility: Int = View.VISIBLE,
         inputType: Int = 0,
     ): SystemFieldHint {
         val inputClass = inputType and InputType.TYPE_MASK_CLASS
@@ -139,6 +166,7 @@ internal object AssistStructureParser {
             )
         val isNumeric = isNumberClass
         val isMultiline = isTextClass && (inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+        val isHidden = visibility != View.VISIBLE
         val focusableInput = hasAutofillId && (
             autofillType != View.AUTOFILL_TYPE_NONE ||
                 autofillHints.isNotEmpty() ||
@@ -150,9 +178,16 @@ internal object AssistStructureParser {
             isEmail = isEmail,
             isNumeric = isNumeric,
             isMultiline = isMultiline,
+            isHidden = isHidden,
             focusableInput = focusableInput,
             autofillHints = autofillHints,
             htmlInputType = htmlInputType,
+            viewHint = viewHint?.takeIf { it.isNotBlank() },
+            viewIdEntry = viewIdEntry?.takeIf { it.isNotBlank() },
+            htmlName = htmlName?.takeIf { it.isNotBlank() },
+            htmlId = htmlId?.takeIf { it.isNotBlank() },
+            htmlLabel = htmlLabel?.takeIf { it.isNotBlank() },
+            uaAutofillHints = uaAutofillHints?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -160,23 +195,46 @@ internal object AssistStructureParser {
     internal fun <ID : Any> collectNodes(
         node: AssistNodeSource<ID>,
         out: MutableList<AutofillNodeSnapshot<ID>>,
+        inheritedDomain: String? = null,
+        inheritedScheme: String? = null,
     ) {
         var htmlInputType: String? = null
         var htmlAutocomplete: String? = null
+        var htmlName: String? = null
+        var htmlId: String? = null
+        var uaAutofillHints: String? = null
+        val labelParts = mutableListOf<String>()
         for ((key, value) in node.htmlAttributes) {
+            val trimmed = value?.trim()?.takeIf { it.isNotEmpty() } ?: continue
             when (key?.lowercase()) {
-                "type" -> htmlInputType = value
-                "autocomplete" -> htmlAutocomplete = value
+                "type" -> htmlInputType = trimmed
+                "autocomplete" -> htmlAutocomplete = trimmed
+                "name" -> htmlName = trimmed
+                "id" -> htmlId = trimmed
+                "ua-autofill-hints" -> uaAutofillHints = trimmed
+                "label", "placeholder", "aria-label" -> labelParts += trimmed
             }
         }
+        val htmlLabel = labelParts.takeIf { it.isNotEmpty() }?.joinToString(" ")
         val fieldHint = extractFieldHint(
             hasAutofillId = node.autofillId != null,
             autofillType = node.autofillType,
             autofillHints = node.autofillHints,
             htmlTag = node.htmlTag,
             htmlInputType = htmlInputType,
+            htmlName = htmlName,
+            htmlId = htmlId,
+            htmlLabel = htmlLabel,
+            uaAutofillHints = uaAutofillHints,
+            viewHint = node.hint,
+            viewIdEntry = node.idEntry,
+            visibility = node.visibility,
             inputType = node.inputType,
         )
+        val ownDomain = node.webDomain?.takeIf { it.isNotBlank() }
+        val ownScheme = node.webScheme?.takeIf { it.isNotBlank() }
+        val nextDomain = ownDomain ?: inheritedDomain
+        val nextScheme = ownScheme ?: inheritedScheme
         val hasOriginFact = node.webDomain != null || node.webScheme != null
         if (fieldHint.focusableInput || hasOriginFact) {
             out += AutofillNodeSnapshot(
@@ -184,13 +242,13 @@ internal object AssistStructureParser {
                 fieldHint = fieldHint,
                 htmlTag = node.htmlTag,
                 htmlAutocomplete = htmlAutocomplete,
-                webDomain = node.webDomain,
-                webScheme = node.webScheme,
+                webDomain = node.webDomain ?: if (node.isFocused) nextDomain else null,
+                webScheme = node.webScheme ?: if (node.isFocused) nextScheme else null,
                 isFocused = node.isFocused,
             )
         }
         for (child in node.children) {
-            collectNodes(child, out)
+            collectNodes(child, out, nextDomain, nextScheme)
         }
     }
 

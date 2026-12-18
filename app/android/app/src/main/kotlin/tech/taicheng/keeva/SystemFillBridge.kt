@@ -1,6 +1,7 @@
 package tech.taicheng.keeva
 
 import android.app.Activity
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -10,12 +11,26 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal enum class ChromeThirdPartyAutofillState(val wire: String) {
+    ENABLED("enabled"),
+    DISABLED("disabled"),
+    UNKNOWN("unknown"),
+}
+
 internal data class SystemFillStatusSnapshot(
     val autofillEnabled: Boolean,
+    val chromeThirdPartyAutofill: ChromeThirdPartyAutofillState = ChromeThirdPartyAutofillState.UNKNOWN,
+    val chromePackage: String? = null,
 ) {
-    fun toWireMap(): Map<String, Any> = mapOf(
-        "autofillEnabled" to autofillEnabled,
-    )
+    fun toWireMap(): Map<String, Any?> = buildMap {
+        put("autofillEnabled", autofillEnabled)
+        if (chromeThirdPartyAutofill != ChromeThirdPartyAutofillState.UNKNOWN) {
+            put("chromeThirdPartyAutofill", chromeThirdPartyAutofill.wire)
+        }
+        if (!chromePackage.isNullOrEmpty()) {
+            put("chromePackage", chromePackage)
+        }
+    }
 }
 
 /** Structured result of `completeFill` sent to Flutter. Never carries credentials. */
@@ -106,6 +121,7 @@ internal object SystemFillOutcome {
 internal interface SystemFillSettingsPort {
     fun status(): SystemFillStatusSnapshot
     fun openSystemSettings(): Boolean
+    fun openSystemSettings(target: String?, packageName: String?): Boolean = openSystemSettings()
 }
 
 internal interface SystemFillSessionPort {
@@ -123,15 +139,26 @@ internal interface SystemFillSessionPort {
 internal class AndroidSystemFillSettingsPort(
     private val context: Context,
     private val launcher: (Intent) -> Boolean,
+    private val chromeThirdPartyReader: (String) -> Int? = { pkg ->
+        queryChromeThirdPartyState(context.contentResolver, pkg)
+    },
 ) : SystemFillSettingsPort {
     override fun status(): SystemFillStatusSnapshot {
         val manager = context.getSystemService(AutofillManager::class.java)
+        val (chromeState, chromePkg) = detectChromeThirdPartyState(chromeThirdPartyReader)
         return SystemFillStatusSnapshot(
             autofillEnabled = manager?.hasEnabledAutofillServices() == true,
+            chromeThirdPartyAutofill = chromeState,
+            chromePackage = chromePkg,
         )
     }
 
-    override fun openSystemSettings(): Boolean {
+    override fun openSystemSettings(): Boolean = openSystemSettings(target = null, packageName = null)
+
+    override fun openSystemSettings(target: String?, packageName: String?): Boolean {
+        if (target == TARGET_CHROME) {
+            return openChromeAutofillSettings(packageName)
+        }
         val specific = Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).apply {
             data = Uri.parse("package:${context.packageName}")
             if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -143,6 +170,85 @@ internal class AndroidSystemFillSettingsPort(
             if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return launcher(fallback)
+    }
+
+    private fun openChromeAutofillSettings(requestedPackage: String?): Boolean {
+        val candidates = buildList {
+            if (!requestedPackage.isNullOrBlank() && requestedPackage in CHROME_PACKAGES) {
+                add(requestedPackage)
+            }
+            for (pkg in CHROME_PACKAGES) {
+                if (pkg !in this) add(pkg)
+            }
+        }
+        for (pkg in candidates) {
+            val intent = Intent(Intent.ACTION_APPLICATION_PREFERENCES).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                addCategory(Intent.CATEGORY_APP_BROWSER)
+                addCategory(Intent.CATEGORY_PREFERENCE)
+                setPackage(pkg)
+                if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (launcher(intent)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    companion object {
+        const val TARGET_CHROME = "chrome"
+        private const val CHROME_PROVIDER_SUFFIX = ".AutofillThirdPartyModeContentProvider"
+        private const val CHROME_PROVIDER_PATH = "autofill_third_party_mode"
+        private const val CHROME_STATE_COLUMN = "autofill_third_party_state"
+        val CHROME_PACKAGES = listOf(
+            "com.android.chrome",
+            "com.chrome.beta",
+            "com.chrome.dev",
+            "com.chrome.canary",
+        )
+
+        internal fun detectChromeThirdPartyState(
+            reader: (String) -> Int?,
+        ): Pair<ChromeThirdPartyAutofillState, String?> {
+            var enabledPackage: String? = null
+            for (pkg in CHROME_PACKAGES) {
+                when (reader(pkg)) {
+                    0 -> return ChromeThirdPartyAutofillState.DISABLED to pkg
+                    1 -> if (enabledPackage == null) enabledPackage = pkg
+                }
+            }
+            return if (enabledPackage != null) {
+                ChromeThirdPartyAutofillState.ENABLED to enabledPackage
+            } else {
+                ChromeThirdPartyAutofillState.UNKNOWN to null
+            }
+        }
+
+        internal fun queryChromeThirdPartyState(
+            resolver: ContentResolver?,
+            packageName: String,
+        ): Int? {
+            if (resolver == null) return null
+            val uri = Uri.Builder()
+                .scheme(ContentResolver.SCHEME_CONTENT)
+                .authority(packageName + CHROME_PROVIDER_SUFFIX)
+                .path(CHROME_PROVIDER_PATH)
+                .build()
+            return try {
+                resolver.query(uri, arrayOf(CHROME_STATE_COLUMN), null, null, null)?.use { cursor ->
+                    if (!cursor.moveToFirst()) return null
+                    val index = cursor.getColumnIndex(CHROME_STATE_COLUMN)
+                    if (index < 0) null else cursor.getInt(index)
+                }
+            } catch (_: SecurityException) {
+                null
+            } catch (_: IllegalArgumentException) {
+                null
+            } catch (_: RuntimeException) {
+                null
+            }
+        }
     }
 }
 
@@ -187,8 +293,10 @@ internal class SystemFillBridgeHandler(
                 respond(result)
             }
             "openSystemFillSettings" -> {
+                val target = args?.get("target") as? String
+                val packageName = args?.get("packageName") as? String
                 val result = try {
-                    DispatchResult.Success(settingsPort.openSystemSettings())
+                    DispatchResult.Success(settingsPort.openSystemSettings(target, packageName))
                 } catch (_: RuntimeException) {
                     DispatchResult.Success(false)
                 }

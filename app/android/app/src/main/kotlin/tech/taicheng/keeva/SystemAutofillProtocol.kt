@@ -34,9 +34,16 @@ data class SystemFieldHint(
     val isEmail: Boolean = false,
     val isNumeric: Boolean = false,
     val isMultiline: Boolean = false,
+    val isHidden: Boolean = false,
     val focusableInput: Boolean = false,
     val autofillHints: List<String> = emptyList(),
     val htmlInputType: String? = null,
+    val viewHint: String? = null,
+    val viewIdEntry: String? = null,
+    val htmlName: String? = null,
+    val htmlId: String? = null,
+    val htmlLabel: String? = null,
+    val uaAutofillHints: String? = null,
 )
 
 data class RawAssistNode(
@@ -157,9 +164,16 @@ internal object SystemAutofillProtocol {
         fieldHintJson.put("isEmail", node.fieldHint.isEmail)
         fieldHintJson.put("isNumeric", node.fieldHint.isNumeric)
         fieldHintJson.put("isMultiline", node.fieldHint.isMultiline)
+        fieldHintJson.put("isHidden", node.fieldHint.isHidden)
         fieldHintJson.put("focusableInput", node.fieldHint.focusableInput)
         fieldHintJson.put("autofillHints", hintsArray)
         fieldHintJson.put("htmlInputType", node.fieldHint.htmlInputType ?: JSONObject.NULL)
+        fieldHintJson.put("viewHint", node.fieldHint.viewHint ?: JSONObject.NULL)
+        fieldHintJson.put("viewIdEntry", node.fieldHint.viewIdEntry ?: JSONObject.NULL)
+        fieldHintJson.put("htmlName", node.fieldHint.htmlName ?: JSONObject.NULL)
+        fieldHintJson.put("htmlId", node.fieldHint.htmlId ?: JSONObject.NULL)
+        fieldHintJson.put("htmlLabel", node.fieldHint.htmlLabel ?: JSONObject.NULL)
+        fieldHintJson.put("uaAutofillHints", node.fieldHint.uaAutofillHints ?: JSONObject.NULL)
 
         val row = JSONObject()
         row.put("fieldHint", fieldHintJson)

@@ -843,4 +843,58 @@ class SystemFillBridgeTest {
         assertEquals("active", restoredMap["state"])
         assertEquals(AutofillIntentContract.MODE_AUTOFILL, restoredMap["mode"])
     }
+
+    @Test
+    fun detectChromeThirdPartyStateAndDispatchChromeSettingsTarget() {
+        assertEquals(
+            ChromeThirdPartyAutofillState.DISABLED to "com.android.chrome",
+            AndroidSystemFillSettingsPort.detectChromeThirdPartyState { pkg ->
+                when (pkg) {
+                    "com.android.chrome" -> 0
+                    "com.chrome.beta" -> 1
+                    else -> null
+                }
+            },
+        )
+        assertEquals(
+            ChromeThirdPartyAutofillState.ENABLED to "com.chrome.beta",
+            AndroidSystemFillSettingsPort.detectChromeThirdPartyState { pkg ->
+                if (pkg == "com.chrome.beta") 1 else null
+            },
+        )
+        assertEquals(
+            ChromeThirdPartyAutofillState.UNKNOWN to null,
+            AndroidSystemFillSettingsPort.detectChromeThirdPartyState { null },
+        )
+
+        var lastTarget: String? = null
+        var lastPkg: String? = null
+        val settingsPort = object : SystemFillSettingsPort {
+            override fun status() = SystemFillStatusSnapshot(
+                autofillEnabled = true,
+                chromeThirdPartyAutofill = ChromeThirdPartyAutofillState.DISABLED,
+                chromePackage = "com.android.chrome",
+            )
+
+            override fun openSystemSettings(): Boolean = true
+
+            override fun openSystemSettings(target: String?, packageName: String?): Boolean {
+                lastTarget = target
+                lastPkg = packageName
+                return true
+            }
+        }
+        val handler = SystemFillBridgeHandler(settingsPort = settingsPort)
+        val statusMap = (handler.dispatch("getSystemFillStatus", null) as DispatchResult.Success).value as Map<*, *>
+        assertEquals("disabled", statusMap["chromeThirdPartyAutofill"])
+        assertEquals("com.android.chrome", statusMap["chromePackage"])
+
+        val openChrome = handler.dispatch(
+            "openSystemFillSettings",
+            mapOf("target" to "chrome", "packageName" to "com.android.chrome"),
+        )
+        assertEquals(DispatchResult.Success(true), openChrome)
+        assertEquals("chrome", lastTarget)
+        assertEquals("com.android.chrome", lastPkg)
+    }
 }

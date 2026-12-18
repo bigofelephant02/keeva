@@ -270,6 +270,60 @@ void main() {
     expect(find.text('已开启'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
+  testWidgets('Android 检测到 Chrome 第三方填充未开启时展示引导并可跳转 Chrome 设置', (tester) async {
+    var chromeState = 'disabled';
+    final channelCalls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('keeva/system_fill'),
+      (call) async {
+        channelCalls.add(call);
+        if (call.method == 'getSystemFillStatus') {
+          return {
+            'autofillEnabled': true,
+            'chromeThirdPartyAutofill': chromeState,
+            'chromePackage': 'com.android.chrome',
+          };
+        }
+        if (call.method == 'openSystemFillSettings') {
+          if (call.arguments case {'target': 'chrome'}) {
+            chromeState = 'enabled';
+          }
+          return true;
+        }
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('keeva/system_fill'),
+        null,
+      );
+    });
+
+    await mount(tester);
+    await tapSettings(tester, 'settings-category-autofill');
+    expect(settingsKey('android-chrome-autofill-status'), findsOneWidget);
+    expect(find.text('Chrome 第三方填充未开启'), findsOneWidget);
+    expect(
+      settingsKey('android-chrome-autofill-open-settings'),
+      findsOneWidget,
+    );
+
+    await tapSettings(tester, 'android-chrome-autofill-open-settings');
+    final chromeCall = channelCalls.lastWhere(
+      (c) => c.method == 'openSystemFillSettings',
+    );
+    expect(chromeCall.arguments, {
+      'target': 'chrome',
+      'packageName': 'com.android.chrome',
+    });
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Chrome 第三方填充已开启'), findsOneWidget);
+    expect(settingsKey('android-chrome-autofill-open-settings'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets(
     '其他平台隐藏自动填充分类',
     (tester) async {
