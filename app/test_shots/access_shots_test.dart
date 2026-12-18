@@ -171,7 +171,7 @@ void main() {
     ]) {
       api.recent = recent;
       api.startup = recent.isEmpty ? null : recent.first.id;
-      if (restoring) api.phase = AccessPhase.restoring;
+      api.phase = restoring ? AccessPhase.restoring : AccessPhase.locked;
       final key = GlobalKey();
       const platform = PlatformChannel();
       final host = EffectHost(platform);
@@ -195,7 +195,18 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      if (quick && !restoring) {
+        // 自动快速解锁后假 API 保持 unlocking 转圈，推进启动与自动触发后再交回 locked 截静态态。
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        api.phase = AccessPhase.locked;
+        await host.notifyChanged();
+        await tester.pumpAndSettle();
+      } else {
+        await tester.pumpAndSettle();
+      }
       if (act != null) await act(tester);
       await _cacheVisibleImages(tester);
       if (restoring) {
@@ -830,13 +841,14 @@ void main() {
       act: (t) async {
         await t.tap(find.byKey(const Key('create')));
         await t.pumpAndSettle();
+        await t.enterText(find.byKey(const Key('create-name')), '合成密码库');
         await t.enterText(
           find.byKey(const Key('create-password')),
           'synthetic',
         );
         await t.tap(find.byKey(const Key('create-submit')));
         await t.pumpAndSettle();
-        expect(find.text('请确认主密码。'), findsOneWidget);
+        expect(find.text('两次输入的主密码不一致'), findsOneWidget);
       },
     ),
   );

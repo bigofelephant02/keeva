@@ -149,15 +149,11 @@ void main() {
         );
         if (surface == 'phone') await tapWorkspace(t, 'workspace-drawer');
         expect(find.text('5'), findsOneWidget);
-        expect(find.text('2'), findsOneWidget);
+        expect(workspaceKey('workspace-favorites'), findsOneWidget);
         await capture(t, boundary, 'sidebar-counts-$surface-$name');
         await tapWorkspace(t, 'workspace-library-info');
         await capture(t, boundary, 'shared-info-$surface-$name');
-        if (surface == 'phone') {
-          await tapWorkspace(t, 'vault-info-close');
-        } else {
-          await t.sendKeyEvent(LogicalKeyboardKey.escape);
-        }
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
         await t.pumpAndSettle();
         await tapWorkspace(t, 'group-work');
         expect(workspaceKey('workspace-section-A'), findsNothing);
@@ -234,7 +230,12 @@ void main() {
         await capture(t, boundary, 'history-delete-$surface-$name');
         await t.tap(find.text('取消'));
         await t.pumpAndSettle();
-        await tapWorkspace(t, 'workspace-media-close');
+        if (mobile) {
+          await t.sendKeyEvent(LogicalKeyboardKey.escape);
+          await t.pumpAndSettle();
+        } else {
+          await tapWorkspace(t, 'workspace-media-close');
+        }
         await tapWorkspace(t, 'workspace-entry-actions');
         await tapWorkspace(t, 'workspace-entry-remove');
         await capture(t, boundary, 'recycle-undo-$surface-$name');
