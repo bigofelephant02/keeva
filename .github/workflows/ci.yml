@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python packaging dependencies
+        run: python -m pip install Pillow
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .flutter-version
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Python token, UI, and architecture gates
+        run: |
+          python -B tools/gen_tokens.py --check
+          python -B tools/check_ui.py
+          python -B tools/check_arch.py
+          python -B -m unittest discover -s tools -p 'test_check_*.py'
+
+      - name: Run Rust checks and tests
+        run: |
+          cargo fmt --all -- --check
+          cargo fmt --manifest-path tests/interop/Cargo.toml --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo clippy --manifest-path tests/interop/Cargo.toml --target-dir target --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+
+      - name: Run Flutter checks and tests
+        working-directory: app
+        run: |
+          dart format --output=none --set-exit-if-changed lib test test_shots integration_test
+          flutter analyze --fatal-infos
+          flutter test
+
+      - name: Build Windows Release bundle
+        working-directory: app
+        run: flutter build windows --release
+
+      - name: Build and run Windows native host tests
+        run: |
+          cmake -S app/windows/tests -B app/windows/tests/build
+          cmake --build app/windows/tests/build --config Release
+          ctest --test-dir app/windows/tests/build -C Release --output-on-failure
+
+      - name: Build and test Chrome extension
+        run: |
+          python -B extensions/chrome/crypto/build.py
+          Push-Location extensions/chrome
+          node --test test/*.test.mjs
+          Pop-Location
+          cargo test --locked --manifest-path extensions/chrome/test/interop/Cargo.toml --target-dir target --test chrome_core
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python packaging dependencies
+        run: python3 -m pip install Pillow
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          components: rustfmt, clippy
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .flutter-version
+          cache: true
+
+      - name: Run Python gates
+        run: |
+          python3 -B tools/gen_tokens.py --check
+          python3 -B tools/check_ui.py
+          python3 -B tools/check_arch.py
+          python3 -B -m unittest discover -s tools -p 'test_check_*.py'
+
+      - name: Run Rust checks and tests
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+
+      - name: Run Flutter checks and tests
+        working-directory: app
+        run: |
+          dart format --output=none --set-exit-if-changed lib test test_shots integration_test
+          flutter analyze --fatal-infos
+          flutter test

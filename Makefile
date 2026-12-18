@@ -17,12 +17,21 @@ endef
 endif
 
 _EXTENSION_CARGO_ARGS = $(if $(strip $(CARGO_ARGS)),$(shell CARGO_ARGS_IN='$(subst ','\'',$(CARGO_ARGS))' python3 -c 'import os, shlex; cur = os.getcwd(); toks = shlex.split(os.environ.get("CARGO_ARGS_IN", "")); res = lambda t: os.path.abspath(os.path.join(cur, t)) if not os.path.isabs(t) and os.path.exists(os.path.join(cur, t)) else t; print(" ".join("--config=" + res(t[9:]) if t.startswith("--config=") else res(t) if i > 0 and toks[i - 1] == "--config" else t for i, t in enumerate(toks)))'))
+ifeq ($(OS),Windows_NT)
+FLUTTER ?= flutter
+DART ?= dart
+PYTHON ?= python
+PYTHON_RAW ?= python
+else
 FLUTTER ?= fenv exec flutter
 DART ?= fenv exec dart
+PYTHON ?= fenv exec python3
+PYTHON_RAW ?= python3
+endif
 DESKTOP := app
 MACOS_TARGET ?= 15.0
 
-.PHONY: quick check check-arch check-rust check-rust-android check-desktop check-tokens check-ui test test-rust test-interop test-desktop test-swift sync-macos-signing build-rust build-macos build-macos-release build-rust-android build-android build-android-release test-android test-ui shots tokens frb
+.PHONY: quick check check-arch check-rust check-rust-android check-desktop check-tokens check-ui test test-rust test-interop test-desktop test-swift test-windows sync-macos-signing build-rust build-rust-windows build-macos build-macos-release build-windows build-windows-release build-rust-android build-android build-android-release test-android test-ui test-ui-windows shots tokens frb
 
 # 迭代：与 check 相同，范围很小，全量检查即可。
 quick: check
@@ -30,14 +39,14 @@ quick: check
 check: check-tokens check-ui check-arch check-rust check-desktop
 
 check-tokens:
-	fenv exec python3 -B tools/gen_tokens.py --check
+	$(PYTHON) -B tools/gen_tokens.py --check
 
 check-ui:
-	fenv exec python3 -B tools/check_ui.py
+	$(PYTHON) -B tools/check_ui.py
 
 check-arch:
-	fenv exec python3 -B tools/check_arch.py
-	fenv exec python3 -B -m unittest discover -s tools -p 'test_check_*.py'
+	$(PYTHON) -B tools/check_arch.py
+	$(PYTHON) -B -m unittest discover -s tools -p 'test_check_*.py'
 
 check-rust:
 	$(_ensure_dropbox_client_id)
@@ -73,7 +82,7 @@ test-rust:
 
 test-interop:
 	$(_ensure_dropbox_client_id)
-	@CARGO_ARGS="$(_EXTENSION_CARGO_ARGS)" fenv exec python3 -B tools/test_interop.py
+	@CARGO_ARGS="$(_EXTENSION_CARGO_ARGS)" $(PYTHON) -B tools/test_interop.py
 
 test-desktop:
 	cd $(DESKTOP) && $(FLUTTER) test $(FLUTTER_TEST_ARGS)
@@ -99,7 +108,7 @@ test-swift:
 # Chrome 加载 extensions/chrome 中的清单和本机构建的 WASM。
 build-extension:
 	$(_ensure_dropbox_client_id)
-	CARGO_ARGS="$(_EXTENSION_CARGO_ARGS)" ./extensions/chrome/crypto/build.sh
+	CARGO_ARGS="$(_EXTENSION_CARGO_ARGS)" $(PYTHON) -B extensions/chrome/crypto/build.py
 
 test-extension: build-extension
 	$(_ensure_dropbox_client_id)
@@ -108,7 +117,7 @@ test-extension: build-extension
 
 # 由设计稿重新生成 Flutter 颜色 token。
 tokens:
-	fenv exec python3 -B tools/gen_tokens.py
+	$(PYTHON) -B tools/gen_tokens.py
 
 # 改了 facade 的 api 后重新生成 FRB 绑定，并按 rustfmt / dart format 规范化。
 frb:
@@ -199,27 +208,53 @@ DEV_APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Debug/Keeva.app
 export INSTALLER_IDENTITY NOTARY_PROFILE
 
 .PHONY: package-macos test-package-macos package-windows test-package-windows register-chrome-dev unregister-chrome-dev uninstall-macos
-package-macos:
-	fenv exec python3 -B tools/macos/package.py "$(APP_BUNDLE)" "$(DMG_OUTPUT)"
-
-test-package-macos: package-macos
-	fenv exec python3 -B tools/macos/test_package.py "$(DMG_OUTPUT)"
-
 WINDOWS_ARCH ?= x64
+WINDOWS_RUST_TARGET ?= $(if $(filter arm64,$(WINDOWS_ARCH)),aarch64-pc-windows-msvc,x86_64-pc-windows-msvc)
+WINDOWS_FLUTTER_TARGET := $(if $(filter arm64,$(WINDOWS_ARCH)),--target-platform windows-arm64,)
 WINDOWS_BUNDLE_DIR ?= $(CURDIR)/app/build/windows/$(WINDOWS_ARCH)/runner/Release
 WINDOWS_PACKAGE_DIR ?= $(CURDIR)/target/package/windows/$(WINDOWS_ARCH)
+WINDOWS_TEST_BUILD_DIR ?= $(CURDIR)/app/windows/tests/build
+
+build-rust-windows:
+	$(_ensure_dropbox_client_id)
+	cargo build $(CARGO_ARGS) --locked -p keeva_facade --target $(WINDOWS_RUST_TARGET) --release --target-dir target
+
+build-windows:
+	$(_ensure_dropbox_client_id)
+	cd $(DESKTOP) && $(FLUTTER) build windows --debug $(WINDOWS_FLUTTER_TARGET)
+
+build-windows-release:
+	$(_ensure_dropbox_client_id)
+	cd $(DESKTOP) && $(FLUTTER) build windows --release $(WINDOWS_FLUTTER_TARGET)
+
+test-windows:
+	cmake -S app/windows/tests -B "$(WINDOWS_TEST_BUILD_DIR)"
+	cmake --build "$(WINDOWS_TEST_BUILD_DIR)" --config Release
+	ctest --test-dir "$(WINDOWS_TEST_BUILD_DIR)" -C Release --output-on-failure
+
+test-ui-windows:
+	$(_ensure_dropbox_client_id)
+	$(PYTHON) -B -c "from pathlib import Path; Path('$(SYNTHETIC_VAULT)').parent.mkdir(parents=True, exist_ok=True)"
+	cargo run $(CARGO_ARGS) --locked -q -p keeva_platform --example synthetic_vault -- "$(SYNTHETIC_VAULT)" "$(COMPOUND_FIXTURE)"
+	$(PYTHON) -B -c "import base64, subprocess, sys; from pathlib import Path; s = base64.b64encode(Path('$(SYNTHETIC_VAULT)').read_bytes()).decode(); c = base64.b64encode(Path('$(COMPOUND_FIXTURE)').read_bytes()).decode(); sys.exit(subprocess.call(['$(FLUTTER)', 'test', 'integration_test', '-d', 'windows', f'--dart-define=SYNTHETIC_VAULT_B64={s}', f'--dart-define=COMPOUND_FIXTURE_B64={c}'], cwd='$(DESKTOP)'))"
+
+package-macos:
+	$(PYTHON) -B tools/macos/package.py "$(APP_BUNDLE)" "$(DMG_OUTPUT)"
+
+test-package-macos: package-macos
+	$(PYTHON) -B tools/macos/test_package.py "$(DMG_OUTPUT)"
 
 package-windows:
-	fenv exec python3 -B tools/windows/package.py --arch "$(WINDOWS_ARCH)" --bundle-dir "$(WINDOWS_BUNDLE_DIR)" --output-dir "$(WINDOWS_PACKAGE_DIR)" $(WINDOWS_PACKAGE_ARGS)
+	$(PYTHON) -B tools/windows/package.py --arch "$(WINDOWS_ARCH)" --bundle-dir "$(WINDOWS_BUNDLE_DIR)" --output-dir "$(WINDOWS_PACKAGE_DIR)" $(WINDOWS_PACKAGE_ARGS)
 
 test-package-windows:
-	fenv exec python3 -B tools/windows/test_package.py --staging-dir "$(WINDOWS_PACKAGE_DIR)/staging" --output-dir "$(WINDOWS_PACKAGE_DIR)" --arch "$(WINDOWS_ARCH)"
+	$(PYTHON) -B tools/windows/test_package.py --staging-dir "$(WINDOWS_PACKAGE_DIR)/staging" --output-dir "$(WINDOWS_PACKAGE_DIR)" --arch "$(WINDOWS_ARCH)"
 
 register-chrome-dev:
-	fenv exec python3 -B tools/macos/chrome_host.py register "$(DEV_APP_BUNDLE)"
+	$(PYTHON) -B tools/macos/chrome_host.py register "$(DEV_APP_BUNDLE)"
 
 unregister-chrome-dev:
-	fenv exec python3 -B tools/macos/chrome_host.py unregister
+	$(PYTHON) -B tools/macos/chrome_host.py unregister
 
 uninstall-macos:
 	./tools/macos/uninstall.sh
