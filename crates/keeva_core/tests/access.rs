@@ -1329,3 +1329,115 @@ fn open_unlock_reauthorize_and_keyfile_succeed_when_os_omits_display_name() {
     assert_eq!(reloaded.access_view().phase, AccessPhase::Locked);
     assert_eq!(reloaded.access_view().target.unwrap().file_name, None);
 }
+
+#[test]
+fn unlock_syncs_database_name_to_recent_and_clears_when_blank() {
+    let f = Fixture::new();
+    let mut db = Database::new();
+    db.config.kdf_config = KdfConfig::Aes { rounds: 8 };
+    db.meta.database_name = Some("  Synthetic Personal Vault  ".into());
+    db.save(
+        &mut fs::File::create(f.dir.join("named.kdbx")).unwrap(),
+        DatabaseKey::new().with_password(PASSWORD),
+    )
+    .unwrap();
+
+    let c = f.start();
+    let open = c.submit_access_at(AccessIntent::OpenFile, 0);
+    let picked = c.report(
+        Outcome::OpenFilePicked {
+            token: access_token(&open),
+            result: Ok(Some(FileSelection {
+                reference: "vault-named".into(),
+                display_name: Some("named.kdbx".into()),
+                directory: Some("/synthetic".into()),
+                writable: Some(true),
+            })),
+        },
+        1,
+    );
+    f.read(&c, picked, "named.kdbx", "id-named");
+    let before = c.access_view().target.unwrap();
+    assert_eq!(before.display_name, None);
+    assert_eq!(before.file_name.as_deref(), Some("named.kdbx"));
+
+    f.read(
+        &c,
+        f.unlock(&c, &before.id, PASSWORD),
+        "named.kdbx",
+        "id-named",
+    );
+    let unlocked = c.access_view();
+    assert_eq!(unlocked.phase, AccessPhase::Unlocked);
+    assert_eq!(
+        unlocked
+            .target
+            .as_ref()
+            .and_then(|v| v.display_name.as_deref()),
+        Some("Synthetic Personal Vault")
+    );
+    assert_eq!(
+        unlocked
+            .target
+            .as_ref()
+            .and_then(|v| v.file_name.as_deref()),
+        Some("named.kdbx")
+    );
+    let snapshot = c.menu_snapshot(keeva_core::menu::Context {
+        window: "main".into(),
+        ..Default::default()
+    });
+    assert_eq!(
+        snapshot
+            .status
+            .as_ref()
+            .and_then(|s| s.vault_name.as_deref()),
+        Some("Synthetic Personal Vault")
+    );
+
+    // Reload from disk and confirm the synced database name persists outside the workspace.
+    let reloaded = Core::new();
+    let restore = reloaded.start(f.dir.join("state"));
+    f.read(&reloaded, restore, "named.kdbx", "id-named");
+    let restored_view = reloaded.access_view();
+    assert_eq!(restored_view.phase, AccessPhase::Locked);
+    assert_eq!(
+        restored_view
+            .target
+            .as_ref()
+            .and_then(|v| v.display_name.as_deref()),
+        Some("Synthetic Personal Vault")
+    );
+    assert_eq!(
+        restored_view.recent[0].display_name.as_deref(),
+        Some("Synthetic Personal Vault")
+    );
+
+    // If an external client clears DatabaseName, the next unlock clears display_name cleanly.
+    let mut cleared = Database::new();
+    cleared.config.kdf_config = KdfConfig::Aes { rounds: 8 };
+    cleared.meta.database_name = Some("   ".into());
+    cleared
+        .save(
+            &mut fs::File::create(f.dir.join("named.kdbx")).unwrap(),
+            DatabaseKey::new().with_password(PASSWORD),
+        )
+        .unwrap();
+    let vault_id = restored_view.target.unwrap().id;
+    f.read(
+        &reloaded,
+        f.unlock(&reloaded, &vault_id, PASSWORD),
+        "named.kdbx",
+        "id-named",
+    );
+    let after_clear = reloaded.access_view();
+    assert_eq!(after_clear.phase, AccessPhase::Unlocked);
+    assert_eq!(
+        after_clear
+            .target
+            .as_ref()
+            .and_then(|v| v.display_name.as_deref()),
+        None
+    );
+    assert_eq!(after_clear.recent[0].display_name, None);
+}

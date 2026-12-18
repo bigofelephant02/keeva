@@ -1774,19 +1774,9 @@ void main() {
     expect(t.getTopLeft(value).dx, closeTo(t.getTopLeft(badge).dx, 1));
   });
 
-  testWidgets('移动端单栏紧凑编辑页顶栏提供草稿撤销与重做按钮且布局无重叠', (t) async {
+  testWidgets('移动端单栏紧凑编辑页顶栏不显示草稿撤销与重做按钮且布局无重叠', (t) async {
     api.projectUpdate = (draft, reply, change) => switch (change.kind) {
       DraftChangeKindView.setValue => draftProjection(
-        reply,
-        canUndo: true,
-        canRedo: false,
-      ),
-      DraftChangeKindView.undo => draftProjection(
-        reply,
-        canUndo: false,
-        canRedo: true,
-      ),
-      DraftChangeKindView.redo => draftProjection(
         reply,
         canUndo: true,
         canRedo: false,
@@ -1805,58 +1795,28 @@ void main() {
 
     await tapWorkspace(t, 'workspace-edit-entry');
     final cancel = workspaceKey('workspace-draft-cancel');
-    final undo = workspaceKey('workspace-draft-undo');
-    final redo = workspaceKey('workspace-draft-redo');
     final save = workspaceKey('workspace-draft-save');
 
-    expect(undo, findsOneWidget);
-    expect(redo, findsOneWidget);
-    expect(t.widget<KIconAction>(undo).onPressed, isNull);
-    expect(t.widget<KIconAction>(redo).onPressed, isNull);
+    expect(workspaceKey('workspace-draft-undo'), findsNothing);
+    expect(workspaceKey('workspace-draft-redo'), findsNothing);
 
     final cancelRect = t.getRect(cancel);
-    final undoRect = t.getRect(undo);
-    final redoRect = t.getRect(redo);
     final saveRect = t.getRect(save);
     expect(cancelRect.top, closeTo(readerBack.top, 1));
     expect(cancelRect.bottom, closeTo(readerBack.bottom, 1));
-    expect(undoRect.left, greaterThanOrEqualTo(cancelRect.right));
-    expect(redoRect.left, greaterThanOrEqualTo(undoRect.right));
-    expect(saveRect.left, greaterThanOrEqualTo(redoRect.right));
+    expect(saveRect.left, greaterThanOrEqualTo(cancelRect.right));
     expect(saveRect.right, lessThanOrEqualTo(390));
-    expect(undoRect.overlaps(cancelRect), isFalse);
-    expect(undoRect.overlaps(redoRect), isFalse);
-    expect(redoRect.overlaps(saveRect), isFalse);
+    expect(saveRect.overlaps(cancelRect), isFalse);
 
-    await t.enterText(field('workspace-draft-title'), '触控撤销测试');
+    await t.enterText(field('workspace-draft-title'), '触控编辑测试');
     await t.pumpAndSettle();
-    expect(t.widget<KIconAction>(undo).onPressed, isNotNull);
-    expect(t.widget<KIconAction>(redo).onPressed, isNull);
-
-    await tapWorkspace(t, 'workspace-draft-undo');
-    expect(api.updates.last.change.kind, DraftChangeKindView.undo);
-    expect(t.widget<KIconAction>(undo).onPressed, isNull);
-    expect(t.widget<KIconAction>(redo).onPressed, isNotNull);
-
-    await tapWorkspace(t, 'workspace-draft-redo');
-    expect(api.updates.last.change.kind, DraftChangeKindView.redo);
-    expect(t.widget<KIconAction>(undo).onPressed, isNotNull);
-    expect(t.widget<KIconAction>(redo).onPressed, isNull);
+    expect(workspaceKey('workspace-draft-undo'), findsNothing);
+    expect(workspaceKey('workspace-draft-redo'), findsNothing);
   });
 
-  testWidgets('宽屏触控编辑页底栏提供草稿撤销与重做按钮且可触发撤销重做', (t) async {
+  testWidgets('宽屏触控编辑页底栏不显示草稿撤销与重做按钮', (t) async {
     api.projectUpdate = (draft, reply, change) => switch (change.kind) {
       DraftChangeKindView.setValue => draftProjection(
-        reply,
-        canUndo: true,
-        canRedo: false,
-      ),
-      DraftChangeKindView.undo => draftProjection(
-        reply,
-        canUndo: false,
-        canRedo: true,
-      ),
-      DraftChangeKindView.redo => draftProjection(
         reply,
         canUndo: true,
         canRedo: false,
@@ -1872,22 +1832,15 @@ void main() {
     await tapWorkspace(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-edit-entry');
 
-    final undo = workspaceKey('workspace-draft-undo');
-    final redo = workspaceKey('workspace-draft-redo');
     final cancel = workspaceKey('workspace-draft-cancel');
     final save = workspaceKey('workspace-draft-save');
-    expect(undo, findsOneWidget);
-    expect(redo, findsOneWidget);
-    expect(t.widget<KIconAction>(undo).onPressed, isNull);
-    expect(t.widget<KIconAction>(redo).onPressed, isNull);
-    expect(t.getRect(redo).right, lessThanOrEqualTo(t.getRect(cancel).left));
+    expect(workspaceKey('workspace-draft-undo'), findsNothing);
+    expect(workspaceKey('workspace-draft-redo'), findsNothing);
     expect(t.getRect(cancel).right, lessThanOrEqualTo(t.getRect(save).left));
 
-    await t.enterText(field('workspace-draft-title'), '平板触控撤销测试');
+    await t.enterText(field('workspace-draft-title'), '平板触控编辑测试');
     await t.pumpAndSettle();
-    await tapWorkspace(t, 'workspace-draft-undo');
-    expect(api.updates.last.change.kind, DraftChangeKindView.undo);
-    await tapWorkspace(t, 'workspace-draft-redo');
-    expect(api.updates.last.change.kind, DraftChangeKindView.redo);
+    expect(workspaceKey('workspace-draft-undo'), findsNothing);
+    expect(workspaceKey('workspace-draft-redo'), findsNothing);
   });
 }

@@ -381,7 +381,6 @@ void main() {
                 compact: compact,
                 single: single,
                 saveBlock: null,
-                history: (undo: null, redo: null),
                 prompt: null,
                 fieldCallbacks: callbacks,
                 onClosePrompt: () {},
