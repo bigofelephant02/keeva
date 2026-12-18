@@ -20,12 +20,14 @@ pub(super) enum Phase {
         expected_digest: [u8; 32],
         factors: SaveFactors,
         claimed: bool,
+        verified: Option<Box<Database>>,
     },
     ReadingPublished {
         expected_digest: [u8; 32],
         expected_identity: Option<FileIdentity>,
         factors: SaveFactors,
         uncertain: bool,
+        verified: Option<Box<Database>>,
     },
     Unresolved {
         expected_digest: [u8; 32],
@@ -178,6 +180,20 @@ impl Pending {
         }
     }
 
+    pub(super) fn take_verified_database(
+        &mut self,
+        observed_digest: &[u8; 32],
+    ) -> Option<Box<Database>> {
+        match &mut self.phase {
+            Phase::ReadingPublished {
+                expected_digest,
+                verified,
+                ..
+            } if expected_digest == observed_digest => verified.take(),
+            _ => None,
+        }
+    }
+
     pub(super) fn can_continue(&self, state: &State) -> bool {
         self.epoch == state.epoch
             && workspace::unlocked(state, &self.session).is_ok_and(|vault| {
@@ -315,6 +331,7 @@ impl Pending {
             expected_identity,
             factors,
             uncertain,
+            verified: _,
         } = self.phase
         {
             self.phase = Phase::Unresolved {

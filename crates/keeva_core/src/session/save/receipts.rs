@@ -259,7 +259,7 @@ impl Core {
     ) -> Reply {
         let mut reply = Reply::default();
         self.with(|state| {
-            let Some(save) = state.save.pending.take_if(|s| {
+            let Some(mut save) = state.save.pending.take_if(|s| {
                 s.token == token && matches!(s.phase, Phase::Replacing { claimed: true, .. })
             }) else {
                 self.release_late_file_receipt(
@@ -271,15 +271,15 @@ impl Core {
                 );
                 return;
             };
-            let Phase::Replacing {
-                expected_digest,
-                ref factors,
-                ..
-            } = save.phase
-            else {
-                unreachable!()
+            let (expected_digest, factors, verified) = match &mut save.phase {
+                Phase::Replacing {
+                    expected_digest,
+                    factors,
+                    verified,
+                    ..
+                } => (*expected_digest, factors.clone(), verified.take()),
+                _ => unreachable!(),
             };
-            let factors = factors.clone();
             if save.epoch != state.epoch {
                 self.revoke_late_replaced_receipt(state, save, system_error, &mut reply);
                 return;
@@ -291,6 +291,7 @@ impl Core {
                     expected_digest,
                     expected_identity,
                     factors,
+                    verified,
                     &mut reply,
                 ),
                 Err(error @ (FileError::OutcomeUncertain | FileError::Unexpected)) => self
@@ -299,6 +300,7 @@ impl Core {
                         save,
                         expected_digest,
                         factors,
+                        verified,
                         error,
                         system_error,
                         &mut reply,
@@ -335,6 +337,7 @@ impl Core {
         self.release_access_refs(state, release, reply);
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn handle_replaced_ok(
         &self,
         state: &mut State,
@@ -342,6 +345,7 @@ impl Core {
         expected_digest: [u8; 32],
         expected_identity: Option<FileIdentity>,
         factors: SaveFactors,
+        verified: Option<Box<keepass::Database>>,
         reply: &mut Reply,
     ) {
         self.diagnostics.record(
@@ -373,6 +377,7 @@ impl Core {
                 expected_identity,
                 factors,
                 uncertain: false,
+                verified,
             },
             reply,
         );
@@ -385,6 +390,7 @@ impl Core {
         save: Pending,
         expected_digest: [u8; 32],
         factors: SaveFactors,
+        verified: Option<Box<keepass::Database>>,
         error: FileError,
         system_error: Option<SystemErrorDetail>,
         reply: &mut Reply,
@@ -419,6 +425,7 @@ impl Core {
                 expected_identity: None,
                 factors,
                 uncertain: true,
+                verified,
             },
             reply,
         );

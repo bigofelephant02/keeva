@@ -51,6 +51,7 @@ pub(crate) struct PreparedCandidate {
     encrypted: Vec<u8>,
     source_sha256: [u8; 32],
     kdf_key: Kdbx4TransformedKey,
+    verified: Option<Box<Database>>,
 }
 
 impl CertifiedSource {
@@ -176,13 +177,19 @@ impl CertifiedSource {
                 }
                 _ => WriteError::Verification,
             })?;
-        if !database.kdbx4_roundtrip_matches(verified) {
+        if !database.kdbx4_roundtrip_matches(&verified) {
             return Err(WriteError::Verification);
         }
+        let verified = verified
+            .heap_allocation_charge()
+            .and_then(|charge| resident_charge.checked_add(charge))
+            .is_some_and(|total| total <= MAX_PARSE_BYTES)
+            .then(|| Box::new(verified));
         Ok(PreparedCandidate {
             encrypted,
             source_sha256,
             kdf_key,
+            verified,
         })
     }
 }
@@ -192,8 +199,8 @@ impl PreparedCandidate {
         &self.encrypted
     }
 
-    pub(crate) fn into_encrypted(self) -> Vec<u8> {
-        self.encrypted
+    pub(crate) fn into_parts(self) -> (Vec<u8>, Option<Box<Database>>) {
+        (self.encrypted, self.verified)
     }
 
     pub(crate) fn source_sha256(&self) -> &[u8; 32] {
