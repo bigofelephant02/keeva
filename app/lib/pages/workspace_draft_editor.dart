@@ -56,12 +56,15 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
   late DraftEditorController _controller = DraftEditorController(
     session: widget.session,
     initialDraft: widget.draft,
+    onRevisionChanged: _notifyHistoryChanged,
   );
   final _focus = DraftEditorFocus();
   Widget Function(VoidCallback)? _prompt;
   FocusNode? _promptOrigin;
   bool _promptDismissible = false;
   bool _historyNotifyQueued = false;
+  (String, bool, bool, bool, bool, bool, bool, SaveBlockKindView?)?
+  _lastHistoryKey;
 
   bool get hasUnsubmittedInput => _controller.hasUnsubmittedInput;
   bool get hasDirtyOrUnaccepted => _controller.hasDirtyOrUnaccepted;
@@ -103,23 +106,41 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
       _controller = DraftEditorController(
         session: widget.session,
         initialDraft: widget.draft,
+        onRevisionChanged: _notifyHistoryChanged,
       )..addListener(_onControllerChanged);
       _prompt = null;
       _promptOrigin = null;
       _promptDismissible = false;
+      _lastHistoryKey = null;
       _notifyHistoryChanged();
     } else if (oldWidget.draft != widget.draft ||
         oldWidget.saveBlock != widget.saveBlock ||
         (oldWidget.onHistoryChanged == null) !=
             (widget.onHistoryChanged == null)) {
+      if ((oldWidget.onHistoryChanged == null) !=
+          (widget.onHistoryChanged == null)) {
+        _lastHistoryKey = null;
+      }
       _notifyHistoryChanged();
     }
   }
 
   void _notifyHistoryChanged() {
-    if (!mounted || widget.onHistoryChanged == null || _historyNotifyQueued) {
-      return;
-    }
+    if (!mounted || widget.onHistoryChanged == null) return;
+    final modal = _prompt != null || _controller.customField;
+    final key = (
+      _controller.draft.revision,
+      _controller.canStepHistory(redo: false, hasModalPrompt: modal),
+      _controller.canStepHistory(redo: true, hasModalPrompt: modal),
+      _controller.draft.dirty,
+      _controller.hasUnsubmittedInput,
+      _controller.isBusy,
+      hasModalPrompt,
+      widget.saveBlock,
+    );
+    if (key == _lastHistoryKey) return;
+    _lastHistoryKey = key;
+    if (_historyNotifyQueued) return;
     _historyNotifyQueued = true;
     scheduleMicrotask(() {
       _historyNotifyQueued = false;

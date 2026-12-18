@@ -123,11 +123,12 @@ class DraftTextState extends State<DraftText> {
     }
     if (_submitted != value.text) {
       _submitted = value.text;
+      final wasRejected = _rejected;
       _rejected =
           value.text != _accepted &&
           !widget.onInput(value.text, _group ??= widget.nextEditGroup());
       if (!_rejected) _accepted = value.text;
-      setState(() {});
+      if (wasRejected != _rejected) setState(() {});
     }
     widget.unaccepted(widget.identity, _rejected);
   }

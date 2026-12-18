@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show ChangeNotifier, ValueChanged;
+import 'package:flutter/foundation.dart'
+    show ChangeNotifier, ValueChanged, VoidCallback;
 import 'package:material_ui/material_ui.dart' show GlobalKey;
 
 import '../src/rust/api/session_views.dart';
@@ -6,17 +7,20 @@ import '../src/rust/api/vault.dart';
 import '../src/rust/api/workspace.dart';
 import '../src/rust/api/workspace_draft.dart';
 import '../src/rust/api/workspace_save.dart';
+import '../ui/glyphs.dart' show entryMonogram;
 import 'draft_save_feedback.dart';
 
 class DraftEditorController extends ChangeNotifier {
   DraftEditorController({
     required this.session,
     required DraftView initialDraft,
+    this.onRevisionChanged,
   }) : _draft = initialDraft {
     refreshGroupNames(notify: false);
   }
 
   final String session;
+  final VoidCallback? onRevisionChanged;
   DraftView _draft;
   final Map<String, GlobalKey> _identities = {};
   final Set<Object> _unaccepted = {};
@@ -197,6 +201,10 @@ class DraftEditorController extends ChangeNotifier {
   }) {
     if (isBusy) return false;
     try {
+      final prev = _draft;
+      final hadIssue = _issue != null;
+      final hadTitleIssue = _titleIssue != null;
+      final prevTitleValue = titleField?.value ?? '';
       final reply = workspaceUpdateDraft(
         session: session,
         revision: _draft.revision,
@@ -214,7 +222,24 @@ class DraftEditorController extends ChangeNotifier {
         _titleIssue = null;
       }
       _accept(reply);
-      notifyListeners();
+      final skipNotify =
+          change.kind == DraftChangeKindView.setValue &&
+          change.field != null &&
+          change.text != null &&
+          !_needsShellNotifyForValueEdit(
+            prev: prev,
+            next: reply,
+            fieldName: change.field!,
+            expectedValue: change.text!,
+            prevTitleValue: prevTitleValue,
+            hadIssue: hadIssue,
+            hadTitleIssue: hadTitleIssue,
+          );
+      if (!skipNotify) {
+        notifyListeners();
+      } else {
+        onRevisionChanged?.call();
+      }
       return true;
     } on DraftIssueView catch (error) {
       if (onTemplateConfirm != null &&
@@ -229,6 +254,54 @@ class DraftEditorController extends ChangeNotifier {
       }
       return false;
     }
+  }
+
+  bool _needsShellNotifyForValueEdit({
+    required DraftView prev,
+    required DraftView next,
+    required String fieldName,
+    required String expectedValue,
+    required String prevTitleValue,
+    required bool hadIssue,
+    required bool hadTitleIssue,
+  }) {
+    if (hadIssue ||
+        hadTitleIssue ||
+        prev.dirty != next.dirty ||
+        prev.canUndo != next.canUndo ||
+        prev.canRedo != next.canRedo ||
+        prev.glyph != next.glyph ||
+        prev.toneSlot != next.toneSlot ||
+        prev.groupId != next.groupId ||
+        prev.template != next.template ||
+        prev.orderedFields.length != next.orderedFields.length) {
+      return true;
+    }
+    if (fieldName == _titleFieldName &&
+        (prevTitleValue.trim().isEmpty != expectedValue.trim().isEmpty ||
+            entryMonogram(prevTitleValue) != entryMonogram(expectedValue))) {
+      return true;
+    }
+    var matchedEdited = false;
+    for (var i = 0; i < prev.orderedFields.length; i++) {
+      final a = prev.orderedFields[i];
+      final b = next.orderedFields[i];
+      if (a.name != b.name ||
+          a.role != b.role ||
+          a.isRemoved != b.isRemoved ||
+          a.isProtected != b.isProtected ||
+          a.isSecret != b.isSecret ||
+          a.fixedName != b.fixedName) {
+        return true;
+      }
+      if (b.name == fieldName && !b.isRemoved) {
+        if (b.value != expectedValue) return true;
+        matchedEdited = true;
+      } else if (a.value != b.value) {
+        return true;
+      }
+    }
+    return !matchedEdited;
   }
 
   String? submitCustomField(
