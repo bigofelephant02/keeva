@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
@@ -87,13 +88,34 @@ class KScrollUnderBar extends StatefulWidget {
 
 class _KScrollUnderBarState extends State<KScrollUnderBar> {
   bool _scrolled = false;
+  bool? _pendingScrolled;
 
   void _updateScrolled(ScrollMetrics metrics) {
     if (metrics.axis != Axis.vertical) return;
     final next = metrics.extentBefore > KStroke.border;
-    if (next != _scrolled && mounted) {
-      setState(() => _scrolled = next);
+    if (next == _scrolled) {
+      _pendingScrolled = null;
+      return;
     }
+    if (!mounted) return;
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.persistentCallbacks ||
+        phase == SchedulerPhase.midFrameMicrotasks) {
+      final wasPending = _pendingScrolled != null;
+      _pendingScrolled = next;
+      if (!wasPending) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final target = _pendingScrolled;
+          _pendingScrolled = null;
+          if (mounted && target != null && target != _scrolled) {
+            setState(() => _scrolled = target);
+          }
+        });
+      }
+      return;
+    }
+    _pendingScrolled = null;
+    setState(() => _scrolled = next);
   }
 
   @override
