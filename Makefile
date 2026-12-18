@@ -22,7 +22,7 @@ DART ?= fenv exec dart
 DESKTOP := app
 MACOS_TARGET ?= 15.0
 
-.PHONY: quick check check-arch check-rust check-desktop check-tokens check-ui test test-rust test-interop test-desktop test-swift sync-macos-signing build-rust build-macos build-macos-release build-rust-android build-android build-android-release test-android test-ui shots tokens frb
+.PHONY: quick check check-arch check-rust check-rust-android check-desktop check-tokens check-ui test test-rust test-interop test-desktop test-swift sync-macos-signing build-rust build-macos build-macos-release build-rust-android build-android build-android-release test-android test-ui shots tokens frb
 
 # 迭代：与 check 相同，范围很小，全量检查即可。
 quick: check
@@ -45,6 +45,21 @@ check-rust:
 	cargo fmt --manifest-path tests/interop/Cargo.toml --check
 	cargo clippy $(CARGO_ARGS) --workspace --all-targets --locked -- -D warnings
 	cargo clippy $(CARGO_ARGS) --manifest-path tests/interop/Cargo.toml --target-dir target --all-targets --locked -- -D warnings
+	@if test -x "$(ANDROID_CLANG)" && test -d "$$(rustc --print target-libdir --target aarch64-linux-android 2>/dev/null)"; then \
+		CC_aarch64_linux_android="$(ANDROID_CLANG)" \
+			AR_aarch64_linux_android="$(ANDROID_NDK_BIN)/llvm-ar" \
+			cargo clippy $(CARGO_ARGS) --locked -p keeva_facade --target aarch64-linux-android -- -D warnings; \
+	else \
+		echo "skip check-rust-android: Android NDK 或 aarch64-linux-android 目标未安装"; \
+	fi
+
+check-rust-android:
+	$(_ensure_dropbox_client_id)
+	@test -x "$(ANDROID_CLANG)" || { echo "未找到 Android NDK 工具链：$(ANDROID_NDK)"; exit 1; }
+	@test -d "$$(rustc --print target-libdir --target aarch64-linux-android 2>/dev/null)" || { echo "未安装 Rust 目标：aarch64-linux-android"; exit 1; }
+	CC_aarch64_linux_android="$(ANDROID_CLANG)" \
+		AR_aarch64_linux_android="$(ANDROID_NDK_BIN)/llvm-ar" \
+		cargo clippy $(CARGO_ARGS) --locked -p keeva_facade --target aarch64-linux-android -- -D warnings
 
 check-desktop:
 	cd $(DESKTOP) && $(DART) format --output=none --set-exit-if-changed lib test test_shots integration_test
@@ -118,15 +133,17 @@ ANDROID_API ?= 34
 ANDROID_NDK_VERSION ?= 28.2.13676358
 ANDROID_HOME_RESOLVED := $(if $(ANDROID_HOME),$(ANDROID_HOME),$(ANDROID_SDK_ROOT))
 ANDROID_NDK ?= $(ANDROID_HOME_RESOLVED)/ndk/$(ANDROID_NDK_VERSION)
-ANDROID_NDK_BIN ?= $(firstword $(wildcard $(ANDROID_NDK)/toolchains/llvm/prebuilt/*))/bin
+ANDROID_NDK_PREBUILT = $(firstword $(wildcard $(ANDROID_NDK)/toolchains/llvm/prebuilt/*))
+ANDROID_NDK_BIN ?= $(if $(ANDROID_NDK_PREBUILT),$(ANDROID_NDK_PREBUILT)/bin,)
+ANDROID_CLANG = $(ANDROID_NDK_BIN)/aarch64-linux-android$(ANDROID_API)-clang
 ANDROID_JNILIBS := $(DESKTOP)/build/app/generated/keeva/jniLibs
 
 # 交叉编译 Android Rust 动态库（仅 arm64-v8a），并校验 16 KB 页对齐。
 build-rust-android:
 	$(_ensure_dropbox_client_id)
-	@test -d "$(ANDROID_NDK_BIN)" || { echo "未找到 Android NDK 工具链：$(ANDROID_NDK)"; exit 1; }
-	CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$(ANDROID_NDK_BIN)/aarch64-linux-android$(ANDROID_API)-clang" \
-		CC_aarch64_linux_android="$(ANDROID_NDK_BIN)/aarch64-linux-android$(ANDROID_API)-clang" \
+	@test -x "$(ANDROID_CLANG)" || { echo "未找到 Android NDK 工具链：$(ANDROID_NDK)"; exit 1; }
+	CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$(ANDROID_CLANG)" \
+		CC_aarch64_linux_android="$(ANDROID_CLANG)" \
 		AR_aarch64_linux_android="$(ANDROID_NDK_BIN)/llvm-ar" \
 		CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
 		cargo build $(CARGO_ARGS) --locked -p keeva_facade --target aarch64-linux-android --release --target-dir target

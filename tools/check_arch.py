@@ -100,6 +100,7 @@ ARCH_PATHS = (
     'app/windows/tests/',
     'extensions/chrome/',
     'extensions/chrome/crypto/wasm/',
+    'vendor/keepass/',
 )
 FORBIDDEN_SECRET_SUFFIXES = frozenset({
     '.p12', '.pfx', '.jks', '.keystore', '.pem', '.mobileprovision',
@@ -667,6 +668,42 @@ def check_sensitive_files(root=ROOT, *, rel_paths=None):
     return problems
 
 
+def check_vendor_patch(root=ROOT):
+    """Ensure vendor/keepass/keeva.patch cleanly reverse-applies to vendor/keepass/."""
+    vendor_dir = root / 'vendor/keepass'
+    if not (vendor_dir / 'Cargo.toml').is_file():
+        return []
+    patch_path = vendor_dir / 'keeva.patch'
+    if not patch_path.is_file():
+        return ['vendor/keepass/keeva.patch:1: 缺少 vendor/keepass/keeva.patch；请基于上游 keepass 重新生成补丁']
+    try:
+        proc = subprocess.run(
+            [
+                'git',
+                'apply',
+                '--reverse',
+                '--check',
+                '--unsafe-paths',
+                '--directory=vendor/keepass',
+                'vendor/keepass/keeva.patch',
+            ],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return [f'vendor/keepass/keeva.patch:1: 无法校验补丁一致性（{type(error).__name__}）；请手动运行 git apply --reverse --check']
+    if proc.returncode != 0:
+        detail = ' | '.join(line.strip() for line in (proc.stderr or proc.stdout).splitlines() if line.strip())[:240]
+        suffix = f'（{detail}）' if detail else ''
+        return [
+            f'vendor/keepass/keeva.patch:1: vendor/keepass/ 源码与 keeva.patch 不同步{suffix}；修改 vendor/keepass/ 后须同步更新 keeva.patch',
+        ]
+    return []
+
+
 def check_repository_files(root=ROOT):
     """Check filenames without reading secrets, vaults, or generated artifacts."""
     excluded = {
@@ -747,6 +784,8 @@ def main(argv=None, *, root=ROOT):
         problems.extend(check_inventory(root))
         if md_paths:
             problems.extend(check_docs(root, md_paths=md_paths))
+        if any(rel.startswith('vendor/keepass/') for rel in explicit_rels):
+            problems.extend(check_vendor_patch(root))
     else:
         for path in code_targets(root):
             rel = path.relative_to(root).as_posix()
@@ -754,6 +793,7 @@ def main(argv=None, *, root=ROOT):
         problems.extend(check_inventory(root))
         problems.extend(check_sensitive_files(root))
         problems.extend(check_docs(root))
+        problems.extend(check_vendor_patch(root))
     problems.extend(check_repository_files(root))
     if problems:
         print('\n'.join(problems))
