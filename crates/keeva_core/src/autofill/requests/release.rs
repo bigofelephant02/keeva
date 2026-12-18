@@ -14,24 +14,56 @@ use crate::autofill::OTP_FIELD;
 use crate::autofill::lookup::{
     AutofillLookupCache, CachedEntry, CachedUrl, SnapshotLookup, is_entry_in_recycle_bin,
 };
-use crate::autofill::matching::MatchLevel;
+use crate::autofill::matching::{MatchLevel, Target};
 
 // Reserve the JSON envelope, request ID and optional relay entry token.
 const CANDIDATE_ENVELOPE_BYTES: usize = 160;
 
-impl Query {
-    fn classify_url(&self, url: &CachedUrl, entry: &EntryRef<'_>) -> Option<MatchLevel> {
-        let level = url.classify_web(&self.target)?;
-        self.filter_search(level, entry)
+fn classify_web_urls(
+    standard_url: &CachedUrl,
+    extra_urls: &[CachedUrl],
+    target: &Target,
+) -> Option<MatchLevel> {
+    let mut best: Option<MatchLevel> = None;
+    let mut saw_downgrade_or_invalid = false;
+    match standard_url.classify_web(target) {
+        Some(level) => best = Some(level),
+        None => saw_downgrade_or_invalid = true,
     }
+    for url in extra_urls {
+        match url {
+            CachedUrl::Web(web) => match target.classify_parsed(web) {
+                Some(level) => {
+                    best = Some(best.map_or(level, |prev| prev.min(level)));
+                }
+                None if web.is_https() => saw_downgrade_or_invalid = true,
+                None => {}
+            },
+            CachedUrl::AndroidApp(_) | CachedUrl::Empty | CachedUrl::Invalid => {}
+        }
+    }
+    match best {
+        Some(MatchLevel::Exact | MatchLevel::Domain) => best,
+        Some(MatchLevel::Manual) if saw_downgrade_or_invalid => None,
+        Some(MatchLevel::Manual) => Some(MatchLevel::Manual),
+        None => None,
+    }
+}
 
+impl Query {
     fn classify_cached(&self, cached: &CachedEntry, entry: &EntryRef<'_>) -> Option<MatchLevel> {
-        self.classify_url(&cached.standard_url, entry)
+        let level = classify_web_urls(
+            &cached.standard_url,
+            &cached.extra_system_urls,
+            &self.target,
+        )?;
+        self.filter_search(level, entry)
     }
 
     fn classify_uncached(&self, entry: &EntryRef<'_>) -> Option<MatchLevel> {
         let url = CachedUrl::parse(text(entry, fields::URL).unwrap_or_default());
-        self.classify_url(&url, entry)
+        let level = url.classify_web(&self.target)?;
+        self.filter_search(level, entry)
     }
 
     fn filter_search(&self, level: MatchLevel, entry: &EntryRef<'_>) -> Option<MatchLevel> {
@@ -70,7 +102,11 @@ fn collect_matching_entries(
 ) -> Vec<(MatchLevel, EntryId, bool)> {
     let mut found = Vec::new();
     for cached in lookup.entries() {
-        let Some(url_level) = cached.standard_url.classify_web(&query.target) else {
+        let Some(url_level) = classify_web_urls(
+            &cached.standard_url,
+            &cached.extra_system_urls,
+            &query.target,
+        ) else {
             continue;
         };
         if query.search.is_empty() && url_level == MatchLevel::Manual {

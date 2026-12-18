@@ -201,11 +201,199 @@ pub fn is_non_login_description(description: &str) -> bool {
     false
 }
 
+const DISALLOWED_AUTOCOMPLETE_PREFIXES: &[&str] =
+    &["cc-", "address-", "bday-", "honorific-", "transaction-"];
+
+const DISALLOWED_AUTOCOMPLETE_EXACT: &[&str] = &[
+    "billing",
+    "shipping",
+    "name",
+    "given-name",
+    "additional-name",
+    "family-name",
+    "nickname",
+    "organization-title",
+    "organization",
+    "street-address",
+    "country",
+    "country-name",
+    "postal-code",
+    "bday",
+    "sex",
+    "url",
+    "photo",
+    "language",
+    "impp",
+    "search",
+];
+
+const USERNAME_POSITIVE_WORDS: &[&str] = &[
+    "user",
+    "username",
+    "userid",
+    "uname",
+    "login",
+    "loginid",
+    "loginname",
+    "signin",
+    "email",
+    "mail",
+    "account",
+    "acct",
+    "identifier",
+    "uid",
+    "phone",
+    "mobile",
+    "tel",
+    "cellphone",
+    "member",
+    "passport",
+    "handle",
+];
+
+const USERNAME_POSITIVE_CJK: &[&str] =
+    &["账号", "帐号", "用户名", "邮箱", "手机号", "手机", "登录名"];
+
+const USERNAME_NEGATIVE_WORDS: &[&str] = &[
+    "search",
+    "query",
+    "keyword",
+    "keywords",
+    "filter",
+    "captcha",
+    "verify",
+    "vcode",
+    "smscode",
+    "sms",
+    "otp",
+    "totp",
+    "2fa",
+    "mfa",
+    "coupon",
+    "promo",
+    "voucher",
+    "zip",
+    "zipcode",
+    "postal",
+    "postcode",
+    "address",
+    "street",
+    "city",
+    "state",
+    "country",
+    "card",
+    "cvv",
+    "cvc",
+    "iban",
+    "comment",
+    "message",
+    "subject",
+    "title",
+    "firstname",
+    "lastname",
+    "givenname",
+    "familyname",
+    "fullname",
+    "company",
+    "organization",
+    "org",
+];
+
+const USERNAME_NEGATIVE_CJK: &[&str] = &[
+    "搜索",
+    "查找",
+    "筛选",
+    "验证码",
+    "校验码",
+    "图形码",
+    "动态码",
+    "优惠",
+    "地址",
+    "邮编",
+    "银行卡",
+    "姓名",
+    "昵称",
+];
+
+const OTP_POSITIVE_WORDS: &[&str] = &[
+    "otp",
+    "totp",
+    "2fa",
+    "mfa",
+    "twofactor",
+    "authcode",
+    "authenticator",
+    "googlecode",
+    "mfacode",
+    "otpcode",
+];
+
+const OTP_POSITIVE_CJK: &[&str] = &["动态码", "动态口令", "双因素", "两步验证", "身份验证器"];
+
+const OTP_NEGATIVE_WORDS: &[&str] = &[
+    "captcha", "img", "image", "pic", "postal", "postcode", "zip", "zipcode", "coupon", "promo",
+    "referral", "invite", "country", "area", "currency", "product", "order",
+];
+
+const OTP_NEGATIVE_CJK: &[&str] = &["图形", "图片", "邮编", "区号", "优惠", "邀请"];
+
+fn contains_ascii_word(text: &str, words: &[&str]) -> bool {
+    let bytes = text.as_bytes();
+    let mut start = 0;
+    while start < bytes.len() {
+        while start < bytes.len() && !bytes[start].is_ascii_alphanumeric() {
+            start += 1;
+        }
+        let mut end = start;
+        while end < bytes.len() && bytes[end].is_ascii_alphanumeric() {
+            end += 1;
+        }
+        if end > start {
+            let word = &text[start..end];
+            if words
+                .iter()
+                .any(|candidate| word.eq_ignore_ascii_case(candidate))
+            {
+                return true;
+            }
+        }
+        start = end;
+    }
+    false
+}
+
+fn contains_any_substr(text: &str, needles: &[&str]) -> bool {
+    needles.iter().any(|needle| text.contains(needle))
+}
+
+pub fn is_disallowed_autocomplete_token(token: &str) -> bool {
+    DISALLOWED_AUTOCOMPLETE_PREFIXES
+        .iter()
+        .any(|prefix| strip_ascii_prefix(token, prefix).is_some())
+        || DISALLOWED_AUTOCOMPLETE_EXACT
+            .iter()
+            .any(|exact| token.eq_ignore_ascii_case(exact))
+}
+
+pub fn is_negative_username_hint(hint: &str) -> bool {
+    contains_ascii_word(hint, USERNAME_NEGATIVE_WORDS)
+        || contains_any_substr(hint, USERNAME_NEGATIVE_CJK)
+}
+
 pub fn is_login_field_name(name: &str) -> bool {
-    name.eq_ignore_ascii_case("user")
-        || name.eq_ignore_ascii_case("username")
-        || name.eq_ignore_ascii_case("login")
-        || name.eq_ignore_ascii_case("email")
+    if is_negative_username_hint(name) {
+        return false;
+    }
+    contains_ascii_word(name, USERNAME_POSITIVE_WORDS)
+        || contains_any_substr(name, USERNAME_POSITIVE_CJK)
+}
+
+pub fn is_otp_field_hint(hint: &str) -> bool {
+    if contains_ascii_word(hint, OTP_NEGATIVE_WORDS) || contains_any_substr(hint, OTP_NEGATIVE_CJK)
+    {
+        return false;
+    }
+    contains_ascii_word(hint, OTP_POSITIVE_WORDS) || contains_any_substr(hint, OTP_POSITIVE_CJK)
 }
 
 pub fn classify_field_role(
@@ -219,41 +407,57 @@ pub fn classify_field_role(
     }
     let mut has_username = false;
     let mut has_current_password = false;
+    let mut has_new_password = false;
     let mut has_one_time_code = false;
+    let mut has_email = false;
     for token in autocomplete.split_whitespace() {
-        if strip_ascii_prefix(token, "section-").is_some() {
+        if strip_ascii_prefix(token, "section-").is_some() || token.eq_ignore_ascii_case("webauthn")
+        {
             continue;
         }
-        if token.eq_ignore_ascii_case("webauthn") {
-            continue;
+        if is_disallowed_autocomplete_token(token) {
+            return None;
         }
         if token.eq_ignore_ascii_case("username") {
             has_username = true;
         } else if token.eq_ignore_ascii_case("current-password") {
             has_current_password = true;
+        } else if token.eq_ignore_ascii_case("new-password") {
+            has_new_password = true;
         } else if token.eq_ignore_ascii_case("one-time-code") {
             has_one_time_code = true;
-        } else if !token.eq_ignore_ascii_case("on")
-            && !token.eq_ignore_ascii_case("off")
-            && !token.eq_ignore_ascii_case("email")
-        {
-            return None;
+        } else if token.eq_ignore_ascii_case("email") {
+            has_email = true;
         }
     }
     let login = is_login_description(description);
     if field_type == "password" {
-        return (has_current_password || login).then_some(FormFieldRole::Password);
+        if has_one_time_code && !has_current_password && !has_new_password {
+            return Some(FormFieldRole::Totp);
+        }
+        if has_new_password && !has_current_password {
+            return login.then_some(FormFieldRole::Password);
+        }
+        return Some(FormFieldRole::Password);
     }
     let is_text_type = matches!(field_type, "text" | "email" | "tel");
     if is_text_type || field_type == "number" {
         if has_one_time_code {
             return Some(FormFieldRole::Totp);
         }
-        if is_text_type
-            && (has_username
-                || (login && (field_type == "email" || is_login_field_name(name_or_id))))
-        {
-            return Some(FormFieldRole::Username);
+        if is_otp_field_hint(name_or_id) && login {
+            return Some(FormFieldRole::Totp);
+        }
+        if is_text_type {
+            if has_username {
+                return Some(FormFieldRole::Username);
+            }
+            if !is_negative_username_hint(name_or_id)
+                && login
+                && (field_type == "email" || has_email || is_login_field_name(name_or_id))
+            {
+                return Some(FormFieldRole::Username);
+            }
         }
     }
     None
@@ -446,11 +650,31 @@ mod tests {
             assert!(is_non_login_description(non_login), "{non_login}");
         }
 
-        for name in ["user", "username", "login", "email", "USERNAME", "Email"] {
-            assert!(is_login_field_name(name));
+        for name in [
+            "user",
+            "username",
+            "userName",
+            "user_name",
+            "TANGRAM__PSP_11__userName",
+            "login",
+            "email",
+            "USERNAME",
+            "Email",
+            "account",
+            "phone",
+            "手机号/用户名/邮箱",
+        ] {
+            assert!(is_login_field_name(name), "{name}");
         }
-        for name in ["", "user_name", "email1", "cc-number", "firstName"] {
-            assert!(!is_login_field_name(name));
+        for name in [
+            "",
+            "email1",
+            "cc-number",
+            "firstName",
+            "search_user",
+            "短信验证码",
+        ] {
+            assert!(!is_login_field_name(name), "{name}");
         }
 
         assert_eq!(
@@ -462,11 +686,39 @@ mod tests {
             Some(FormFieldRole::Password)
         );
         assert_eq!(
+            classify_field_role("password", "", "", ""),
+            Some(FormFieldRole::Password)
+        );
+        assert_eq!(
+            classify_field_role("password", "off", "", ""),
+            Some(FormFieldRole::Password)
+        );
+        assert_eq!(
+            classify_field_role("password", "new-password", "", ""),
+            None
+        );
+        assert_eq!(
+            classify_field_role("password", "new-password", "", "Sign in"),
+            Some(FormFieldRole::Password)
+        );
+        assert_eq!(
+            classify_field_role("password", "one-time-code", "", ""),
+            Some(FormFieldRole::Totp)
+        );
+        assert_eq!(
             classify_field_role("number", "one-time-code", "", ""),
             Some(FormFieldRole::Totp)
         );
         assert_eq!(
+            classify_field_role("number", "", "otp", "Sign in"),
+            Some(FormFieldRole::Totp)
+        );
+        assert_eq!(
             classify_field_role("email", "", "", "Log in"),
+            Some(FormFieldRole::Username)
+        );
+        assert_eq!(
+            classify_field_role("text", "false", "TANGRAM__PSP_11__userName", "登录"),
             Some(FormFieldRole::Username)
         );
         assert_eq!(
@@ -482,6 +734,10 @@ mod tests {
             None
         );
         assert_eq!(
+            classify_field_role("text", "given-name", "username", "Sign in"),
+            None
+        );
+        assert_eq!(
             classify_field_role("password", "current-password", "", "Change password"),
             None
         );
@@ -493,10 +749,6 @@ mod tests {
             classify_field_role("text", "current-password", "", "Sign in"),
             None
         );
-        for non_ascii in ["验证码", "a验证码", "ab验证码", "section-验证码", "🔐🔐🔐"]
-        {
-            assert_eq!(classify_field_role("text", non_ascii, "", "Sign in"), None);
-        }
         assert_eq!(
             classify_field_role("text", "section-验证码 username", "", "Sign in"),
             Some(FormFieldRole::Username)

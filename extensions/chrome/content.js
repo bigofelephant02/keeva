@@ -1,9 +1,11 @@
 (() => {
   'use strict';
-  const { initialField, samePlan } = KeevaForms;
+  const { initialField, samePlan, fallbackPlanFor } = KeevaForms;
   const {
     isHtmlDocument,
     isOpaqueOrigin,
+    queryInputsDeep,
+    activeElementDeep,
     collectFormGroups,
     forms,
     plan,
@@ -18,7 +20,7 @@
   let anchor, selection, menu, scheduled, appearance, appearanceRequested = false, cancelledTarget, hoverField, toastTimer;
   let qrTarget = null, qrTargetSig = '', qrState = 'idle', qrContextKey = null, qrScanTimer, qrScanRunning = false;
   const savedQrSigs = new WeakMap();
-  const hasDocumentInputs = () => document.querySelectorAll('input').length > 0;
+  const hasDocumentInputs = () => queryInputsDeep(host).length > 0;
   const hasDocumentMedia = () => Boolean(qrDom && document.querySelectorAll('img,canvas,svg').length > 0);
   let hasInputs = hasDocumentInputs();
   let hasMedia = hasDocumentMedia();
@@ -106,35 +108,59 @@
 
   function fillInputs(pairs) {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    const expanded = [];
+    for (const [target, value] of pairs) {
+      if (Array.isArray(target)) {
+        const chars = String(value);
+        for (let i = 0; i < target.length; i++) {
+          expanded.push([target[i], chars[i] ?? '']);
+        }
+      } else {
+        expanded.push([target, value]);
+      }
+    }
     // Assign before dispatch. Page handlers may synchronously replace the entire form.
-    for (const [input, value] of pairs) setValue.call(input, value);
-    for (const [input] of pairs) {
+    for (const [input, value] of expanded) setValue.call(input, value);
+    for (const [input] of expanded) {
       input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
     }
   }
 
+  function focusedFallbackField() {
+    if (document.hidden || isOpaqueOrigin()) return null;
+    const active = activeElementDeep();
+    if (!(active instanceof HTMLInputElement) || !active.isConnected) return null;
+    return fallbackPlanFor(active) ? active : null;
+  }
+
   function fillWebTotp(code) {
     if (isOpaqueOrigin() || typeof code !== 'string' || !/^\d{6,8}$/.test(code)) return { filled: false };
-    const fields = webTotpFields();
-    const target = fields.includes(document.activeElement)
-      ? document.activeElement
+    const fields = webTotpFields(collectFormGroups(host));
+    const active = activeElementDeep();
+    const target = fields.includes(active)
+      ? active
       : fields.length === 1 ? fields[0] : null;
     if (!target) return { filled: false };
     fillInputs([[target, code]]);
     return { filled: true };
   }
 
-  function valid(marker, fieldSet, collection = forms()) {
-    return (
-      selection?.marker === marker &&
-      selection.plan.fieldSet === fieldSet &&
-      selection.href === location.href &&
-      selection.field.form === selection.owner &&
-      selection.owner?.action === selection.action &&
-      !document.hidden &&
-      samePlan(selection.plan, plan(collection, selection.field))
-    );
+  function valid(marker, fieldSet, collection = forms(host)) {
+    if (
+      selection?.marker !== marker ||
+      selection.plan.fieldSet !== fieldSet ||
+      selection.href !== location.href ||
+      selection.field.form !== selection.owner ||
+      selection.owner?.action !== selection.action ||
+      document.hidden
+    ) {
+      return false;
+    }
+    const currentPlan = selection.fallback
+      ? fallbackPlanFor(selection.field)
+      : plan(collection, selection.field);
+    return samePlan(selection.plan, currentPlan);
   }
 
   function encodeBase64(bytes) {
@@ -280,7 +306,7 @@
     placeQrBadge();
   }
 
-  function place(collection = forms()) {
+  function place(collection = forms(host)) {
     scheduled = false;
     if (selection && !valid(selection.marker, selection.plan.fieldSet, collection)) close();
     if (hoverField) {
@@ -303,7 +329,7 @@
       !cancelledTarget;
     if (!visible) {
       if (trigger) trigger.hidden = true;
-      if (menu) close();
+      if (menu && !selection?.fallback) close();
       placeQrBadge();
       return;
     }
@@ -335,23 +361,49 @@
     }
   }
 
-  function begin(contextKey) {
+  function positionPanelFor(field) {
+    if (!ensureUi()) return false;
+    if (!host.isConnected) document.documentElement?.append(host);
+    const rect = field?.getBoundingClientRect?.();
+    if (!rect || rect.bottom <= 0 || rect.right <= 0 || rect.top >= innerHeight || rect.left >= innerWidth) {
+      return false;
+    }
+    panel.style.left = `${Math.max(4, Math.min(rect.left, innerWidth - Math.min(340, innerWidth * 0.96) - 4))}px`;
+    const below = innerHeight - rect.bottom;
+    panel.style.top = below < 180 && rect.top > below ? 'auto' : `${Math.max(0, rect.bottom + 4)}px`;
+    panel.style.bottom = panel.style.top === 'auto' ? `${Math.max(0, innerHeight - rect.top + 4)}px` : 'auto';
+    return true;
+  }
+
+  function begin(contextKey, { allowFallback = false } = {}) {
     close();
-    const collection = forms();
+    const collection = forms(host);
     place(collection);
-    const targetPlan = plan(collection, anchor);
-    if (!targetPlan || !trigger || trigger.hidden) return null;
+    let targetField = anchor;
+    let targetPlan = plan(collection, targetField);
+    let fallback = false;
+    if ((!targetPlan || !trigger || trigger.hidden) && allowFallback) {
+      const focused = focusedFallbackField();
+      const focusedPlan = focused ? fallbackPlanFor(focused) : null;
+      if (focused && focusedPlan && positionPanelFor(focused)) {
+        targetField = focused;
+        targetPlan = focusedPlan;
+        fallback = true;
+      }
+    }
+    if (!targetPlan || (!fallback && (!trigger || trigger.hidden))) return null;
     selection = {
       contextKey,
       marker: [...crypto.getRandomValues(new Uint8Array(16))]
         .map((n) => n.toString(16).padStart(2, '0'))
         .join(''),
-      field: anchor,
+      field: targetField,
       plan: targetPlan,
-      owner: anchor.form,
-      action: anchor.form?.action,
+      owner: targetField.form,
+      action: targetField.form?.action,
       href: location.href,
       intent: 'fill',
+      fallback,
     };
     return collection;
   }
@@ -378,7 +430,7 @@
     if (current !== selection) return { status: 'cancelled' };
     if (view.status === 'confirmation' && view.intent === 'copyTotp') current.intent = 'copyTotp';
     if (view.status === 'filled') {
-      const group = forms().find((form) => Object.values(form).includes(current.field));
+      const group = forms(host).find((form) => Object.values(form).includes(current.field));
       const next = current.plan.fieldSet !== 'totp' && group?.totp && !group.totp.value ? group.totp : null;
       const inline = Boolean(menu);
       close(false, false);
@@ -389,12 +441,12 @@
     return { ...view, origin: location.origin, fieldSet: current.plan.fieldSet, appearance };
   }
 
-  async function openMenu(pair = false) {
-    const collection = begin();
+  async function openMenu(pair = false, { allowFallback = false } = {}) {
+    const collection = begin(undefined, { allowFallback });
     if (!collection) return;
     const current = selection;
     panel.hidden = false;
-    trigger.setAttribute('aria-expanded', 'true');
+    if (trigger && !trigger.hidden) trigger.setAttribute('aria-expanded', 'true');
     menu = KeevaUI.mount(panel, {
       appearance,
       origin: location.origin,
@@ -429,7 +481,7 @@
 
   function move(event) {
     if (!event.isTrusted || selection || event.target === host) return;
-    const field = event.target;
+    const field = event.composedPath?.()[0] ?? event.target;
     if (event.type === 'pointerover') {
       if (field instanceof HTMLInputElement && (field !== anchor || cancelledTarget)) {
         hasInputs = true;
@@ -441,9 +493,11 @@
     hoverField = null;
     if (field instanceof HTMLInputElement) {
       hasInputs = true;
-      cancelledTarget = !plan(forms(), field);
+      cancelledTarget = !plan(forms(host), field);
       if (!cancelledTarget) {
         anchor = field;
+        void send({ action: 'focus' });
+      } else if (fallbackPlanFor(field)) {
         void send({ action: 'focus' });
       }
       schedule();
@@ -470,7 +524,7 @@
       respond({ status: 'cancelled' });
       return false;
     }
-    const collection = isOpen ? begin(msg.contextKey) : undefined;
+    const collection = isOpen ? begin(msg.contextKey, { allowFallback: true }) : undefined;
     if (isOpen && !collection) {
       respond({ status: 'unsupported' });
       return false;
@@ -490,17 +544,19 @@
     if (msg.op === 'validate') return respond({ valid: valid(msg.marker, msg.fieldSet) });
     if (msg.op === 'apply') return respond(apply(msg));
     if (msg.op === 'shortcut') {
-      void openMenu();
+      void openMenu(false, { allowFallback: true });
       return respond({});
     }
     if (msg.op === 'describe') {
       if (isOpaqueOrigin()) return respond({ supported: false, hasTotp: false, focused: false });
-      const groups = collectFormGroups();
+      const groups = collectFormGroups(host);
       place(groups.map((group) => group.form));
+      const fallback = focusedFallbackField();
+      const active = activeElementDeep();
       return respond({
-        supported: Boolean(trigger && !trigger.hidden),
+        supported: Boolean((trigger && !trigger.hidden) || fallback),
         hasTotp: webTotpFields(groups).length > 0,
-        focused: document.hasFocus() && document.activeElement === anchor,
+        focused: document.hasFocus() && (active === anchor || (Boolean(fallback) && active === fallback)),
       });
     }
     if (msg.op === 'popup') return handlePopupCommand(msg, respond);

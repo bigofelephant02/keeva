@@ -173,7 +173,7 @@ test('real WASM classify_field_role matches forms.js inspectForm policy across d
         api,
         spec.type,
         spec.autocomplete,
-        spec.name || spec.id || '',
+        [spec.name, spec.id, spec.placeholder, spec.ariaLabel].filter(Boolean).join(' '),
         description,
       );
       assert.equal(
