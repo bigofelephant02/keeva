@@ -50,11 +50,33 @@ else()
   set(_KEEVA_EXPECTED_PE_MACHINE "6486")
 endif()
 
+set(_KEEVA_DROPBOX_CLIENT_ID "$ENV{KEEVA_DROPBOX_CLIENT_ID}")
+if("${_KEEVA_DROPBOX_CLIENT_ID}" STREQUAL "" AND EXISTS "${KEEVA_ROOT}/.env")
+  file(STRINGS "${KEEVA_ROOT}/.env" _KEEVA_ENV_LINES ENCODING UTF-8)
+  foreach(_line IN LISTS _KEEVA_ENV_LINES)
+    string(STRIP "${_line}" _trimmed)
+    if(_trimmed MATCHES "^KEEVA_DROPBOX_CLIENT_ID=(.*)$")
+      set(_val "${CMAKE_MATCH_1}")
+      string(STRIP "${_val}" _val)
+      string(REGEX REPLACE "^['\"]|['\"]$" "" _val "${_val}")
+      set(_KEEVA_DROPBOX_CLIENT_ID "${_val}")
+    endif()
+  endforeach()
+endif()
+if("${_KEEVA_DROPBOX_CLIENT_ID}" STREQUAL "YOUR_DROPBOX_APP_KEY_HERE")
+  set(_KEEVA_DROPBOX_CLIENT_ID "")
+endif()
+
 if(NOT DEFINED KEEVA_FACADE_DLL OR "${KEEVA_FACADE_DLL}" STREQUAL "")
   set(KEEVA_FACADE_DLL "${KEEVA_ROOT}/target/${_KEEVA_RUST_TARGET}/release/keeva_facade.dll")
   separate_arguments(_KEEVA_CARGO_ARGS NATIVE_COMMAND "$ENV{KEEVA_CARGO_ARGS}")
+  if(NOT "${_KEEVA_DROPBOX_CLIENT_ID}" STREQUAL "")
+    set(_KEEVA_CARGO_ENV_CMD ${CMAKE_COMMAND} -E env "KEEVA_DROPBOX_CLIENT_ID=${_KEEVA_DROPBOX_CLIENT_ID}")
+  else()
+    set(_KEEVA_CARGO_ENV_CMD)
+  endif()
   add_custom_target(keeva_facade_build
-    COMMAND cargo build ${_KEEVA_CARGO_ARGS} --locked -p keeva_facade
+    COMMAND ${_KEEVA_CARGO_ENV_CMD} cargo build ${_KEEVA_CARGO_ARGS} --locked -p keeva_facade
       --target ${_KEEVA_RUST_TARGET} --release --target-dir "${KEEVA_ROOT}/target"
     WORKING_DIRECTORY "${KEEVA_ROOT}"
     VERBATIM)
