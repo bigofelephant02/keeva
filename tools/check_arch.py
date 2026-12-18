@@ -97,6 +97,7 @@ ARCH_PATHS = (
     'app/android/app/src/main/kotlin/',
     'app/android/app/src/test/',
     'app/windows/runner/',
+    'app/windows/native_messaging_host/',
     'app/windows/tests/',
     'extensions/chrome/',
     'extensions/chrome/crypto/wasm/',
@@ -104,6 +105,7 @@ ARCH_PATHS = (
 )
 FORBIDDEN_SECRET_SUFFIXES = frozenset({
     '.p12', '.pfx', '.jks', '.keystore', '.pem', '.mobileprovision',
+    '.cer', '.crt', '.spc', '.pvk',
 })
 FORBIDDEN_VAULT_SUFFIXES = frozenset({'.kdbx', '.keyx', '.key'})
 SENSITIVE_OUTSIDE_SUFFIXES = FORBIDDEN_SECRET_SUFFIXES | FORBIDDEN_VAULT_SUFFIXES
@@ -411,7 +413,7 @@ def check_source(relative, raw):
             report(match.start(), 'Android 原生层禁止使用 HttpURLConnection / OkHttpClient / okhttp3；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
 
     if (
-        relative.startswith(('app/windows/runner/', 'app/windows/tests/'))
+        relative.startswith(('app/windows/runner/', 'app/windows/native_messaging_host/', 'app/windows/tests/'))
         and relative.endswith(('.h', '.hpp', '.hxx', '.cpp', '.cc', '.cxx'))
         and any(
             k in raw

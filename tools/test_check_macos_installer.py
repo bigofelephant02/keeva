@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import plistlib
-import pwd
 import shlex
 import shutil
 import subprocess
@@ -19,13 +18,16 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / 'macos'))
 
-import chrome_host
-import package
-import test_package
-from installer.checksums import verify_sha256sums
-from installer.spec import load_spec
+if sys.platform == 'darwin':
+    import pwd
+    import chrome_host
+    import package
+    import test_package
+    from installer.checksums import verify_sha256sums
+    from installer.spec import load_spec
 
 
+@unittest.skipUnless(sys.platform == 'darwin', 'macOS installer tests require macOS')
 class MacOSInstallerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -12,22 +12,36 @@ ROOT = Path(__file__).resolve().parents[1]
 CLI_ENV = 'KEEVA_KEEPASSXC_CLI'
 APP_CLI = Path('/Applications/KeePassXC.app/Contents/MacOS/keepassxc-cli')
 CACHE_CLI = Path.home() / '.cache/keeva/tools/keepassxc' / APP_CLI.relative_to('/Applications')
+WIN_CLI_CANDIDATES = (
+    Path(os.environ.get('ProgramFiles', r'C:\Program Files')) / 'KeePassXC/keepassxc-cli.exe',
+    Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')) / 'KeePassXC/keepassxc-cli.exe',
+    Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'Programs/KeePassXC/keepassxc-cli.exe',
+) if os.name == 'nt' else ()
 SUMMARY = re.compile(r'test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored\b')
 TEST = re.compile(r'test ([a-zA-Z_][a-zA-Z_0-9:]*) \.\.\. (ok|FAILED|ignored)')
+
+
+def _is_executable(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    if os.name == 'nt':
+        exts = {ext.strip().lower() for ext in os.environ.get('PATHEXT', '.COM;.EXE;.BAT;.CMD').split(';') if ext.strip()}
+        return path.suffix.lower() in exts
+    return os.access(path, os.X_OK)
 
 
 def resolve_cli():
     override = os.environ.get(CLI_ENV)
     if override is not None:
         path = Path(override)
-        if not override.strip() or not path.is_file() or not os.access(path, os.X_OK):
+        if not override.strip() or not _is_executable(path):
             raise RuntimeError(f'{CLI_ENV} must name an executable file')
         return path.resolve()
     found = shutil.which('keepassxc-cli')
     if found:
         return Path(found).resolve()
-    for path in (APP_CLI, CACHE_CLI):
-        if path.is_file() and os.access(path, os.X_OK):
+    for path in (APP_CLI, CACHE_CLI, *WIN_CLI_CANDIDATES):
+        if _is_executable(path):
             return path.resolve()
     raise RuntimeError(f'keepassxc-cli missing. Set {CLI_ENV} to the executable')
 
@@ -72,8 +86,9 @@ def main():
         cli = resolve_cli()
         check_version(cli)
         args = shlex.split(os.environ.get('CARGO_ARGS') or os.environ.get('KEEVA_CARGO_ARGS', ''))
+        cargo_bin = shutil.which('cargo') or 'cargo'
         result = subprocess.run(
-            ['cargo', 'test', *args, '--locked', '--manifest-path', 'tests/interop/Cargo.toml',
+            [cargo_bin, 'test', *args, '--locked', '--manifest-path', 'tests/interop/Cargo.toml',
              '--target-dir', 'target'],
             cwd=ROOT, env={**os.environ, CLI_ENV: str(cli)}, capture_output=True,
         )
