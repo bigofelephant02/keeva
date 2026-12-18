@@ -516,7 +516,6 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     compact: widget.compact,
     single: widget.single,
     saveBlock: widget.saveBlock,
-    history: _history,
     prompt: _prompt,
     promptDismissible: _promptDismissible,
     fieldCallbacks: _fieldCallbacks,

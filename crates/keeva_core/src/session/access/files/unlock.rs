@@ -20,6 +20,12 @@ struct UnlockPersistPlan {
     snapshot: Token,
 }
 
+fn normalized_database_name(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+}
+
 fn source_is_enabled(s: &State, selected: &SourceSelection) -> bool {
     selected.source.kind() != crate::remote::VaultSourceKind::Dropbox
         || s.connections.dropbox_app_key.is_some()
@@ -145,6 +151,7 @@ impl Core {
             unlocked.mode,
             unlocked.writable,
             unlocked.remote_version.clone(),
+            unlocked.database.meta.database_name.as_deref(),
         );
         Some(UnlockPersistPlan {
             before,
@@ -232,6 +239,7 @@ impl Core {
         mode: SourceMode,
         writable: Option<bool>,
         remote_version: Option<RemoteVersion>,
+        database_name: Option<&str>,
     ) -> Option<UnlockRecentPlan> {
         let mut v = s.access.target.clone()?;
         let r = self.recent()?;
@@ -246,9 +254,15 @@ impl Core {
         if !quick {
             v.key_file = s.access.key.clone();
         }
-        if old == v.key_file && read_only == v.read_only && remote_version == v.remote_version {
+        let display_name = normalized_database_name(database_name);
+        if old == v.key_file
+            && read_only == v.read_only
+            && remote_version == v.remote_version
+            && display_name == v.display_name
+        {
             return None;
         }
+        v.display_name = display_name;
         v.remote_version = remote_version;
         v.read_only = read_only;
         Some(UnlockRecentPlan {

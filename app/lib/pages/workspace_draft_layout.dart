@@ -35,7 +35,6 @@ class WorkspaceDraftShell extends StatelessWidget {
     required this.compact,
     required this.single,
     required this.saveBlock,
-    required this.history,
     required this.prompt,
     this.promptDismissible = false,
     required this.fieldCallbacks,
@@ -64,7 +63,6 @@ class WorkspaceDraftShell extends StatelessWidget {
   final BrowseEntryView? entry;
   final bool compact, single;
   final SaveBlockKindView? saveBlock;
-  final ({VoidCallback? undo, VoidCallback? redo}) history;
   final Widget Function(VoidCallback)? prompt;
   final bool promptDismissible;
   final DraftFieldCallbacks fieldCallbacks;
@@ -87,23 +85,6 @@ class WorkspaceDraftShell extends StatelessWidget {
     busy: controller.isSaving,
     onPressed: controller.canSave(saveBlock) ? onSave : null,
   );
-
-  List<Widget> _historyButtons(KIconActionStyle style) => [
-    KIconAction(
-      key: const Key('workspace-draft-undo'),
-      label: '撤销',
-      glyph: Glyph.undo,
-      style: style,
-      onPressed: history.undo,
-    ),
-    KIconAction(
-      key: const Key('workspace-draft-redo'),
-      label: '重做',
-      glyph: Glyph.redo,
-      style: style,
-      onPressed: history.redo,
-    ),
-  ];
 
   Widget _issueMessage(KUi ui, String message) => Padding(
     padding: EdgeInsets.symmetric(
@@ -202,7 +183,7 @@ class WorkspaceDraftShell extends StatelessWidget {
     );
   }
 
-  Widget _buildCompactToolbar(KUi ui) => WorkspaceEntryToolbar(
+  Widget _buildCompactToolbar() => WorkspaceEntryToolbar(
     children: [
       KIconAction(
         key: const Key('workspace-draft-cancel'),
@@ -211,16 +192,8 @@ class WorkspaceDraftShell extends StatelessWidget {
         style: KIconActionStyle.liquidToolbar,
         onPressed: controller.isBusy ? null : onCancel,
       ),
-      Expanded(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          spacing: KSpace.xs,
-          children: [
-            if (ui.touch) ..._historyButtons(KIconActionStyle.liquidToolbar),
-            _saveButton(),
-          ],
-        ),
-      ),
+      const Spacer(),
+      _saveButton(),
     ],
   );
 
@@ -250,10 +223,6 @@ class WorkspaceDraftShell extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               spacing: KSpace.sm,
               children: [
-                if (ui.touch) ...[
-                  ..._historyButtons(KIconActionStyle.standard),
-                  const Spacer(),
-                ],
                 KButton(
                   '取消',
                   key: const Key('workspace-draft-cancel'),
@@ -280,7 +249,7 @@ class WorkspaceDraftShell extends StatelessWidget {
         if (singleCompact)
           Expanded(
             child: KScrollUnderBar(
-              header: _buildCompactToolbar(ui),
+              header: _buildCompactToolbar(),
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
