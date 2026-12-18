@@ -26,7 +26,6 @@ bool draftSaveIssueRetryable({required DraftSaveIssueView issue}) => RustLib
     .api
     .crateApiWorkspaceSaveDraftSaveIssueRetryable(issue: issue);
 
-/// 该保存错误是否阻断继续保存。
 bool draftSaveIssueBlocksSave({required DraftSaveIssueView issue}) => RustLib
     .instance
     .api

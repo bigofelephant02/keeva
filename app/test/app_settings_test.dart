@@ -60,17 +60,6 @@ class _FakeApi implements RustLibApi {
       List.of(connections);
 
   @override
-  Future<ReplyView> crateApiRemoteBeginDropboxAuth() async {
-    beginAuthCalls++;
-    if (authReply case final pending?) return pending.future;
-    return const ReplyView(
-      changed: true,
-      effects: [],
-      events: [EventView.dropboxAuthCancelled()],
-    );
-  }
-
-  @override
   Future<ReplyView> crateApiRemoteReauthorizeDropboxConnection({
     required String connectionId,
   }) async {

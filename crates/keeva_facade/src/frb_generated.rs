@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 693340673;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -2038666596;
 
 // Section: executor
 
@@ -640,38 +640,6 @@ fn wire__crate__api__close__begin_close_coordination_impl(
                 ))?;
                 std::result::Result::Ok(output_ok)
             })())
-        },
-    )
-}
-fn wire__crate__api__remote__begin_dropbox_auth_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "begin_dropbox_auth",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            move |context| {
-                transform_result_sse::<_, crate::api::remote::RemoteErrorView>((move || {
-                    let output_ok = crate::api::remote::begin_dropbox_auth()?;
-                    std::result::Result::Ok(output_ok)
-                })())
-            }
         },
     )
 }
@@ -4908,39 +4876,6 @@ fn wire__crate__api__workspace_structure__workspace_structure_undo_state_impl(
         },
     )
 }
-fn wire__crate__api__workspace_draft__workspace_template_field_specs_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "workspace_template_field_specs",
-            port: None,
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_template =
-                <crate::api::workspace_draft::DraftTemplateView>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
-                let output_ok = Ok::<_, ()>(
-                    crate::api::workspace_draft::workspace_template_field_specs(api_template),
-                )?;
-                std::result::Result::Ok(output_ok)
-            })())
-        },
-    )
-}
 fn wire__crate__api__workspace_transfer__workspace_transfer_status_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -7603,20 +7538,6 @@ impl SseDecode for Vec<crate::api::autofill::SystemAutofillCandidateView> {
     }
 }
 
-impl SseDecode for Vec<crate::api::workspace_draft::TemplateFieldSpecView> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut len_ = <i32>::sse_decode(deserializer);
-        let mut ans_ = Vec::with_capacity(len_ as usize);
-        for idx_ in 0..len_ {
-            ans_.push(
-                <crate::api::workspace_draft::TemplateFieldSpecView>::sse_decode(deserializer),
-            );
-        }
-        return ans_;
-    }
-}
-
 impl SseDecode for Vec<crate::api::access::VaultSummary> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -9868,21 +9789,6 @@ impl SseDecode for crate::api::workspace_draft::TemplateFieldKindView {
     }
 }
 
-impl SseDecode for crate::api::workspace_draft::TemplateFieldSpecView {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_kind =
-            <crate::api::workspace_draft::TemplateFieldKindView>::sse_decode(deserializer);
-        let mut var_storageKey = <String>::sse_decode(deserializer);
-        let mut var_protected = <bool>::sse_decode(deserializer);
-        return crate::api::workspace_draft::TemplateFieldSpecView {
-            kind: var_kind,
-            storage_key: var_storageKey,
-            protected: var_protected,
-        };
-    }
-}
-
 impl SseDecode for crate::api::totp::TotpCodeView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -10510,132 +10416,131 @@ fn pde_ffi_dispatcher_primary_impl(
         14 => {
             wire__crate__api__autofill__autofill_set_enabled_impl(port, ptr, rust_vec_len, data_len)
         }
-        19 => wire__crate__api__remote__begin_dropbox_auth_impl(port, ptr, rust_vec_len, data_len),
-        20 => {
+        19 => {
             wire__crate__api__remote__begin_dropbox_connect_impl(port, ptr, rust_vec_len, data_len)
         }
-        21 => {
+        20 => {
             wire__crate__api__remote__browse_remote_folder_impl(port, ptr, rust_vec_len, data_len)
         }
-        23 => wire__crate__api__diagnostics__clear_diagnostic_logs_impl(
+        22 => wire__crate__api__diagnostics__clear_diagnostic_logs_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        26 => wire__crate__api__session__create_vault_validated_impl(
+        25 => wire__crate__api__session__create_vault_validated_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        28 => wire__crate__api__remote__delete_connection_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__remote__open_remote_vault_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__remote__reauthorize_dropbox_connection_impl(
+        27 => wire__crate__api__remote__delete_connection_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__remote__open_remote_vault_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__remote__reauthorize_dropbox_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        60 => wire__crate__api__session__report_effect_impl(port, ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__session__run_http_task_impl(port, ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__vault__set_appearance_mode_impl(port, ptr, rust_vec_len, data_len),
-        68 => {
+        59 => wire__crate__api__session__report_effect_impl(port, ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__session__run_http_task_impl(port, ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__vault__set_appearance_mode_impl(port, ptr, rust_vec_len, data_len),
+        67 => {
             wire__crate__api__vault__set_clipboard_timeout_impl(port, ptr, rust_vec_len, data_len)
         }
-        69 => wire__crate__api__vault__set_color_style_impl(port, ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__vault__set_custom_dropbox_app_key_impl(
+        68 => wire__crate__api__vault__set_color_style_impl(port, ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__vault__set_custom_dropbox_app_key_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        71 => wire__crate__api__diagnostics__set_diagnostic_logging_enabled_impl(
+        70 => wire__crate__api__diagnostics__set_diagnostic_logging_enabled_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        72 => wire__crate__api__vault__set_icon_pack_impl(port, ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__vault__set_idle_timeout_impl(port, ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__vault__set_lock_on_screen_sleep_impl(
+        71 => wire__crate__api__vault__set_icon_pack_impl(port, ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__vault__set_idle_timeout_impl(port, ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__vault__set_lock_on_screen_sleep_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        75 => wire__crate__api__access__set_quick_unlock_impl(port, ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__vault__set_surface_material_impl(port, ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__access__shutdown_impl(port, ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__access__start_access_impl(port, ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__access__submit_access_at_impl(port, ptr, rust_vec_len, data_len),
-        83 => wire__crate__api__remote__update_webdav_credentials_impl(
+        74 => wire__crate__api__access__set_quick_unlock_impl(port, ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__vault__set_surface_material_impl(port, ptr, rust_vec_len, data_len),
+        77 => wire__crate__api__access__shutdown_impl(port, ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__access__start_access_impl(port, ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__access__submit_access_at_impl(port, ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__remote__update_webdav_credentials_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        84 => wire__crate__api__workspace_media__workspace_attachment_preview_impl(
+        83 => wire__crate__api__workspace_media__workspace_attachment_preview_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        96 => wire__crate__api__workspace_save__workspace_change_credentials_impl(
+        95 => wire__crate__api__workspace_save__workspace_change_credentials_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        98 => wire__crate__api__workspace_transfer__workspace_commit_import_impl(
+        97 => wire__crate__api__workspace_transfer__workspace_commit_import_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        99 => wire__crate__api__workspace_save__workspace_commit_structure_impl(
+        98 => wire__crate__api__workspace_save__workspace_commit_structure_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        104 => wire__crate__api__workspace_save__workspace_delete_history_impl(
+        103 => wire__crate__api__workspace_save__workspace_delete_history_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        110 => {
+        109 => {
             wire__crate__api__workspace__workspace_favorite_impl(port, ptr, rust_vec_len, data_len)
         }
-        122 => wire__crate__api__workspace_transfer__workspace_import_unlock_kdbx_impl(
+        121 => wire__crate__api__workspace_transfer__workspace_import_unlock_kdbx_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        133 => {
+        132 => {
             wire__crate__api__workspace__workspace_remember_impl(port, ptr, rust_vec_len, data_len)
         }
-        135 => wire__crate__api__workspace_save__workspace_retry_credentials_readback_impl(
+        134 => wire__crate__api__workspace_save__workspace_retry_credentials_readback_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        138 => wire__crate__api__workspace_save__workspace_save_draft_impl(
+        137 => wire__crate__api__workspace_save__workspace_save_draft_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        139 => wire__crate__api__workspace_save__workspace_save_library_settings_impl(
+        138 => wire__crate__api__workspace_save__workspace_save_library_settings_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        145 => wire__crate__api__workspace_save__workspace_undo_structure_impl(
+        143 => wire__crate__api__workspace_save__workspace_undo_structure_impl(
             port,
             ptr,
             rust_vec_len,
@@ -10695,317 +10600,312 @@ fn pde_ffi_dispatcher_sync_impl(
             data_len,
         ),
         18 => wire__crate__api__close__begin_close_coordination_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__session__claim_effect_impl(ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__close__close_request_active_impl(ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__vault__copy_dropbox_redirect_uri_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__close__decide_close_impl(ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__diagnostics__diagnostic_status_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__workspace_save__draft_save_issue_blocks_save_impl(
+        21 => wire__crate__api__session__claim_effect_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__close__close_request_active_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__vault__copy_dropbox_redirect_uri_impl(ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__close__decide_close_impl(ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__diagnostics__diagnostic_status_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__workspace_save__draft_save_issue_blocks_save_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        31 => wire__crate__api__workspace_save__draft_save_issue_retryable_impl(
+        30 => wire__crate__api__workspace_save__draft_save_issue_retryable_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        32 => wire__crate__api__vault__dropbox_redirect_uri_impl(ptr, rust_vec_len, data_len),
-        33 => {
+        31 => wire__crate__api__vault__dropbox_redirect_uri_impl(ptr, rust_vec_len, data_len),
+        32 => {
             wire__crate__api__diagnostics__export_diagnostic_logs_impl(ptr, rust_vec_len, data_len)
         }
-        34 => wire__crate__api__access__file_dropped_impl(ptr, rust_vec_len, data_len),
-        35 => {
+        33 => wire__crate__api__access__file_dropped_impl(ptr, rust_vec_len, data_len),
+        34 => {
             wire__crate__api__workspace_save__format_history_count_impl(ptr, rust_vec_len, data_len)
         }
-        36 => wire__crate__api__workspace_save__format_history_size_mib_impl(
+        35 => wire__crate__api__workspace_save__format_history_size_mib_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        37 => wire__crate__api__generator__generator_character_classes_all_impl(
+        36 => wire__crate__api__generator__generator_character_classes_all_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        38 => wire__crate__api__generator__generator_character_classes_bits_impl(
+        37 => wire__crate__api__generator__generator_character_classes_bits_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        39 => wire__crate__api__generator__generator_character_classes_contains_impl(
+        38 => wire__crate__api__generator__generator_character_classes_contains_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        40 => wire__crate__api__generator__generator_character_classes_from_bits_impl(
+        39 => wire__crate__api__generator__generator_character_classes_from_bits_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        41 => wire__crate__api__generator__generator_character_classes_toggle_impl(
+        40 => wire__crate__api__generator__generator_character_classes_toggle_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        42 => wire__crate__api__generator__generator_character_classes_validate_impl(
+        41 => wire__crate__api__generator__generator_character_classes_validate_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__generator__generator_copy_impl(ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__generator__generator_discard_impl(ptr, rust_vec_len, data_len),
-        45 => {
+        42 => wire__crate__api__generator__generator_copy_impl(ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__generator__generator_discard_impl(ptr, rust_vec_len, data_len),
+        44 => {
             wire__crate__api__generator__generator_generate_phrase_impl(ptr, rust_vec_len, data_len)
         }
-        46 => {
+        45 => {
             wire__crate__api__generator__generator_generate_random_impl(ptr, rust_vec_len, data_len)
         }
-        47 => wire__crate__api__generator__generator_limits_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__remote__list_connections_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__session__lock_impl(ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__menu__menu_execute_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__menu__menu_snapshot_impl(ptr, rust_vec_len, data_len),
-        53 => {
+        46 => wire__crate__api__generator__generator_limits_impl(ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__remote__list_connections_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__session__lock_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__menu__menu_execute_impl(ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__menu__menu_snapshot_impl(ptr, rust_vec_len, data_len),
+        52 => {
             wire__crate__api__workspace_save__parse_history_count_impl(ptr, rust_vec_len, data_len)
         }
-        54 => wire__crate__api__workspace_save__parse_history_size_mib_impl(
+        53 => wire__crate__api__workspace_save__parse_history_size_mib_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        55 => wire__crate__api__vault__password_strength_impl(ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__remote__remote_browse_impl(ptr, rust_vec_len, data_len),
-        58 => {
+        54 => wire__crate__api__vault__password_strength_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__remote__remote_browse_impl(ptr, rust_vec_len, data_len),
+        57 => {
             wire__crate__api__remote__remote_error_for_unavailable_impl(ptr, rust_vec_len, data_len)
         }
-        59 => wire__crate__api__session__report_activity_impl(ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__session__report_system_event_impl(ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__close__request_close_impl(ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__vault__reschedule_settings_timers_impl(ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__remote__resolve_remote_submit_impl(ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__workspace_save__save_block_kind_impl(ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__vault__settings_projection_impl(ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__autofill__system_autofill_query_impl(ptr, rust_vec_len, data_len),
-        82 => wire__crate__api__close__timeout_close_coordination_impl(ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__workspace_media__workspace_attachments_impl(
+        58 => wire__crate__api__session__report_activity_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__session__report_system_event_impl(ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__close__request_close_impl(ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__vault__reschedule_settings_timers_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__remote__resolve_remote_submit_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__workspace_save__save_block_kind_impl(ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__vault__settings_projection_impl(ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__autofill__system_autofill_query_impl(ptr, rust_vec_len, data_len),
+        81 => wire__crate__api__close__timeout_close_coordination_impl(ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__workspace_media__workspace_attachments_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        86 => wire__crate__api__workspace_draft__workspace_begin_draft_impl(
+        85 => wire__crate__api__workspace_draft__workspace_begin_draft_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        87 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_camera_image_impl(
+        86 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_camera_image_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        88 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_clipboard_image_impl(
+        87 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_clipboard_image_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        89 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_photo_image_impl(
+        88 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_photo_image_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        90 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_pick_image_impl(
+        89 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_pick_image_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        91 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_screen_capture_impl(
+        90 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_screen_capture_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        92 => wire__crate__api__workspace__workspace_browse_impl(ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__workspace_draft__workspace_cancel_draft_totp_setup_impl(
+        91 => wire__crate__api__workspace__workspace_browse_impl(ptr, rust_vec_len, data_len),
+        92 => wire__crate__api__workspace_draft__workspace_cancel_draft_totp_setup_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        94 => wire__crate__api__workspace_save__workspace_cancel_library_settings_impl(
+        93 => wire__crate__api__workspace_save__workspace_cancel_library_settings_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        95 => wire__crate__api__workspace_structure__workspace_cancel_structure_preview_impl(
+        94 => wire__crate__api__workspace_structure__workspace_cancel_structure_preview_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        97 => wire__crate__api__workspace_save__workspace_clear_credential_key_file_impl(
+        96 => wire__crate__api__workspace_save__workspace_clear_credential_key_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        100 => wire__crate__api__workspace_draft__workspace_confirm_draft_totp_candidate_impl(
+        99 => wire__crate__api__workspace_draft__workspace_confirm_draft_totp_candidate_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        101 => wire__crate__api__workspace__workspace_copy_impl(ptr, rust_vec_len, data_len),
-        102 => wire__crate__api__totp__workspace_copy_totp_impl(ptr, rust_vec_len, data_len),
-        103 => wire__crate__api__workspace_draft__workspace_decide_draft_attachment_impl(
+        100 => wire__crate__api__workspace__workspace_copy_impl(ptr, rust_vec_len, data_len),
+        101 => wire__crate__api__totp__workspace_copy_totp_impl(ptr, rust_vec_len, data_len),
+        102 => wire__crate__api__workspace_draft__workspace_decide_draft_attachment_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        105 => wire__crate__api__workspace_draft__workspace_discard_draft_impl(
+        104 => wire__crate__api__workspace_draft__workspace_discard_draft_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        106 => {
+        105 => {
             wire__crate__api__workspace__workspace_draft_groups_impl(ptr, rust_vec_len, data_len)
         }
-        107 => wire__crate__api__workspace__workspace_entry_impl(ptr, rust_vec_len, data_len),
-        108 => wire__crate__api__workspace_media__workspace_export_attachment_impl(
+        106 => wire__crate__api__workspace__workspace_entry_impl(ptr, rust_vec_len, data_len),
+        107 => wire__crate__api__workspace_media__workspace_export_attachment_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        109 => wire__crate__api__workspace_transfer__workspace_export_vault_impl(
+        108 => wire__crate__api__workspace_transfer__workspace_export_vault_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        111 => wire__crate__api__workspace_draft__workspace_fill_draft_password_impl(
+        110 => wire__crate__api__workspace_draft__workspace_fill_draft_password_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        112 => wire__crate__api__workspace_save__workspace_generate_credential_key_file_impl(
+        111 => wire__crate__api__workspace_save__workspace_generate_credential_key_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        113 => {
+        112 => {
             wire__crate__api__workspace_media__workspace_history_impl(ptr, rust_vec_len, data_len)
         }
-        114 => wire__crate__api__workspace_media__workspace_history_copy_impl(
+        113 => wire__crate__api__workspace_media__workspace_history_copy_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        115 => wire__crate__api__workspace_media__workspace_history_entry_impl(
+        114 => wire__crate__api__workspace_media__workspace_history_entry_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        116 => wire__crate__api__workspace_media__workspace_history_reveal_impl(
+        115 => wire__crate__api__workspace_media__workspace_history_reveal_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        117 => wire__crate__api__workspace__workspace_icon_impl(ptr, rust_vec_len, data_len),
-        118 => wire__crate__api__workspace_transfer__workspace_import_cancel_impl(
+        116 => wire__crate__api__workspace__workspace_icon_impl(ptr, rust_vec_len, data_len),
+        117 => wire__crate__api__workspace_transfer__workspace_import_cancel_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        119 => wire__crate__api__workspace_transfer__workspace_import_clear_key_file_impl(
+        118 => wire__crate__api__workspace_transfer__workspace_import_clear_key_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        120 => wire__crate__api__workspace_transfer__workspace_import_pick_file_impl(
+        119 => wire__crate__api__workspace_transfer__workspace_import_pick_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        121 => wire__crate__api__workspace_transfer__workspace_import_pick_key_file_impl(
+        120 => wire__crate__api__workspace_transfer__workspace_import_pick_key_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        123 => wire__crate__api__workspace_save__workspace_library_settings_impl(
+        122 => wire__crate__api__workspace_save__workspace_library_settings_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        124 => {
+        123 => {
             wire__crate__api__workspace__workspace_open_website_impl(ptr, rust_vec_len, data_len)
         }
-        125 => wire__crate__api__workspace_save__workspace_pick_credential_key_file_impl(
+        124 => wire__crate__api__workspace_save__workspace_pick_credential_key_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        126 => wire__crate__api__workspace_draft__workspace_pick_draft_attachment_impl(
+        125 => wire__crate__api__workspace_draft__workspace_pick_draft_attachment_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        127 => wire__crate__api__workspace_draft__workspace_preview_draft_totp_manual_impl(
+        126 => wire__crate__api__workspace_draft__workspace_preview_draft_totp_manual_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        128 => wire__crate__api__workspace_save__workspace_preview_library_settings_impl(
+        127 => wire__crate__api__workspace_save__workspace_preview_library_settings_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        129 => wire__crate__api__workspace_structure__workspace_preview_structure_impl(
+        128 => wire__crate__api__workspace_structure__workspace_preview_structure_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        130 => wire__crate__api__totp__workspace_read_totp_impl(ptr, rust_vec_len, data_len),
-        131 => wire__crate__api__workspace_draft__workspace_refresh_draft_totp_preview_impl(
+        129 => wire__crate__api__totp__workspace_read_totp_impl(ptr, rust_vec_len, data_len),
+        130 => wire__crate__api__workspace_draft__workspace_refresh_draft_totp_preview_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        132 => wire__crate__api__workspace_save__workspace_reload_after_save_block_impl(
+        131 => wire__crate__api__workspace_save__workspace_reload_after_save_block_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        134 => wire__crate__api__workspace_draft__workspace_resume_draft_impl(
+        133 => wire__crate__api__workspace_draft__workspace_resume_draft_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        136 => wire__crate__api__workspace_save__workspace_retry_web_totp_readback_impl(
+        135 => wire__crate__api__workspace_save__workspace_retry_web_totp_readback_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        137 => wire__crate__api__workspace__workspace_reveal_impl(ptr, rust_vec_len, data_len),
-        140 => wire__crate__api__workspace__workspace_start_impl(ptr, rust_vec_len, data_len),
-        141 => wire__crate__api__workspace_structure__workspace_structure_destinations_impl(
+        136 => wire__crate__api__workspace__workspace_reveal_impl(ptr, rust_vec_len, data_len),
+        139 => wire__crate__api__workspace__workspace_start_impl(ptr, rust_vec_len, data_len),
+        140 => wire__crate__api__workspace_structure__workspace_structure_destinations_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        142 => wire__crate__api__workspace_structure__workspace_structure_undo_state_impl(
+        141 => wire__crate__api__workspace_structure__workspace_structure_undo_state_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        143 => wire__crate__api__workspace_draft__workspace_template_field_specs_impl(
+        142 => wire__crate__api__workspace_transfer__workspace_transfer_status_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        144 => wire__crate__api__workspace_transfer__workspace_transfer_status_impl(
+        144 => wire__crate__api__workspace_draft__workspace_update_draft_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        146 => wire__crate__api__workspace_draft__workspace_update_draft_impl(
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        147 => wire__crate__api__workspace_save__workspace_validate_credentials_impl(
+        145 => wire__crate__api__workspace_save__workspace_validate_credentials_impl(
             ptr,
             rust_vec_len,
             data_len,
@@ -15564,28 +15464,6 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace_draft::TemplateFiel
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::workspace_draft::TemplateFieldSpecView {
-    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [
-            self.kind.into_into_dart().into_dart(),
-            self.storage_key.into_into_dart().into_dart(),
-            self.protected.into_into_dart().into_dart(),
-        ]
-        .into_dart()
-    }
-}
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::workspace_draft::TemplateFieldSpecView
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace_draft::TemplateFieldSpecView>
-    for crate::api::workspace_draft::TemplateFieldSpecView
-{
-    fn into_into_dart(self) -> crate::api::workspace_draft::TemplateFieldSpecView {
-        self
-    }
-}
-// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::totp::TotpCodeView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -18509,16 +18387,6 @@ impl SseEncode for Vec<crate::api::autofill::SystemAutofillCandidateView> {
     }
 }
 
-impl SseEncode for Vec<crate::api::workspace_draft::TemplateFieldSpecView> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <i32>::sse_encode(self.len() as _, serializer);
-        for item in self {
-            <crate::api::workspace_draft::TemplateFieldSpecView>::sse_encode(item, serializer);
-        }
-    }
-}
-
 impl SseEncode for Vec<crate::api::access::VaultSummary> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -20505,15 +20373,6 @@ impl SseEncode for crate::api::workspace_draft::TemplateFieldKindView {
             },
             serializer,
         );
-    }
-}
-
-impl SseEncode for crate::api::workspace_draft::TemplateFieldSpecView {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <crate::api::workspace_draft::TemplateFieldKindView>::sse_encode(self.kind, serializer);
-        <String>::sse_encode(self.storage_key, serializer);
-        <bool>::sse_encode(self.protected, serializer);
     }
 }
 

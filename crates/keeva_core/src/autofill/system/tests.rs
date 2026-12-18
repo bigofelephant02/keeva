@@ -466,10 +466,6 @@ fn injected_monotonic_clock_expires_offer_even_without_wall_advance() {
 
 #[test]
 fn privileged_android_browsers_json_matches_google_schema_and_excludes_cromite() {
-    assert_eq!(
-        privileged_android_browsers_json(),
-        PRIVILEGED_ANDROID_BROWSERS_JSON
-    );
     let parsed: serde_json::Value =
         serde_json::from_str(PRIVILEGED_ANDROID_BROWSERS_JSON).expect("valid JSON");
     let root = parsed.as_object().expect("top-level JSON object");

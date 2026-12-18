@@ -44,11 +44,6 @@ pub enum CreateError {
     Encode,
 }
 
-/// 新建空库（KDBX 4.1），返回加密字节。调用方负责写盘并读回校验（§2.1）。
-pub fn create(name: &str, password: &str) -> Result<Vec<u8>, CreateError> {
-    create_with_keyfile(name, password, None).map(|(bytes, _)| bytes)
-}
-
 pub(crate) fn create_with_keyfile(
     name: &str,
     password: &str,
@@ -112,54 +107,9 @@ pub(crate) fn save_kdbx4_limited_bytes(
     canonical_keyfile: Option<&str>,
     conversion_bytes: usize,
 ) -> Result<zeroize::Zeroizing<Vec<u8>>, writer::WriteError> {
-    struct BoundedExportBuffer(zeroize::Zeroizing<Vec<u8>>);
-
-    impl std::io::Write for BoundedExportBuffer {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            let required = self.0.len().saturating_add(bytes.len());
-            if required > MAX_DATABASE_BYTES {
-                return Err(std::io::ErrorKind::FileTooLarge.into());
-            }
-            if required > self.0.capacity() {
-                let capacity = required
-                    .max(self.0.capacity().saturating_mul(2))
-                    .clamp(4096, MAX_DATABASE_BYTES);
-                let additional = capacity - self.0.len();
-                self.0
-                    .try_reserve_exact(additional)
-                    .map_err(|_| std::io::ErrorKind::FileTooLarge)?;
-            }
-            self.0.extend_from_slice(bytes);
-            Ok(bytes.len())
-        }
-
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-
     let key = key_with_factors(digest, canonical_keyfile).map_err(writer::WriteError::Read)?;
-    let mut out = BoundedExportBuffer(zeroize::Zeroizing::new(Vec::new()));
-    let _permit = DECODE_GATE.lock().unwrap_or_else(|e| e.into_inner());
-    database
-        .save_kdbx4_limited_with_key(
-            &mut out,
-            key,
-            Kdbx4SaveLimits {
-                conversion_bytes,
-                xml_bytes: payload::MAX_XML_BYTES,
-                payload_bytes: payload::MAX_PAYLOAD_BYTES,
-                compressed_bytes: MAX_DATABASE_BYTES,
-            },
-        )
-        .map_err(|error| match error {
-            keepass::db::DatabaseSaveError::ResourceLimit => writer::WriteError::ResourceLimit,
-            keepass::db::DatabaseSaveError::UnsupportedVersion(_) => {
-                writer::WriteError::Restricted(writer::WriteRestriction::UnsupportedModel)
-            }
-            _ => writer::WriteError::Encode,
-        })?;
-    Ok(out.0)
+    let (bytes, _) = writer::encode(database, key, conversion_bytes)?;
+    Ok(zeroize::Zeroizing::new(bytes))
 }
 
 pub(crate) fn normalized_name(name: &str) -> Option<&str> {
@@ -292,15 +242,7 @@ fn add_keyfile(mut key: DatabaseKey, keyfile: Option<&str>) -> Result<DatabaseKe
 }
 
 fn read_with_key(encrypted: &[u8], key: DatabaseKey) -> Result<Database, ReadError> {
-    read_with_key_cached(encrypted, key, None).map(|(db, _)| db)
-}
-
-fn read_with_key_cached(
-    encrypted: &[u8],
-    key: DatabaseKey,
-    cached: Option<&Kdbx4TransformedKey>,
-) -> Result<(Database, Kdbx4TransformedKey), ReadError> {
-    read_with_key_cached_within_budget(encrypted, key, cached, MAX_PARSE_BYTES)
+    read_with_key_cached_within_budget(encrypted, key, None, MAX_PARSE_BYTES).map(|(db, _)| db)
 }
 
 fn read_with_key_cached_within_budget(
@@ -335,7 +277,7 @@ pub(super) fn read_with_audit_cached(
     validate_payload: impl Fn(&[u8]) -> Result<(), CoreError>,
     cached: Option<&Kdbx4TransformedKey>,
 ) -> Result<(Database, Kdbx4TransformedKey), ReadError> {
-    check_version(encrypted)?;
+    inspect_header(encrypted)?;
     preflight::check(encrypted)?;
 
     // () 不含状态，中毒后继续使用是安全的。
@@ -360,7 +302,7 @@ pub enum KdfKind {
 
 /// 从外层头读取 KDF 类型，不解密。
 pub fn inspect_kdf(bytes: &[u8]) -> Result<KdfKind, ReadError> {
-    check_version(bytes)?;
+    inspect_header(bytes)?;
     preflight::inspect_kind(bytes).map_err(Into::into)
 }
 
@@ -373,10 +315,6 @@ pub fn inspect_header(bytes: &[u8]) -> Result<u16, ReadError> {
         DatabaseVersion::KDB4(minor @ (0 | 1)) => Ok(minor),
         _ => Err(ReadError::UnsupportedVersion),
     }
-}
-
-fn check_version(encrypted: &[u8]) -> Result<(), ReadError> {
-    inspect_header(encrypted).map(|_| ())
 }
 
 fn to_open_error(error: CoreError) -> DatabaseOpenError {
@@ -467,7 +405,7 @@ mod tests {
 
     #[test]
     fn default_kdf_passes_read_preflight() {
-        let bytes = create("Synthetic", PASSWORD).unwrap();
+        let (bytes, _) = create_with_keyfile("Synthetic", PASSWORD, None).unwrap();
         assert!(read(&bytes, PASSWORD).is_ok());
     }
 

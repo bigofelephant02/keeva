@@ -106,18 +106,12 @@ pub struct Connection {
     web_totp: Option<Capture>,
 }
 
-pub(super) fn vault_parts<'a>(
+fn vault_from<'a>(
+    phase: AccessPhase,
     access: &'a AccessState,
     unlocked: Option<&'a Unlocked>,
     epoch: u64,
 ) -> Vault<'a> {
-    let phase = if unlocked.is_some() {
-        AccessPhase::Unlocked
-    } else if access.target.is_some() {
-        AccessPhase::Locked
-    } else {
-        AccessPhase::Welcome
-    };
     let target = access.target.as_ref().filter(|_| !access.stopped);
     match (phase, target, unlocked) {
         (AccessPhase::Unlocked, Some(target), Some(open)) => Vault::Open {
@@ -134,26 +128,24 @@ pub(super) fn vault_parts<'a>(
     }
 }
 
+pub(super) fn vault_parts<'a>(
+    access: &'a AccessState,
+    unlocked: Option<&'a Unlocked>,
+    epoch: u64,
+) -> Vault<'a> {
+    let phase = if unlocked.is_some() {
+        AccessPhase::Unlocked
+    } else if access.target.is_some() {
+        AccessPhase::Locked
+    } else {
+        AccessPhase::Welcome
+    };
+    vault_from(phase, access, unlocked, epoch)
+}
+
 pub(super) fn vault(state: &mut State) -> (Vault<'_>, &mut UnlockSlot) {
     let phase = state.phase();
-    let target = state
-        .access
-        .target
-        .as_ref()
-        .filter(|_| !state.access.stopped);
-    let vault = match (phase, target, state.unlocked.as_ref()) {
-        (AccessPhase::Unlocked, Some(target), Some(open)) => Vault::Open {
-            epoch: state.epoch,
-            generation: open.snapshot,
-            library: &target.id,
-            database: &open.database,
-        },
-        (AccessPhase::Locked | AccessPhase::Unlocking, Some(target), None) => Vault::Locked {
-            epoch: state.epoch,
-            library: &target.id,
-        },
-        _ => Vault::Unavailable,
-    };
+    let vault = vault_from(phase, &state.access, state.unlocked.as_ref(), state.epoch);
     (vault, &mut state.autofill_unlock)
 }
 

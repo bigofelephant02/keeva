@@ -32,7 +32,6 @@ use zeroize::Zeroizing;
 
 use super::{Core, FileIdentity, Token, Unlocked};
 use crate::remote::RemoteVersion;
-use crate::view::bin;
 use attachments::Uploads;
 use model::TotpEdit;
 
@@ -255,10 +254,6 @@ impl View {
             .collect();
         items.sort_by(|a, b| crate::view::compare_field_names(a.name(), b.name()));
         items
-    }
-
-    pub fn compare_field_names(a: &str, b: &str) -> std::cmp::Ordering {
-        crate::view::compare_field_names(a, b)
     }
 
     pub fn entry_glyph(&self) -> EntryGlyphKind {
@@ -622,10 +617,6 @@ struct Record {
     payload: Payload,
 }
 
-fn encode(value: &impl Serialize) -> Result<Zeroizing<Vec<u8>>, Error> {
-    encode_bounded(value, MAX_DRAFT_BYTES)
-}
-
 fn encode_bounded(value: &impl Serialize, limit: usize) -> Result<Zeroizing<Vec<u8>>, Error> {
     struct Buffer {
         bytes: Zeroizing<Vec<u8>>,
@@ -737,7 +728,7 @@ impl Payload {
 }
 
 fn digest(value: &impl Serialize) -> Result<[u8; 32], Error> {
-    Ok(Sha256::digest(&*encode(value)?).into())
+    Ok(Sha256::digest(&*encode_bounded(value, MAX_DRAFT_BYTES)?).into())
 }
 
 /// Owns only this workspace's draft and staged attachments.
@@ -1060,15 +1051,7 @@ impl Store {
 
 pub(super) fn editable_group(db: &Database, group: Uuid) -> bool {
     let group = GroupId::from_uuid(group);
-    if db.group(group).is_none() {
-        return false;
-    }
-    let recycled = bin(db);
-    std::iter::successors(Some(group), |id| {
-        db.group(*id)
-            .and_then(|node| node.parent().map(|parent| parent.id()))
-    })
-    .all(|id| Some(id) != recycled)
+    db.group(group).is_some() && !crate::view::is_group_in_recycle_bin(db, group)
 }
 
 fn authorized<'a>(unlocked: Option<&'a Unlocked>, session: &str) -> Result<&'a Unlocked, Error> {

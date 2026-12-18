@@ -1,7 +1,7 @@
 //! Workspace editing interfaces. Draft revisions retain their issuing session.
 use keeva_core::{
     Zeroizing,
-    draft::{Error, Revision, Template},
+    draft::{Error, Revision},
 };
 
 use super::session::{FileErrorView, ReplyView, core};
@@ -33,23 +33,6 @@ pub enum TemplateFieldKindView {
     Host,
     Port,
     PrivateKey,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TemplateFieldSpecView {
-    pub kind: TemplateFieldKindView,
-    pub storage_key: String,
-    pub protected: bool,
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn workspace_template_field_specs(template: DraftTemplateView) -> Vec<TemplateFieldSpecView> {
-    Template::from(template)
-        .field_specs()
-        .iter()
-        .copied()
-        .map(Into::into)
-        .collect()
 }
 
 pub struct DraftFieldView {
@@ -419,7 +402,7 @@ pub fn workspace_cancel_draft_totp_setup(session: String) -> ReplyView {
 #[cfg(test)]
 mod totp_view_tests {
     use super::*;
-    use keeva_core::draft::{self, Change, Target};
+    use keeva_core::draft::{self, Change, Target, Template};
 
     #[test]
     fn totp_setup_views_preserve_safe_preview_and_typed_errors() {
@@ -693,11 +676,6 @@ mod totp_view_tests {
             view.ordered_fields.last().map(|f| f.role) == Some(FieldRoleView::Notes),
             "Notes must sort last in ordered_fields"
         );
-
-        let specs = workspace_template_field_specs(DraftTemplateView::BankCard);
-        assert_eq!(specs[1].kind, TemplateFieldKindView::Cardholder);
-        assert_eq!(specs[2].kind, TemplateFieldKindView::CardNumber);
-        assert!(specs[2].protected);
 
         test_core.discard_draft(&start.session, &rev).unwrap();
 

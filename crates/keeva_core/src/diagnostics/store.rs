@@ -1,5 +1,6 @@
 //! Bounded local JSONL file storage, cached append handle, rotation, and snapshots.
 
+use crate::storage::same_file_identity;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -114,43 +115,14 @@ fn set_new_file_perms_0600(_file: &File) -> io::Result<()> {
 }
 
 fn validate_existing_log_meta(meta: &fs::Metadata) -> io::Result<()> {
-    if !meta.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "diagnostics log target is not a regular file",
-        ));
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        if meta.permissions().mode() & 0o777 != 0o600 {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "unsafe diagnostic log permissions",
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn same_file_identity(expected: &fs::Metadata, opened: &fs::Metadata) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt as _;
-        expected.dev() == opened.dev() && expected.ino() == opened.ino()
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = (expected, opened);
-        true
-    }
+    crate::storage::check_regular_0600(meta)
 }
 
 fn open_verified_read(path: &Path, expected: &fs::Metadata) -> io::Result<File> {
     let file = File::open(path)?;
     let opened = file.metadata()?;
     validate_existing_log_meta(&opened)?;
-    if !same_file_identity(expected, &opened) {
+    if !crate::storage::same_file_identity(expected, &opened) {
         return Err(io::Error::other("diagnostic log identity changed"));
     }
     Ok(file)

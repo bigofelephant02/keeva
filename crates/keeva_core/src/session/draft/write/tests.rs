@@ -394,7 +394,7 @@ fn custom_rename_history_tracks_the_field_through_its_new_name() {
             field: "Fixture ID".into(),
         },
     );
-    let encoded = encode(&edit.form).unwrap();
+    let encoded = encode_bounded(&edit.form, MAX_DRAFT_BYTES).unwrap();
     assert!(
         !std::str::from_utf8(&encoded)
             .unwrap()
@@ -585,7 +585,9 @@ fn write_byte_budget_uses_zero_alloc_counter_matching_encoded_len() {
     let totp_edit = super::super::TotpEdit::Set(Zeroizing::new(
         "otpauth://totp/Synthetic:user?secret=JBSWY3DPEHPK3PXP".into(),
     ));
-    let expected = encode(&(&form, &totp_edit)).unwrap().len();
+    let expected = encode_bounded(&(&form, &totp_edit), MAX_DRAFT_BYTES)
+        .unwrap()
+        .len();
     let counted = super::super::counted_len(&(&form, &totp_edit), MAX_DRAFT_BYTES).unwrap();
     assert_eq!(counted, expected);
 }

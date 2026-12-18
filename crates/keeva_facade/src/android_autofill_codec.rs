@@ -3,16 +3,16 @@
 
 use keeva_core::{
     Core, SystemAssistNode, SystemFillConfirmedRelease, SystemFillQueryResult, SystemFillRelease,
-    SystemFillReleaseError, Zeroizing, classify_assist_form, privileged_android_browsers_json,
-    probe_luma_qr_presence,
+    SystemFillReleaseError, Zeroizing, classify_assist_form, probe_luma_qr_presence,
 };
 
 use crate::android_autofill_json::*;
 #[cfg(target_os = "android")]
 use crate::api::session::core;
 
+#[cfg(test)]
 pub(crate) fn privileged_browser_allowlist_json() -> &'static str {
-    privileged_android_browsers_json()
+    keeva_core::PRIVILEGED_ANDROID_BROWSERS_JSON
 }
 
 pub(crate) fn classify_assist_json(query_json: &str) -> String {

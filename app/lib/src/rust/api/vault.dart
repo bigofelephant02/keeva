@@ -41,7 +41,6 @@ Future<ReplyView> setCustomDropboxAppKey({String? appKey}) =>
 Future<bool> setColorStyle({required ColorStyleView style}) =>
     RustLib.instance.api.crateApiVaultSetColorStyle(style: style);
 
-/// 保存亮度偏好；保存失败时本次运行仍生效。
 Future<bool> setAppearanceMode({required AppearanceModeView mode}) =>
     RustLib.instance.api.crateApiVaultSetAppearanceMode(mode: mode);
 
@@ -127,7 +126,6 @@ enum AppearanceModeView { system, light, dark }
 
 enum ClipboardTimeoutView { fifteenSeconds, thirtySeconds, oneMinute }
 
-/// 配色风格（product.md §11 外观）。
 enum ColorStyleView { ocean, violet, emerald, terracotta, amber, berry }
 
 enum DropboxSupportErrorView { invalidAppKey, activeDropboxVault, storage }
@@ -243,7 +241,6 @@ enum IconPackView { mingcute, solar, phosphor, hugeicons }
 
 enum IdleTimeoutView { oneMinute, fiveMinutes, fifteenMinutes, thirtyMinutes }
 
-/// 密钥派生函数类型。
 enum KdfKindView { aesKdf, argon2D, argon2Id }
 
 enum RemoveMenuKindView { moveToRecycle, deletePermanently }
@@ -344,7 +341,6 @@ class StrengthView {
 
 enum SurfaceMaterialView { liquid, standard }
 
-/// 最近条目不可用的原因。
 enum UnavailableReasonView {
   notFound,
   permissionDenied,

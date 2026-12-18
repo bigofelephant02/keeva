@@ -9,7 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-keeva_platform = { path = "../keeva_platform" }
+keeva_platform.workspace = true
 getrandom = "0.4"
 pinyin = { version = "0.11", default-features = false, features = ["plain"] }
 base64 = "0.22"
@@ -25,7 +25,7 @@ rust-argon2.workspace = true
 sha1 = "0.11"
 sha2.workspace = true
 zxcvbn.workspace = true
-url = "=2.5.8"
+url.workspace = true
 psl = "2"
 image.workspace = true
 rqrr.workspace = true
@@ -33,5 +33,5 @@ curve25519-dalek = { version = "5.1", default-features = false }
 snow = { version = "=0.10.3", default-features = false, features = ["std", "use-aes-gcm", "use-curve25519", "use-sha2", "use-getrandom"] }
 
 [dev-dependencies]
-tempfile = "3"
+tempfile.workspace = true
 qrcode = { version = "=0.14.1", default-features = false }

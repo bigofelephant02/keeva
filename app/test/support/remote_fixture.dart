@@ -190,7 +190,9 @@ class RemoteFixture extends AccessFixture {
     if (!dropboxEnabled) {
       throw const RemoteSubmitErrorView.dropboxDisabled();
     }
-    return crateApiRemoteBeginDropboxAuth();
+    dropboxAuthRequests++;
+    return dropboxReply?.call() ??
+        remoteEvents([const EventView.dropboxAuthCancelled()]);
   }
 
   @override
@@ -633,13 +635,6 @@ class RemoteFixture extends AccessFixture {
           EventView.connectionUpdated(id: connectionId),
           EventView.remoteReauthorized(id: connectionId),
         ]);
-  }
-
-  @override
-  Future<ReplyView> crateApiRemoteBeginDropboxAuth() async {
-    dropboxAuthRequests++;
-    return dropboxReply?.call() ??
-        remoteEvents([const EventView.dropboxAuthCancelled()]);
   }
 
   @override

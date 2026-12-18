@@ -66,10 +66,6 @@ impl TerminationCoordinator {
         Self::default()
     }
 
-    pub fn active_deadline_ms(&self) -> Option<u64> {
-        self.active.as_ref().map(|active| active.deadline_ms)
-    }
-
     pub fn reset(&mut self) {
         self.active = None;
         self.termination_queued = false;

@@ -2,14 +2,13 @@ use super::workspace_draft::{
     DraftAttachmentStateView, DraftAttachmentView, DraftChangeKindView, DraftChangeView,
     DraftFieldView, DraftIssueKindView, DraftIssueView, DraftOrderedFieldView,
     DraftRemovedFieldView, DraftStandardFieldView, DraftTemplateView, DraftView,
-    TemplateFieldKindView, TemplateFieldSpecView, TotpPreviewView, TotpSetupErrorView,
-    TotpSetupSourceView, TotpSetupStatusView,
+    TemplateFieldKindView, TotpPreviewView, TotpSetupErrorView, TotpSetupSourceView,
+    TotpSetupStatusView,
 };
 use keeva_core::{
     Zeroizing,
     draft::{
         self, AttachmentPickerStatus, Change, Error, StandardField, Template, TemplateFieldKind,
-        TemplateFieldSpec,
     },
 };
 
@@ -55,16 +54,6 @@ impl From<TemplateFieldKind> for TemplateFieldKindView {
             TemplateFieldKind::Host => Self::Host,
             TemplateFieldKind::Port => Self::Port,
             TemplateFieldKind::PrivateKey => Self::PrivateKey,
-        }
-    }
-}
-
-impl From<TemplateFieldSpec> for TemplateFieldSpecView {
-    fn from(spec: TemplateFieldSpec) -> Self {
-        Self {
-            kind: spec.kind.into(),
-            storage_key: spec.storage_key.to_owned(),
-            protected: spec.protected,
         }
     }
 }

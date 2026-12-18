@@ -19,13 +19,7 @@ import 'workspace_transfer.dart';
 part 'workspace_draft.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `totp_revision`, `workspace_begin_draft_with`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
-
-List<TemplateFieldSpecView> workspaceTemplateFieldSpecs({
-  required DraftTemplateView template,
-}) => RustLib.instance.api.crateApiWorkspaceDraftWorkspaceTemplateFieldSpecs(
-  template: template,
-);
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 DraftView workspaceBeginDraft({
   required String session,
@@ -568,30 +562,6 @@ enum TemplateFieldKindView {
   host,
   port,
   privateKey,
-}
-
-class TemplateFieldSpecView {
-  final TemplateFieldKindView kind;
-  final String storageKey;
-  final bool protected;
-
-  const TemplateFieldSpecView({
-    required this.kind,
-    required this.storageKey,
-    required this.protected,
-  });
-
-  @override
-  int get hashCode => kind.hashCode ^ storageKey.hashCode ^ protected.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TemplateFieldSpecView &&
-          runtimeType == other.runtimeType &&
-          kind == other.kind &&
-          storageKey == other.storageKey &&
-          protected == other.protected;
 }
 
 /// This projection contains a live code, never the configuration URI or seed.
