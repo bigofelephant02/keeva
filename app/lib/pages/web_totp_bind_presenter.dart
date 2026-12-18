@@ -46,18 +46,12 @@ class WebTotpBindPresenter {
     });
   }
 
-  void _removeRouteSafely(PopupRoute<void>? route) {
-    if (route == null || !route.isActive) return;
-    final nav = route.navigator;
-    if (nav != null && nav.mounted) nav.removeRoute(route);
-  }
-
   Future<void> _present() async {
     if (_disposed) return;
     final view = _readBind();
     final route = _route;
     if (route != null) {
-      if (view?.bindId != _displayedId) _removeRouteSafely(route);
+      if (view?.bindId != _displayedId) removeRouteSafely(route);
       return;
     }
     if (view == null || !_canPresent()) return;
@@ -105,10 +99,6 @@ class WebTotpBindPresenter {
     final route = _route;
     _route = null;
     _displayedId = null;
-    if (route != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _removeRouteSafely(route);
-      });
-    }
+    scheduleSafeRouteRemoval(route);
   }
 }

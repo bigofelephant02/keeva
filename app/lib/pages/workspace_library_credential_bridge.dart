@@ -58,7 +58,7 @@ class LibraryCredentialBridge {
     bool retry = false,
   }) async {
     try {
-      final events = await host.runSave(request());
+      final events = await host.run(request());
       if (saveResult(events) is! SaveEventView_CredentialsSaved) {
         throw saveIssue(events);
       }

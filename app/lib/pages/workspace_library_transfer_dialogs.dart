@@ -70,40 +70,12 @@ class _CsvExportConfirmationDialogState
         children: [cancel, action],
       );
     }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final slotWidth = (constraints.maxWidth - KSpace.sm) / 2;
-        final labelBudget = slotWidth - 2 * KSpace.lg;
-        final style = ui.style(ui.type.confirmAction);
-        final scaler = MediaQuery.textScalerOf(context);
-        final direction = Directionality.of(context);
-        bool fits(String text) {
-          final painter = TextPainter(
-            text: TextSpan(text: text, style: style),
-            textDirection: direction,
-            textScaler: scaler,
-            maxLines: 1,
-          )..layout(maxWidth: labelBudget);
-          final ok = !painter.didExceedMaxLines;
-          painter.dispose();
-          return ok;
-        }
-
-        if (labelBudget > 0 && fits('取消') && fits('导出明文 CSV')) {
-          return Row(
-            spacing: KSpace.sm,
-            children: [
-              Expanded(child: cancel),
-              Expanded(child: action),
-            ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: KConfirm.stackGap,
-          children: [action, cancel],
-        );
-      },
+    return buildCompactConfirmationActions(
+      ui: ui,
+      cancelLabel: '取消',
+      cancelButton: cancel,
+      actionLabel: '导出明文 CSV',
+      actionButton: action,
     );
   }
 

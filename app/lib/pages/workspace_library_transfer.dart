@@ -88,13 +88,7 @@ class _WorkspaceLibraryTransferState extends State<WorkspaceLibraryTransfer> {
   void _dismissCsvDialog() {
     final route = _csvDialogRoute;
     _csvDialogRoute = null;
-    if (route == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final nav = route.navigator;
-      if (route.isActive && nav != null && nav.mounted) {
-        nav.removeRoute(route);
-      }
-    });
+    scheduleSafeRouteRemoval(route);
   }
 
   @override

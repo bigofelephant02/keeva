@@ -388,12 +388,3 @@ void _appendGroupsSection(
     items.add(NavNewGroupRowItem(rootGroup.id));
   }
 }
-
-void scheduleSafeModalRouteRemoval(Route<dynamic>? route) {
-  if (route == null || !route.isActive) return;
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (route.isActive && (route.navigator?.mounted ?? false)) {
-      route.navigator!.removeRoute(route);
-    }
-  });
-}

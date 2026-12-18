@@ -162,15 +162,8 @@ class VaultPickerMenuState extends State<VaultPickerMenu> {
   FocusNode _infoNode(String ref) =>
       _infoFocus.putIfAbsent(ref, () => FocusNode(debugLabel: 'info-$ref'));
 
-  void _scheduleSafeDialogRouteRemoval(PopupRoute<void>? route) {
-    if (route == null || !route.isActive) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final nav = route.navigator;
-      if (route.isActive && nav != null && nav.mounted) {
-        nav.removeRoute(route);
-      }
-    });
-  }
+  void _scheduleSafeDialogRouteRemoval(PopupRoute<void>? route) =>
+      scheduleSafeRouteRemoval(route);
 
   void _removeInfoOverlay() {
     final entry = _info;

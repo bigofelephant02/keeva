@@ -49,14 +49,6 @@ Future<bool> handleCloseRequestWithNavigator(
   isRequestActive: isRequestActive ?? closeRequestActive,
 ).run();
 
-void _removeRouteSafely(Route<dynamic>? route) {
-  if (route == null || !route.isActive) return;
-  final routeNav = route.navigator;
-  if (routeNav != null && routeNav.mounted) {
-    routeNav.removeRoute(route);
-  }
-}
-
 class _CloseFlowRunner {
   _CloseFlowRunner({
     required this.host,
@@ -115,10 +107,10 @@ class _CloseFlowRunner {
     _cancelledByCore = true;
     final activeDialog = _dialog;
     _dialog = null;
-    _removeRouteSafely(activeDialog);
+    removeRouteSafely(activeDialog);
     final activeSaving = _savingDialog;
     _savingDialog = null;
-    _removeRouteSafely(activeSaving);
+    removeRouteSafely(activeSaving);
     _wake();
   }
 
@@ -173,10 +165,10 @@ class _CloseFlowRunner {
       _waiter = null;
       final activeDialog = _dialog;
       _dialog = null;
-      _removeRouteSafely(activeDialog);
+      removeRouteSafely(activeDialog);
       final activeSaving = _savingDialog;
       _savingDialog = null;
-      _removeRouteSafely(activeSaving);
+      removeRouteSafely(activeSaving);
       unawaited(eventSubscription.cancel());
       unawaited(changeSubscription.cancel());
     }
@@ -311,7 +303,7 @@ Future<T> _withCloseSavingDialog<T>(
     return await run();
   } finally {
     if (route != null) onRouteCleared?.call(route);
-    _removeRouteSafely(route);
+    removeRouteSafely(route);
   }
 }
 

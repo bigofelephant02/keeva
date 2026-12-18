@@ -41,15 +41,9 @@ class ShellRouteTracker extends NavigatorObserver {
 
   void dismissOverlays() {
     for (final route in _overlays.reversed.toList(growable: false)) {
-      dismissRouteSafely(route);
+      removeRouteSafely(route);
     }
   }
-}
-
-void dismissRouteSafely(Route<Object?>? route) {
-  if (route == null || !route.isActive) return;
-  final nav = route.navigator;
-  if (nav != null && nav.mounted) nav.removeRoute(route);
 }
 
 List<Widget> buildShellGeneratorOverlay({

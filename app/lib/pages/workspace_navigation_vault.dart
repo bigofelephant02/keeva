@@ -9,7 +9,6 @@ import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'shared/core_labels.dart';
 import 'vault_info_panel.dart';
-import 'workspace_navigation_items.dart';
 
 class WorkspaceNavigationVaultIdentity extends StatelessWidget {
   const WorkspaceNavigationVaultIdentity({
@@ -173,7 +172,7 @@ class _WorkspaceVaultInfoState extends State<_WorkspaceVaultInfo> {
     if (route != null) {
       _route = null;
       widget.onVisibilityChanged(_dismiss, false);
-      scheduleSafeModalRouteRemoval(route);
+      scheduleSafeRouteRemoval(route);
     }
   }
 
@@ -240,7 +239,7 @@ class _WorkspaceVaultInfoState extends State<_WorkspaceVaultInfo> {
     final route = _route;
     if (route != null) {
       _route = null;
-      scheduleSafeModalRouteRemoval(route);
+      scheduleSafeRouteRemoval(route);
     }
     widget.onVisibilityChanged(_dismiss, false);
     _focus.dispose();

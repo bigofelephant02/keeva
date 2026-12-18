@@ -10,7 +10,7 @@ import {
   sameContext,
 } from './broker_context.mjs';
 
-export { cancelPairing, connectionView, requestId };
+export { cancelPairing, connectionView };
 
 export class AutofillBroker {
   constructor(browser, channel, { onTiming, onWebTotp = () => {} } = {}) {

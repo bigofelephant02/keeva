@@ -89,11 +89,7 @@ class KConfirmationController {
     if (cancelled != null && !cancelled.isCompleted) {
       cancelled.complete(false);
     }
-    if (route == null) return;
-    final routeNav = route.navigator;
-    if (route.isActive && routeNav != null && routeNav.mounted) {
-      routeNav.removeRoute(route);
-    }
+    removeRouteSafely(route);
   }
 
   void dispose() {
@@ -104,13 +100,7 @@ class KConfirmationController {
     if (cancelled != null && !cancelled.isCompleted) {
       cancelled.complete(false);
     }
-    if (route == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final routeNav = route.navigator;
-      if (route.isActive && routeNav != null && routeNav.mounted) {
-        routeNav.removeRoute(route);
-      }
-    });
+    scheduleSafeRouteRemoval(route);
   }
 }
 
@@ -144,6 +134,45 @@ bool _confirmationLabelFits(
   }
   return _confirmLabelFitCache[key] = ok;
 }
+
+/// Responsive two-button confirmation footer using cached single-line fit checks.
+Widget buildCompactConfirmationActions({
+  required KUi ui,
+  required String cancelLabel,
+  required Widget cancelButton,
+  required String actionLabel,
+  required Widget actionButton,
+}) => LayoutBuilder(
+  builder: (context, constraints) {
+    final slotWidth = (constraints.maxWidth - KSpace.sm) / 2;
+    final labelBudget = slotWidth - 2 * KSpace.lg;
+    final labelStyle = ui.style(ui.type.confirmAction);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    bool fits(String text) => _confirmationLabelFits(
+      text,
+      labelStyle,
+      labelBudget,
+      textScaler,
+      direction,
+    );
+
+    if (labelBudget > 0 && fits(cancelLabel) && fits(actionLabel)) {
+      return Row(
+        spacing: KSpace.sm,
+        children: [
+          Expanded(child: cancelButton),
+          Expanded(child: actionButton),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: KConfirm.stackGap,
+      children: [actionButton, cancelButton],
+    );
+  },
+);
 
 /// Confirmation content can also be contained within a session-bound page.
 class KConfirmation extends StatelessWidget {
@@ -278,36 +307,12 @@ class KConfirmation extends StatelessWidget {
                   ],
                 )
               else if (compact && cancelButton != null)
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final slotWidth = (constraints.maxWidth - KSpace.sm) / 2;
-                    final labelBudget = slotWidth - 2 * KSpace.lg;
-                    final labelStyle = ui.style(ui.type.confirmAction);
-                    final textScaler = MediaQuery.textScalerOf(context);
-                    final direction = Directionality.of(context);
-                    bool fits(String text) => _confirmationLabelFits(
-                      text,
-                      labelStyle,
-                      labelBudget,
-                      textScaler,
-                      direction,
-                    );
-
-                    if (labelBudget > 0 && fits(cancel!) && fits(action)) {
-                      return Row(
-                        spacing: KSpace.sm,
-                        children: [
-                          Expanded(child: cancelButton),
-                          Expanded(child: actionButton),
-                        ],
-                      );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: KConfirm.stackGap,
-                      children: [actionButton, cancelButton],
-                    );
-                  },
+                buildCompactConfirmationActions(
+                  ui: ui,
+                  cancelLabel: cancel!,
+                  cancelButton: cancelButton,
+                  actionLabel: action,
+                  actionButton: actionButton,
                 )
               else
                 Wrap(

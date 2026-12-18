@@ -125,7 +125,7 @@ Future<void> runGuardedTransferOp({
 
 Future<({bool saved, String? successToast, String? errorToast})>
 commitVaultImport({required EffectHost host, required String session}) async {
-  final events = await host.runSave(workspaceCommitImport(session: session));
+  final events = await host.run(workspaceCommitImport(session: session));
   final result = saveResult(events);
   if (result is SaveEventView_ImportSaved) {
     return (
