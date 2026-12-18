@@ -1,5 +1,3 @@
-// 应用设置（product.md §11）。桌面窗口与移动端路由共用设置内容。
-
 import 'dart:async';
 
 import 'package:flutter/services.dart'

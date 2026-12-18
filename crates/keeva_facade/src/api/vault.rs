@@ -56,9 +56,6 @@ pub struct EntryDetailView {
     pub modified_at: Option<i64>,
 }
 
-// ---- 启动与最近列表 ----
-
-/// 最近条目不可用的原因。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnavailableReasonView {
     NotFound,
@@ -86,7 +83,6 @@ pub fn password_strength(password: String) -> StrengthView {
     }
 }
 
-/// 密钥派生函数类型。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KdfKindView {
     AesKdf,
@@ -94,7 +90,6 @@ pub enum KdfKindView {
     Argon2id,
 }
 
-/// 配色风格（product.md §11 外观）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColorStyleView {
     Ocean,
@@ -249,7 +244,6 @@ pub fn set_color_style(style: ColorStyleView) -> bool {
     core().set_color_style(style.into())
 }
 
-/// 保存亮度偏好；保存失败时本次运行仍生效。
 pub fn set_appearance_mode(mode: AppearanceModeView) -> bool {
     core().set_appearance_mode(mode.into())
 }

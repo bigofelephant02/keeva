@@ -6,8 +6,6 @@ import '../host/effect_host.dart';
 import '../src/rust/api/autofill.dart';
 import '../ui/ui.dart';
 
-/// Presents one pending Rust pairing request via small callbacks and the Core
-/// projection, without coupling to `AppShellState` internals.
 class PairingConfirmationPresenter {
   PairingConfirmationPresenter({
     required this._host,

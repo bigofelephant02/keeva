@@ -97,7 +97,6 @@ pub use transfer::{ExportFormat, ImportFormat, ImportPreview, ImportSourceHint, 
 pub use view::{EntryDetail, EntryGlyphKind, FieldRole, FieldView, GroupNode, RemoveMenuKind};
 pub use zeroize::Zeroizing;
 
-/// 核心 crate 版本，用于打通 UI → facade → core 调用链。
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }

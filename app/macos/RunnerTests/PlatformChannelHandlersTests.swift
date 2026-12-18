@@ -273,21 +273,18 @@ final class PlatformChannelHandlersTests: XCTestCase {
     XCTAssertEqual(board.written[0].text, "synthetic-secret")
     XCTAssertTrue(board.written[0].concealed)
 
-    // Matching token clears and returns "cleared".
     XCTAssertEqual(
       try invoke(handler, method: "clipboardClearIfToken", arguments: ["clipboardToken": "11"]).get() as? String,
       "cleared"
     )
     XCTAssertEqual(board.clearCount, 1)
 
-    // Stale token returns "ownerChanged" without clearing.
     XCTAssertEqual(
       try invoke(handler, method: "clipboardClearIfToken", arguments: ["clipboardToken": "11"]).get() as? String,
       "ownerChanged"
     )
     XCTAssertEqual(board.clearCount, 1)
 
-    // Empty token or unverifiable pasteboard ownership returns "failed" without clearing.
     XCTAssertEqual(
       try invoke(handler, method: "clipboardClearIfToken", arguments: ["clipboardToken": ""]).get() as? String,
       "failed"
@@ -299,7 +296,6 @@ final class PlatformChannelHandlersTests: XCTestCase {
     )
     XCTAssertEqual(board.clearCount, 1)
 
-    // clearContents failure returns "failed".
     board.changeCount = 15
     board.clearSucceeds = false
     XCTAssertEqual(
@@ -414,7 +410,6 @@ final class PlatformChannelHandlersTests: XCTestCase {
       }
       _ = try invoke(handler, method: "localIpcListen", arguments: ["endpoint": "fixture"]).get()
 
-      // Detaching EventChannel consumer must NOT stop the active Core listener!
       controller.detachEventSink(token1)
 
       let path = try LocalIPCTransport.socketPath(endpoint: "fixture", in: ipcDir.path)
@@ -425,7 +420,6 @@ final class PlatformChannelHandlersTests: XCTestCase {
         XCTAssertEqual(Darwin.connect(client1, address, length), 0)
       }
 
-      // Re-attach consumer sink and verify listener is still live for new connections.
       var reattachedCount = 0
       _ = controller.attachEventSink { payload in
         if payload["event"] as? String == "localIpcConnected" {
@@ -485,7 +479,6 @@ final class PlatformChannelHandlersTests: XCTestCase {
       )
       let ref = try XCTUnwrap(created["reference"] as? String)
 
-      // Read works with maxBytes > 32 MiB (no product limit in platform layer).
       let read = try XCTUnwrap(
         try invoke(handler, method: "readFile", arguments: [
           "reference": ref,
@@ -497,7 +490,6 @@ final class PlatformChannelHandlersTests: XCTestCase {
       _ = try invoke(handler, method: "revealInFileManager", arguments: ["reference": ref]).get()
       XCTAssertEqual(revealed.map { $0.resolvingSymlinksInPath() }, [newFileURL.resolvingSymlinksInPath()])
 
-      // Multi-slot drop handles through channel handler.
       let secondFileURL = dir.appendingPathComponent("dropped-2.kdbx")
       try Data([9]).write(to: secondFileURL)
       XCTAssertTrue(handler.receiveDrop(newFileURL))
@@ -918,7 +910,6 @@ final class PlatformChannelHandlersTests: XCTestCase {
     _ = try invoke(handler, method: "completeTermination", arguments: ["closeWindowIds": ["settings"]]).get()
     XCTAssertEqual(windowHost.completedTerminationIds, [["settings"]])
 
-    // Secondary window channels cannot drive termination coordination.
     windowHost.isMainWindow = false
     for mainOnlyMethod in ["promptWindowClose", "hideSecondaryWindow", "restoreSecondaryWindows", "completeTermination"] {
       let args: [String: Any] = switch mainOnlyMethod {

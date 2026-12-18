@@ -779,14 +779,12 @@ void TestWebAuthValidationAndLifecycle() {
       [&](UINT) { ++timer_starts; },
       [&]() { ++timer_stops; });
 
-  // 1. Invalid inputs do not invoke launcher.
   std::optional<WebAuthOutcome> invalid_res;
   controller.Start("http://synthetic.invalid", "keeva",
                    [&](WebAuthOutcome o) { invalid_res = std::move(o); });
   CHECK(invalid_res.has_value() && !invalid_res->ok && invalid_res->error_code == "invalid_request");
   CHECK(launch_calls == 0);
 
-  // 2. Active lifecycle: concurrent rejected, mismatched scheme ignored, matching accepted.
   std::optional<WebAuthOutcome> first_res;
   controller.Start("https://synthetic.invalid/auth", "keeva",
                    [&](WebAuthOutcome o) { first_res = std::move(o); });
@@ -805,7 +803,6 @@ void TestWebAuthValidationAndLifecycle() {
         first_res->callback_url == "KeEvA://auth/dropbox?code=synthetic");
   CHECK(!controller.HandleCallbackUri("keeva://auth/dropbox?code=dup"));
 
-  // 3. Launcher failure completes with failed and stops timer.
   next_launch_ok = false;
   std::optional<WebAuthOutcome> fail_launch_res;
   controller.Start("https://synthetic.invalid/auth", "keeva",
@@ -813,7 +810,6 @@ void TestWebAuthValidationAndLifecycle() {
   CHECK(!controller.has_active() && fail_launch_res.has_value() &&
         !fail_launch_res->ok && fail_launch_res->error_code == "failed" && timer_stops == 2);
 
-  // 4. Timeout completes with failed and ignores late callback.
   next_launch_ok = true;
   std::optional<WebAuthOutcome> timeout_res;
   controller.Start("https://synthetic.invalid/auth", "keeva",
@@ -823,7 +819,6 @@ void TestWebAuthValidationAndLifecycle() {
         !timeout_res->ok && timeout_res->error_code == "failed" && timer_stops == 3);
   CHECK(!controller.HandleCallbackUri("keeva://auth/dropbox?code=late"));
 
-  // 5. Explicit cancel completes with cancelled and ignores late callback.
   std::optional<WebAuthOutcome> cancel_res;
   controller.Start("https://synthetic.invalid/auth", "keeva",
                    [&](WebAuthOutcome o) { cancel_res = std::move(o); });
@@ -916,7 +911,6 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
       std::make_unique<FakeKeyWrapper>(&wrap_state),
       std::make_unique<FakeHelloVerifier>(&hello_state));
 
-  // BiometricCapability iff both TPM wrapper and Hello verifier are available.
   CHECK(store.BiometricCapability() == "windowsHello");
   wrap_state.available = false;
   CHECK(store.BiometricCapability() == "unavailable");
@@ -926,7 +920,6 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
   hello_state.available = true;
   CHECK(store.BiometricCapability() == "windowsHello");
 
-  // 1. whenUnlockedThisDeviceOnly roundtrip without Hello prompts.
   const std::vector<uint8_t> secret1 = Bytes("synthetic-remote-secret");
   CHECK(store.Put(nullptr, "conn-1", secret1, "whenUnlockedThisDeviceOnly", "").ok());
   CHECK(hello_state.verify_calls == 0);
@@ -939,7 +932,6 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
   CHECK(wrap_state.is_available_calls == wrapper_probes_before_get);
   CHECK(hello_state.is_available_calls == hello_probes_before_get);
 
-  // Overwrite works, Delete removes, repeat Get/Delete returns notFound.
   const std::vector<uint8_t> secret2 = Bytes("synthetic-remote-secret-v2");
   CHECK(store.Put(nullptr, "conn-1", secret2, "whenUnlockedThisDeviceOnly", "").ok());
   auto got2 = store.Get(nullptr, "conn-1", "");
@@ -950,17 +942,14 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
   auto missing_del = store.Delete("conn-1");
   CHECK(!missing_del.ok() && missing_del.error->code == "notFound");
 
-  // 2. TPM unavailable fails explicitly without DPAPI fallback.
   wrap_state.available = false;
   auto no_tpm = store.Put(nullptr, "conn-no-tpm", secret1, "whenUnlockedThisDeviceOnly", "");
   CHECK(!no_tpm.ok() && no_tpm.error->code == "unavailable");
   wrap_state.available = true;
 
-  // 3. biometryCurrentSet is rejected explicitly on Windows.
   auto bio_set = store.Put(nullptr, "quick-bad", secret1, "biometryCurrentSet", "Unlock");
   CHECK(!bio_set.ok() && bio_set.error->code == "unavailable");
 
-  // 4. windowsHello policy enforcement.
   auto empty_prompt = store.Put(nullptr, "quick-1", secret1, "windowsHello", "  \t ");
   CHECK(!empty_prompt.ok() && empty_prompt.error->code == "invalidArgument");
 
@@ -980,18 +969,15 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
   CHECK(hello_state.verify_calls == verify_before_list);
   CHECK(wrap_state.unwrap_calls == unwrap_before_list);
 
-  // Silent read must fail unavailable without invoking Hello.
   auto silent_get = store.Get(nullptr, "quick-1", "   ");
   CHECK(!silent_get.ok() && silent_get.error->code == "unavailable");
   CHECK(hello_state.verify_calls == verify_before_list);
 
-  // Cancelled interactive read must fail before unwrapping DEK.
   hello_state.next_status = HelloVerifyStatus::kCancelled;
   auto cancelled_get = store.Get(nullptr, "quick-1", "Unlock");
   CHECK(!cancelled_get.ok() && cancelled_get.error->code == "cancelled");
   CHECK(wrap_state.unwrap_calls == unwrap_before_list);
 
-  // Verified interactive read succeeds without redundant availability probes.
   hello_state.next_status = HelloVerifyStatus::kVerified;
   const int wrapper_probes_before_verified_get = wrap_state.is_available_calls;
   const int hello_probes_before_verified_get = hello_state.is_available_calls;
@@ -1000,7 +986,6 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
   CHECK(wrap_state.is_available_calls == wrapper_probes_before_verified_get);
   CHECK(hello_state.is_available_calls == hello_probes_before_verified_get);
 
-  // Unavailable Hello must fail before unwrapping DEK.
   const int unwrap_before_unavailable_hello = wrap_state.unwrap_calls;
   hello_state.next_status = HelloVerifyStatus::kUnavailable;
   auto unavailable_hello_get = store.Get(nullptr, "quick-1", "Unlock");
@@ -1008,13 +993,11 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
   CHECK(wrap_state.unwrap_calls == unwrap_before_unavailable_hello);
   hello_state.next_status = HelloVerifyStatus::kVerified;
 
-  // UnwrapKey reports an unavailable TPM without a separate capability probe.
   wrap_state.available = false;
   auto unavailable_tpm_get = store.Get(nullptr, "quick-1", "Unlock");
   CHECK(!unavailable_tpm_get.ok() && unavailable_tpm_get.error->code == "unavailable");
   wrap_state.available = true;
 
-  // 5. Tampering with policy byte (downgrade 2 -> 1) or ciphertext fails GCM AAD/tag check.
   WIN32_FIND_DATAW fd{};
   HANDLE find_h = ::FindFirstFileW((env_dir + L"\\*.env").c_str(), &fd);
   CHECK(find_h != INVALID_HANDLE_VALUE);
@@ -1030,7 +1013,6 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
       std::vector<uint8_t> raw(sz, 0);
       DWORD nr = 0;
       CHECK(::ReadFile(fh, raw.data(), sz, &nr, nullptr) && nr == sz);
-      // Offset 8 is policy_byte: downgrade 2 -> 1.
       CHECK(raw.size() > 16 && raw[8] == 2);
       raw[8] = 1;
       ::SetFilePointer(fh, 0, nullptr, FILE_BEGIN);
@@ -1040,7 +1022,6 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
       auto downgrade = store.Get(nullptr, "quick-1", "");
       CHECK(!downgrade.ok() && downgrade.error->code == "failed");
 
-      // Restore policy byte, flip last byte (ciphertext/tag).
       raw[8] = 2;
       raw.back() ^= 0xFF;
       fh = ::CreateFileW(
@@ -1085,7 +1066,6 @@ void TestLocalIpcNamedPipeLoopback() {
   CHECK(resolved_a.ok() && resolved_b.ok() && *resolved_a.value == *resolved_b.value);
   CHECK(resolved_a.value->rfind(L"\\\\.\\pipe\\Keeva.", 0) == 0);
 
-  // Pure peer verification identity checks.
   const std::wstring app_exe = L"C:\\Program Files\\Keeva\\Keeva.exe";
   const std::wstring helper_exe = L"C:\\Program Files\\Keeva\\KeevaNativeMessagingHost.exe";
   const std::wstring wrong_dir_helper = L"C:\\Temp\\KeevaNativeMessagingHost.exe";
@@ -1109,7 +1089,6 @@ void TestLocalIpcNamedPipeLoopback() {
   CHECK(!VerifyPeerIdentityFields(
       app_exe, helper_exe, LocalIpcPeerRole::kHelper, leaf1, std::nullopt, true));
 
-  // Real loopback Named Pipe test with injected pipe name & test peer verifier.
   const std::wstring test_pipe =
       L"\\\\.\\pipe\\Keeva.Test." + std::to_wstring(::GetCurrentProcessId());
   struct EventCollector {
@@ -1196,7 +1175,6 @@ void TestLocalIpcNamedPipeLoopback() {
   auto stop_again = server.Stop("loopback");
   CHECK(!stop_again.ok() && stop_again.error->code == "notFound");
 
-  // Rejected peer must receive zero events.
   const std::wstring reject_pipe =
       L"\\\\.\\pipe\\Keeva.Reject." + std::to_wstring(::GetCurrentProcessId());
   EventCollector reject_collector;

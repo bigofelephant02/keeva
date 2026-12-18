@@ -5,7 +5,6 @@ import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 
-/// Confirmation dialog warning about plaintext CSV exposure and verifying the master password.
 class CsvExportConfirmationDialog extends StatefulWidget {
   const CsvExportConfirmationDialog({
     super.key,

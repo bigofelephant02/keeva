@@ -5,7 +5,6 @@ use zeroize::Zeroizing;
 /// Opaque correlation token, returned unchanged to the caller.
 pub type Token = u64;
 
-/// Result of clearing the clipboard under its ownership token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClipboardClearResult {
     Cleared,
@@ -13,7 +12,6 @@ pub enum ClipboardClearResult {
     Failed,
 }
 
-/// Failure of one system web authorization operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WebAuthError {
     Cancelled,
@@ -21,7 +19,6 @@ pub enum WebAuthError {
     Failed,
 }
 
-/// Failure of a bounded image read or single-frame screen capture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImageReadError {
     Empty,
@@ -115,8 +112,6 @@ pub enum SystemErrorDomain {
 }
 
 impl SystemErrorDomain {
-    /// Parses a raw platform error domain string against the strict whitelist.
-    /// Unknown domains return `None`.
     pub fn parse(domain: &str) -> Option<Self> {
         match domain {
             "cocoa" | "Cocoa" | "NSCocoaErrorDomain" => Some(Self::Cocoa),
@@ -156,7 +151,6 @@ impl SystemErrorDomain {
     }
 }
 
-/// Validated OS error domain and numeric code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SystemErrorDetail {
@@ -169,8 +163,6 @@ impl SystemErrorDetail {
         Self { domain, code }
     }
 
-    /// Constructs a `SystemErrorDetail` only when `domain` matches the whitelist.
-    /// Unknown domains return `None`, discarding both the raw domain and code.
     pub fn from_whitelisted(domain: &str, code: i32) -> Option<Self> {
         SystemErrorDomain::parse(domain).map(|domain| Self { domain, code })
     }

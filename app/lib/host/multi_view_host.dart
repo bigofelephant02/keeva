@@ -38,7 +38,6 @@ class MultiViewWindowEntry {
   }
 }
 
-/// Owns only view presentation and unsubmitted settings input.
 class MultiViewWindowRegistry extends ChangeNotifier {
   MultiViewWindowRegistry({
     required this.host,

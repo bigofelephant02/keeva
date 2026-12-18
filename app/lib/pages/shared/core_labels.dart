@@ -1,10 +1,8 @@
 import '../../src/rust/api/menu.dart';
 import '../../src/rust/api/workspace_draft.dart';
 
-/// Localized biometric prompt used when reading interactive keychain secrets.
 const kInteractiveKeychainPrompt = '验证身份以解锁密码库';
 
-/// Localized biometric prompt used when enabling biometric keychain storage.
 const kEnableBiometricKeychainPrompt = '验证身份以启用快速解锁';
 
 String menuItemLabel(MenuItemActionView action) => switch (action) {

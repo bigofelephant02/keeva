@@ -33,7 +33,6 @@ class KStatusChip extends StatelessWidget {
   }
 }
 
-/// 密码库选择器和最近库行共用的圆形身份徽标。
 class KVaultBadge extends StatelessWidget {
   const KVaultBadge({
     super.key,
@@ -96,13 +95,10 @@ class KSelectionTrigger extends StatelessWidget {
   final IdentityGlyph? leadingGlyph;
   final KStatusTone? leadingTone;
 
-  /// 标签与箭头之间的轻量标记，例如远端来源。
   final Widget? trailingBadge;
 
-  /// 关闭菜单后焦点回到触发器。
   final FocusNode? focusNode;
 
-  /// 标签文字的 key，供页面测试定位当前值。
   final Key? labelKey;
 
   (Color fill, Color ink) _badgeColors(KUi ui, bool liquidTrigger) {

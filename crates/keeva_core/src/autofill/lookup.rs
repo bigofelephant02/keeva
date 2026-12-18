@@ -328,11 +328,9 @@ mod tests {
         assert!(!debug.contains("lib-a"));
         assert!(!debug.contains("example.com"));
 
-        // Same snapshot hits cache without rebuilding.
         assert!(cache.sync_vault(v1).is_some());
         assert_eq!(cache.build_count(), 1);
 
-        // Generation / epoch / library changes rebuild cache.
         assert!(
             cache
                 .sync_vault(Vault::Open {
@@ -369,7 +367,6 @@ mod tests {
         );
         assert_eq!(cache.build_count(), 4);
 
-        // Locked and Unavailable immediately evict cache.
         assert!(
             cache
                 .sync_vault(Vault::Locked {

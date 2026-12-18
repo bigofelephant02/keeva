@@ -13,7 +13,6 @@ class _InheritedSheetClose extends InheritedWidget {
       close != oldWidget.close;
 }
 
-/// 菜单分组标题，右侧可带计数等说明。
 class KMenuHeader extends StatelessWidget {
   const KMenuHeader({
     super.key,
@@ -22,7 +21,6 @@ class KMenuHeader extends StatelessWidget {
     this.trailingKey,
   });
 
-  /// 右侧说明文字的 key，供页面测试定位。
   final Key? trailingKey;
 
   final String title;

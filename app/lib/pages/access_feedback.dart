@@ -9,7 +9,6 @@ import '../src/rust/api/vault.dart';
 import '../ui/ui.dart';
 import 'shared/core_labels.dart';
 
-/// 共享浮动 Toast：限宽悬浮、替换上一条，不遮挡侧栏底部的锁定。
 void showToast(
   BuildContext context,
   String text, {
@@ -31,7 +30,6 @@ String clipboardCopyText(ClipboardSourceView source, ClipboardFieldView field) {
       : '已复制$label';
 }
 
-/// H5 lost：解锁时当前库文件失效的浮动提示。
 const kLostText = '当前密码库已无法访问';
 
 String errorText(OpenErrorView? e) => switch (e) {
@@ -56,7 +54,6 @@ String errorText(OpenErrorView? e) => switch (e) {
   OpenErrorView.io || null => '读取失败',
 };
 
-/// 部分发布的状态由 Rust 提供；界面只映射为反馈。
 String createFailureText(
   OpenErrorView error,
   CreatedKeyFileStateView? keyFile,
@@ -71,7 +68,6 @@ String createFailureText(
   return detail == null ? errorText(error) : '${errorText(error)}\n$detail';
 }
 
-/// 锁定原因的浮动提示；null 表示不提示。
 String? lockReasonText(LockReasonView? r) => switch (r) {
   LockReasonView.idle => '闲置已自动锁定',
   LockReasonView.screenLocked => '锁屏已自动锁定',
@@ -79,7 +75,6 @@ String? lockReasonText(LockReasonView? r) => switch (r) {
   LockReasonView.manual || LockReasonView.switched || null => null,
 };
 
-/// 当前库的恢复文案；可执行的动作来自 Rust。
 ({String heading, String description}) unavailableCopy(
   UnavailableReasonView? reason,
 ) => switch (reason) {
@@ -170,7 +165,6 @@ String quickUnlockUnavailableNotice(
   return name == null ? '当前设备不支持快速解锁' : '当前设备不支持${_spacedNamePrefix(name)}';
 }
 
-/// Maps quick-unlock enrollment errors to localized user notices; returns null on cancel.
 String? quickUnlockEnableNotice(
   QuickUnlockErrorView error,
   BiometricMethod? method,
@@ -187,7 +181,6 @@ extension VaultLabel on VaultSummary {
   String get label => fallbackVaultName(displayName, fileName);
 }
 
-/// Remote operation errors use Core's reason, never inferred network state.
 String remoteErrorText(RemoteErrorView error) => switch (error) {
   RemoteErrorView.invalidUrl => '请输入有效的 HTTPS 地址',
   RemoteErrorView.insecureTransport => '连接只支持 HTTPS 地址',

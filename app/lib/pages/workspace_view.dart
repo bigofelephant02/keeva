@@ -20,8 +20,6 @@ import 'workspace_text_layout.dart';
 import 'workspace_view_overlays.dart';
 import 'workspace_view_panes.dart';
 
-/// Top-level unlocked vault workspace coordinating navigation, entry list,
-/// reader, draft editor, and task overlays.
 class Workspace extends StatefulWidget {
   const Workspace({
     super.key,
@@ -42,7 +40,6 @@ class Workspace extends StatefulWidget {
   State<Workspace> createState() => WorkspaceState();
 }
 
-/// Public [WorkspaceMenuPort] state exposed to [AppShell].
 class WorkspaceState extends State<Workspace> implements WorkspaceMenuPort {
   final _scaffold = GlobalKey<ScaffoldState>();
   final _historyPanelKey = GlobalKey<WorkspaceHistoryPanelState>();

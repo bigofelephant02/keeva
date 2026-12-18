@@ -95,7 +95,6 @@ test('live web OTP completion wins over pending replies and normal popup invalid
 
 test('popup restores active webTotp on open and ignores preservation popupChanged across reopen race', async () => {
   const restored = await popup();
-  // Reopen race: preservation popupChanged arrives while open is still pending, before webTotpPending arrives.
   restored.broadcast(
     { action: 'popupChanged', view: { status: 'cancelled' }, preserveRequestId: 'req-1' },
     { id: 'fixture-extension' },
@@ -103,17 +102,14 @@ test('popup restores active webTotp on open and ignores preservation popupChange
   restored.resolveOpen({ status: 'webTotpPending', appearance: {} });
   await settle();
   assert.equal(restored.views.at(-1).status, 'webTotpPending');
-  // Subsequent preservation popupChanged after open resolved must also be ignored because webFlow is active.
   restored.broadcast(
     { action: 'popupChanged', view: { status: 'cancelled' }, preserveRequestId: 'req-1' },
     { id: 'fixture-extension' },
   );
   assert.equal(restored.views.at(-1).status, 'webTotpPending');
-  // Real webTotpChanged cancellation still cancels the active flow.
   restored.broadcast({ action: 'webTotpChanged', view: { status: 'cancelled' } }, { id: 'fixture-extension' });
   assert.equal(restored.views.at(-1).status, 'cancelled');
 
-  // Ordinary open flow (ready) is still cancelled by popupChanged even with preserveRequestId.
   const ordinary = await popup();
   ordinary.resolveOpen({ status: 'ready', candidates: [] });
   await settle();

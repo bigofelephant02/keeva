@@ -125,7 +125,6 @@ class AssistStructureParserTest {
         assertEquals(4, collected.size)
         assertEquals("first.example.invalid", collected[0].webDomain)
         assertFalse(collected[0].fieldHint.focusableInput)
-        // Must NOT drop second origin node via OriginSeen state in Kotlin.
         assertEquals("second.example.invalid", collected[1].webDomain)
         assertEquals("http", collected[1].webScheme)
         assertFalse(collected[1].fieldHint.focusableInput)

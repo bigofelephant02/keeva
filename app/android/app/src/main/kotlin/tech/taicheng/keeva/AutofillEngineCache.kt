@@ -76,7 +76,6 @@ internal class AutofillEngineCache(
                     }
                     slot = null
                 } else {
-                    // Only idle, non-tainted engines (currentLease == null && !evictOnRelease) can be reused.
                     val lease = EngineLease()
                     existing.currentLease = lease
                     existing.evictOnRelease = false

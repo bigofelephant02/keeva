@@ -17,11 +17,6 @@ import 'workspace_reader_media.dart';
 import 'workspace_structure.dart';
 import 'workspace_text_layout.dart';
 
-/// UI-only controller for the unlocked workspace.
-///
-/// Owns selection, browse scope/order, search text/debounce, focus nodes,
-/// scroll position, navigation history, busy flags, and current Rust snapshot
-/// projections. All business decisions remain in Rust.
 class WorkspaceController extends ChangeNotifier {
   WorkspaceController({
     required this.host,

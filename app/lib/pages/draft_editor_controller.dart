@@ -8,9 +8,6 @@ import '../src/rust/api/workspace_draft.dart';
 import '../src/rust/api/workspace_save.dart';
 import 'draft_save_feedback.dart';
 
-/// Holds UI-local draft editing state and coordinates Core draft transitions.
-///
-/// Core owns all draft validation, ordering, history, and persistence rules.
 class DraftEditorController extends ChangeNotifier {
   DraftEditorController({
     required this.session,

@@ -305,7 +305,6 @@ final class SecureKeyboardGuardTests: XCTestCase {
       isASCIIKeyboardLayout: true
     )
 
-    // 1. restoreInputSource: false clears restriction without restoring previous IME.
     let sourcesNoRestore = FakeInputSourceController(active: chineseIME)
     let guardNoRestore = SystemSecureInputMethodGuard(
       inputContextForWindow: { _ in context },
@@ -318,7 +317,6 @@ final class SecureKeyboardGuardTests: XCTestCase {
     XCTAssertEqual(sourcesNoRestore.active?.id, "com.apple.keylayout.ABC")
     XCTAssertTrue(sourcesNoRestore.restoredIDs.isEmpty)
 
-    // 2. Manual switch during secure input is not overwritten on restore.
     let sourcesManual = FakeInputSourceController(active: chineseIME)
     let guardManual = SystemSecureInputMethodGuard(
       inputContextForWindow: { _ in context },
@@ -331,7 +329,6 @@ final class SecureKeyboardGuardTests: XCTestCase {
     XCTAssertEqual(sourcesManual.active?.id, manualLayout.id)
     XCTAssertTrue(sourcesManual.restoredIDs.isEmpty)
 
-    // 3. Starting on an ASCII keyboard layout does not switch or restore.
     let sourcesASCII = FakeInputSourceController(active: manualLayout)
     let guardASCII = SystemSecureInputMethodGuard(
       inputContextForWindow: { _ in context },

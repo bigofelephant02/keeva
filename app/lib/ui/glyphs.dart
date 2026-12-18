@@ -1,4 +1,3 @@
-// 按统一 H5 的原始视窗绘制四套图标。
 // pubspec 无 svg 包，用最小 SVG path 解析 + CustomPainter 绘制，不加依赖。
 
 import 'package:material_ui/material_ui.dart';
@@ -79,7 +78,6 @@ typedef _GlyphDef = ({double viewBox, List<_Shape> stroke, List<_Fill> fill});
 KIconPack _themePack(BuildContext context) =>
     Theme.of(context).extension<KeevaTokens>()?.iconPack ?? KIconPack.mingcute;
 
-/// 按 H5 母图的描边和填充绘制，默认颜色取自 IconTheme。
 class GlyphIcon extends StatelessWidget {
   const GlyphIcon(
     this.glyph, {
@@ -90,7 +88,6 @@ class GlyphIcon extends StatelessWidget {
   });
   final Glyph glyph;
 
-  /// 描边路径同时填充（H5 .favorite[aria-pressed=true] svg：fill + stroke-width 1.2）。
   final bool filled;
   final double? size;
   final Color? color;
@@ -114,7 +111,6 @@ class GlyphIcon extends StatelessWidget {
   }
 }
 
-/// 按所选图标包绘制对象身份。
 class IdentityGlyphIcon extends StatelessWidget {
   const IdentityGlyphIcon(
     this.glyph, {
@@ -182,14 +178,12 @@ class _GlyphPainter extends CustomPainter {
       old.def != def || old.color != color || old.filled != filled;
 }
 
-// ---------- 最小 SVG path 解析 ----------
-
 final _token = RegExp(
   r'[MmLlHhVvAaZzCcSsQqTt]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?',
 );
 final _isCmd = RegExp(r'^[A-Za-z]$');
 
-/// 解析 H5 用到的 SVG path 子集：M L H V A C S Q T Z（含相对形式）。
+/// 解析支持的 SVG path 子集：M L H V A C S Q T Z（含相对形式）。
 Path parseSvgPath(String d) {
   final tokens = _token.allMatches(d).map((m) => m.group(0)!).toList();
   final path = Path();

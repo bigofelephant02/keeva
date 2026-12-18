@@ -14,7 +14,6 @@ import 'workspace_reader_fields.dart';
 import 'workspace_reader_media.dart';
 import 'workspace_structure.dart';
 
-/// Standalone detail reader pane for a selected workspace entry.
 class WorkspaceReader extends StatefulWidget {
   const WorkspaceReader({
     super.key,
@@ -309,7 +308,6 @@ class _WorkspaceReaderState extends State<WorkspaceReader> {
   }
 }
 
-/// Placeholder stage rendered when no entry is selected in multi-pane mode.
 class WorkspaceEmptyReader extends StatelessWidget {
   const WorkspaceEmptyReader({super.key});
 

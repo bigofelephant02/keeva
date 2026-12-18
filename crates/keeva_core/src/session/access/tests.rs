@@ -31,7 +31,6 @@ fn access_view_recovery_projects_ordered_actions_without_ui_branching() {
     let core = Core::new();
     core.start(dir.path().to_owned());
 
-    // 1. Local + PermissionDenied -> ONLY PickOriginalFile (no ChooseAnother).
     let local = remote_vault(
         "local-1",
         VaultSource::Local {
@@ -53,7 +52,6 @@ fn access_view_recovery_projects_ordered_actions_without_ui_branching() {
         })
     );
 
-    // 2. WebDAV + AuthExpired without cache -> [ReauthorizeWebDav, ChooseAnother].
     let dav_src = VaultSource::WebDav {
         connection_id: "dav-1".into(),
         remote_path: "/a.kdbx".into(),
@@ -87,7 +85,6 @@ fn access_view_recovery_projects_ordered_actions_without_ui_branching() {
         })
     );
 
-    // 3. WebDAV + AuthExpired WITH valid cache -> inserts OpenOfflineCache between primary and ChooseAnother.
     core.local_data
         .get()
         .unwrap()
@@ -131,7 +128,6 @@ fn access_view_recovery_projects_ordered_actions_without_ui_branching() {
         })
     );
 
-    // 4. NetworkUnavailable with cache -> [Retry (primary), OpenOfflineCache, ChooseAnother].
     core.with(|s| {
         s.access.target.as_mut().unwrap().unavailable_reason =
             Some(UnavailableReason::NetworkUnavailable);
@@ -163,7 +159,6 @@ fn access_view_recovery_projects_ordered_actions_without_ui_branching() {
         })
     );
 
-    // 5. Dropbox + AuthExpired (when Dropbox enabled) -> [ReauthorizeDropbox, ChooseAnother].
     let dropbox = remote_vault(
         "dbx-v",
         VaultSource::Dropbox {
@@ -198,7 +193,6 @@ fn access_view_recovery_projects_ordered_actions_without_ui_branching() {
         })
     );
 
-    // 6. Local + NotFound while checking/stopped disables buttons and omits OpenOfflineCache.
     let missing = remote_vault(
         "local-missing",
         VaultSource::Local {
@@ -231,14 +225,12 @@ fn access_view_recovery_projects_ordered_actions_without_ui_branching() {
         })
     );
 
-    // 7. Available target -> recovery is None.
     core.with(|s| {
         s.access.stopped = false;
         s.access.target.as_mut().unwrap().unavailable_reason = None;
     });
     assert_eq!(core.access_view().recovery, None);
 
-    // 8. Quick unlock KeychainGet passes interactive: true (not a hardcoded locale prompt).
     let qv = RecentVault {
         quick_unlock: Some(QuickUnlock {
             requires_password: false,

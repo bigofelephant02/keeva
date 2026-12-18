@@ -198,7 +198,6 @@ impl Default for SettingsSnapshot {
     }
 }
 
-/// 线程安全的应用设置。
 pub struct AppSettings {
     dir: PathBuf,
     state: Mutex<SettingsSnapshot>,
@@ -701,7 +700,6 @@ mod tests {
     fn diagnostic_logging_defaults_off_and_persists_when_toggled() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(FILE_NAME);
-        // Legacy settings without diagnostic_logging_enabled default to false.
         fs::write(
             &path,
             br#"{"appearance_mode":"dark","lock_on_screen_sleep":false}"#,
@@ -729,7 +727,6 @@ mod tests {
                 .diagnostic_logging_enabled
         );
 
-        // Failed settings write keeps published value.
         fs::remove_file(&path).unwrap();
         fs::create_dir(&path).unwrap();
         assert!(!core.set_diagnostic_logging_enabled(true));

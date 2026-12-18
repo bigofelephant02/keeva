@@ -55,8 +55,7 @@ class SystemFillBridgeTest {
         val handler = SystemFillBridgeHandler(settingsPort = settings)
 
         val status = handler.dispatch("getSystemFillStatus", null) as DispatchResult.Success
-        @Suppress("UNCHECKED_CAST")
-        val map = status.value as Map<String, Any>
+        val map = status.value as Map<*, *>
         assertEquals(true, map["autofillEnabled"])
         assertFalse(map.containsKey("autofillSupported"))
         assertFalse(map.containsKey("credentialProviderSupported"))
@@ -73,8 +72,7 @@ class SystemFillBridgeTest {
         val handler = SystemFillBridgeHandler(settingsPort = settings, sessionPort = session)
 
         val pending = handler.dispatch("getPendingFillRequest", null) as DispatchResult.Success
-        @Suppress("UNCHECKED_CAST")
-        assertEquals("autofill", (pending.value as Map<String, Any?>)["mode"])
+        assertEquals("autofill", (pending.value as Map<*, *>)["mode"])
 
         val completed = handler.dispatch(
             "completeFill",
@@ -199,7 +197,6 @@ class SystemFillBridgeTest {
 
     @Test
     fun credentialAuthCompletionHandlesAllFourConfirmationAndCallbackBranches() {
-        // 1. confirmed=false, callback=true -> done without calling confirm or release.
         val noConfirmBackend = FakeBackend()
         var capturedToken: String? = "sentinel"
         val unconfirmedOk = SystemFillOutcome.completeCredentialAuth(
@@ -216,7 +213,6 @@ class SystemFillBridgeTest {
         assertTrue(noConfirmBackend.confirmCalls.isEmpty())
         assertTrue(noConfirmBackend.releaseCalls.isEmpty())
 
-        // 2. confirmed=false, callback=false -> unavailable without calling confirm or release.
         val unconfirmedFail = SystemFillOutcome.completeCredentialAuth(
             backend = noConfirmBackend,
             entryToken = "tok-1",
@@ -227,7 +223,6 @@ class SystemFillBridgeTest {
         assertTrue(noConfirmBackend.confirmCalls.isEmpty())
         assertTrue(noConfirmBackend.releaseCalls.isEmpty())
 
-        // 3. confirmed=true, Confirmed(token), callback=true -> done.
         val okBackend = FakeBackend(
             confirmResponse = SystemFillConfirmResponse.Confirmed("confirm-tok-xyz"),
         )
@@ -245,7 +240,6 @@ class SystemFillBridgeTest {
         assertEquals(listOf("tok-1"), okBackend.confirmCalls)
         assertTrue(okBackend.releaseCalls.isEmpty())
 
-        // 4. confirmed=true, Confirmed(token), callback=false -> unavailable.
         val confirmedCallbackFail = SystemFillOutcome.completeCredentialAuth(
             backend = okBackend,
             entryToken = "tok-1",
@@ -254,7 +248,6 @@ class SystemFillBridgeTest {
         ) { false }
         assertEquals(mapOf("status" to "unavailable"), confirmedCallbackFail)
 
-        // 5. confirmed=true with Core failure -> forwards exact Core error without invoking callback.
         val lockedBackend = FakeBackend(confirmResponse = SystemFillConfirmResponse.Locked)
         val lockedOutcome = SystemFillOutcome.completeCredentialAuth(
             backend = lockedBackend,
@@ -338,23 +331,19 @@ class SystemFillBridgeTest {
         }
         val rawMap = mapOf<String, Any?>("mode" to "autofill", "appId" to "com.example.app")
 
-        // Initial active state exposes pending map.
         assertEquals(rawMap, state.currentMapOrNull { rawMap })
         assertFalse(state.isReusableOnDestroy(isFinishing = true))
 
-        // Non-reusable error keeps request map alive for retry while marking disposition non-reusable.
         state.markNonReusable()
         assertEquals(rawMap, state.currentMapOrNull { rawMap })
         assertFalse(state.isReusableOnDestroy(isFinishing = true))
 
-        // Successful "done" clears pending request immediately and fires refresh signal so Dart parks.
         state.markDoneAndNotifyPark()
         assertNull(state.currentMapOrNull { rawMap })
         assertEquals(1, refreshCalls)
         assertTrue(state.isReusableOnDestroy(isFinishing = true))
         assertFalse(state.isReusableOnDestroy(isFinishing = false))
 
-        // New intent restores pending request and emits refresh signal.
         state.onNewRequest()
         assertEquals(rawMap, state.currentMapOrNull { rawMap })
         assertEquals(2, refreshCalls)
@@ -387,7 +376,6 @@ class SystemFillBridgeTest {
             }
         }
 
-        // Empty confirmation token must still be rejected.
         assertNull(
             AutofillIntentContract.buildCredentialAuthResultWith(
                 host = host,
@@ -399,7 +387,6 @@ class SystemFillBridgeTest {
         )
         assertTrue(capturedSpecs.isEmpty())
 
-        // Confirmed opaque token + null unconfirmed path both forward full source context.
         AutofillIntentContract.buildCredentialAuthResultWith(
             host = host,
             entryToken = "entry-tok-1",
@@ -437,7 +424,6 @@ class SystemFillBridgeTest {
         assertNotEquals(confirmedSpec.identifier, unconfirmedSpec.identifier)
         assertNotEquals(confirmedSpec.action, unconfirmedSpec.action)
 
-        // Fallback pending map exposes context + entryToken without removed flags or leaking confirmationToken.
         val fallbackMap = confirmedSpec.toPendingMapFields()
         assertEquals("com.android.chrome", fallbackMap["appId"])
         assertEquals("https://LOGIN.Example.Invalid:443/", fallbackMap["rawCallingOrigin"])
@@ -459,7 +445,6 @@ class SystemFillBridgeTest {
             Thread(runnable, "test-main-ui")
         }
         try {
-            // 1. NeedsConfirmation followed by confirmed=true retry succeeds on fillThread and settles on mainThread.
             val jniThreads = mutableListOf<String>()
             val osThreads = mutableListOf<String>()
             val backend = object : SystemAutofillBackend {
@@ -537,7 +522,6 @@ class SystemFillBridgeTest {
             assertTrue(jniThreads.all { it == "test-fill-worker" })
             assertEquals(listOf("test-main-ui", "test-main-ui"), osThreads)
 
-            // 2. Mid-flight cancelFill must suppress late OS setResult and markDone.
             val releaseStarted = CountDownLatch(1)
             val allowReleaseFinish = CountDownLatch(1)
             val slowBackend = object : SystemAutofillBackend by backend {
@@ -638,7 +622,6 @@ class SystemFillBridgeTest {
             assertEquals("test-fastpath-worker", workerName.get())
             assertEquals("test-fastpath-main", mainName.get())
 
-            // Missing token triggers fallback on main thread without touching fillExecutor.
             val fallbackDone = CountDownLatch(1)
             val fallbackThread = AtomicReference<String?>()
             AutofillFastPathRunner.execute(
@@ -687,7 +670,6 @@ class SystemFillBridgeTest {
             }
         }
 
-        // 1. Explicit true ack before 250ms timeout & before detach confirms reuse and finishes once.
         val scheduler1 = FakeParkScheduler()
         var pendingAck: ((Boolean) -> Unit)? = null
         val state1 = AutofillPendingRequestState(scheduler = scheduler1, parkTimeoutMs = 250L) { ack ->
@@ -706,14 +688,12 @@ class SystemFillBridgeTest {
         assertTrue(state1.isReusableOnDestroy(isFinishing = true))
         assertFalse(state1.isReusableOnDestroy(isFinishing = false))
 
-        // Detach after confirmed ack keeps confirmed status; new request resets it.
         state1.onDetached()
         assertTrue(state1.isReusableOnDestroy(isFinishing = true))
         state1.onNewRequest()
         assertFalse(state1.parkConfirmed)
         assertFalse(state1.isReusableOnDestroy(isFinishing = true))
 
-        // 2. False ack (e.g. null/false/error/notImplemented) finishes once and marks non-reusable.
         val scheduler2 = FakeParkScheduler()
         var ack2: ((Boolean) -> Unit)? = null
         val state2 = AutofillPendingRequestState(scheduler = scheduler2, parkTimeoutMs = 250L) { ack ->
@@ -726,7 +706,6 @@ class SystemFillBridgeTest {
         assertFalse(state2.parkConfirmed)
         assertFalse(state2.isReusableOnDestroy(isFinishing = true))
 
-        // 3. 250ms timeout finishes once, evicts engine, and ignores late true ack.
         val scheduler3 = FakeParkScheduler()
         var ack3: ((Boolean) -> Unit)? = null
         val state3 = AutofillPendingRequestState(scheduler = scheduler3, parkTimeoutMs = 250L) { ack ->
@@ -745,7 +724,6 @@ class SystemFillBridgeTest {
         assertFalse(state3.parkConfirmed)
         assertFalse(state3.isReusableOnDestroy(isFinishing = true))
 
-        // 4. Detach before ack ignores late true ack and evicts engine.
         val scheduler4 = FakeParkScheduler()
         var ack4: ((Boolean) -> Unit)? = null
         val state4 = AutofillPendingRequestState(scheduler = scheduler4, parkTimeoutMs = 250L) { ack ->
@@ -758,7 +736,6 @@ class SystemFillBridgeTest {
         assertFalse(state4.parkConfirmed)
         assertFalse(state4.isReusableOnDestroy(isFinishing = true))
 
-        // 5. Integration with AutofillEngineCache: unconfirmed/timeout/false evicts engine, true reuses warm slot.
         val engineScheduler = FakeParkScheduler()
         val cache = AutofillEngineCache(idleTtlMs = 60_000L, scheduler = engineScheduler)
         class TestEngineHandle : CachedEngineHandle {
@@ -769,7 +746,6 @@ class SystemFillBridgeTest {
         }
         val handles = mutableListOf<TestEngineHandle>()
 
-        // Timeout / false -> release destroys engine immediately.
         val leaseTimeout = cache.acquire { TestEngineHandle().also(handles::add) }
         val timeoutState = AutofillPendingRequestState(scheduler = engineScheduler, parkTimeoutMs = 250L) {}
         timeoutState.markDoneAndNotifyPark {}
@@ -778,7 +754,6 @@ class SystemFillBridgeTest {
         cache.release(leaseTimeout.lease, reusable = timeoutState.isReusableOnDestroy(isFinishing = true))
         assertTrue(handles[0].destroyed)
 
-        // Confirmed ack before timeout & detach -> release keeps engine warm for reuse.
         val leaseConfirmed = cache.acquire { TestEngineHandle().also(handles::add) }
         var confirmAck: ((Boolean) -> Unit)? = null
         val confirmedState = AutofillPendingRequestState(scheduler = engineScheduler, parkTimeoutMs = 250L) {
@@ -800,7 +775,6 @@ class SystemFillBridgeTest {
 
     @Test
     fun getPendingFillRequestDistinguishesActiveParkedAndNullStates() {
-        // 1. Missing sessionPort -> null.
         val noSessionHandler = SystemFillBridgeHandler(settingsPort = FakeSettingsPort(), sessionPort = null)
         assertEquals(DispatchResult.Success(null), noSessionHandler.dispatch("getPendingFillRequest", null))
 
@@ -829,15 +803,12 @@ class SystemFillBridgeTest {
         }
         val handler = SystemFillBridgeHandler(settingsPort = FakeSettingsPort(), sessionPort = session)
 
-        // 2. Active request -> existing map + state:"active".
         val activeResp = handler.dispatch("getPendingFillRequest", null) as DispatchResult.Success
-        @Suppress("UNCHECKED_CAST")
-        val activeMap = activeResp.value as Map<String, Any?>
+        val activeMap = activeResp.value as Map<*, *>
         assertEquals("active", activeMap["state"])
         assertEquals(AutofillIntentContract.MODE_AUTOFILL, activeMap["mode"])
         assertEquals("com.example.app", activeMap["appId"])
 
-        // 3. Missing or empty mode while active -> null (must not report active or parked).
         val savedMap = currentMap
         currentMap = null
         assertEquals(DispatchResult.Success(null), handler.dispatch("getPendingFillRequest", null))
@@ -845,7 +816,6 @@ class SystemFillBridgeTest {
         assertEquals(DispatchResult.Success(null), handler.dispatch("getPendingFillRequest", null))
         currentMap = savedMap
 
-        // 4. Finishing or destroyed while active -> null.
         isFinishing = true
         assertEquals(DispatchResult.Success(null), handler.dispatch("getPendingFillRequest", null))
         isFinishing = false
@@ -853,12 +823,10 @@ class SystemFillBridgeTest {
         assertEquals(DispatchResult.Success(null), handler.dispatch("getPendingFillRequest", null))
         isDestroyed = false
 
-        // 5. Legitimately parked after markDoneAndNotifyPark (not finishing/destroyed) -> {state:"parked"}.
         state.markDoneAndNotifyPark {}
         val parkedResp = handler.dispatch("getPendingFillRequest", null) as DispatchResult.Success
         assertEquals(mapOf("state" to "parked"), parkedResp.value)
 
-        // 6. Finishing or destroyed while parked -> null.
         isFinishing = true
         assertEquals(DispatchResult.Success(null), handler.dispatch("getPendingFillRequest", null))
         isFinishing = false
@@ -866,15 +834,12 @@ class SystemFillBridgeTest {
         assertEquals(DispatchResult.Success(null), handler.dispatch("getPendingFillRequest", null))
         isDestroyed = false
 
-        // 7. Non-reusable disposition while !hasPending -> null (not parked).
         state.markNonReusable()
         assertEquals(DispatchResult.Success(null), handler.dispatch("getPendingFillRequest", null))
 
-        // 8. New request restores active state.
         state.onNewRequest()
         val restoredResp = handler.dispatch("getPendingFillRequest", null) as DispatchResult.Success
-        @Suppress("UNCHECKED_CAST")
-        val restoredMap = restoredResp.value as Map<String, Any?>
+        val restoredMap = restoredResp.value as Map<*, *>
         assertEquals("active", restoredMap["state"])
         assertEquals(AutofillIntentContract.MODE_AUTOFILL, restoredMap["mode"])
     }

@@ -35,7 +35,6 @@ class EqualChoiceRow extends MultiChildRenderObjectWidget {
 
 class _EqualChoiceRowParentData extends ContainerBoxParentData<RenderBox> {}
 
-/// Render box laying out choice grid rows at uniform width and height in one pass.
 class RenderEqualChoiceRow extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _EqualChoiceRowParentData>,
@@ -168,7 +167,6 @@ class RenderEqualChoiceRow extends RenderBox
       defaultPaint(context, offset);
 }
 
-/// Miniature preview artwork for a theme color palette option.
 class PaletteChoicePreview extends StatelessWidget {
   const PaletteChoicePreview({
     super.key,

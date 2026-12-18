@@ -154,7 +154,6 @@ fn create_vault_validated_rejects_invalid_input_without_mutating_state_and_prese
     );
     assert!(core.with(|state| state.creation.is_none()));
 
-    // Control characters and >4096-byte names are still enforced by kdbx::normalized_name on create.
     let bad_control = core
         .create_vault_validated(
             "Bad\u{0000}Name",
@@ -207,7 +206,6 @@ fn create_vault_validated_normalizes_whitespace_remote_folder_and_starts_local_c
     ));
     let _ = core.lock();
 
-    // Missing connection ID still delegates after normalizing whitespace folder to '/'.
     let remote_reply = core
         .create_vault_validated(
             "Synthetic",
@@ -289,7 +287,6 @@ fn verify_vault_phase_retains_references_and_cleans_up_when_locked_before_verifi
         panic!("expected readback");
     };
 
-    // Simulate lock occurring after readback starts; lock must release the created vault reference.
     let lock_reply = core.lock();
     assert!(lock_reply.effects.contains(&Effect::ReleaseReference {
         reference: "vault-ref-1".into(),
@@ -409,7 +406,6 @@ fn advance_creation_verify_phase_retains_references_under_state_and_revokes_on_l
                 .is_some_and(|create| matches!(create.phase, Phase::VerifyVault { .. }))
     }));
 
-    // Revoking during out-of-lock verification removes the token and leaves reference cleanup to the caller.
     let revoked_refs = core.with(|state| {
         let mut reply = Reply::default();
         let refs = state.revoke_creation(&mut reply);

@@ -6,7 +6,6 @@ import '../ui/glyphs.dart' show Glyph, GlyphIcon;
 import '../ui/ui.dart';
 import 'remote_sources_controller.dart' show RemoteFolderPick;
 
-/// Location selector row for choosing local or remote destination during vault creation.
 class CreateLocationPicker extends StatelessWidget {
   const CreateLocationPicker({
     super.key,
@@ -97,7 +96,6 @@ class CreateLocationPicker extends StatelessWidget {
   ];
 }
 
-/// Password or confirmation field with visibility toggle for vault creation.
 class CreateSecretField extends StatelessWidget {
   const CreateSecretField({
     super.key,
@@ -152,7 +150,6 @@ class CreateSecretField extends StatelessWidget {
   );
 }
 
-/// Key-file generation switch, live pending filename hint, and custody notice.
 class CreateKeyFileSection extends StatelessWidget {
   const CreateKeyFileSection({
     super.key,
@@ -213,7 +210,6 @@ class CreateKeyFileSection extends StatelessWidget {
   }
 }
 
-/// Creation error message and submit/cancel action buttons.
 class CreateActionFooter extends StatelessWidget {
   const CreateActionFooter({
     super.key,

@@ -10,23 +10,18 @@ class WorkspaceTextLayoutCache {
   int _computations = 0;
   int _hits = 0;
 
-  /// Number of [TextPainter] measurement passes executed on cache misses.
   int get computations => _computations;
 
-  /// Number of measurements satisfied directly from the cache.
   int get hits => _hits;
 
-  /// Number of cached layout entries currently stored.
   int get length => _entries.length;
 
-  /// Clears all cached measurements and resets telemetry counters.
   void clear() {
     _entries.clear();
     _computations = 0;
     _hits = 0;
   }
 
-  /// Checks whether [text] exceeds [maxLines] within [maxWidth], caching results.
   bool exceedsMaxLines({
     required String text,
     required int maxLines,
@@ -132,7 +127,6 @@ class WorkspaceTextLayoutCache {
 
 enum _LayoutKind { overflow, emailFit }
 
-/// Scoped [WorkspaceTextLayoutCache] bound to an unlocked workspace lifetime.
 class WorkspaceTextLayoutScope extends InheritedWidget {
   const WorkspaceTextLayoutScope({
     super.key,
@@ -142,7 +136,6 @@ class WorkspaceTextLayoutScope extends InheritedWidget {
 
   final WorkspaceTextLayoutCache cache;
 
-  /// Returns the enclosing [WorkspaceTextLayoutCache], if any.
   static WorkspaceTextLayoutCache? maybeOf(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<WorkspaceTextLayoutScope>()
       ?.cache;
@@ -152,7 +145,6 @@ class WorkspaceTextLayoutScope extends InheritedWidget {
       !identical(cache, oldWidget.cache);
 }
 
-/// Returns whether [text] exceeds [maxLines] at [maxWidth] using [cache].
 bool textExceedsMaxLines({
   required String text,
   required int maxLines,
@@ -172,7 +164,6 @@ bool textExceedsMaxLines({
   locale: locale,
 );
 
-/// Fits [username] within [maxWidth] using middle truncation for emails.
 String fitEmailUsername({
   required String username,
   required double maxWidth,

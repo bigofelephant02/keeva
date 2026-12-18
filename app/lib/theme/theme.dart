@@ -43,7 +43,6 @@ class KeevaTokens extends ThemeExtension<KeevaTokens> {
 /// 配色主题（design/tokens.json）。增强对比不随主题改变。
 enum KColorStyle { ocean, violet, emerald, terracotta, amber, berry }
 
-/// 表面材质与配色、身份图标分别选择。
 enum KSurfaceMaterial { liquid, standard }
 
 enum KIconPack { mingcute, solar, phosphor, hugeicons }
@@ -184,7 +183,6 @@ ThemeData keevaTheme({
   KColorStyle style = KColorStyle.ocean,
   KSurfaceMaterial surfaceMaterial = KSurfaceMaterial.liquid,
   KIconPack iconPack = KIconPack.mingcute,
-  // 字体族：null 用平台默认（Apple 系统字体）。按平台选择由调用方决定。
   String? fontFamily,
   List<String>? fontFamilyFallback,
   TargetPlatform? platform,
@@ -325,7 +323,6 @@ ThemeData keevaTheme({
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      // H5 .field input:disabled{background:var(--navigation)}。
       fillColor: WidgetStateColor.resolveWith(
         (s) => s.contains(WidgetState.disabled) ? c.containerHigh : c.container,
       ),
@@ -337,7 +334,6 @@ ThemeData keevaTheme({
       border: border(c.outline),
       enabledBorder: border(c.outline),
       focusedBorder: border(c.primary, KStroke.focus),
-      // 禁用时保留 --line 描边，不显示焦点色。
       disabledBorder: border(c.outline),
       errorBorder: border(c.error),
     ),
@@ -347,12 +343,10 @@ ThemeData keevaTheme({
         borderRadius: BorderRadius.circular(KRadius.dialog),
       ),
     ),
-    // 对应 H5 .popover：1px 描边、大圆角、浅阴影，不用 Material 的深色投影。
     menuTheme: MenuThemeData(
       style: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(c.surface),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        // Material elevation 的投影边缘紧、发硬，和 H5 的大模糊软阴影不像；菜单只保留 1px 描边。
         elevation: const WidgetStatePropertyAll(0),
         shadowColor: const WidgetStatePropertyAll(Colors.transparent),
         side: WidgetStatePropertyAll(BorderSide(color: c.outline)),
@@ -364,7 +358,6 @@ ThemeData keevaTheme({
         padding: const WidgetStatePropertyAll(EdgeInsets.all(KSpace.sm)),
       ),
     ),
-    // 对应 H5 .rail [data-tip]：--surface 底、1px --line、6 圆角、很浅的软阴影，不用 Material 深灰提示框。
     tooltipTheme: TooltipThemeData(
       waitDuration: KDurations.tooltip,
       padding: const EdgeInsets.symmetric(

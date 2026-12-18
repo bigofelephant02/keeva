@@ -280,7 +280,6 @@ pub enum Outcome {
         result: Result<Zeroizing<String>, WebAuthError>,
     },
     Woke,
-    /// Carries an optional validated OS error detail alongside a receipt `Outcome`.
     WithSystemError {
         outcome: Box<Outcome>,
         system_error: Option<SystemErrorDetail>,
@@ -288,7 +287,6 @@ pub enum Outcome {
 }
 
 impl Outcome {
-    /// Wraps `self` with a validated `SystemErrorDetail` when present.
     pub fn with_system_error(self, system_error: Option<SystemErrorDetail>) -> Self {
         let (inner, existing) = self.into_parts();
         match system_error.or(existing) {

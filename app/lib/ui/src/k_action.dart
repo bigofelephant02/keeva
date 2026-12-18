@@ -22,7 +22,6 @@ part 'k_choice.dart';
 part 'k_list_action.dart';
 part 'k_selection.dart';
 
-/// 按钮种类。用枚举而不是字符串，打错会编译失败。
 enum KButtonKind {
   primary,
   tonal,
@@ -55,8 +54,13 @@ class _KPressable extends StatefulWidget {
   final String? semanticLabel;
   final bool? selected;
 
-  /// (hovered, pressed, keyboardFocused)
-  final Widget Function(BuildContext, bool, bool, bool) builder;
+  final Widget Function(
+    BuildContext context,
+    bool hovered,
+    bool pressed,
+    bool keyboardFocused,
+  )
+  builder;
 
   @override
   State<_KPressable> createState() => _KPressableState();
@@ -184,7 +188,6 @@ LinearGradient? _stateGradient(
   );
 }
 
-/// 表面与焦点描边。焦点用独立描边，不和选中色共用。
 Widget _surface({
   required KUi ui,
   required Color fill,

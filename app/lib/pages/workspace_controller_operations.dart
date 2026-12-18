@@ -13,8 +13,6 @@ const int kWorkspaceNavigationDepth = 255;
 
 const _unexpectedOperationErrorText = '操作失败，请稍后重试';
 
-/// Maps operation errors to user-facing feedback, preserving silent save-block
-/// suppression when [suppressBlockedSave] is true.
 String? workspaceOperationErrorText(
   Object error, {
   bool suppressBlockedSave = false,
@@ -27,7 +25,6 @@ String? workspaceOperationErrorText(
   _ => _unexpectedOperationErrorText,
 };
 
-/// Result of initializing the workspace session and optional draft recovery.
 class WorkspaceStartOutcome {
   const WorkspaceStartOutcome({
     this.start,
@@ -44,7 +41,6 @@ class WorkspaceStartOutcome {
   final OpenErrorView? error;
 }
 
-/// Result of querying a workspace browse page.
 class WorkspaceBrowseOutcome {
   const WorkspaceBrowseOutcome({
     this.page,
@@ -59,7 +55,6 @@ class WorkspaceBrowseOutcome {
   final OpenErrorView? error;
 }
 
-/// Result of polling host save-block and library-settings projections.
 class WorkspaceHostPollResult {
   const WorkspaceHostPollResult({
     this.saveBlock,
@@ -76,7 +71,6 @@ class WorkspaceHostPollResult {
   final String? errorMessage;
 }
 
-/// Loads initial workspace metadata, library settings, and any resumable draft.
 WorkspaceStartOutcome loadWorkspaceStart() {
   try {
     final start = workspaceStart(navigationDepth: kWorkspaceNavigationDepth);
@@ -103,7 +97,6 @@ WorkspaceStartOutcome loadWorkspaceStart() {
   }
 }
 
-/// Queries Rust browse projection and extracts any matching selected entry.
 WorkspaceBrowseOutcome queryWorkspaceBrowse({
   required String session,
   required BrowseScopeView scope,
@@ -137,7 +130,6 @@ WorkspaceBrowseOutcome queryWorkspaceBrowse({
   }
 }
 
-/// Polls host-driven save-block status and library settings changes.
 WorkspaceHostPollResult pollWorkspaceHostChanges({
   required WorkspaceStartView? start,
   required SaveBlockKindView? currentBlock,
@@ -185,7 +177,6 @@ Future<void> rememberWorkspaceScope({
   }
 }
 
-/// Toggles entry favorite state in Rust and validates the session on completion.
 Future<bool> commitWorkspaceFavorite({
   required String session,
   required String entryId,
@@ -208,7 +199,6 @@ Future<bool> commitWorkspaceFavorite({
   }
 }
 
-/// Executes structure undo/redo through [EffectHost] and returns the saved action.
 Future<StructureActionView?> commitWorkspaceStructureUndo({
   required EffectHost host,
   required String session,
@@ -241,7 +231,6 @@ Future<StructureActionView?> commitWorkspaceStructureUndo({
   }
 }
 
-/// Reloads the vault after an external-modification or uncertain save block.
 Future<void> reloadWorkspaceAfterBlock({
   required EffectHost host,
   required String session,
@@ -257,7 +246,6 @@ Future<void> reloadWorkspaceAfterBlock({
   }
 }
 
-/// Saves [draft] via [EffectHost] and returns Rust's post-save resolution.
 Future<PostSaveResolution?> commitWorkspaceDraftSave({
   required EffectHost host,
   required String session,

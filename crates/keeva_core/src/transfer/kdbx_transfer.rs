@@ -599,7 +599,6 @@ mod tests {
             entry.id()
         };
 
-        // Nested groups
         let sub_id = {
             let mut root = db.root_mut();
             let mut work = root.add_group();
@@ -613,7 +612,6 @@ mod tests {
             cloud.id()
         };
 
-        // Recycle bin with group and entry that MUST be skipped on import & CSV export.
         let bin_id = {
             let mut root = db.root_mut();
             let mut bin = root.add_group();
@@ -641,7 +639,6 @@ mod tests {
         assert!(!is_kdbx_magic(&valid[..6]));
         assert_eq!(preflight_import_kdbx(&valid), Ok(()));
 
-        // KDBX 3.1 -> magic true, preflight UnsupportedVersion.
         let mut v3 = valid.clone();
         v3[8..12].copy_from_slice(&[1, 0, 3, 0]);
         assert!(is_kdbx_magic(&v3));
@@ -650,26 +647,22 @@ mod tests {
             Some(TransferError::UnsupportedVersion)
         );
 
-        // Non-KDBX -> UnrecognizedFormat.
         assert_eq!(
             preflight_import_kdbx(b"not a keepass file at all").err(),
             Some(TransferError::UnrecognizedFormat)
         );
 
-        // Corrupted / truncated -> Corrupted.
         assert_eq!(
             preflight_import_kdbx(&valid[..20]).err(),
             Some(TransferError::Corrupted)
         );
 
-        // Oversized -> TooLarge.
         let huge = vec![0u8; MAX_DATABASE_BYTES + 1];
         assert_eq!(
             preflight_import_kdbx(&huge).err(),
             Some(TransferError::TooLarge)
         );
 
-        // Excessive AES rounds -> ResourceLimit without running KDF.
         let marker = [0x05, 1, 0, 0, 0, b'R', 8, 0, 0, 0];
         let at = valid
             .windows(marker.len())
@@ -717,7 +710,6 @@ mod tests {
         let parsed = parse_import_kdbx(&encrypted, PASSWORD, Some(&canonical_kf), 0).unwrap();
         assert_eq!(parsed.format, ImportFormat::Kdbx);
         assert_eq!(parsed.hint, ImportSourceHint::Kdbx);
-        // 1 root entry + 1 entry in Work/Cloud; Recycle Bin entries skipped.
         assert_eq!(parsed.entry_count(), 2);
         assert_eq!(parsed.group_count(), 2); // Work, Cloud (Recycle Bin skipped)
         assert_eq!(parsed.attachment_count(), 1);
@@ -754,7 +746,6 @@ mod tests {
         assert!(!acct.protected);
         assert_eq!(acct.value.as_str(), "Checking");
 
-        // Recycle-bin-only DB -> EmptySource.
         let mut recycled_only = cheap_db(1);
         let bin_id = {
             let mut root = recycled_only.root_mut();
@@ -870,7 +861,6 @@ mod tests {
         assert_eq!(reopened.attachment_count(), 1);
         assert_eq!(reopened.root_entries[0].password.as_str(), "root-pass");
 
-        // Also reopen independently without keyfile -> must fail, and verify via kdbx::read when no keyfile.
         let exported_pw_only = export_kdbx4(&db_v40, &digest, None, 0).unwrap();
         let independent = crate::kdbx::read(&exported_pw_only, PASSWORD).unwrap();
         let orig_entry = independent.entry(orig_entry_id).unwrap();
@@ -967,19 +957,16 @@ mod tests {
             b"PEMDATA"
         );
 
-        // Nested group inserted recursively with fresh UUID.
         let sub_group = target_group.groups().next().unwrap();
         assert_eq!(sub_group.name, "SubFolder");
         assert_ne!(sub_group.id(), existing_group_id);
         assert_eq!(sub_group.entries().count(), 1);
 
-        // Existing items completely untouched.
         assert_eq!(
             dest_db.entry(existing_entry_id).unwrap().get_title(),
             Some(existing_title.as_str())
         );
 
-        // Oversized import exceeding MAX_PARSE_BYTES fails with WriteError::ResourceLimit without touching db.
         let entry_count_before = dest_db.num_entries();
         let group_count_before = dest_db.num_groups();
         let giant_plan = ImportPlan {

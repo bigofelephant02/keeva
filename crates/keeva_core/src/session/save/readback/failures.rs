@@ -363,7 +363,6 @@ impl Core {
             .vault(Some(save.library.clone()))
             .reason(Some(DiagnosticReason::UncertainCandidate)),
         );
-        // Keep the draft intact and block further writes until the user explicitly reloads or discards.
         save.finish(state, reply, same_epoch.then_some(Error::OutcomeUncertain));
     }
 

@@ -96,7 +96,6 @@ impl Core {
             if vault.pending_export.is_some() {
                 return Err(OpenError::Busy);
             }
-            // B3b/B4 integration: migrate Effect::PickSaveFile.suggested_name to Option<String>.
             let suggested_name = suggested_name(&source.name).unwrap_or_default();
             let op_id = self.diagnostics.next_op_id();
             let vault_id = state.access.target.as_ref().map(|v| v.id.clone());

@@ -11,7 +11,6 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde::{Deserialize, Serialize};
 
-/// 最近列表的条目上限。
 pub const MAX_RECENT_VAULTS: usize = 5;
 
 const FILE_NAME: &str = "access-v2.json";
@@ -44,7 +43,6 @@ impl UnavailableReason {
     pub fn actions(self) -> &'static [RecoveryAction] {
         use RecoveryAction::*;
         match self {
-            // 移除由最近列表每行的移除按钮提供（ui.md「欢迎与解锁」），这里不重复。
             Self::NotFound | Self::Unreadable => &[Retry, ChooseOther],
             Self::PermissionDenied => &[Reauthorize, ChooseOther],
             Self::AuthExpired => &[Reauthorize, OpenOfflineCache, ChooseOther],
@@ -53,7 +51,6 @@ impl UnavailableReason {
     }
 }
 
-/// 最近列表中的一条记录。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RecentVault {
     /// Rust 签发的稳定库标识。
@@ -218,7 +215,6 @@ pub(crate) struct RemovedConnectionVaults {
     pub(crate) quick_unlock_accounts: Vec<String>,
 }
 
-/// 线程安全的最近列表和设备登记。
 pub struct RecentVaults {
     dir: PathBuf,
     clock: Arc<dyn crate::Clock>,
@@ -531,7 +527,6 @@ pub(crate) mod tests {
         let (reloaded, corrupted) = load_recent(dir.clone());
         assert!(!corrupted);
         assert_eq!(reloaded.startup_selection().unwrap().id, "a");
-        // A missing registration table must not authorize a secure-storage sweep.
         fs::write(dir.join(FILE_NAME), br#"{"vaults":[]}"#).unwrap();
         let (_, corrupted) = load_recent(dir.clone());
         assert!(corrupted);
@@ -993,7 +988,6 @@ pub(crate) mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
-    /// 合成 KDBX 4 文件，低成本 KDF，只用于测试。
     fn synthetic_kdbx() -> Vec<u8> {
         let mut database = keepass::Database::new();
         database.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };

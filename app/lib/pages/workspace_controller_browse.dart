@@ -12,7 +12,6 @@ import 'workspace_controller_scroll.dart';
 import 'workspace_controller_state.dart';
 import 'workspace_models.dart';
 
-/// Owns workspace navigation history, search debounce, selection, and scroll reveal.
 class WorkspaceBrowseCoordinator {
   WorkspaceBrowseCoordinator(this._store, {required this.leaveDraft});
 
@@ -35,7 +34,6 @@ class WorkspaceBrowseCoordinator {
 
   void resetScrollOffset() => _offset = 0;
 
-  /// Loads initial workspace state, browse projection, and optional draft.
   LibrarySettingsView? initialize() {
     _rememberMarker = null;
     _favoriteMarker = null;

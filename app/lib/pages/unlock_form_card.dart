@@ -6,7 +6,6 @@ import '../ui/glyphs.dart' show Glyph, IdentityGlyph;
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 
-/// Password and key-file unlock form card for an accessible vault target.
 class UnlockFormCard extends StatelessWidget {
   const UnlockFormCard({
     super.key,
@@ -128,7 +127,6 @@ class UnlockFormCard extends StatelessWidget {
             )
           : null,
     );
-    // §2.5：已配置时显示，主密码入口始终保留。
     // 宽屏指针模式下未配置时仅隐藏仍占位，避免多库切换跳动；紧凑宽度直接移除避免底部大块空白。
     if (compact) {
       if (quick == null) return const [];

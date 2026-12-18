@@ -1,7 +1,6 @@
 import 'app_settings_navigation.dart';
 import 'workspace_library_settings_views.dart';
 
-/// Guards closing or popping the settings route against duplicate requests.
 class SettingsRouteLeaveGuard {
   bool _leaving = false;
 
@@ -28,7 +27,6 @@ class SettingsRouteLeaveGuard {
   }
 }
 
-/// Computes responsive navigation/detail state transitions on breakpoint changes.
 ({
   SettingsCategory selected,
   LibrarySettingsSection? librarySection,
@@ -71,7 +69,6 @@ syncSettingsLayout({
   );
 }
 
-/// Computes next selection state when opening a category on compact or wide layout.
 ({
   SettingsCategory selected,
   LibrarySettingsSection? librarySection,

@@ -680,7 +680,6 @@ fn import_and_export_vault_menu_permissions_match_session_and_writability() {
             .enabled
     );
 
-    // Settings window disables workspace import/export.
     let settings = unlocked.menu_snapshot(Context {
         window: "settings".into(),
         session: Some(session.clone()),
@@ -703,7 +702,6 @@ fn import_and_export_vault_menu_permissions_match_session_and_writability() {
             .enabled
     );
 
-    // Draft open disables importVault, leaves exportVault enabled.
     let draft_view = unlocked
         .begin_draft(
             &session,
@@ -734,7 +732,6 @@ fn import_and_export_vault_menu_permissions_match_session_and_writability() {
         .discard_draft(&session, &draft_view.revision)
         .unwrap();
 
-    // Read-only vault disables importVault, keeps exportVault enabled.
     unlocked.with(|s| {
         s.access.target.as_mut().unwrap().read_only = true;
     });

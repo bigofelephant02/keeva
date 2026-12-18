@@ -108,7 +108,6 @@ class SafFilesTest {
             ),
             withInode,
         )
-        // Same authority, docId, dev, ino remains identical regardless of external size/mtime changes.
         assertEquals(
             withInode,
             formatFileIdentity(
@@ -158,7 +157,6 @@ class SafFilesTest {
 
     @Test
     fun boundedFileReaderUsesSizeHintToRejectEarlyAndPreSizeOneBuffer() {
-        // Oversize hint: rejected before reading a single byte.
         val neverRead = object : InputStream() {
             override fun read(): Int = error("must not read")
             override fun read(b: ByteArray, off: Int, len: Int): Int = error("must not read")
@@ -167,13 +165,11 @@ class SafFilesTest {
 
         val payload = ByteArray(200_000) { (it % 241).toByte() }
         assertArrayEquals(payload, BoundedFileReader.read(ByteArrayInputStream(payload), 300_000L, 200_000L))
-        // Hint smaller than the stream: buffer grows, limit still enforced.
         assertArrayEquals(payload, BoundedFileReader.read(ByteArrayInputStream(payload), 300_000L, 10L))
         assertEquals(
             "tooLarge",
             assertThrowsFileOp { BoundedFileReader.read(ByteArrayInputStream(payload), 100L, 10L) }.code,
         )
-        // Hint larger than the stream: result is trimmed to the actual length.
         assertArrayEquals(
             byteArrayOf(1, 2, 3),
             BoundedFileReader.read(ByteArrayInputStream(byteArrayOf(1, 2, 3)), 10L, 9L),
@@ -197,25 +193,21 @@ class SafFilesTest {
             }
         }
 
-        // Exact sizeHint <= maxBytes must pre-allocate exact sizeHint (not hint + 1) and return directly.
         val exactRead = BoundedFileReader.read(trackingStream(payload), 300_000L, exactLen.toLong())
         assertArrayEquals(payload, exactRead)
         assertEquals(listOf(exactLen), observedBufSizes.distinct())
 
-        // Exact sizeHint == maxBytes with exact payload succeeds without extra buffer.
         observedBufSizes.clear()
         val exactAtLimit = BoundedFileReader.read(trackingStream(payload), exactLen.toLong(), exactLen.toLong())
         assertArrayEquals(payload, exactAtLimit)
         assertEquals(listOf(exactLen), observedBufSizes.distinct())
 
-        // Untrusted sizeHint == maxBytes when actual stream has 1 byte past max must still probe and fail tooLarge.
         val oneOver = ByteArray(exactLen + 1) { 7 }
         assertEquals(
             "tooLarge",
             assertThrowsFileOp { BoundedFileReader.read(ByteArrayInputStream(oneOver), exactLen.toLong(), exactLen.toLong()) }.code,
         )
 
-        // sizeHint == 0 edge cases (empty, within max, over max, maxBytes == 0).
         assertArrayEquals(ByteArray(0), BoundedFileReader.read(ByteArrayInputStream(ByteArray(0)), 10L, 0L))
         assertArrayEquals(byteArrayOf(4, 5), BoundedFileReader.read(ByteArrayInputStream(byteArrayOf(4, 5)), 10L, 0L))
         assertEquals(
@@ -371,7 +363,6 @@ class SafFilesTest {
             pendingPickerCallback = onResult
         }
 
-        // Concurrent picker request is rejected immediately with "io".
         var firstResult: Result<Map<String, Any?>?>? = null
         var secondResult: Result<Map<String, Any?>?>? = null
         service.pickOpenFile(listOf("kdbx")) { firstResult = it }
@@ -380,7 +371,6 @@ class SafFilesTest {
         assertNull(firstResult)
         assertEquals("io", (secondResult?.exceptionOrNull() as? FileOpException)?.code)
 
-        // Complete first request with picked URI.
         pendingPickerCallback?.invoke(uri)
         val picked = firstResult?.getOrNull()
         assertNotNull(picked)
@@ -389,14 +379,12 @@ class SafFilesTest {
         assertNull(picked?.get("directory"))
         assertEquals(true, picked?.get("writable"))
 
-        // Subsequent picker cancellation returns null cleanly.
         var cancelResult: Result<Map<String, Any?>?>? = null
         service.pickOpenFile(listOf("kdbx")) { cancelResult = it }
         pendingPickerCallback?.invoke(null)
         assertTrue(cancelResult!!.isSuccess)
         assertNull(cancelResult.getOrNull())
 
-        // Read file returns bounded bytes and identity.
         var readResult: Result<Map<String, Any?>>? = null
         service.readFile(uri, 1024L) { readResult = it }
         val readMap = readResult!!.getOrThrow()
@@ -407,7 +395,6 @@ class SafFilesTest {
         )
         assertEquals(true, readMap["writable"])
 
-        // Invalid reference and over-limit checks.
         var invalidRead: Result<Map<String, Any?>>? = null
         service.readFile("file:///not-saf", 1024L) { invalidRead = it }
         assertEquals("invalidReference", (invalidRead?.exceptionOrNull() as? FileOpException)?.code)
@@ -416,7 +403,6 @@ class SafFilesTest {
         service.readFile(uri, 4L) { tooLargeRead = it }
         assertEquals("tooLarge", (tooLargeRead?.exceptionOrNull() as? FileOpException)?.code)
 
-        // Release permission.
         var releaseResult: Result<Unit>? = null
         service.releaseReference(uri) { releaseResult = it }
         assertTrue(releaseResult!!.isSuccess)
@@ -448,13 +434,11 @@ class SafFilesTest {
             onResult(nextUri)
         }
 
-        // Non-empty target from picker fails with alreadyExists.
         nextUri = nonEmptyUri
         var nonEmptyPick: Result<Map<String, Any?>?>? = null
         service.pickSaveFile("existing.kdbx", listOf("kdbx")) { nonEmptyPick = it }
         assertEquals("alreadyExists", (nonEmptyPick?.exceptionOrNull() as? FileOpException)?.code)
 
-        // Valid 0-byte target issues grant with destinationIdentity; duplicate pick issues distinct grant for Rust.
         nextUri = newUri
         var savePick1: Result<Map<String, Any?>?>? = null
         service.pickSaveFile("new.kdbx", listOf("kdbx")) { savePick1 = it }
@@ -473,13 +457,11 @@ class SafFilesTest {
         assertEquals(saveMap1["destinationIdentity"], saveMap2["destinationIdentity"])
         service.discardSaveGrant(grant2SameUri) {}
 
-        // Discard deletes the 0-byte placeholder and releases URI for reuse.
         var discardResult: Result<Unit>? = null
         service.discardSaveGrant(grant1) { discardResult = it }
         assertTrue(discardResult!!.isSuccess)
         assertTrue(transport.deletedUris.contains(newUri))
 
-        // Re-create placeholder and write new file.
         transport.putFile(
             uri = newUri,
             displayName = "new.kdbx",
@@ -506,7 +488,6 @@ class SafFilesTest {
         assertArrayEquals(expectedCopy, transport.readBytes(newUri))
         assertArrayEquals(ByteArray(payload.size), payload)
 
-        // Grant is single-use.
         var reuseResult: Result<Map<String, Any?>>? = null
         service.writeNewFile(grant2, byteArrayOf(1)) { reuseResult = it }
         assertEquals("notFound", (reuseResult?.exceptionOrNull() as? FileOpException)?.code)
@@ -528,7 +509,6 @@ class SafFilesTest {
             onResult(targetUri)
         }
 
-        // Pre-open error on atomicReplace -> notFound / permissionDenied.
         val missingUri = "content://com.android.externalstorage.documents/document/primary%3Amissing.kdbx"
         val missingPayload = byteArrayOf(5, 6)
         var missingResult: Result<Map<String, Any>?>? = null
@@ -543,7 +523,6 @@ class SafFilesTest {
         assertEquals("permissionDenied", (deniedResult?.exceptionOrNull() as? FileOpException)?.code)
         assertArrayEquals(byteArrayOf(0, 0), deniedPayload)
 
-        // Write error after writeStarted -> outcomeUncertain.
         transport.failNextWriteWith = IOException("disk full", TestPosixException(28))
         val replacePayload = byteArrayOf(9, 10, 11)
         var uncertainResult: Result<Map<String, Any>?>? = null
@@ -553,7 +532,6 @@ class SafFilesTest {
         assertEquals(mapOf("domain" to "posix", "code" to 28), uncertainErr?.systemError)
         assertArrayEquals(byteArrayOf(0, 0, 0), replacePayload)
 
-        // writeNewFile failure paths: non-empty target -> alreadyExists, pre-open -> notFound, post-write -> outcomeUncertain.
         val nonEmptyWriteUri = "content://com.android.externalstorage.documents/document/primary%3Anonempty-new.kdbx"
         val zeroWriteUri = "content://com.android.externalstorage.documents/document/primary%3Azero-new.kdbx"
         transport.putFile(
@@ -602,7 +580,6 @@ class SafFilesTest {
         assertEquals(mapOf("domain" to "posix", "code" to 5), failWriteErr?.systemError)
         assertArrayEquals(byteArrayOf(0, 0), failWritePayload)
 
-        // Successful atomicReplace returns updated identity and zeroizes caller bytes.
         val updatedIdentity = FileIdentityValue("com.android.externalstorage.documents", "primary:target.kdbx:8:10")
         transport.nextWriteIdentity = updatedIdentity
         val okPayload = "replaced-content".encodeToByteArray()
@@ -639,7 +616,6 @@ class SafFilesTest {
             "credential",
             "session",
         )
-        // Ensures test identifiers themselves also stay clean.
         for (word in banned) {
             assertFalse(javaClass.simpleName.lowercase().contains(word))
         }
@@ -749,7 +725,6 @@ class SafFilesTest {
             pickerGateway = SafPickerGateway { _, onResult -> onResult(null) },
         )
         try {
-            // 1. Two readFile calls execute concurrently (barrier passes).
             val r1 = java.util.concurrent.CountDownLatch(1)
             val r2 = java.util.concurrent.CountDownLatch(1)
             var res1: Result<Map<String, Any?>>? = null
@@ -761,21 +736,18 @@ class SafFilesTest {
             assertTrue(requireNotNull(res1).isSuccess)
             assertTrue(requireNotNull(res2).isSuccess)
 
-            // 2. While mut-1 is blocked, mut-2 waits serially AND readFile still completes concurrently.
             val m1 = java.util.concurrent.CountDownLatch(1)
             val m2 = java.util.concurrent.CountDownLatch(1)
             service.atomicReplace(uri1, "mut-1".encodeToByteArray()) { m1.countDown() }
             assertTrue(writeEntered.await(3, java.util.concurrent.TimeUnit.SECONDS))
             service.atomicReplace(uri2, "mut-2".encodeToByteArray()) { m2.countDown() }
 
-            // Non-barrier read on another URI must not be blocked behind mut-1.
             val otherUri = "content://com.android.externalstorage.documents/document/primary%3Ar3.kdbx"
             base.putFile(otherUri, "r3.kdbx", "three".encodeToByteArray(), true, null)
             val r3 = java.util.concurrent.CountDownLatch(1)
             service.readFile(otherUri, 1024L) { r3.countDown() }
             assertTrue("readFile must not block behind mutating operation", r3.await(2, java.util.concurrent.TimeUnit.SECONDS))
 
-            // mut-2 must not have started while mut-1 is still in flight.
             assertEquals(listOf("mut-1"), mutationOrder.toList())
             releaseWrite.countDown()
             assertTrue(m1.await(3, java.util.concurrent.TimeUnit.SECONDS))

@@ -184,7 +184,6 @@ test('real WASM classify_field_role matches forms.js inspectForm policy across d
     }
   }
 
-  // Malformed buffer framing returns -1 cleanly.
   const inputPtr = api.noise_input();
   new Uint8Array(api.memory.buffer, inputPtr, 4).set([10, 0, 0x41, 0x42]);
   assert.equal(api.classify_field_role(4), -1);

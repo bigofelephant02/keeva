@@ -1,4 +1,3 @@
-// View builders and DOM shell shared by KeevaUI across the popup and content shadow root.
 (() => {
   'use strict';
   const fieldNames = { username: '用户名', password: '密码', usernamePassword: '用户名和密码', totp: '验证码' };

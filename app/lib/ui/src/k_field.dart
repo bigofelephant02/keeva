@@ -7,7 +7,6 @@ import '../../theme/theme.dart';
 import 'k_context.dart';
 import 'k_surface.dart' show KGlassSurface, KSurfaceGradient;
 
-/// 编辑中的输入框更新了撤销或重做状态。
 class KTextHistoryChanged extends Notification {
   const KTextHistoryChanged();
 }
@@ -336,8 +335,6 @@ class _KInputSurfaceState extends State<KInputSurface> {
                     enableIMEPersonalizedLearning: false,
                     contextMenuBuilder:
                         widget.contextMenuBuilder ?? _defaultContextMenu,
-                    // collapsed 只清掉 border；其余状态边框为 null 时会用主题的
-                    // focusedBorder 补上，在外框里再画一圈内框。这里全部显式关掉。
                     // 不用 InputDecorator：它在 macOS 系统字体下按基线把文字区下推约 4，光标偏下。
                     decoration: null,
                   ),

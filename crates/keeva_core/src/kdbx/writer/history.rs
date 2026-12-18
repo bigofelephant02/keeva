@@ -67,7 +67,6 @@ impl HistoryLimits {
 }
 
 fn snapshot_size(entry: &EntryRef<'_>) -> usize {
-    // Match the legacy KDBX history limits, using decoded resource sizes.
     let field_bytes = entry
         .fields
         .iter()

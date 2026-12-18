@@ -258,8 +258,6 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
   }) async {
     if (_busy || !_isActiveGeneration(generation)) return;
     setState(() => _busy = true);
-    // Core releases credentials via JNI inside the host; Dart only forwards the
-    // entry token and explicit confirmation and handles the completion status.
     final completion = await widget.bridge.completeFill(
       entryToken: entryToken,
       title: title,

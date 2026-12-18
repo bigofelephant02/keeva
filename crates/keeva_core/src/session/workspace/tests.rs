@@ -126,7 +126,6 @@ fn index_builds_lazily_once_per_snapshot_across_queries_and_pref_updates() {
     assert_eq!(all.total, 2);
     let alpha_id = all.entries[0].id.clone();
 
-    // Repeated browse, start, remember, and favorite mutations reuse the same snapshot index.
     let _ = core.workspace_start(3).unwrap();
     let _ = core
         .workspace_browse(
@@ -270,7 +269,6 @@ fn verified_save_clears_browse_index_and_stale_snapshot_rebuilds() {
             .any(|event| matches!(event, Event::Save(save::Event::Saved { .. })))
     );
 
-    // Verified commit immediately clears browse_index to None before any browse call.
     let saved_snapshot = core.with(|state| {
         let unlocked = state.unlocked.as_ref().unwrap();
         assert_ne!(unlocked.snapshot, old_snapshot);
@@ -294,7 +292,6 @@ fn verified_save_clears_browse_index_and_stale_snapshot_rebuilds() {
     assert_eq!(after_save.total, 1);
     assert_eq!(build_count(), 1);
 
-    // Direct unit mutation of database + snapshot without clearing browse_index still triggers rebuild.
     core.with(|state| {
         let unlocked = state.unlocked.as_mut().unwrap();
         assert_eq!(
@@ -324,7 +321,6 @@ fn verified_save_clears_browse_index_and_stale_snapshot_rebuilds() {
     assert_eq!(after_mutation.total, 1);
     assert_eq!(build_count(), 2);
 
-    // Second query on same mutated snapshot does not rebuild again.
     let start_after = core.workspace_start(1).unwrap();
     assert_eq!(start_after.total_entries, 2);
     assert_eq!(build_count(), 2);

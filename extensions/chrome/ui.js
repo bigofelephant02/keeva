@@ -1,4 +1,3 @@
-// Shared by the action popup and the content script's closed shadow root.
 (() => {
   'use strict';
   const defaultAppearance = {

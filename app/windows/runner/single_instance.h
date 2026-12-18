@@ -13,7 +13,6 @@ inline constexpr wchar_t kSecondaryWindowClassName[] = L"KEEVA_SECONDARY_FLUTTER
 
 UINT ActivateExistingInstanceMessage();
 
-// Per-user single-instance named mutex guard with existing-window activation helper.
 class SingleInstanceGuard {
  public:
   SingleInstanceGuard() = default;

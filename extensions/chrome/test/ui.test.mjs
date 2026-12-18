@@ -4,7 +4,6 @@ import { setImmediate as settle } from 'node:timers/promises';
 import '../ui_views.js';
 import '../ui.js';
 
-// A DOM port for node:test. Events and focus stay inside this test document.
 class TestElement {
   constructor(tag, ownerDocument) {
     this.tag = tag;

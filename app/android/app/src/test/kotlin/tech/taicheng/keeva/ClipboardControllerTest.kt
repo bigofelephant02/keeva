@@ -20,7 +20,6 @@ class ClipboardControllerTest {
         assertEquals(1, driver.clearCalls)
         assertEquals(null, driver.currentText)
 
-        // Second clear with same token must return OWNER_CHANGED without calling clear again.
         assertEquals(ClipboardClearResult.OWNER_CHANGED, controller.clearIfToken(concealedToken))
         assertEquals(1, driver.clearCalls)
 
@@ -74,19 +73,16 @@ class ClipboardControllerTest {
 
         val token = controller.write("synthetic-secret", concealed = true)
 
-        // Null description in background (Android 10+ background restriction) -> FAILED, no clear.
         driver.simulateBackgroundUnreadable = true
         assertEquals(ClipboardClearResult.FAILED, controller.clearIfToken(token))
         assertEquals(0, driver.clearCalls)
         assertEquals("synthetic-secret", driver.currentText)
 
-        // SecurityException reading description -> FAILED, no clear.
         driver.simulateBackgroundUnreadable = false
         driver.readTimestampError = SecurityException("background")
         assertEquals(ClipboardClearResult.FAILED, controller.clearIfToken(token))
         assertEquals(0, driver.clearCalls)
 
-        // Once foreground returns and timestamp is readable, clear succeeds.
         driver.readTimestampError = null
         assertEquals(ClipboardClearResult.CLEARED, controller.clearIfToken(token))
         assertEquals(1, driver.clearCalls)
@@ -147,10 +143,8 @@ class ClipboardControllerTest {
 
         controller.write("synthetic-one", concealed = true)
         val secondToken = controller.write("synthetic-two", concealed = true)
-        // Android coalesces back-to-back writes into a single clip-changed callback.
         driver.flushPendingListener(maxCount = 1)
 
-        // A later external write must still invalidate active ownership immediately.
         driver.simulateExternalWrite("other-app", notifyListener = true)
         driver.simulateBackgroundUnreadable = true
 

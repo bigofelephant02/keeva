@@ -66,7 +66,6 @@ fn resolve_remote_submit_projects_navigation_and_errors_across_flows() {
     let core = Core::new();
     core.start(dir.path().to_owned());
 
-    // 1. AddWebDav succeeds -> navigate to Browser and clear credentials.
     let added = core.resolve_remote_submit(
         &RemoteSubmitKind::AddWebDav,
         &[
@@ -91,7 +90,6 @@ fn resolve_remote_submit_projects_navigation_and_errors_across_flows() {
         }
     );
 
-    // 2. ConnectDropbox cancelled -> no error, navigation unchanged, cancelled=true.
     let cancelled = core.resolve_remote_submit(
         &RemoteSubmitKind::ConnectDropbox,
         &[Event::DropboxAuthCancelled],
@@ -108,7 +106,6 @@ fn resolve_remote_submit_projects_navigation_and_errors_across_flows() {
         }
     );
 
-    // 3. ReauthorizeWebDav modal succeeded -> Close and clear credentials.
     let reauth_ok = core.resolve_remote_submit(
         &RemoteSubmitKind::ReauthorizeWebDav {
             connection_id: "conn-1".into(),
@@ -137,7 +134,6 @@ fn resolve_remote_submit_projects_navigation_and_errors_across_flows() {
         }
     );
 
-    // 4. ReauthorizeWebDav when target stays NetworkUnavailable -> maps UnavailableReason to RemoteError.
     core.with(|s| {
         s.access.target = Some(RecentVault {
             id: "v1".into(),
@@ -182,7 +178,6 @@ fn resolve_remote_submit_projects_navigation_and_errors_across_flows() {
         }
     );
 
-    // 5. OpenVault reports RemoteVaultOpened -> Close; RecoverAccess clears error -> Close.
     let opened = core.resolve_remote_submit(
         &RemoteSubmitKind::OpenVault,
         &[Event::RemoteVaultOpened { id: "v1".into() }],

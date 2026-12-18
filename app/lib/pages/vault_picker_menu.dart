@@ -12,8 +12,6 @@ import '../ui/ui.dart';
 import 'vault_info_panel.dart';
 import 'vault_picker_content.dart';
 
-/// Vault selector trigger, recent-vault popover/sheet menu, and vault info
-/// overlay presenter.
 class VaultPickerMenu extends StatefulWidget {
   const VaultPickerMenu({
     super.key,

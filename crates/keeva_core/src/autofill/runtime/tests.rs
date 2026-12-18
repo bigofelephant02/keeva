@@ -626,8 +626,6 @@ fn failed_revocation_reloads_the_committed_identity_before_retrying() {
     else {
         unreachable!()
     };
-    // A late success for the first write, and an unclaimed success for the
-    // retry, must both leave the in-flight replacement and committed view intact.
     assert!(!host.runtime.report_keychain(
         &host.core,
         &Outcome::KeychainStored {
@@ -670,7 +668,6 @@ fn monotonic_clock_expires_unpaired_link_and_pending_grants_without_wall_advance
     use crate::AccessIntent;
     use keepass::{Database, DatabaseKey, config::KdfConfig, db::fields};
 
-    // 1. Pre-identity pending link expires when monotonic clock reaches ENROLLMENT_MS.
     let clock = Arc::new(FakeClock::new(500));
     let mut pre_identity = Host::with_clock(clock.clone());
     pre_identity.now = 1_000;
@@ -681,7 +678,6 @@ fn monotonic_clock_expires_unpaired_link_and_pending_grants_without_wall_advance
     assert!(pre_identity.has("localIpcClose"));
     assert!(pre_identity.runtime.clients().is_empty());
 
-    // 2. Pending enrollment KeychainPut claim rejects after monotonic ENROLLMENT_MS.
     let clock = Arc::new(FakeClock::new(1_000));
     let mut host = Host::load_with_clock(Identity::generate().unwrap().encode(), clock.clone());
     host.now = 5_000;
@@ -697,7 +693,6 @@ fn monotonic_clock_expires_unpaired_link_and_pending_grants_without_wall_advance
     assert_ne!(host.runtime.claim_write(token, host.now), Some(true));
     assert!(host.runtime.clients().is_empty());
 
-    // 3. Copy grant expires on monotonic clock even when caller `now` stays fixed.
     let mut db = Database::new();
     db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
     {

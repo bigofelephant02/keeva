@@ -1,6 +1,5 @@
 //! KDBX 4.0/4.1 读取。安全边界：文件与密码长度上限、仅 4.0/4.1、
 //! 外层头与 KDF 参数预检（不运行 KDF）、解压载荷与附件总量上限、单文件串行解码。
-//! preflight.rs / payload.rs 自 legacy/crates/vault_kdbx 原样迁入（仅替换错误类型）。
 
 mod keyfile;
 pub(crate) use keyfile::{GeneratedKeyFile, MAX_KEYFILE_BYTES};
@@ -16,15 +15,11 @@ use keepass::{
     db::{DatabaseOpenError, Kdbx4ReadLimits, Kdbx4SaveLimits},
 };
 
-/// 加密文件大小上限，与 legacy 相同。
 pub const MAX_DATABASE_BYTES: usize = 32 * 1024 * 1024;
-/// 主密码 UTF-8 字节上限，与 legacy input_policy 相同。
 pub const MAX_PASSWORD_BYTES: usize = 4096;
 
-/// 单次解析（XML 模型 + 附件）的内存上限，与 legacy parse_budget::IMAGE_BYTES 相同。
 /// 当前只保留一个已解锁会话，`DECODE_GATE` 串行限制解码。
 /// 草稿与附件另有限额。本上限不计量进程常驻内存。
-/// TODO：扩展至多会话前，补全局常驻模型预算并复核并发解析。
 pub(crate) const MAX_PARSE_BYTES: usize = 768 * 1024 * 1024;
 
 pub(crate) const DEFAULT_HISTORY_MAX_ITEMS: isize = 10;
@@ -41,7 +36,6 @@ pub fn default_kdf() -> KdfConfig {
     }
 }
 
-/// 新建失败的分类。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CreateError {
     EmptyPassword,
@@ -112,7 +106,6 @@ fn create_keyed(
     Ok((out, kdf_key))
 }
 
-#[allow(dead_code)] // Consumed by transfer::kdbx_transfer::export_kdbx4 until session wiring lands.
 pub(crate) fn save_kdbx4_limited_bytes(
     database: &Database,
     digest: &[u8; 32],
@@ -184,7 +177,6 @@ pub enum ReadError {
     TooLarge,
     /// 密码超过 [`MAX_PASSWORD_BYTES`]。
     PasswordTooLong,
-    /// 不是 KDBX 文件。
     NotKdbx,
     /// KDBX，但不是 4.0/4.1。
     UnsupportedVersion,
@@ -198,7 +190,6 @@ pub enum ReadError {
     Corrupted,
 }
 
-/// 迁入模块使用的内部错误，对外映射为 [`ReadError`]。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CoreError {
     InvalidDatabase,
@@ -474,7 +465,6 @@ mod tests {
         assert!(Database::open(&mut encrypted.as_slice(), from_xml).is_ok());
     }
 
-    /// 默认 KDF 必须通过自己的读取预检，否则新建的库打不开。
     #[test]
     fn default_kdf_passes_read_preflight() {
         let bytes = create("Synthetic", PASSWORD).unwrap();

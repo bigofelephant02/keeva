@@ -1,5 +1,3 @@
-//! One initiator and two message buffers per single-threaded WebAssembly instance.
-
 use super::protocol_constants::{self, EXTENSION_ORIGIN, MAX_NOISE_BYTES};
 use snow::{HandshakeState, TransportState};
 use std::cell::RefCell;

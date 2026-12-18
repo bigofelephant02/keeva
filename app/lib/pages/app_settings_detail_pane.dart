@@ -6,7 +6,6 @@ import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'app_settings_navigation.dart';
 
-/// Detail pane header for settings categories.
 class SettingsDetailHeader extends StatelessWidget {
   const SettingsDetailHeader({
     super.key,
@@ -68,7 +67,6 @@ class SettingsDetailHeader extends StatelessWidget {
   }
 }
 
-/// Positioned settings pane that hides and excludes focus when offstage.
 Widget settingsOverlayPane({
   double? start,
   double? end,
@@ -87,7 +85,6 @@ Widget settingsOverlayPane({
   ),
 );
 
-/// Computes detail content padding aligned with window safe areas.
 EdgeInsetsDirectional settingsDetailContentPadding(
   BuildContext context,
   bool compact,
@@ -102,7 +99,6 @@ EdgeInsetsDirectional settingsDetailContentPadding(
   );
 }
 
-/// Detail pane shell with scroll-under header, liquid surface, and drag band.
 class SettingsDetailPane extends StatelessWidget {
   const SettingsDetailPane({
     super.key,
@@ -204,7 +200,6 @@ class SettingsDetailPane extends StatelessWidget {
   }
 }
 
-/// Dropbox App Key summary and override trigger section.
 class DropboxAppKeySettingsSection extends StatelessWidget {
   const DropboxAppKeySettingsSection({
     super.key,
@@ -247,7 +242,6 @@ class DropboxAppKeySettingsSection extends StatelessWidget {
   }
 }
 
-/// Informational note row inside a settings group.
 class SettingsNote extends StatelessWidget {
   const SettingsNote(this.text, {super.key});
 

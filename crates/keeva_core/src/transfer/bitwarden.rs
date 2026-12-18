@@ -488,7 +488,6 @@ mod tests {
         assert_eq!(parsed.group_count(), 2);
         assert_eq!(parsed.skipped_rows, 1);
 
-        // Root entries: SecureNote + Identity
         assert_eq!(parsed.root_entries.len(), 2);
         let note = &parsed.root_entries[0];
         assert_eq!(note.title, "Recovery");
@@ -513,7 +512,6 @@ mod tests {
         assert_eq!(id_num.value.as_str(), "123-45-6789");
         assert!(id_num.protected);
 
-        // Work group: Card; Work/Cloud: Login
         let work = &parsed.groups[0];
         assert_eq!(work.name, "Work");
         assert_eq!(work.entries.len(), 1);

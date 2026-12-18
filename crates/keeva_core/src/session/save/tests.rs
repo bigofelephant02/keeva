@@ -90,7 +90,6 @@ fn exceed_resident_budget(core: &Core) {
 
 #[test]
 fn resident_charge_is_enforced_across_draft_settings_credentials_and_readback() {
-    // 1. Draft save prewrite preparation enforces resident_charge.
     let (_dir, core, session, mut bytes) = setup_local();
     let view = core
         .begin_draft(
@@ -119,7 +118,6 @@ fn resident_charge_is_enforced_across_draft_settings_credentials_and_readback() 
     let events = drive_local_save(&core, &mut bytes, &mut seq, reply);
     assert!(events.contains(&SessionEvent::Save(Event::Failed(Error::Limit))));
 
-    // 2. Non-draft operation (settings) preparation enforces resident_charge.
     let (_dir, core, session, mut bytes) = setup_local();
     let preview = core
         .preview_library_settings(
@@ -141,7 +139,6 @@ fn resident_charge_is_enforced_across_draft_settings_credentials_and_readback() 
     let events = drive_local_save(&core, &mut bytes, &mut seq, reply);
     assert!(events.contains(&SessionEvent::Save(Event::Failed(Error::Limit))));
 
-    // 3. Credentials preparation enforces resident_charge.
     let (_dir, core, session, mut bytes) = setup_local();
     let save = core
         .request_credentials_save(
@@ -159,7 +156,6 @@ fn resident_charge_is_enforced_across_draft_settings_credentials_and_readback() 
     let events = drive_local_save(&core, &mut bytes, &mut seq, save.reply);
     assert!(events.contains(&SessionEvent::Save(Event::Failed(Error::Limit))));
 
-    // 4. Published readback enforces resident_charge.
     let (_dir, core, session, bytes) = setup_local();
     let preview = core
         .preview_library_settings(
@@ -246,7 +242,6 @@ fn draft_save_event_resolves_post_save_navigation_via_save_outcome() {
     let start = core.workspace_start(2).unwrap();
     let root_id = start.groups.id.clone();
 
-    // Add a subgroup via structure command so we can test group moves and tag visibility.
     let sub_preview = core
         .preview_structure(
             &session,
@@ -274,7 +269,6 @@ fn draft_save_event_resolves_post_save_navigation_via_save_outcome() {
         })
         .unwrap();
 
-    // 1. Newly created draft entry from Scope::All -> Group(group), clear_search, remember_scope.
     let view = core
         .begin_draft(
             &session,
@@ -337,7 +331,6 @@ fn draft_save_event_resolves_post_save_navigation_via_save_outcome() {
         _ => unreachable!(),
     };
 
-    // 2. Edit in Scope::Tag("work") keeping tag & group -> stays in Scope::Tag("work").
     core.workspace_remember(&session, Scope::Tag("work".into()))
         .unwrap();
     let view = core
@@ -371,7 +364,6 @@ fn draft_save_event_resolves_post_save_navigation_via_save_outcome() {
         remember_scope: false,
     })));
 
-    // 3. Edit in Scope::Tag("work") removing tag "work" -> falls back to Group(root_id).
     let view = core
         .begin_draft(&session, Target::Existing(entry_id.clone()))
         .unwrap();
@@ -394,7 +386,6 @@ fn draft_save_event_resolves_post_save_navigation_via_save_outcome() {
         remember_scope: true,
     })));
 
-    // 4. Move entry to Subgroup from Scope::All -> group_changed = true, Scope::Group(sub_id).
     core.workspace_remember(&session, Scope::All).unwrap();
     let page = core
         .workspace_browse(

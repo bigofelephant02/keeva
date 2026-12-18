@@ -459,19 +459,16 @@ mod tests {
         assert_eq!(parsed.root_entries[0].notes.as_str(), "line1\r\nline2");
         assert_eq!(parsed.root_entries[1].title, "Second");
 
-        // CR-only line endings.
         let cr_only = "title,username,password\rAlpha,bob,pw1\rBeta,carol,pw2\r";
         let parsed_cr = parse_plaintext_import(cr_only.as_bytes(), None).unwrap();
         assert_eq!(parsed_cr.entry_count(), 2);
 
-        // Unclosed quote -> Corrupted.
         let unclosed = "title,username,password\n\"unterminated,bob,pw";
         assert_eq!(
             parse_plaintext_import(unclosed.as_bytes(), None).err(),
             Some(TransferError::Corrupted)
         );
 
-        // Trailing non-delimiter after closing quote -> Corrupted.
         let garbage_after_quote = "title,username,password\n\"quoted\"extra,bob,pw\n";
         assert_eq!(
             parse_plaintext_import(garbage_after_quote.as_bytes(), None).err(),
@@ -529,7 +526,6 @@ mod tests {
             cloud.entries[0].totp.as_ref().map(|v| v.as_str()),
             Some("otpauth://totp/Cloud?secret=AAAA")
         );
-        // Empty custom column "PIN" on Repo must not create an empty custom field.
         assert!(work.groups[1].entries[0].fields.is_empty());
     }
 
@@ -607,7 +603,6 @@ mod tests {
 
     #[test]
     fn csv_enforces_depth_group_and_entry_budgets() {
-        // Depth 32 passes, depth 33 fails with ResourceLimit.
         let depth_32 = (0..MAX_IMPORT_DEPTH)
             .map(|i| format!("g{i}"))
             .collect::<Vec<_>>()
@@ -623,7 +618,6 @@ mod tests {
             Some(TransferError::ResourceLimit)
         );
 
-        // Groups > MAX_IMPORT_GROUPS fails with TooManyItems.
         let mut many_groups = String::from("Group,Title,Password\n");
         for i in 0..=MAX_IMPORT_GROUPS {
             many_groups.push_str(&format!("G{i},Item{i},pw\n"));
@@ -633,7 +627,6 @@ mod tests {
             Some(TransferError::TooManyItems)
         );
 
-        // Entries > MAX_IMPORT_ENTRIES fails with TooManyItems.
         let mut many_entries = String::from("Title,Password\n");
         for i in 0..=MAX_IMPORT_ENTRIES {
             many_entries.push_str(&format!("T{i},pw\n"));

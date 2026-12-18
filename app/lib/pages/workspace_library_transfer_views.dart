@@ -5,7 +5,6 @@ import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'workspace_library_transfer_cards.dart';
 
-/// Import section displaying idle/busy picker trigger, KDBX credentials form, or ready preview.
 class TransferImportSection extends StatelessWidget {
   const TransferImportSection({
     super.key,
@@ -177,7 +176,6 @@ class TransferImportSection extends StatelessWidget {
   }
 }
 
-/// Export section with encrypted KDBX copy and password-confirmed plaintext CSV actions.
 class TransferExportSection extends StatelessWidget {
   const TransferExportSection({
     super.key,

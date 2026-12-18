@@ -13,7 +13,6 @@ import 'access_feedback.dart';
 import 'shared/entry_visuals.dart';
 import 'workspace_media_requests.dart';
 
-/// Standalone modal dialog previewing an attachment asynchronously via Core.
 class WorkspaceAttachmentPreview extends StatefulWidget {
   const WorkspaceAttachmentPreview({
     super.key,

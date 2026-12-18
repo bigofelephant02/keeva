@@ -10,7 +10,6 @@ import '../theme/theme.dart';
 import 'workspace_controller_panes.dart';
 import 'workspace_text_layout.dart';
 
-/// Shared mutable session projections, callbacks, and UI controllers for [WorkspaceController].
 class WorkspaceControllerStore {
   WorkspaceControllerStore({
     required this.host,

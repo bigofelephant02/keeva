@@ -127,14 +127,12 @@ final class LocalIPCTests: XCTestCase {
     XCTAssertEqual(lstat(ipcDir.path, &info), 0)
     XCTAssertEqual(info.st_mode & 0o777, 0o700)
 
-    // A regular file at the directory path or a symlink must fail with EACCES.
     let symlinkDir = base.appendingPathComponent("symlink-ipc")
     try FileManager.default.createSymbolicLink(atPath: symlinkDir.path, withDestinationPath: ipcDir.path)
     XCTAssertThrowsError(try LocalIPCTransport.socketPath(endpoint: "fixture", in: symlinkDir.path)) { error in
       XCTAssertEqual((error as? POSIXError)?.code, .EACCES)
     }
 
-    // An existing owned directory with permissions != 0700 must fail with EACCES without mutating its mode.
     let insecureDir = base.appendingPathComponent("badmode")
     try FileManager.default.createDirectory(at: insecureDir, withIntermediateDirectories: false)
     XCTAssertEqual(chmod(insecureDir.path, 0o755), 0)
@@ -145,7 +143,6 @@ final class LocalIPCTests: XCTestCase {
     XCTAssertEqual(lstat(insecureDir.path, &insecureInfo), 0)
     XCTAssertEqual(insecureInfo.st_mode & 0o777, 0o755)
 
-    // Non-socket regular file at the socket path must fail with EEXIST.
     try Data([1]).write(to: URL(fileURLWithPath: pathA))
     let server = LocalIPC(
       resolveSocketPath: { try LocalIPCTransport.socketPath(endpoint: $0, in: ipcDir.path) },
@@ -218,13 +215,11 @@ final class LocalIPCTests: XCTestCase {
     wait(for: [connectedExpectation], timeout: 3)
     XCTAssertEqual(connectionIds.count, 2)
 
-    // Verify socket I/O and event emission succeed even while the main thread blocks synchronously.
     try LocalIPCTransport.writeFrame(Data([9, 8, 7]), to: clientB)
     XCTAssertEqual(blockedMainSemaphore.wait(timeout: .now() + 2), .success)
     wait(for: [messageExpectation], timeout: 3)
     XCTAssertEqual(receivedMessages.first?.1, Data([9, 8, 7]))
 
-    // Shrink clientA's receive buffer and fill it to stall writes on A, then ensure B sends immediately.
     var smallBuf: Int32 = 1024
     _ = setsockopt(clientA, SOL_SOCKET, SO_RCVBUF, &smallBuf, socklen_t(MemoryLayout<Int32>.size))
     _ = setsockopt(clientA, SOL_SOCKET, SO_SNDBUF, &smallBuf, socklen_t(MemoryLayout<Int32>.size))
@@ -242,7 +237,6 @@ final class LocalIPCTests: XCTestCase {
     try server.stop(endpoint: "fixture")
     wait(for: [disconnectedExpectation], timeout: 3)
 
-    // Re-listening immediately on the same basename endpoint after stop succeeds cleanly.
     try server.listen(endpoint: "fixture")
     try server.stop(endpoint: "fixture")
   }

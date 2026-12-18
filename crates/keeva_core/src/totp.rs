@@ -28,7 +28,6 @@ pub struct Code {
 }
 
 impl Config {
-    /// Accept the same URI form, algorithms and parameter bounds as the old reader.
     fn parse(uri: &str) -> Option<Self> {
         if uri.len() > MAX_URI_BYTES {
             return None;

@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'workspace_reader_media.dart';
 import 'workspace_structure.dart';
 
-/// Restores focus to [node] on the next frame when the controller is still alive.
 void restoreWorkspaceFocus(
   FocusNode? node, {
   required bool Function() isDisposed,
@@ -17,7 +16,6 @@ void restoreWorkspaceFocus(
   });
 }
 
-/// Manages exclusive workspace task overlays and restores trigger focus on close.
 class WorkspacePanelCoordinator {
   bool tagSheet = false;
   bool generatorOpen = false;

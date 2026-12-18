@@ -95,7 +95,7 @@ KeevaApp bindMainWindow(
   );
 }
 
-/// 应用设置窗口的 Dart 入口（macOS 第二个引擎，product.md §11）。
+/// 应用设置窗口的 Dart 入口（macOS 第二个引擎）。
 /// 与主窗口同进程，共用同一份静态链接的 Rust（同一个 Core 与会话）。
 @pragma('vm:entry-point')
 Future<void> settingsMain() async {

@@ -9,7 +9,6 @@ import 'close_coordinator.dart';
 import 'close_flow.dart';
 import 'effect_host.dart';
 
-/// Wires main-window close negotiation, termination coordination, and teardown.
 void attachMainCloseHandler({
   required EffectHost host,
   required PlatformChannel platform,
@@ -27,7 +26,6 @@ void attachMainCloseHandler({
     host: host,
     isRequestActive: isRequestActive,
   );
-  // Desktop window/process close negotiation; unused on Android.
   platform.setCloseHandler(
     'applicationWillTerminate',
     () async {
@@ -61,7 +59,6 @@ void attachMainCloseHandler({
   );
 }
 
-/// Wires secondary settings-window close negotiation and synchronous teardown.
 void attachSettingsCloseHandler({
   required EffectHost host,
   required PlatformChannel platform,

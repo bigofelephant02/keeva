@@ -20,7 +20,6 @@ String vaultPickerTriggerLabel(
     ? fallbackFileName(current?.fileName)
     : current?.label ?? '选择密码库';
 
-/// Computes chrome height around the scrollable recent-vault list.
 double vaultMenuChromeHeight(KUi ui) {
   final header =
       KSpace.xs +
@@ -37,8 +36,6 @@ double vaultMenuChromeHeight(KUi ui) {
   return 2 * KControlShared.menuInset + header + divider + 2 * action;
 }
 
-/// Shared selection trigger button for both desktop popover and compact sheet
-/// variants of `VaultPickerMenu`.
 class VaultPickerTrigger extends StatelessWidget {
   const VaultPickerTrigger({
     super.key,
@@ -85,8 +82,6 @@ class VaultPickerTrigger extends StatelessWidget {
   }
 }
 
-/// Scrollable recent-vault list plus open/create actions shared by the desktop
-/// popover menu and compact bottom sheet.
 class VaultPickerMenuContent extends StatelessWidget {
   const VaultPickerMenuContent({
     super.key,

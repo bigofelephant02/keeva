@@ -8,8 +8,6 @@ import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'remote_sources_controller.dart';
 
-/// Pure view for adding or reauthorizing a WebDAV connection, or presenting
-/// Core's honest network recovery actions during target reauthorization.
 class WebdavFormView extends StatelessWidget {
   const WebdavFormView({
     super.key,

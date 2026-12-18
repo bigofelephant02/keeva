@@ -110,12 +110,10 @@ class WebAuthTest {
         adapter.onResume()
         assertEquals(1, queued.size)
 
-        // Callback arrives on the next looper message before the posted resume-cancel runs.
         adapter.onNewIntent(callbackUri)
         assertEquals(1, firstReplies.size)
         assertEquals(callbackUri, firstReplies.single().getOrThrow())
 
-        // Start a second authorization before the stale resume-cancel task executes.
         val secondReplies = mutableListOf<Result<String>>()
         adapter.open("https://example.invalid/authorize2", "keeva-test", secondReplies::add)
         while (queued.isNotEmpty()) {
@@ -124,7 +122,6 @@ class WebAuthTest {
         assertTrue("Stale resume-cancel must not affect completed or new calls", secondReplies.isEmpty())
         assertEquals(1, firstReplies.size)
 
-        // When no callback arrives, flushing the posted resume-cancel cancels the second call once.
         adapter.onPause()
         adapter.onResume()
         while (queued.isNotEmpty()) {
@@ -267,7 +264,6 @@ class WebAuthTest {
         assertEquals("failed", (mismatchedReplies.single().exceptionOrNull() as WebAuthException).code)
         assertTrue(system.launches.isEmpty())
 
-        // Duplicate onResume() and reentrant close() inside callback settle strictly once.
         val queued = ArrayDeque<Runnable>()
         val cancelAdapter = AndroidWebAuth(
             backend = AndroidCustomTabsBackend(system),

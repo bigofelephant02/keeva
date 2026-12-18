@@ -10,7 +10,6 @@ import 'draft_save_feedback.dart';
 
 const kTransferGenericErrorText = '操作失败，请稍后重试';
 
-/// Maps a [TransferErrorView] from import/export parsing or encoding to short Chinese copy.
 String transferErrorText(TransferErrorView error) => switch (error) {
   TransferErrorView.unrecognizedFormat => '无法识别此文件格式',
   TransferErrorView.emptySource => '所选文件没有可导入的内容',
@@ -26,7 +25,6 @@ String transferErrorText(TransferErrorView error) => switch (error) {
   TransferErrorView.encodeFailed => '生成导出文件失败',
 };
 
-/// Maps a [FileErrorView] from file selection, reading, or writing to short Chinese copy.
 String transferFileErrorText(FileErrorView error) => switch (error) {
   FileErrorView.invalidReference => '文件权限已失效，请重新选择',
   FileErrorView.notFound => '找不到所选文件',
@@ -39,13 +37,11 @@ String transferFileErrorText(FileErrorView error) => switch (error) {
   FileErrorView.unexpected => '文件操作失败',
 };
 
-/// Maps a [TransferFailureView] to short Chinese copy.
 String transferFailureText(TransferFailureView failure) => switch (failure) {
   TransferFailureView_Transfer(:final field0) => transferErrorText(field0),
   TransferFailureView_File(:final field0) => transferFileErrorText(field0),
 };
 
-/// Maps a [TransferApiErrorView] to short Chinese copy.
 String transferApiErrorText(TransferApiErrorView error) => switch (error) {
   TransferApiErrorView.stale => '密码库已锁定，请重新解锁',
   TransferApiErrorView.busy => '正在执行其他操作，请稍候',
@@ -56,7 +52,6 @@ String transferApiErrorText(TransferApiErrorView error) => switch (error) {
   TransferApiErrorView.unsupported => '此位置不支持当前操作',
 };
 
-/// Formats the detected import file format and source hint for display.
 String importFormatSourceLabel(ImportPreviewView preview) {
   final formatLabel = switch (preview.format) {
     ImportFormatView.csv => 'CSV',
@@ -84,7 +79,6 @@ String importFormatSourceLabel(ImportPreviewView preview) {
   return '$formatLabel · $hintLabel';
 }
 
-/// Best-effort cancels an un-committed import state during teardown or session swap.
 void bestEffortCancelImport(
   EffectHost host,
   String session,
@@ -106,7 +100,6 @@ void bestEffortCancelImport(
   }
 }
 
-/// Executes an async transfer action with standardized error handling and active checks.
 Future<void> runGuardedTransferOp({
   required bool Function() isActive,
   required Future<void> Function() run,
@@ -130,7 +123,6 @@ Future<void> runGuardedTransferOp({
   }
 }
 
-/// Commits the parsed import via [EffectHost.runSave] and maps the save outcome.
 Future<({bool saved, String? successToast, String? errorToast})>
 commitVaultImport({required EffectHost host, required String session}) async {
   final events = await host.runSave(workspaceCommitImport(session: session));

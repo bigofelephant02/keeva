@@ -155,7 +155,6 @@ impl DiagnosticLogger {
         }
         match write_line_with_rotation(dir, line_bytes, &mut inner.writer) {
             Ok(()) => {
-                // A just-written record is valid, so no re-read is needed.
                 inner.logs = Some(LogsCache {
                     stamp: dir_stamp(dir),
                     state: Ok(true),

@@ -10,7 +10,6 @@ import 'shared/core_labels.dart';
 import 'shared/settings_feedback.dart';
 import 'workspace_library_credentials_views.dart';
 
-/// Host-backed credential key-file selection and verification helpers.
 class LibraryCredentialBridge {
   const LibraryCredentialBridge({
     required this.host,

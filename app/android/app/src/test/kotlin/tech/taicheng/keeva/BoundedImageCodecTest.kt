@@ -48,7 +48,6 @@ class BoundedImageCodecTest {
 
     @Test
     fun lumaPlaneToGrayscaleArgbHandlesStrideAndRotationDimensions() {
-        // 2x2 image with rowStride = 4 (2 padding bytes per row)
         val luma = byteArrayOf(
             0x10, 0x20, 0x7F, 0x7F,
             0x30, 0x40, 0x7F, 0x7F,
@@ -86,7 +85,6 @@ class BoundedImageCodecTest {
         assertEquals(2560 to 1440, computeBoundedDimensions(3840, 2160, 2560))
         assertEquals(1440 to 2560, computeBoundedDimensions(2160, 3840, 2560))
         assertEquals(1 to 2560, computeBoundedDimensions(1, 5000, 2560))
-        // 99 * (50 / 100.0) = 49.5 -> must floor to 49, not round to 50.
         assertEquals(50 to 49, computeBoundedDimensions(100, 99, 50))
         assertEquals(49 to 50, computeBoundedDimensions(99, 100, 50))
 
@@ -159,17 +157,14 @@ class BoundedImageCodecTest {
         assertEquals(2, computeInSampleSize(6000, 4000, 2560))
         assertEquals(4, computeInSampleSize(12000, 9000, 2560))
         assertEquals(1, computeInSampleSize(0, 100, 2560))
-        // 30000x30000 * 4 = 3.6GB > Int.MAX_VALUE -> steps up inSampleSize to stay within JVM ARGB Int limit.
         assertEquals(2, computeInSampleSize(30_000, 30_000, 40_000))
     }
 
     @Test
     fun validateImageBoundsRespectsCallerBudgetWithoutHardcoded4096AndGuardsJvmOverflow() {
-        // Caller budget 5000/8192 with few pixels must NOT be rejected by a hardcoded 4096 ceiling.
         validateImageBounds(4097, 4, 8192)
         validateImageBounds(5000, 1, 5000)
 
-        // Genuine JVM ARGB_8888 Int overflow (30000x30000 * 4 > Int.MAX_VALUE) still rejects tooLarge safely.
         val jvmOverflow = assertThrows(ImageReadException::class.java) {
             validateImageBounds(30_000, 30_000, 40_000)
         }
@@ -230,7 +225,6 @@ class BoundedImageCodecTest {
         assertArrayEquals(validPng, passed)
         assertEquals(0, fallbackCalls)
 
-        // Oversize compliant PNG (exceeding maxEdgePx) fails tooLarge without decode when allowDownscale=false.
         val tooWidePng = encodeGrayscalePngFromLuma(
             luma = ByteArray(300 * 10) { 0x40 },
             width = 300,
@@ -256,7 +250,6 @@ class BoundedImageCodecTest {
         assertEquals("tooLarge", oversizeErr.code)
         assertEquals(0, fallbackCalls)
 
-        // Corrupt PNG (bad CRC) is rejected with failed without passing through.
         val corruptCrcPng = validPng.copyOf().apply {
             this[15] = (this[15].toInt() xor 0xFF).toByte()
         }
@@ -275,7 +268,6 @@ class BoundedImageCodecTest {
         assertEquals("failed", corruptErr.code)
         assertEquals(0, fallbackCalls)
 
-        // Non-PNG (e.g., JPEG header) invokes decode/re-encode fallback.
         val fakeJpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
         val fallbackOut = byteArrayOf(1, 2, 3)
         val converted = readImageStreamToBoundedPng(
@@ -320,17 +312,10 @@ class BoundedImageCodecTest {
 
     @Test
     fun encodeGrayscalePngFromLumaProducesTrueGrayscalePngWithRotationAndDownscaling() {
-        // 3x2 luma plane with rowStride = 8, pixelStride = 2:
-        // Row 0: [16, 64, 128]
-        // Row 1: [32, 96, 240]
         val strided = byteArrayOf(
             16, 0, 64, 0, 128.toByte(), 0, 0, 0,
             32, 0, 96, 0, 240.toByte(), 0,
         )
-        // Rotated 90 deg CW -> 2x3:
-        // Row 0: [32, 16]
-        // Row 1: [96, 64]
-        // Row 2: [240, 128]
         val png = encodeGrayscalePngFromLuma(
             luma = strided,
             width = 3,
@@ -355,7 +340,6 @@ class BoundedImageCodecTest {
             decoded.pixels,
         )
 
-        // Downscaling 600x300 -> 300x150 when maxEdgePx = 300
         val largeLuma = ByteArray(600 * 300) { idx -> ((idx % 600) * 255 / 599).toByte() }
         val downscaledPng = encodeGrayscalePngFromLuma(
             luma = largeLuma,
@@ -403,7 +387,6 @@ class BoundedImageCodecTest {
         assertArrayEquals(luma2, decodeGrayscalePngForTest(png2).pixels)
         scratch.clear()
 
-        // Caller maxEdgePx 8192 with 5000x1 few-pixel frame must succeed without hardcoded 4096 rejection.
         val wideLuma = ByteArray(5000) { idx -> (idx and 0xFF).toByte() }
         val widePng = encodeGrayscalePngFromLuma(
             luma = wideLuma,

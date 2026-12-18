@@ -19,7 +19,6 @@ class QrFrameTriggerTest {
             luma.any { it == 0x11.toByte() }
         }
 
-        // pixelStride == 1 passes original buffer with rowStride directly (no copy).
         val padded = ByteArray(10 * 16) { 0xEE.toByte() }
         padded[3 * 16 + 4] = 0x11
         assertTrue(
@@ -35,7 +34,6 @@ class QrFrameTriggerTest {
         assertEquals(listOf(Triple(12, 10, 16)), observedCalls)
         assertTrue(capturedPacked.single() === padded)
 
-        // pixelStride == 2 packs tightly to rowStride = width and zeroizes packed copy afterwards.
         observedCalls.clear()
         capturedPacked.clear()
         val strided = ByteArray(4 * 12) { 0xEE.toByte() }
@@ -97,7 +95,6 @@ class QrFrameTriggerTest {
         assertNotNull(pngBytes)
         assertTrue(gate.isCaptured)
 
-        // Rotated 90 deg CW (320x640) and floor-scaled to maxEdgePx=480 -> 240x480 full frame.
         val decodedPng = BoundedImageCodecTest.decodeGrayscalePngForTest(pngBytes!!)
         assertEquals(240, decodedPng.width)
         assertEquals(480, decodedPng.height)
@@ -125,7 +122,6 @@ class QrFrameTriggerTest {
             ),
         )
         probeAllowed = true
-        // Within 150ms throttle window after previous analyzed frame -> skipped
         assertNull(
             gate.tryAutoCaptureFromLuma(
                 luma = luma,
@@ -138,7 +134,6 @@ class QrFrameTriggerTest {
         )
         assertFalse(gate.isCaptured)
 
-        // At 1160ms (>= 150ms since 1000ms) -> triggers and wins gate
         val capturedPng = gate.tryAutoCaptureFromLuma(
             luma = luma,
             width = width,
@@ -171,7 +166,6 @@ class QrFrameTriggerTest {
 
     @Test
     fun copyBoundedYPlaneBoundsAllocationAndRejectsOversizeOrShortBuffers() {
-        // 4x3 with rowStride=6, pixelStride=1 -> required = (3-1)*6 + (4-1)*1 + 1 = 16 bytes even if remaining is 64.
         val source = ByteArray(64) { idx -> idx.toByte() }
         val copied = copyBoundedYPlane(
             width = 4,
@@ -186,7 +180,6 @@ class QrFrameTriggerTest {
         assertEquals(16, copied!!.size)
         assertArrayEquals(source.copyOf(16), copied)
 
-        // Short remaining buffer -> null without copy.
         assertNull(
             copyBoundedYPlane(
                 width = 4,
@@ -197,7 +190,6 @@ class QrFrameTriggerTest {
             ) { error("must not copy short buffer") },
         )
 
-        // Oversized dimensions exceeding bounded frame copy cap -> null without allocating.
         assertNull(
             copyBoundedYPlane(
                 width = 8192,
@@ -302,7 +294,6 @@ class QrFrameTriggerTest {
             qrProbe = { _, _, _, _ -> true },
         )
 
-        // Even 8 consecutive tooLarge frames (> 5) must NOT abort; gate resets to uncaptured each time.
         var timestamp = 1_000L
         repeat(8) {
             val attempt = gate.tryAutoCaptureFromLuma(
@@ -318,7 +309,6 @@ class QrFrameTriggerTest {
             timestamp += 200L
         }
 
-        // Non-tooLarge ImageReadException (e.g. invalid maxEdgePx = 0 -> failed) resets gate and rethrows.
         val failedErr = org.junit.Assert.assertThrows(ImageReadException::class.java) {
             gate.tryAutoCaptureFromLuma(
                 luma = luma,
@@ -333,7 +323,6 @@ class QrFrameTriggerTest {
         assertFalse(gate.isCaptured)
         timestamp += 200L
 
-        // Subsequent valid frame captures cleanly.
         val recovered = gate.tryAutoCaptureFromLuma(
             luma = luma,
             width = width,

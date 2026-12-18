@@ -37,7 +37,6 @@ enum SettingsCategory {
   };
 }
 
-/// Manages focus nodes for settings navigation, detail heading, and back action.
 class SettingsFocusNodes {
   final navScope = FocusScopeNode(
     debugLabel: 'settings-navigation',
@@ -95,7 +94,6 @@ Widget buildSettingsReturnButton({
   ),
 );
 
-/// Settings navigation list (compact) or sidebar (wide).
 class SettingsNavigationPane extends StatelessWidget {
   const SettingsNavigationPane({
     super.key,

@@ -982,7 +982,6 @@ fn settings_projection_aggregates_settings_and_quick_unlock_enablement() {
     assert!(!customized.quick_unlock_configured);
     assert!(!customized.can_toggle_quick_unlock);
 
-    // Unlock a local vault with identity + Touch ID -> toggle allowed.
     let mut db = Database::new();
     db.config.kdf_config = KdfConfig::Aes { rounds: 8 };
     let mut bytes = Vec::new();
@@ -1070,7 +1069,6 @@ fn settings_projection_aggregates_settings_and_quick_unlock_enablement() {
     assert!(!unlocked_proj.quick_unlock_configured);
     assert!(unlocked_proj.can_toggle_quick_unlock);
 
-    // Enroll quick unlock and lock -> remains configured and disableable while locked.
     let enroll = core.set_quick_unlock(&id, true, 14);
     let put_token = enroll
         .effects
@@ -1093,7 +1091,6 @@ fn settings_projection_aggregates_settings_and_quick_unlock_enablement() {
     assert!(locked_proj.quick_unlock_configured);
     assert!(locked_proj.can_toggle_quick_unlock);
 
-    // Missing identity cannot enable quick unlock even when unlocked.
     core.with(|state| {
         state.access.target.as_mut().unwrap().identity = None;
         state.access.suspended.clear();
@@ -1264,7 +1261,6 @@ fn clock_current_wrappers_use_core_clock_while_preserving_explicit_now_apis() {
     let session = start.session;
     let entry_ref = format!("{session}/{}", entry_id.uuid());
 
-    // TOTP wrappers read Core's wall clock while preserving explicit-now entry points.
     let totp_t1 = core
         .workspace_read_totp_now(&session, &entry_ref)
         .unwrap()
@@ -1276,7 +1272,6 @@ fn clock_current_wrappers_use_core_clock_while_preserving_explicit_now_apis() {
         [Effect::ClipboardWrite { text, .. }] if text.as_str() == totp_t1.code.as_str()
     ));
 
-    // Draft TOTP setup wrappers advance with Core's wall clock.
     let draft_view = core
         .begin_draft(&session, draft::Target::Existing(entry_ref.clone()))
         .unwrap();
@@ -1295,7 +1290,6 @@ fn clock_current_wrappers_use_core_clock_while_preserving_explicit_now_apis() {
     assert!(refreshed.valid_until_ms == 90_000);
     assert!(refreshed.code.as_str() != manual.code.as_str());
 
-    // Field reveal wrappers use Core wall clock while explicit `now_ms` remains unchanged.
     clock.wall.store(1_700_000_000_000, Ordering::SeqCst);
     let (pw, deadline) = core
         .workspace_reveal_now(&session, &entry_ref, keepass::db::fields::PASSWORD)
@@ -1320,7 +1314,6 @@ fn clock_current_wrappers_use_core_clock_while_preserving_explicit_now_apis() {
     assert!(hist_pw.as_str() == "synthetic-entry-secret");
     assert!(hist_deadline == 1_700_000_030_000);
 
-    // Web TOTP bind view and session timestamps use Core's clock.
     assert!(core.web_totp_bind_view_now().unwrap().is_none());
     let quick_reply = core.set_quick_unlock_now(&id, true);
     assert!(matches!(
@@ -1380,7 +1373,6 @@ fn start_access_in_support_dir_joins_keeva_subdirectory_without_breaking_start()
     assert!(support.path().join("keeva").join("settings.json").exists());
     assert!(!support.path().join("settings.json").exists());
 
-    // Existing direct `Core::start` keeps writing straight into `dir` for fixtures.
     let direct_dir = tempfile::tempdir().unwrap();
     let direct = Core::new();
     direct.start(direct_dir.path().to_owned());
@@ -1583,7 +1575,6 @@ fn close_coordination_timeout_revokes_matching_pending_close_for_window_and_term
     let clock = Arc::new(CloseClock::new(10_000));
     let (core, _dir, session, revision, _initial) = unlocked_dirty_core(clock.clone());
 
-    // 1. Window coordination timeout revokes matching PendingClose and blocks late Discard.
     let close::CloseCoordinationStep::PromptWindow {
         request_id: r_win,
         window_id,
@@ -1603,7 +1594,6 @@ fn close_coordination_timeout_revokes_matching_pending_close_for_window_and_term
     assert!(core.close_request_active(&r_win));
     assert!(!core.close_request_active("wrong-id"));
 
-    // Premature timeout and wrong-id timeout do not cancel active PendingClose.
     clock.advance_by(close::TERMINATION_STEP_TIMEOUT_MS - 1);
     assert_eq!(
         core.timeout_close_coordination(&r_win),
@@ -1626,7 +1616,6 @@ fn close_coordination_timeout_revokes_matching_pending_close_for_window_and_term
         close::CloseReply::Confirm { can_save: true }
     ));
 
-    // Actual deadline timeout revokes matching Window PendingClose.
     assert_eq!(
         core.timeout_close_coordination(&r_win),
         close::CloseCoordinationStep::NoOp
@@ -1647,7 +1636,6 @@ fn close_coordination_timeout_revokes_matching_pending_close_for_window_and_term
     );
     assert_eq!(core.access_view().phase, AccessPhase::Unlocked);
 
-    // 2. Termination coordination timeout at Process step revokes matching PendingClose.
     let close::CloseCoordinationStep::PromptWindow {
         request_id: r_sec,
         scope: s_sec,
@@ -1721,7 +1709,6 @@ fn close_coordination_timeout_revokes_matching_pending_close_for_window_and_term
     );
     assert_eq!(core.access_view().phase, AccessPhase::Unlocked);
 
-    // 3. Termination coordination timeout at SecondaryWindow Confirm step revokes matching PendingClose.
     let close::CloseCoordinationStep::PromptWindow {
         request_id: r_sec2, ..
     } = core.begin_close_coordination(
@@ -1768,7 +1755,6 @@ fn close_coordination_timeout_revokes_close_without_canceling_inflight_save() {
     let (core, _dir, session, revision, mut bytes) = unlocked_dirty_core(clock.clone());
     assert!(core.set_diagnostic_logging_enabled(true));
 
-    // Advance a real draft save past AtomicReplace into ReadingPublished (published write in flight).
     let read_orig = core.request_draft_save(&session, &revision).unwrap();
     let Some(Effect::ReadFile {
         token: orig_token, ..
@@ -1818,7 +1804,6 @@ fn close_coordination_timeout_revokes_close_without_canceling_inflight_save() {
         panic!("expected published ReadFile readback effect");
     };
 
-    // Start close coordination while published readback is waiting -> WaitForSave.
     let close::CloseCoordinationStep::PromptWindow {
         request_id: r_win, ..
     } = core.begin_close_coordination(close::CloseCoordinationKind::Window, vec![])
@@ -1831,7 +1816,6 @@ fn close_coordination_timeout_revokes_close_without_canceling_inflight_save() {
     ));
     assert!(core.close_request_active(&r_win));
 
-    // Timeout cancels only the pending close request, leaving the published in-flight save intact.
     clock.advance_by(close::TERMINATION_STEP_TIMEOUT_MS);
     assert_eq!(
         core.timeout_close_coordination(&r_win),
@@ -1844,7 +1828,6 @@ fn close_coordination_timeout_revokes_close_without_canceling_inflight_save() {
     ));
     assert!(core.with(|state| state.save.pending.is_some()));
 
-    // Completing the published readback succeeds without settling/allowing the revoked close.
     let final_reply = core.report(
         Outcome::FileRead {
             token: readback_token,
@@ -1894,7 +1877,6 @@ fn close_coordination_timeout_revokes_close_without_canceling_inflight_save() {
             )
     }));
 
-    // Shutdown clears active close request visibility even for any active request.
     let close::CloseCoordinationStep::PromptWindow {
         request_id: r_shut, ..
     } = core.begin_close_coordination(close::CloseCoordinationKind::Window, vec![])
@@ -1915,7 +1897,6 @@ fn close_coordination_negative_and_late_advance_cancel_only_matching_pending_clo
     let clock = Arc::new(CloseClock::new(20_000));
     let (core, _dir, session, revision, _initial) = unlocked_dirty_core(clock.clone());
 
-    // 1. Window negative advance cancels matching PendingClose; wrong id does not.
     let close::CloseCoordinationStep::PromptWindow {
         request_id: r_win1, ..
     } = core.begin_close_coordination(close::CloseCoordinationKind::Window, vec![])
@@ -1949,7 +1930,6 @@ fn close_coordination_negative_and_late_advance_cancel_only_matching_pending_clo
             .is_some_and(|d| d.dirty && d.revision == revision)
     );
 
-    // 2. Window late positive advance (>= deadline) cancels matching PendingClose.
     let close::CloseCoordinationStep::PromptWindow {
         request_id: r_win2, ..
     } = core.begin_close_coordination(close::CloseCoordinationKind::Window, vec![])
@@ -1984,7 +1964,6 @@ fn close_coordination_negative_and_late_advance_cancel_only_matching_pending_clo
             .is_some_and(|d| d.dirty && d.revision == revision)
     );
 
-    // 3. Termination negative advance and late positive advance cancel matching PendingClose.
     let close::CloseCoordinationStep::PromptWindow {
         request_id: r_t1, ..
     } = core.begin_close_coordination(
@@ -2046,7 +2025,6 @@ fn close_coordination_negative_and_late_advance_cancel_only_matching_pending_clo
         close::CloseReply::Cancel
     ));
 
-    // 4. Timely positive Window advance (successful NoOp) never cancels PendingClose.
     let close::CloseCoordinationStep::PromptWindow {
         request_id: r_win_ok,
         ..
@@ -2074,7 +2052,6 @@ fn close_coordination_negative_and_late_advance_cancel_only_matching_pending_clo
     ));
     assert!(!core.close_request_active(&r_win_ok));
 
-    // Non-matching PendingClose is left untouched when coordination times out or aborts.
     assert!(matches!(
         core.request_close("other-pending".into(), CloseScope::Window),
         close::CloseReply::Confirm { can_save: true }

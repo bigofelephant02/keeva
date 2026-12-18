@@ -20,8 +20,6 @@ enum RemoteBusyKind {
   recover,
 }
 
-/// UI action result emitted by controller operations that drive navigation or
-/// transient error presentation without duplicating Core business state.
 class RemoteActionOutcome {
   const RemoteActionOutcome({
     this.closed = false,

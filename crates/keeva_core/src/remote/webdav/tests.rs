@@ -340,8 +340,6 @@ fn validated_cached_source_matches_online_download_identity_and_permissions() {
     );
 }
 
-// This seam ensures a remote content version never becomes file identity,
-// and that only an exact strong validator grants write capability.
 #[test]
 fn bounded_download_preserves_identity_and_strong_versions_without_weak_upgrade() {
     let connection = connection();
@@ -476,8 +474,6 @@ fn bounded_download_preserves_identity_and_strong_versions_without_weak_upgrade(
     );
 }
 
-// This seam protects remote files from unconditional overwrite and keeps
-// protocol receipts separate from authenticated save completion.
 #[test]
 fn conditional_put_keeps_exact_validator_and_classifies_unconfirmed_receipts() {
     let connection = connection();
@@ -601,8 +597,6 @@ fn conditional_put_keeps_exact_validator_and_classifies_unconfirmed_receipts() {
     );
 }
 
-// This directory seam accepts XML's bounded built-in character syntax,
-// but never expands a document-defined or external entity.
 #[test]
 fn directory_xml_accepts_safe_character_syntax_without_expanding_custom_entities() {
     let connection = connection();
@@ -676,8 +670,6 @@ fn directory_xml_accepts_safe_character_syntax_without_expanding_custom_entities
     );
 }
 
-// This seam prevents an untrusted listing from widening credential scope,
-// exhausting parser resources, or offering arbitrary files as vaults.
 #[test]
 fn scoped_directory_browse_is_bounded_and_never_widens_credentials() {
     let connection = connection();

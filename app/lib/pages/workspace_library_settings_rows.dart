@@ -6,7 +6,6 @@ import '../ui/ui.dart';
 import 'draft_save_feedback.dart';
 import 'shared/settings_feedback.dart';
 
-/// Persistent status, save-block, and recovery actions banner below settings.
 class LibrarySettingsFeedbackPanel extends StatelessWidget {
   const LibrarySettingsFeedbackPanel({
     super.key,
@@ -142,7 +141,6 @@ Widget _settingsRowShell(KUi ui, Widget child, {EdgeInsetsGeometry? padding}) =>
       child: Padding(padding: padding ?? ui.settingsRowPadding, child: child),
     );
 
-/// Two-column or compact stacked label-value settings row.
 class LibrarySettingsRow extends StatelessWidget {
   const LibrarySettingsRow({
     super.key,
@@ -197,7 +195,6 @@ class LibrarySettingsRow extends StatelessWidget {
   }
 }
 
-/// Numeric limit row with trailing unit caption for entry history settings.
 class LibraryHistoryLimitRow extends StatelessWidget {
   const LibraryHistoryLimitRow({
     super.key,

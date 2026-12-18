@@ -7,7 +7,6 @@ import '../ui/ui.dart';
 import 'shared/core_labels.dart';
 import 'shared/settings_feedback.dart';
 
-/// Builds Core's [CredentialChangeView] from UI form inputs and policy.
 CredentialChangeView buildCredentialChange({
   required String currentPassword,
   required String newPassword,
@@ -43,7 +42,6 @@ typedef LibraryCredentialSubmitter = Future<CredentialSaveResult> Function({
   required BigInt? pickedReference,
 });
 
-/// Callbacks wired into [LibraryCredentialsForm] by [LibrarySettingsDetail].
 class LibraryCredentialsCallbacks {
   const LibraryCredentialsCallbacks({
     required this.onStateChanged,
@@ -66,7 +64,6 @@ class LibraryCredentialsCallbacks {
   final Future<CredentialSaveResult> Function() onVerify;
 }
 
-/// Adapts [CredentialChangeView] handlers into [LibraryCredentialsCallbacks].
 LibraryCredentialsCallbacks buildLibraryCredentialsCallbacks({
   required void Function({required bool busy, required String? issue})
   onStateChanged,
@@ -119,7 +116,6 @@ LibraryCredentialsCallbacks buildLibraryCredentialsCallbacks({
   onVerify: verify,
 );
 
-/// Password field row with visibility toggle and optional supporting meter.
 class LibraryCredentialPasswordField extends StatelessWidget {
   const LibraryCredentialPasswordField({
     super.key,
@@ -192,7 +188,6 @@ class LibraryCredentialPasswordField extends StatelessWidget {
   }
 }
 
-/// Key-file change policy dropdown row for vault credentials.
 class LibraryCredentialKeyPolicyField extends StatelessWidget {
   const LibraryCredentialKeyPolicyField({
     super.key,
@@ -255,7 +250,6 @@ class LibraryCredentialKeyPolicyField extends StatelessWidget {
   }
 }
 
-/// Picked/existing key-file button and separation reminder banner.
 class LibraryCredentialKeyFileField extends StatelessWidget {
   const LibraryCredentialKeyFileField({
     super.key,
@@ -341,7 +335,6 @@ class LibraryCredentialKeyFileField extends StatelessWidget {
   }
 }
 
-/// Primary submit/verify button for library credential updates.
 class LibraryCredentialSubmitButton extends StatelessWidget {
   const LibraryCredentialSubmitButton({
     super.key,

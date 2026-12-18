@@ -11,7 +11,6 @@ export 'workspace_library_settings_rows.dart';
 
 enum LibrarySettingsSection { general, credentials, transfer }
 
-/// Scrollable body and feedback panel for library settings sections.
 class LibrarySettingsBody extends StatefulWidget {
   const LibrarySettingsBody({
     super.key,
@@ -159,7 +158,6 @@ class LibrarySettingsBodyState extends State<LibrarySettingsBody> {
   }
 }
 
-/// General vault settings: vault name, read-only filename, and recycle toggle.
 class LibraryGeneralSection extends StatelessWidget {
   const LibraryGeneralSection({
     super.key,
@@ -232,7 +230,6 @@ class LibraryGeneralSection extends StatelessWidget {
   }
 }
 
-/// Entry history retention settings section.
 class LibraryHistorySection extends StatelessWidget {
   const LibraryHistorySection({
     super.key,

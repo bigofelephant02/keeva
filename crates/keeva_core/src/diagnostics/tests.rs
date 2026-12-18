@@ -30,7 +30,6 @@ fn rotation_bounds_file_sizes_and_count_and_sets_unix_0600_perms() {
     let logger = DiagnosticLogger::new();
     logger.configure(diag_dir.clone(), true);
 
-    // Write enough events to exceed 3 * 2 MiB and trigger multiple rotations.
     let sample_line = serde_json::to_string(&DiagnosticRecord {
         ts_ms: 1,
         level: DiagnosticLevel::INFO,
@@ -81,7 +80,6 @@ fn rotation_bounds_file_sizes_and_count_and_sets_unix_0600_perms() {
         assert_eq!(dir_mode, 0o700);
     }
 
-    // Export snapshot preserves oldest-to-newest order with no gaps or duplicates.
     let snapshot = logger.export_snapshot().unwrap();
     let text = String::from_utf8(snapshot).unwrap();
     let ids: Vec<u64> = text
@@ -144,14 +142,12 @@ fn concurrent_clear_rejects_duplicate_and_prevents_cleared_records_from_reappear
     let logger = Arc::new(DiagnosticLogger::new());
     logger.configure(diag_dir.clone(), true);
 
-    // Pre-populate rotated files with pre-clear records (op_id <= 10_000).
     let line_len = 200usize;
     let pre_count = (MAX_DIAGNOSTIC_FILE_BYTES * 2 / line_len) as u64;
     for op_id in 1..=pre_count {
         logger.record(sample_event(op_id));
     }
 
-    // Verify duplicate clear while one clear is in flight is rejected with Busy.
     let entered = Arc::new(Barrier::new(2));
     let proceed = Arc::new(Barrier::new(2));
     let entered_hook = Arc::clone(&entered);
@@ -170,7 +166,6 @@ fn concurrent_clear_rejects_duplicate_and_prevents_cleared_records_from_reappear
     logger.set_clear_hook(None);
     assert_eq!(logger.has_logs_state(), Ok(false));
 
-    // Now race concurrent clear against continuous writing + rotation.
     for op_id in 1..=500u64 {
         logger.record(sample_event(op_id));
     }
@@ -207,7 +202,6 @@ fn corrupt_half_lines_are_ignored_and_never_stitched_on_append() {
     let diag_dir = dir.path().join(DIAGNOSTICS_DIR_NAME);
     fs::create_dir_all(&diag_dir).unwrap();
     let file_path = diag_dir.join(DIAGNOSTICS_FILE_NAME);
-    // Simulate crash mid-line without trailing newline.
     write_fixture_0600(&file_path, br#"{"ts_ms":1,"level":"INFO""#);
 
     let logger = DiagnosticLogger::new();
@@ -215,7 +209,6 @@ fn corrupt_half_lines_are_ignored_and_never_stitched_on_append() {
     assert_eq!(logger.has_logs_state(), Ok(false));
     assert_eq!(logger.export_snapshot(), Err(DiagnosticExportError::NoLogs));
 
-    // Next append must not stitch onto the half-line.
     logger.record(sample_event(42));
     assert_eq!(logger.has_logs_state(), Ok(true));
     let snapshot = String::from_utf8(logger.export_snapshot().unwrap()).unwrap();
@@ -233,11 +226,8 @@ fn export_rejects_and_never_copies_unknown_fields() {
     let file_path = diag_dir.join(DIAGNOSTICS_FILE_NAME);
 
     let lines = [
-        // Unknown top-level field
         r#"{"ts_ms":1,"level":"INFO","op":"safe_save","stage":"atomic_replace","outcome":"succeeded","op_id":1,"unknown_secret":"SYNTH_UNKNOWN_TOP"}"#,
-        // Unknown field in meta
         r#"{"ts_ms":2,"level":"INFO","op":"safe_save","stage":"atomic_replace","outcome":"succeeded","op_id":2,"meta":{"writable":true,"secret_path":"SYNTH_UNKNOWN_META"}}"#,
-        // Unknown field in system_error
         r#"{"ts_ms":3,"level":"ERROR","op":"safe_save","stage":"atomic_replace","outcome":"failed","op_id":3,"system_error":{"domain":"posix","code":13,"raw":"SYNTH_UNKNOWN_SYS"}}"#,
     ];
     write_fixture_0600(&file_path, format!("{}\n", lines.join("\n")).as_bytes());
@@ -247,7 +237,6 @@ fn export_rejects_and_never_copies_unknown_fields() {
     assert_eq!(logger.has_logs_state(), Ok(false));
     assert_eq!(logger.export_snapshot(), Err(DiagnosticExportError::NoLogs));
 
-    // Append a real valid event; export must include ONLY the valid event and zero unknown fields.
     logger.record(sample_event(99));
     assert_eq!(logger.has_logs_state(), Ok(true));
     let exported = String::from_utf8(logger.export_snapshot().unwrap()).unwrap();
@@ -290,7 +279,6 @@ fn non_uuid_vault_id_is_stripped_on_record_and_parse_and_optional_fields_restric
     let logger = DiagnosticLogger::new();
     logger.configure(diag_dir.clone(), true);
 
-    // 1. On record: non-UUID vault_id and disallowed optional fields for SettingsSave are stripped.
     logger.record(
         DiagnosticEvent::new(
             DiagnosticLevel::INFO,
@@ -319,7 +307,6 @@ fn non_uuid_vault_id_is_stripped_on_record_and_parse_and_optional_fields_restric
     assert_eq!(parsed.identity_fingerprint, None);
     assert_eq!(parsed.meta, None);
 
-    // 2. On parse/export: non-UUID vault_id and disallowed optional fields on disk are stripped.
     let legacy_line = r#"{"ts_ms":5,"level":"INFO","op":"clipboard_write","stage":"request","outcome":"started","op_id":11,"vault_id":"legacy-name-leak","related_op_id":7,"identity_fingerprint":"01234567","meta":{"kdbx_minor":1}}"#;
     write_fixture_0600(
         &diag_dir.join(DIAGNOSTICS_FILE_NAME),
@@ -343,7 +330,6 @@ fn missing_trailing_newline_tail_is_truncated_instead_of_promoted_on_append() {
     fs::create_dir_all(&diag_dir).unwrap();
     let file_path = diag_dir.join(DIAGNOSTICS_FILE_NAME);
 
-    // Case A: Entire file has valid JSON shape except missing trailing '\n'.
     let un_terminated = r#"{"ts_ms":1,"level":"INFO","op":"safe_save","stage":"atomic_replace","outcome":"succeeded","op_id":77}"#;
     write_fixture_0600(&file_path, un_terminated.as_bytes());
 
@@ -359,7 +345,6 @@ fn missing_trailing_newline_tail_is_truncated_instead_of_promoted_on_append() {
         .collect();
     assert_eq!(ids, vec![88]);
 
-    // Case B: One complete line + one un-terminated complete-JSON tail -> preserve first, drop tail.
     let complete = serde_json::to_string(&DiagnosticRecord {
         ts_ms: 2,
         level: DiagnosticLevel::INFO,
@@ -462,8 +447,6 @@ fn illegal_log_permissions_are_rejected_without_repairing_mode() {
         0o600
     );
 
-    // Tamper permissions to overly permissive 0o644; record, has_logs_state, and export must refuse
-    // and never chmod back to 0o600.
     fs::set_permissions(&log_path, fs::Permissions::from_mode(0o644)).unwrap();
     logger.record(sample_event(2));
 
@@ -492,7 +475,6 @@ fn illegal_log_permissions_are_rejected_without_repairing_mode() {
         Err(DiagnosticExportError::File(FileError::PermissionDenied))
     );
 
-    // Symlink target must never be read, appended, or chmodded.
     let outside = dir.path().join("outside.jsonl");
     write_fixture_0600(&outside, b"outside-sentinel\n");
     fs::set_permissions(&outside, fs::Permissions::from_mode(0o644)).unwrap();
@@ -525,7 +507,6 @@ fn cached_append_handle_reopens_on_inode_replacement_external_delete_rotation_an
         0o600
     );
 
-    // 1. External replacement swaps inode while keeping a valid 0600 file on disk.
     let replacement_line = serde_json::to_string(&DiagnosticRecord {
         ts_ms: 10,
         level: DiagnosticLevel::INFO,
@@ -559,7 +540,6 @@ fn cached_append_handle_reopens_on_inode_replacement_external_delete_rotation_an
         .collect();
     assert_eq!(ids, vec![50, 51]);
 
-    // 2. External removal drops the old unlinked inode handle and recreates 0600 on next write.
     fs::remove_file(&log_path).unwrap();
     logger.record(sample_event(60));
     assert_eq!(
@@ -573,7 +553,6 @@ fn cached_append_handle_reopens_on_inode_replacement_external_delete_rotation_an
         .collect();
     assert_eq!(ids, vec![60]);
 
-    // 3. Clear drops the cached handle and next write starts fresh with 0600.
     logger.clear().unwrap();
     assert!(!log_path.exists());
     logger.record(sample_event(70));

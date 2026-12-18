@@ -25,9 +25,7 @@ pub(super) fn unavailable_reason(e: OpenError) -> crate::UnavailableReason {
     }
 }
 
-/// 空闲自动锁定的默认时长。
 pub const DEFAULT_IDLE_MS: u64 = crate::IdleTimeout::FiveMinutes.as_ms();
-/// 剪贴板清除的默认时长。
 pub const DEFAULT_CLIPBOARD_MS: u64 = crate::ClipboardTimeout::ThirtySeconds.as_ms();
 
 /// 快速解锁流程的失败，UI 据此选择文案。
@@ -38,7 +36,6 @@ pub enum QuickUnlockError {
     NotAvailable,
     /// 登记失效（版本不符、条目丢失、摘要不再匹配），已清除，需用主密码重新开启。
     Invalidated,
-    /// 已有操作进行中。
     Busy,
 }
 

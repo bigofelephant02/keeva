@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../src/rust/api/workspace.dart';
 import 'workspace_models.dart';
 
-/// Jumps [scrollController] to [offset] on the next frame if still mounted.
 void jumpWorkspaceListScroll({
   required ScrollController scrollController,
   required double offset,

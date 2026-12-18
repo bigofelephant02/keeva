@@ -224,7 +224,6 @@ final class RunnerTests: XCTestCase {
       ],
     ]))
 
-    // Status item actions apply Rust's enabled state directly even without foreground key window.
     XCTAssertEqual(
       MenuCommandRouting.target(
         itemId: "lock",
@@ -249,7 +248,6 @@ final class RunnerTests: XCTestCase {
       )
     )
 
-    // Main menu commands never special-case "appSettings" when there is no foreground window.
     XCTAssertNil(
       MenuCommandRouting.target(
         itemId: "appSettings",
@@ -495,7 +493,6 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(cleanupOutcomes, [false])
     XCTAssertEqual(cancelCount, 0)
 
-    // A stale engine callback after timeout must not run cleanup again or change the outcome.
     lateCallback?(true)
     XCTAssertEqual(cleanupOutcomes, [false])
   }
@@ -649,7 +646,6 @@ final class RunnerTests: XCTestCase {
         failuresLock.withLock { failures.append(message) }
       }
 
-      // Interleave concurrent selectNewFile, writeNewFile, and discardSaveGrant on one shared ScopedFiles.
       let startGate = DispatchGroup()
       startGate.enter()
       let doneGroup = DispatchGroup()
@@ -673,7 +669,6 @@ final class RunnerTests: XCTestCase {
                   _ = try files.writeNewFile(grant.token, bytes: payload)
                   recordFailure("Grant \(grant.token) was consumed twice")
                 } catch let error as FileOperationError where error.kind == .notFound {
-                  // Expected: single-use grant already consumed.
                 }
               } else {
                 files.discardSaveGrant(grant.token)
@@ -681,7 +676,6 @@ final class RunnerTests: XCTestCase {
                   _ = try files.writeNewFile(grant.token, bytes: Data([1]))
                   recordFailure("Discarded grant \(grant.token) still succeeded")
                 } catch let error as FileOperationError where error.kind == .notFound {
-                  // Expected: discarded grant cannot be consumed.
                 }
                 if FileManager.default.fileExists(atPath: destination.path) {
                   recordFailure("Discarded grant created file \(destination.lastPathComponent)")
@@ -697,7 +691,6 @@ final class RunnerTests: XCTestCase {
       doneGroup.wait()
       XCTAssertEqual(failures, [])
 
-      // Race two callers on the exact same save grant token: exactly one consumes it.
       for trial in 0..<80 {
         let destination = directory.appendingPathComponent("race-\(trial).bin")
         let grant = try files.selectNewFile(destination)
@@ -1447,7 +1440,6 @@ final class RunnerTests: XCTestCase {
     let readBack = try await store.get("bio-enroll", prompt: "Unlock")
     XCTAssertEqual(readBack, Data([7, 8, 9]))
 
-    // Re-enrolling an existing biometryCurrentSet item authenticates first, then replaces with new domain state.
     trace.removeAll()
     try await store.put("bio-enroll", Data([10, 11]), policy: "biometryCurrentSet", prompt: "Re-enroll Touch ID")
     XCTAssertEqual(trace, ["canEvaluate", "evaluate", "readDomainState", "storage:delete", "storage:add"])
@@ -1552,7 +1544,6 @@ final class RunnerTests: XCTestCase {
     try await store.put("acct", Data([11]), policy: "whenUnlockedThisDeviceOnly")
     let baseline1 = try XCTUnwrap(storage.items["acct"]?[kSecValueData as String] as? Data)
 
-    // Case 1: cancelAuthentication(closingStore: false) invalidates in-flight put and leaves existing item untouched.
     let cont1 = ControlledContinuation()
     activeContinuation = cont1
     cancelViaAppCancel = true
@@ -1572,7 +1563,6 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(createdContexts.last?.invalidated, true)
     XCTAssertEqual(storage.items["acct"]?[kSecValueData as String] as? Data, baseline1)
 
-    // Case 2: even if auth callback resolves true late after cancelAuthentication, put must not write.
     let cont2 = ControlledContinuation()
     activeContinuation = cont2
     cancelViaAppCancel = false
@@ -1595,7 +1585,6 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(lateContext.domainStateReadCount, 0)
     XCTAssertEqual(storage.items["acct"]?[kSecValueData as String] as? Data, baseline1)
 
-    // Case 3: cancelAuthentication(closingStore: true) rejects both late-success in-flight and subsequent puts.
     let cont3 = ControlledContinuation()
     activeContinuation = cont3
     let started3 = expectation(description: "Closing late-success enrollment started")
@@ -1761,7 +1750,6 @@ final class RunnerTests: XCTestCase {
       fullSizeContentView: true,
       fullScreen: false)
     XCTAssertTrue(metrics.extendsIntoTitlebar)
-    // control maxY in window = 560, contentFrame maxY = 584 -> top-left y = 24, height = 14 -> bottom = 38 > 32
     XCTAssertEqual(metrics.topInset, 38, accuracy: 0.01)
     XCTAssertEqual(metrics.controlRects, [NSRect(x: 12, y: 24, width: 14, height: 14)])
   }
@@ -1799,7 +1787,6 @@ final class RunnerTests: XCTestCase {
     let clamped = WindowGeometry.clampToVisibleFrame(oversizedOffscreen, visible: visible)
     XCTAssertEqual(clamped, NSRect(x: 100, y: 50, width: 1000, height: 700))
 
-    // First presentation without restored autosave requests initial size + center.
     var fresh = WindowGeometry.PresentationState(hasRestoredFrame: false)
     let first = fresh.resolvePresentationChange(
       WindowPresentation(
@@ -1815,7 +1802,6 @@ final class RunnerTests: XCTestCase {
     XCTAssertTrue(first.shouldCenter)
     XCTAssertEqual(first.minimumContentSize, NSSize(width: 500, height: 400))
 
-    // Subsequent presentation update (e.g. theme color change) must not reset resized window back to initial size.
     let themeUpdate = fresh.resolvePresentationChange(
       WindowPresentation(
         title: nil,
@@ -1829,7 +1815,6 @@ final class RunnerTests: XCTestCase {
     XCTAssertNil(themeUpdate.targetContentSize)
     XCTAssertFalse(themeUpdate.shouldCenter)
 
-    // First presentation with restored frame >= minimum preserves user size and does not re-center.
     var restored = WindowGeometry.PresentationState(hasRestoredFrame: true)
     let keepRestored = restored.resolvePresentationChange(
       WindowPresentation(
@@ -1926,12 +1911,10 @@ final class RunnerTests: XCTestCase {
     }
 
     var held = HeldSecondaryWindows()
-    // Formal chain: prompt activates (deminiaturizes) -> approved -> hide -> abort restore.
     held.beginPrompt(requestId: "r1", id: "settings", window: minimized, activate: activateWindow)
     XCTAssertFalse(minimized.isMiniaturized)
     XCTAssertTrue(minimized.isVisible)
 
-    // Wrong requestId must not drop the active prompt's pre-activation snapshot.
     held.finishPrompt(requestId: "wrong", id: "settings", approved: false)
     held.finishPrompt(requestId: "r1", id: "settings", approved: true)
     held.hide(id: "settings", window: minimized)
@@ -1942,12 +1925,10 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(minimized.events, ["orderBack", "miniaturize"])
     XCTAssertTrue(minimized.isMiniaturized)
 
-    // Restore is single-shot: calling again must be a no-op.
     minimized.events.removeAll()
     held.restore(ids: ["settings"], windowForId: { $0 == "settings" ? minimized : nil })
     XCTAssertTrue(minimized.events.isEmpty)
 
-    // Rejection clears the pre-prompt snapshot so a later cycle captures current live visibility.
     held.beginPrompt(requestId: "r2", id: "settings", window: minimized, activate: activateWindow)
     XCTAssertTrue(minimized.isVisible)
     XCTAssertFalse(minimized.isMiniaturized)
@@ -1962,7 +1943,6 @@ final class RunnerTests: XCTestCase {
     XCTAssertTrue(minimized.isVisible)
     XCTAssertFalse(minimized.isMiniaturized)
 
-    // Manual close removes held registration; reusing the same windowId with a new instance stays isolated.
     minimized.mockMiniaturized = true
     minimized.mockVisible = false
     held.beginPrompt(requestId: "r4", id: "settings", window: minimized, activate: activateWindow)

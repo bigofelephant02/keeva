@@ -321,13 +321,11 @@ class SystemAutofillProtocolTest {
                 override fun getApplicationContext(): Context = this
             }
 
-            // Calling preloadAsync twice starts a single background load and returns without blocking caller.
             val future1 = loader.preloadAsync(context)
             val future2 = loader.preloadAsync(context)
             assertTrue(loadStarted.await(2, TimeUnit.SECONDS))
             assertFalse(future1.isDone)
 
-            // First native call awaits completion of in-flight preload rather than double-loading.
             val nativeCallFinished = CountDownLatch(1)
             workerThread.execute {
                 loader.ensureLoaded()
@@ -342,7 +340,6 @@ class SystemAutofillProtocolTest {
             future2.get(2, TimeUnit.SECONDS)
             assertTrue(nativeCallFinished.await(2, TimeUnit.SECONDS))
 
-            // Repeated preload / ensureLoaded calls are strict no-ops.
             loader.preloadAsync(context).get(2, TimeUnit.SECONDS)
             loader.ensureLoaded(context)
             assertEquals(1, loadCount.get())

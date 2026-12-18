@@ -12,7 +12,6 @@ String _wireScope(CloseScopeView scope) => switch (scope) {
   CloseScopeView.secondaryWindow => 'secondaryWindow',
 };
 
-/// Coordinates multi-window close and termination steps driven by Rust.
 class CloseCoordinator {
   CloseCoordinator({
     required this.platform,

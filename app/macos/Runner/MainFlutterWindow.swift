@@ -1,8 +1,6 @@
 import Cocoa
 import FlutterMacOS
 
-// macOS 窗口装配与生命周期管理（通道注册与原子能力分发位于 PlatformChannel.swift）。
-
 class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigurable {
   private(set) var platform: PlatformChannel?
   private let presentationController = WindowPresentationController()
@@ -49,8 +47,6 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
   func windowWillClose(_ notification: Notification) {
     platform?.cancelWindowOperations()
   }
-
-  // MARK: 文件拖入：只取第一个文件 URL，原样交给平台通道。
 
   @objc func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
     droppedURL(sender) == nil ? [] : .copy

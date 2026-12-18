@@ -1,6 +1,3 @@
-// 平台原子能力的带类型薄代理（docs/architecture.md「能力清单」）。
-// 只编解码与转发：不含分支、重试、状态或流程顺序。
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -337,7 +334,6 @@ class PlatformChannel {
   Future<void> notifyStateChanged() =>
       _methods.invokeMethod<void>('stateChanged');
 
-  /// 应用各菜单项的可用状态。
   Future<void> setMenuItems(
     Map<String, bool> items, {
     Map<String, String> references = const {},
@@ -496,7 +492,6 @@ class PlatformChannel {
         'closeWindowIds': closeWindowIds,
       });
 
-  /// 文件拖入事件。
   Stream<DroppedFile> fileDrops() =>
       _stream.where((e) => e is Map && e['event'] == 'fileDropped').map((e) {
         final m = e! as Map;

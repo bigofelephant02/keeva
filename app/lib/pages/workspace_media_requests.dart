@@ -10,7 +10,6 @@ import 'access_feedback.dart';
 import 'shared/attachment_labels.dart';
 import 'shared/entry_visuals.dart';
 
-/// Request emitted by [WorkspaceReaderMedia] to open a history or preview panel.
 sealed class ReaderMediaRequest {
   const ReaderMediaRequest(this.entryId, this.origin);
 
@@ -36,7 +35,6 @@ class ReadAttachmentRequest extends ReaderMediaRequest {
   final WorkspaceAttachmentView attachment;
 }
 
-/// Shared attachment identity row rendered in current and historical entry views.
 class WorkspaceAttachmentRow extends StatefulWidget {
   const WorkspaceAttachmentRow({
     super.key,
@@ -134,7 +132,6 @@ class _WorkspaceAttachmentRowState extends State<WorkspaceAttachmentRow> {
   }
 }
 
-/// Runs attachment export via Core and shows a toast on failure.
 Future<void> exportWorkspaceAttachment(
   BuildContext context, {
   required EffectHost host,

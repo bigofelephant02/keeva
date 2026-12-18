@@ -881,8 +881,6 @@ fn legacy_vault_id_named_index_loads_compatibly_and_retains_other_legacy_vaults(
         bytes_b
     );
 
-    // Update vault A even with identical bytes: must allocate a new unique file and retire old file A,
-    // while keeping legacy vault B completely untouched.
     cache.put(&meta_a, bytes_a).unwrap();
     assert!(!cache_dir.join(&file_a).exists());
     assert!(cache_dir.join(&file_b).exists());
@@ -928,14 +926,12 @@ fn unchanged_put_skips_disk_rewrite_and_recovers_when_file_is_compromised() {
     let first_path = ciphertext_path(dir.path());
     let first_ino = std::fs::metadata(&first_path).unwrap().ino();
 
-    // Repeat put with identical metadata and bytes must not rewrite index or ciphertext.
     cache.put(&meta, payload).unwrap();
     assert_eq!(writes.load(Ordering::Relaxed), 1);
     let after_path = ciphertext_path(dir.path());
     assert_eq!(after_path, first_path);
     assert_eq!(std::fs::metadata(&after_path).unwrap().ino(), first_ino);
 
-    // Same-length corruption must also trigger a rewrite, even when index metadata matches.
     let mut corrupted = payload.to_vec();
     corrupted[0] ^= 1;
     std::fs::write(&first_path, corrupted).unwrap();
@@ -952,7 +948,6 @@ fn unchanged_put_skips_disk_rewrite_and_recovers_when_file_is_compromised() {
     );
     let first_path = ciphertext_path(dir.path());
 
-    // If the backing ciphertext file disappears or becomes a symlink, put must still fail closed / recover.
     std::fs::remove_file(&first_path).unwrap();
     cache.put(&meta, payload).unwrap();
     assert_eq!(writes.load(Ordering::Relaxed), 3);

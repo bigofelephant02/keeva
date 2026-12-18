@@ -114,7 +114,6 @@ class _CheckMark extends StatelessWidget {
   }
 }
 
-/// 以等宽分段选择一个模式。
 class KSegmentedChoice<T extends Object> extends StatelessWidget {
   const KSegmentedChoice({
     super.key,
@@ -341,7 +340,6 @@ class KToggleChoice extends StatelessWidget {
   }
 }
 
-/// 可通过方向键和触屏调整的整数滑块。
 class KSlider extends StatefulWidget {
   const KSlider({
     super.key,

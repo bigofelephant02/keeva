@@ -500,7 +500,6 @@ mod metadata_tests {
         core.workspace_remember(&start.session, Scope::Favorites)
             .unwrap();
 
-        // A verified save updates the selected file identity in place.
         core.with(|state| {
             let target = state.access.target.as_mut().unwrap();
             target.identity.as_mut().unwrap().value = "published-file".into();
@@ -646,7 +645,6 @@ mod metadata_tests {
             vec!["Work", "trashedtag"]
         );
 
-        // Second SetTags and subsequent browse reuse the cached BrowseIndex without rebuilding.
         let rev2 = core
             .update_draft(
                 &session,
@@ -661,7 +659,6 @@ mod metadata_tests {
         let _ = core.workspace_start(1).unwrap();
         assert_eq!(build_count(), 0);
 
-        // Verified save clears BrowseIndex; next SetTags rebuilds and canonicalizes new tag "Urgent".
         let file = dir.path().join("fixture.kdbx");
         let reply = core.request_draft_save(&session, &rev2.revision).unwrap();
         let identity = FileIdentity {
@@ -733,7 +730,6 @@ mod metadata_tests {
             vec!["Urgent"]
         );
 
-        // Lock drops BrowseIndex and next unlock/SetTags rebuilds consistently from persisted database.
         core.lock();
         assert!(core.with(|s| s.unlocked.is_none()));
         let saved_bytes = std::fs::read(&file).unwrap();
