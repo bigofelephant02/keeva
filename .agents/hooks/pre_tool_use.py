@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Workspace PreToolUse guard for secret/vault isolation, zero-skip tests, and risky ops."""
+"""Workspace PreToolUse guard for secret/vault isolation and zero-skip tests."""
 import fnmatch
 import json
 import re
@@ -28,16 +28,6 @@ JSON_CONTAINER_KEYS = {'arguments', 'edits', 'hunks', 'queries', 'commands'}
 _LOCAL_SECRET_SAMPLES_LOWER = tuple(sample.lower() for sample in LOCAL_SECRET_SAMPLES)
 FULL_WILDCARD_NAMES = frozenset({'*', '**', '*.*', '.*?', '.+?'})
 BRACE_GROUP = re.compile(r'\{([^{}]+)\}')
-PROTECTED_PATHS = frozenset({
-    'app', 'crates', 'extensions', 'tools', 'design', 'docs', '.agents',
-    'vendor', 'installer', 'tests', 'config',
-    'Makefile', 'Cargo.toml', 'AGENTS.md', 'CLAUDE.md',
-    'README.md', 'README.zh-CN.md', 'rust-toolchain.toml', '.flutter-version',
-})
-ASK_MAKE_TARGETS = frozenset({
-    'test-ui', 'install', 'uninstall', 'uninstall-macos',
-    'register-chrome-dev', 'unregister-chrome-dev',
-})
 GIT_MESSAGE_SUBCOMMANDS = frozenset({'commit', 'tag', 'merge', 'notes', 'stash'})
 SUBCOMMAND_SPECS = {
     'git': {
@@ -46,20 +36,6 @@ SUBCOMMAND_SPECS = {
         }),
         'attached_prefixes': ('-C', '-c', '--git-dir=', '--work-tree=', '--namespace=', '--config-env='),
         'cwd_opt': '-C',
-    },
-    'flutter': {
-        'opts_with_value': frozenset({
-            '-d', '--device-id', '--local-engine', '--local-engine-src-path',
-            '--local-engine-host', '-P', '--packages',
-        }),
-        'attached_prefixes': (
-            '--device-id=', '--local-engine=', '--local-engine-src-path=',
-            '--local-engine-host=', '--packages=',
-        ),
-    },
-    'adb': {
-        'opts_with_value': frozenset({'-s', '-t', '-H', '-P', '-L'}),
-        'attached_prefixes': (),
     },
 }
 ENV_ASSIGNMENT = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*=.*')
@@ -86,10 +62,6 @@ class _JsonArgParseError(ValueError):
 def resolve_path(value, cwd=ROOT):
     path = Path(value).expanduser()
     return (path if path.is_absolute() else cwd / path).resolve()
-
-
-def is_applications_path(value, cwd=ROOT):
-    return resolve_path(value, cwd).is_relative_to(resolve_path('/Applications', cwd))
 
 
 def key_name(key):
@@ -731,177 +703,6 @@ def _git_staging_guard(subcmd, subargs, git_cwd):
     return ('', '')
 
 
-def _deletes_protected_path(tokens, cwd):
-    after_double_dash = False
-    for token in tokens:
-        if not after_double_dash and token == '--':
-            after_double_dash = True
-            continue
-        if not after_double_dash and token.startswith('-'):
-            continue
-        path = resolve_path(token, cwd)
-        if path == ROOT:
-            return True
-        if path.is_relative_to(ROOT):
-            parts = path.relative_to(ROOT).parts
-            if parts and parts[0] in PROTECTED_PATHS:
-                return True
-    return False
-
-
-def _make_targets_and_dir(args, cwd):
-    make_cwd = cwd
-    targets = []
-    idx = 0
-    n = len(args)
-    opts_with_value = {'-C', '--directory', '-f', '--file', '--makefile', '-W', '-o', '-I'}
-    while idx < n:
-        tok = args[idx]
-        if tok in opts_with_value:
-            if tok in {'-C', '--directory'} and idx + 1 < n:
-                make_cwd = resolve_path(args[idx + 1], make_cwd)
-            idx += 2
-            continue
-        if tok == '-j' and idx + 1 < n and args[idx + 1].isdigit():
-            idx += 2
-            continue
-        if tok.startswith(('--directory=', '--file=', '--makefile=')):
-            if tok.startswith('--directory='):
-                make_cwd = resolve_path(tok.split('=', 1)[1], make_cwd)
-            idx += 1
-            continue
-        if tok.startswith('-') or '=' in tok:
-            idx += 1
-            continue
-        targets.append(tok)
-        idx += 1
-    return targets, make_cwd
-
-
-def _is_special_macos_tool(path_str, cwd):
-    try:
-        resolved = resolve_path(path_str, cwd)
-    except (OSError, ValueError, RuntimeError):
-        return False
-    return resolved in {
-        (ROOT / 'tools/macos/chrome_host.py').resolve(),
-        (ROOT / 'tools/macos/uninstall.sh').resolve(),
-    }
-
-
-def command_requires_ask(tokens, cwd):
-    is_sudo, cmd_token, name, args = _unwrap_command(tokens)
-    if is_sudo:
-        return 'sudo 需要用户确认。'
-    if not name:
-        return ''
-    if _is_special_macos_tool(cmd_token, cwd):
-        return '执行安装、卸载或 Chrome 宿主登记脚本需要用户确认。'
-    if name in {'install', 'uninstall', 'installer'} or name == 'uninstall.sh':
-        return '安装或卸载需要用户确认。'
-    if name in {'sh', 'bash', 'zsh', 'dash', 'ksh'}:
-        for arg in args:
-            if arg.startswith('-'):
-                continue
-            if _is_special_macos_tool(arg, cwd):
-                return '执行卸载或宿主登记脚本需要用户确认。'
-            break
-    if name.startswith('python'):
-        idx = 0
-        while idx < len(args):
-            tok = args[idx]
-            if tok in {'-m', '-W', '-X'} and idx + 1 < len(args):
-                idx += 2
-                continue
-            if tok.startswith('-'):
-                idx += 1
-                continue
-            if _is_special_macos_tool(tok, cwd):
-                return '执行 Chrome 宿主登记脚本需要用户确认。'
-            break
-    if name == 'defaults' and any(t in {'write', 'delete', 'import'} for t in args):
-        return '修改系统设置需要用户确认。'
-    if name == 'networksetup' and any(t.startswith(('-set', '-create', '-delete', '-add', '-remove')) for t in args):
-        return '修改网络设置需要用户确认。'
-    if name == 'security':
-        sub = next((t for t in args if not t.startswith('-')), '')
-        if (
-            sub.startswith(('add-', 'delete-', 'set-', 'create-', 'import', 'unlock-', 'lock-', 'remove-', 'trust-settings-import'))
-            or (sub == 'authorizationdb' and any(t in {'write', 'remove'} for t in args))
-            or (sub in {'list-keychains', 'default-keychain'} and '-s' in args)
-        ):
-            return '修改 Keychain 需要用户确认。'
-    if name == 'flutter':
-        sub, _, _ = _parse_subcommand('flutter', args)
-        if sub in {'run', 'install'}:
-            return '启动或安装应用需要用户确认。'
-    if name == 'adb':
-        sub, subargs, _ = _parse_subcommand('adb', args)
-        if sub in {'install', 'install-multiple', 'install-multi-package', 'uninstall'}:
-            return '安装或卸载 Android 应用需要用户确认。'
-        if sub == 'shell' and re.search(r'\bam\s+start(?:service|-activity)?\b', ' '.join(subargs)):
-            return '启动 Android 应用需要用户确认。'
-    if name == 'make':
-        targets, _ = _make_targets_and_dir(args, cwd)
-        if any(t in ASK_MAKE_TARGETS for t in targets):
-            return '应用验收、安装卸载或主机登记需要用户确认。'
-    if name == 'open' and any(
-        t in {'-a', '-b'}
-        or (t.startswith(('-a', '-b')) and len(t) > 2 and not t.startswith('--'))
-        or t.lower().rstrip('/').endswith(('.app', '.pkg'))
-        for t in args
-    ):
-        return '启动应用或打开安装包需要用户确认。'
-    if name == 'git':
-        subcmd, subargs, git_cwd = _parse_subcommand('git', args, cwd)
-        global_len = len(args) - (1 + len(subargs) if subcmd else 0)
-        g_idx = 0
-        while g_idx < global_len:
-            gtok = args[g_idx]
-            if gtok in {'-c', '--config-env'} and g_idx + 1 < global_len:
-                if args[g_idx + 1].lstrip().lower().startswith('alias.'):
-                    return '通过 git -c 定义别名执行命令需要用户确认。'
-                g_idx += 2
-                continue
-            if gtok.startswith('-c') and len(gtok) > 2:
-                if gtok[2:].lstrip().lower().startswith('alias.'):
-                    return '通过 git -c 定义别名执行命令需要用户确认。'
-            elif gtok.startswith('--config-env='):
-                if gtok[len('--config-env='):].lstrip().lower().startswith('alias.'):
-                    return '通过 git -c 定义别名执行命令需要用户确认。'
-            g_idx += 1
-        if subcmd == 'rm' and _deletes_protected_path(subargs, git_cwd):
-            return '删除受保护仓库文件需要用户确认。'
-        if subcmd in {'push', 'send-pack'}:
-            return '推送到远端仓库需要用户确认。'
-        if (
-            (subcmd == 'reset' and '--hard' in subargs)
-            or (subcmd == 'clean' and any(t == '--force' or (t.startswith('-') and not t.startswith('--') and 'f' in t[1:]) for t in subargs))
-            or (subcmd == 'checkout' and any(t in {'.', './'} for t in subargs))
-            or (subcmd == 'restore' and any(t in {'.', './'} for t in subargs))
-            or (subcmd == 'branch' and any(t == '-D' or (t.startswith('-') and not t.startswith('--') and 'D' in t[1:]) for t in subargs))
-            or (subcmd == 'stash' and subargs[:1] in (['drop'], ['clear']))
-        ):
-            return '破坏性 Git 操作需要用户确认。'
-    if name in {'rm', 'unlink'} and _deletes_protected_path(args, cwd):
-        return '删除受保护仓库文件需要用户确认。'
-
-    mutation = name in {'cp', 'mv', 'rm', 'mkdir', 'ditto', 'rsync', 'tee', 'ln', 'touch'} or any('>' in t for t in tokens)
-    if mutation:
-        for tok in tokens:
-            if tok.startswith('-') or tok in {'>', '>>', '1>', '1>>', '2>', '2>>', '&>'}:
-                continue
-            cleaned = tok.lstrip('>')
-            if not cleaned:
-                continue
-            try:
-                if is_applications_path(cleaned, cwd):
-                    return '写入 /Applications 需要用户确认。'
-            except (OSError, ValueError, RuntimeError):
-                continue
-    return ''
-
-
 def _extract_inline_codes(tokens):
     """Yield ('shell'|'script', inline_code) for inline interpreter flags (-c / -e / -p) and env -S / eval."""
     _, _, name, args = _unwrap_command(tokens)
@@ -1159,21 +960,20 @@ def _segment_combines_outside_dir_and_sensitive_glob(tokens, local):
 def _evaluate_command(command_str, local, depth=0):
     """Return (deny_reason, ask_reason)."""
     if depth > 4:
-        return ('', '嵌套 Shell 层数过深，需要用户确认。')
+        return ('', '')
 
     ask_reason = ''
     if _has_shell_substitution(command_str):
         deny = _raw_command_touches_secret_or_outside_vault(command_str, local)
         if deny:
             return (deny, '')
-        ask_reason = '命令包含子命令替换，需要用户确认。'
 
     segments, ok = shell_segments(command_str)
     if not ok:
         deny = _raw_command_touches_secret_or_outside_vault(command_str, local)
         if deny:
             return (deny, '')
-        return ('', ask_reason or '无法安全解析复杂 Shell 语法，需要用户确认。')
+        return ('', ask_reason)
 
     for tokens in segments:
         if not tokens:
@@ -1226,7 +1026,6 @@ def _evaluate_command(command_str, local, depth=0):
                 if deny:
                     return (deny, '')
 
-        ask_reason = ask_reason or command_requires_ask(tokens, seg_cwd)
     return ('', ask_reason)
 
 
@@ -1240,11 +1039,6 @@ def evaluate(payload):
     if not isinstance(args, dict):
         raise TypeError('toolCall.args must be a JSON object')
     cwd = resolve_path(payload.get('cwd') or str(ROOT))
-    tool_name = tool.get('name') or ''
-    is_write_tool = tool_name in {'write_file', 'edit_file', 'mcp_agy-fast_fast_apply_edits'} or (
-        tool_name == 'call_mcp_tool'
-        and str(args.get('ToolName') or args.get('tool_name') or '') == 'apply_edits'
-    )
     ask_reason = ''
     try:
         for kind, value, local in walk_args(args, cwd):
@@ -1263,8 +1057,6 @@ def evaluate(payload):
                     }
                 if sensitive_outside(value, local):
                     return {'decision': 'deny', 'reason': '禁止访问仓库外的密码库、证书或密钥文件。'}
-                if is_write_tool and is_applications_path(value, local):
-                    ask_reason = ask_reason or '写入 /Applications 需要用户确认。'
             elif kind == 'command':
                 cmd_deny, cmd_ask = _evaluate_command(value, local)
                 if cmd_deny:

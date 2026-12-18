@@ -764,9 +764,8 @@ class PreToolUseHookTest(unittest.TestCase):
             'echo hi > >(cat)',
             'echo "don\'t $(id)"',
         ):
-            with self.subTest(subshell_ask=cmd):
-                res = self._eval('run_command', {'CommandLine': cmd})
-                self.assertEqual(res['decision'], 'force_ask', cmd)
+            with self.subTest(subshell_allow=cmd):
+                self.assertEqual(self._eval('run_command', {'CommandLine': cmd}), {'decision': 'allow'})
 
         self.assertEqual(
             self._eval('run_command', {'CommandLine': "echo '$(whoami)' '`make check`'"}),
@@ -866,17 +865,6 @@ class PreToolUseHookTest(unittest.TestCase):
             'deny',
         )
         self.assertEqual(
-            self._eval(
-                'call_mcp_tool',
-                {
-                    'ServerName': 'agy-fast_fast',
-                    'ToolName': 'apply_edits',
-                    'Arguments': json.dumps({'edits': [{'path': '/Applications/Keeva.app/Contents/Info.plist', 'create': 'x'}]}),
-                },
-            )['decision'],
-            'force_ask',
-        )
-        self.assertEqual(
             self._eval('call_mcp_tool', {'Arguments': '{malformed /tmp/real.kdbx'})['decision'],
             'deny',
         )
@@ -907,84 +895,14 @@ class PreToolUseHookTest(unittest.TestCase):
             {'decision': 'allow'},
         )
 
-    def test_force_ask_for_risky_commands_wrappers_and_unclosed_quotes(self):
-        risky_commands = [
-            'sudo ls',
-            'FOO=1 sudo ls',
-            'defaults write com.example.app Key 1',
-            'networksetup -setdnsservers Wi-Fi 1.1.1.1',
-            'security add-generic-password -a u -s s -w p',
-            'flutter -d macos run',
-            'FOO=bar fenv exec flutter --device-id=macos install',
-            'adb -s emulator-5554 install app.apk',
-            'adb uninstall tech.taicheng.keeva',
-            'adb -d shell am start -n tech.taicheng.keeva/.MainActivity',
-            'make test-ui',
-            'make register-chrome-dev',
-            'make unregister-chrome-dev',
-            'make uninstall-macos',
-            'python3 tools/macos/chrome_host.py register /tmp/Keeva.app',
-            './tools/macos/uninstall.sh',
-            'installer -pkg target/package/Keeva.pkg -target /',
-            'install -m 755 a b',
-            'uninstall foo',
-            'open -a Safari',
-            'open Keeva.app',
-            'open target/package/Keeva.pkg',
-            'git -C app rm lib/main.dart',
-            'git rm docs/foo.md',
-            'rm Makefile',
-            'rm tools/check_ui.py',
-            'rm .agents/hooks.json',
-            'rm -rf vendor/keepass',
-            'rm installer/spec.json',
-            'git rm tests/interop/Cargo.toml',
-            'rm CLAUDE.md',
-            'rm README.md',
-            'FOO=1 git -c color.ui=false reset --hard HEAD~1',
+    def test_allows_non_secret_git_and_shell_operations(self):
+        allowed_commands = [
             'git push origin main',
-            'git push --force origin main',
-            'git send-pack origin HEAD:refs/heads/main',
-            'git -c alias.p=push p origin main',
-            'git --config-env alias.x=FOO x',
-            'env -S "git push origin main"',
-            'env -v git push origin main',
-            'env -P /usr/bin git push origin main',
-            'env -uFOO git push origin main',
-            'exec git push origin main',
-            'exec -c git push origin main',
-            'exec -- git push origin main',
-            'eval "git push origin main"',
-            'eval -- "git push origin main"',
-            '! git push origin main',
-            'if true; then git push origin main; fi',
-            'while git push origin main; do break; done',
-            'until git push origin main; do break; done',
-            'time -p git push origin main',
-            'nohup -- git push origin main',
-            'builtin -- eval "git push origin main"',
-            'nice -n 10 git push origin main',
-            'nice -n10 git push origin main',
-            'nice --5 git push origin main',
-            'git clean -fd',
-            'git checkout -- .',
-            'git checkout .',
-            'git restore .',
+            'git reset --hard HEAD~1',
             'git branch -D feature',
-            'git stash drop',
-            'git stash clear',
-            'bash -c "sudo ls"',
-            'cp -R Foo.app /Applications/Foo.app',
-            'echo "unclosed quote',
-        ]
-        for cmd in risky_commands:
-            with self.subTest(cmd=cmd):
-                res = self._eval('run_command', {'CommandLine': cmd})
-                self.assertEqual(res['decision'], 'force_ask', cmd)
-                self.assertTrue(res.get('reason'))
-
-    def test_eliminates_install_false_positives_and_allows_safe_commands(self):
-        safe_commands = [
+            'rm README.md',
+            'flutter -d macos run',
+            'make test-ui',
             'grep uninstall Makefile',
             'rg install docs/testing.md',
             "rg '.*?' docs/",
@@ -998,16 +916,16 @@ class PreToolUseHookTest(unittest.TestCase):
             'open README.md',
             'git status',
             'git -C app status',
-            'git clean -n',
+            'git clean -fd',
             'git branch -d merged-branch',
             'rm target/tmp.txt',
             'ls /Applications',
         ]
-        for cmd in safe_commands:
+        for cmd in allowed_commands:
             with self.subTest(cmd=cmd):
                 self.assertEqual(self._eval('run_command', {'CommandLine': cmd}), {'decision': 'allow'})
 
-    def test_deny_overrides_force_ask_even_with_unclosed_quote(self):
+    def test_deny_still_triggers_even_with_unclosed_quote(self):
         self.assertEqual(
             self._eval('run_command', {'CommandLine': 'sudo cat /tmp/real.kdbx'})['decision'],
             'deny',
