@@ -50,7 +50,7 @@ impl Database {
     /// The writer orders the binary pool by its in-memory IDs. KDBX stores
     /// positions in that pool. The reader also derives historical parents
     /// and reverse references from the serialized forward references.
-    pub fn kdbx4_roundtrip_matches(mut self, mut decoded: Self) -> bool {
+    pub fn kdbx4_roundtrip_matches(mut self, decoded: &Self) -> bool {
         fn remap(entry: &mut Entry, ids: &HashMap<AttachmentId, AttachmentId>) -> bool {
             for id in entry.attachments.values_mut() {
                 let Some(mapped) = ids.get(id) else {
@@ -87,16 +87,28 @@ impl Database {
             }
         }
 
-        for db in [&mut self, &mut decoded] {
-            for binary in db.attachments.values_mut() {
-                binary.entries.clear();
-            }
-            for icon in db.custom_icons.values_mut() {
-                icon.entries.clear();
-                icon.groups.clear();
-            }
-        }
-        self == decoded
+        self.config == decoded.config
+            && self.meta == decoded.meta
+            && self.root == decoded.root
+            && self.entries == decoded.entries
+            && self.groups == decoded.groups
+            && self.deleted_objects == decoded.deleted_objects
+            && self.attachments.len() == decoded.attachments.len()
+            && self.attachments.iter().all(|(id, a)| {
+                decoded
+                    .attachments
+                    .get(id)
+                    .is_some_and(|b| a.id == b.id && a.data == b.data)
+            })
+            && self.custom_icons.len() == decoded.custom_icons.len()
+            && self.custom_icons.iter().all(|(id, a)| {
+                decoded.custom_icons.get(id).is_some_and(|b| {
+                    a.id == b.id
+                        && a.name == b.name
+                        && a.last_modification_time == b.last_modification_time
+                        && a.data == b.data
+                })
+            })
     }
 
     /// Checks whether the configured KDBX version can represent this model.

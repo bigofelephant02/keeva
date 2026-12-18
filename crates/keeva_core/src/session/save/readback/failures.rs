@@ -230,7 +230,8 @@ impl Core {
             )
             .vault(Some(save.library.clone())),
         );
-        let bytes = zeroize::Zeroizing::new(candidate.into_encrypted());
+        let (encrypted, verified) = candidate.into_parts();
+        let bytes = zeroize::Zeroizing::new(encrypted);
         if save.token != 0 {
             state.tokens.remove(save.token);
         }
@@ -240,6 +241,7 @@ impl Core {
             expected_digest,
             factors,
             claimed: false,
+            verified,
         };
         let effect = if let Some(reference) = save.source.local_reference().map(str::to_owned) {
             Ok(Reply {

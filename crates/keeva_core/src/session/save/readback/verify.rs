@@ -1,9 +1,7 @@
 use sha2::{Digest, Sha256};
 
 use super::super::super::{Core, FileError, FileIdentity, FileRead, Token, draft, kdbx, workspace};
-use super::super::{
-    Error, FileVersion, Operation, Pending, SaveFactors, VerifiedModel, source_factors,
-};
+use super::super::{Error, FileVersion, Operation, SaveFactors, VerifiedModel, source_factors};
 use crate::kdbx::writer::PreparedCandidate;
 use crate::remote::{SourceMode, SourceRead};
 
@@ -270,31 +268,50 @@ impl Core {
         writable: Option<bool>,
         mode: SourceMode,
     ) -> Result<Option<Box<VerifiedModel>>, Error> {
-        let (factors, resident_charge) = self.with(|state| {
-            let factors = state
+        let (factors, resident_charge, verified_database) = self.with(|state| {
+            let pending = state
                 .save
                 .pending
-                .as_ref()
-                .filter(|save| save.token == token && save.epoch == state.epoch)
-                .and_then(Pending::verify_factors);
+                .as_mut()
+                .filter(|save| save.token == token && save.epoch == state.epoch);
+            let (factors, verified) = match pending {
+                Some(save) => (
+                    save.verify_factors(),
+                    save.take_verified_database(&version.digest),
+                ),
+                None => (None, None),
+            };
             let charge = match &state.unlocked {
                 Some(v) => v.database.heap_allocation_charge().unwrap_or(usize::MAX),
                 None => 0,
             };
-            (factors, charge)
+            (factors, charge, verified)
         });
         let Some(factors) = factors else {
             return Ok(None);
         };
         let key = factors.key_file.as_deref().map(String::as_str);
-        let (database, kdf_key) = kdbx::read_with_canonical_factors_cached_within_budget(
-            bytes,
-            &factors.digest,
-            key,
-            factors.kdf_key.as_ref(),
-            resident_charge,
-        )
-        .map_err(|_| Error::ReadbackUnavailable)?;
+        // After verify_published_read_bytes proves ciphertext SHA-256 and file identity match
+        // the candidate just roundtrip-verified by writer::prepare_using, reuse that Database
+        // while staying within MAX_PARSE_BYTES; otherwise fall back to full readback decode.
+        let (database, kdf_key) = match (verified_database, factors.kdf_key.clone()) {
+            (Some(database), Some(kdf_key))
+                if database
+                    .heap_allocation_charge()
+                    .and_then(|charge| resident_charge.checked_add(charge))
+                    .is_some_and(|total| total <= kdbx::MAX_PARSE_BYTES) =>
+            {
+                (*database, kdf_key)
+            }
+            _ => kdbx::read_with_canonical_factors_cached_within_budget(
+                bytes,
+                &factors.digest,
+                key,
+                factors.kdf_key.as_ref(),
+                resident_charge,
+            )
+            .map_err(|_| Error::ReadbackUnavailable)?,
+        };
         let draft_auth = (writable == Some(true) && mode == SourceMode::Online)
             .then(|| {
                 draft::Authenticated::new(

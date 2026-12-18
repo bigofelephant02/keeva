@@ -261,6 +261,7 @@ impl Core {
                     expected_identity,
                     factors,
                     uncertain,
+                    verified: None,
                 },
             );
             effect.map(Some)
@@ -462,6 +463,11 @@ impl State {
                 credentials.revoke();
             } else if let Operation::WebTotpBind(operation) = &mut save.operation {
                 operation.revoke();
+            }
+            if let Phase::Replacing { verified, .. } | Phase::ReadingPublished { verified, .. } =
+                &mut save.phase
+            {
+                *verified = None;
             }
             if keep {
                 self.save.pending = Some(save);
