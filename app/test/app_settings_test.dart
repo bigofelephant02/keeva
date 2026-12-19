@@ -547,7 +547,7 @@ void main() {
       ..saved.clear(),
   );
 
-  testWidgets('Windows 未接入自动填充时隐藏分类并保留高级设置', (tester) async {
+  testWidgets('Windows 在应用设置中显示自动填充与高级分类', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await pump(
@@ -555,7 +555,7 @@ void main() {
       platform: TargetPlatform.windows,
       quickUnlockMethod: null,
     );
-    expect(keyed('settings-category-autofill'), findsNothing);
+    expect(keyed('settings-category-autofill'), findsOneWidget);
     expect(keyed('settings-category-advanced'), findsOneWidget);
     await select(tester, 'advanced');
     expect(tester.takeException(), isNull);

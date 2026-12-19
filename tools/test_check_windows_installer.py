@@ -193,6 +193,29 @@ class WindowsInstallerTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_package(staging, 'x64')
 
+    def test_windows_dev_chrome_host_register_and_unregister(self):
+        from windows import chrome_host
+
+        with tempfile.TemporaryDirectory() as temp:
+            bundle = self.bundle(Path(temp))
+            written = []
+            deleted = []
+            manifest = chrome_host.register(
+                bundle,
+                reg_writer=lambda subkey, value: written.append((subkey, value)),
+            )
+            self.assertTrue(manifest.is_file())
+            self.assertEqual(
+                written,
+                [(chrome_host.CHROME_REGISTRY_SUBKEY, str(manifest))],
+            )
+            chrome_host.unregister(
+                bundle_dir=bundle,
+                reg_deleter=lambda subkey: deleted.append(subkey),
+            )
+            self.assertFalse(manifest.exists())
+            self.assertEqual(deleted, [chrome_host.CHROME_REGISTRY_SUBKEY])
+
 
 if __name__ == '__main__':
     unittest.main()

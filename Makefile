@@ -207,7 +207,7 @@ DMG_OUTPUT ?= $(CURDIR)/target/package/Keeva.dmg
 DEV_APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Debug/Keeva.app
 export INSTALLER_IDENTITY NOTARY_PROFILE
 
-.PHONY: package-macos test-package-macos package-windows test-package-windows register-chrome-dev unregister-chrome-dev uninstall-macos
+.PHONY: package-macos test-package-macos package-windows test-package-windows register-chrome-dev unregister-chrome-dev register-chrome-dev-windows unregister-chrome-dev-windows uninstall-macos
 WINDOWS_ARCH ?= x64
 WINDOWS_RUST_TARGET ?= $(if $(filter arm64,$(WINDOWS_ARCH)),aarch64-pc-windows-msvc,x86_64-pc-windows-msvc)
 WINDOWS_FLUTTER_TARGET := $(if $(filter arm64,$(WINDOWS_ARCH)),--target-platform windows-arm64,)
@@ -255,6 +255,14 @@ register-chrome-dev:
 
 unregister-chrome-dev:
 	$(PYTHON) -B tools/macos/chrome_host.py unregister
+
+WINDOWS_DEV_BUNDLE_DIR ?= $(CURDIR)/app/build/windows/$(WINDOWS_ARCH)/runner/Debug
+
+register-chrome-dev-windows:
+	$(PYTHON) -B tools/windows/chrome_host.py register "$(WINDOWS_DEV_BUNDLE_DIR)"
+
+unregister-chrome-dev-windows:
+	$(PYTHON) -B tools/windows/chrome_host.py unregister --bundle-dir "$(WINDOWS_DEV_BUNDLE_DIR)"
 
 uninstall-macos:
 	./tools/macos/uninstall.sh

@@ -28,9 +28,8 @@ bool usesDesktopWindows(TargetPlatform platform) => switch (platform) {
 bool hasSystemMenuBar(TargetPlatform platform) =>
     platform == TargetPlatform.macOS;
 
-// TODO: Enable Windows after its Named Pipe and Native Messaging host are connected.
 bool supportsBrowserAutofill(TargetPlatform platform) =>
-    platform == TargetPlatform.macOS;
+    platform == TargetPlatform.macOS || platform == TargetPlatform.windows;
 
 bool supportsSystemAutofillSettings(TargetPlatform platform) =>
     supportsBrowserAutofill(platform) || platform == TargetPlatform.android;
