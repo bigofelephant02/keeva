@@ -721,10 +721,29 @@ fn windows_cpp_channel_methods_and_events_match_the_capability_inventory() {
         windows_map_events.insert(name);
     }
     assert!(!windows_map_events.is_empty());
-    assert!(
-        windows_map_events.is_subset(&flutter_map_events),
-        "unknown Windows map event: {windows_map_events:?}"
+    assert_eq!(
+        windows_map_events, flutter_map_events,
+        "Windows map events must match Flutter PlatformChannel bidirectionally"
     );
+    let window_manager_cpp = include_str!("../../../app/windows/runner/window_manager.cpp");
+    let close_bindings_dart = include_str!("../../../app/lib/host/close_bindings.dart");
+    for reverse_method in [
+        "coordinateTermination",
+        "requestClose",
+        "windowWillClose",
+        "applicationWillTerminate",
+    ] {
+        let quoted = format!("\"{reverse_method}\"");
+        assert!(
+            platform_cpp.contains(&quoted) || window_manager_cpp.contains(&quoted),
+            "Windows host missing reverse InvokeMethod `{reverse_method}`"
+        );
+        let dart_quoted = format!("'{reverse_method}'");
+        assert!(
+            dart.contains(&dart_quoted) || close_bindings_dart.contains(&dart_quoted),
+            "Flutter host missing reverse handler `{reverse_method}`"
+        );
+    }
     for name in windows_calls
         .iter()
         .chain(windows_events.iter())

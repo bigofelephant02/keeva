@@ -16,6 +16,7 @@
 #include "held_windows.h"
 #include "local_ipc.h"
 #include "local_ipc_transport.h"
+#include "platform_channel_handlers.h"
 #include "screen_capture.h"
 #include "secure_store.h"
 #include "single_instance.h"
@@ -1210,6 +1211,176 @@ void TestLocalIpcNamedPipeLoopback() {
   }
 }
 
+struct RecordingState {
+  bool succeeded = false;
+  bool not_implemented = false;
+  std::optional<flutter::EncodableValue> value;
+  std::string error_code;
+  std::optional<flutter::EncodableValue> error_details;
+};
+
+class RecordingMethodResult final : public flutter::MethodResult<flutter::EncodableValue> {
+ public:
+  explicit RecordingMethodResult(RecordingState* state) : state_(state) {}
+
+ protected:
+  void SuccessInternal(const flutter::EncodableValue* result) override {
+    state_->succeeded = true;
+    if (result != nullptr) {
+      state_->value = *result;
+    }
+  }
+
+  void ErrorInternal(
+      const std::string& code,
+      const std::string& /*message*/,
+      const flutter::EncodableValue* details) override {
+    state_->error_code = code;
+    if (details != nullptr) {
+      state_->error_details = *details;
+    }
+  }
+
+  void NotImplementedInternal() override { state_->not_implemented = true; }
+
+ private:
+  RecordingState* state_;
+};
+
+void TestPlatformChannelHandlersAndSyncFraming(const TempDir& dir) {
+  using keeva::win::DescribePathReference;
+  using keeva::win::DroppedFileHandles;
+  using keeva::win::FileOpError;
+  using keeva::win::FrameReadStatus;
+  using keeva::win::HandleClipboardReadImageCall;
+  using keeva::win::HandleCreateReferenceCall;
+  using keeva::win::HandleReadFileCall;
+  using keeva::win::ParseTrayItemPresentation;
+  using keeva::win::ReadSyncFrame;
+  using keeva::win::ReplyFileOpError;
+  using keeva::win::SystemError;
+  using keeva::win::WriteSyncFrame;
+
+  auto immediate_runner = [](keeva::win::AsyncTask task) {
+    task([](std::function<void()> cb) {
+      if (cb) {
+        cb();
+      }
+    });
+  };
+
+  {
+    RecordingState state;
+    RecordingMethodResult res(&state);
+    ReplyFileOpError(&res, FileOpError{"io", SystemError{"win32", 5}});
+    CHECK(!state.succeeded && state.error_code == "io" && state.error_details.has_value());
+    const auto* details = std::get_if<flutter::EncodableMap>(&*state.error_details);
+    CHECK(details != nullptr);
+    if (details != nullptr) {
+      auto dom = details->find(flutter::EncodableValue("domain"));
+      auto code = details->find(flutter::EncodableValue("code"));
+      const auto* dom_str = dom != details->end() ? std::get_if<std::string>(&dom->second) : nullptr;
+      const auto* code_i64 = code != details->end() ? std::get_if<int64_t>(&code->second) : nullptr;
+      const auto* code_i32 = code != details->end() ? std::get_if<int32_t>(&code->second) : nullptr;
+      CHECK(dom_str != nullptr && *dom_str == "win32");
+      CHECK((code_i64 != nullptr && *code_i64 == 5) || (code_i32 != nullptr && *code_i32 == 5));
+    }
+  }
+
+  {
+    flutter::EncodableValue valid_tray(flutter::EncodableMap{
+        {flutter::EncodableValue("header"), flutter::EncodableValue("Keeva")},
+        {flutter::EncodableValue("primaryReference"), flutter::EncodableValue("open")},
+        {flutter::EncodableValue("actions"),
+         flutter::EncodableValue(flutter::EncodableList{
+             flutter::EncodableValue(flutter::EncodableMap{
+                 {flutter::EncodableValue("id"), flutter::EncodableValue("open")},
+                 {flutter::EncodableValue("title"), flutter::EncodableValue("Open")},
+                 {flutter::EncodableValue("enabled"), flutter::EncodableValue(true)},
+                 {flutter::EncodableValue("reference"), flutter::EncodableValue("open")},
+                 {flutter::EncodableValue("separatorBefore"), flutter::EncodableValue(false)},
+             }),
+         })},
+    });
+    auto parsed = ParseTrayItemPresentation(&valid_tray);
+    CHECK(parsed.has_value() && parsed->actions.size() == 1);
+
+    flutter::EncodableValue bad_tray(flutter::EncodableMap{
+        {flutter::EncodableValue("header"), flutter::EncodableValue("Keeva")},
+        {flutter::EncodableValue("actions"),
+         flutter::EncodableValue(flutter::EncodableList{
+             flutter::EncodableValue(flutter::EncodableMap{
+                 {flutter::EncodableValue("id"), flutter::EncodableValue("bad")},
+                 {flutter::EncodableValue("title"), flutter::EncodableValue("Bad")},
+                 {flutter::EncodableValue("enabled"), flutter::EncodableValue(true)},
+                 {flutter::EncodableValue("reference"), flutter::EncodableValue("")},
+             }),
+         })},
+    });
+    CHECK(!ParseTrayItemPresentation(&bad_tray).has_value());
+  }
+
+  {
+    const std::wstring sample = dir.path + L"\\handler_sample.bin";
+    const std::vector<uint8_t> content = Bytes("handler-payload");
+    HANDLE fh = ::CreateFileW(
+        sample.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    CHECK(fh != INVALID_HANDLE_VALUE);
+    if (fh != INVALID_HANDLE_VALUE) {
+      DWORD written = 0;
+      CHECK(::WriteFile(fh, content.data(), static_cast<DWORD>(content.size()), &written, nullptr) &&
+            written == content.size());
+      ::CloseHandle(fh);
+    }
+    auto described = DescribePathReference(sample);
+    CHECK(described.ok());
+
+    RecordingState bad_state;
+    flutter::EncodableMap missing_ref{{flutter::EncodableValue("maxBytes"), flutter::EncodableValue(1024)}};
+    HandleReadFileCall(&missing_ref, immediate_runner, std::make_unique<RecordingMethodResult>(&bad_state));
+    CHECK(bad_state.error_code == "invalidReference");
+
+    RecordingState ok_state;
+    flutter::EncodableMap read_args{
+        {flutter::EncodableValue("reference"), flutter::EncodableValue(described.value->reference)},
+        {flutter::EncodableValue("maxBytes"), flutter::EncodableValue(static_cast<int64_t>(1024))},
+    };
+    HandleReadFileCall(&read_args, immediate_runner, std::make_unique<RecordingMethodResult>(&ok_state));
+    CHECK(ok_state.succeeded && ok_state.value.has_value());
+
+    auto drops = std::make_shared<DroppedFileHandles>();
+    auto reg = drops->RegisterDrop(sample);
+    CHECK(reg.ok());
+    RecordingState ref_state;
+    flutter::EncodableMap ref_args{
+        {flutter::EncodableValue("handle"), flutter::EncodableValue(*reg.value)},
+    };
+    HandleCreateReferenceCall(&ref_args, drops, immediate_runner, std::make_unique<RecordingMethodResult>(&ref_state));
+    CHECK(ref_state.succeeded && ref_state.value.has_value());
+
+    RecordingState img_state;
+    flutter::EncodableMap empty_args;
+    HandleClipboardReadImageCall(nullptr, &empty_args, immediate_runner, std::make_unique<RecordingMethodResult>(&img_state));
+    CHECK(img_state.error_code == "failed");
+  }
+
+  {
+    HANDLE read_pipe = nullptr;
+    HANDLE write_pipe = nullptr;
+    CHECK(::CreatePipe(&read_pipe, &write_pipe, nullptr, 0) != FALSE);
+    if (read_pipe != nullptr && write_pipe != nullptr) {
+      const std::vector<uint8_t> frame = Bytes("{\"ok\":true}");
+      CHECK(WriteSyncFrame(write_pipe, frame).ok());
+      std::vector<uint8_t> decoded;
+      CHECK(ReadSyncFrame(read_pipe, &decoded) == FrameReadStatus::kOk);
+      CHECK(decoded == frame);
+      ::CloseHandle(write_pipe);
+      CHECK(ReadSyncFrame(read_pipe, &decoded) == FrameReadStatus::kEof);
+      ::CloseHandle(read_pipe);
+    }
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -1231,6 +1402,7 @@ int main() {
   TestWebAuthValidationAndLifecycle();
   TestSecureStoreEnvelopesAndPolicies(dir);
   TestLocalIpcNamedPipeLoopback();
+  TestPlatformChannelHandlersAndSyncFraming(dir);
   if (g_failures > 0) {
     std::fprintf(stderr, "Total failures: %d\n", g_failures);
     return 1;

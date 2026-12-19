@@ -13,6 +13,8 @@ Future<void> initTestRustLib() async {
   await RustLib.init(
     externalLibrary: Platform.isAndroid
         ? ExternalLibrary.open('libkeeva_facade.so')
+        : Platform.isWindows
+        ? ExternalLibrary.open('keeva_facade.dll')
         : ExternalLibrary.process(iKnowHowToUseIt: true),
   );
   _rustLibInitialized = true;
