@@ -119,6 +119,8 @@ const _desktopShortcuts = <SingleActivator, MenuItemActionView>{
       MenuItemActionView.search,
   SingleActivator(LogicalKeyboardKey.keyS, control: true, alt: true):
       MenuItemActionView.toggleSidebar,
+  _HistoryActivator(LogicalKeyboardKey.backspace):
+      MenuItemActionView.recycleEntry,
   _HistoryActivator(LogicalKeyboardKey.keyZ): MenuItemActionView.undo,
   _HistoryActivator(LogicalKeyboardKey.keyZ, shift: true):
       MenuItemActionView.redo,

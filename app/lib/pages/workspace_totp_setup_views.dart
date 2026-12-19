@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +12,7 @@ import 'shared/totp_preview_card.dart';
 String totpSetupErrorText(
   TotpSetupErrorView error, [
   TotpSetupSourceView? source,
+  TargetPlatform? platform,
 ]) => switch (error) {
   TotpSetupErrorView.multipleQrCodes => '不支持多个二维码',
   TotpSetupErrorView.noQrFound => '未识别到二维码',
@@ -28,6 +31,8 @@ String totpSetupErrorText(
   TotpSetupErrorView.screenPermissionDenied =>
     source == TotpSetupSourceView.cameraImage
         ? '未获得相机权限，请在系统设置中开启'
+        : (platform ?? defaultTargetPlatform) == TargetPlatform.windows
+        ? '无法截取当前屏幕，请确认窗口保护与显示环境后重试'
         : '未获得屏幕录制权限，请在系统设置中开启',
   TotpSetupErrorView.readOnly => '密码库只读，无法设置验证码',
   TotpSetupErrorView.saveBlocked => '请先解决保存冲突',
