@@ -103,8 +103,6 @@ pub(crate) fn same_file_identity(expected: &fs::Metadata, opened: &fs::Metadata)
     {
         use std::os::windows::fs::MetadataExt as _;
         expected.creation_time() == opened.creation_time()
-            && expected.last_write_time() == opened.last_write_time()
-            && expected.file_size() == opened.file_size()
             && expected.file_attributes() == opened.file_attributes()
     }
     #[cfg(not(any(unix, windows)))]
@@ -213,16 +211,25 @@ mod tests {
     }
 
     #[test]
-    fn same_file_identity_detects_distinct_replaced_files() {
+    fn same_file_identity_matches_after_inplace_write_and_detects_distinct_files() {
         let root = tempfile::tempdir().unwrap();
         let a = root.path().join("a.json");
         let b = root.path().join("b.json");
         write_bytes(&a, b"synthetic-a").unwrap();
-        write_bytes(&b, b"synthetic-b-longer").unwrap();
         let meta_a = fs::metadata(&a).unwrap();
-        let meta_a2 = fs::metadata(&a).unwrap();
+        // In-place truncation keeps file identity invariant across Unix and Windows.
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&a)
+            .unwrap()
+            .set_len(4)
+            .unwrap();
+        let meta_a_truncated = fs::metadata(&a).unwrap();
+        assert!(same_file_identity(&meta_a, &meta_a_truncated));
+        // Wait past filesystem timestamp granularity so a new file has a distinct creation time.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        write_bytes(&b, b"synthetic-b").unwrap();
         let meta_b = fs::metadata(&b).unwrap();
-        assert!(same_file_identity(&meta_a, &meta_a2));
         assert!(!same_file_identity(&meta_a, &meta_b));
     }
 
