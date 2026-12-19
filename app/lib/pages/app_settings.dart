@@ -350,8 +350,9 @@ class AppSettingsPageState extends State<AppSettingsPage> {
         bindings: {
           if (widget.standaloneWindow) ...{
             const SingleActivator(LogicalKeyboardKey.escape): _closeWindow,
-            const SingleActivator(LogicalKeyboardKey.keyW, control: true):
-                _closeWindow,
+            if (!hasSystemMenuBar(Theme.of(context).platform))
+              const SingleActivator(LogicalKeyboardKey.keyW, control: true):
+                  _closeWindow,
           } else if (!_settingsBusy && (detailOnly || routeCanPop))
             const SingleActivator(LogicalKeyboardKey.escape): detailOnly
                 ? _returnToCategories

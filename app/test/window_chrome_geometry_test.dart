@@ -421,5 +421,82 @@ void main() {
       expect(drags, 0);
       expect(doubleClicks, 0);
     });
+
+    testWidgets('Windows 右侧标题栏按钮区域排除拖动与双击，左侧空白区域正常响应', (t) async {
+      t.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(900, 640)
+        ..padding = FakeViewPadding.zero;
+      addTearDown(t.view.reset);
+
+      const winInsets = WindowInsets(
+        topInset: 40,
+        extendsIntoTitlebar: true,
+        controlRects: [
+          Rect.fromLTWH(762, 0, 46, 36),
+          Rect.fromLTWH(808, 0, 46, 36),
+          Rect.fromLTWH(854, 0, 46, 36),
+        ],
+      );
+      var drags = 0;
+      var doubleClicks = 0;
+      final controls = <String>[];
+
+      await t.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: keevaTheme(
+            brightness: Brightness.light,
+            platform: TargetPlatform.windows,
+          ),
+          builder: (context, child) => KWindowChrome.host(
+            insets: winInsets,
+            onStartWindowDrag: () => drags++,
+            onTitlebarDoubleClick: () => doubleClicks++,
+            onWindowControl: (action) async {
+              controls.add(action);
+            },
+            child: child!,
+          ),
+          home: const KAmbientCanvas(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: KWindowDragArea(child: SizedBox(width: 900, height: 40)),
+            ),
+          ),
+        ),
+      );
+
+      final g = await t.createGesture(
+        kind: PointerDeviceKind.mouse,
+        buttons: kPrimaryMouseButton,
+      );
+      // Left blank titlebar area drags and double-clicks normally.
+      await g.down(const Offset(300, 18));
+      await g.moveTo(const Offset(330, 22));
+      await g.up();
+      await t.pump();
+      expect(drags, 1);
+
+      await g.down(const Offset(300, 18));
+      await g.up();
+      await t.pump(const Duration(milliseconds: 40));
+      await g.down(const Offset(300, 18));
+      await g.up();
+      await t.pump();
+      expect(doubleClicks, 1);
+
+      // Right-side Windows caption button rect must not trigger drag or double-click.
+      await g.down(const Offset(875, 18));
+      await g.moveTo(const Offset(885, 22));
+      await g.up();
+      await t.pump();
+      expect(drags, 1);
+      expect(doubleClicks, 1);
+
+      await t.tapAt(const Offset(785, 18));
+      await t.pump();
+      expect(controls, ['close', 'minimize']);
+    });
   });
 }

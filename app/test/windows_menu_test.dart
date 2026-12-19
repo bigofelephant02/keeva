@@ -5,11 +5,13 @@ import 'package:flutter/services.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/host/effect_host.dart';
 import 'package:keeva/pages/native_menu.dart';
+import 'package:keeva/pages/workspace_totp_setup_views.dart';
 import 'package:keeva/pages/workspace_view.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/menu.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/workspace_draft.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
@@ -373,5 +375,53 @@ void main() {
       'R-redo',
       'R-search',
     ]);
+  });
+
+  testWidgets('Windows 支持 Ctrl+Backspace 回收条目并在输入焦点时让出', (t) async {
+    api.menuItems = [item(MenuItemActionView.recycleEntry)];
+    resolve(MenuItemActionView.recycleEntry);
+    final controller = TextEditingController(text: 'hello');
+    final focusNode = FocusNode();
+    addTearDown(() {
+      controller.dispose();
+      focusNode.dispose();
+    });
+    await mount(
+      t,
+      child: Focus(
+        autofocus: true,
+        child: Center(
+          child: EditableText(
+            controller: controller,
+            focusNode: focusNode,
+            style: const TextStyle(color: Color(0xFF000000)),
+            cursorColor: const Color(0xFF000000),
+            backgroundCursorColor: const Color(0xFFCCCCCC),
+          ),
+        ),
+      ),
+    );
+    await shortcut(t, LogicalKeyboardKey.backspace);
+    expect(actions, [MenuItemActionView.recycleEntry]);
+
+    focusNode.requestFocus();
+    await t.pump();
+    await shortcut(t, LogicalKeyboardKey.backspace);
+    expect(actions, [MenuItemActionView.recycleEntry]);
+  });
+
+  test('Windows 屏幕截屏权限错误文案不提示 macOS 屏幕录制设置', () {
+    final winCopy = totpSetupErrorText(
+      TotpSetupErrorView.screenPermissionDenied,
+      TotpSetupSourceView.screenCapture,
+      TargetPlatform.windows,
+    );
+    final macCopy = totpSetupErrorText(
+      TotpSetupErrorView.screenPermissionDenied,
+      TotpSetupSourceView.screenCapture,
+      TargetPlatform.macOS,
+    );
+    expect(winCopy, isNot(contains('屏幕录制权限')));
+    expect(macCopy, contains('屏幕录制权限'));
   });
 }
