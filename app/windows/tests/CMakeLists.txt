@@ -11,6 +11,7 @@ add_executable(keeva_windows_tests
   "../runner/held_windows.cpp"
   "../runner/local_ipc.cpp"
   "../runner/local_ipc_transport.cpp"
+  "../runner/platform_channel_handlers.cpp"
   "../runner/screen_capture.cpp"
   "../runner/secure_store.cpp"
   "../runner/single_instance.cpp"
@@ -32,7 +33,9 @@ target_compile_definitions(keeva_windows_tests PRIVATE
 set(KEEVA_FLUTTER_EPHEMERAL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../flutter/ephemeral"
   CACHE PATH "Flutter Windows engine headers and import library")
 target_include_directories(keeva_windows_tests PRIVATE
-  "${CMAKE_CURRENT_SOURCE_DIR}/../runner" "${KEEVA_FLUTTER_EPHEMERAL_DIR}")
+  "${CMAKE_CURRENT_SOURCE_DIR}/../runner"
+  "${KEEVA_FLUTTER_EPHEMERAL_DIR}"
+  "${KEEVA_FLUTTER_EPHEMERAL_DIR}/cpp_client_wrapper/include")
 target_link_libraries(keeva_windows_tests PRIVATE
   "${KEEVA_FLUTTER_EPHEMERAL_DIR}/flutter_windows.dll.lib" "comctl32.lib" "dwmapi.lib")
 add_custom_command(TARGET keeva_windows_tests POST_BUILD
