@@ -58,16 +58,18 @@ class _WindowsCloseFixture extends WorkspaceStructureFixture {
 }
 
 void main() {
-  test('桌面展示维度不代表浏览器自动填充已接通', () {
+  test('桌面展示与浏览器自动填充平台矩阵一致', () {
     for (final platform in TargetPlatform.values) {
       expect(hasSystemMenuBar(platform), platform == TargetPlatform.macOS);
       expect(
         supportsBrowserAutofill(platform),
-        platform == TargetPlatform.macOS,
+        platform == TargetPlatform.macOS || platform == TargetPlatform.windows,
       );
       expect(
         supportsSystemAutofillSettings(platform),
-        platform == TargetPlatform.macOS || platform == TargetPlatform.android,
+        platform == TargetPlatform.macOS ||
+            platform == TargetPlatform.windows ||
+            platform == TargetPlatform.android,
       );
     }
     expect(usesDesktopWindows(TargetPlatform.windows), isTrue);

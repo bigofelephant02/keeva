@@ -65,7 +65,7 @@ Keeva 管理本机文件以及 WebDAV、Dropbox 上的 KeePass KDBX 4.0 和 4.1 
 | --- | --- | --- |
 | macOS | 15.0+，仅 Apple 芯片 `arm64` | Swift 宿主、Touch ID 与钥匙串、单帧屏幕扫码、系统菜单与常驻图标、Chrome 本地桥接、Distribution PKG 安装器 |
 | Android | 14 / API 34+，`arm64-v8a`，16 KB 页对齐 | Kotlin 宿主、SAF 读写、Keystore 生物识别、相册与相机扫码、`AutofillService` 与 `CredentialProviderService` |
-| Windows | 11 22H2+，`x64` 或 `arm64` | Win32 C++ Runner、TPM 与 Windows Hello 信封、单帧屏幕扫码、无边框标题栏、托盘、多视图设置、Inno Setup 6.6+ 安装器、Named Pipe IPC 与本机消息助手（应用内自动填充入口尚未启用） |
+| Windows | 11 22H2+，`x64` 或 `arm64` | Win32 C++ Runner、TPM 与 Windows Hello 信封、单帧屏幕扫码、无边框标题栏、托盘、多视图设置、Inno Setup 6.6+ 安装器、Named Pipe IPC 与 Chrome 本地桥接 |
 | Chrome 扩展 | Chrome 桌面端，`extensions/chrome/` | Rust/WASM Noise 配对、两阶段只读填充、同源接力与网页扫码 |
 
 > [!NOTE]

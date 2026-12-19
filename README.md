@@ -65,7 +65,7 @@ Keeva manages KeePass KDBX 4.0 and 4.1 vaults stored on disk, WebDAV, or Dropbox
 | --- | --- | --- |
 | macOS | 15.0+ on Apple Silicon `arm64` | Swift host, Touch ID and Keychain, single-frame screen QR scan, system menus and tray, Chrome local bridge, Distribution PKG installer |
 | Android | 14 / API 34+ on `arm64-v8a` with 16 KB page alignment | Kotlin host, SAF file IO, Keystore biometrics, gallery and camera QR scan, `AutofillService` and `CredentialProviderService` |
-| Windows | 11 22H2+ on `x64` or `arm64` | Win32 C++ Runner, TPM and Windows Hello envelopes, single-frame screen QR scan, frameless titlebar, tray, multi-view settings, Inno Setup 6.6+ installer, Named Pipe IPC and Native Messaging host (in-app autofill entry not yet enabled) |
+| Windows | 11 22H2+ on `x64` or `arm64` | Win32 C++ Runner, TPM and Windows Hello envelopes, single-frame screen QR scan, frameless titlebar, tray, multi-view settings, Inno Setup 6.6+ installer, Named Pipe IPC and Chrome Native Messaging bridge |
 | Chrome extension | Chrome Desktop in `extensions/chrome/` | Rust and WASM Noise pairing, two-phase read-only fill, same-origin relay, webpage QR scan |
 
 > [!NOTE]

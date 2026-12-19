@@ -43,7 +43,10 @@ void main() {
     api.decisions.clear();
     api.pending = const AutofillPairingView(id: 'synthetic-request-a');
   });
-  final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
+  final macOS = TargetPlatformVariant({
+    TargetPlatform.macOS,
+    TargetPlatform.windows,
+  });
   Future<void> mount(WidgetTester tester) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('keeva/platform'),
