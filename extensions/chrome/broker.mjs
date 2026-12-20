@@ -7,6 +7,7 @@ import {
   origin,
   requestId,
   resolveSenderContext,
+  resolveSenderContextDetailed,
   sameContext,
 } from './broker_context.mjs';
 
@@ -38,6 +39,13 @@ export class AutofillBroker {
 
   context(sender, signal) {
     return resolveSenderContext(this.browser, sender, signal);
+  }
+
+  async contextResult(sender, signal) {
+    if (this.context !== AutofillBroker.prototype.context) {
+      return { context: await this.context(sender, signal), reason: 'cancelled' };
+    }
+    return resolveSenderContextDetailed(this.browser, sender, signal);
   }
 
   drop(req, cancelNative = true) {
@@ -140,9 +148,14 @@ export class AutofillBroker {
   }
 
   async #handle(sender, msg, mark, timing) {
-    const context = await this.context(sender);
+    const resolved = await this.contextResult(sender);
     mark?.('contextMs');
-    if (!context) return cancelled();
+    if (!resolved.context) {
+      return resolved.reason === 'reloadRequired' && msg.op === 'query'
+        ? { status: 'reloadRequired' }
+        : cancelled();
+    }
+    const context = resolved.context;
     const key = `${context.tabId}/${context.frameId}`;
     if (msg.op === 'close') {
       const existing = this.requests.get(key);

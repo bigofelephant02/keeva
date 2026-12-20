@@ -980,3 +980,49 @@ test('split 6-cell OTP fills one digit per cell with input and change events', a
   );
   assert.ok(cells.every((c) => c.events.map((e) => e.type).join(',') === 'input,change'));
 });
+
+test('document_start attest.js answers top-frame identity probes and deduplicates content.js attest handling', async () => {
+  const listeners = [];
+  const sent = [];
+  const ctx = vm.createContext({
+    chrome: {
+      runtime: {
+        id: 'fixture',
+        onMessage: { addListener: (cb) => listeners.push(cb) },
+        sendMessage: async (m) => {
+          sent.push(m);
+          return { origin: 'https://bbs.nga.cn', documentId: 'top-doc', frameId: 0 };
+        },
+      },
+    },
+  });
+  vm.runInContext(readFileSync(new URL('../attest.js', import.meta.url), 'utf8'), ctx);
+  assert.equal(listeners.length, 1);
+  assert.equal(ctx.__keevaAttestInstalled, true);
+
+  let ignored = false;
+  listeners[0]({ action: 'document', op: 'attest' }, { id: 'fixture', tab: { id: 1 } }, () => { ignored = true; });
+  listeners[0]({ action: 'document', op: 'attest' }, { id: 'other-ext' }, () => { ignored = true; });
+  await settle();
+  assert.equal(ignored, false);
+  assert.equal(sent.length, 0);
+
+  const proof = await new Promise((resolve) => {
+    const keptOpen = listeners[0]({ action: 'document', op: 'attest' }, { id: 'fixture' }, resolve);
+    assert.equal(keptOpen, true);
+  });
+  assert.deepEqual(
+    sent.map((m) => ({ ...m })),
+    [{ action: 'identity' }],
+  );
+  assert.deepEqual(proof, { origin: 'https://bbs.nga.cn', documentId: 'top-doc', frameId: 0 });
+
+  // When attest.js has already registered in the same isolated world, content.js yields attest handling.
+  const page = documentPort();
+  page.ctx.__keevaAttestInstalled = true;
+  const beforeSent = page.sent.length;
+  const reply = page.deliverWorker({ action: 'document', op: 'attest' });
+  await settle();
+  assert.equal(reply, undefined);
+  assert.equal(page.sent.length, beforeSent);
+});

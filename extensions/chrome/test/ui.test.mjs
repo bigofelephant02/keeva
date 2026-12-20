@@ -774,3 +774,11 @@ test('unlockWebTotp enters webTotpUnlocking waiting state instead of recognition
   assert.equal(root.children[0].getAttribute('aria-busy'), 'false');
   assert.ok(root.text.includes('请在 Keeva 主窗口确认保存'));
 });
+
+test('reloadRequired instructs the user to refresh instead of showing a generic cancellation', () => {
+  const { menu, root } = fixture();
+  menu.show({ status: 'reloadRequired' });
+  assert.ok(root.text.includes('请刷新当前页面'));
+  assert.ok(root.text.includes('刷新后即可自动填充'));
+  assert.ok(!root.text.includes('本次请求已取消'));
+});

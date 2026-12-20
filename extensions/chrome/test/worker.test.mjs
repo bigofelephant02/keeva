@@ -184,6 +184,13 @@ test('capture permission is activeTab, host_permissions and web_accessible_resou
     'qr_dom.js',
     'content.js',
   ]);
+  assert.deepEqual(manifest.content_scripts[1], {
+    matches: ['http://*/*', 'https://*/*'],
+    js: ['attest.js'],
+    all_frames: false,
+    run_at: 'document_start',
+  });
+  assert.equal(manifest.permissions.includes('scripting'), false);
   assert.ok(manifest.commands['scan-totp-qr']);
 });
 
