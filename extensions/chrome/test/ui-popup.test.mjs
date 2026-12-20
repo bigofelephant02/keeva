@@ -4,9 +4,9 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { setImmediate as settle } from 'node:timers/promises';
 
-async function popup({ begin } = {}) {
+async function popup({ begin, release } = {}) {
   const messages = [], views = [], themes = [];
-  let options, broadcast, hide, resolveOpen;
+  let options, broadcast, hide, resolveOpen, destroyed = 0, closed = 0;
   const runtime = {
     id: 'fixture-extension',
     onMessage: { addListener: callback => { broadcast = callback; }, removeListener() {} },
@@ -14,19 +14,27 @@ async function popup({ begin } = {}) {
       messages.push(message);
       if (message.op === 'open') return new Promise(resolve => { resolveOpen = resolve; });
       if (message.op === 'webTotpBegin' && begin) return begin();
+      if (message.op === 'release' && release) return release(message);
       return { status: 'cancelled' };
     },
   };
-  const window = { close() {}, addEventListener(name, listener) { if (name === 'pagehide') hide = listener; } };
+  const window = {
+    close() { closed++; },
+    addEventListener(name, listener) { if (name === 'pagehide') hide = listener; },
+  };
   const code = await readFile(new URL('../popup.js', import.meta.url), 'utf8');
   runInNewContext(code, { chrome: { runtime }, crypto: { randomUUID: () => 'fixture-context' },
     document: { getElementById: () => ({}) }, window,
     KeevaUI: { applyAppearance: (_, value) => themes.push(value), mount: (_, config) => {
       options = config;
-      return { show: view => views.push(view), destroy() {} };
+      return { show: view => views.push(view), destroy() { destroyed++; } };
     } },
   });
-  return { messages, views, themes, options, broadcast, hide, resolveOpen };
+  return {
+    messages, views, themes, options, broadcast, hide, resolveOpen,
+    get destroyed() { return destroyed; },
+    get closed() { return closed; },
+  };
 }
 
 test('the action popup binds every request to the same opening and closes it on dismissal', async () => {
@@ -118,6 +126,25 @@ test('popup restores active webTotp on open and ignores preservation popupChange
     { id: 'fixture-extension' },
   );
   assert.equal(ordinary.views.at(-1).status, 'cancelled');
+});
+
+test('popup closes immediately after a successful fill while keeping copied feedback open', async () => {
+  const filledPopup = await popup({ release: async () => ({ status: 'filled' }) });
+  filledPopup.resolveOpen({ status: 'ready', candidates: [] });
+  await settle();
+  const filled = await filledPopup.options.release({ entryToken: 'fixture-token', intent: 'fill' });
+  assert.equal(filled.status, 'filled');
+  assert.equal(filledPopup.destroyed, 1);
+  assert.equal(filledPopup.closed, 1);
+  assert.deepEqual(filledPopup.messages.map(m => m.op), ['open', 'release', 'close']);
+
+  const copiedPopup = await popup({ release: async () => ({ status: 'copied' }) });
+  copiedPopup.resolveOpen({ status: 'ready', candidates: [] });
+  await settle();
+  const copied = await copiedPopup.options.release({ entryToken: 'fixture-token', intent: 'copyTotp' });
+  assert.equal(copied.status, 'copied');
+  assert.equal(copiedPopup.destroyed, 0);
+  assert.equal(copiedPopup.closed, 0);
 });
 
 test('popup.html loads ui_assets.g.js and ui_views.js before ui.js and popup.js', async () => {

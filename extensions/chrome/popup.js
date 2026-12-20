@@ -42,7 +42,14 @@
     cancelWebTotp: () => webOperation('webTotpCancel'),
     unlockWebTotp: () => webOperation('webTotpUnlock'),
     query: params => send('query', params),
-    release: params => send('release', params),
+    release: async params => {
+      const view = await send('release', params);
+      if (view?.status === 'filled') {
+        dismiss();
+        window.close();
+      }
+      return view;
+    },
     unlock: () => send('unlock'),
     cancelPairing: params => send('cancelPairing', params),
     retry: params => send('retry', params),
