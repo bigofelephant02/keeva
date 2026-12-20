@@ -144,6 +144,8 @@ def check_package(staging: Path, arch: str, output: Path | None = None) -> None:
     uninstall = code.split('function InitializeUninstall: Boolean;', 1)[1].split('procedure CustomizeClick', 1)[0]
     require('Result := WaitForKeevaExit;' in uninstall and 'if not WaitForKeevaExit then' in uninstall,
             'Uninstall must check conflicts before confirmation and before removing files')
+    require(not any(line.lstrip().startswith(('#', '[')) for line in parts['Code']),
+            'Inno Setup [Code] lines must not start with # or [ (ISPP/section parser treats them as directives/headers)')
     require('function JsonEscape' in code and "Result := Result + '\\\\'" in code
             and "Result := Result + '\\u'" in code, 'Manifest helper path requires JSON escaping')
     manifest = re.search(
