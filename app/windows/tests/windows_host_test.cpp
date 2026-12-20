@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <commctrl.h>
 
 #include <chrono>
 #include <condition_variable>
@@ -589,6 +590,66 @@ void TestWindowActivatePreservesMaximizedAndClearsTopmost() {
   CHECK(!window.IsMinimized());
   CHECK(window.IsVisible());
   CHECK((::GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0);
+
+  window.Destroy();
+}
+
+void TestWindowInactiveActivateDoesNotFocusChild() {
+  struct FocusCounter {
+    int set_focus_count = 0;
+    static LRESULT CALLBACK SubclassProc(
+        HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam,
+        UINT_PTR subclass_id, DWORD_PTR ref_data) noexcept {
+      auto* self = reinterpret_cast<FocusCounter*>(ref_data);
+      if (msg == WM_SETFOCUS && self != nullptr) {
+        ++self->set_focus_count;
+      } else if (msg == WM_NCDESTROY) {
+        ::RemoveWindowSubclass(hwnd, SubclassProc, subclass_id);
+      }
+      return ::DefSubclassProc(hwnd, msg, wparam, lparam);
+    }
+  };
+
+  Win32Window window(true);
+  CHECK(window.Create(L"Synthetic focus guard test", {60, 60}, {420, 280}));
+  HWND hwnd = window.GetHandle();
+  CHECK(hwnd != nullptr);
+  if (hwnd == nullptr) {
+    return;
+  }
+  HWND child = ::CreateWindowExW(
+      0, L"STATIC", L"", WS_CHILD | WS_VISIBLE, 0, 0, 420, 280,
+      hwnd, nullptr, ::GetModuleHandleW(nullptr), nullptr);
+  CHECK(child != nullptr);
+  if (child == nullptr) {
+    window.Destroy();
+    return;
+  }
+
+  FocusCounter counter;
+  window.SetChildContent(child);
+  CHECK(::SetWindowSubclass(
+            child, FocusCounter::SubclassProc, 99,
+            reinterpret_cast<DWORD_PTR>(&counter)) != FALSE);
+
+  window.ActivateWindow();
+  // Move focus to the parent first so any SetFocus(child) emits WM_SETFOCUS.
+  ::SetFocus(hwnd);
+  counter.set_focus_count = 0;
+
+  // Deactivating must NOT steal focus back to child_content_.
+  ::SendMessageW(hwnd, WM_ACTIVATE, MAKEWPARAM(WA_INACTIVE, FALSE), 0);
+  CHECK(counter.set_focus_count == 0);
+
+  // Activating while minimized (HIWORD != 0) must NOT focus child_content_.
+  ::SendMessageW(hwnd, WM_ACTIVATE, MAKEWPARAM(WA_ACTIVE, TRUE), 0);
+  CHECK(counter.set_focus_count == 0);
+
+  // Active non-minimized WM_ACTIVATE restores focus to child_content_ when foreground.
+  if (::GetForegroundWindow() == hwnd) {
+    ::SendMessageW(hwnd, WM_ACTIVATE, MAKEWPARAM(WA_ACTIVE, FALSE), 0);
+    CHECK(counter.set_focus_count > 0);
+  }
 
   window.Destroy();
 }
@@ -1440,6 +1501,7 @@ int main() {
   TestWindowMinimizedSizingAndIcons();
   TestWindowReentrantChildDestroyDuringOnDestroy();
   TestWindowActivatePreservesMaximizedAndClearsTopmost();
+  TestWindowInactiveActivateDoesNotFocusChild();
   TestTrayIconPresentation();
   TestScreenCaptureEncoderAndDisplaySelection();
   TestWebAuthValidationAndLifecycle();
