@@ -290,6 +290,7 @@ void WindowManager::OpenSecondaryWindowNow(
   auto window = std::make_unique<SecondaryFlutterWindow>(
       main_window_->engine_ref(), spec.id, this);
   window->SetQuitOnClose(false);
+  window->SetPersistenceKey(spec.id);
 
   const unsigned int width = ClampWindowExtent(spec.initial_width, kDefaultSecondaryWidth);
   const unsigned int height = ClampWindowExtent(spec.initial_height, kDefaultSecondaryHeight);

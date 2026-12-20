@@ -32,6 +32,22 @@ struct WindowChromeInsets {
   }
 };
 
+struct SavedWindowBounds {
+  int left = 0;
+  int top = 0;
+  int width = 0;
+  int height = 0;
+  bool maximized = false;
+};
+
+RECT ClampWindowRectToWorkArea(
+    const SavedWindowBounds& bounds,
+    const RECT& work_area,
+    int min_width,
+    int min_height);
+std::optional<SavedWindowBounds> LoadSavedWindowBounds(const std::wstring& path);
+bool SaveWindowBounds(const std::wstring& path, const SavedWindowBounds& bounds);
+
 class Win32Window {
  public:
   struct Point {
@@ -59,6 +75,7 @@ class Win32Window {
   void SetChildContent(HWND content);
   HWND GetHandle() const;
   void SetQuitOnClose(bool quit_on_close);
+  void SetPersistenceKey(std::string key);
   RECT GetClientArea() const;
 
   void ActivateWindow();
@@ -108,11 +125,15 @@ class Win32Window {
   void ApplyDwmPresentation(HWND window);
   void RefreshWindowIcons();
   void ReleaseWindowIcons();
+  void PersistCurrentBounds(HWND hwnd) const;
+  std::optional<std::wstring> ResolveBoundsPath() const;
 
   bool is_secondary_window_ = false;
   bool quit_on_close_ = false;
   bool closing_approved_ = false;
   bool child_subclassed_ = false;
+  bool restore_maximized_ = false;
+  std::string persistence_key_;
   double min_width_ = 320.0;
   double min_height_ = 240.0;
   std::optional<uint32_t> presentation_argb_;
