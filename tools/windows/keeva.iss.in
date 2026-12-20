@@ -131,8 +131,8 @@ begin
   Result := False;
   while KeevaIsRunning do
     if SuppressibleTaskDialogMsgBox(CustomMessage('conflict_title'),
-      CustomMessage('conflict_message'), mbError, MB_RETRYCANCEL,
-      ['重试', '取消'], 0, IDCANCEL) <> IDRETRY then
+      CustomMessage('conflict_message'), mbError, MB_RETRYCANCEL, ['重试', '取消'],
+      0, IDCANCEL) <> IDRETRY then
       Exit;
   Result := True;
 end;
@@ -173,14 +173,14 @@ var
 begin
   Result := '';
   for I := 1 to Length(Value) do
-    case Value[I] of
-      '"': Result := Result + '\"';
-      '\': Result := Result + '\\';
-      #8: Result := Result + '\b';
-      #9: Result := Result + '\t';
-      #10: Result := Result + '\n';
-      #12: Result := Result + '\f';
-      #13: Result := Result + '\r';
+    case Ord(Value[I]) of
+      34: Result := Result + '\"';
+      92: Result := Result + '\\';
+      8: Result := Result + '\b';
+      9: Result := Result + '\t';
+      10: Result := Result + '\n';
+      12: Result := Result + '\f';
+      13: Result := Result + '\r';
     else
       if Ord(Value[I]) < 32 then
         Result := Result + '\u' + Format('%.4x', [Ord(Value[I])])
