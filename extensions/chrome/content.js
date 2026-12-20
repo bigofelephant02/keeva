@@ -538,6 +538,7 @@
   function handleDocumentMessage(msg, respond) {
     if (msg.op === 'fillWebTotp') return respond(fillWebTotp(msg.code));
     if (msg.op === 'attest') {
+      if (globalThis.__keevaAttestInstalled) return;
       void send({ action: 'identity' }).then(respond);
       return true;
     }

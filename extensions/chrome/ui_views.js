@@ -73,6 +73,12 @@
     },
     busy: { title: 'Keeva 正忙', button: ['重试', 'retry'] },
     denied: { title: '已阻止填充', text: 'Keeva 未允许此次填充请求', tone: 'error', icon: 'error' },
+    reloadRequired: {
+      title: '请刷新当前页面',
+      text: '此页面在扩展就绪前已打开，刷新后即可自动填充',
+      tone: 'warning',
+      icon: 'warning',
+    },
     cancelled: { title: '本次请求已取消', text: '请重新打开菜单' },
     copied: { title: '已复制验证码', text: '已复制验证码，稍后自动清除', tone: 'success', icon: 'check' },
     filled: { title: '已填写', tone: 'success', icon: 'check' },

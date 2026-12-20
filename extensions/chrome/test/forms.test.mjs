@@ -197,3 +197,15 @@ test('forms.js enforces DOM grouping and visibility host facts outside Rust clas
   assert.deepEqual(form, { password: visiblePass });
   assert.deepEqual(inspectForm([visiblePass, { ...visiblePass }], 'Sign in'), {});
 });
+
+test('formless password login with plain id=name username field plans usernamePassword fill', () => {
+  const user = field('', 'text', { id: 'name' });
+  const pass = field('', 'password', { id: 'password' });
+  const agree = field('', 'checkbox');
+  const form = inspectForm([user, pass, agree], '/nuke/account_copy.html');
+  assert.deepEqual(form, { username: user, password: pass });
+  assert.deepEqual(planFor(form, user), {
+    fieldSet: 'usernamePassword',
+    targets: { username: user, password: pass },
+  });
+});

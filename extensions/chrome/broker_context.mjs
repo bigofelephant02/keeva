@@ -37,7 +37,7 @@ export async function cancelPairing(channel, pairingId) {
   return cancelled();
 }
 
-export async function resolveSenderContext(browser, sender, signal) {
+export async function resolveSenderContextDetailed(browser, sender, signal) {
   const tabId = sender.tab?.id;
   const { frameId, documentId } = sender;
   if (
@@ -46,15 +46,15 @@ export async function resolveSenderContext(browser, sender, signal) {
     !Number.isInteger(frameId) ||
     !documentId
   )
-    return null;
-  if (signal?.aborted) return null;
+    return { context: null, reason: 'cancelled' };
+  if (signal?.aborted) return { context: null, reason: 'cancelled' };
   const frameFor = (id) => browser.webNavigation.getFrame({ tabId, frameId: id });
   const [tab, top, frame] = await Promise.all([
     browser.tabs.get(tabId),
     frameFor(0),
     frameFor(frameId),
   ]);
-  if (signal?.aborted) return null;
+  if (signal?.aborted) return { context: null, reason: 'cancelled' };
   const frameOrigin = origin(frame?.url);
   const topOrigin = origin(top?.url);
   if (
@@ -68,20 +68,44 @@ export async function resolveSenderContext(browser, sender, signal) {
     frame.documentLifecycle !== 'active' ||
     top.documentLifecycle !== 'active'
   )
-    return null;
+    return { context: null, reason: 'cancelled' };
   if (frameId !== 0) {
-    const proof = await browser.tabs
-      .sendMessage(tabId, { action: 'document', op: 'attest' }, { documentId: top.documentId })
-      .catch(() => null);
+    let proof;
+    let attestFailed = false;
+    try {
+      proof = await browser.tabs.sendMessage(
+        tabId,
+        { action: 'document', op: 'attest' },
+        { documentId: top.documentId },
+      );
+    } catch {
+      attestFailed = true;
+    }
+    if (signal?.aborted) return { context: null, reason: 'cancelled' };
+    if (attestFailed) {
+      const currentTop = await frameFor(0).catch(() => null);
+      const stillActive =
+        !signal?.aborted &&
+        currentTop?.documentId === top.documentId &&
+        currentTop.documentLifecycle === 'active' &&
+        origin(currentTop.url) === topOrigin;
+      return { context: null, reason: stillActive ? 'reloadRequired' : 'cancelled' };
+    }
     if (
-      signal?.aborted ||
       !proof ||
       proof.origin === 'null' ||
       proof.origin !== topOrigin ||
       proof.documentId !== top.documentId ||
       (proof.frameId !== undefined && proof.frameId !== 0)
     )
-      return null;
+      return { context: null, reason: 'cancelled' };
   }
-  return { tabId, frameId, topDocumentId: top.documentId, documentId, frameOrigin, topOrigin };
+  return {
+    context: { tabId, frameId, topDocumentId: top.documentId, documentId, frameOrigin, topOrigin },
+    reason: null,
+  };
+}
+
+export async function resolveSenderContext(browser, sender, signal) {
+  return (await resolveSenderContextDetailed(browser, sender, signal)).context;
 }

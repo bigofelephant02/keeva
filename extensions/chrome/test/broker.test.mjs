@@ -319,3 +319,33 @@ test('search and fill timings expose only stage durations and operation state', 
     }
   }
 });
+
+test('child iframe returns reloadRequired when active top document has no content script yet', async () => {
+  const f = fixture();
+  const original = f.broker.browser.tabs.sendMessage;
+  f.broker.browser.tabs.sendMessage = async (id, msg, options) => {
+    if (msg.op === 'attest') throw new Error('Could not establish connection. Receiving end does not exist.');
+    return original(id, msg, options);
+  };
+  assert.deepEqual(await f.operation('query'), { status: 'reloadRequired' });
+  assert.equal(f.sent.length, 0);
+  // Follow-up release remains cancelled even if top document is uninjected.
+  assert.deepEqual(await f.operation('release', { entryToken: 'pick' }), { status: 'cancelled' });
+});
+
+test('child iframe returns cancelled when top document navigates away during failed attestation', async () => {
+  const f = fixture();
+  let topChecks = 0;
+  f.broker.browser.webNavigation.getFrame = async ({ frameId }) => {
+    if (frameId !== 0) return f.frame;
+    topChecks += 1;
+    return topChecks === 1 ? f.top : { ...f.top, documentId: 'top-doc-navigated' };
+  };
+  const original = f.broker.browser.tabs.sendMessage;
+  f.broker.browser.tabs.sendMessage = async (id, msg, options) => {
+    if (msg.op === 'attest') throw new Error('Receiving end does not exist.');
+    return original(id, msg, options);
+  };
+  assert.deepEqual(await f.operation('query'), { status: 'cancelled' });
+  assert.equal(f.sent.length, 0);
+});
