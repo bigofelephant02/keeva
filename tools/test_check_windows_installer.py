@@ -12,25 +12,39 @@ if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
 from installer.spec import load_spec
-from windows.package import render
+from windows.package import PE_MACHINES, render, verify_matching_signatures
 from windows.test_package import check_package
 
 PACKAGE = TOOLS / 'windows/package.py'
 CHECKER = TOOLS / 'windows/test_package.py'
 
 
+def synthetic_pe(arch: str = 'x64') -> bytes:
+    pe_offset = 0x40
+    dos = bytearray(pe_offset)
+    dos[0:2] = b'MZ'
+    dos[0x3C:0x40] = pe_offset.to_bytes(4, 'little')
+    return bytes(dos) + b'PE\x00\x00' + PE_MACHINES[arch].to_bytes(2, 'little') + b'\x00' * 16
+
+
 class WindowsInstallerTest(unittest.TestCase):
-    def bundle(self, root, missing=None):
+    def bundle(self, root, missing=None, arch='x64'):
         bundle = root / '合成 bundle'
         bundle.mkdir()
         spec = load_spec()
+        pe_bytes = synthetic_pe(arch)
         for name in (spec.windows.app_exe, spec.windows.helper_exe, spec.windows.facade_dll, 'flutter_windows.dll'):
             if name != missing:
-                (bundle / name).write_bytes(b'synthetic runtime')
+                (bundle / name).write_bytes(pe_bytes)
         if missing != 'data/':
             (bundle / 'data').mkdir()
-            (bundle / 'data/flutter_assets').mkdir()
-            (bundle / 'data/flutter_assets/synthetic.txt').write_text('synthetic asset')
+            if missing != 'data/icudtl.dat':
+                (bundle / 'data/icudtl.dat').write_bytes(b'synthetic icu')
+            if missing != 'data/app.so':
+                (bundle / 'data/app.so').write_bytes(b'synthetic aot')
+            if missing != 'data/flutter_assets/':
+                (bundle / 'data/flutter_assets').mkdir()
+                (bundle / 'data/flutter_assets/synthetic.txt').write_text('synthetic asset')
         return bundle
 
     def run_package(self, bundle, output, arch='x64', *options, env=None):
@@ -60,10 +74,13 @@ class WindowsInstallerTest(unittest.TestCase):
 
     def test_each_missing_core_payload_is_rejected_for_both_arches(self):
         for arch in load_spec().windows.arches:
-            for missing in ('Keeva.exe', 'KeevaNativeMessagingHost.exe', 'keeva_facade.dll', 'data/'):
+            for missing in (
+                'Keeva.exe', 'KeevaNativeMessagingHost.exe', 'keeva_facade.dll',
+                'flutter_windows.dll', 'data/', 'data/icudtl.dat', 'data/app.so', 'data/flutter_assets/',
+            ):
                 with self.subTest(arch=arch, missing=missing), tempfile.TemporaryDirectory() as temp:
                     root = Path(temp)
-                    bundle, output = self.bundle(root, missing), root / 'output'
+                    bundle, output = self.bundle(root, missing, arch=arch), root / 'output'
                     result = self.run_package(bundle, output, arch, '--render-only')
                     self.assertNotEqual(result.returncode, 0)
                     self.assertIn(missing, result.stderr)
@@ -73,7 +90,7 @@ class WindowsInstallerTest(unittest.TestCase):
         for arch in load_spec().windows.arches:
             with self.subTest(arch=arch), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
-                bundle, output = self.bundle(root), root / '合成 {output}'
+                bundle, output = self.bundle(root, arch=arch), root / '合成 {output}'
                 result = self.run_package(bundle, output, arch, '--render-only', '--iscc', str(root / 'absent'))
                 self.assertEqual(result.returncode, 0, result.stderr)
                 iss = (output / 'staging' / 'keeva.iss').read_text(encoding='utf-8-sig')
@@ -91,7 +108,7 @@ class WindowsInstallerTest(unittest.TestCase):
         for arch in load_spec().windows.arches:
             with self.subTest(arch=arch), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
-                bundle, output = self.bundle(root), root / 'output'
+                bundle, output = self.bundle(root, arch=arch), root / 'output'
                 result = self.run_package(bundle, output, arch, '--iscc', str(self.fake_iscc(root)))
                 self.assertEqual(result.returncode, 0, result.stderr)
                 check_package(output / 'staging', arch)
@@ -215,6 +232,65 @@ class WindowsInstallerTest(unittest.TestCase):
             )
             self.assertFalse(manifest.exists())
             self.assertEqual(deleted, [chrome_host.CHROME_REGISTRY_SUBKEY])
+
+    def test_rejects_wrong_pe_arch_and_pdb_symbols(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            bundle, output = self.bundle(root, arch='x64'), root / 'output'
+            (bundle / 'KeevaNativeMessagingHost.exe').write_bytes(synthetic_pe('arm64'))
+            result = self.run_package(bundle, output, 'x64', '--render-only')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('PE architecture mismatch', result.stderr)
+
+            (bundle / 'KeevaNativeMessagingHost.exe').write_bytes(synthetic_pe('x64'))
+            (bundle / 'Keeva.pdb').write_bytes(b'debug symbols')
+            result = self.run_package(bundle, output, 'x64', '--render-only')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('Keeva.pdb', result.stderr)
+
+    def test_sign_command_signs_payload_and_installer_and_verifies_thumbprint_match(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            bundle, output = self.bundle(root, arch='x64'), root / 'output'
+            log = root / 'signed.log'
+            signer = root / 'fake_sign.py'
+            signer.write_text(
+                f'import pathlib, sys\n'
+                f'target = pathlib.Path(sys.argv[1])\n'
+                f'with open({str(log)!r}, "a", encoding="utf-8") as f:\n'
+                f'    f.write(target.name + "\\n")\n'
+                f'with open(target, "ab") as f:\n'
+                f'    f.write(b"SIGNED")\n',
+                encoding='utf-8',
+            )
+            sign_cmd = f'"{sys.executable}" "{signer}" "{{file}}"'
+            result = self.run_package(
+                bundle, output, 'x64',
+                '--iscc', str(self.fake_iscc(root)),
+                '--sign-command', sign_cmd,
+                '--skip-signature-verify',
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            signed_names = log.read_text(encoding='utf-8').splitlines()
+            spec = load_spec()
+            installer_name = f'{spec.app_name}-{spec.version_short}-x64-setup.exe'
+            self.assertEqual(
+                signed_names,
+                [spec.windows.app_exe, spec.windows.helper_exe, spec.windows.facade_dll, installer_name],
+            )
+            check_package(output / 'staging', 'x64', output)
+            self.assertEqual(
+                verify_matching_signatures(
+                    [bundle / spec.windows.app_exe, bundle / spec.windows.helper_exe],
+                    query_fn=lambda _: 'ABCDEF0123456789',
+                ),
+                'ABCDEF0123456789',
+            )
+            with self.assertRaisesRegex(ValueError, 'Mismatched Authenticode'):
+                verify_matching_signatures(
+                    [bundle / spec.windows.app_exe, bundle / spec.windows.helper_exe],
+                    query_fn=lambda p: 'AAA' if p.name == spec.windows.app_exe else 'BBB',
+                )
 
 
 if __name__ == '__main__':

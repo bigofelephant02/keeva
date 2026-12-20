@@ -4,7 +4,9 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
+import struct
 import subprocess
 import sys
 import unicodedata
@@ -20,6 +22,7 @@ from installer.spec import assert_no_forbidden_ui_terms, load_spec
 
 TEMPLATE = Path(__file__).with_name('keeva.iss.in')
 PREVIEW_HELPER = r'C:\Users\合成用户\AppData\Local\Programs\Keeva\KeevaNativeMessagingHost.exe'
+PE_MACHINES = {'x64': 0x8664, 'arm64': 0xAA64}
 
 
 def reject_control_chars(value: str) -> str:
@@ -45,17 +48,91 @@ def inno_encode_version(version: str) -> str:
     return ','.join(parts)
 
 
-def validate_bundle(bundle: Path, spec) -> None:
-    for name in (spec.windows.app_exe, spec.windows.helper_exe, spec.windows.facade_dll):
-        if not (bundle / name).is_file():
+def read_pe_machine(path: Path) -> int:
+    with path.open('rb') as stream:
+        dos = stream.read(64)
+        if len(dos) < 64 or dos[:2] != b'MZ':
+            raise ValueError(f'Invalid PE header in {path.name}')
+        pe_offset = struct.unpack_from('<I', dos, 0x3C)[0]
+        stream.seek(pe_offset)
+        pe = stream.read(6)
+        if len(pe) < 6 or pe[:4] != b'PE\x00\x00':
+            raise ValueError(f'Missing PE signature in {path.name}')
+        return struct.unpack_from('<H', pe, 4)[0]
+
+
+def validate_bundle(bundle: Path, arch: str, spec) -> None:
+    if arch not in spec.windows.arches:
+        raise ValueError(f'Unsupported Windows architecture: {arch}')
+    expected_machine = PE_MACHINES[arch]
+    for name in (
+        spec.windows.app_exe,
+        spec.windows.helper_exe,
+        spec.windows.facade_dll,
+        'flutter_windows.dll',
+    ):
+        binary = bundle / name
+        if not binary.is_file():
             raise ValueError(f'Missing bundle file: {name}')
+        actual_machine = read_pe_machine(binary)
+        if actual_machine != expected_machine:
+            raise ValueError(
+                f'PE architecture mismatch for {name}: expected {arch} (0x{expected_machine:04x}), got 0x{actual_machine:04x}'
+            )
     if not (bundle / 'data').is_dir():
         raise ValueError('Missing bundle directory: data/')
+    for rel in ('data/icudtl.dat', 'data/app.so'):
+        if not (bundle / rel).is_file():
+            raise ValueError(f'Missing bundle file: {rel}')
+    if not (bundle / 'data/flutter_assets').is_dir():
+        raise ValueError('Missing bundle directory: data/flutter_assets/')
+    pdbs = sorted(p.relative_to(bundle).as_posix() for p in bundle.rglob('*.pdb'))
+    if pdbs:
+        raise ValueError(f'Release bundle must not contain debug symbols: {", ".join(pdbs)}')
+
+
+def sign_file(path: Path, sign_command: str) -> None:
+    if '{file}' not in sign_command:
+        raise ValueError('Sign command template must include {file}')
+    raw_tokens = shlex.split(sign_command, posix=os.name != 'nt')
+    tokens = []
+    for token in raw_tokens:
+        if os.name == 'nt' and len(token) >= 2 and token[0] == token[-1] and token[0] in ('"', "'"):
+            token = token[1:-1]
+        tokens.append(str(path) if token == '{file}' else token.replace('{file}', str(path)))
+    if not tokens:
+        raise ValueError('Empty sign command')
+    subprocess.run(tokens, check=True)
+
+
+def query_authenticode_thumbprint(path: Path) -> str:
+    script = (
+        '$sig = Get-AuthenticodeSignature -LiteralPath $env:KEEVA_VERIFY_FILE; '
+        'if ($sig.Status -ne "Valid" -or -not $sig.SignerCertificate) { exit 2 }; '
+        'Write-Output $sig.SignerCertificate.Thumbprint'
+    )
+    result = subprocess.run(
+        ['powershell', '-NoProfile', '-NonInteractive', '-Command', script],
+        capture_output=True,
+        text=True,
+        env={**os.environ, 'KEEVA_VERIFY_FILE': str(path)},
+    )
+    if result.returncode != 0 or not result.stdout.strip():
+        raise ValueError(f'Invalid or missing Authenticode signature: {path.name}')
+    return result.stdout.strip().upper()
+
+
+def verify_matching_signatures(paths: list[Path], *, query_fn=query_authenticode_thumbprint) -> str:
+    thumbprints = {path.name: query_fn(path) for path in paths}
+    unique = set(thumbprints.values())
+    if len(unique) != 1:
+        raise ValueError(f'Mismatched Authenticode signer certificates across binaries: {thumbprints}')
+    return next(iter(unique))
 
 
 def render(bundle: Path, output: Path, arch: str, spec) -> Path:
     """Render a self-contained staging directory without executing the payload."""
-    validate_bundle(bundle, spec)
+    validate_bundle(bundle, arch, spec)
     if arch not in spec.windows.arches:
         raise ValueError(f'Unsupported Windows architecture: {arch}')
     if output == bundle or bundle in output.parents:
@@ -132,6 +209,8 @@ def main(argv=None) -> int:
     parser.add_argument('--output-dir', required=True, type=Path)
     parser.add_argument('--render-only', action='store_true')
     parser.add_argument('--iscc')
+    parser.add_argument('--sign-command', default=os.environ.get('KEEVA_WINDOWS_SIGN_COMMAND') or None)
+    parser.add_argument('--skip-signature-verify', action='store_true')
     args = parser.parse_args(argv)
     try:
         bundle, output = args.bundle_dir.resolve(), args.output_dir.resolve()
@@ -141,9 +220,21 @@ def main(argv=None) -> int:
             raise ValueError('Installer output already exists; use a fresh output directory')
         script = render(bundle, output, args.arch, spec)
         if compiler is not None:
+            signed_targets = [
+                bundle / spec.windows.app_exe,
+                bundle / spec.windows.helper_exe,
+                bundle / spec.windows.facade_dll,
+            ]
+            if args.sign_command:
+                for target in signed_targets:
+                    sign_file(target, args.sign_command)
             subprocess.run([compiler, str(script)], check=True)
             if not artifact.is_file() or artifact.stat().st_size == 0:
                 raise ValueError('Inno Setup did not produce the expected installer')
+            if args.sign_command:
+                sign_file(artifact, args.sign_command)
+                if os.name == 'nt' and not args.skip_signature_verify:
+                    verify_matching_signatures([*signed_targets, artifact])
             write_sha256sums([artifact], output / 'SHA256SUMS.txt')
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f'Windows packaging failed: {error}', file=sys.stderr)
