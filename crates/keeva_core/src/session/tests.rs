@@ -2080,3 +2080,183 @@ fn close_coordination_negative_and_late_advance_cancel_only_matching_pending_clo
             .is_some_and(|d| d.dirty && d.revision == revision)
     );
 }
+
+#[test]
+fn startup_sweep_suspends_missing_quick_unlock_until_password_unlock_reenrolls() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault_file = dir.path().join("session-quick.kdbx");
+    std::fs::write(&vault_file, fixture()).unwrap();
+
+    // First session: unlock with password and enable quick unlock.
+    let first = Core::new();
+    let started = first.start(dir.path().to_owned());
+    for effect in started.effects {
+        match effect {
+            Effect::BiometricCapability { token } => {
+                first.report(
+                    Outcome::BiometricCapability {
+                        token,
+                        method: Some(BiometricMethod::TouchId),
+                    },
+                    1,
+                );
+            }
+            Effect::KeychainList { token } => {
+                first.report(
+                    Outcome::KeychainListed {
+                        token,
+                        result: Ok(vec![]),
+                    },
+                    1,
+                );
+            }
+            _ => {}
+        }
+    }
+    unlock_fixture(&first, dir.path(), &fixture(), PASSWORD, 2);
+    let id = first.access_view().target.unwrap().id;
+    let enroll = first.set_quick_unlock(&id, true, 3);
+    let put_token = enroll
+        .effects
+        .into_iter()
+        .find_map(|effect| match effect {
+            Effect::KeychainPut { token, .. } => Some(token),
+            _ => None,
+        })
+        .unwrap();
+    assert!(first.claim_effect(put_token));
+    first.report(
+        Outcome::KeychainStored {
+            token: put_token,
+            result: Ok(()),
+        },
+        4,
+    );
+    first.shutdown();
+
+    // Second session (cold restart): RAM-only biometric entry is absent from KeychainList.
+    let second = Core::new();
+    let restarted = second.start(dir.path().to_owned());
+    let mut read_token = None;
+    let mut cap_token = None;
+    let mut sweep_token = None;
+    for effect in restarted.effects {
+        match effect {
+            Effect::ReadFile { token, .. } => read_token = Some(token),
+            Effect::BiometricCapability { token } => cap_token = Some(token),
+            Effect::KeychainList { token } => sweep_token = Some(token),
+            _ => {}
+        }
+    }
+    second.report(
+        Outcome::FileRead {
+            token: read_token.unwrap(),
+            result: Ok(FileRead {
+                bytes: Zeroizing::new(fixture()),
+                identity: Some(FileIdentity {
+                    scope: "test".into(),
+                    value: "fixture".into(),
+                }),
+                writable: Some(true),
+            }),
+        },
+        10,
+    );
+    second.report(
+        Outcome::BiometricCapability {
+            token: cap_token.unwrap(),
+            method: Some(BiometricMethod::TouchId),
+        },
+        11,
+    );
+    // Before KeychainList completes, QuickUnlock is not enabled and biometric is deferred.
+    assert!(second.access_view().biometric.is_none());
+    assert!(
+        second
+            .access_view()
+            .actions
+            .iter()
+            .any(|a| a.kind == AccessActionKind::QuickUnlock && !a.enabled)
+    );
+
+    let sweep_reply = second.report(
+        Outcome::KeychainListed {
+            token: sweep_token.unwrap(),
+            result: Ok(vec![]),
+        },
+        12,
+    );
+    assert!(sweep_reply.events.contains(&Event::AccessChanged));
+    let view = second.access_view();
+    assert_eq!(view.biometric, Some(BiometricMethod::TouchId));
+    assert!(
+        view.actions
+            .iter()
+            .any(|a| a.kind == AccessActionKind::QuickUnlock && !a.enabled),
+        "missing quick-unlock account must suspend quick unlock until password unlock"
+    );
+    assert!(
+        second.settings_projection().quick_unlock_configured,
+        "quick unlock registration stays configured across restarts"
+    );
+
+    // Unlocking with master password re-arms quick unlock for the session.
+    let unlock = second.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(PASSWORD.into()),
+        },
+        13,
+    );
+    let unlock_read = unlock
+        .effects
+        .into_iter()
+        .find_map(|effect| match effect {
+            Effect::ReadFile { token, .. } => Some(token),
+            _ => None,
+        })
+        .unwrap();
+    let unlocked = second.report(
+        Outcome::FileRead {
+            token: unlock_read,
+            result: Ok(FileRead {
+                bytes: Zeroizing::new(fixture()),
+                identity: Some(FileIdentity {
+                    scope: "test".into(),
+                    value: "fixture".into(),
+                }),
+                writable: Some(true),
+            }),
+        },
+        14,
+    );
+    let rearm_token = unlocked
+        .effects
+        .into_iter()
+        .find_map(|effect| match effect {
+            Effect::KeychainPut {
+                token,
+                policy: KeychainPolicy::BiometryCurrentSet,
+                ..
+            } => Some(token),
+            _ => None,
+        })
+        .expect("password unlock must re-enroll suspended quick unlock");
+    assert!(second.claim_effect(rearm_token));
+    second.report(
+        Outcome::KeychainStored {
+            token: rearm_token,
+            result: Ok(()),
+        },
+        15,
+    );
+    second.lock();
+    assert!(
+        second
+            .access_view()
+            .actions
+            .iter()
+            .any(|a| a.kind == AccessActionKind::QuickUnlock && a.enabled),
+        "quick unlock is active again for the rest of the session"
+    );
+}

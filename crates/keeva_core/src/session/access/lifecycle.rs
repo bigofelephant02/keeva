@@ -125,6 +125,7 @@ impl Core {
             if let Some(token) = s.quick.sweep.take() {
                 s.tokens.remove(token);
             }
+            s.quick.startup_unverified.clear();
             if let Some(export) = s.exports.pending_diagnostic.take() {
                 export.revoke(s, &mut reply);
             }

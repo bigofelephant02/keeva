@@ -48,6 +48,16 @@ impl Core {
             if s.access.stopped {
                 return;
             }
+            s.quick.startup_unverified.clear();
+            if let Some(recent) = self.recent() {
+                for vault in recent.all_entries() {
+                    if let Some(quick) = vault.quick_unlock
+                        && !quick.requires_password
+                    {
+                        s.quick.startup_unverified.insert(vault.id, quick.account);
+                    }
+                }
+            }
             let token = s.tokens.issue(TokenOwner::KeychainSweep);
             s.quick.sweep = Some(token);
             reply.effects.push(Effect::KeychainList { token });
@@ -67,6 +77,7 @@ impl Core {
             }
             s.tokens.remove(token);
             s.quick.sweep = None;
+            let unverified = std::mem::take(&mut s.quick.startup_unverified);
             let Ok(accounts) = result else { return reply };
             if self
                 .recent()
@@ -76,6 +87,18 @@ impl Core {
                 return reply;
             }
             if let Some(recent) = self.recent() {
+                let present: std::collections::HashSet<&str> =
+                    accounts.iter().map(String::as_str).collect();
+                for (vault_id, account) in unverified {
+                    if !present.contains(account.as_str())
+                        && !matches!(
+                            &s.quick.pending,
+                            Some(PendingQuick::Enable { id, .. }) if id == &vault_id
+                        )
+                    {
+                        s.access.suspended.insert(vault_id);
+                    }
+                }
                 let mut keep: std::collections::HashSet<String> =
                     recent.quick_unlock_accounts().into_iter().collect();
                 if let Some(store) = self.connections() {

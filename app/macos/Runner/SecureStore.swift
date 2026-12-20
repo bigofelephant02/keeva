@@ -2,10 +2,13 @@ import Foundation
 import LocalAuthentication
 import Security
 
-/// A non-synchronizing login Keychain namespace on this device with explicit policy envelopes.
+/// App-local encrypted storage for device-bound secrets and RAM-only storage for biometric secrets.
+/// Existing legacy login Keychain records are transparently migrated on read and cleaned up.
 final class SecureStore {
   private let service: String
-  private let storage: KeychainItemStorage
+  private let fileStore: LocalEncryptedEnvelopeStore
+  private let biometricStorage: InMemoryBiometricStorage
+  private let legacyStorage: KeychainItemStorage?
   private let makeContext: () -> BiometricAuthContext
   private let lock = NSLock()
   private var contexts: [ObjectIdentifier: BiometricAuthContext] = [:]
@@ -13,12 +16,21 @@ final class SecureStore {
 
   init(
     service: String,
-    storage: KeychainItemStorage = SecurityKeychainStorage(),
-    makeContext: @escaping () -> BiometricAuthContext = { LABiometricAuthContext() }
+    storage: KeychainItemStorage? = SecurityKeychainStorage(),
+    makeContext: @escaping () -> BiometricAuthContext = { LABiometricAuthContext() },
+    storageDirectory: URL = LocalEncryptedEnvelopeStore.defaultBaseDirectoryURL(),
+    biometricStorage: InMemoryBiometricStorage = .shared,
+    deviceIdentifierProvider: DeviceIdentifierProviding = IOKitDeviceIdentifierProvider()
   ) {
     self.service = service
-    self.storage = storage
+    self.legacyStorage = storage
     self.makeContext = makeContext
+    self.biometricStorage = biometricStorage
+    self.fileStore = LocalEncryptedEnvelopeStore(
+      service: service,
+      baseDirectoryURL: storageDirectory,
+      deviceIdentifierProvider: deviceIdentifierProvider
+    )
   }
 
   func cancelAuthentication(closingStore: Bool = false) {
@@ -42,7 +54,7 @@ final class SecureStore {
     return try await operation(context)
   }
 
-  private func query(_ account: String? = nil) -> [String: Any] {
+  private func legacyQuery(_ account: String? = nil) -> [String: Any] {
     var query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: service,
@@ -58,8 +70,8 @@ final class SecureStore {
     return Policy(name: name)
   }
 
-  private func readStoredPolicy(account: String) throws -> Policy {
-    var query = query(account)
+  private func readLegacyPolicy(account: String, from storage: KeychainItemStorage) throws -> Policy {
+    var query = legacyQuery(account)
     query[kSecReturnAttributes as String] = true
     query[kSecMatchLimit as String] = kSecMatchLimitOne
     let (status, out) = storage.copyMatching(query)
@@ -70,8 +82,11 @@ final class SecureStore {
     return policy
   }
 
-  private func readStoredPolicyAndData(account: String) throws -> (Policy, Data) {
-    var query = query(account)
+  private func readLegacyPolicyAndData(
+    account: String,
+    from storage: KeychainItemStorage
+  ) throws -> (Policy, Data) {
+    var query = legacyQuery(account)
     query[kSecReturnAttributes as String] = true
     query[kSecReturnData as String] = true
     query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -148,6 +163,7 @@ final class SecureStore {
   }
 
   func put(_ account: String, _ bytes: Data, policy policyName: String, prompt: String = "") async throws {
+    guard !account.isEmpty else { throw Failure.failed }
     guard let policy = Policy(name: policyName) else { throw Failure.unavailable }
     switch policy {
     case .whenUnlockedThisDeviceOnly:
@@ -158,22 +174,11 @@ final class SecureStore {
       ) else { throw Failure.unavailable }
       var encoded = envelope.encode()
       defer { encoded.resetBytes(in: encoded.indices) }
-      let policyData = Data(policy.rawName.utf8)
-      let local = query(account)
-      var item = local
-      item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-      item[kSecAttrGeneric as String] = policyData
-      item[kSecValueData as String] = encoded
-      var status = storage.add(item)
-      if status == errSecDuplicateItem {
-        let changes: [String: Any] = [
-          kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-          kSecAttrGeneric as String: policyData,
-          kSecValueData as String: encoded,
-        ]
-        status = storage.update(local, with: changes)
+      try fileStore.write(account: account, policy: .whenUnlockedThisDeviceOnly, plaintext: encoded)
+      biometricStorage.delete(service: service, account: account)
+      if let legacyStorage {
+        _ = legacyStorage.delete(legacyQuery(account))
       }
-      guard status == errSecSuccess else { throw Failure(status) }
 
     case .biometryCurrentSet:
       guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -189,54 +194,96 @@ final class SecureStore {
         var encoded = envelope.encode()
         defer { encoded.resetBytes(in: encoded.indices) }
         try ensureContextActive(context)
-        var item = query(account)
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        item[kSecAttrGeneric as String] = Data(policy.rawName.utf8)
-        item[kSecValueData as String] = encoded
-        var status = storage.add(item)
-        if status == errSecDuplicateItem {
-          try delete(account)
-          status = storage.add(item)
+        biometricStorage.set(encoded, service: service, account: account)
+        try? fileStore.delete(account: account)
+        if let legacyStorage {
+          _ = legacyStorage.delete(legacyQuery(account))
         }
-        guard status == errSecSuccess else { throw Failure(status) }
       }
     }
   }
 
   func get(_ account: String, prompt: String) async throws -> Data {
     try await withContext { context in
-      let storedPolicy = try readStoredPolicy(account: account)
-      switch storedPolicy {
-      case .whenUnlockedThisDeviceOnly:
-        let (_, raw) = try readStoredPolicyAndData(account: account)
-        guard let envelope = Envelope.decode(raw),
-              envelope.policy == .whenUnlockedThisDeviceOnly
-        else { throw Failure.unavailable }
-        return envelope.payload
-
-      case .biometryCurrentSet:
+      if biometricStorage.get(service: service, account: account) != nil {
         let authenticatedDomainState = try await authenticateBiometrics(using: context, prompt: prompt)
-        let (_, raw) = try readStoredPolicyAndData(account: account)
+        guard var raw = biometricStorage.get(service: service, account: account) else {
+          throw Failure.notFound
+        }
+        defer { raw.resetBytes(in: raw.indices) }
         return try unwrapBiometryEnvelope(
           raw,
           authenticatedDomainState: authenticatedDomainState,
           account: account
         )
       }
+
+      if let (storedPolicy, rawRead) = try fileStore.read(account: account) {
+        var raw = rawRead
+        defer { raw.resetBytes(in: raw.indices) }
+        guard storedPolicy == .whenUnlockedThisDeviceOnly,
+              let envelope = Envelope.decode(raw),
+              envelope.policy == .whenUnlockedThisDeviceOnly else {
+          throw Failure.unavailable
+        }
+        return envelope.payload
+      }
+
+      guard let legacyStorage else { throw Failure.notFound }
+      let legacyPolicy = try readLegacyPolicy(account: account, from: legacyStorage)
+      switch legacyPolicy {
+      case .biometryCurrentSet:
+        // Biometric secrets are RAM-only across restarts; purge legacy login Keychain items silently.
+        _ = legacyStorage.delete(legacyQuery(account))
+        throw Failure.notFound
+
+      case .whenUnlockedThisDeviceOnly:
+        var (confirmedPolicy, raw) = try readLegacyPolicyAndData(account: account, from: legacyStorage)
+        defer { raw.resetBytes(in: raw.indices) }
+        guard confirmedPolicy == .whenUnlockedThisDeviceOnly,
+              let envelope = Envelope.decode(raw),
+              envelope.policy == .whenUnlockedThisDeviceOnly else {
+          throw Failure.unavailable
+        }
+        if (try? fileStore.write(account: account, policy: .whenUnlockedThisDeviceOnly, plaintext: raw)) != nil {
+          _ = legacyStorage.delete(legacyQuery(account))
+        }
+        return envelope.payload
+      }
     }
   }
 
   func delete(_ account: String) throws {
-    let status = storage.delete(query(account))
-    guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure(status) }
+    biometricStorage.delete(service: service, account: account)
+    try fileStore.delete(account: account)
+    if let legacyStorage {
+      let status = legacyStorage.delete(legacyQuery(account))
+      guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure(status) }
+    }
   }
 
   func list() throws -> [String] {
-    var item = query()
-    item[kSecReturnAttributes as String] = true
-    item[kSecMatchLimit as String] = kSecMatchLimitAll
-    let (status, out) = storage.copyMatching(item)
-    return try Self.accounts(status: status, items: out)
+    var accounts = Set<String>(biometricStorage.list(service: service))
+    accounts.formUnion(try fileStore.list())
+    if let legacyStorage {
+      var item = legacyQuery()
+      item[kSecReturnAttributes as String] = true
+      item[kSecMatchLimit as String] = kSecMatchLimitAll
+      let (status, out) = legacyStorage.copyMatching(item)
+      if status == errSecSuccess, let records = out as? [[String: Any]] {
+        for record in records {
+          guard let account = record[kSecAttrAccount as String] as? String else { throw Failure.failed }
+          if Self.parsePolicy(from: record) == .biometryCurrentSet {
+            _ = legacyStorage.delete(legacyQuery(account))
+            continue
+          }
+          accounts.insert(account)
+        }
+      } else if status != errSecItemNotFound {
+        throw Failure(status)
+      }
+    }
+    return accounts.sorted()
   }
 
   static func accounts(status: OSStatus, items: CFTypeRef?) throws -> [String] {

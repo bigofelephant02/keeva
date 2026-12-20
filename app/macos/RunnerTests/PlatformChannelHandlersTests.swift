@@ -576,11 +576,17 @@ final class PlatformChannelHandlersTests: XCTestCase {
   }
 
   func testSecureStoreAndWindowHandlersAndRouterCoverAllMethodsWithoutOverlap() throws {
+    let dir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("keeva-handler-tests-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
     let storage = InMemoryKeychainStorage()
     let store = SecureStore(
       service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
       storage: storage,
-      makeContext: { StubBiometricContext(biometryType: .touchID) }
+      makeContext: { StubBiometricContext(biometryType: .touchID) },
+      storageDirectory: dir,
+      biometricStorage: InMemoryBiometricStorage()
     )
     let secureHandler = SecureStoreChannelHandler(
       store: store,
@@ -710,6 +716,10 @@ final class PlatformChannelHandlersTests: XCTestCase {
   }
 
   func testSecureStoreHandlerKeychainPutRequiresPromptAndForwardsBiometricPrompt() throws {
+    let dir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("keeva-handler-tests-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
     let storage = InMemoryKeychainStorage()
     var createdContexts: [StubBiometricContext] = []
     let store = SecureStore(
@@ -719,7 +729,9 @@ final class PlatformChannelHandlersTests: XCTestCase {
         let context = StubBiometricContext(biometryType: .touchID)
         createdContexts.append(context)
         return context
-      }
+      },
+      storageDirectory: dir,
+      biometricStorage: InMemoryBiometricStorage()
     )
     let handler = SecureStoreChannelHandler(store: store)
 

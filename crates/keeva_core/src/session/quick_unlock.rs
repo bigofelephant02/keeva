@@ -118,6 +118,7 @@ impl Core {
             }
             s.access.suspended.remove(&vault.id);
             s.access.invalidated.remove(&vault.id);
+            s.quick.startup_unverified.remove(&vault.id);
             self.diagnostics.record(
                 DiagnosticEvent::new(
                     DiagnosticLevel::INFO,
@@ -237,6 +238,7 @@ impl Core {
                     v.quick_unlock = Some(quick.clone());
                     s.access.suspended.remove(&v.id);
                     s.access.invalidated.remove(&v.id);
+                    s.quick.startup_unverified.remove(&v.id);
                 }
                 if let Some(old) = previous
                     && old.account != quick.account
