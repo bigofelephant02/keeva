@@ -285,20 +285,25 @@ test('manual search waits for the completed text composition', async () => {
 });
 
 
-test('QR actions never compete with connection, release or confirmation actions', () => {
+test('popup views never render a standalone QR scan button on ordinary, ready, or cancelled states', () => {
   const { menu, root, button } = fixture({ surface: 'popup', webTotp() {} });
-  for (const status of ['connecting', 'unpaired', 'pairing', 'paired', 'locked', 'offline', 'revoked', 'hostChanged', 'busy', 'denied', 'confirmation', 'filled', 'copied']) {
+  for (const status of [
+    'connecting', 'unpaired', 'pairing', 'paired', 'locked', 'offline', 'revoked',
+    'hostChanged', 'busy', 'denied', 'confirmation', 'filled', 'copied', 'cancelled',
+  ]) {
     menu.show({ status, candidates: [] });
     assert.equal(Boolean(button('识别当前页二维码')), false, status);
   }
   menu.show({ status: 'unsupported', canWebTotp: false });
+  assert.ok(root.text.includes('此页面不支持填充'));
   assert.equal(Boolean(button('识别当前页二维码')), false);
   menu.show({ status: 'unsupported', canWebTotp: true });
-  assert.equal(button('识别当前页二维码').className, 'kl-primary');
+  assert.ok(root.text.includes('当前页没有可填充的登录表单'));
+  assert.ok(!root.text.includes('若页面有两步验证二维码'));
+  assert.equal(Boolean(button('识别当前页二维码')), false);
   menu.show(ready());
-  assert.ok(button('识别当前页二维码').className.includes('kl-action'));
-  assert.ok(!button('识别当前页二维码').className.includes('kl-primary'));
-  assert.equal(root.descendants().filter(el => el.className?.includes('kl-footer-divider')).length, 1);
+  assert.equal(Boolean(button('识别当前页二维码')), false);
+  assert.equal(root.descendants().filter(el => el.className?.includes('kl-footer-divider')).length, 0);
 });
 
 test('state changes update headings, semantics and empty candidate labels', () => {
@@ -387,19 +392,19 @@ test('empty account titles use a safe brand avatar instead of a punctuation glyp
   assert.equal(root.descendants().find(el => el.className === 'kl-avatar').text, 'K');
 });
 
-test('the toolbar can begin web OTP recognition when the page has no login form', async () => {
+test('retryable web OTP error in popup can retry recognition and ignores untrusted clicks', async () => {
   let begins = 0;
   const { menu, button } = fixture({ surface: 'popup', webTotp: async () => {
     begins++;
     return { status: 'webTotpPending' };
   } });
-  menu.show({ status: 'unsupported' });
-  const recognize = button('识别当前页二维码');
-  assert.ok(recognize, 'toolbar recognition must not depend on a login selection');
-  recognize.emit('click', { isTrusted: false });
+  menu.show({ status: 'webTotpError', code: 'noQrFound' });
+  const retry = button('重新识别');
+  assert.ok(retry);
+  retry.emit('click', { isTrusted: false });
   assert.equal(begins, 0);
-  recognize.emit('click');
-  recognize.emit('click');
+  retry.emit('click');
+  retry.emit('click');
   await settle();
   assert.equal(begins, 1);
 });
@@ -458,8 +463,8 @@ test('recognition becomes busy immediately and explicit cancellation discards it
     webTotp: () => new Promise(resolve => { finish = resolve; }),
     cancelWebTotp: async () => { calls.push('cancel'); return { status: 'cancelled' }; },
   });
-  menu.show({ status: 'unsupported' });
-  button('识别当前页二维码').emit('click');
+  menu.show({ status: 'webTotpError', code: 'noQrFound' });
+  button('重新识别').emit('click');
   assert.ok(button('取消识别'), 'recognition must remain cancellable while the worker is busy');
   assert.equal(root.children[0].getAttribute('aria-busy'), 'true');
   button('取消识别').emit('click');
@@ -467,7 +472,7 @@ test('recognition becomes busy immediately and explicit cancellation discards it
   assert.deepEqual(calls, ['cancel']);
   finish({ status: 'webTotpPending' });
   await settle();
-  assert.ok(button('识别当前页二维码'));
+  assert.ok(root.text.includes('本次请求已取消'));
   assert.ok(!button('取消识别'));
 });
 
@@ -532,12 +537,11 @@ test('brand image and appearance choices use KeevaAssets with safe fallbacks', a
   }
 });
 
-test('popup search preserves a single working QR recognition button', async () => {
-  let begins = 0;
+test('popup search keeps candidates clean without injecting a QR recognition footer', async () => {
   const { menu, root } = fixture({
     surface: 'popup',
     query: async () => ready([{ ...account, title: 'Filtered' }]),
-    webTotp: async () => { begins++; return { status: 'webTotpPending' }; },
+    webTotp: async () => ({ status: 'webTotpPending' }),
   });
   menu.show(ready());
   const input = root.descendants().find(node => node.tag === 'input');
@@ -545,13 +549,11 @@ test('popup search preserves a single working QR recognition button', async () =
   input.emit('input');
   await new Promise(resolve => setTimeout(resolve, 275));
   await settle();
+  assert.ok(root.text.includes('Filtered'));
   const qrButtons = root.descendants().filter(
     node => node.tag === 'button' && node.text.includes('识别当前页二维码'),
   );
-  assert.equal(qrButtons.length, 1);
-  qrButtons[0].emit('click');
-  await settle();
-  assert.equal(begins, 1);
+  assert.equal(qrButtons.length, 0);
 });
 
 test('web OTP error views map all 20 codes accurately and distinguish cancelled from save and QR errors', () => {
