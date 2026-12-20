@@ -551,6 +551,48 @@ void TestWindowReentrantChildDestroyDuringOnDestroy() {
   CHECK(!::IsWindow(child));
 }
 
+void TestWindowActivatePreservesMaximizedAndClearsTopmost() {
+  Win32Window window(true);
+  CHECK(window.Create(L"Synthetic activate test", {40, 40}, {480, 320}));
+  HWND hwnd = window.GetHandle();
+  CHECK(hwnd != nullptr);
+  if (hwnd == nullptr) {
+    return;
+  }
+
+  // Hidden -> ActivateWindow makes it visible without leaving WS_EX_TOPMOST set.
+  CHECK(!window.IsVisible());
+  window.ActivateWindow();
+  CHECK(window.IsVisible());
+  CHECK(!window.IsMinimized());
+  CHECK((::GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0);
+
+  // Maximized -> ActivateWindow must keep maximized geometry instead of SW_SHOWNORMAL.
+  ::ShowWindow(hwnd, SW_MAXIMIZE);
+  CHECK(::IsZoomed(hwnd) != FALSE);
+  window.ActivateWindow();
+  CHECK(::IsZoomed(hwnd) != FALSE);
+  CHECK((::GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0);
+
+  // Hide while maximized -> ActivateWindow restores visibility and keeps maximized state.
+  window.HideWindow();
+  CHECK(!window.IsVisible());
+  window.ActivateWindow();
+  CHECK(window.IsVisible());
+  CHECK(::IsZoomed(hwnd) != FALSE);
+  CHECK((::GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0);
+
+  // Minimized -> ActivateWindow restores from iconic state.
+  ::ShowWindow(hwnd, SW_MINIMIZE);
+  CHECK(window.IsMinimized());
+  window.ActivateWindow();
+  CHECK(!window.IsMinimized());
+  CHECK(window.IsVisible());
+  CHECK((::GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0);
+
+  window.Destroy();
+}
+
 void TestTrayIconPresentation() {
   using keeva::win::EscapeMenuAmpersands;
   using keeva::win::FormatTrayTooltip;
@@ -1397,6 +1439,7 @@ int main() {
   TestIconResourceFrames(KEEVA_WINDOWS_TRAY_ICON_PATH, {16, 20, 24, 32, 48});
   TestWindowMinimizedSizingAndIcons();
   TestWindowReentrantChildDestroyDuringOnDestroy();
+  TestWindowActivatePreservesMaximizedAndClearsTopmost();
   TestTrayIconPresentation();
   TestScreenCaptureEncoderAndDisplaySelection();
   TestWebAuthValidationAndLifecycle();
