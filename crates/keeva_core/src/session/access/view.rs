@@ -53,8 +53,11 @@ impl Core {
             self.project_target_actions(s, v, available, &mut actions);
         }
         let recovery = visible_target.and_then(|v| self.project_recovery(v, available));
+        let target_unverified =
+            visible_target.is_some_and(|v| s.quick.startup_unverified.contains_key(&v.id));
+        let biometric = (!target_unverified).then_some(s.access.biometric).flatten();
         AccessView {
-            biometric: s.access.biometric,
+            biometric,
             phase,
             target,
             recent: recent.iter().map(|v| self.vault_summary(v)).collect(),
@@ -152,6 +155,7 @@ impl Core {
                 AccessActionKind::QuickUnlock,
                 sign_in_available
                     && s.quick.pending.is_none()
+                    && !s.quick.startup_unverified.contains_key(&v.id)
                     && s.access.source_mode != Some(SourceMode::OfflineCache)
                     && v.unavailable_reason.is_none()
                     && v.identity.is_some()

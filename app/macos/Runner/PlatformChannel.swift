@@ -188,6 +188,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, WindowChannelHost {
     if let window { SecureKeyboardGuard.shared.detach(window) }
     if !windowOnly {
       LocalIPCController.shared.shutdown()
+      InMemoryBiometricStorage.shared.clearAll()
     }
     closePrepare.prepare(
       windowOnly: windowOnly,

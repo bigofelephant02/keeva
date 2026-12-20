@@ -113,6 +113,7 @@ pub(super) struct QuickUnlockOps {
     pub(super) pending: Option<PendingQuick>,
     pub(super) retired_writes: HashMap<Token, String>,
     pub(super) sweep: Option<Token>,
+    pub(super) startup_unverified: HashMap<String, String>,
 }
 
 pub(super) struct PendingUrl {
