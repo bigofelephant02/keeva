@@ -41,7 +41,6 @@
       this.search = '';
       this.editing = false;
       this.relayCard = true;
-      this.webTotpRow = null;
       this.pageCanWebTotp = true;
       this.selectedEntry = null;
       this.dom = this.views.buildPanelShell(this.doc, container, options, {
@@ -73,26 +72,14 @@
       return this.options.surface === 'popup' && Boolean(this.options.webTotp);
     }
 
-    webTotpAction() {
-      this.webTotpRow?.remove();
-      this.webTotpRow = null;
-      if (!this.canWebTotp() || !this.pageCanWebTotp || !['unsupported', 'ready', 'cancelled'].includes(this.displayedStatus)) return;
-      const primary = this.displayedStatus === 'unsupported';
-      const className = primary ? 'kl-primary' : this.displayedStatus === 'ready' ? 'kl-action kl-qr-footer' : 'kl-action';
-      const trigger = this.button('识别当前页二维码', () => this.request('webTotp'), className);
-      this.webTotpRow = this.views.appendActions(this.doc, this.dom.body, trigger);
-      if (this.displayedStatus === 'ready') this.webTotpRow.className += ' kl-footer-divider';
-    }
-
     clearBody() {
       this.dom.body.replaceChildren();
-      this.webTotpRow = null;
     }
 
     showWaiting(op, params) {
       disableButtons(this.dom.body);
       const text = this.views.resolveWaitingText(op, this.displayedStatus, params);
-      this.views.appendWaiting(this.doc, this.dom.body, text, this.webTotpRow);
+      this.views.appendWaiting(this.doc, this.dom.body, text);
     }
 
     changeSearch(event) {
@@ -222,7 +209,6 @@
       this.dom.source.textContent = this.origin || '';
       const first = this.renderBody(view, keepSearch);
       if (first === null) return;
-      this.webTotpAction();
       if (!keepSearch) this.views.focusElement(first);
     }
   }

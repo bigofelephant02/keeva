@@ -303,7 +303,7 @@
   function resolveStatusSpec(view, pendingPairingId, host) {
     if (view?.status === 'unsupported') {
       return host.canWebTotp() && host.pageCanWebTotp
-        ? { title: '当前页没有可填充的登录表单', text: '若页面有两步验证二维码，可直接扫码保存', icon: 'qr' }
+        ? { title: '当前页没有可填充的登录表单' }
         : { title: '此页面不支持填充', text: '仅支持普通网页（http/https）' };
     }
     if (view?.status === 'pairing') {
