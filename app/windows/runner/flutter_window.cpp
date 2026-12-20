@@ -253,13 +253,14 @@ void FlutterWindow::HandleFileDrop(HDROP drop) {
 LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                                       WPARAM const wparam,
                                       LPARAM const lparam) noexcept {
-  if (message == WM_DESTROY || (message == WM_SIZE && wparam == SIZE_MINIMIZED)) {
+  if (message == WM_DESTROY) {
     return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
   }
   LRESULT result = 0;
   if (controller_ != nullptr && FlutterDesktopViewControllerHandleTopLevelWindowProc(
           controller_.get(), hwnd, message, wparam, lparam, &result) &&
-      message != WM_DPICHANGED && message != WM_NCCALCSIZE) {
+      message != WM_DPICHANGED && message != WM_NCCALCSIZE &&
+      !(message == WM_SIZE && wparam == SIZE_MINIMIZED)) {
     return result;
   }
 
