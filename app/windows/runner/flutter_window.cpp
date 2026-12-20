@@ -265,7 +265,7 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
   const UINT activate_msg = keeva::win::ActivateExistingInstanceMessage();
   if (activate_msg != 0 && message == activate_msg) {
-    ActivateWindow();
+    ActivateMainWindow();
     return 0;
   }
   const UINT taskbar_msg = tray_icon_.taskbar_created_message();

@@ -425,10 +425,57 @@ void Win32Window::ActivateWindow() {
   }
   if (::IsIconic(window_handle_)) {
     ::ShowWindow(window_handle_, SW_RESTORE);
-  } else {
-    ::ShowWindow(window_handle_, SW_SHOWNORMAL);
+  } else if (restore_maximized_) {
+    restore_maximized_ = false;
+    ::ShowWindow(window_handle_, SW_SHOWMAXIMIZED);
+  } else if (!::IsWindowVisible(window_handle_)) {
+    ::ShowWindow(window_handle_, SW_SHOW);
   }
-  ::SetForegroundWindow(window_handle_);
+
+  if (::GetForegroundWindow() != window_handle_ &&
+      ::SetForegroundWindow(window_handle_) == FALSE) {
+    const HWND fg_window = ::GetForegroundWindow();
+    const DWORD cur_thread = ::GetCurrentThreadId();
+    const DWORD fg_thread =
+        fg_window != nullptr ? ::GetWindowThreadProcessId(fg_window, nullptr) : 0;
+    bool attached = false;
+    if (fg_window != nullptr && fg_thread != 0 && fg_thread != cur_thread &&
+        !::IsHungAppWindow(fg_window)) {
+      attached = ::AttachThreadInput(fg_thread, cur_thread, TRUE) != FALSE;
+    }
+    ::BringWindowToTop(window_handle_);
+    ::SetForegroundWindow(window_handle_);
+    ::SetActiveWindow(window_handle_);
+    if (attached) {
+      ::AttachThreadInput(fg_thread, cur_thread, FALSE);
+    }
+  }
+
+  if (::GetForegroundWindow() != window_handle_) {
+    // Raise above normal windows when foreground lock or UIPI blocks direct activation.
+    ::SetWindowPos(
+        window_handle_, HWND_TOPMOST, 0, 0, 0, 0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    ::SetWindowPos(
+        window_handle_, HWND_NOTOPMOST, 0, 0, 0, 0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    ::SetForegroundWindow(window_handle_);
+  }
+
+  if (::GetForegroundWindow() == window_handle_) {
+    ::BringWindowToTop(window_handle_);
+    if (child_content_ != nullptr) {
+      ::SetFocus(child_content_);
+    }
+  } else {
+    FLASHWINFO flash{};
+    flash.cbSize = sizeof(flash);
+    flash.hwnd = window_handle_;
+    flash.dwFlags = FLASHW_TRAY | FLASHW_TIMERNOFG;
+    flash.uCount = 3;
+    flash.dwTimeout = 0;
+    ::FlashWindowEx(&flash);
+  }
 }
 
 void Win32Window::HideWindow() {
