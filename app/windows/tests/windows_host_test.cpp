@@ -1403,6 +1403,37 @@ int main() {
   TestSecureStoreEnvelopesAndPolicies(dir);
   TestLocalIpcNamedPipeLoopback();
   TestPlatformChannelHandlersAndSyncFraming(dir);
+  {
+    const std::wstring bounds_path = dir.path + L"\\window_bounds_test.json";
+    CHECK(!LoadSavedWindowBounds(bounds_path).has_value());
+    SavedWindowBounds saved{-2500, 1400, 3000, 2000, true};
+    CHECK(SaveWindowBounds(bounds_path, saved));
+    auto loaded = LoadSavedWindowBounds(bounds_path);
+    CHECK(loaded.has_value());
+    if (loaded.has_value()) {
+      CHECK(loaded->left == -2500 && loaded->top == 1400 &&
+            loaded->width == 3000 && loaded->height == 2000 && loaded->maximized);
+      const RECT work{0, 0, 1920, 1040};
+      const RECT clamped = ClampWindowRectToWorkArea(*loaded, work, 320, 240);
+      CHECK(clamped.left == 0 && clamped.top == 0 &&
+            clamped.right == 1920 && clamped.bottom == 1040);
+    }
+    const RECT work{100, 50, 1380, 770};
+    const RECT shifted = ClampWindowRectToWorkArea(
+        SavedWindowBounds{1200, 700, 400, 300, false}, work, 320, 240);
+    CHECK(shifted.left == 980 && shifted.top == 470 &&
+          shifted.right == 1380 && shifted.bottom == 770);
+
+    HANDLE bad = ::CreateFileW(
+        bounds_path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (bad != INVALID_HANDLE_VALUE) {
+      const char corrupt[] = "{\"left\":10,\"width\":-5}";
+      DWORD nw = 0;
+      ::WriteFile(bad, corrupt, static_cast<DWORD>(sizeof(corrupt) - 1), &nw, nullptr);
+      ::CloseHandle(bad);
+    }
+    CHECK(!LoadSavedWindowBounds(bounds_path).has_value());
+  }
   if (g_failures > 0) {
     std::fprintf(stderr, "Total failures: %d\n", g_failures);
     return 1;

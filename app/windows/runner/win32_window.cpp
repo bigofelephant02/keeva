@@ -5,9 +5,14 @@
 #include <flutter_windows.h>
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
 
+#include "file_store.h"
 #include "resource.h"
+#include "utils.h"
 #include "single_instance.h"
 
 namespace {
@@ -85,7 +90,164 @@ int TopResizeBorderPx(HWND hwnd) {
   return std::max(frame_y, Scale(4.0, dpi / 96.0));
 }
 
+bool IsSafePersistenceKey(std::string_view key) {
+  if (key.empty() || key.size() > 64) {
+    return false;
+  }
+  for (char ch : key) {
+    const bool ok = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+                    (ch >= '0' && ch <= '9') || ch == '_' || ch == '-';
+    if (!ok) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool ParseJsonIntField(std::string_view text, std::string_view key, int* out) {
+  std::string needle = "\"";
+  needle.append(key);
+  needle.append("\":");
+  const size_t pos = text.find(needle);
+  if (pos == std::string_view::npos) {
+    return false;
+  }
+  size_t i = pos + needle.size();
+  while (i < text.size() && (text[i] == ' ' || text[i] == '\t')) {
+    ++i;
+  }
+  size_t end = i;
+  if (end < text.size() && text[end] == '-') {
+    ++end;
+  }
+  while (end < text.size() && text[end] >= '0' && text[end] <= '9') {
+    ++end;
+  }
+  if (end == i) {
+    return false;
+  }
+  int value = 0;
+  const auto res = std::from_chars(text.data() + i, text.data() + end, value);
+  if (res.ec != std::errc() || res.ptr != text.data() + end) {
+    return false;
+  }
+  *out = value;
+  return true;
+}
+
+bool ParseJsonBoolField(std::string_view text, std::string_view key, bool* out) {
+  std::string needle = "\"";
+  needle.append(key);
+  needle.append("\":");
+  const size_t pos = text.find(needle);
+  if (pos == std::string_view::npos) {
+    return false;
+  }
+  size_t i = pos + needle.size();
+  while (i < text.size() && (text[i] == ' ' || text[i] == '\t')) {
+    ++i;
+  }
+  if (text.substr(i, 4) == "true") {
+    *out = true;
+    return true;
+  }
+  if (text.substr(i, 5) == "false") {
+    *out = false;
+    return true;
+  }
+  return false;
+}
+
 }  // namespace
+
+RECT ClampWindowRectToWorkArea(
+    const SavedWindowBounds& bounds,
+    const RECT& work_area,
+    int min_width,
+    int min_height) {
+  const int work_w = std::max(1, static_cast<int>(work_area.right - work_area.left));
+  const int work_h = std::max(1, static_cast<int>(work_area.bottom - work_area.top));
+  const int eff_min_w = std::min(std::max(1, min_width), work_w);
+  const int eff_min_h = std::min(std::max(1, min_height), work_h);
+  const int width = std::clamp(bounds.width, eff_min_w, work_w);
+  const int height = std::clamp(bounds.height, eff_min_h, work_h);
+  const int max_left = work_area.right - width;
+  const int max_top = work_area.bottom - height;
+  const int left = std::clamp(bounds.left, static_cast<int>(work_area.left), max_left);
+  const int top = std::clamp(bounds.top, static_cast<int>(work_area.top), max_top);
+  return RECT{left, top, left + width, top + height};
+}
+
+std::optional<SavedWindowBounds> LoadSavedWindowBounds(const std::wstring& path) {
+  HANDLE handle = ::CreateFileW(
+      path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+      FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (handle == INVALID_HANDLE_VALUE) {
+    return std::nullopt;
+  }
+  LARGE_INTEGER size{};
+  const bool sized = ::GetFileSizeEx(handle, &size) != FALSE;
+  if (!sized || size.QuadPart <= 0 || size.QuadPart > 4096) {
+    ::CloseHandle(handle);
+    return std::nullopt;
+  }
+  std::string raw(static_cast<size_t>(size.QuadPart), '\0');
+  DWORD read = 0;
+  const bool ok =
+      ::ReadFile(handle, raw.data(), static_cast<DWORD>(raw.size()), &read, nullptr) != FALSE &&
+      read == raw.size();
+  ::CloseHandle(handle);
+  if (!ok) {
+    return std::nullopt;
+  }
+  SavedWindowBounds bounds{};
+  if (!ParseJsonIntField(raw, "left", &bounds.left) ||
+      !ParseJsonIntField(raw, "top", &bounds.top) ||
+      !ParseJsonIntField(raw, "width", &bounds.width) ||
+      !ParseJsonIntField(raw, "height", &bounds.height) ||
+      !ParseJsonBoolField(raw, "maximized", &bounds.maximized)) {
+    return std::nullopt;
+  }
+  if (bounds.width <= 0 || bounds.height <= 0 || bounds.width > 16384 || bounds.height > 16384) {
+    return std::nullopt;
+  }
+  return bounds;
+}
+
+bool SaveWindowBounds(const std::wstring& path, const SavedWindowBounds& bounds) {
+  if (bounds.width <= 0 || bounds.height <= 0) {
+    return false;
+  }
+  char payload[256];
+  const int len = std::snprintf(
+      payload, sizeof(payload),
+      "{\"left\":%d,\"top\":%d,\"width\":%d,\"height\":%d,\"maximized\":%s}\n",
+      bounds.left, bounds.top, bounds.width, bounds.height,
+      bounds.maximized ? "true" : "false");
+  if (len <= 0 || static_cast<size_t>(len) >= sizeof(payload)) {
+    return false;
+  }
+  const std::wstring temp = path + L".tmp";
+  HANDLE handle = ::CreateFileW(
+      temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (handle == INVALID_HANDLE_VALUE) {
+    return false;
+  }
+  DWORD written = 0;
+  const bool wrote =
+      ::WriteFile(handle, payload, static_cast<DWORD>(len), &written, nullptr) != FALSE &&
+      written == static_cast<DWORD>(len);
+  ::CloseHandle(handle);
+  if (!wrote) {
+    ::DeleteFileW(temp.c_str());
+    return false;
+  }
+  if (!::MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+    ::DeleteFileW(temp.c_str());
+    return false;
+  }
+  return true;
+}
 
 class WindowClassRegistrar {
  public:
@@ -190,17 +352,46 @@ bool Win32Window::Create(const std::wstring& title,
   int height = Scale(size.height, scale_factor);
   int x = Scale(origin.x, scale_factor);
   int y = Scale(origin.y, scale_factor);
+  restore_maximized_ = false;
+
+  std::optional<SavedWindowBounds> saved_bounds;
+  if (const auto bounds_path = ResolveBoundsPath()) {
+    saved_bounds = LoadSavedWindowBounds(*bounds_path);
+  }
+  if (saved_bounds.has_value()) {
+    RECT saved_rect{
+        saved_bounds->left,
+        saved_bounds->top,
+        saved_bounds->left + saved_bounds->width,
+        saved_bounds->top + saved_bounds->height,
+    };
+    monitor = ::MonitorFromRect(&saved_rect, MONITOR_DEFAULTTONEAREST);
+    dpi = FlutterDesktopGetDpiForMonitor(monitor);
+    scale_factor = dpi / 96.0;
+  }
 
   MONITORINFO monitor_info{};
   monitor_info.cbSize = sizeof(monitor_info);
   if (::GetMonitorInfoW(monitor, &monitor_info)) {
     const RECT& work = monitor_info.rcWork;
-    const int work_w = work.right - work.left;
-    const int work_h = work.bottom - work.top;
-    width = std::min(width, work_w);
-    height = std::min(height, work_h);
-    x = work.left + (work_w - width) / 2;
-    y = work.top + (work_h - height) / 2;
+    if (saved_bounds.has_value()) {
+      const RECT clamped = ClampWindowRectToWorkArea(
+          *saved_bounds, work,
+          Scale(static_cast<int>(std::ceil(min_width_)), scale_factor),
+          Scale(static_cast<int>(std::ceil(min_height_)), scale_factor));
+      x = clamped.left;
+      y = clamped.top;
+      width = clamped.right - clamped.left;
+      height = clamped.bottom - clamped.top;
+      restore_maximized_ = saved_bounds->maximized;
+    } else {
+      const int work_w = work.right - work.left;
+      const int work_h = work.bottom - work.top;
+      width = std::min(width, work_w);
+      height = std::min(height, work_h);
+      x = work.left + (work_w - width) / 2;
+      y = work.top + (work_h - height) / 2;
+    }
   }
 
   HWND window = ::CreateWindow(
@@ -223,7 +414,9 @@ bool Win32Window::Create(const std::wstring& title,
 }
 
 bool Win32Window::Show() {
-  return ::ShowWindow(window_handle_, SW_SHOWNORMAL) != FALSE;
+  const int cmd = restore_maximized_ ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+  restore_maximized_ = false;
+  return ::ShowWindow(window_handle_, cmd) != FALSE;
 }
 
 void Win32Window::ActivateWindow() {
@@ -427,6 +620,7 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
                                     LPARAM const lparam) noexcept {
   switch (message) {
     case WM_DESTROY:
+      PersistCurrentBounds(hwnd);
       DetachChildSubclass();
       child_content_ = nullptr;
       OnDestroy();
@@ -599,6 +793,55 @@ HWND Win32Window::GetHandle() const {
 
 void Win32Window::SetQuitOnClose(bool quit_on_close) {
   quit_on_close_ = quit_on_close;
+}
+
+void Win32Window::SetPersistenceKey(std::string key) {
+  persistence_key_ = IsSafePersistenceKey(key) ? std::move(key) : std::string();
+}
+
+std::optional<std::wstring> Win32Window::ResolveBoundsPath() const {
+  if (!IsSafePersistenceKey(persistence_key_)) {
+    return std::nullopt;
+  }
+  auto dir = keeva::win::ApplicationSupportDirectory();
+  if (!dir.ok()) {
+    return std::nullopt;
+  }
+  auto wide_dir = Utf16FromUtf8(*dir.value);
+  auto wide_key = Utf16FromUtf8(persistence_key_);
+  if (!wide_dir || !wide_key) {
+    return std::nullopt;
+  }
+  return *wide_dir + L"\\window_bounds_" + *wide_key + L".json";
+}
+
+void Win32Window::PersistCurrentBounds(HWND hwnd) const {
+  if (hwnd == nullptr) {
+    return;
+  }
+  const auto path = ResolveBoundsPath();
+  if (!path.has_value()) {
+    return;
+  }
+  WINDOWPLACEMENT wp{};
+  wp.length = sizeof(wp);
+  if (!::GetWindowPlacement(hwnd, &wp)) {
+    return;
+  }
+  const RECT& normal = wp.rcNormalPosition;
+  const int width = normal.right - normal.left;
+  const int height = normal.bottom - normal.top;
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+  SavedWindowBounds bounds{
+      normal.left,
+      normal.top,
+      width,
+      height,
+      wp.showCmd == SW_SHOWMAXIMIZED || ::IsZoomed(hwnd) != FALSE,
+  };
+  SaveWindowBounds(*path, bounds);
 }
 
 bool Win32Window::OnCreate() {
