@@ -5,33 +5,6 @@ import IOKit
 import LocalAuthentication
 import Security
 
-protocol KeychainItemStorage {
-  func copyMatching(_ query: [String: Any]) -> (status: OSStatus, result: CFTypeRef?)
-  func add(_ item: [String: Any]) -> OSStatus
-  func update(_ query: [String: Any], with attributesToUpdate: [String: Any]) -> OSStatus
-  func delete(_ query: [String: Any]) -> OSStatus
-}
-
-struct SecurityKeychainStorage: KeychainItemStorage {
-  func copyMatching(_ query: [String: Any]) -> (status: OSStatus, result: CFTypeRef?) {
-    var out: CFTypeRef?
-    let status = SecItemCopyMatching(query as CFDictionary, &out)
-    return (status, out)
-  }
-
-  func add(_ item: [String: Any]) -> OSStatus {
-    SecItemAdd(item as CFDictionary, nil)
-  }
-
-  func update(_ query: [String: Any], with attributesToUpdate: [String: Any]) -> OSStatus {
-    SecItemUpdate(query as CFDictionary, attributesToUpdate as CFDictionary)
-  }
-
-  func delete(_ query: [String: Any]) -> OSStatus {
-    SecItemDelete(query as CFDictionary)
-  }
-}
-
 protocol DeviceIdentifierProviding {
   func deviceIdentifier() -> Data?
 }
@@ -660,13 +633,6 @@ extension SecureStore {
   enum Policy: UInt8, Equatable {
     case whenUnlockedThisDeviceOnly = 1
     case biometryCurrentSet = 2
-
-    var rawName: String {
-      switch self {
-      case .whenUnlockedThisDeviceOnly: return "whenUnlockedThisDeviceOnly"
-      case .biometryCurrentSet: return "biometryCurrentSet"
-      }
-    }
 
     init?(name: String) {
       switch name {

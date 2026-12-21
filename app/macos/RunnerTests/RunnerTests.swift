@@ -35,69 +35,6 @@ private struct StubDeviceIdentifierProvider: DeviceIdentifierProviding {
   func deviceIdentifier() -> Data? { identifier }
 }
 
-private final class RecordingKeychainStorage: KeychainItemStorage {
-  struct QueryRecord {
-    let returnAttributes: Bool
-    let returnData: Bool
-  }
-
-  var items: [String: [String: Any]] = [:]
-  var queries: [QueryRecord] = []
-  var addedItems: [[String: Any]] = []
-  var updatedChanges: [[String: Any]] = []
-  var events: [String] = []
-  var onMutate: ((String) -> Void)?
-
-  func copyMatching(_ query: [String: Any]) -> (status: OSStatus, result: CFTypeRef?) {
-    let returnAttributes = (query[kSecReturnAttributes as String] as? Bool) == true
-    let returnData = (query[kSecReturnData as String] as? Bool) == true
-    queries.append(QueryRecord(returnAttributes: returnAttributes, returnData: returnData))
-    events.append("query(attr=\(returnAttributes),data=\(returnData))")
-    guard let account = query[kSecAttrAccount as String] as? String else {
-      return (errSecSuccess, Array(items.values) as CFArray)
-    }
-    guard let stored = items[account] else {
-      return (errSecItemNotFound, nil)
-    }
-    var result: [String: Any] = [:]
-    if returnAttributes {
-      for (key, value) in stored where key != (kSecValueData as String) {
-        result[key] = value
-      }
-    }
-    if returnData, let data = stored[kSecValueData as String] {
-      result[kSecValueData as String] = data
-    }
-    return (errSecSuccess, result as CFDictionary)
-  }
-
-  func add(_ item: [String: Any]) -> OSStatus {
-    guard let account = item[kSecAttrAccount as String] as? String else { return errSecParam }
-    if items[account] != nil { return errSecDuplicateItem }
-    addedItems.append(item)
-    items[account] = item
-    onMutate?("add")
-    return errSecSuccess
-  }
-
-  func update(_ query: [String: Any], with attributesToUpdate: [String: Any]) -> OSStatus {
-    updatedChanges.append(attributesToUpdate)
-    guard let account = query[kSecAttrAccount as String] as? String,
-          var existing = items[account] else { return errSecItemNotFound }
-    for (key, value) in attributesToUpdate { existing[key] = value }
-    items[account] = existing
-    onMutate?("update")
-    return errSecSuccess
-  }
-
-  func delete(_ query: [String: Any]) -> OSStatus {
-    guard let account = query[kSecAttrAccount as String] as? String else { return errSecParam }
-    let existed = items.removeValue(forKey: account) != nil
-    if existed { onMutate?("delete") }
-    return existed ? errSecSuccess : errSecItemNotFound
-  }
-}
-
 private final class ControlledContinuation {
   private let lock = NSLock()
   private var continuation: CheckedContinuation<Bool, Error>?
@@ -399,55 +336,9 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(action.count, 2)
   }
 
-  func testSettingsWindowRestoresUserSizeAndPosition() {
-    let frame = NSRect(x: -1150, y: 40, width: 920, height: 704)
-    let visible = NSRect(x: -1280, y: 0, width: 1280, height: 800)
-    XCTAssertEqual(SettingsWindowGeometry.fittedFrame(frame, contentSize: NSSize(width: 920, height: 680),
-                                                       visible: visible), frame)
-  }
-
-  func testSettingsWindowDoesNotMigrateLegacy640x320SizeAndOnlyClampsMinimumAndScreen() {
-    let frame = NSRect(x: 80, y: 340, width: 640, height: 344)
-    let visible = NSRect(x: 0, y: 0, width: 1440, height: 900)
-    let fitted = SettingsWindowGeometry.fittedFrame(frame, contentSize: NSSize(width: 640, height: 320),
-                                                     visible: visible)
-    XCTAssertEqual(fitted, NSRect(x: 80, y: 200, width: 640, height: 484))
-  }
-
-  func testSettingsWindowFitsSmallScreenAfterDisplayDisconnects() {
-    let frame = NSRect(x: -1180, y: 400, width: 990, height: 650)
-    let visible = NSRect(x: 0, y: 45, width: 600, height: 410)
-    XCTAssertEqual(SettingsWindowGeometry.fittedFrame(frame, contentSize: NSSize(width: 990, height: 626),
-                                                       visible: visible), visible)
-  }
-
-  func testSettingsWindowEnforcesMinimumAfterScreenGrows() {
-    let frame = NSRect(x: 0, y: 200, width: 600, height: 410)
-    let visible = NSRect(x: 0, y: 0, width: 1440, height: 900)
-    let expanded = SettingsWindowGeometry.fittedFrame(frame, contentSize: NSSize(width: 600, height: 386),
-                                                      visible: visible)
-    XCTAssertEqual(expanded, NSRect(x: 0, y: 126, width: 640, height: 484))
-  }
-
   func testSettingsWindowFullSizeContentViewGeometry() {
-    let visible = NSRect(x: 0, y: 0, width: 1440, height: 900)
-    let restored = NSRect(x: 120, y: 140, width: 820, height: 610)
-    XCTAssertEqual(
-      SettingsWindowGeometry.fittedFrame(restored, contentSize: restored.size, visible: visible),
-      restored)
-
-    let legacySized = NSRect(x: 80, y: 340, width: 640, height: 348)
-    XCTAssertEqual(
-      SettingsWindowGeometry.fittedFrame(legacySized, contentSize: legacySized.size, visible: visible),
-      NSRect(x: 80, y: 228, width: 640, height: 460))
-
-    let tooSmall = NSRect(x: 0, y: 200, width: 580, height: 400)
-    XCTAssertEqual(
-      SettingsWindowGeometry.fittedFrame(tooSmall, contentSize: tooSmall.size, visible: visible),
-      NSRect(x: 0, y: 140, width: 640, height: 460))
-
     let window = NSWindow(
-      contentRect: NSRect(origin: .zero, size: SettingsWindowTokens.initial),
+      contentRect: NSRect(origin: .zero, size: NSSize(width: 720, height: 520)),
       styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
       backing: .buffered, defer: false)
     window.titlebarAppearsTransparent = true
@@ -998,7 +889,6 @@ final class RunnerTests: XCTestCase {
     let dir = try makeIsolatedStoreDirectory()
     let store = SecureStore(
       service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
-      storage: nil,
       storageDirectory: dir,
       biometricStorage: InMemoryBiometricStorage(),
       deviceIdentifierProvider: StubDeviceIdentifierProvider()
@@ -1016,7 +906,6 @@ final class RunnerTests: XCTestCase {
     let dir = try makeIsolatedStoreDirectory()
     let store = SecureStore(
       service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
-      storage: nil,
       storageDirectory: dir,
       biometricStorage: InMemoryBiometricStorage(),
       deviceIdentifierProvider: StubDeviceIdentifierProvider()
@@ -1041,7 +930,6 @@ final class RunnerTests: XCTestCase {
     var pendingContext: RecordingBiometricContext?
     let store = SecureStore(
       service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
-      storage: nil,
       makeContext: {
         let context = RecordingBiometricContext(domainState: Data([1, 2, 3]))
         if suspendNextContext {
@@ -1094,14 +982,12 @@ final class RunnerTests: XCTestCase {
     let service = "tech.taicheng.keeva.contracts." + UUID().uuidString
     let store = SecureStore(
       service: service,
-      storage: nil,
       storageDirectory: dir,
       biometricStorage: biometric,
       deviceIdentifierProvider: StubDeviceIdentifierProvider()
     )
     let other = SecureStore(
       service: service + ".other",
-      storage: nil,
       storageDirectory: dir,
       biometricStorage: biometric,
       deviceIdentifierProvider: StubDeviceIdentifierProvider()
@@ -1116,11 +1002,9 @@ final class RunnerTests: XCTestCase {
 
   func testPuttingDuplicateAccountRecreatesItWithTheRequestedAccessPolicy() async throws {
     let dir = try makeIsolatedStoreDirectory()
-    let legacy = RecordingKeychainStorage()
     let service = "tech.taicheng.keeva.contracts." + UUID().uuidString
     let store = SecureStore(
       service: service,
-      storage: legacy,
       makeContext: { RecordingBiometricContext(domainState: Data([1, 2, 3])) },
       storageDirectory: dir,
       biometricStorage: InMemoryBiometricStorage(),
@@ -1128,10 +1012,8 @@ final class RunnerTests: XCTestCase {
     )
     let account = "synthetic-duplicate"
     try await store.put(account, Data([1]), policy: "whenUnlockedThisDeviceOnly")
-    XCTAssertTrue(legacy.addedItems.isEmpty, "Device-bound put must not write to login Keychain")
 
     try await store.put(account, Data([2]), policy: "biometryCurrentSet", prompt: "Synthetic contract enroll")
-    XCTAssertTrue(legacy.addedItems.isEmpty, "Biometric put must not write to login Keychain")
     do {
       _ = try await store.get(account, prompt: "")
       XCTFail("A silent read of a biometryCurrentSet item must not succeed")
@@ -1149,7 +1031,6 @@ final class RunnerTests: XCTestCase {
     var createdContexts: [RecordingBiometricContext] = []
     let store = SecureStore(
       service: service,
-      storage: nil,
       makeContext: {
         let context = RecordingBiometricContext(domainState: Data([1, 2, 3]))
         createdContexts.append(context)
@@ -1174,12 +1055,10 @@ final class RunnerTests: XCTestCase {
 
   func testDeviceBoundSecretsAreEncryptedOnDiskWithStrictPermissionsAndZeroKeychainWrites() async throws {
     let dir = try makeIsolatedStoreDirectory()
-    let legacy = RecordingKeychainStorage()
     let service = "tech.taicheng.keeva.contracts." + UUID().uuidString
     let device = StubDeviceIdentifierProvider("SYNTHETIC-MAC-UUID-A")
     let store = SecureStore(
       service: service,
-      storage: legacy,
       storageDirectory: dir,
       biometricStorage: InMemoryBiometricStorage(),
       deviceIdentifierProvider: device
@@ -1187,8 +1066,6 @@ final class RunnerTests: XCTestCase {
     let account = "remote-connection-v1:synthetic"
     let secret = Data("synthetic-oauth-refresh-token-1234567890".utf8)
     try await store.put(account, secret, policy: "whenUnlockedThisDeviceOnly")
-    XCTAssertTrue(legacy.addedItems.isEmpty)
-    XCTAssertTrue(legacy.updatedChanges.isEmpty)
 
     let serviceDir = dir.appendingPathComponent(LocalEncryptedEnvelopeStore.sha256Hex(service), isDirectory: true)
     let fileURL = serviceDir.appendingPathComponent(LocalEncryptedEnvelopeStore.filename(for: account))
@@ -1207,19 +1084,16 @@ final class RunnerTests: XCTestCase {
     try await store.put(account, updatedSecret, policy: "whenUnlockedThisDeviceOnly")
     let reloaded = SecureStore(
       service: service,
-      storage: legacy,
       storageDirectory: dir,
       biometricStorage: InMemoryBiometricStorage(),
       deviceIdentifierProvider: device
     )
     let reloadedValue = try await reloaded.get(account, prompt: "")
     XCTAssertEqual(reloadedValue, updatedSecret)
-    XCTAssertTrue(legacy.queries.isEmpty, "Steady-state reads must not touch login Keychain")
 
     // Different hardware UUID cannot decrypt the device-bound envelope.
     let wrongDeviceStore = SecureStore(
       service: service,
-      storage: nil,
       storageDirectory: dir,
       biometricStorage: InMemoryBiometricStorage(),
       deviceIdentifierProvider: StubDeviceIdentifierProvider("SYNTHETIC-MAC-UUID-B")
@@ -1245,12 +1119,10 @@ final class RunnerTests: XCTestCase {
 
   func testBiometricSecretsStayInMemoryOnlyAndShareAcrossWindowsUntilCleared() async throws {
     let dir = try makeIsolatedStoreDirectory()
-    let legacy = RecordingKeychainStorage()
     let sharedRam = InMemoryBiometricStorage()
     let service = "tech.taicheng.keeva.contracts." + UUID().uuidString
     let settingsWindowStore = SecureStore(
       service: service,
-      storage: legacy,
       makeContext: { RecordingBiometricContext(domainState: Data([1, 2, 3])) },
       storageDirectory: dir,
       biometricStorage: sharedRam,
@@ -1258,7 +1130,6 @@ final class RunnerTests: XCTestCase {
     )
     let mainWindowStore = SecureStore(
       service: service,
-      storage: legacy,
       makeContext: { RecordingBiometricContext(domainState: Data([1, 2, 3])) },
       storageDirectory: dir,
       biometricStorage: sharedRam,
@@ -1267,7 +1138,6 @@ final class RunnerTests: XCTestCase {
 
     try await settingsWindowStore.put("quick-uuid", Data([9, 8, 7]), policy: "biometryCurrentSet", prompt: "Enable Touch ID")
     XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), [], "Biometric secrets must never write files to disk")
-    XCTAssertTrue(legacy.addedItems.isEmpty, "Biometric secrets must never write to login Keychain")
     XCTAssertEqual(try mainWindowStore.list(), ["quick-uuid"])
     let sharedRead = try await mainWindowStore.get("quick-uuid", prompt: "Unlock")
     XCTAssertEqual(sharedRead, Data([9, 8, 7]))
@@ -1284,63 +1154,6 @@ final class RunnerTests: XCTestCase {
     }
     let persistentAfterRestart = try await mainWindowStore.get("remote-connection-v1:1", prompt: "")
     XCTAssertEqual(persistentAfterRestart, Data("tok".utf8))
-  }
-
-  func testLegacyKeychainMigrationMovesDeviceBoundToEncryptedFileAndPurgesLegacyBiometricSilently() async throws {
-    let dir = try makeIsolatedStoreDirectory()
-    let legacy = RecordingKeychainStorage()
-    let service = "tech.taicheng.keeva.contracts." + UUID().uuidString
-
-    let deviceEnvelope = try XCTUnwrap(SecureStore.Envelope(
-      policy: .whenUnlockedThisDeviceOnly,
-      domainState: Data(),
-      payload: Data("legacy-dropbox-token".utf8)
-    ))
-    let bioEnvelope = try XCTUnwrap(SecureStore.Envelope(
-      policy: .biometryCurrentSet,
-      domainState: Data([1, 2, 3]),
-      payload: Data("legacy-quick-digest".utf8)
-    ))
-    XCTAssertEqual(legacy.add([
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: service,
-      kSecAttrAccount as String: "remote-connection-v1:legacy",
-      kSecAttrGeneric as String: Data("whenUnlockedThisDeviceOnly".utf8),
-      kSecValueData as String: deviceEnvelope.encode(),
-    ]), errSecSuccess)
-    XCTAssertEqual(legacy.add([
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: service,
-      kSecAttrAccount as String: "legacy-quick-uuid",
-      kSecAttrGeneric as String: Data("biometryCurrentSet".utf8),
-      kSecValueData as String: bioEnvelope.encode(),
-    ]), errSecSuccess)
-    legacy.queries.removeAll()
-
-    let store = SecureStore(
-      service: service,
-      storage: legacy,
-      makeContext: { RecordingBiometricContext(domainState: Data([1, 2, 3])) },
-      storageDirectory: dir,
-      biometricStorage: InMemoryBiometricStorage(),
-      deviceIdentifierProvider: StubDeviceIdentifierProvider()
-    )
-
-    // Startup list purges legacy biometryCurrentSet without reading secret data, keeping device-bound for migration.
-    XCTAssertEqual(try store.list(), ["remote-connection-v1:legacy"])
-    XCTAssertTrue(legacy.queries.allSatisfy { !$0.returnData }, "list() must never request Keychain secret data")
-    XCTAssertNil(legacy.items["legacy-quick-uuid"], "Legacy biometric Keychain entry must be purged")
-
-    // First read migrates legacy device-bound item to encrypted local file and deletes the Keychain record.
-    let migrated = try await store.get("remote-connection-v1:legacy", prompt: "")
-    XCTAssertEqual(migrated, Data("legacy-dropbox-token".utf8))
-    XCTAssertNil(legacy.items["remote-connection-v1:legacy"], "Migrated legacy Keychain entry must be deleted")
-
-    // Subsequent reads never touch legacy Keychain again.
-    legacy.queries.removeAll()
-    let postMigrationRead = try await store.get("remote-connection-v1:legacy", prompt: "")
-    XCTAssertEqual(postMigrationRead, Data("legacy-dropbox-token".utf8))
-    XCTAssertTrue(legacy.queries.isEmpty, "Post-migration reads must not query legacy Keychain")
   }
 
   func testEnvelopeRoundTripsPoliciesAndRejectsTamperedOrTruncatedData() throws {
@@ -1369,14 +1182,18 @@ final class RunnerTests: XCTestCase {
 
   func testTamperedPolicyAttributeIsRejectedWithoutReturningSecret() async throws {
     let dir = try makeIsolatedStoreDirectory()
-    let legacy = RecordingKeychainStorage()
     let service = "tech.taicheng.keeva.contracts." + UUID().uuidString
+    let device = StubDeviceIdentifierProvider()
     let store = SecureStore(
       service: service,
-      storage: legacy,
       storageDirectory: dir,
       biometricStorage: InMemoryBiometricStorage(),
-      deviceIdentifierProvider: StubDeviceIdentifierProvider()
+      deviceIdentifierProvider: device
+    )
+    let fileStore = LocalEncryptedEnvelopeStore(
+      service: service,
+      baseDirectoryURL: dir,
+      deviceIdentifierProvider: device
     )
     let account = "tampered-policy"
     let envelope = try XCTUnwrap(SecureStore.Envelope(
@@ -1384,18 +1201,11 @@ final class RunnerTests: XCTestCase {
       domainState: Data([1, 2, 3, 4]),
       payload: Data([42])
     ))
-    let item: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: service,
-      kSecAttrAccount as String: account,
-      kSecAttrGeneric as String: Data("whenUnlockedThisDeviceOnly".utf8),
-      kSecValueData as String: envelope.encode(),
-    ]
-    XCTAssertEqual(legacy.add(item), errSecSuccess)
+    try fileStore.write(account: account, policy: .whenUnlockedThisDeviceOnly, plaintext: envelope.encode())
 
     do {
       _ = try await store.get(account, prompt: "")
-      XCTFail("A downgraded kSecAttrGeneric must not bypass envelope policy verification")
+      XCTFail("A downgraded file header policy must not bypass envelope policy verification")
     } catch {
       XCTAssertEqual((error as? SecureStore.Failure)?.kind, .unavailable)
     }
@@ -1408,7 +1218,6 @@ final class RunnerTests: XCTestCase {
     var currentDomain = Data([1, 2, 3])
     let store = SecureStore(
       service: service,
-      storage: nil,
       makeContext: { RecordingBiometricContext(domainState: currentDomain) },
       storageDirectory: dir,
       biometricStorage: biometric,
@@ -1431,7 +1240,6 @@ final class RunnerTests: XCTestCase {
     let dir = try makeIsolatedStoreDirectory()
     let store = SecureStore(
       service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
-      storage: nil,
       storageDirectory: dir,
       biometricStorage: InMemoryBiometricStorage(),
       deviceIdentifierProvider: StubDeviceIdentifierProvider()
@@ -1447,16 +1255,15 @@ final class RunnerTests: XCTestCase {
 
   func testKeychainGetChecksPromptBeforeBiometricAuthenticationWithoutTouchingKeychain() async throws {
     let dir = try makeIsolatedStoreDirectory()
-    let legacy = RecordingKeychainStorage()
+    var events: [String] = []
     var createdContexts: [RecordingBiometricContext] = []
     let store = SecureStore(
       service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
-      storage: legacy,
       makeContext: {
         let context = RecordingBiometricContext(
           domainState: Data([1, 2, 3]),
-          onEvent: { legacy.events.append("canEvaluate") },
-          onEvaluate: { legacy.events.append("evaluate") }
+          onEvent: { events.append("canEvaluate") },
+          onEvaluate: { events.append("evaluate") }
         )
         createdContexts.append(context)
         return context
@@ -1469,8 +1276,7 @@ final class RunnerTests: XCTestCase {
     let account = "synthetic-bio"
     try await store.put(account, Data([42, 43]), policy: "biometryCurrentSet", prompt: "Synthetic prompt")
 
-    legacy.queries.removeAll()
-    legacy.events.removeAll()
+    events.removeAll()
     createdContexts.removeAll()
     do {
       _ = try await store.get(account, prompt: "")
@@ -1478,20 +1284,16 @@ final class RunnerTests: XCTestCase {
     } catch {
       XCTAssertEqual(error as? SecureStore.Failure, SecureStore.Failure(errSecInteractionNotAllowed))
     }
-    XCTAssertTrue(legacy.queries.isEmpty)
     XCTAssertEqual(createdContexts.first?.canEvaluateCount ?? 0, 0)
     XCTAssertEqual(createdContexts.first?.evaluateCount ?? 0, 0)
 
-    legacy.queries.removeAll()
-    legacy.events.removeAll()
+    events.removeAll()
     createdContexts.removeAll()
     let secret = try await store.get(account, prompt: "Synthetic prompt")
     XCTAssertEqual(secret, Data([42, 43]))
-    XCTAssertTrue(legacy.queries.isEmpty)
-    XCTAssertEqual(legacy.events, ["canEvaluate", "evaluate"])
+    XCTAssertEqual(events, ["canEvaluate", "evaluate"])
 
-    legacy.queries.removeAll()
-    legacy.events.removeAll()
+    events.removeAll()
     createdContexts.removeAll()
     do {
       _ = try await store.get(account, prompt: "   \n ")
@@ -1499,7 +1301,7 @@ final class RunnerTests: XCTestCase {
     } catch {
       XCTAssertEqual(error as? SecureStore.Failure, SecureStore.Failure(errSecInteractionNotAllowed))
     }
-    XCTAssertTrue(legacy.events.isEmpty)
+    XCTAssertTrue(events.isEmpty)
     XCTAssertEqual(createdContexts.first?.evaluateCount ?? 0, 0)
   }
 
@@ -1518,7 +1320,6 @@ final class RunnerTests: XCTestCase {
     var createdContexts: [RecordingBiometricContext] = []
     let store = SecureStore(
       service: service,
-      storage: nil,
       makeContext: {
         let context = RecordingBiometricContext(
           domainState: Data([1, 2, 3])
@@ -1548,7 +1349,6 @@ final class RunnerTests: XCTestCase {
     var createdContexts: [RecordingBiometricContext] = []
     let store = SecureStore(
       service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
-      storage: nil,
       makeContext: {
         let context = RecordingBiometricContext(domainState: Data([1, 2, 3]))
         createdContexts.append(context)
@@ -1584,7 +1384,6 @@ final class RunnerTests: XCTestCase {
     var createdContexts: [RecordingBiometricContext] = []
     let store = SecureStore(
       service: service,
-      storage: nil,
       makeContext: {
         let context = RecordingBiometricContext(
           domainState: nil,
@@ -1637,7 +1436,6 @@ final class RunnerTests: XCTestCase {
     var createdContexts: [RecordingBiometricContext] = []
     let store = SecureStore(
       service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
-      storage: nil,
       makeContext: {
         let context = RecordingBiometricContext(domainState: Data([1, 2, 3]))
         context.canEvaluateError = nextCanEvaluateError
@@ -1700,7 +1498,6 @@ final class RunnerTests: XCTestCase {
     var startedExpectation: XCTestExpectation?
     let store = SecureStore(
       service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
-      storage: nil,
       makeContext: {
         let context = RecordingBiometricContext(domainState: Data([5, 6, 7]))
         if let continuation = activeContinuation {
@@ -1800,7 +1597,6 @@ final class RunnerTests: XCTestCase {
     var createdContexts: [RecordingBiometricContext] = []
     let store = SecureStore(
       service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
-      storage: nil,
       makeContext: {
         let context = RecordingBiometricContext(domainState: Data([1]))
         createdContexts.append(context)
@@ -1821,10 +1617,8 @@ final class RunnerTests: XCTestCase {
 
   func testKeychainListAndDeleteDistinguishMissingFromSystemErrors() async throws {
     let dir = try makeIsolatedStoreDirectory()
-    let legacy = RecordingKeychainStorage()
     let store = SecureStore(
       service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
-      storage: legacy,
       storageDirectory: dir,
       biometricStorage: InMemoryBiometricStorage(),
       deviceIdentifierProvider: StubDeviceIdentifierProvider()
@@ -1836,20 +1630,8 @@ final class RunnerTests: XCTestCase {
     } catch {
       let failure = error as? SecureStore.Failure
       XCTAssertEqual(failure?.kind, .notFound)
-      XCTAssertEqual(
-        failure?.systemError,
-        PlatformSystemErrorDetail(domain: .osStatus, code: errSecItemNotFound)
-      )
     }
     try store.delete("absent")
-    XCTAssertThrowsError(try SecureStore.accounts(status: errSecMissingEntitlement, items: nil)) {
-      let failure = $0 as? SecureStore.Failure
-      XCTAssertEqual(failure?.kind, .unavailable)
-      XCTAssertEqual(
-        failure?.systemError,
-        PlatformSystemErrorDetail(domain: .osStatus, code: errSecMissingEntitlement)
-      )
-    }
     XCTAssertEqual(SecureStore.Failure(errSecUserCanceled).kind, .cancelled)
     XCTAssertEqual(
       SecureStore.Failure(errSecUserCanceled).systemError,
@@ -1972,11 +1754,8 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(TitlebarDoubleClickAction.resolve(preference: "Minimize", fullScreen: true), .none)
   }
 
-  func testWindowGeometryClampsToVisibleScreenAndPreservesRestoredSizeAfterInitialPresentation() {
+  func testWindowGeometryPreservesRestoredSizeAfterInitialPresentation() {
     let visible = NSRect(x: 100, y: 50, width: 1000, height: 700)
-    let oversizedOffscreen = NSRect(x: -200, y: 900, width: 1400, height: 900)
-    let clamped = WindowGeometry.clampToVisibleFrame(oversizedOffscreen, visible: visible)
-    XCTAssertEqual(clamped, NSRect(x: 100, y: 50, width: 1000, height: 700))
 
     var fresh = WindowGeometry.PresentationState(hasRestoredFrame: false)
     let first = fresh.resolvePresentationChange(
@@ -2156,6 +1935,16 @@ final class RunnerTests: XCTestCase {
 }
 
 final class ClipboardImageTests: XCTestCase {
+  private func readClipboardPNG(
+    _ reader: ClipboardImageReader,
+    maxEdgePx: Int,
+    maxBytes: Int
+  ) -> Result<Data, PlatformImageError> {
+    reader.readPasteboardBytes(maxBytes: maxBytes).flatMap {
+      ClipboardImageReader.processPasteboardBytes($0, maxEdgePx: maxEdgePx, maxBytes: maxBytes)
+    }
+  }
+
   @MainActor
   func testH02TIFFRejectsByteAndPixelLimitsBeforeDecoding() throws {
     let board = NSPasteboard(name: .init("keeva-image-test-\(UUID().uuidString)"))
@@ -2163,11 +1952,11 @@ final class ClipboardImageTests: XCTestCase {
     let reader = ClipboardImageReader(pasteboard: board)
     let tiff = try syntheticImageData(width: 2, height: 65, type: .tiff)
     board.setData(tiff, forType: .tiff)
-    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .tooLarge)
-    assertImageFailure(reader.readPNG(maxEdgePx: 65, maxBytes: tiff.count - 1), .tooLarge)
-    _ = try imageSuccess(reader.readPNG(maxEdgePx: 65, maxBytes: 4096))
+    assertImageFailure(readClipboardPNG(reader, maxEdgePx: 64, maxBytes: 4096), .tooLarge)
+    assertImageFailure(readClipboardPNG(reader, maxEdgePx: 65, maxBytes: tiff.count - 1), .tooLarge)
+    _ = try imageSuccess(readClipboardPNG(reader, maxEdgePx: 65, maxBytes: 4096))
     board.setData(Data([73, 73, 42, 0]), forType: .tiff)
-    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .failed)
+    assertImageFailure(readClipboardPNG(reader, maxEdgePx: 64, maxBytes: 4096), .failed)
   }
 
   @MainActor
@@ -2175,8 +1964,10 @@ final class ClipboardImageTests: XCTestCase {
     let board = NSPasteboard(name: .init("keeva-image-test-\(UUID().uuidString)"))
     defer { board.releaseGlobally() }
     board.setData(try syntheticImageData(width: 3, height: 2, type: .tiff), forType: .tiff)
-    let png = try imageSuccess(ClipboardImageReader(pasteboard: board)
-      .readPNG(maxEdgePx: 64, maxBytes: 4096))
+    let png = try imageSuccess(readClipboardPNG(
+      ClipboardImageReader(pasteboard: board),
+      maxEdgePx: 64,
+      maxBytes: 4096))
     XCTAssertTrue(png.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]))
     let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
     let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
@@ -2191,20 +1982,20 @@ final class ClipboardImageTests: XCTestCase {
     let reader = ClipboardImageReader(pasteboard: board)
     let png = try syntheticImageData(width: 65, height: 2, type: .png)
     board.setData(png, forType: .png)
-    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .tooLarge)
-    assertImageFailure(reader.readPNG(maxEdgePx: 65, maxBytes: png.count - 1), .tooLarge)
-    assertImageFailure(reader.readPNG(maxEdgePx: 0, maxBytes: 4096), .failed)
-    assertImageFailure(reader.readPNG(maxEdgePx: -1, maxBytes: 4096), .failed)
-    assertImageFailure(reader.readPNG(maxEdgePx: 65, maxBytes: 0), .failed)
-    assertImageFailure(reader.readPNG(maxEdgePx: 65, maxBytes: -1), .failed)
+    assertImageFailure(readClipboardPNG(reader, maxEdgePx: 64, maxBytes: 4096), .tooLarge)
+    assertImageFailure(readClipboardPNG(reader, maxEdgePx: 65, maxBytes: png.count - 1), .tooLarge)
+    assertImageFailure(readClipboardPNG(reader, maxEdgePx: 0, maxBytes: 4096), .failed)
+    assertImageFailure(readClipboardPNG(reader, maxEdgePx: -1, maxBytes: 4096), .failed)
+    assertImageFailure(readClipboardPNG(reader, maxEdgePx: 65, maxBytes: 0), .failed)
+    assertImageFailure(readClipboardPNG(reader, maxEdgePx: 65, maxBytes: -1), .failed)
     assertImageFailure(reader.readPasteboardBytes(maxBytes: 0), .failed)
     assertImageFailure(ClipboardImageReader.processPasteboardBytes((png: png, tiff: nil), maxEdgePx: 0, maxBytes: 4096), .failed)
     assertImageFailure(ClipboardImageReader.processPasteboardBytes((png: png, tiff: nil), maxEdgePx: 65, maxBytes: 0), .failed)
-    XCTAssertTrue(try imageSuccess(reader.readPNG(maxEdgePx: 65, maxBytes: png.count)) == png)
+    XCTAssertTrue(try imageSuccess(readClipboardPNG(reader, maxEdgePx: 65, maxBytes: png.count)) == png)
     board.setData(Data([0, 1, 2, 3]), forType: .png)
-    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .failed)
+    assertImageFailure(readClipboardPNG(reader, maxEdgePx: 64, maxBytes: 4096), .failed)
     board.setData(Data([137, 80, 78, 71, 13, 10, 26, 10]), forType: .png)
-    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .failed)
+    assertImageFailure(readClipboardPNG(reader, maxEdgePx: 64, maxBytes: 4096), .failed)
   }
 
   @MainActor
@@ -2213,7 +2004,7 @@ final class ClipboardImageTests: XCTestCase {
     defer { board.releaseGlobally() }
     let png = try syntheticImageData(width: 3, height: 2, type: .png)
     board.setData(png, forType: .png)
-    let result = ClipboardImageReader(pasteboard: board).readPNG(maxEdgePx: 64, maxBytes: 4096)
+    let result = readClipboardPNG(ClipboardImageReader(pasteboard: board), maxEdgePx: 64, maxBytes: 4096)
     let returned = try imageSuccess(result)
     XCTAssertTrue(returned == png, "PNG bytes must remain unchanged")
   }
@@ -2223,9 +2014,9 @@ final class ClipboardImageTests: XCTestCase {
     let board = NSPasteboard(name: .init("keeva-image-test-\(UUID().uuidString)"))
     defer { board.releaseGlobally() }
     let reader = ClipboardImageReader(pasteboard: board)
-    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .empty)
+    assertImageFailure(readClipboardPNG(reader, maxEdgePx: 64, maxBytes: 4096), .empty)
     board.setString("synthetic text", forType: .string)
-    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .empty)
+    assertImageFailure(readClipboardPNG(reader, maxEdgePx: 64, maxBytes: 4096), .empty)
   }
 }
 

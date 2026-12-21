@@ -201,7 +201,6 @@ class AppSettingsPageState extends State<AppSettingsPage> {
         final approved = await handleCloseRequestWithNavigator(
           widget.host,
           nav,
-          widget.platform,
           'settings-route-${++_closeSeq}',
           CloseScopeView.secondaryWindow,
           canRequestClose: () => canRequestClose,

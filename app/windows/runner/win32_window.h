@@ -26,10 +26,6 @@ struct WindowChromeInsets {
            control_width == other.control_width &&
            control_height == other.control_height;
   }
-
-  bool operator!=(const WindowChromeInsets& other) const {
-    return !(*this == other);
-  }
 };
 
 struct SavedWindowBounds {

@@ -16,7 +16,6 @@ namespace keeva::win {
 
 inline constexpr size_t kMaxLocalIpcFrameBytes = 96 * 1024;
 inline constexpr char kDefaultLocalIpcEndpoint[] = "ipc.sock";
-inline constexpr char kLocalIpcPeerApp[] = "tech.taicheng.keeva";
 inline constexpr char kLocalIpcPeerHelper[] = "tech.taicheng.keeva.bridge";
 
 enum class LocalIpcPeerRole {

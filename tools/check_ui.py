@@ -190,7 +190,7 @@ def check(path, *, pages_dir=PAGES, ui_dir=UI, root=ROOT):
         return any(a <= pos < b for a, b in coordinates)
 
     for m in HARDCODED_COLOR.finditer(text):
-        if is_drawing(m.start()) or is_coordinate(m.start()):
+        if is_drawing(m.start()):
             continue
         label = m[0].rstrip('(').strip()
         report(m.start(), f'硬编码颜色 {label}；改用 tokens.g.dart 的主题颜色 token（透明用 Colors.transparent）')

@@ -564,7 +564,7 @@ def _unwrap_command(tokens):
 
 
 def _parse_subcommand(tool, args, cwd=ROOT):
-    """Table-driven subcommand extractor for git, flutter, and adb."""
+    """Table-driven subcommand extractor for git."""
     spec = SUBCOMMAND_SPECS[tool]
     opts_with_value = spec['opts_with_value']
     attached_prefixes = spec['attached_prefixes']

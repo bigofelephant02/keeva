@@ -195,47 +195,6 @@ private final class StubBiometricContext: BiometricAuthContext {
   func invalidate() {}
 }
 
-private final class InMemoryKeychainStorage: KeychainItemStorage {
-  private var items: [String: [String: Any]] = [:]
-
-  func copyMatching(_ query: [String: Any]) -> (status: OSStatus, result: CFTypeRef?) {
-    let returnAttributes = (query[kSecReturnAttributes as String] as? Bool) == true
-    let returnData = (query[kSecReturnData as String] as? Bool) == true
-    guard let account = query[kSecAttrAccount as String] as? String else {
-      return (errSecSuccess, Array(items.values) as CFArray)
-    }
-    guard let stored = items[account] else { return (errSecItemNotFound, nil) }
-    var out: [String: Any] = [:]
-    if returnAttributes {
-      for (k, v) in stored where k != (kSecValueData as String) { out[k] = v }
-    }
-    if returnData, let data = stored[kSecValueData as String] {
-      out[kSecValueData as String] = data
-    }
-    return (errSecSuccess, out as CFDictionary)
-  }
-
-  func add(_ item: [String: Any]) -> OSStatus {
-    guard let account = item[kSecAttrAccount as String] as? String else { return errSecParam }
-    if items[account] != nil { return errSecDuplicateItem }
-    items[account] = item
-    return errSecSuccess
-  }
-
-  func update(_ query: [String: Any], with attributesToUpdate: [String: Any]) -> OSStatus {
-    guard let account = query[kSecAttrAccount as String] as? String,
-          var existing = items[account] else { return errSecItemNotFound }
-    for (k, v) in attributesToUpdate { existing[k] = v }
-    items[account] = existing
-    return errSecSuccess
-  }
-
-  func delete(_ query: [String: Any]) -> OSStatus {
-    guard let account = query[kSecAttrAccount as String] as? String else { return errSecParam }
-    return items.removeValue(forKey: account) != nil ? errSecSuccess : errSecItemNotFound
-  }
-}
-
 final class PlatformChannelHandlersTests: XCTestCase {
   private func invoke(
     _ handler: PlatformMethodHandling,
@@ -580,10 +539,8 @@ final class PlatformChannelHandlersTests: XCTestCase {
       .appendingPathComponent("keeva-handler-tests-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
-    let storage = InMemoryKeychainStorage()
     let store = SecureStore(
       service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
-      storage: storage,
       makeContext: { StubBiometricContext(biometryType: .touchID) },
       storageDirectory: dir,
       biometricStorage: InMemoryBiometricStorage()
@@ -720,11 +677,9 @@ final class PlatformChannelHandlersTests: XCTestCase {
       .appendingPathComponent("keeva-handler-tests-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
-    let storage = InMemoryKeychainStorage()
     var createdContexts: [StubBiometricContext] = []
     let store = SecureStore(
       service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
-      storage: storage,
       makeContext: {
         let context = StubBiometricContext(biometryType: .touchID)
         createdContexts.append(context)

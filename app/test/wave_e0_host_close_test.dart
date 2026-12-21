@@ -617,7 +617,6 @@ void main() {
         final pending = handleCloseRequest(
           host,
           navigator,
-          platform,
           'err-close',
           CloseScopeView.window,
           canRequestClose: () => true,
@@ -663,7 +662,6 @@ void main() {
         final waitFuture = handleCloseRequestWithNavigator(
           host2,
           capturedNav,
-          platform,
           'unmount-safe',
           CloseScopeView.secondaryWindow,
           canRequestClose: () => true,

@@ -145,9 +145,6 @@ object SystemAutofillNative : SystemAutofillBackend {
         }
     }
 
-    val backgroundExecutor: ExecutorService
-        get() = queryExecutor
-
     private val loader: NativeLibraryLoader by lazy {
         NativeLibraryLoader(
             loadLibrary = { name -> System.loadLibrary(name) },

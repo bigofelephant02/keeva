@@ -100,7 +100,6 @@ ARCH_PATHS = (
     'app/windows/native_messaging_host/',
     'app/windows/tests/',
     'extensions/chrome/',
-    'extensions/chrome/crypto/wasm/',
     'vendor/keepass/',
 )
 FORBIDDEN_SECRET_SUFFIXES = frozenset({
@@ -389,7 +388,7 @@ def check_source(relative, raw):
 
     if relative.startswith('crates/keeva_platform/src/') and relative.endswith('.rs'):
         if any(k in raw for k in ('unsafe', 'keeva_core', 'keeva_facade', 'flutter_rust_bridge', 'ureq', 'rustls')):
-            rust_masked = rust_masked if rust_masked is not None else mask(raw, rust=True)
+            rust_masked = mask(raw, rust=True)
             for match in re.finditer(r'\bunsafe\b', rust_masked):
                 report(match.start(), 'keeva_platform 不得包含 unsafe；它只声明安全类型的平台原子能力与契约')
             for match in re.finditer(r'\b(?:keeva_core|keeva_facade|flutter_rust_bridge|ureq|rustls)\b', rust_masked):

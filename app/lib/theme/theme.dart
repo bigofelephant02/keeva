@@ -337,27 +337,6 @@ ThemeData keevaTheme({
       disabledBorder: border(c.outline),
       errorBorder: border(c.error),
     ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KRadius.dialog),
-      ),
-    ),
-    menuTheme: MenuThemeData(
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(c.surface),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(0),
-        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
-        side: WidgetStatePropertyAll(BorderSide(color: c.outline)),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(KRadius.popover),
-          ),
-        ),
-        padding: const WidgetStatePropertyAll(EdgeInsets.all(KSpace.sm)),
-      ),
-    ),
     tooltipTheme: TooltipThemeData(
       waitDuration: KDurations.tooltip,
       padding: const EdgeInsets.symmetric(
@@ -370,14 +349,6 @@ ThemeData keevaTheme({
         borderRadius: BorderRadius.circular(KRadius.tooltip),
         border: Border.all(color: c.outline),
         boxShadow: [KShadow.tooltip.resolve(c.tooltipShadow)],
-      ),
-    ),
-    snackBarTheme: SnackBarThemeData(
-      backgroundColor: c.inverse,
-      contentTextStyle: t(type.caption, c.onInverse),
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KRadius.control),
       ),
     ),
     extensions: [

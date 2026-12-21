@@ -41,7 +41,6 @@ def check_package(staging: Path, arch: str, output: Path | None = None) -> None:
     require(arch in spec.windows.arches, 'Unsupported Windows architecture')
     text = (staging / 'keeva.iss').read_text(encoding='utf-8-sig')
     require(not re.search(r'@[A-Z_]+@', text), 'Unrendered installer placeholder')
-    require('@VERSION@' not in text and '@ARCH@' not in text, 'Unrendered version or architecture')
     require(text.startswith('#if VER < EncodeVer(6,6,0,0)\n'), 'Missing Inno 6.6 version guard')
     require('#error' in text.split('[Setup]')[0], 'Missing compiler version rejection')
     parts = sections(text)

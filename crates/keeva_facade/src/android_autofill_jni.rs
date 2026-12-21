@@ -6,7 +6,7 @@ use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JByteArray, JClass, JObject, JString};
 use jni::refs::Reference as _;
 use jni::sys::{jboolean, jint, jlong};
-use zeroize::Zeroizing;
+use keeva_core::Zeroizing;
 
 use crate::android_autofill_codec::{
     classify_assist_json, probe_luma_qr_presence_i32, system_autofill_clear_internal,

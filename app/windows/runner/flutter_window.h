@@ -26,12 +26,10 @@ class FlutterWindow : public Win32Window, public keeva::win::PlatformWindowHost 
   virtual ~FlutterWindow();
 
   keeva::win::PlatformChannel* channel() const { return platform_channel_.get(); }
-  void SuppressNextFrameShow() { suppress_show_ = true; }
   void ClearTrayIcon() { tray_icon_.Remove(); }
   FlutterDesktopEngineRef engine_ref() const { return engine_; }
 
   HWND GetWindowHandle() const override;
-  bool IsSecondaryWindow() const override { return false; }
   void ActivateMainWindow() override;
   void HideMainWindow() override;
   void StartWindowDrag() override;
@@ -67,7 +65,6 @@ class FlutterWindow : public Win32Window, public keeva::win::PlatformWindowHost 
   flutter::DartProject project_;
   std::wstring data_dir_;
   keeva::win::WindowManager* window_manager_ = nullptr;
-  bool suppress_show_ = false;
   struct FrameShowState {
     FlutterWindow* owner;
     bool alive = true;

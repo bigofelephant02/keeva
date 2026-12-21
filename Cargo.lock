@@ -1439,7 +1439,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "ureq",
- "zeroize",
 ]
 
 [[package]]

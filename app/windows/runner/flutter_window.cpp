@@ -120,7 +120,7 @@ bool FlutterWindow::OnCreate() {
   frame_callback_context_ = std::make_unique<std::shared_ptr<FrameShowState>>(frame_show_state_);
   FlutterDesktopEngineSetNextFrameCallback(engine_, [](void* data) {
     const auto state = *static_cast<std::shared_ptr<FrameShowState>*>(data);
-    if (state->alive && !state->owner->suppress_show_ && !state->owner->closing_approved()) {
+    if (state->alive && !state->owner->closing_approved()) {
       state->owner->Show();
     }
   }, frame_callback_context_.get());
@@ -160,7 +160,6 @@ HWND FlutterWindow::GetWindowHandle() const {
 }
 
 void FlutterWindow::ActivateMainWindow() {
-  suppress_show_ = false;
   ActivateWindow();
 }
 

@@ -47,27 +47,7 @@ class BoundedImageCodecTest {
     }
 
     @Test
-    fun lumaPlaneToGrayscaleArgbHandlesStrideAndRotationDimensions() {
-        val luma = byteArrayOf(
-            0x10, 0x20, 0x7F, 0x7F,
-            0x30, 0x40, 0x7F, 0x7F,
-        )
-        val argb = lumaPlaneToGrayscaleArgb(
-            luma = luma,
-            width = 2,
-            height = 2,
-            rowStride = 4,
-            pixelStride = 1,
-        )
-        assertArrayEquals(
-            intArrayOf(
-                0xFF101010.toInt(),
-                0xFF202020.toInt(),
-                0xFF303030.toInt(),
-                0xFF404040.toInt(),
-            ),
-            argb,
-        )
+    fun effectiveRotatedSizeSwapsDimensionsForQuarterTurns() {
         assertEquals(1080 to 1920, effectiveRotatedSize(1920, 1080, 90))
         assertEquals(1920 to 1080, effectiveRotatedSize(1920, 1080, 180))
     }

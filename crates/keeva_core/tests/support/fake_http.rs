@@ -109,10 +109,6 @@ impl FakeHttp {
         self.push_wire(Err(HttpWireFailure::BeforeSend { kind, detail: None }));
     }
 
-    pub fn push_after_send(&self, kind: HttpError) {
-        self.push_wire(Err(HttpWireFailure::AfterSend { kind, detail: None }));
-    }
-
     pub fn push_fn<F>(&self, step: F)
     where
         F: FnOnce(&HttpWireRequest<'_>) -> Result<HttpWireResponse, HttpWireFailure>

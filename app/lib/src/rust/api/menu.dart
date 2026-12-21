@@ -17,7 +17,7 @@ import 'workspace_structure.dart';
 import 'workspace_transfer.dart';
 
 // These functions are ignored because they are not marked as `pub`: `clone_to_core`, `from_core_id`, `menu_execute_with`, `menu_snapshot_with`, `parse_header`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `from`, `from`, `from`
 
 MenuSnapshotView menuSnapshot({required MenuContextView context}) =>
     RustLib.instance.api.crateApiMenuMenuSnapshot(context: context);
@@ -169,17 +169,12 @@ class MenuResultView {
 
 class MenuSnapshotView {
   final List<BoundMenuItemView> items;
-  final StatusProjectionView? status;
   final ReplyView reply;
 
-  const MenuSnapshotView({
-    required this.items,
-    this.status,
-    required this.reply,
-  });
+  const MenuSnapshotView({required this.items, required this.reply});
 
   @override
-  int get hashCode => items.hashCode ^ status.hashCode ^ reply.hashCode;
+  int get hashCode => items.hashCode ^ reply.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -187,68 +182,7 @@ class MenuSnapshotView {
       other is MenuSnapshotView &&
           runtimeType == other.runtimeType &&
           items == other.items &&
-          status == other.status &&
           reply == other.reply;
-}
-
-class StatusActionView {
-  final MenuItemActionView action;
-  final String id;
-  final bool enabled;
-  final String reference;
-  final bool separatorBefore;
-
-  const StatusActionView({
-    required this.action,
-    required this.id,
-    required this.enabled,
-    required this.reference,
-    required this.separatorBefore,
-  });
-
-  @override
-  int get hashCode =>
-      action.hashCode ^
-      id.hashCode ^
-      enabled.hashCode ^
-      reference.hashCode ^
-      separatorBefore.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is StatusActionView &&
-          runtimeType == other.runtimeType &&
-          action == other.action &&
-          id == other.id &&
-          enabled == other.enabled &&
-          reference == other.reference &&
-          separatorBefore == other.separatorBefore;
-}
-
-class StatusProjectionView {
-  final StatusTitleKindView titleKind;
-  final String? vaultName;
-  final List<StatusActionView> actions;
-
-  const StatusProjectionView({
-    required this.titleKind,
-    this.vaultName,
-    required this.actions,
-  });
-
-  @override
-  int get hashCode =>
-      titleKind.hashCode ^ vaultName.hashCode ^ actions.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is StatusProjectionView &&
-          runtimeType == other.runtimeType &&
-          titleKind == other.titleKind &&
-          vaultName == other.vaultName &&
-          actions == other.actions;
 }
 
 enum StatusTitleKindView { noVault, locked, unlocked, unlockedReadOnly }

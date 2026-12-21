@@ -351,9 +351,6 @@ class KeevaCredentialProviderService : CredentialProviderService() {
     }
 
     companion object {
-        internal val requestCodeSeq: AtomicInteger
-            get() = FillPendingIntentAllocator.requestCodeSeq
-
         internal fun nextRequestCode(): Int = FillPendingIntentAllocator.nextRequestCode()
     }
 }

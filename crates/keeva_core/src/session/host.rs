@@ -211,6 +211,7 @@ impl Core {
         })
     }
 
+    #[cfg(test)]
     pub fn configure(&self, idle_ms: u64, clipboard_ms: u64) {
         self.with(|s| {
             s.timers.idle_ms = idle_ms.max(1);

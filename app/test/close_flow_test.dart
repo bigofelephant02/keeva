@@ -56,7 +56,6 @@ void main() {
       handleCloseRequest(
         host,
         navigator,
-        platform,
         'close-id',
         scope,
         canRequestClose: () =>

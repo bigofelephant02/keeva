@@ -1,7 +1,7 @@
 //! The unlock page sees stable vault IDs. The host alone transports system resources.
 use super::remote::VaultSourceKindView;
 use super::session::{OpenErrorView, QuickUnlockErrorView, ReplyView, core};
-use super::vault::{KdfKindView, UnavailableReasonView};
+use super::vault::UnavailableReasonView;
 use keeva_core as domain;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,7 +51,6 @@ pub struct VaultSummary {
     pub file_name: Option<String>,
     pub directory: String,
     pub kdbx_minor: Option<u16>,
-    pub kdf: Option<KdfKindView>,
     pub last_opened_ms: Option<u64>,
     pub read_only: bool,
     pub unavailable_reason: Option<UnavailableReasonView>,
@@ -134,7 +133,6 @@ impl From<domain::VaultSummary> for VaultSummary {
             file_name: row.file_name,
             directory: row.directory,
             kdbx_minor: row.kdbx_minor,
-            kdf: row.kdf.map(Into::into),
             last_opened_ms: row.last_opened_ms,
             read_only: row.read_only,
             unavailable_reason: row.unavailable_reason.map(Into::into),

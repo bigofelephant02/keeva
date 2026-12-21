@@ -14,16 +14,6 @@ struct ClipboardImageReader {
     self.pasteboard = pasteboard
   }
 
-  func readPNG(maxEdgePx: Int, maxBytes: Int) -> Result<Data, PlatformImageError> {
-    guard maxEdgePx > 0, maxBytes > 0 else { return .failure(.failed) }
-    switch readPasteboardBytes(maxBytes: maxBytes) {
-    case .failure(let error):
-      return .failure(error)
-    case .success(let raw):
-      return Self.processPasteboardBytes(raw, maxEdgePx: maxEdgePx, maxBytes: maxBytes)
-    }
-  }
-
   func readPasteboardBytes(maxBytes: Int) -> Result<(png: Data?, tiff: Data?), PlatformImageError> {
     guard maxBytes > 0 else { return .failure(.failed) }
     if let png = pasteboard.data(forType: .png) {

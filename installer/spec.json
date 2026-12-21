@@ -1,7 +1,6 @@
 {
   "app_name": "Keeva",
   "host_id": "tech.taicheng.keeva",
-  "uri_scheme": "keeva",
   "chrome_extension_origin": "chrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/",
   "macos": {
     "min_os": "15.0",
@@ -19,8 +18,6 @@
     "app_exe": "Keeva.exe",
     "helper_exe": "KeevaNativeMessagingHost.exe",
     "facade_dll": "keeva_facade.dll",
-    "user_install_dir": "{localappdata}\\Programs\\Keeva",
-    "all_users_install_dir": "{autopf64}\\Keeva",
     "uri_registry_subkey": "Software\\Classes\\keeva",
     "chrome_registry_subkey": "Software\\Google\\Chrome\\NativeMessagingHosts\\tech.taicheng.keeva",
     "chrome_manifest_filename": "tech.taicheng.keeva.json",

@@ -442,24 +442,6 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   }
 
   @override
-  AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
-    colorStyle: settingsStyle,
-    appearanceMode: settingsMode,
-    surfaceMaterial: settingsMaterial,
-    iconPack: settingsPack,
-    idleTimeout: IdleTimeoutView.fiveMinutes,
-    lockOnScreenSleep: true,
-    clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
-    dropboxEnabled:
-        dropboxEnabled ||
-        hasBuiltinDropboxAppKey ||
-        customDropboxAppKey.trim().isNotEmpty,
-    hasBuiltinDropboxAppKey: hasBuiltinDropboxAppKey,
-    customDropboxAppKey: customDropboxAppKey,
-    canChangeDropboxAppKey: canChangeDropboxAppKey,
-  );
-
-  @override
   Future<ReplyView> crateApiVaultSetCustomDropboxAppKey({
     String? appKey,
   }) async {

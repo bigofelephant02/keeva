@@ -173,5 +173,5 @@ make test-interop
 | [`vendor/keepass/`](vendor/keepass/) | 带解析资源上限补丁的 `keepass-rs` |
 | [`design/`](design/) | [设计令牌](design/tokens.json)、[图标字形定义](design/glyphs.json) 与品牌图形 |
 | [`installer/`](installer/) | macOS 与 Windows 安装器共享元数据与契约规范 |
-| [`tools/`](tools/) | 令牌生成器、架构门禁、界面规范检查与 macOS、Windows、Android 打包签名脚本 |
+| [`tools/`](tools/) | 令牌生成器、架构门禁、界面规范检查与 macOS、Windows 打包签名脚本 |
 | [`AGENTS.md`](AGENTS.md) | 仓库开发约定与安全边界 |

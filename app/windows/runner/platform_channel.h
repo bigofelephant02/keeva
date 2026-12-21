@@ -43,7 +43,6 @@ class PlatformWindowHost {
  public:
   virtual ~PlatformWindowHost() = default;
   virtual HWND GetWindowHandle() const = 0;
-  virtual bool IsSecondaryWindow() const = 0;
   virtual void ActivateMainWindow() = 0;
   virtual void HideMainWindow() = 0;
   virtual void StartWindowDrag() = 0;

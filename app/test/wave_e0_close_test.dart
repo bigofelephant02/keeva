@@ -164,7 +164,6 @@ void main() {
             promptCloseFuture = handleCloseRequest(
               host,
               navKey,
-              _PeerPlatform(),
               requestId,
               CloseScopeView.process,
               canRequestClose: () => true,
@@ -248,7 +247,6 @@ void main() {
             secPromptFuture = handleCloseRequest(
               secHost,
               secNav,
-              secPlatform,
               requestId,
               CloseScopeView.secondaryWindow,
               canRequestClose: () => true,
@@ -364,7 +362,6 @@ void main() {
         final pendingStale = handleCloseRequest(
           host,
           navKey,
-          platform,
           'stale-discard',
           CloseScopeView.window,
           canRequestClose: () => true,
@@ -391,7 +388,6 @@ void main() {
         final pendingValid = handleCloseRequest(
           host,
           navKey,
-          platform,
           'valid-discard',
           CloseScopeView.window,
           canRequestClose: () => true,
@@ -531,7 +527,6 @@ void main() {
             promptFuture = handleCloseRequest(
               host,
               navKey,
-              _PeerPlatform(),
               requestId,
               CloseScopeView.process,
               canRequestClose: () => true,

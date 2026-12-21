@@ -1,12 +1,12 @@
 use super::vault::{
-    AppSettingsView, AppearanceModeView, ClipboardTimeoutView, ColorStyleView,
-    DropboxSupportErrorView, EntryDetailView, EntryGlyphKindView, FieldRoleView, FieldViewDto,
-    GroupNodeView, IconPackView, IdleTimeoutView, KdfKindView, RemoveMenuKindView,
-    SettingsProjectionView, SurfaceMaterialView, UnavailableReasonView,
+    AppearanceModeView, ClipboardTimeoutView, ColorStyleView, DropboxSupportErrorView,
+    EntryDetailView, EntryGlyphKindView, FieldRoleView, FieldViewDto, GroupNodeView, IconPackView,
+    IdleTimeoutView, RemoveMenuKindView, SettingsProjectionView, SurfaceMaterialView,
+    UnavailableReasonView,
 };
 use keeva_core::{
     AppearanceMode, ClipboardTimeout, ColorStyle, DropboxSupportError, EntryDetail, GroupNode,
-    IconPack, IdleTimeout, KdfKind, SettingsProjection, SurfaceMaterial, UnavailableReason,
+    IconPack, IdleTimeout, SettingsProjection, SurfaceMaterial, UnavailableReason,
     workspace::{EntryGlyphKind, FieldRole, RemoveMenuKind},
 };
 
@@ -102,16 +102,6 @@ impl From<UnavailableReasonView> for UnavailableReason {
             UnavailableReasonView::Unreadable => Self::Unreadable,
             UnavailableReasonView::AuthExpired => Self::AuthExpired,
             UnavailableReasonView::NetworkUnavailable => Self::NetworkUnavailable,
-        }
-    }
-}
-
-impl From<KdfKind> for KdfKindView {
-    fn from(value: KdfKind) -> Self {
-        match value {
-            KdfKind::AesKdf => Self::AesKdf,
-            KdfKind::Argon2d => Self::Argon2d,
-            KdfKind::Argon2id => Self::Argon2id,
         }
     }
 }
@@ -262,24 +252,6 @@ impl From<SettingsProjection> for SettingsProjectionView {
             can_reset_dropbox_app_key: projection.can_reset_dropbox_app_key,
             quick_unlock_configured: projection.quick_unlock_configured,
             can_toggle_quick_unlock: projection.can_toggle_quick_unlock,
-        }
-    }
-}
-
-impl From<SettingsProjection> for AppSettingsView {
-    fn from(projection: SettingsProjection) -> Self {
-        Self {
-            color_style: projection.color_style.into(),
-            appearance_mode: projection.appearance_mode.into(),
-            surface_material: projection.surface_material.into(),
-            icon_pack: projection.icon_pack.into(),
-            idle_timeout: projection.idle_timeout.into(),
-            lock_on_screen_sleep: projection.lock_on_screen_sleep,
-            clipboard_timeout: projection.clipboard_timeout.into(),
-            dropbox_enabled: projection.dropbox_enabled,
-            has_builtin_dropbox_app_key: projection.has_builtin_dropbox_app_key,
-            custom_dropbox_app_key: projection.custom_dropbox_app_key.unwrap_or_default(),
-            can_change_dropbox_app_key: projection.can_change_dropbox_app_key,
         }
     }
 }

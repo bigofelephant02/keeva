@@ -268,7 +268,6 @@
       else if (role === 'totp') totps.push(field);
     }
 
-    if (passwords.length > 1) return {};
     if (passwords.length === 1) form.password = passwords[0];
 
     if (usernames.length === 1) {
@@ -355,7 +354,5 @@
     fallbackPlanFor,
     initialField,
     samePlan,
-    editable,
-    classifyFieldRole,
   };
 })();

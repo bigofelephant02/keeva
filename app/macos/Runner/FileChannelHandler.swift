@@ -1,6 +1,5 @@
 import AppKit
 import Foundation
-import UniformTypeIdentifiers
 
 protocol FilePanelPresenting: AnyObject {
   func pickOpenFile(allowedExtensions: [String], completion: @escaping (URL?) -> Void)

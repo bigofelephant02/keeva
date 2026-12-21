@@ -16,7 +16,7 @@ import 'workspace_save.dart';
 import 'workspace_structure.dart';
 import 'workspace_transfer.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// 评估新主密码强度（新建库强度条）。不保存密码。
 StrengthView passwordStrength({required String password}) =>
@@ -30,9 +30,6 @@ ReplyView copyDropboxRedirectUri() =>
 
 SettingsProjectionView settingsProjection() =>
     RustLib.instance.api.crateApiVaultSettingsProjection();
-
-AppSettingsView appSettings() =>
-    RustLib.instance.api.crateApiVaultAppSettings();
 
 Future<ReplyView> setCustomDropboxAppKey({String? appKey}) =>
     RustLib.instance.api.crateApiVaultSetCustomDropboxAppKey(appKey: appKey);
@@ -62,65 +59,6 @@ Future<bool> setClipboardTimeout({required ClipboardTimeoutView timeout}) =>
 /// 返回超时设置变更后的最早唤醒效果，由活动会话的宿主执行。
 ReplyView rescheduleSettingsTimers() =>
     RustLib.instance.api.crateApiVaultRescheduleSettingsTimers();
-
-class AppSettingsView {
-  final ColorStyleView colorStyle;
-  final AppearanceModeView appearanceMode;
-  final SurfaceMaterialView surfaceMaterial;
-  final IconPackView iconPack;
-  final IdleTimeoutView idleTimeout;
-  final bool lockOnScreenSleep;
-  final ClipboardTimeoutView clipboardTimeout;
-  final bool dropboxEnabled;
-  final bool hasBuiltinDropboxAppKey;
-  final String customDropboxAppKey;
-  final bool canChangeDropboxAppKey;
-
-  const AppSettingsView({
-    required this.colorStyle,
-    required this.appearanceMode,
-    required this.surfaceMaterial,
-    required this.iconPack,
-    required this.idleTimeout,
-    required this.lockOnScreenSleep,
-    required this.clipboardTimeout,
-    required this.dropboxEnabled,
-    required this.hasBuiltinDropboxAppKey,
-    required this.customDropboxAppKey,
-    required this.canChangeDropboxAppKey,
-  });
-
-  @override
-  int get hashCode =>
-      colorStyle.hashCode ^
-      appearanceMode.hashCode ^
-      surfaceMaterial.hashCode ^
-      iconPack.hashCode ^
-      idleTimeout.hashCode ^
-      lockOnScreenSleep.hashCode ^
-      clipboardTimeout.hashCode ^
-      dropboxEnabled.hashCode ^
-      hasBuiltinDropboxAppKey.hashCode ^
-      customDropboxAppKey.hashCode ^
-      canChangeDropboxAppKey.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AppSettingsView &&
-          runtimeType == other.runtimeType &&
-          colorStyle == other.colorStyle &&
-          appearanceMode == other.appearanceMode &&
-          surfaceMaterial == other.surfaceMaterial &&
-          iconPack == other.iconPack &&
-          idleTimeout == other.idleTimeout &&
-          lockOnScreenSleep == other.lockOnScreenSleep &&
-          clipboardTimeout == other.clipboardTimeout &&
-          dropboxEnabled == other.dropboxEnabled &&
-          hasBuiltinDropboxAppKey == other.hasBuiltinDropboxAppKey &&
-          customDropboxAppKey == other.customDropboxAppKey &&
-          canChangeDropboxAppKey == other.canChangeDropboxAppKey;
-}
 
 enum AppearanceModeView { system, light, dark }
 
@@ -240,8 +178,6 @@ class GroupNodeView {
 enum IconPackView { mingcute, solar, phosphor, hugeicons }
 
 enum IdleTimeoutView { oneMinute, fiveMinutes, fifteenMinutes, thirtyMinutes }
-
-enum KdfKindView { aesKdf, argon2D, argon2Id }
 
 enum RemoveMenuKindView { moveToRecycle, deletePermanently }
 

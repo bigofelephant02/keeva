@@ -11,7 +11,6 @@ from installer.chrome_manifest import validate_helper_path, verify_manifest, wri
 from installer.spec import load_spec
 
 SPEC = load_spec()
-HOST = SPEC.host_id
 HELPER_EXE = SPEC.windows.helper_exe
 MANIFEST_FILENAME = SPEC.windows.chrome_manifest_filename
 CHROME_REGISTRY_SUBKEY = SPEC.windows.chrome_registry_subkey

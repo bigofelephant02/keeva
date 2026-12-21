@@ -152,15 +152,13 @@
     return '正在重试…';
   }
 
-  function appendWaiting(doc, body, text, trailingEl) {
+  function appendWaiting(doc, body, text) {
     const row = createNode(doc, 'div', 'kl-loading');
     row.setAttribute('role', 'status');
     const spinner = createNode(doc, 'span', 'kl-spinner');
     spinner.setAttribute('aria-hidden', 'true');
     row.append(spinner, createNode(doc, 'span', 'kl-loading-text', text));
-    trailingEl?.remove();
     body.append(row);
-    if (trailingEl) body.append(trailingEl);
     return row;
   }
 
@@ -420,7 +418,6 @@
   globalThis.KeevaUIViews = Object.freeze({
     focusElement,
     updateClearSearch,
-    appendActions,
     appendWaiting,
     buildPanelShell,
     resolveHeading,

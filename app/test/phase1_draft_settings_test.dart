@@ -62,7 +62,6 @@ class _Phase1MockApi implements RustLibApi {
   );
 
   int settingsProjectionCalls = 0;
-  int appSettingsCalls = 0;
   int copyRedirectCalls = 0;
   ReplyView? copyRedirectReply;
   Completer<ReplyView>? setCustomDropboxCompleter;
@@ -181,7 +180,6 @@ class _Phase1MockApi implements RustLibApi {
       canToggleQuickUnlock: false,
     );
     settingsProjectionCalls = 0;
-    appSettingsCalls = 0;
     copyRedirectCalls = 0;
     copyRedirectReply = null;
     setCustomDropboxCompleter = null;
@@ -264,24 +262,6 @@ class _Phase1MockApi implements RustLibApi {
   SettingsProjectionView crateApiVaultSettingsProjection() {
     settingsProjectionCalls++;
     return settings;
-  }
-
-  @override
-  AppSettingsView crateApiVaultAppSettings() {
-    appSettingsCalls++;
-    return AppSettingsView(
-      colorStyle: settings.colorStyle,
-      appearanceMode: settings.appearanceMode,
-      surfaceMaterial: settings.surfaceMaterial,
-      iconPack: settings.iconPack,
-      idleTimeout: settings.idleTimeout,
-      lockOnScreenSleep: settings.lockOnScreenSleep,
-      clipboardTimeout: settings.clipboardTimeout,
-      dropboxEnabled: settings.dropboxEnabled,
-      hasBuiltinDropboxAppKey: settings.hasBuiltinDropboxAppKey,
-      customDropboxAppKey: settings.customDropboxAppKey ?? '',
-      canChangeDropboxAppKey: settings.canChangeDropboxAppKey,
-    );
   }
 
   @override
@@ -855,7 +835,6 @@ void main() {
         await t.pumpAndSettle();
 
         expect(api.settingsProjectionCalls, greaterThan(0));
-        expect(api.appSettingsCalls, 0);
 
         // Even though customDropboxAppKey is non-empty and canChangeDropboxAppKey is true,
         // canResetDropboxAppKey == false from Core must disable the reset button.

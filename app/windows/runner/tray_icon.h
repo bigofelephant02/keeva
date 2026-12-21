@@ -18,11 +18,6 @@ struct TrayAction {
   bool enabled = false;
   std::string reference;
   bool separator_before = false;
-
-  bool operator==(const TrayAction& other) const {
-    return id == other.id && title == other.title && enabled == other.enabled &&
-           reference == other.reference && separator_before == other.separator_before;
-  }
 };
 
 struct TrayItemPresentation {
@@ -32,11 +27,6 @@ struct TrayItemPresentation {
 
   bool IsValid() const;
   std::optional<std::string> EnabledReferenceForIndex(size_t index) const;
-
-  bool operator==(const TrayItemPresentation& other) const {
-    return header == other.header && actions == other.actions &&
-           primary_reference == other.primary_reference;
-  }
 };
 
 std::wstring EscapeMenuAmpersands(std::wstring_view text);
