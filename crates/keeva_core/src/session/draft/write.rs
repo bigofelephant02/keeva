@@ -269,6 +269,9 @@ fn set_form(entry: &mut Entry, payload: &Payload) {
             entry.fields.remove(totp::FIELD);
         }
     }
+    if matches!(payload.passkey, PasskeyEdit::Remove) {
+        crate::passkey::remove_passkey_fields(entry);
+    }
 }
 
 #[cfg(test)]

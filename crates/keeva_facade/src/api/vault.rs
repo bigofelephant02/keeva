@@ -374,6 +374,7 @@ mod remote_projection_tests {
             ],
             tags: Vec::new(),
             notes: None,
+            passkey: None,
             created_at: None,
             modified_at: None,
         });

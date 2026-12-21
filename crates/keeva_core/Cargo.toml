@@ -24,6 +24,7 @@ serde_json.workspace = true
 rust-argon2.workspace = true
 sha1 = "0.11"
 sha2.workspace = true
+p256.workspace = true
 zxcvbn.workspace = true
 url.workspace = true
 psl = "2"

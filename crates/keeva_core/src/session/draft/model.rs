@@ -86,6 +86,8 @@ pub struct Form {
     pub tags: Vec<Zeroizing<String>>,
     saved_totp: SavedTotp,
     has_totp: bool,
+    saved_passkey: Option<crate::passkey::PasskeySummary>,
+    passkey: Option<crate::passkey::PasskeySummary>,
     pub attachments: Vec<Attachment>,
 }
 
@@ -104,12 +106,20 @@ pub(super) enum TotpEdit {
     Remove,
 }
 
+#[derive(Clone, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub(super) enum PasskeyEdit {
+    #[default]
+    Unchanged,
+    Remove,
+}
+
 #[derive(Serialize)]
 pub enum Change {
     Undo,
     Redo,
     SetTotp(Zeroizing<String>),
     RemoveTotp,
+    RemovePasskey,
     RemoveAttachment(String),
     SetValue {
         field: String,
@@ -161,6 +171,8 @@ impl Form {
             tags: Vec::new(),
             saved_totp: SavedTotp::Absent,
             has_totp: false,
+            saved_passkey: None,
+            passkey: None,
             attachments: Vec::new(),
         }
     }
@@ -211,6 +223,8 @@ impl Form {
             None => SavedTotp::Absent,
         };
         let has_totp = matches!(saved_totp, SavedTotp::Configured);
+        let saved_passkey = crate::passkey::read_summary(entry);
+        let passkey = saved_passkey.clone();
         Ok(Self {
             template,
             group: entry.parent().id().uuid(),
@@ -219,6 +233,8 @@ impl Form {
             tags,
             saved_totp,
             has_totp,
+            saved_passkey,
+            passkey,
             attachments: Attachment::originals(entry, &mut bytes, max_bytes)?,
         })
     }
@@ -248,6 +264,10 @@ impl Form {
         self.has_totp
     }
 
+    pub fn passkey(&self) -> Option<&crate::passkey::PasskeySummary> {
+        self.passkey.as_ref()
+    }
+
     pub fn supports_totp(&self) -> bool {
         self.template.unwrap_or(Template::Login).supports_totp() || self.has_totp
     }
@@ -259,7 +279,11 @@ impl Form {
             .is_none_or(|field| field.value.trim().is_empty())
     }
 
-    pub(super) fn fingerprint(&self, totp: &TotpEdit) -> Result<[u8; 32], Error> {
+    pub(super) fn fingerprint(
+        &self,
+        totp: &TotpEdit,
+        passkey: &PasskeyEdit,
+    ) -> Result<[u8; 32], Error> {
         digest(&(
             self.template,
             self.group,
@@ -267,8 +291,11 @@ impl Form {
             &self.tags,
             &self.saved_totp,
             self.has_totp,
+            &self.saved_passkey,
+            &self.passkey,
             &self.attachments,
             totp,
+            passkey,
         ))
     }
 
@@ -294,6 +321,7 @@ impl Form {
         &mut self,
         change: Change,
         totp_edit: &mut TotpEdit,
+        passkey_edit: &mut PasskeyEdit,
         is_new: bool,
         valid_group: impl FnOnce(Uuid) -> bool,
         known_tags: impl FnOnce() -> Vec<String>,
@@ -315,6 +343,14 @@ impl Form {
                     TotpEdit::Remove
                 } else {
                     TotpEdit::Unchanged
+                };
+            }
+            Change::RemovePasskey => {
+                self.passkey = None;
+                *passkey_edit = if self.saved_passkey.is_some() {
+                    PasskeyEdit::Remove
+                } else {
+                    PasskeyEdit::Unchanged
                 };
             }
             Change::RemoveAttachment(name) => {
