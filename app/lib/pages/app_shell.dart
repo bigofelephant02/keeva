@@ -30,6 +30,7 @@ import 'remote_sources.dart';
 import 'shared/entry_visuals.dart';
 import 'shared/workspace_menu_port.dart';
 import 'unlock_page.dart';
+import 'web_passkey_create.dart';
 import 'web_totp_bind.dart';
 import 'workspace_view.dart';
 
@@ -64,6 +65,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final _touchGeneratorFocus = FocusNode();
   late final PairingConfirmationPresenter _pairing;
   late final WebTotpBindPresenter _bind;
+  late final WebPasskeyCreatePresenter _passkey;
   MaterialPageRoute<void>? _settingsRoute;
   GlobalKey<AppSettingsPageState>? _settingsPageKey;
   bool? _isCurrentRoute;
@@ -85,6 +87,11 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       contextGetter: () => mounted ? context : null,
       canPresent: () => canRequestClose,
     );
+    _passkey = WebPasskeyCreatePresenter(
+      host: widget.host,
+      contextGetter: () => mounted ? context : null,
+      canPresent: () => canRequestClose,
+    );
     _updates = widget.host.changes.listen((_) {
       if (!mounted) return;
       final lockedFromUnlocked = _coordinator.refreshAccess();
@@ -94,6 +101,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
         _pairing.refresh(autofillView().pairing);
       }
       _bind.schedule();
+      _passkey.schedule();
       if (lockedFromUnlocked) {
         _dismissLockedUi();
         _paintWhileHidden();
@@ -105,6 +113,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       FocusManager.instance.addListener(_pairing.schedule);
     }
     FocusManager.instance.addListener(_bind.schedule);
+    FocusManager.instance.addListener(_passkey.schedule);
     _coordinator.refreshAccess();
     _autoQuickUnlock = AutoQuickUnlockController(
       initialPhase: _coordinator.access.phase,
@@ -120,6 +129,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _pairing.refresh(autofillView().pairing);
     }
     _bind.schedule();
+    _passkey.schedule();
   }
 
   @override
@@ -164,6 +174,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
         if (isCurrent) {
           _pairing.schedule();
           _bind.schedule();
+          _passkey.schedule();
         }
         _nativeMenu.currentState?.queueRefresh();
       }
@@ -209,6 +220,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _nativeMenu.currentState?.queueRefresh();
     _pairing.schedule();
     _bind.schedule();
+    _passkey.schedule();
   }
 
   Future<void> _onMenuCommand(MenuItemActionView command) async {
@@ -458,8 +470,10 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
     FocusManager.instance.removeListener(_pairing.schedule);
     FocusManager.instance.removeListener(_bind.schedule);
+    FocusManager.instance.removeListener(_passkey.schedule);
     _pairing.dispose();
     _bind.dispose();
+    _passkey.dispose();
     _touchGeneratorFocus.dispose();
     _updates.cancel();
     _events.cancel();

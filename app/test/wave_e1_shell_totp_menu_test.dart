@@ -12,6 +12,7 @@ import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/autofill.dart';
 import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/passkey.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
@@ -62,6 +63,9 @@ class _WaveE1MenuBindFixture implements RustLibApi {
     required MenuContextView context,
   }) =>
       menuResults[reference]?.call() ?? const MenuResultView(reply: _unchanged);
+
+  @override
+  WebPasskeyCreateView? crateApiPasskeyAutofillWebPasskeyCreateView() => null;
 
   @override
   WebTotpBindView? crateApiAutofillAutofillWebTotpBindView() => webTotpBind;
