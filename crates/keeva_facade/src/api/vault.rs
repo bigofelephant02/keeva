@@ -47,11 +47,20 @@ pub struct FieldViewDto {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PasskeySummaryView {
+    pub rp_id: String,
+    pub username: String,
+    pub user_display_name: Option<String>,
+    pub credential_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntryDetailView {
     pub id: String,
     pub fields: Vec<FieldViewDto>,
     pub tags: Vec<String>,
     pub notes: Option<String>,
+    pub passkey: Option<PasskeySummaryView>,
     pub created_at: Option<i64>,
     pub modified_at: Option<i64>,
 }

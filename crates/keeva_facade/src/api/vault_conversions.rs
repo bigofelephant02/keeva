@@ -1,12 +1,12 @@
 use super::vault::{
     AppearanceModeView, ClipboardTimeoutView, ColorStyleView, DropboxSupportErrorView,
     EntryDetailView, EntryGlyphKindView, FieldRoleView, FieldViewDto, GroupNodeView, IconPackView,
-    IdleTimeoutView, RemoveMenuKindView, SettingsProjectionView, SurfaceMaterialView,
-    UnavailableReasonView,
+    IdleTimeoutView, PasskeySummaryView, RemoveMenuKindView, SettingsProjectionView,
+    SurfaceMaterialView, UnavailableReasonView,
 };
 use keeva_core::{
     AppearanceMode, ClipboardTimeout, ColorStyle, DropboxSupportError, EntryDetail, GroupNode,
-    IconPack, IdleTimeout, SettingsProjection, SurfaceMaterial, UnavailableReason,
+    IconPack, IdleTimeout, PasskeySummary, SettingsProjection, SurfaceMaterial, UnavailableReason,
     workspace::{EntryGlyphKind, FieldRole, RemoveMenuKind},
 };
 
@@ -57,6 +57,17 @@ impl From<GroupNode> for GroupNodeView {
     }
 }
 
+impl From<PasskeySummary> for PasskeySummaryView {
+    fn from(summary: PasskeySummary) -> Self {
+        Self {
+            rp_id: summary.rp_id,
+            username: summary.username,
+            user_display_name: summary.user_display_name,
+            credential_id: summary.credential_id,
+        }
+    }
+}
+
 impl From<EntryDetail> for EntryDetailView {
     fn from(d: EntryDetail) -> Self {
         Self {
@@ -76,6 +87,7 @@ impl From<EntryDetail> for EntryDetailView {
                 .collect(),
             tags: d.tags,
             notes: d.notes,
+            passkey: d.passkey.map(Into::into),
             created_at: d.created_at,
             modified_at: d.modified_at,
         }
