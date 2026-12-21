@@ -685,4 +685,412 @@ as String,
 
 }
 
+/// @nodoc
+mixin _$WebPasskeyCreatePhaseView {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WebPasskeyCreatePhaseView);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'WebPasskeyCreatePhaseView()';
+}
+
+
+}
+
+/// @nodoc
+class $WebPasskeyCreatePhaseViewCopyWith<$Res>  {
+$WebPasskeyCreatePhaseViewCopyWith(WebPasskeyCreatePhaseView _, $Res Function(WebPasskeyCreatePhaseView) __);
+}
+
+
+/// Adds pattern-matching-related methods to [WebPasskeyCreatePhaseView].
+extension WebPasskeyCreatePhaseViewPatterns on WebPasskeyCreatePhaseView {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( WebPasskeyCreatePhaseView_PendingConfirm value)?  pendingConfirm,TResult Function( WebPasskeyCreatePhaseView_Saving value)?  saving,TResult Function( WebPasskeyCreatePhaseView_ReadbackUncertain value)?  readbackUncertain,TResult Function( WebPasskeyCreatePhaseView_Completed value)?  completed,TResult Function( WebPasskeyCreatePhaseView_Failed value)?  failed,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case WebPasskeyCreatePhaseView_PendingConfirm() when pendingConfirm != null:
+return pendingConfirm(_that);case WebPasskeyCreatePhaseView_Saving() when saving != null:
+return saving(_that);case WebPasskeyCreatePhaseView_ReadbackUncertain() when readbackUncertain != null:
+return readbackUncertain(_that);case WebPasskeyCreatePhaseView_Completed() when completed != null:
+return completed(_that);case WebPasskeyCreatePhaseView_Failed() when failed != null:
+return failed(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( WebPasskeyCreatePhaseView_PendingConfirm value)  pendingConfirm,required TResult Function( WebPasskeyCreatePhaseView_Saving value)  saving,required TResult Function( WebPasskeyCreatePhaseView_ReadbackUncertain value)  readbackUncertain,required TResult Function( WebPasskeyCreatePhaseView_Completed value)  completed,required TResult Function( WebPasskeyCreatePhaseView_Failed value)  failed,}){
+final _that = this;
+switch (_that) {
+case WebPasskeyCreatePhaseView_PendingConfirm():
+return pendingConfirm(_that);case WebPasskeyCreatePhaseView_Saving():
+return saving(_that);case WebPasskeyCreatePhaseView_ReadbackUncertain():
+return readbackUncertain(_that);case WebPasskeyCreatePhaseView_Completed():
+return completed(_that);case WebPasskeyCreatePhaseView_Failed():
+return failed(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( WebPasskeyCreatePhaseView_PendingConfirm value)?  pendingConfirm,TResult? Function( WebPasskeyCreatePhaseView_Saving value)?  saving,TResult? Function( WebPasskeyCreatePhaseView_ReadbackUncertain value)?  readbackUncertain,TResult? Function( WebPasskeyCreatePhaseView_Completed value)?  completed,TResult? Function( WebPasskeyCreatePhaseView_Failed value)?  failed,}){
+final _that = this;
+switch (_that) {
+case WebPasskeyCreatePhaseView_PendingConfirm() when pendingConfirm != null:
+return pendingConfirm(_that);case WebPasskeyCreatePhaseView_Saving() when saving != null:
+return saving(_that);case WebPasskeyCreatePhaseView_ReadbackUncertain() when readbackUncertain != null:
+return readbackUncertain(_that);case WebPasskeyCreatePhaseView_Completed() when completed != null:
+return completed(_that);case WebPasskeyCreatePhaseView_Failed() when failed != null:
+return failed(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  pendingConfirm,TResult Function()?  saving,TResult Function()?  readbackUncertain,TResult Function( String entryId,  String groupId)?  completed,TResult Function( PasskeySessionErrorView error)?  failed,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case WebPasskeyCreatePhaseView_PendingConfirm() when pendingConfirm != null:
+return pendingConfirm();case WebPasskeyCreatePhaseView_Saving() when saving != null:
+return saving();case WebPasskeyCreatePhaseView_ReadbackUncertain() when readbackUncertain != null:
+return readbackUncertain();case WebPasskeyCreatePhaseView_Completed() when completed != null:
+return completed(_that.entryId,_that.groupId);case WebPasskeyCreatePhaseView_Failed() when failed != null:
+return failed(_that.error);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  pendingConfirm,required TResult Function()  saving,required TResult Function()  readbackUncertain,required TResult Function( String entryId,  String groupId)  completed,required TResult Function( PasskeySessionErrorView error)  failed,}) {final _that = this;
+switch (_that) {
+case WebPasskeyCreatePhaseView_PendingConfirm():
+return pendingConfirm();case WebPasskeyCreatePhaseView_Saving():
+return saving();case WebPasskeyCreatePhaseView_ReadbackUncertain():
+return readbackUncertain();case WebPasskeyCreatePhaseView_Completed():
+return completed(_that.entryId,_that.groupId);case WebPasskeyCreatePhaseView_Failed():
+return failed(_that.error);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  pendingConfirm,TResult? Function()?  saving,TResult? Function()?  readbackUncertain,TResult? Function( String entryId,  String groupId)?  completed,TResult? Function( PasskeySessionErrorView error)?  failed,}) {final _that = this;
+switch (_that) {
+case WebPasskeyCreatePhaseView_PendingConfirm() when pendingConfirm != null:
+return pendingConfirm();case WebPasskeyCreatePhaseView_Saving() when saving != null:
+return saving();case WebPasskeyCreatePhaseView_ReadbackUncertain() when readbackUncertain != null:
+return readbackUncertain();case WebPasskeyCreatePhaseView_Completed() when completed != null:
+return completed(_that.entryId,_that.groupId);case WebPasskeyCreatePhaseView_Failed() when failed != null:
+return failed(_that.error);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class WebPasskeyCreatePhaseView_PendingConfirm extends WebPasskeyCreatePhaseView {
+  const WebPasskeyCreatePhaseView_PendingConfirm(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WebPasskeyCreatePhaseView_PendingConfirm);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'WebPasskeyCreatePhaseView.pendingConfirm()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class WebPasskeyCreatePhaseView_Saving extends WebPasskeyCreatePhaseView {
+  const WebPasskeyCreatePhaseView_Saving(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WebPasskeyCreatePhaseView_Saving);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'WebPasskeyCreatePhaseView.saving()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class WebPasskeyCreatePhaseView_ReadbackUncertain extends WebPasskeyCreatePhaseView {
+  const WebPasskeyCreatePhaseView_ReadbackUncertain(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WebPasskeyCreatePhaseView_ReadbackUncertain);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'WebPasskeyCreatePhaseView.readbackUncertain()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class WebPasskeyCreatePhaseView_Completed extends WebPasskeyCreatePhaseView {
+  const WebPasskeyCreatePhaseView_Completed({required this.entryId, required this.groupId}): super._();
+  
+
+ final  String entryId;
+ final  String groupId;
+
+/// Create a copy of WebPasskeyCreatePhaseView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$WebPasskeyCreatePhaseView_CompletedCopyWith<WebPasskeyCreatePhaseView_Completed> get copyWith => _$WebPasskeyCreatePhaseView_CompletedCopyWithImpl<WebPasskeyCreatePhaseView_Completed>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WebPasskeyCreatePhaseView_Completed&&(identical(other.entryId, entryId) || other.entryId == entryId)&&(identical(other.groupId, groupId) || other.groupId == groupId));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,entryId,groupId);
+
+@override
+String toString() {
+  return 'WebPasskeyCreatePhaseView.completed(entryId: $entryId, groupId: $groupId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $WebPasskeyCreatePhaseView_CompletedCopyWith<$Res> implements $WebPasskeyCreatePhaseViewCopyWith<$Res> {
+  factory $WebPasskeyCreatePhaseView_CompletedCopyWith(WebPasskeyCreatePhaseView_Completed value, $Res Function(WebPasskeyCreatePhaseView_Completed) _then) = _$WebPasskeyCreatePhaseView_CompletedCopyWithImpl;
+@useResult
+$Res call({
+ String entryId, String groupId
+});
+
+
+
+
+}
+/// @nodoc
+class _$WebPasskeyCreatePhaseView_CompletedCopyWithImpl<$Res>
+    implements $WebPasskeyCreatePhaseView_CompletedCopyWith<$Res> {
+  _$WebPasskeyCreatePhaseView_CompletedCopyWithImpl(this._self, this._then);
+
+  final WebPasskeyCreatePhaseView_Completed _self;
+  final $Res Function(WebPasskeyCreatePhaseView_Completed) _then;
+
+/// Create a copy of WebPasskeyCreatePhaseView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? entryId = null,Object? groupId = null,}) {
+  return _then(WebPasskeyCreatePhaseView_Completed(
+entryId: null == entryId ? _self.entryId : entryId // ignore: cast_nullable_to_non_nullable
+as String,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class WebPasskeyCreatePhaseView_Failed extends WebPasskeyCreatePhaseView {
+  const WebPasskeyCreatePhaseView_Failed({required this.error}): super._();
+  
+
+ final  PasskeySessionErrorView error;
+
+/// Create a copy of WebPasskeyCreatePhaseView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$WebPasskeyCreatePhaseView_FailedCopyWith<WebPasskeyCreatePhaseView_Failed> get copyWith => _$WebPasskeyCreatePhaseView_FailedCopyWithImpl<WebPasskeyCreatePhaseView_Failed>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WebPasskeyCreatePhaseView_Failed&&(identical(other.error, error) || other.error == error));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,error);
+
+@override
+String toString() {
+  return 'WebPasskeyCreatePhaseView.failed(error: $error)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $WebPasskeyCreatePhaseView_FailedCopyWith<$Res> implements $WebPasskeyCreatePhaseViewCopyWith<$Res> {
+  factory $WebPasskeyCreatePhaseView_FailedCopyWith(WebPasskeyCreatePhaseView_Failed value, $Res Function(WebPasskeyCreatePhaseView_Failed) _then) = _$WebPasskeyCreatePhaseView_FailedCopyWithImpl;
+@useResult
+$Res call({
+ PasskeySessionErrorView error
+});
+
+
+
+
+}
+/// @nodoc
+class _$WebPasskeyCreatePhaseView_FailedCopyWithImpl<$Res>
+    implements $WebPasskeyCreatePhaseView_FailedCopyWith<$Res> {
+  _$WebPasskeyCreatePhaseView_FailedCopyWithImpl(this._self, this._then);
+
+  final WebPasskeyCreatePhaseView_Failed _self;
+  final $Res Function(WebPasskeyCreatePhaseView_Failed) _then;
+
+/// Create a copy of WebPasskeyCreatePhaseView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? error = null,}) {
+  return _then(WebPasskeyCreatePhaseView_Failed(
+error: null == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as PasskeySessionErrorView,
+  ));
+}
+
+
+}
+
 // dart format on
