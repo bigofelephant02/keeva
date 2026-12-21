@@ -123,7 +123,7 @@ impl Exchange {
         let len = hs
             .read_message(&body(&step.outbound[0]), &mut data)
             .unwrap();
-        assert_eq!(&data[..len], &31u32.to_be_bytes());
+        assert_eq!(&data[..len], &63u32.to_be_bytes());
         let len = hs.write_message(&[], &mut data).unwrap();
         ch.receive(&packet(Kind::Handshake, &data[..len]).unwrap(), identity)
             .unwrap();

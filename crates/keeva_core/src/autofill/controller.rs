@@ -42,21 +42,49 @@ impl Service {
     }
 
     fn reconcile(&mut self, core: &Core, now: u64, reply: &mut Reply) {
-        let (epoch, open, stopped, verified, failed) = core.with(|s| {
-            (
-                s.epoch,
-                s.unlocked.as_ref().map(|v| v.snapshot),
-                s.access.stopped,
-                s.save.verified_web_totp.take(),
-                s.save.failed_web_totp.take(),
-            )
-        });
+        let (epoch, open, stopped, verified, failed, verified_passkey, failed_passkey) =
+            core.with(|s| {
+                // Android sessions own their receipts. Only a live web save may take one.
+                let verified_passkey = if s
+                    .save
+                    .verified_passkey_create
+                    .as_ref()
+                    .is_some_and(|v| self.runtime.owns_web_passkey_save(&v.session_id))
+                {
+                    s.save.verified_passkey_create.take()
+                } else {
+                    None
+                };
+                let failed_passkey = if s
+                    .save
+                    .failed_passkey_create
+                    .as_ref()
+                    .is_some_and(|(id, _)| self.runtime.owns_web_passkey_save(id))
+                {
+                    s.save.failed_passkey_create.take()
+                } else {
+                    None
+                };
+                (
+                    s.epoch,
+                    s.unlocked.as_ref().map(|v| v.snapshot),
+                    s.access.stopped,
+                    s.save.verified_web_totp.take(),
+                    s.save.failed_web_totp.take(),
+                    verified_passkey,
+                    failed_passkey,
+                )
+            });
         if let Some((bind_id, code)) = failed {
             self.runtime
                 .failed_web_save(core, &bind_id, code.code(), now, reply);
             // Failed and uncertain saves never retain any browser grant. Their
             // safe terminal view is not a request or a release authorization.
             self.runtime.invalidate(core, now, reply);
+        }
+        if let Some((session_id, error)) = failed_passkey {
+            self.runtime
+                .failed_web_passkey_save(core, &session_id, error, now, reply);
         }
         if stopped && !self.stopped {
             self.stopped = true;
@@ -76,13 +104,21 @@ impl Service {
         );
         if !stopped {
             if self.epoch != epoch || (self.open.is_some() && self.open != open) {
-                let preserved = verified.as_ref().is_some_and(|save| {
+                let preserved_passkey = verified_passkey.as_ref().is_some_and(|save| {
                     save.epoch == epoch
                         && open == Some(save.new_snapshot)
-                        && self
-                            .runtime
-                            .verified_web_save(core, save, self.epoch, self.open, now, reply)
+                        && self.runtime.verified_web_passkey_save(
+                            core, save, self.epoch, self.open, now, reply,
+                        )
                 });
+                let preserved = preserved_passkey
+                    || verified.as_ref().is_some_and(|save| {
+                        save.epoch == epoch
+                            && open == Some(save.new_snapshot)
+                            && self
+                                .runtime
+                                .verified_web_save(core, save, self.epoch, self.open, now, reply)
+                    });
                 if !preserved {
                     self.runtime.invalidate(core, now, reply);
                     if let Some(save) = verified
@@ -103,6 +139,23 @@ impl Service {
 }
 
 impl Core {
+    pub fn web_passkey_create_view(&self) -> Option<crate::WebPasskeyCreateView> {
+        let mut service = self.autofill.lock().unwrap_or_else(|e| e.into_inner());
+        let clock = self.clock_source();
+        let now = service.now(None, clock.as_ref());
+        service.runtime.web_passkey_view(self, now)
+    }
+    pub fn confirm_web_passkey_create(&self, confirm: crate::PasskeyCreateConfirm) -> Reply {
+        self.autofill_action(None, |s, now, r| {
+            s.runtime.confirm_web_passkey(self, confirm, now, r)
+        })
+    }
+    pub fn cancel_web_passkey_create(&self, session_id: &str) -> Reply {
+        self.autofill_action(None, |s, now, r| {
+            s.runtime.cancel_web_passkey(self, session_id, now, r)
+        })
+    }
+
     pub fn web_totp_bind_view(&self, now_ms: i64) -> Option<crate::WebTotpBindView> {
         self.autofill
             .lock()
@@ -329,6 +382,9 @@ mod tests {
     const NOW: u64 = 59_000;
     const LINK: &str = "synthetic-web-decode";
 
+    #[path = "web_passkey_tests.rs"]
+    mod web_passkey;
+
     #[derive(Default)]
     struct FakeClock(AtomicU64);
 
@@ -411,6 +467,21 @@ mod tests {
     fn setup_with_clock(
         clock: Arc<dyn crate::Clock>,
     ) -> (Arc<Core>, tempfile::TempDir, TransportState) {
+        setup_with_capabilities(clock, 31)
+    }
+
+    fn setup_with_capabilities(
+        clock: Arc<dyn crate::Clock>,
+        capabilities: u32,
+    ) -> (Arc<Core>, tempfile::TempDir, TransportState) {
+        setup_with_fixture(clock, capabilities, &crate::session::tests::fixture())
+    }
+
+    fn setup_with_fixture(
+        clock: Arc<dyn crate::Clock>,
+        capabilities: u32,
+        fixture: &[u8],
+    ) -> (Arc<Core>, tempfile::TempDir, TransportState) {
         let directory = tempfile::tempdir().unwrap();
         let core = Arc::new(Core::with_config_and_clock(
             crate::CoreConfig::default(),
@@ -420,7 +491,7 @@ mod tests {
         crate::session::tests::unlock_fixture(
             &core,
             directory.path(),
-            &crate::session::tests::fixture(),
+            fixture,
             crate::session::tests::PASSWORD,
             NOW,
         );
@@ -478,7 +549,7 @@ mod tests {
             .unwrap();
         let mut buffer = [0; 256];
         let size = handshake
-            .write_message(&31u32.to_be_bytes(), &mut buffer)
+            .write_message(&capabilities.to_be_bytes(), &mut buffer)
             .unwrap();
         let frames = deliver(&core, receive(&core, packet("handshake", &buffer[..size])));
         handshake

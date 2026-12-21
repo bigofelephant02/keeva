@@ -13,7 +13,7 @@ pub const CHUNK_BYTES: usize = 32_768;
 pub const MAX_CHUNKS: u32 = 64;
 pub const MAX_URL_BYTES: usize = 2048;
 pub const MAX_EDGE_PX: u32 = 2048;
-pub const CAPABILITY_MASK: u32 = 31;
+pub const CAPABILITY_MASK: u32 = 63;
 
 pub const CONNECT_TIMEOUT_MS: u64 = 15_000;
 pub const ENROLLMENT_TIMEOUT_MS: u64 = 90_000;
@@ -561,7 +561,9 @@ mod tests {
         assert_eq!(MAX_CHUNKS as usize * CHUNK_BYTES, MAX_CAPTURE_BYTES);
         assert_eq!(MAX_URL_BYTES, 2048);
         assert_eq!(MAX_EDGE_PX, 2048);
-        assert_eq!(CAPABILITY_MASK, 31);
+        assert_eq!(CAPABILITY_MASK, 63);
+        assert_eq!(CAPABILITY_MASK & 31, 31);
+        assert_eq!(CAPABILITY_MASK & 15, 15);
         assert_eq!(CONNECT_TIMEOUT_MS, 15_000);
         assert_eq!(ENROLLMENT_TIMEOUT_MS, 90_000);
         assert_eq!(REQUEST_LIFETIME_MS, 60_000);
