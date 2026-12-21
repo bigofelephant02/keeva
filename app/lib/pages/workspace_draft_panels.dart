@@ -62,6 +62,21 @@ KConfirmation buildTemplateConfirmDialog({
   onAction: onConfirm,
 );
 
+KConfirmation buildRemovePasskeyDialog({
+  required String rpId,
+  required VoidCallback onCancel,
+  required VoidCallback onRemove,
+}) => KConfirmation(
+  key: const Key('workspace-draft-remove-passkey-dialog'),
+  title: '移除通行密钥？',
+  detail: '保存后将从当前条目移除 $rpId 的通行密钥（旧版本仍可在历史记录中查看）。',
+  cancel: '取消',
+  action: '移除',
+  danger: true,
+  onCancel: onCancel,
+  onAction: onRemove,
+);
+
 class DraftRemovedFieldRow extends StatelessWidget {
   const DraftRemovedFieldRow({
     super.key,
@@ -144,6 +159,7 @@ class DraftDetailsPanel extends StatelessWidget {
     required this.onPickTags,
     required this.onSetupTotp,
     required this.onRemoveTotp,
+    this.onRemovePasskey,
     required this.onPickAttachment,
     required this.onRemoveAttachment,
   });
@@ -159,8 +175,33 @@ class DraftDetailsPanel extends StatelessWidget {
   final VoidCallback onPickTags;
   final VoidCallback onSetupTotp;
   final VoidCallback onRemoveTotp;
+  final VoidCallback? onRemovePasskey;
   final VoidCallback onPickAttachment;
   final ValueChanged<String> onRemoveAttachment;
+
+  Widget _buildPasskeyRow(KColors c) {
+    final passkey = draft.passkey!;
+    final detail = passkey.username.isNotEmpty
+        ? '${passkey.rpId} · ${passkey.username}'
+        : passkey.rpId;
+    return DraftRelatedRow(
+      title: '通行密钥',
+      icon: GlyphIcon(Glyph.fingerprint, size: KIconSize.md, color: c.onTealC),
+      detail: detail,
+      fill: c.tealC,
+      ink: c.onTealC,
+      trailing: [
+        if (onRemovePasskey != null)
+          KIconAction(
+            key: const Key('workspace-draft-remove-passkey'),
+            glyph: Glyph.removeItem,
+            style: KIconActionStyle.round,
+            label: '移除通行密钥',
+            onPressed: busy ? null : onRemovePasskey,
+          ),
+      ],
+    );
+  }
 
   Widget _buildTotpRow(KColors c) => DraftRelatedRow(
     title: '验证码',
@@ -288,6 +329,7 @@ class DraftDetailsPanel extends StatelessWidget {
     final c = ui.colors;
     final tags = draft.tags.isEmpty ? '无标签' : draft.tags.join('、');
     final rows = <Widget>[
+      if (draft.passkey != null) _buildPasskeyRow(c),
       if (draft.supportsTotp) _buildTotpRow(c),
       _buildAttachmentHeadingRow(c),
       for (final file in draft.attachments) _buildAttachmentRow(c, file),

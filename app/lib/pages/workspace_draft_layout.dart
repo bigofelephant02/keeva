@@ -53,6 +53,7 @@ class WorkspaceDraftShell extends StatelessWidget {
     required this.onRestoreField,
     required this.onPickTags,
     required this.onSetupTotp,
+    this.onRemovePasskey,
     required this.onPickAttachment,
   });
 
@@ -69,6 +70,7 @@ class WorkspaceDraftShell extends StatelessWidget {
   final VoidCallback onClosePrompt, onCancel, onSave, onDiscard, onReloadLatest;
   final VoidCallback onPickGroup, onOpenCustomField, onCloseCustomField;
   final VoidCallback onPickTags, onSetupTotp, onPickAttachment;
+  final VoidCallback? onRemovePasskey;
   final bool Function(DraftChangeView change) onApply;
   final ValueChanged<DraftTemplateView> onSelectTemplate;
   final String? Function(String name, bool protect) onSubmitCustomField;
@@ -126,6 +128,7 @@ class WorkspaceDraftShell extends StatelessWidget {
     onSetupTotp: onSetupTotp,
     onRemoveTotp: () =>
         onApply(const DraftChangeView(kind: DraftChangeKindView.removeTotp)),
+    onRemovePasskey: onRemovePasskey,
     onPickAttachment: onPickAttachment,
     onRemoveAttachment: (name) => onApply(
       DraftChangeView(kind: DraftChangeKindView.removeAttachment, text: name),
