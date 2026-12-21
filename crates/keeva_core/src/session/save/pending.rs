@@ -263,6 +263,15 @@ impl Pending {
         }
     }
 
+    fn note_passkey_failure(&self, state: &mut State, reason: crate::PasskeySessionError) {
+        if self.epoch == state.epoch
+            && let Operation::PasskeyCreate(operation) = &self.operation
+        {
+            state.save.verified_passkey_create = None;
+            state.save.failed_passkey_create = Some((operation.session_id.clone(), reason));
+        }
+    }
+
     pub(super) fn finish(self, state: &mut State, reply: &mut Reply, error: Option<Error>) {
         if self.token != 0 {
             state.tokens.remove(self.token);
@@ -292,6 +301,7 @@ impl Pending {
                 crate::WebTotpBindError::SaveFailed
             };
             self.note_web_totp_failure(state, reason);
+            self.note_passkey_failure(state, super::Core::passkey_error_from_save(&error));
             reply.events.push(SessionEvent::Save(Event::Failed(error)));
         }
         if self.epoch == state.epoch && matches!(self.operation, Operation::Import(_)) {
@@ -313,6 +323,17 @@ impl Pending {
                 })
         {
             self.note_web_totp_failure(state, crate::WebTotpBindError::SaveFailed);
+        }
+        if let Operation::PasskeyCreate(operation) = &self.operation
+            && !state
+                .save
+                .verified_passkey_create
+                .as_ref()
+                .is_some_and(|verified| {
+                    verified.session_id == operation.session_id && verified.epoch == self.epoch
+                })
+        {
+            self.note_passkey_failure(state, crate::PasskeySessionError::SaveFailed);
         }
         if let Some(request_id) = state.close_save_finished(self.id, true) {
             reply
@@ -343,6 +364,7 @@ impl Pending {
         }
         if self.epoch == state.epoch {
             self.note_web_totp_failure(state, crate::WebTotpBindError::ReadbackUncertain);
+            self.note_passkey_failure(state, crate::PasskeySessionError::ReadbackUncertain);
             reply.events.push(SessionEvent::Save(Event::Failed(
                 Error::ReadbackUnavailable,
             )));

@@ -72,6 +72,8 @@ pub(super) struct SaveCoordinator {
     pub(super) pending: Option<save::Pending>,
     pub(super) verified_web_totp: Option<save::VerifiedWebTotpSave>,
     pub(super) failed_web_totp: Option<(String, crate::WebTotpBindError)>,
+    pub(super) verified_passkey_create: Option<save::VerifiedPasskeySave>,
+    pub(super) failed_passkey_create: Option<(String, crate::PasskeySessionError)>,
     pub(super) block: Option<save::SaveBlock>,
 }
 
@@ -195,6 +197,7 @@ pub(super) struct HttpTaskLease {
 pub(crate) struct State {
     pub(super) autofill_unlock: crate::autofill::requests::UnlockSlot,
     pub(super) system_fill: crate::autofill::system::SystemFillState,
+    pub(super) passkey_session: crate::autofill::passkey_session::PasskeySessionState,
     pub(super) access: AccessState,
     pub(super) epoch: u64,
     pub(super) tokens: TokenRegistry,

@@ -19,6 +19,9 @@ impl State {
         self.connections.dropbox_auth.revoke(&mut self.tokens);
         self.autofill_unlock = Default::default();
         self.system_fill.clear();
+        self.passkey_session.clear();
+        self.save.verified_passkey_create = None;
+        self.save.failed_passkey_create = None;
         self.menus.clear();
         let had_standalone_candidate = self.standalone_generator.take().is_some();
         let vault_id = self.access.target.as_ref().map(|v| v.id.clone());

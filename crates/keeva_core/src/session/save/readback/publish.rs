@@ -275,15 +275,18 @@ impl Core {
         );
         let snapshot = model.as_ref().map(|_| state.token());
         let mut web_totp_receipt = None;
+        let mut passkey_receipt = None;
         let is_import = matches!(save.operation, Operation::Import(_));
         let mut applied = false;
         if let Ok(live) = workspace::unlocked_mut(state, &save.session)
-            && (!matches!(save.operation, Operation::WebTotpBind(_))
-                || save.operation.is_current(live))
+            && (!matches!(
+                save.operation,
+                Operation::WebTotpBind(_) | Operation::PasskeyCreate(_)
+            ) || save.operation.is_current(live))
             && let Some((model, snapshot)) = model.zip(snapshot)
         {
             applied = true;
-            web_totp_receipt = Self::apply_published_model_to_live(
+            (web_totp_receipt, passkey_receipt) = Self::apply_published_model_to_live(
                 live,
                 &save,
                 *model,
@@ -321,6 +324,10 @@ impl Core {
             state.save.verified_web_totp = Some(receipt);
             state.save.failed_web_totp = None;
         }
+        if let Some(receipt) = passkey_receipt {
+            state.save.verified_passkey_create = Some(receipt);
+            state.save.failed_passkey_create = None;
+        }
         save.finish_verified(state, reply);
     }
 
@@ -334,7 +341,10 @@ impl Core {
         pre_save_nav: Option<&(workspace::Scope, bool)>,
         recent_saved: bool,
         reply: &mut Reply,
-    ) -> Option<super::super::VerifiedWebTotpSave> {
+    ) -> (
+        Option<super::super::VerifiedWebTotpSave>,
+        Option<super::super::VerifiedPasskeySave>,
+    ) {
         let draft_origin = if matches!(save.operation, Operation::Draft { .. }) {
             live.drafts.save_origin()
         } else {
@@ -348,9 +358,12 @@ impl Core {
             draft_origin,
             pre_save_nav,
         );
-        let event = save
-            .operation
-            .event(&model.database, &save.session, draft_outcome.as_ref())?;
+        let Some(event) =
+            save.operation
+                .event(&model.database, &save.session, draft_outcome.as_ref())
+        else {
+            return (None, None);
+        };
         let web_totp_receipt = if let Operation::WebTotpBind(operation) = &save.operation
             && let Event::WebTotpSaved { entry, group, .. } = &event
         {
@@ -363,6 +376,21 @@ impl Core {
                 entry_id: operation.entry_id(),
                 entry_ref: entry.clone(),
                 group_ref: group.clone(),
+            })
+        } else {
+            None
+        };
+        let passkey_receipt = if let Operation::PasskeyCreate(operation) = &save.operation
+            && matches!(event, Event::PasskeyCreated { .. })
+        {
+            Some(super::super::VerifiedPasskeySave {
+                session_id: operation.session_id.clone(),
+                epoch: save.epoch,
+                library: save.library.clone(),
+                old_snapshot: live.snapshot,
+                new_snapshot: snapshot,
+                entry_id: operation.entry_id(),
+                credential_id_b64: operation.record.credential_id_b64.clone(),
             })
         } else {
             None
@@ -389,6 +417,6 @@ impl Core {
                 .events
                 .push(SessionEvent::Save(Event::RecentSaveFailed));
         }
-        web_totp_receipt
+        (web_totp_receipt, passkey_receipt)
     }
 }
