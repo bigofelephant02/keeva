@@ -1,0 +1,283 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:material_ui/material_ui.dart';
+
+import '../host/effect_host.dart';
+import '../src/rust/api/passkey.dart';
+import '../src/rust/api/session_views.dart';
+import '../theme/theme.dart';
+import '../ui/ui.dart';
+import 'passkey_flow_views.dart';
+
+class WebPasskeyCreatePresenter {
+  WebPasskeyCreatePresenter({
+    required this._host,
+    required this._contextGetter,
+    required this._canPresent,
+    WebPasskeyCreateView? Function()? readCreate,
+  }) : _readCreate = readCreate ?? autofillWebPasskeyCreateView;
+
+  final EffectHost _host;
+  final BuildContext? Function() _contextGetter;
+  final bool Function() _canPresent;
+  final WebPasskeyCreateView? Function() _readCreate;
+  PopupRoute<void>? _route;
+  String? _displayedId;
+  bool _queued = false;
+  bool _disposed = false;
+
+  void schedule() {
+    if (_disposed || _queued || (_route == null && _readCreate() == null)) {
+      return;
+    }
+    _queued = true;
+    scheduleMicrotask(() {
+      _queued = false;
+      if (_disposed) return;
+      final context = _contextGetter();
+      if (context != null && context.mounted) unawaited(_present());
+    });
+  }
+
+  Future<void> _present() async {
+    if (_disposed) return;
+    final view = _readCreate();
+    final route = _route;
+    if (route != null) {
+      if (view?.sessionId != _displayedId) removeRouteSafely(route);
+      return;
+    }
+    if (view == null || !_canPresent()) return;
+    final context = _contextGetter();
+    if (context == null || !context.mounted) return;
+    final dialog = KModalRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      sheetTransition: MediaQuery.sizeOf(context).width < KBreakpoint.medium,
+      builder: (routeContext) => WebPasskeyCreateDialog(
+        initial: view,
+        host: _host,
+        readCreate: _readCreate,
+        onClose: () {
+          if (routeContext.mounted) Navigator.of(routeContext).pop();
+        },
+      ),
+    );
+    final id = view.sessionId;
+    _displayedId = id;
+    _route = dialog;
+    try {
+      await Navigator.of(context).push(dialog);
+    } finally {
+      if (identical(_route, dialog)) {
+        _route = null;
+        _displayedId = null;
+      }
+      if (!_disposed &&
+          (_contextGetter()?.mounted ?? false) &&
+          _readCreate()?.sessionId != id) {
+        schedule();
+      }
+    }
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    final route = _route;
+    _route = null;
+    _displayedId = null;
+    scheduleSafeRouteRemoval(route);
+  }
+}
+
+class WebPasskeyCreateDialog extends StatefulWidget {
+  const WebPasskeyCreateDialog({
+    super.key,
+    required this.initial,
+    required this.host,
+    required this.onClose,
+    this.readCreate,
+  });
+
+  final WebPasskeyCreateView initial;
+  final EffectHost host;
+  final VoidCallback onClose;
+  final WebPasskeyCreateView? Function()? readCreate;
+
+  @override
+  State<WebPasskeyCreateDialog> createState() => _WebPasskeyCreateDialogState();
+}
+
+class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
+    with WidgetsBindingObserver {
+  late WebPasskeyCreateView _view;
+  late final StreamSubscription<void> _updates;
+  bool _busy = false;
+  bool _closed = false;
+
+  bool get _saving => _view.phase is WebPasskeyCreatePhaseView_Saving;
+
+  @override
+  void initState() {
+    super.initState();
+    _view = widget.initial;
+    WidgetsBinding.instance.addObserver(this);
+    _updates = widget.host.changes.listen((_) {
+      if (mounted && !_closed && !_busy) _reload();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _updates.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_busy) _reload();
+  }
+
+  void _leave() {
+    if (_closed) return;
+    _closed = true;
+    widget.onClose();
+  }
+
+  void _reload() {
+    if (_closed || !mounted) return;
+    final next = (widget.readCreate ?? autofillWebPasskeyCreateView)();
+    if (next == null || next.sessionId != _view.sessionId) {
+      _leave();
+      return;
+    }
+    setState(() => _view = next);
+  }
+
+  Future<void> _act(ReplyView Function() action, {bool leave = false}) async {
+    if (_busy || _closed) return;
+    setState(() => _busy = true);
+    try {
+      final reply = action();
+      if (!leave) _reload();
+      await widget.host.run(reply);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted || _closed) return;
+    if (leave) {
+      _leave();
+    } else {
+      _reload();
+    }
+  }
+
+  void _dismiss() {
+    if (_saving) return;
+    unawaited(
+      _act(
+        () => autofillCancelWebPasskeyCreate(sessionId: _view.sessionId),
+        leave: true,
+      ),
+    );
+  }
+
+  void _confirm(PasskeyCreateTargetInput target, bool overwrite) {
+    if (_view.phase is! WebPasskeyCreatePhaseView_PendingConfirm ||
+        !_view.canSave) {
+      return;
+    }
+    unawaited(
+      _act(
+        () => autofillConfirmWebPasskeyCreate(
+          input: PasskeyCreateConfirmInput(
+            sessionId: _view.sessionId,
+            target: target,
+            overwriteConfirmed: overwrite,
+          ),
+        ),
+      ),
+    );
+  }
+
+  PasskeyCreatePreviewView get _preview => PasskeyCreatePreviewView(
+    sessionId: _view.sessionId,
+    rpId: _view.rpId,
+    rpName: _view.rpName,
+    originLabel: _view.originLabel,
+    originVerifiedByBrowser: true,
+    username: _view.username,
+    userDisplayName: _view.userDisplayName,
+    prefillTitle: _view.prefillTitle,
+    prefillUsername: _view.prefillUsername,
+    prefillUrl: _view.prefillUrl,
+    candidates: _view.candidates,
+    canSave: _view.canSave || _saving,
+    blockReason: _view.blockReason,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final active =
+        _view.phase is WebPasskeyCreatePhaseView_PendingConfirm || _saving;
+    final panel = active
+        ? KDialogShell(
+            key: const Key('web-passkey-create-active'),
+            title: _saving ? '正在保存并验证密码库' : null,
+            subtitle: Text(_view.originLabel, style: ui.style(ui.type.caption)),
+            showClose: false,
+            scrollable: false,
+            expandBody: true,
+            bodyPadding: EdgeInsets.zero,
+            maxWidth: KLayout.editorMax,
+            child: PasskeyCreateFlowView(
+              preview: _preview,
+              busy: _busy || _saving,
+              saving: _saving,
+              onCancel: _dismiss,
+              onConfirmExisting: (candidate, overwrite) => _confirm(
+                PasskeyCreateTargetInput.existing(entryId: candidate.entryId),
+                overwrite,
+              ),
+              onConfirmNewLogin: (title, username, url) => _confirm(
+                PasskeyCreateTargetInput.newLogin(
+                  title: title,
+                  username: username,
+                  url: url,
+                ),
+                false,
+              ),
+            ),
+          )
+        : KDialogShell(
+            key: const Key('web-passkey-create-terminal'),
+            title: _view.phase is WebPasskeyCreatePhaseView_Completed
+                ? '已保存通行密钥'
+                : '未完成通行密钥注册',
+            showClose: false,
+            footer: KButton(
+              '关闭',
+              key: const Key('web-passkey-create-dismiss'),
+              onPressed: _busy ? null : _dismiss,
+            ),
+            child: Text(switch (_view.phase) {
+              WebPasskeyCreatePhaseView_Completed() => '通行密钥已保存到密码库。',
+              WebPasskeyCreatePhaseView_ReadbackUncertain() =>
+                passkeySessionErrorText(
+                  PasskeySessionErrorView.readbackUncertain,
+                ),
+              WebPasskeyCreatePhaseView_Failed(:final error) =>
+                passkeySessionErrorText(error),
+              _ => '',
+            }, style: ui.style(ui.type.rowTitle)),
+          );
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _dismiss},
+      child: Focus(autofocus: true, child: panel),
+    );
+  }
+}

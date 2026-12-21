@@ -27,6 +27,7 @@ import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/autofill.dart';
 import 'package:keeva/src/rust/api/generator.dart';
 import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/passkey.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
 import 'package:keeva/src/rust/api/vault.dart';
@@ -639,6 +640,9 @@ class _Phase1MockApi implements RustLibApi {
     pairing = null;
     return const ReplyView(changed: true, effects: [], events: []);
   }
+
+  @override
+  WebPasskeyCreateView? crateApiPasskeyAutofillWebPasskeyCreateView() => null;
 
   @override
   WebTotpBindView? crateApiAutofillAutofillWebTotpBindView() => webTotpBind;

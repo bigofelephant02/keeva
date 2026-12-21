@@ -8,6 +8,7 @@ import 'package:keeva/src/rust/api/autofill.dart';
 import 'package:keeva/src/rust/api/close.dart';
 import 'package:keeva/src/rust/api/diagnostics.dart';
 import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/passkey.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
 import 'package:keeva/src/rust/api/vault.dart';
@@ -59,6 +60,9 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
 
   @override
   ReplyView crateApiDiagnosticsExportDiagnosticLogs() => unchanged;
+
+  @override
+  WebPasskeyCreateView? crateApiPasskeyAutofillWebPasskeyCreateView() => null;
 
   // Web TOTP bind: tests supply the Rust projection. Phase, gate and match
   // rules stay in Rust. The mock only records the submitted intents.
