@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
+import androidx.credentials.exceptions.CreateCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.provider.PendingIntentHandler
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -199,6 +200,24 @@ class AutofillActivity : FlutterFragmentActivity() {
             override fun cancelFill() {
                 this@AutofillActivity.cancelFill()
             }
+
+            override fun completePasskeyAssert(
+                args: Map<*, *>?,
+                callback: (Map<String, Any?>?) -> Unit,
+            ) {
+                this@AutofillActivity.completePasskeyAssert(args, callback)
+            }
+
+            override fun completePasskeyCreate(
+                args: Map<*, *>?,
+                callback: (Map<String, Any?>?) -> Unit,
+            ) {
+                this@AutofillActivity.completePasskeyCreate(args, callback)
+            }
+
+            override fun failPasskeyRequest(args: Map<*, *>?) {
+                this@AutofillActivity.failPasskeyRequest(args)
+            }
         },
     )
     private var engineLease: EngineLease? = null
@@ -284,6 +303,218 @@ class AutofillActivity : FlutterFragmentActivity() {
         )
     }
 
+    private fun completePasskeyAssert(
+        args: Map<*, *>?,
+        callback: (Map<String, Any?>?) -> Unit,
+    ) {
+        val attemptEpoch = pendingState.beginCompleteAttempt()
+        if (attemptEpoch == null) {
+            callback(null)
+            return
+        }
+        val entryToken = args?.get("entryToken") as? String
+        if (entryToken.isNullOrEmpty()) {
+            pendingState.finishCompleteAttempt(attemptEpoch, canSettle = false)
+            pendingState.markNonReusable()
+            callback(null)
+            return
+        }
+        val confirmed = args["confirmed"] as? Boolean ?: false
+        val title = args["title"] as? String ?: ""
+        val username = args["username"] as? String ?: ""
+        val sourceIntent = Intent(intent)
+        val isPasskeyAuth = sourceIntent.getStringExtra(AutofillIntentContract.EXTRA_MODE) ==
+            AutofillIntentContract.MODE_PASSKEY_AUTH
+        val mainPoster = defaultMainDispatcher()
+        try {
+            SystemAutofillNative.fillExecutor.execute {
+                val outcome = try {
+                    SystemAutofillNative.ensureLoaded(applicationContext)
+                    val nowMs = System.currentTimeMillis()
+                    val confirmationToken = if (confirmed) {
+                        when (val c = SystemAutofillNative.passkeyConfirmAssert(entryToken, nowMs)) {
+                            is PasskeyConfirmAssertResponse.Confirmed -> c.confirmationToken
+                            is PasskeyConfirmAssertResponse.Error -> return@execute mainPoster {
+                                if (isFinishing || isDestroyed || !pendingState.finishCompleteAttempt(attemptEpoch, canSettle = true)) {
+                                    callback(null)
+                                    return@mainPoster
+                                }
+                                pendingState.markNonReusable()
+                                callback(PasskeyProtocol.outcomeFromError(c.error))
+                            }
+                        }
+                    } else {
+                        null
+                    }
+                    if (isPasskeyAuth) {
+                        confirmationToken to null
+                    } else {
+                        when (val signed = SystemAutofillNative.passkeySignAssert(entryToken, confirmationToken, nowMs)) {
+                            is PasskeySignAssertResponse.Signed -> null to signed.authenticationResponseJson
+                            is PasskeySignAssertResponse.NeedsConfirmation -> {
+                                return@execute mainPoster {
+                                    if (isFinishing || isDestroyed || !pendingState.finishCompleteAttempt(attemptEpoch, canSettle = true)) {
+                                        callback(null)
+                                        return@mainPoster
+                                    }
+                                    callback(
+                                        mapOf(
+                                            "status" to "needsConfirmation",
+                                            "targetLabel" to (signed.appId ?: signed.rpId),
+                                            "entryTitle" to signed.entryTitle,
+                                        ),
+                                    )
+                                }
+                            }
+                            is PasskeySignAssertResponse.Error -> {
+                                return@execute mainPoster {
+                                    if (isFinishing || isDestroyed || !pendingState.finishCompleteAttempt(attemptEpoch, canSettle = true)) {
+                                        callback(null)
+                                        return@mainPoster
+                                    }
+                                    pendingState.markNonReusable()
+                                    callback(PasskeyProtocol.outcomeFromError(signed.error))
+                                }
+                            }
+                        }
+                    }
+                } catch (_: Throwable) {
+                    null
+                }
+                mainPoster {
+                    if (isFinishing || isDestroyed || !pendingState.finishCompleteAttempt(attemptEpoch, canSettle = outcome != null)) {
+                        if (outcome == null && !isFinishing && !isDestroyed) {
+                            pendingState.markNonReusable()
+                        }
+                        callback(null)
+                        return@mainPoster
+                    }
+                    val (confirmationToken, authJson) = requireNotNull(outcome)
+                    val resultIntent = if (isPasskeyAuth) {
+                        AutofillIntentContract.buildPasskeyAuthResult(
+                            activity = this,
+                            sourceIntent = sourceIntent,
+                            entryToken = entryToken,
+                            title = title,
+                            username = username,
+                            confirmationToken = confirmationToken,
+                        )
+                    } else {
+                        AutofillIntentContract.buildPasskeyAssertResult(requireNotNull(authJson))
+                    }
+                    if (resultIntent == null) {
+                        pendingState.markNonReusable()
+                        callback(PasskeyProtocol.outcomeFromError("unavailable"))
+                        return@mainPoster
+                    }
+                    setResult(RESULT_OK, resultIntent)
+                    pendingState.markDoneAndNotifyPark { finishOnce() }
+                    callback(SystemFillOutcome.done())
+                }
+            }
+        } catch (_: Throwable) {
+            pendingState.finishCompleteAttempt(attemptEpoch, canSettle = false)
+            pendingState.markNonReusable()
+            callback(null)
+        }
+    }
+
+    private fun completePasskeyCreate(
+        args: Map<*, *>?,
+        callback: (Map<String, Any?>?) -> Unit,
+    ) {
+        val attemptEpoch = pendingState.beginCompleteAttempt()
+        if (attemptEpoch == null) {
+            callback(null)
+            return
+        }
+        val sessionId = args?.get("sessionId") as? String
+        if (sessionId.isNullOrEmpty()) {
+            pendingState.finishCompleteAttempt(attemptEpoch, canSettle = false)
+            pendingState.markNonReusable()
+            callback(null)
+            return
+        }
+        val mainPoster = defaultMainDispatcher()
+        try {
+            SystemAutofillNative.fillExecutor.execute {
+                val response = try {
+                    SystemAutofillNative.ensureLoaded(applicationContext)
+                    SystemAutofillNative.passkeyTakeCreateResponse(
+                        sessionId = sessionId,
+                        nowMs = System.currentTimeMillis(),
+                    )
+                } catch (_: Throwable) {
+                    null
+                }
+                mainPoster {
+                    if (isFinishing || isDestroyed || !pendingState.finishCompleteAttempt(attemptEpoch, canSettle = response != null)) {
+                        if (response == null && !isFinishing && !isDestroyed) {
+                            pendingState.markNonReusable()
+                        }
+                        callback(null)
+                        return@mainPoster
+                    }
+                    when (response) {
+                        is PasskeyTakeCreateResponse.Ready -> {
+                            val resultIntent = AutofillIntentContract.buildPasskeyCreateResult(
+                                response.registrationResponseJson,
+                            )
+                            if (resultIntent == null) {
+                                pendingState.markNonReusable()
+                                callback(PasskeyProtocol.outcomeFromError("unavailable"))
+                                return@mainPoster
+                            }
+                            setResult(RESULT_OK, resultIntent)
+                            pendingState.markDoneAndNotifyPark { finishOnce() }
+                            callback(SystemFillOutcome.done())
+                        }
+                        is PasskeyTakeCreateResponse.Error -> {
+                            pendingState.markNonReusable()
+                            callback(PasskeyProtocol.outcomeFromError(response.error))
+                        }
+                        null -> {
+                            pendingState.markNonReusable()
+                            callback(PasskeyProtocol.outcomeFromError("unavailable"))
+                        }
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            pendingState.finishCompleteAttempt(attemptEpoch, canSettle = false)
+            pendingState.markNonReusable()
+            callback(null)
+        }
+    }
+
+    private fun failPasskeyRequest(args: Map<*, *>?) {
+        val code = args?.get("error") as? String ?: "invalidRequest"
+        val message = args?.get("message") as? String
+        pendingState.markCancelled()
+        engineLease?.let { lease ->
+            AutofillEngineCache.shared(applicationContext).retire(lease)
+        }
+        val errIntent = Intent()
+        when (intent.getStringExtra(AutofillIntentContract.EXTRA_MODE)) {
+            AutofillIntentContract.MODE_PASSKEY_CREATE -> {
+                PendingIntentHandler.setCreateCredentialException(
+                    errIntent,
+                    PasskeyProtocol.mapCreateException(code, message),
+                )
+                setResult(RESULT_CANCELED, errIntent)
+            }
+            AutofillIntentContract.MODE_PASSKEY_ASSERT -> {
+                PendingIntentHandler.setGetCredentialException(
+                    errIntent,
+                    PasskeyProtocol.mapGetException(code, message),
+                )
+                setResult(RESULT_CANCELED, errIntent)
+            }
+            else -> setResult(RESULT_CANCELED)
+        }
+        finishOnce()
+    }
+
     private fun cancelFill() {
         if (pendingState.exitDisposition == AutofillPendingRequestState.ExitDisposition.DONE) {
             pendingState.markNonReusable()
@@ -299,14 +530,25 @@ class AutofillActivity : FlutterFragmentActivity() {
         }
         val cancelIntent = Intent()
         when (intent.getStringExtra(AutofillIntentContract.EXTRA_MODE)) {
-            AutofillIntentContract.MODE_CREDENTIAL_AUTH ->
+            AutofillIntentContract.MODE_CREDENTIAL_AUTH,
+            AutofillIntentContract.MODE_PASSKEY_AUTH,
+            ->
                 // Authentication step of a Begin request. androidx.credentials 1.5 has no
                 // Begin exception setter; the platform treats RESULT_CANCELED as cancel.
                 setResult(RESULT_CANCELED)
-            AutofillIntentContract.MODE_CREDENTIAL_ENTRY -> {
+            AutofillIntentContract.MODE_CREDENTIAL_ENTRY,
+            AutofillIntentContract.MODE_PASSKEY_ASSERT,
+            -> {
                 PendingIntentHandler.setGetCredentialException(
                     cancelIntent,
                     GetCredentialCancellationException(),
+                )
+                setResult(RESULT_CANCELED, cancelIntent)
+            }
+            AutofillIntentContract.MODE_PASSKEY_CREATE -> {
+                PendingIntentHandler.setCreateCredentialException(
+                    cancelIntent,
+                    CreateCredentialCancellationException(),
                 )
                 setResult(RESULT_CANCELED, cancelIntent)
             }

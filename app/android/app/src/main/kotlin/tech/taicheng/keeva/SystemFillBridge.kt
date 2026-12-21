@@ -134,6 +134,11 @@ internal interface SystemFillSessionPort {
      */
     fun completeFill(args: Map<*, *>?, callback: (Map<String, Any?>?) -> Unit)
     fun cancelFill()
+    fun completePasskeyAssert(args: Map<*, *>?, callback: (Map<String, Any?>?) -> Unit) =
+        callback(null)
+    fun completePasskeyCreate(args: Map<*, *>?, callback: (Map<String, Any?>?) -> Unit) =
+        callback(null)
+    fun failPasskeyRequest(args: Map<*, *>?) = cancelFill()
 }
 
 internal class AndroidSystemFillSettingsPort(
@@ -329,6 +334,48 @@ internal class SystemFillBridgeHandler(
                     return
                 }
                 session.cancelFill()
+                respond(DispatchResult.Success(null))
+            }
+            "completePasskeyAssert" -> {
+                val session = sessionPort ?: run {
+                    respond(DispatchResult.Error("unavailable"))
+                    return
+                }
+                try {
+                    session.completePasskeyAssert(args) { outcome ->
+                        if (outcome != null) {
+                            respond(DispatchResult.Success(outcome))
+                        } else {
+                            respond(DispatchResult.Error("failed"))
+                        }
+                    }
+                } catch (_: RuntimeException) {
+                    respond(DispatchResult.Error("failed"))
+                }
+            }
+            "completePasskeyCreate" -> {
+                val session = sessionPort ?: run {
+                    respond(DispatchResult.Error("unavailable"))
+                    return
+                }
+                try {
+                    session.completePasskeyCreate(args) { outcome ->
+                        if (outcome != null) {
+                            respond(DispatchResult.Success(outcome))
+                        } else {
+                            respond(DispatchResult.Error("failed"))
+                        }
+                    }
+                } catch (_: RuntimeException) {
+                    respond(DispatchResult.Error("failed"))
+                }
+            }
+            "failPasskeyRequest" -> {
+                val session = sessionPort ?: run {
+                    respond(DispatchResult.Error("unavailable"))
+                    return
+                }
+                session.failPasskeyRequest(args)
                 respond(DispatchResult.Success(null))
             }
             else -> respond(DispatchResult.NotImplemented)

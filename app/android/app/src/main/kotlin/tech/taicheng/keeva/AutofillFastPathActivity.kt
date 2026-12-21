@@ -65,6 +65,15 @@ class AutofillFastPathActivity : Activity() {
         val token = intent.getStringExtra(AutofillIntentContract.EXTRA_ENTRY_TOKEN)
         val confirmationToken = intent.getStringExtra(AutofillIntentContract.EXTRA_CONFIRMATION_TOKEN)
         val sourceIntent = Intent(intent)
+        if (sourceIntent.getStringExtra(AutofillIntentContract.EXTRA_MODE) ==
+            AutofillIntentContract.MODE_PASSKEY_ASSERT
+        ) {
+            runPasskeyFastPath(
+                token = token,
+                confirmationToken = confirmationToken,
+            )
+            return
+        }
         AutofillFastPathRunner.execute(
             entryToken = token,
             confirmationToken = confirmationToken,
@@ -88,6 +97,49 @@ class AutofillFastPathActivity : Activity() {
             },
             onFallback = ::launchAutofillFallback,
         )
+    }
+
+    private fun runPasskeyFastPath(
+        token: String?,
+        confirmationToken: String?,
+    ) {
+        if (token.isNullOrEmpty()) {
+            launchAutofillFallback()
+            return
+        }
+        val mainPoster = defaultMainDispatcher()
+        try {
+            SystemAutofillNative.fillExecutor.execute {
+                val response = try {
+                    SystemAutofillNative.ensureLoaded(applicationContext)
+                    SystemAutofillNative.passkeySignAssert(
+                        token = token,
+                        confirmationToken = confirmationToken,
+                        nowMs = System.currentTimeMillis(),
+                    )
+                } catch (_: Throwable) {
+                    null
+                }
+                mainPoster {
+                    if (isFinishing || isDestroyed) return@mainPoster
+                    if (response is PasskeySignAssertResponse.Signed) {
+                        val resultIntent = AutofillIntentContract.buildPasskeyAssertResult(
+                            response.authenticationResponseJson,
+                        )
+                        if (resultIntent != null) {
+                            setResult(RESULT_OK, resultIntent)
+                            finish()
+                            return@mainPoster
+                        }
+                    }
+                    launchAutofillFallback()
+                }
+            }
+        } catch (_: Throwable) {
+            mainPoster {
+                if (!isFinishing && !isDestroyed) launchAutofillFallback()
+            }
+        }
     }
 
     private fun launchAutofillFallback() {

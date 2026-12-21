@@ -119,7 +119,7 @@ internal class NativeLibraryLoader(
     }
 }
 
-object SystemAutofillNative : SystemAutofillBackend {
+object SystemAutofillNative : SystemAutofillBackend, PasskeyBackend {
     private val initExecutor: ExecutorService by lazy {
         Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "keeva-jni-init").apply { isDaemon = true }
@@ -198,6 +198,54 @@ object SystemAutofillNative : SystemAutofillBackend {
         nativeClear()
     }
 
+    override fun passkeyQueryAssert(
+        request: PasskeyBridgeRequest,
+        nowMs: Long,
+    ): PasskeyQueryAssertResponse {
+        ensureLoaded()
+        val raw = nativePasskeyQueryAssert(PasskeyProtocol.encodeRequestJson(request), nowMs)
+        return PasskeyProtocol.decodeQueryAssertResponse(raw)
+    }
+
+    override fun passkeyConfirmAssert(token: String, nowMs: Long): PasskeyConfirmAssertResponse {
+        ensureLoaded()
+        val raw = nativePasskeyConfirmAssert(token, nowMs)
+        return PasskeyProtocol.decodeConfirmAssertResponse(raw)
+    }
+
+    override fun passkeySignAssert(
+        token: String,
+        confirmationToken: String?,
+        nowMs: Long,
+    ): PasskeySignAssertResponse {
+        ensureLoaded()
+        val raw = nativePasskeySignAssert(token, confirmationToken, nowMs)
+        return PasskeyProtocol.decodeSignAssertResponse(raw)
+    }
+
+    override fun passkeyBeginCreateStatus(
+        request: PasskeyBridgeRequest,
+        nowMs: Long,
+    ): PasskeyBeginCreateResponse {
+        ensureLoaded()
+        val raw = nativePasskeyBeginCreateStatus(PasskeyProtocol.encodeRequestJson(request), nowMs)
+        return PasskeyProtocol.decodeBeginCreateResponse(raw)
+    }
+
+    override fun passkeyTakeCreateResponse(
+        sessionId: String,
+        nowMs: Long,
+    ): PasskeyTakeCreateResponse {
+        ensureLoaded()
+        val raw = nativePasskeyTakeCreateResponse(sessionId, nowMs)
+        return PasskeyProtocol.decodeTakeCreateResponse(raw)
+    }
+
+    override fun passkeyClear() {
+        ensureLoaded()
+        nativePasskeyClear()
+    }
+
     fun probeLumaQrPresence(
         luma: ByteArray,
         width: Int,
@@ -228,6 +276,28 @@ object SystemAutofillNative : SystemAutofillBackend {
 
     @JvmStatic
     external fun nativeClear()
+
+    @JvmStatic
+    external fun nativePasskeyQueryAssert(requestJson: String, nowMs: Long): String
+
+    @JvmStatic
+    external fun nativePasskeyConfirmAssert(token: String, nowMs: Long): String
+
+    @JvmStatic
+    external fun nativePasskeySignAssert(
+        token: String,
+        confirmationToken: String?,
+        nowMs: Long,
+    ): String
+
+    @JvmStatic
+    external fun nativePasskeyBeginCreateStatus(requestJson: String, nowMs: Long): String
+
+    @JvmStatic
+    external fun nativePasskeyTakeCreateResponse(sessionId: String, nowMs: Long): String
+
+    @JvmStatic
+    external fun nativePasskeyClear()
 
     @JvmStatic
     external fun nativeProbeLumaQrPresence(

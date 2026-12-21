@@ -35,6 +35,11 @@ class PendingSystemFillRequest {
     this.pendingEntryToken,
     this.pendingRequiresConfirmation = false,
     this.targetLabel,
+    this.requestJson,
+    this.clientDataHashB64,
+    this.apkCertSha256B64,
+    this.rpId,
+    this.username,
   });
 
   final String mode;
@@ -48,6 +53,11 @@ class PendingSystemFillRequest {
   final String? pendingEntryToken;
   final bool pendingRequiresConfirmation;
   final String? targetLabel;
+  final String? requestJson;
+  final String? clientDataHashB64;
+  final String? apkCertSha256B64;
+  final String? rpId;
+  final String? username;
 
   SystemAutofillQueryView toQuery({String? search}) {
     final trimmedSearch = search?.trim();
@@ -80,9 +90,14 @@ enum SystemFillStatus {
 
 /// Structured outcome of `completeFill`. Never carries credentials.
 class SystemFillCompletion {
-  const SystemFillCompletion(this.status, {this.targetLabel, this.entryTitle});
+  const SystemFillCompletion(
+    this.status, {
+    this.targetLabel,
+    this.entryTitle,
+    this.error,
+  });
 
-  const SystemFillCompletion.failed()
+  const SystemFillCompletion.failed({this.error})
     : status = SystemFillStatus.failed,
       targetLabel = null,
       entryTitle = null;
@@ -90,11 +105,13 @@ class SystemFillCompletion {
   final SystemFillStatus status;
   final String? targetLabel;
   final String? entryTitle;
+  final String? error;
 
   bool get isDone => status == SystemFillStatus.done;
 
   static SystemFillCompletion _parse(Map<Object?, Object?>? raw) {
     if (raw == null) return const SystemFillCompletion.failed();
+    final errorCode = raw['error'] as String?;
     final status = switch (raw['status']) {
       'done' => SystemFillStatus.done,
       'needsConfirmation' => SystemFillStatus.needsConfirmation,
@@ -102,12 +119,20 @@ class SystemFillCompletion {
       'expired' => SystemFillStatus.expired,
       'invalidToken' => SystemFillStatus.invalidToken,
       'unavailable' => SystemFillStatus.unavailable,
+      'error' => switch (errorCode) {
+        'locked' => SystemFillStatus.locked,
+        'expired' => SystemFillStatus.expired,
+        'invalidToken' => SystemFillStatus.invalidToken,
+        'unavailable' => SystemFillStatus.unavailable,
+        _ => SystemFillStatus.failed,
+      },
       _ => SystemFillStatus.failed,
     };
     return SystemFillCompletion(
       status,
       targetLabel: raw['targetLabel'] as String?,
       entryTitle: raw['entryTitle'] as String?,
+      error: errorCode,
     );
   }
 }
@@ -235,6 +260,11 @@ class AndroidFillBridge {
             raw['pendingRequiresConfirmation'],
           ),
           targetLabel: _optionalString(raw['targetLabel']),
+          requestJson: _optionalString(raw['requestJson']),
+          clientDataHashB64: _optionalString(raw['clientDataHashB64']),
+          apkCertSha256B64: _optionalString(raw['apkCertSha256B64']),
+          rpId: _optionalString(raw['rpId']),
+          username: _optionalString(raw['username']),
         ),
       );
     } on MissingPluginException {
@@ -292,6 +322,65 @@ class AndroidFillBridge {
       await _channel.invokeMethod<void>('cancelFill');
     } on MissingPluginException {
       // Nothing to cancel in tests without host channel.
+    } on PlatformException {
+      // Activity may already be closing.
+    }
+  }
+
+  /// Completes a passkey assertion (`passkey_assert` / `passkey_auth`).
+  /// Signed WebAuthn JSON stays inside the native host and never crosses Dart.
+  Future<SystemFillCompletion> completePasskeyAssert({
+    required String entryToken,
+    String? title,
+    String? username,
+    bool confirmed = false,
+  }) async {
+    try {
+      final raw = await _channel.invokeMapMethod<Object?, Object?>(
+        'completePasskeyAssert',
+        <String, Object?>{
+          'entryToken': entryToken,
+          'title': title,
+          'username': username,
+          'confirmed': confirmed,
+        },
+      );
+      return SystemFillCompletion._parse(raw);
+    } on MissingPluginException {
+      return const SystemFillCompletion.failed();
+    } on PlatformException {
+      return const SystemFillCompletion.failed();
+    }
+  }
+
+  /// Releases a persisted passkey registration receipt strictly after verified save.
+  Future<SystemFillCompletion> completePasskeyCreate({
+    required String sessionId,
+  }) async {
+    try {
+      final raw = await _channel.invokeMapMethod<Object?, Object?>(
+        'completePasskeyCreate',
+        <String, Object?>{'sessionId': sessionId},
+      );
+      return SystemFillCompletion._parse(raw);
+    } on MissingPluginException {
+      return const SystemFillCompletion.failed();
+    } on PlatformException {
+      return const SystemFillCompletion.failed();
+    }
+  }
+
+  Future<void> failPasskeyRequest({
+    required String error,
+    String? message,
+  }) async {
+    try {
+      await _channel.invokeMethod<void>('failPasskeyRequest', <String, Object?>{
+        'error': error,
+        'message': ?message,
+      });
+    } on MissingPluginException {
+      // Nothing to fail in tests without host channel.
     } on PlatformException {
       // Activity may already be closing.
     }
