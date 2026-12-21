@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../pages/draft_save_feedback.dart';
-import '../platform/platform_channel.dart';
 import '../src/rust/api/close.dart';
 import '../src/rust/api/session_views.dart';
 import '../src/rust/api/workspace_save.dart';
@@ -14,7 +13,6 @@ import 'effect_host.dart';
 Future<bool> handleCloseRequest(
   EffectHost host,
   GlobalKey<NavigatorState> navigator,
-  PlatformChannel platform,
   String id,
   CloseScopeView scope, {
   required bool Function() canRequestClose,
@@ -33,7 +31,6 @@ Future<bool> handleCloseRequest(
 Future<bool> handleCloseRequestWithNavigator(
   EffectHost host,
   NavigatorState? nav,
-  PlatformChannel platform,
   String id,
   CloseScopeView scope, {
   required bool Function() canRequestClose,

@@ -17,7 +17,7 @@ typedef KeevaAppearance = ({
   KIconPack pack,
 });
 
-KeevaAppearance readAppearance(vault.AppSettingsView settings) => (
+KeevaAppearance readAppearance(vault.SettingsProjectionView settings) => (
   style: switch (settings.colorStyle) {
     vault.ColorStyleView.ocean => KColorStyle.ocean,
     vault.ColorStyleView.violet => KColorStyle.violet,

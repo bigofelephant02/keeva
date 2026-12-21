@@ -96,7 +96,6 @@ class MultiViewWindowRegistry extends ChangeNotifier {
     Future<bool> request() => handleCloseRequest(
       host,
       entry.navigator,
-      entry.platform,
       id,
       CloseScopeView.secondaryWindow,
       canRequestClose: () => entry.page.currentState?.canRequestClose ?? false,

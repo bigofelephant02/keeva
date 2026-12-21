@@ -126,24 +126,6 @@ class _FakeApi implements RustLibApi {
       );
 
   @override
-  AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
-    colorStyle: style,
-    appearanceMode: mode,
-    surfaceMaterial: material,
-    iconPack: pack,
-    idleTimeout: idle,
-    lockOnScreenSleep: screenLock,
-    clipboardTimeout: clipboard,
-    dropboxEnabled:
-        dropboxEnabled ||
-        hasBuiltinDropboxAppKey ||
-        customDropboxAppKey.trim().isNotEmpty,
-    hasBuiltinDropboxAppKey: hasBuiltinDropboxAppKey,
-    customDropboxAppKey: customDropboxAppKey,
-    canChangeDropboxAppKey: canChangeDropboxAppKey,
-  );
-
-  @override
   Future<ReplyView> crateApiVaultSetCustomDropboxAppKey({
     String? appKey,
   }) async {

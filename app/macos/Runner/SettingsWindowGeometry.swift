@@ -62,14 +62,3 @@ enum TitlebarDoubleClickAction: Equatable {
     }
   }
 }
-
-enum SettingsWindowGeometry {
-  static func fittedFrame(_ frame: NSRect, contentSize: NSSize, visible: NSRect) -> NSRect {
-    WindowGeometry.fittedFrame(
-      frame,
-      contentSize: contentSize,
-      visible: visible,
-      minimum: SettingsWindowTokens.minimum
-    )
-  }
-}

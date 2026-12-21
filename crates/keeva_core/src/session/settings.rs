@@ -6,11 +6,6 @@ impl Core {
         self.local_data.get().map(|local| &local.settings)
     }
 
-    /// 配色风格。未初始化时为默认。
-    pub fn color_style(&self) -> crate::ColorStyle {
-        self.settings().color_style
-    }
-
     pub fn settings(&self) -> crate::SettingsSnapshot {
         self.stored_settings()
             .map(crate::AppSettings::snapshot)

@@ -31,8 +31,6 @@ class WindowsSpec:
     app_exe: str
     helper_exe: str
     facade_dll: str
-    user_install_dir: str
-    all_users_install_dir: str
     uri_registry_subkey: str
     chrome_registry_subkey: str
     chrome_manifest_filename: str
@@ -45,7 +43,6 @@ class WindowsSpec:
 class InstallerSpec:
     app_name: str
     host_id: str
-    uri_scheme: str
     chrome_extension_origin: str
     macos: MacOSSpec
     windows: WindowsSpec
@@ -83,7 +80,7 @@ def load_spec(repo_root: Path = REPO_ROOT) -> InstallerSpec:
     """Read the text contract, app version and Chrome public key once."""
     repo_root = Path(repo_root)
     data = json.loads((repo_root / 'installer/spec.json').read_text(encoding='utf-8'))
-    scalar_names = ('app_name', 'host_id', 'uri_scheme', 'chrome_extension_origin')
+    scalar_names = ('app_name', 'host_id', 'chrome_extension_origin')
     if not isinstance(data, dict) or set(data) != set(scalar_names) | {
         'macos', 'windows', 'copy', 'forbidden_ui_terms',
     }:

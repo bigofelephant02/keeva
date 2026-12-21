@@ -2,8 +2,7 @@ use super::workspace_save::{
     CredentialChangeView, CredentialKeyFileChangeView, CredentialKeyFileSelectionView,
     DraftSaveIssueView, SaveEventView,
 };
-use keeva_core::{FileError, save};
-use zeroize::Zeroizing;
+use keeva_core::{FileError, Zeroizing, save};
 
 impl From<save::Error> for DraftSaveIssueView {
     fn from(error: save::Error) -> Self {

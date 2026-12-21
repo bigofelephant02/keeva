@@ -84,13 +84,6 @@ pub fn password_strength(password: String) -> StrengthView {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum KdfKindView {
-    AesKdf,
-    Argon2d,
-    Argon2id,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColorStyleView {
     Ocean,
     Violet,
@@ -189,20 +182,6 @@ impl std::fmt::Debug for SettingsProjectionView {
     }
 }
 
-pub struct AppSettingsView {
-    pub color_style: ColorStyleView,
-    pub appearance_mode: AppearanceModeView,
-    pub surface_material: SurfaceMaterialView,
-    pub icon_pack: IconPackView,
-    pub idle_timeout: IdleTimeoutView,
-    pub lock_on_screen_sleep: bool,
-    pub clipboard_timeout: ClipboardTimeoutView,
-    pub dropbox_enabled: bool,
-    pub has_builtin_dropbox_app_key: bool,
-    pub custom_dropbox_app_key: String,
-    pub can_change_dropbox_app_key: bool,
-}
-
 #[flutter_rust_bridge::frb(sync)]
 pub fn dropbox_redirect_uri() -> String {
     keeva_core::DROPBOX_REDIRECT_URI.to_owned()
@@ -215,11 +194,6 @@ pub fn copy_dropbox_redirect_uri() -> ReplyView {
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn settings_projection() -> SettingsProjectionView {
-    core().settings_projection().into()
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn app_settings() -> AppSettingsView {
     core().settings_projection().into()
 }
 
@@ -312,41 +286,37 @@ mod remote_projection_tests {
     #[test]
     fn dropbox_settings_projection_preserves_builtin_custom_and_domain_availability() {
         let unconfigured_core = sample_projection(false, false, None, true);
-        let unconfigured_view = SettingsProjectionView::from(unconfigured_core.clone());
-        let unconfigured = AppSettingsView::from(unconfigured_core);
+        let unconfigured_view = SettingsProjectionView::from(unconfigured_core);
         assert!(
-            !unconfigured.dropbox_enabled
-                && !unconfigured.has_builtin_dropbox_app_key
-                && unconfigured.custom_dropbox_app_key.is_empty()
-                && unconfigured.can_change_dropbox_app_key
+            !unconfigured_view.dropbox_enabled
+                && !unconfigured_view.has_builtin_dropbox_app_key
+                && unconfigured_view.can_change_dropbox_app_key
                 && !unconfigured_view.can_reset_dropbox_app_key
                 && unconfigured_view.custom_dropbox_app_key.is_none(),
             "unconfigured projection must report no built-in key and no custom override"
         );
 
         let builtin_core = sample_projection(true, true, None, true);
-        let builtin_only = AppSettingsView::from(builtin_core);
+        let builtin_only = SettingsProjectionView::from(builtin_core);
         assert!(
             builtin_only.dropbox_enabled
                 && builtin_only.has_builtin_dropbox_app_key
-                && builtin_only.custom_dropbox_app_key.is_empty()
+                && builtin_only.custom_dropbox_app_key.is_none()
                 && builtin_only.can_change_dropbox_app_key,
             "built-in Dropbox key must enable Dropbox while keeping custom override empty"
         );
 
         let custom_core = sample_projection(true, true, Some("synthetic-custom-key".into()), false);
-        let custom_view = SettingsProjectionView::from(custom_core.clone());
+        let custom_view = SettingsProjectionView::from(custom_core);
         let custom_debug = format!("{custom_view:?}");
         let custom_alt_debug = format!("{custom_view:#?}");
         assert!(!custom_debug.contains("synthetic-custom-key"));
         assert!(!custom_alt_debug.contains("synthetic-custom-key"));
         assert!(custom_debug.contains("has_custom_dropbox_app_key: true"));
-        let custom_override = AppSettingsView::from(custom_core);
         assert!(
-            custom_override.dropbox_enabled
-                && custom_override.has_builtin_dropbox_app_key
-                && custom_override.custom_dropbox_app_key == "synthetic-custom-key"
-                && !custom_override.can_change_dropbox_app_key
+            custom_view.dropbox_enabled
+                && custom_view.has_builtin_dropbox_app_key
+                && !custom_view.can_change_dropbox_app_key
                 && custom_view.custom_dropbox_app_key.as_deref() == Some("synthetic-custom-key")
                 && !custom_view.can_reset_dropbox_app_key,
             "the facade must project custom override and unlocked-vault lock state"

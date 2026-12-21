@@ -44,7 +44,6 @@ void attachMainCloseHandler({
       Future<bool> run() => handleCloseRequest(
         host,
         navigator,
-        platform,
         id,
         target,
         canRequestClose: canRequestClose,
@@ -92,7 +91,6 @@ void attachSettingsCloseHandler({
       Future<bool> run() => handleCloseRequest(
         host,
         navigator,
-        platform,
         id,
         CloseScopeView.secondaryWindow,
         canRequestClose: canRequestClose,

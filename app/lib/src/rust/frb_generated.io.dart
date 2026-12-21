@@ -65,9 +65,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AccessView dco_decode_access_view(dynamic raw);
 
   @protected
-  AppSettingsView dco_decode_app_settings_view(dynamic raw);
-
-  @protected
   AppearanceModeView dco_decode_appearance_mode_view(dynamic raw);
 
   @protected
@@ -198,9 +195,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ImportPreviewView dco_decode_box_autoadd_import_preview_view(dynamic raw);
 
   @protected
-  KdfKindView dco_decode_box_autoadd_kdf_kind_view(dynamic raw);
-
-  @protected
   KeychainErrorView dco_decode_box_autoadd_keychain_error_view(dynamic raw);
 
   @protected
@@ -252,11 +246,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StatusItemView dco_decode_box_autoadd_status_item_view(dynamic raw);
-
-  @protected
-  StatusProjectionView dco_decode_box_autoadd_status_projection_view(
-    dynamic raw,
-  );
 
   @protected
   StatusTitleKindView dco_decode_box_autoadd_status_title_kind_view(
@@ -592,9 +581,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ImportSourceHintView dco_decode_import_source_hint_view(dynamic raw);
 
   @protected
-  KdfKindView dco_decode_kdf_kind_view(dynamic raw);
-
-  @protected
   KeychainErrorView dco_decode_keychain_error_view(dynamic raw);
 
   @protected
@@ -672,9 +658,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<RemoteEntryView> dco_decode_list_remote_entry_view(dynamic raw);
-
-  @protected
-  List<StatusActionView> dco_decode_list_status_action_view(dynamic raw);
 
   @protected
   List<StatusItemActionView> dco_decode_list_status_item_action_view(
@@ -804,9 +787,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  KdfKindView? dco_decode_opt_box_autoadd_kdf_kind_view(dynamic raw);
-
-  @protected
   KeychainErrorView? dco_decode_opt_box_autoadd_keychain_error_view(
     dynamic raw,
   );
@@ -842,11 +822,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StatusItemView? dco_decode_opt_box_autoadd_status_item_view(dynamic raw);
-
-  @protected
-  StatusProjectionView? dco_decode_opt_box_autoadd_status_projection_view(
-    dynamic raw,
-  );
 
   @protected
   StatusTitleKindView? dco_decode_opt_box_autoadd_status_title_kind_view(
@@ -987,16 +962,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SettingsProjectionView dco_decode_settings_projection_view(dynamic raw);
 
   @protected
-  StatusActionView dco_decode_status_action_view(dynamic raw);
-
-  @protected
   StatusItemActionView dco_decode_status_item_action_view(dynamic raw);
 
   @protected
   StatusItemView dco_decode_status_item_view(dynamic raw);
-
-  @protected
-  StatusProjectionView dco_decode_status_projection_view(dynamic raw);
 
   @protected
   StatusTitleKindView dco_decode_status_title_kind_view(dynamic raw);
@@ -1222,9 +1191,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AccessView sse_decode_access_view(SseDeserializer deserializer);
 
   @protected
-  AppSettingsView sse_decode_app_settings_view(SseDeserializer deserializer);
-
-  @protected
   AppearanceModeView sse_decode_appearance_mode_view(
     SseDeserializer deserializer,
   );
@@ -1403,11 +1369,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  KdfKindView sse_decode_box_autoadd_kdf_kind_view(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   KeychainErrorView sse_decode_box_autoadd_keychain_error_view(
     SseDeserializer deserializer,
   );
@@ -1477,11 +1438,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StatusItemView sse_decode_box_autoadd_status_item_view(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  StatusProjectionView sse_decode_box_autoadd_status_projection_view(
     SseDeserializer deserializer,
   );
 
@@ -1909,9 +1865,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  KdfKindView sse_decode_kdf_kind_view(SseDeserializer deserializer);
-
-  @protected
   KeychainErrorView sse_decode_keychain_error_view(
     SseDeserializer deserializer,
   );
@@ -2013,11 +1966,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<RemoteEntryView> sse_decode_list_remote_entry_view(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<StatusActionView> sse_decode_list_status_action_view(
     SseDeserializer deserializer,
   );
 
@@ -2177,11 +2125,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  KdfKindView? sse_decode_opt_box_autoadd_kdf_kind_view(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   KeychainErrorView? sse_decode_opt_box_autoadd_keychain_error_view(
     SseDeserializer deserializer,
   );
@@ -2223,11 +2166,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StatusItemView? sse_decode_opt_box_autoadd_status_item_view(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  StatusProjectionView? sse_decode_opt_box_autoadd_status_projection_view(
     SseDeserializer deserializer,
   );
 
@@ -2406,20 +2344,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  StatusActionView sse_decode_status_action_view(SseDeserializer deserializer);
-
-  @protected
   StatusItemActionView sse_decode_status_item_action_view(
     SseDeserializer deserializer,
   );
 
   @protected
   StatusItemView sse_decode_status_item_view(SseDeserializer deserializer);
-
-  @protected
-  StatusProjectionView sse_decode_status_projection_view(
-    SseDeserializer deserializer,
-  );
 
   @protected
   StatusTitleKindView sse_decode_status_title_kind_view(
@@ -2722,12 +2652,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_access_view(AccessView self, SseSerializer serializer);
 
   @protected
-  void sse_encode_app_settings_view(
-    AppSettingsView self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_appearance_mode_view(
     AppearanceModeView self,
     SseSerializer serializer,
@@ -2947,12 +2871,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_box_autoadd_kdf_kind_view(
-    KdfKindView self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_box_autoadd_keychain_error_view(
     KeychainErrorView self,
     SseSerializer serializer,
@@ -3039,12 +2957,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_status_item_view(
     StatusItemView self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_status_projection_view(
-    StatusProjectionView self,
     SseSerializer serializer,
   );
 
@@ -3592,9 +3504,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_kdf_kind_view(KdfKindView self, SseSerializer serializer);
-
-  @protected
   void sse_encode_keychain_error_view(
     KeychainErrorView self,
     SseSerializer serializer,
@@ -3723,12 +3632,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_remote_entry_view(
     List<RemoteEntryView> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_status_action_view(
-    List<StatusActionView> self,
     SseSerializer serializer,
   );
 
@@ -3928,12 +3831,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_opt_box_autoadd_kdf_kind_view(
-    KdfKindView? self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_opt_box_autoadd_keychain_error_view(
     KeychainErrorView? self,
     SseSerializer serializer,
@@ -3984,12 +3881,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_status_item_view(
     StatusItemView? self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_box_autoadd_status_projection_view(
-    StatusProjectionView? self,
     SseSerializer serializer,
   );
 
@@ -4204,12 +4095,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_status_action_view(
-    StatusActionView self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_status_item_action_view(
     StatusItemActionView self,
     SseSerializer serializer,
@@ -4218,12 +4103,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_status_item_view(
     StatusItemView self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_status_projection_view(
-    StatusProjectionView self,
     SseSerializer serializer,
   );
 

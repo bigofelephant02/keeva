@@ -21,26 +21,17 @@ class KModalRoute<T> extends RawDialogRoute<T> {
   factory KModalRoute({
     required BuildContext context,
     required WidgetBuilder builder,
-    CapturedThemes? themes,
     bool barrierDismissible = false,
     String? barrierLabel,
     T? dismissResult,
     Object? scrimTapRegionGroupId,
     bool sheetTransition = false,
-    RouteSettings? settings,
-    bool? requestFocus,
-    Offset? anchorPoint,
-    TraversalEdgeBehavior traversalEdgeBehavior =
-        TraversalEdgeBehavior.closedLoop,
-    bool fullscreenDialog = false,
   }) => KModalRoute._(
     builder: builder,
-    themes:
-        themes ??
-        InheritedTheme.capture(
-          from: context,
-          to: Navigator.of(context, rootNavigator: true).context,
-        ),
+    themes: InheritedTheme.capture(
+      from: context,
+      to: Navigator.of(context, rootNavigator: true).context,
+    ),
     barrierDismissible: barrierDismissible,
     barrierLabel:
         barrierLabel ??
@@ -48,11 +39,6 @@ class KModalRoute<T> extends RawDialogRoute<T> {
     dismissResult: dismissResult,
     scrimTapRegionGroupId: scrimTapRegionGroupId,
     sheetTransition: sheetTransition,
-    settings: settings,
-    requestFocus: requestFocus,
-    anchorPoint: anchorPoint,
-    traversalEdgeBehavior: traversalEdgeBehavior,
-    fullscreenDialog: fullscreenDialog,
   );
 
   KModalRoute._({
@@ -63,13 +49,9 @@ class KModalRoute<T> extends RawDialogRoute<T> {
     required this.dismissResult,
     required this.scrimTapRegionGroupId,
     required this.sheetTransition,
-    super.settings,
-    super.requestFocus,
-    super.anchorPoint,
-    super.traversalEdgeBehavior,
-    super.fullscreenDialog,
   }) : _themes = themes,
        super(
+         traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
          barrierColor: Colors.transparent,
          transitionDuration: KDurations.press,
          pageBuilder: (context, animation, secondaryAnimation) => themes.wrap(

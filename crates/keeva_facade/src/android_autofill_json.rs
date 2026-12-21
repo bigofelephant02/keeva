@@ -3,7 +3,7 @@ use keeva_core::{
     SystemFillTarget, SystemRawOriginQuery,
 };
 
-#[derive(serde::Deserialize)]
+#[derive(serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum JsonFieldSet {
     Username,
@@ -127,26 +127,6 @@ pub(crate) struct JsonClassifyAssistRequest {
 }
 
 #[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum JsonClassifyFieldSet {
-    Username,
-    Password,
-    UsernamePassword,
-    Totp,
-}
-
-impl From<SystemFillFieldSet> for JsonClassifyFieldSet {
-    fn from(value: SystemFillFieldSet) -> Self {
-        match value {
-            SystemFillFieldSet::Username => Self::Username,
-            SystemFillFieldSet::Password => Self::Password,
-            SystemFillFieldSet::UsernamePassword => Self::UsernamePassword,
-            SystemFillFieldSet::Totp => Self::Totp,
-        }
-    }
-}
-
-#[derive(serde::Serialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub(crate) enum JsonClassifyAssistResponse {
     #[serde(rename_all = "camelCase")]
@@ -157,7 +137,7 @@ pub(crate) enum JsonClassifyAssistResponse {
         username_node: Option<usize>,
         password_node: Option<usize>,
         otp_node: Option<usize>,
-        field_set: JsonClassifyFieldSet,
+        field_set: JsonFieldSet,
     },
     None,
     InvalidRequest,

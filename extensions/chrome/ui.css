@@ -219,7 +219,7 @@
 }
 
 body.kl-popup { margin: 0; inline-size: 352px; }
-.kl-popup .kl-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+.kl-popup .kl-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; max-height: 540px; }
 .kl-panel {
   box-sizing: border-box;
   width: 100%; min-width: 0; max-height: min(540px, 85vh);
@@ -230,7 +230,6 @@ body.kl-popup { margin: 0; inline-size: 352px; }
   font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   text-align: start; letter-spacing: normal; direction: ltr;
 }
-.kl-popup .kl-panel { max-height: 540px; }
 :is([data-kl-material="liquid"] .kl-panel, .kl-panel[data-kl-material="liquid"]) {
   background: radial-gradient(ellipse at 1% 6%, color-mix(in srgb, var(--kl-accent) 15%, transparent), transparent 44%),
     radial-gradient(ellipse at 27% 105%, color-mix(in srgb, var(--kl-teal) 12%, transparent), transparent 53%),
@@ -305,7 +304,6 @@ body.kl-popup { margin: 0; inline-size: 352px; }
 .kl-actions .kl-primary { background: var(--kl-accent); color: var(--kl-on-accent); }
 .kl-actions .kl-primary:focus-visible { outline-color: var(--kl-on-accent); outline-offset: -4px; }
 .kl-actions .kl-action { background: var(--kl-container); }
-.kl-actions .kl-action:hover { background: var(--kl-hover); }
 .kl-actions .kl-primary:hover { background: color-mix(in srgb, var(--kl-accent) 92%, var(--kl-ink)); }
 .kl-actions .kl-danger { background: var(--kl-error); color: var(--kl-on-error); }
 .kl-actions .kl-danger:hover { background: color-mix(in srgb, var(--kl-error) 92%, var(--kl-ink)); }
@@ -317,8 +315,6 @@ body.kl-popup { margin: 0; inline-size: 352px; }
 .kl-origins dt { font-size: 11px; color: var(--kl-muted); }
 .kl-destination { display: block; margin: 0 0 6px; font: 12px/1.5 ui-monospace, monospace; color: var(--kl-ink); }
 .kl-destination:last-child { margin-bottom: 0; }
-.kl-footer-divider { padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--kl-line) 32%, transparent); }
-.kl-actions .kl-qr-footer { display: inline-flex; align-items: center; gap: 5px; padding: 5px 4px; background: transparent; color: var(--kl-accent); font-size: 12px; font-weight: 500; }
 .kl-loading { display: flex; align-items: center; gap: 7px; margin: 10px 0 0; font-size: 13px; color: var(--kl-muted); }
 .kl-spinner {
   width: 14px; height: 14px; flex: none; border-radius: 50%;

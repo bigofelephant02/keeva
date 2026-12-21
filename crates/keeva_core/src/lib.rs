@@ -5,11 +5,10 @@
 
 pub mod autofill;
 pub use autofill::system::{
-    OWN_ANDROID_PACKAGE, PRIVILEGED_ANDROID_BROWSERS_JSON, SystemAssistNode, SystemCallingOrigin,
-    SystemFieldHint, SystemFillCandidate, SystemFillConfirmedRelease, SystemFillFieldSet,
-    SystemFillMatchLevel, SystemFillQuery, SystemFillQueryResult, SystemFillRelease,
-    SystemFillReleaseError, SystemFillTarget, SystemParsedAssistForm, SystemRawOriginQuery,
-    classify_assist_form, parse_calling_origin,
+    OWN_ANDROID_PACKAGE, PRIVILEGED_ANDROID_BROWSERS_JSON, SystemAssistNode, SystemFieldHint,
+    SystemFillCandidate, SystemFillConfirmedRelease, SystemFillFieldSet, SystemFillMatchLevel,
+    SystemFillQuery, SystemFillQueryResult, SystemFillRelease, SystemFillReleaseError,
+    SystemFillTarget, SystemParsedAssistForm, SystemRawOriginQuery, classify_assist_form,
 };
 pub use autofill::web_totp::{
     WebTotpBindConfirm, WebTotpBindEntry, WebTotpBindError, WebTotpBindPhase, WebTotpBindTarget,
@@ -38,16 +37,14 @@ mod view;
 
 pub use diagnostics::{
     DIAGNOSTICS_DIR_NAME, DIAGNOSTICS_FILE_NAME, DiagnosticClearError, DiagnosticExportError,
-    DiagnosticExportOutcome, DiagnosticLevel, DiagnosticMeta, DiagnosticOp, DiagnosticOutcome,
-    DiagnosticReason, DiagnosticRecord, DiagnosticStage, DiagnosticStatus, MAX_DIAGNOSTIC_FILES,
+    DiagnosticExportOutcome, DiagnosticLevel, DiagnosticOp, DiagnosticOutcome, DiagnosticReason,
+    DiagnosticRecord, DiagnosticStage, DiagnosticStatus, MAX_DIAGNOSTIC_FILES,
 };
 pub use kdbx::writer::vault_settings::{
     format_history_count, format_history_size_mib, parse_history_count, parse_history_size_mib,
 };
-pub use kdbx::{
-    CreateError, MAX_DATABASE_BYTES, MAX_PASSWORD_BYTES, ReadError, inspect_header, read,
-};
 pub use kdbx::{KdfKind, inspect_kdf};
+pub use kdbx::{MAX_DATABASE_BYTES, MAX_PASSWORD_BYTES, ReadError, inspect_header, read};
 pub use keeva_platform::{
     BiometricMethod, ClipboardClearResult, CloseScope, CreatedFile, Effect, FileError,
     FileIdentity, FileRead, FileSelection, ImageReadError, KeychainError, KeychainPolicy,
@@ -57,9 +54,8 @@ pub use keeva_platform::{
 pub use recent::UnavailableReason;
 pub use remote::dropbox::REDIRECT_URI as DROPBOX_REDIRECT_URI;
 pub use remote::{
-    BUILTIN_DROPBOX_CLIENT_ID, ConnectionSummary, CoreConfig, RemoteError, RemoteVersion,
-    SourceMode, SourceRead, SourceSelection, VaultSource, VaultSourceKind,
-    sanitize_dropbox_app_key,
+    ConnectionSummary, CoreConfig, RemoteError, RemoteVersion, SourceSelection, VaultSource,
+    VaultSourceKind,
 };
 pub use session::access::{
     AccessAction, AccessActionKind, AccessIntent, AccessIssue, AccessIssueKind, AccessPhase,
@@ -68,7 +64,7 @@ pub use session::access::{
 pub use session::close::{
     CloseCoordinationKind, CloseCoordinationStep, TERMINATION_STEP_TIMEOUT_MS,
 };
-pub use session::draft::{DropContext, SaveOutcome, TemplateFieldKind};
+pub use session::draft::{DropContext, TemplateFieldKind};
 pub use session::generator::{CharacterClass, CharacterClasses};
 pub use session::menu::{MenuItemAction, StatusAction, StatusProjection, StatusTitleKind};
 pub use session::transfer::{
@@ -80,12 +76,9 @@ pub use session::{
     CreateValidationError, CreatedKeyFileState, DEFAULT_CLIPBOARD_MS, DROPBOX_WEB_AUTH_TIMEOUT_MS,
     Event, HttpTaskSpec, LockReason, OpenError, QuickUnlockError, RemoteSubmitError,
     RemoteSubmitKind, RemoteSubmitNavigation, RemoteSubmitOutcome, Reply, SettingsProjection,
-    app_data_dir_from_support, remote_error_for_unavailable, validate_create_vault_input,
+    remote_error_for_unavailable, validate_create_vault_input,
 };
-pub use session::{
-    close, draft, generator, menu, save, structure, transfer as session_transfer, workspace,
-    workspace_media,
-};
+pub use session::{close, draft, generator, menu, save, structure, workspace, workspace_media};
 pub use settings::{
     AppSettings, AppearanceMode, ClipboardTimeout, ColorStyle, DropboxSupportError, IconPack,
     IdleTimeout, SettingsSnapshot, SurfaceMaterial,

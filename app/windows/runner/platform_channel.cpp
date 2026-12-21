@@ -78,7 +78,7 @@ PlatformChannel::PlatformChannel(flutter::BinaryMessenger* messenger, PlatformWi
       secure_store_(WindowsSecureStore::CreateDefault()),
       callback_state_(std::make_shared<ChannelCallbackState>()) {
   callback_state_->hwnd = host_ != nullptr ? host_->GetWindowHandle() : nullptr;
-  if (host_ != nullptr && !host_->IsSecondaryWindow()) {
+  if (host_ != nullptr) {
     auto state = callback_state_;
     local_ipc_ = std::make_shared<LocalIpcServer>(
         [this, state](LocalIpcEventPayload payload) mutable {
@@ -804,7 +804,7 @@ void PlatformChannel::DispatchMethod(
   } else if (method == "captureCameraImage") {
     result->Error("unsupported");
   } else if (method == "openWebAuth") {
-    if (host_ == nullptr || host_->IsSecondaryWindow()) {
+    if (host_ == nullptr) {
       result->Error("unsupported");
       return;
     }
@@ -934,7 +934,7 @@ void PlatformChannel::DispatchMethod(
       });
     });
   } else if (method == "setStatusItem") {
-    if (host_ == nullptr || host_->IsSecondaryWindow()) {
+    if (host_ == nullptr) {
       result->Error("invalidArgument");
       return;
     }
@@ -1098,7 +1098,7 @@ void PlatformChannel::DispatchMethod(
     result->Success();
   } else if (method == "closeSecondaryWindows") {
     WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
-    if (host_ == nullptr || host_->IsSecondaryWindow() || manager == nullptr) {
+    if (host_ == nullptr || manager == nullptr) {
       result->Error("unsupported");
       return;
     }
@@ -1106,7 +1106,7 @@ void PlatformChannel::DispatchMethod(
     result->Success();
   } else if (method == "promptWindowClose") {
     WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
-    if (host_ == nullptr || host_->IsSecondaryWindow() || manager == nullptr) {
+    if (host_ == nullptr || manager == nullptr) {
       result->Error("unsupported");
       return;
     }
@@ -1131,7 +1131,7 @@ void PlatformChannel::DispatchMethod(
         });
   } else if (method == "hideSecondaryWindow") {
     WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
-    if (host_ == nullptr || host_->IsSecondaryWindow() || manager == nullptr) {
+    if (host_ == nullptr || manager == nullptr) {
       result->Error("unsupported");
       return;
     }
@@ -1147,7 +1147,7 @@ void PlatformChannel::DispatchMethod(
     }
   } else if (method == "restoreSecondaryWindows") {
     WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
-    if (host_ == nullptr || host_->IsSecondaryWindow() || manager == nullptr) {
+    if (host_ == nullptr || manager == nullptr) {
       result->Error("unsupported");
       return;
     }
@@ -1156,7 +1156,7 @@ void PlatformChannel::DispatchMethod(
     result->Success();
   } else if (method == "completeTermination") {
     WindowManager* manager = host_ != nullptr ? host_->GetWindowManager() : nullptr;
-    if (host_ == nullptr || host_->IsSecondaryWindow() || manager == nullptr) {
+    if (host_ == nullptr || manager == nullptr) {
       result->Error("unsupported");
       return;
     }

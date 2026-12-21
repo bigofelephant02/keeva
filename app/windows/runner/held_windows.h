@@ -12,10 +12,6 @@ namespace keeva::win {
 struct SecondaryWindowVisibility {
   bool visible = false;
   bool minimized = false;
-
-  bool operator==(const SecondaryWindowVisibility& other) const {
-    return visible == other.visible && minimized == other.minimized;
-  }
 };
 
 class HeldSecondaryWindows {

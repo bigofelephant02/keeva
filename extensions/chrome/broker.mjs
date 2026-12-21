@@ -42,9 +42,6 @@ export class AutofillBroker {
   }
 
   async contextResult(sender, signal) {
-    if (this.context !== AutofillBroker.prototype.context) {
-      return { context: await this.context(sender, signal), reason: 'cancelled' };
-    }
     return resolveSenderContextDetailed(this.browser, sender, signal);
   }
 
@@ -82,10 +79,6 @@ export class AutofillBroker {
 
   activeWebTotpView(contextKey) {
     return this.webTotpBroker.activeView(contextKey);
-  }
-
-  webTarget(target, signal) {
-    return this.webTotpBroker.target(target, signal);
   }
 
   cancelWebTotp(contextKey) {

@@ -222,14 +222,14 @@ internal class ContentResolverSafTransport(
         return Triple(null, null, null)
     }
 
-    private fun resolveWritable(uri: Uri, flags: Int?, persistedOverride: Boolean? = null): Boolean? {
+    private fun resolveWritable(uri: Uri, flags: Int?): Boolean? {
         val supportsWrite = flags?.let {
             (it and DocumentsContract.Document.FLAG_SUPPORTS_WRITE) != 0
         }
         if (supportsWrite == false) {
             return false
         }
-        val persisted = persistedOverride ?: persistedWriteFlag(uri)
+        val persisted = persistedWriteFlag(uri)
         if (persisted != null) {
             return persisted
         }

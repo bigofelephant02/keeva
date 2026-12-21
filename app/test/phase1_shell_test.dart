@@ -563,19 +563,24 @@ class _Phase1MockApi implements RustLibApi {
       const ReplyView(changed: false, effects: [], events: []);
 
   @override
-  AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
-    colorStyle: ColorStyleView.ocean,
-    appearanceMode: AppearanceModeView.system,
-    surfaceMaterial: SurfaceMaterialView.liquid,
-    iconPack: IconPackView.mingcute,
-    idleTimeout: IdleTimeoutView.fiveMinutes,
-    lockOnScreenSleep: true,
-    clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
-    dropboxEnabled: dropboxEnabled,
-    hasBuiltinDropboxAppKey: true,
-    customDropboxAppKey: '',
-    canChangeDropboxAppKey: true,
-  );
+  SettingsProjectionView crateApiVaultSettingsProjection() =>
+      SettingsProjectionView(
+        colorStyle: ColorStyleView.ocean,
+        appearanceMode: AppearanceModeView.system,
+        surfaceMaterial: SurfaceMaterialView.liquid,
+        iconPack: IconPackView.mingcute,
+        idleTimeout: IdleTimeoutView.fiveMinutes,
+        lockOnScreenSleep: true,
+        clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
+        diagnosticLoggingEnabled: false,
+        dropboxEnabled: dropboxEnabled,
+        hasBuiltinDropboxAppKey: true,
+        customDropboxAppKey: null,
+        canChangeDropboxAppKey: true,
+        canResetDropboxAppKey: false,
+        quickUnlockConfigured: false,
+        canToggleQuickUnlock: false,
+      );
 
   @override
   StrengthView crateApiVaultPasswordStrength({required String password}) =>

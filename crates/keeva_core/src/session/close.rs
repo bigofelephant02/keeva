@@ -627,17 +627,6 @@ impl Core {
         }
     }
 
-    pub fn decide_close(&self, request: &str, discard: bool) -> CloseReply {
-        self.choose_close(
-            request,
-            if discard {
-                Decision::Discard
-            } else {
-                Decision::Continue
-            },
-        )
-    }
-
     fn confirm_close(&self, state: &mut State, mut close: PendingClose) -> CloseReply {
         let draft = (close.scope != Scope::SecondaryWindow)
             .then(|| {

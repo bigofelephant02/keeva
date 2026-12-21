@@ -90,21 +90,6 @@ class _SettingsPageApi extends Fake implements RustLibApi {
       _projection(canToggleQuickUnlock: canToggleQuickUnlock);
 
   @override
-  AppSettingsView crateApiVaultAppSettings() => const AppSettingsView(
-    colorStyle: ColorStyleView.ocean,
-    appearanceMode: AppearanceModeView.system,
-    surfaceMaterial: SurfaceMaterialView.liquid,
-    iconPack: IconPackView.mingcute,
-    idleTimeout: IdleTimeoutView.fiveMinutes,
-    lockOnScreenSleep: true,
-    clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
-    dropboxEnabled: false,
-    hasBuiltinDropboxAppKey: false,
-    customDropboxAppKey: '',
-    canChangeDropboxAppKey: true,
-  );
-
-  @override
   DiagnosticStatusView crateApiDiagnosticsDiagnosticStatus() => status;
 
   @override

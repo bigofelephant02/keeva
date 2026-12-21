@@ -855,9 +855,6 @@ abstract final class KSpace {
   static const double settingsGroupPadV = 2.0;
   static const double settingsInset = 20.0;
   static const double compactSettingsInset = 16.0;
-  static const double listInset = 16.0;
-  static const double groupDialogInset = 20.0;
-  static const double entryInsetDesktop = 20.0;
   static const double entryRowCompact = 11.0;
   static const double settingsPaletteInset = 5.0;
   static const double settingsPaletteSwatchGap = 2.0;
@@ -901,10 +898,8 @@ abstract final class KRadius {
   static const double emptyMark = 18.0;
   static const double liquidCheck = 7.0;
   static const double standardCard = 24.0;
-  static const double workspaceMenu = 18.0;
   static const double sheet = 18.0;
   static const double liquidSheet = 22.0;
-  static const double info = 16.0;
   static const double strengthBar = 3.0;
   static const double settingsCategoryGroup = 14.0;
 }
@@ -917,8 +912,6 @@ abstract final class KLiquid {
   static const double rimStroke = 1.0;
   static const double cardPadH = 28.0;
   static const double cardPadV = 28.0;
-  static const double compactCardPadH = 16.0;
-  static const double compactCardPadV = 20.0;
   static const double switchTrackWidth = 38.0;
   static const double switchTrackHeight = 22.0;
   static const double switchThumb = 18.0;
@@ -1125,12 +1118,8 @@ abstract final class KStateOpacity {
   static const double disabled = 0.38;
   static const double selectedRowStart = 0.08;
   static const double selectedRowEnd = 0.16;
-  static const double selectedRowShadow = 0.65;
-  static const double fieldCardShadow = 0.45;
   static const double dialogShadow = 0.12;
   static const double toastShadow = 0.07;
-  static const double liquidDialogShadow = 0.3;
-  static const double tonalButtonShadow = 0.55;
   static const double iconButtonShadow = 0.32;
   static const double switchThumbShadow = 0.26;
   static const double sliderThumbShadow = 0.32;
@@ -1233,7 +1222,6 @@ abstract final class KPopover {
   static const double infoPad = 14.0;
   static const double edgeInset = 12.0;
   static const double anchorGap = 8.0;
-  static const double headerIcon = 36.0;
   static const double menuMax = 460.0;
   static const double menuMin = 120.0;
   static const double listMin = 48.0;
@@ -1241,7 +1229,6 @@ abstract final class KPopover {
   static const double contextWidth = 184.0;
   static const double contextRow = 38.0;
   static const double sortWidth = 160.0;
-  static const double tagRow = 42.0;
 }
 
 /// 确认弹窗的专用几何。
@@ -1257,7 +1244,6 @@ abstract final class KGenerator {
   static const double desktopWidth = 416.0;
   static const double desktopHeight = 520.0;
   static const double compactHeight = 650.0;
-  static const double actionWidth = 120.0;
   static const double candidateMinHeight = 44.0;
   static const double candidateMaxHeight = 92.0;
 }
@@ -1323,7 +1309,6 @@ abstract final class KControlShared {
   static const double protectionFace = 28.0;
   static const double protectionCompactFace = 34.0;
   static const double tonalFace = 32.0;
-  static const double tonalCompactFace = 34.0;
   static const double selectFace = 32.0;
   static const double circleFace = 30.0;
   static const double numberFieldWidth = 78.0;
@@ -1331,7 +1316,6 @@ abstract final class KControlShared {
   static const double tooltipPadH = 12.0;
   static const double previewCheckInset = 6.0;
   static const double compactSingleRow = 48.0;
-  static const double compactDoubleRow = 56.0;
   static const double moveGroupRow = 42.0;
   static const double fileButtonPadH = 10.0;
   static const double toggleFace = 38.0;
@@ -1353,7 +1337,6 @@ class KControlMetrics {
     required this.settingsRow,
     required this.icon,
     required this.buttonIcon,
-    required this.fieldIconAction,
     required this.menuRow,
     required this.menuWidth,
     required this.pageInset,
@@ -1370,7 +1353,6 @@ class KControlMetrics {
   final double settingsRow;
   final double icon;
   final double buttonIcon;
-  final double fieldIconAction;
   final double menuRow;
   final double menuWidth;
   final double pageInset;
@@ -1387,7 +1369,6 @@ class KControlMetrics {
     settingsRow: 48.0,
     icon: 18.0,
     buttonIcon: 16.0,
-    fieldIconAction: 32.0,
     menuRow: 34.0,
     menuWidth: 208.0,
     pageInset: 24.0,
@@ -1405,7 +1386,6 @@ class KControlMetrics {
     settingsRow: 64.0,
     icon: 22.0,
     buttonIcon: 20.0,
-    fieldIconAction: 44.0,
     menuRow: 44.0,
     menuWidth: 240.0,
     pageInset: 16.0,
@@ -1438,12 +1418,9 @@ abstract final class KTypeTokens {
   static const totpCode = KTypeRole(19.0, 26.0, FontWeight.w600);
   static const settingsCategory = KTypeRole(14.0, 20.3, FontWeight.w500);
   static const settingsCategoryGroup = KTypeRole(12.0, 17.4, FontWeight.w500);
-  static const settingsTitle = KTypeRole(21.0, 28.0, FontWeight.w600);
   static const settingsSection = KTypeRole(13.0, 18.0, FontWeight.w500);
   static const settingsRowTitle = KTypeRole(14.0, 20.3, FontWeight.w400);
-  static const settingsRowSubtitle = KTypeRole(12.0, 17.4, FontWeight.w400);
   static const settingsCardTitle = KTypeRole(13.0, 18.85, FontWeight.w400);
-  static const infoTitle = KTypeRole(16.0, 21.6, FontWeight.w500);
   static const infoLabel = KTypeRole(12.0, 16.8, FontWeight.w400);
   static const infoValue = KTypeRole(14.0, 19.6, FontWeight.w400);
   static const protectionLabel = KTypeRole(12.5, 17.5, FontWeight.w400);
@@ -1457,7 +1434,6 @@ class KTypeScale {
   const KTypeScale._({
     required this.barTitle,
     required this.title,
-    required this.section,
     required this.body,
     required this.control,
     required this.caption,
@@ -1469,7 +1445,6 @@ class KTypeScale {
   });
   final KTypeRole barTitle;
   final KTypeRole title;
-  final KTypeRole section;
   final KTypeRole body;
   final KTypeRole control;
   final KTypeRole caption;
@@ -1481,7 +1456,6 @@ class KTypeScale {
   static const pointer = KTypeScale._(
     barTitle: KTypeRole(21.0, 28.0, FontWeight.w600),
     title: KTypeRole(24.0, 30.0, FontWeight.w500),
-    section: KTypeRole(16.0, 22.0, FontWeight.w500),
     body: KTypeRole(15.0, 22.0, FontWeight.w400),
     control: KTypeRole(14.0, 20.0, FontWeight.w400),
     caption: KTypeRole(13.0, 18.0, FontWeight.w400),
@@ -1494,7 +1468,6 @@ class KTypeScale {
   static const touch = KTypeScale._(
     barTitle: KTypeRole(17.0, 22.0, FontWeight.w600),
     title: KTypeRole(22.0, 28.0, FontWeight.w500),
-    section: KTypeRole(17.0, 24.0, FontWeight.w500),
     body: KTypeRole(16.0, 24.0, FontWeight.w400),
     control: KTypeRole(15.0, 22.0, FontWeight.w400),
     caption: KTypeRole(14.0, 20.0, FontWeight.w400),

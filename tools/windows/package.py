@@ -133,8 +133,6 @@ def verify_matching_signatures(paths: list[Path], *, query_fn=query_authenticode
 def render(bundle: Path, output: Path, arch: str, spec) -> Path:
     """Render a self-contained staging directory without executing the payload."""
     validate_bundle(bundle, arch, spec)
-    if arch not in spec.windows.arches:
-        raise ValueError(f'Unsupported Windows architecture: {arch}')
     if output == bundle or bundle in output.parents:
         raise ValueError('Output directory must be outside the bundle')
     messages = dict(spec.copy)
@@ -158,7 +156,7 @@ def render(bundle: Path, output: Path, arch: str, spec) -> Path:
         'APP_ID': spec.windows.app_id, 'APP_NAME': spec.app_name,
         'APP_EXE': spec.windows.app_exe, 'HELPER_EXE': spec.windows.helper_exe,
         'VERSION': spec.version_short, 'BUILD_NUMBER': spec.build_number,
-        'ARCH': arch, 'ARCHITECTURE': 'x64compatible' if arch == 'x64' else 'arm64',
+        'ARCHITECTURE': 'x64compatible' if arch == 'x64' else 'arm64',
         'VC_ARCH': arch.upper(), 'VC_URL': f'https://aka.ms/vs/17/release/vc_redist.{arch}.exe',
         'OUTPUT_DIR': inno_compile_path(str(output)),
         'OUTPUT_BASENAME': f'{spec.app_name}-{spec.version_short}-{arch}-setup',

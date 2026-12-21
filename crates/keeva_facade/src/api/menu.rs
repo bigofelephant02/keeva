@@ -148,44 +148,6 @@ impl StatusTitleKindView {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct StatusActionView {
-    pub action: MenuItemActionView,
-    pub id: String,
-    pub enabled: bool,
-    pub reference: String,
-    pub separator_before: bool,
-}
-
-impl From<menu::StatusAction> for StatusActionView {
-    fn from(value: menu::StatusAction) -> Self {
-        Self {
-            action: value.action.into(),
-            id: value.id.into(),
-            enabled: value.enabled,
-            reference: value.reference,
-            separator_before: value.separator_before,
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct StatusProjectionView {
-    pub title_kind: StatusTitleKindView,
-    pub vault_name: Option<String>,
-    pub actions: Vec<StatusActionView>,
-}
-
-impl From<menu::StatusProjection> for StatusProjectionView {
-    fn from(value: menu::StatusProjection) -> Self {
-        Self {
-            title_kind: value.title_kind.into(),
-            vault_name: value.vault_name,
-            actions: value.actions.into_iter().map(Into::into).collect(),
-        }
-    }
-}
-
 pub struct MenuContextView {
     pub window: String,
     pub modal: bool,
@@ -226,7 +188,6 @@ pub struct BoundMenuItemView {
 
 pub struct MenuSnapshotView {
     pub items: Vec<BoundMenuItemView>,
-    pub status: Option<StatusProjectionView>,
     pub reply: ReplyView,
 }
 
@@ -250,7 +211,6 @@ pub(crate) fn menu_snapshot_with(target: &Core, context: MenuContextView) -> Men
                 reference: item.reference,
             })
             .collect(),
-        status: snapshot.status.map(Into::into),
         reply: snapshot.reply.into(),
     }
 }
@@ -323,36 +283,6 @@ mod tests {
                 text_actions: Vec::new(),
             },
         );
-        let status = snapshot
-            .status
-            .as_ref()
-            .expect("status projection expected");
-        assert_eq!(status.title_kind, StatusTitleKindView::NoVault);
-        assert_eq!(status.vault_name, None);
-        assert_eq!(
-            status.actions.iter().map(|a| a.action).collect::<Vec<_>>(),
-            [
-                MenuItemActionView::OpenMain,
-                MenuItemActionView::Generator,
-                MenuItemActionView::AppSettings,
-                MenuItemActionView::Quit,
-            ]
-        );
-        assert!(
-            status
-                .actions
-                .iter()
-                .all(|action| action.action != MenuItemActionView::Lock)
-        );
-        for action in &status.actions {
-            let bound = snapshot
-                .items
-                .iter()
-                .find(|item| item.id == action.id)
-                .unwrap();
-            assert_eq!(action.reference, bound.reference);
-            assert_eq!(action.reference.is_empty(), !action.enabled);
-        }
         let lock_item = snapshot
             .items
             .iter()
@@ -360,30 +290,6 @@ mod tests {
             .expect("lock item");
         assert!(!lock_item.visible);
         assert!(!lock_item.enabled);
-        let gen_item = status
-            .actions
-            .iter()
-            .find(|item| item.action == MenuItemActionView::Generator)
-            .expect("generator item");
-        let exec = menu_execute_with(
-            &local,
-            &gen_item.reference,
-            &MenuContextView {
-                window: "background".into(),
-                modal: false,
-                busy: false,
-                unsubmitted: false,
-                in_recycle: false,
-                session: None,
-                entry: None,
-                group: None,
-                focus: None,
-                text_actions: Vec::new(),
-            },
-        );
-        assert_eq!(exec.command, Some(MenuItemActionView::Generator));
-        assert_eq!(exec.action.as_deref(), Some("generator"));
-
         let [EffectView::SetStatusItem { item: Some(item) }] = snapshot.reply.effects.as_slice()
         else {
             panic!("expected SetStatusItem effect");
@@ -400,9 +306,12 @@ mod tests {
         assert_eq!(item.title_kind, Some(StatusTitleKindView::NoVault));
         assert_eq!(item.vault_name, None);
         for action in &item.actions {
-            let projected = status.actions.iter().find(|a| a.id == action.id).unwrap();
-            assert_eq!(action.reference, projected.reference);
-            assert_eq!(action.separator_before, projected.separator_before);
+            let bound = snapshot
+                .items
+                .iter()
+                .find(|item| item.id == action.id)
+                .unwrap();
+            assert_eq!(action.reference, bound.reference);
             assert_eq!(
                 action.separator_before,
                 action.action == Some(MenuItemActionView::AppSettings)
@@ -427,6 +336,29 @@ mod tests {
                 Some(MenuItemActionView::Quit),
             ]
         );
+        let gen_item = item
+            .actions
+            .iter()
+            .find(|item| item.action == Some(MenuItemActionView::Generator))
+            .expect("generator item");
+        let exec = menu_execute_with(
+            &local,
+            &gen_item.reference,
+            &MenuContextView {
+                window: "background".into(),
+                modal: false,
+                busy: false,
+                unsubmitted: false,
+                in_recycle: false,
+                session: None,
+                entry: None,
+                group: None,
+                focus: None,
+                text_actions: Vec::new(),
+            },
+        );
+        assert_eq!(exec.command, Some(MenuItemActionView::Generator));
+        assert_eq!(exec.action.as_deref(), Some("generator"));
 
         let mut db = Database::new();
         db.config.version = DatabaseVersion::KDB4(0);

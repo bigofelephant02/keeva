@@ -21,12 +21,10 @@ ifeq ($(OS),Windows_NT)
 FLUTTER ?= flutter
 DART ?= dart
 PYTHON ?= python
-PYTHON_RAW ?= python
 else
 FLUTTER ?= fenv exec flutter
 DART ?= fenv exec dart
 PYTHON ?= fenv exec python3
-PYTHON_RAW ?= python3
 endif
 DESKTOP := app
 MACOS_TARGET ?= 15.0

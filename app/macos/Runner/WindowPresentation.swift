@@ -136,17 +136,6 @@ enum WindowGeometry {
     }
   }
 
-  static func clampToVisibleFrame(_ frame: NSRect, visible: NSRect) -> NSRect {
-    guard visible.width > 0, visible.height > 0 else { return frame }
-    let width = max(1, min(frame.width, visible.width))
-    let height = max(1, min(frame.height, visible.height))
-    let origin = NSPoint(
-      x: min(max(frame.minX, visible.minX), visible.maxX - width),
-      y: min(max(frame.maxY - height, visible.minY), visible.maxY - height)
-    )
-    return NSRect(origin: origin, size: NSSize(width: width, height: height))
-  }
-
   static func fittedFrame(
     _ frame: NSRect,
     contentSize: NSSize,

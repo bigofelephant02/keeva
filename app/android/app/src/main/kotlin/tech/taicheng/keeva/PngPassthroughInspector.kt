@@ -12,7 +12,6 @@ internal sealed interface PngInspectionResult {
 private data class PngHeaderInfo(
     val width: Int,
     val height: Int,
-    val bitDepth: Int,
     val colorType: Int,
 )
 
@@ -98,7 +97,7 @@ private fun parsePngIhdr(bytes: ByteArray, dataStart: Int): PngHeaderInfo? {
     ) {
         return null
     }
-    return PngHeaderInfo(width, height, bitDepth, colorType)
+    return PngHeaderInfo(width, height, colorType)
 }
 
 private fun isValidPngColorFormat(colorType: Int, bitDepth: Int): Boolean = when (colorType) {

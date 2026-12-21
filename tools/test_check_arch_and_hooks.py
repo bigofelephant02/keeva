@@ -22,10 +22,6 @@ import check_arch
 import gen_tokens
 import post_tool_use
 import pre_tool_use
-if (ROOT / '.agents/hooks/session_start.py').is_file():
-    import session_start
-else:
-    session_start = None
 import stop_check
 
 
@@ -585,10 +581,7 @@ class HooksConfigAndSessionStartTest(unittest.TestCase):
     def test_hooks_json_structure_and_post_hook_matchers(self):
         config = json.loads((ROOT / '.agents' / 'hooks.json').read_text(encoding='utf-8'))
 
-        session_hooks = config.get('keeva-routing', {}).get('SessionStart', [])
-        session_cmds = [h['command'] for h in session_hooks]
-        if session_hooks:
-            self.assertTrue(any('hooks/session_start.py' in c for c in session_cmds))
+        self.assertFalse(config.get('keeva-routing', {}).get('SessionStart', []))
 
         safety = config['keeva-safety']
         pre_matchers = [g['matcher'] for g in safety['PreToolUse']]
@@ -611,39 +604,11 @@ class HooksConfigAndSessionStartTest(unittest.TestCase):
         self.assertTrue(any('hooks/post_tool_use.py' in c for c in post_cmds))
         self.assertTrue(any('hooks/stop_check.py' in c for c in stop_cmds))
 
-        for cmd in (*session_cmds, *pre_cmds, *post_cmds, *stop_cmds):
+        for cmd in (*pre_cmds, *post_cmds, *stop_cmds):
             script_tokens = [t for t in shlex.split(cmd) if t.startswith('hooks/') and t.endswith('.py')]
             self.assertTrue(script_tokens, f'missing script token in {cmd}')
             for rel in script_tokens:
                 self.assertTrue((ROOT / '.agents' / rel).is_file(), f'missing {rel}')
-
-    def test_session_start_protojson_output_and_error_fallback(self):
-        if not (ROOT / '.agents/hooks/session_start.py').is_file():
-            config = json.loads((ROOT / '.agents/hooks.json').read_text(encoding='utf-8'))
-            self.assertFalse(config.get('keeva-routing', {}).get('SessionStart', []))
-            return
-        valid = _run_hook('hooks/session_start.py', json.dumps({'conversationId': 'conv-1'}))
-        self.assertEqual(valid.returncode, 0)
-        parsed = json.loads(valid.stdout)
-        if (ROOT / '.agents/skills/poteto-mode/SKILL.md').is_file():
-            self.assertEqual(set(parsed.keys()), {'injectSteps'})
-            self.assertEqual(parsed['injectSteps'][0]['systemMessage']['systemMessage'], session_start.ROUTING_MESSAGE)
-        else:
-            self.assertEqual(parsed, {})
-        with tempfile.TemporaryDirectory() as td:
-            synthetic_root = Path(td)
-            self.assertEqual(session_start.evaluate({}, root=synthetic_root), {})
-            _write(synthetic_root, '.agents/skills/poteto-mode/SKILL.md', '# Synthetic skill\n')
-            message = session_start.evaluate({}, root=synthetic_root)['injectSteps'][0]['systemMessage']['systemMessage']
-            self.assertEqual(message, session_start.ROUTING_MESSAGE)
-            self.assertIn('.agents/skills/poteto-mode/SKILL.md', message)
-            self.assertIn('.agents/docs/harness/antigravity.md', message)
-            self.assertIn('.agents/skills/correct/SKILL.md', message)
-            self.assertIn('AGENTS.md', message)
-
-        malformed = _run_hook('hooks/session_start.py', '{not-valid-json')
-        self.assertEqual(malformed.returncode, 0)
-        self.assertEqual(json.loads(malformed.stdout), {})
 
 
 class PreToolUseHookTest(unittest.TestCase):

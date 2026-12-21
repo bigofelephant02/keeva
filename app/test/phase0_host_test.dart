@@ -790,7 +790,6 @@ void main() {
         final approved = await handleCloseRequest(
           host,
           navigator,
-          const PlatformChannel(),
           'sec-req-1',
           CloseScopeView.secondaryWindow,
           canRequestClose: () => true,
@@ -835,7 +834,6 @@ void main() {
         final future = handleCloseRequest(
           host,
           navigator,
-          const PlatformChannel(),
           'req-match',
           CloseScopeView.window,
           canRequestClose: () => true,
@@ -914,7 +912,6 @@ void main() {
         final closeSuccess = handleCloseRequest(
           hostB,
           navB,
-          platformB,
           'sec-cross-ok',
           CloseScopeView.secondaryWindow,
           canRequestClose: () => true,
@@ -943,7 +940,6 @@ void main() {
         final closeFail = handleCloseRequest(
           hostB,
           navB,
-          platformB,
           'sec-cross-fail',
           CloseScopeView.secondaryWindow,
           canRequestClose: () => true,
@@ -1007,7 +1003,6 @@ void main() {
         final pending = handleCloseRequest(
           hostB,
           navB,
-          platformB,
           'sec-unrelated',
           CloseScopeView.secondaryWindow,
           canRequestClose: () => true,
@@ -1043,7 +1038,6 @@ void main() {
         final lostWakeOk = await handleCloseRequest(
           hostB,
           navB,
-          platformB,
           'sec-lost-wake',
           CloseScopeView.secondaryWindow,
           canRequestClose: () => true,
@@ -1059,7 +1053,6 @@ void main() {
         final cancelPending = handleCloseRequest(
           hostB,
           navB,
-          platformB,
           'sec-cancel',
           CloseScopeView.secondaryWindow,
           canRequestClose: () => true,
@@ -1119,7 +1112,6 @@ void main() {
         final approved = await handleCloseRequest(
           spyHost,
           nav,
-          platform,
           'sec-sync-lost',
           CloseScopeView.secondaryWindow,
           canRequestClose: () => true,
@@ -1176,7 +1168,6 @@ void main() {
         final pending = handleCloseRequest(
           host,
           nav,
-          platform,
           'sec-busy-wait',
           CloseScopeView.secondaryWindow,
           canRequestClose: () => allowRequest,
@@ -1236,7 +1227,6 @@ void main() {
         final pending = handleCloseRequestWithNavigator(
           host,
           capturedNav,
-          const PlatformChannel(),
           'settings-route-1',
           CloseScopeView.secondaryWindow,
           canRequestClose: () => true,
@@ -1278,7 +1268,6 @@ void main() {
         final nullResult = await handleCloseRequestWithNavigator(
           host,
           null,
-          platform,
           'nav-null',
           CloseScopeView.secondaryWindow,
           canRequestClose: () => true,
@@ -1315,7 +1304,6 @@ void main() {
         final unmountedPending = handleCloseRequestWithNavigator(
           host,
           routeNav,
-          platform,
           'nav-unmount',
           CloseScopeView.secondaryWindow,
           canRequestClose: () => true,
@@ -1361,7 +1349,6 @@ void main() {
         final pending = handleCloseRequest(
           host,
           navKey,
-          platform,
           'async-mount',
           CloseScopeView.window,
           canRequestClose: () => true,

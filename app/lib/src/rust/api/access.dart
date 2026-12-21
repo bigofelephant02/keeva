@@ -285,7 +285,6 @@ class VaultSummary {
   final String? fileName;
   final String directory;
   final int? kdbxMinor;
-  final KdfKindView? kdf;
   final BigInt? lastOpenedMs;
   final bool readOnly;
   final UnavailableReasonView? unavailableReason;
@@ -301,7 +300,6 @@ class VaultSummary {
     this.fileName,
     required this.directory,
     this.kdbxMinor,
-    this.kdf,
     this.lastOpenedMs,
     required this.readOnly,
     this.unavailableReason,
@@ -319,7 +317,6 @@ class VaultSummary {
       fileName.hashCode ^
       directory.hashCode ^
       kdbxMinor.hashCode ^
-      kdf.hashCode ^
       lastOpenedMs.hashCode ^
       readOnly.hashCode ^
       unavailableReason.hashCode ^
@@ -339,7 +336,6 @@ class VaultSummary {
           fileName == other.fileName &&
           directory == other.directory &&
           kdbxMinor == other.kdbxMinor &&
-          kdf == other.kdf &&
           lastOpenedMs == other.lastOpenedMs &&
           readOnly == other.readOnly &&
           unavailableReason == other.unavailableReason &&

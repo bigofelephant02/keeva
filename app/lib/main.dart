@@ -313,12 +313,12 @@ class _KeevaAppState extends State<KeevaApp> with WidgetsBindingObserver {
   });
   final _presentation = WindowPresentationSync();
   final _mainRoutes = ShellRouteTracker();
-  var _prefs = vault.appSettings();
+  var _prefs = vault.settingsProjection();
   late var _appearance = readAppearance(_prefs);
 
   void _sync() {
     if (!mounted) return;
-    final prefs = vault.appSettings();
+    final prefs = vault.settingsProjection();
     final next = readAppearance(prefs);
     final updateTimers =
         prefs.idleTimeout != _prefs.idleTimeout ||

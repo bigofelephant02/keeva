@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从 design/tokens.json 与 design/glyphs.json 生成 Flutter 令牌、图标、macOS 设置窗口尺寸与 Chrome 扩展主题产物。
+"""从 design/tokens.json 与 design/glyphs.json 生成 Flutter 令牌、图标与 Chrome 扩展主题产物。
 用法：python3 tools/gen_tokens.py [--check]"""
 import base64, json, shutil, subprocess, sys
 import xml.etree.ElementTree as ET
@@ -8,7 +8,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'design/tokens.json'
 GLYPHS = ROOT / 'design/glyphs.json'
 OUT = ROOT / 'app/lib/theme/tokens.g.dart'
-SETTINGS_SWIFT = ROOT / 'app/macos/Runner/SettingsWindowTokens.g.swift'
 CHROME_CSS = ROOT / 'extensions/chrome/ui.css'
 CHROME_ASSETS = ROOT / 'extensions/chrome/ui_assets.g.js'
 CHROME_BRAND = ROOT / 'extensions/chrome/brand.png'
@@ -145,7 +144,7 @@ def dart(t, variants):
     o.append('  static const touch = KControlMetrics._(' + ' '.join(f'{k}: {num(v)},' for k, v in h.items()) + ');')
     o.append('}')
     def font_weight(value):
-        return f'FontWeight.w{value}' if value % 100 == 0 else f'FontWeight({value})'
+        return f'FontWeight.w{value}'
 
     ty = t['type']
     o += ['/// 字号 / 行高 / 字重。', 'class KTypeRole {', '  const KTypeRole(this.size, this.line, this.weight);',
@@ -269,17 +268,6 @@ def glyph_shapes(name, body):
     visit(ET.fromstring(f'<g>{body}</g>'), {}, strokes, fills)
     return strokes, fills
 
-def settings_window_swift(t):
-    window = t['window']
-    return f"""// Generated from design/tokens.json. Run make tokens to update.
-import Foundation
-
-enum SettingsWindowTokens {{
-  static let initial = NSSize(width: {window['settingsWidth']}, height: {window['settingsHeight']})
-  static let minimum = NSSize(width: {window['settingsMinWidth']}, height: {window['settingsMinHeight']})
-}}
-"""
-
 def theme_palettes(t, variants):
     return {'ocean': {mode: variants[mode] for mode in ('light', 'dark')}, **{
         style: {mode: variants[style + mode.capitalize()] for mode in ('light', 'dark')}
@@ -357,7 +345,7 @@ def main(argv=None):
     text, n = dart(t, variants)
     chrome_css = chrome_css_text(t, variants)
     outputs = ((ROOT / 'app/lib/ui/glyphs.g.dart', shared_glyphs(glyph_data)),
-               (OUT, text), (SETTINGS_SWIFT, settings_window_swift(t)),
+               (OUT, text),
                (CHROME_CSS, chrome_css),
                (CHROME_ASSETS, chrome_assets_js(t, variants, chrome_css)))
     if '--check' in args:
@@ -367,7 +355,7 @@ def main(argv=None):
     else:
         for path, value in outputs:
             path.write_text(value, encoding='utf-8')
-        print(f'wrote {OUT.relative_to(ROOT)} ({n} color roles x {len(variants)} + size tokens), glyphs, settings window sizes and Chrome extension assets')
+        print(f'wrote {OUT.relative_to(ROOT)} ({n} color roles x {len(variants)} + size tokens), glyphs and Chrome extension assets')
 
 
 if __name__ == '__main__':

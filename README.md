@@ -173,5 +173,5 @@ make test-interop
 | [`vendor/keepass/`](vendor/keepass/) | Patched `keepass-rs` with bounded parsing limits |
 | [`design/`](design/) | [Design tokens](design/tokens.json), [icon glyph definitions](design/glyphs.json), and brand mark |
 | [`installer/`](installer/) | Shared macOS and Windows installer metadata and contract specification |
-| [`tools/`](tools/) | Token generator, architecture and UI static checks, and macOS, Windows, and Android signing or packaging scripts |
+| [`tools/`](tools/) | Token generator, architecture and UI static checks, and macOS and Windows signing or packaging scripts |
 | [`AGENTS.md`](AGENTS.md) | Repository rules and safety boundaries |

@@ -181,20 +181,18 @@ class KNavigationItem extends StatelessWidget {
     super.key,
     required this.label,
     this.subtitle,
-    this.glyph,
-    this.actionGlyph,
+    required this.glyph,
     required this.iconFill,
     required this.iconInk,
     required this.onPressed,
     this.selected = false,
     this.drillIn = false,
     this.focusNode,
-  }) : assert((glyph == null) != (actionGlyph == null));
+  });
 
   final String label;
   final String? subtitle;
-  final IdentityGlyph? glyph;
-  final Glyph? actionGlyph;
+  final IdentityGlyph glyph;
   final Color iconFill, iconInk;
   final VoidCallback? onPressed;
   final bool selected, drillIn;
@@ -228,9 +226,11 @@ class KNavigationItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(KRadius.navigationMark),
         ),
         child: Center(
-          child: glyph != null
-              ? IdentityGlyphIcon(glyph!, size: ui.metrics.icon, color: iconInk)
-              : GlyphIcon(actionGlyph!, size: ui.metrics.icon, color: iconInk),
+          child: IdentityGlyphIcon(
+            glyph,
+            size: ui.metrics.icon,
+            color: iconInk,
+          ),
         ),
       ),
     );

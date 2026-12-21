@@ -316,9 +316,6 @@ class KeevaAutofillService : AutofillService() {
     }
 
     companion object {
-        internal val requestCodeSeq: AtomicInteger
-            get() = FillPendingIntentAllocator.requestCodeSeq
-
         internal fun nextRequestCode(): Int = FillPendingIntentAllocator.nextRequestCode()
     }
 }

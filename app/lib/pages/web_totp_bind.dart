@@ -23,7 +23,6 @@ class WebTotpBindDialog extends StatefulWidget {
     required this.host,
     required this.onClose,
     this.readBind,
-    this.canSaveBind,
     this.now,
   });
 
@@ -31,7 +30,6 @@ class WebTotpBindDialog extends StatefulWidget {
   final EffectHost host;
   final VoidCallback onClose;
   final WebTotpBindView? Function()? readBind;
-  final bool Function(WebTotpBindConfirmInput input)? canSaveBind;
   final DateTime Function()? now;
 
   @override
@@ -88,8 +86,7 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
 
   bool _canSaveFor(WebTotpBindConfirmInput? input) {
     if (_busy || !_pending || !_view.canSave || input == null) return false;
-    return widget.canSaveBind?.call(input) ??
-        autofillCanSaveWebTotpBind(input: input);
+    return autofillCanSaveWebTotpBind(input: input);
   }
 
   @override
@@ -171,8 +168,7 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
       _saving = save;
     });
     try {
-      final task = save ? widget.host.run(action()) : widget.host.run(action());
-      final events = await task;
+      final events = await widget.host.run(action());
       if (!mounted) return;
       if (saveResult(events) case SaveEventView_Failed(:final issue)) {
         _toast(draftSaveIssueText(issue));

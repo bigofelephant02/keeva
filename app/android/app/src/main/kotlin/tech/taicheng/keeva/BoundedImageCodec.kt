@@ -81,33 +81,6 @@ internal fun validateEncodedBudget(bytes: ByteArray, maxBytes: Long): ByteArray 
     return bytes
 }
 
-internal fun lumaPlaneToGrayscaleArgb(
-    luma: ByteArray,
-    width: Int,
-    height: Int,
-    rowStride: Int,
-    pixelStride: Int,
-): IntArray {
-    if (width <= 0 || height <= 0 || rowStride < width || pixelStride <= 0) {
-        throw ImageReadException("failed")
-    }
-    ensureJvmPixelBudgetSafe(width, height)
-    val out = IntArray(width * height)
-    for (row in 0 until height) {
-        val rowOffset = row * rowStride
-        val dstOffset = row * width
-        for (col in 0 until width) {
-            val index = rowOffset + col * pixelStride
-            if (index >= luma.size) {
-                throw ImageReadException("failed")
-            }
-            val gray = luma[index].toInt() and 0xFF
-            out[dstOffset + col] = (0xFF shl 24) or (gray shl 16) or (gray shl 8) or gray
-        }
-    }
-    return out
-}
-
 internal fun effectiveRotatedSize(
     width: Int,
     height: Int,

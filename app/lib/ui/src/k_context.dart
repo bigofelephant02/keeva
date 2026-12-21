@@ -7,7 +7,7 @@ enum KInput { pointer, touch }
 
 /// 组件读取 token 的唯一入口。
 class KUi {
-  KUi._(this.context, this.input, this._theme, this._tokens);
+  KUi._(this.context, this._input, this._theme, this._tokens);
 
   factory KUi.of(BuildContext context) {
     final theme = Theme.of(context);
@@ -21,7 +21,7 @@ class KUi {
   }
 
   final BuildContext context;
-  final KInput input;
+  final KInput _input;
   final ThemeData _theme;
   final KeevaTokens _tokens;
 
@@ -50,7 +50,7 @@ class KUi {
   Color get workspaceSheen =>
       _workspaceHighlight(liquidTone.workspaceSheenAlpha);
 
-  bool get touch => input == KInput.touch;
+  bool get touch => _input == KInput.touch;
   KControlMetrics get metrics =>
       touch ? KControlMetrics.touch : KControlMetrics.pointer;
   KTypeScale get type => touch ? KTypeScale.touch : KTypeScale.pointer;
