@@ -248,6 +248,7 @@ export function createRouter(browser, broker, channel, readAppearance, { probeTo
   }
 
   return {
+    connect: port => broker.attachPasskey(port),
     message,
     navigate,
     scanTotp,

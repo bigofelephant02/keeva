@@ -3,12 +3,13 @@
 #[path = "../../../../crates/keeva_core/tests/support/mod.rs"]
 mod support;
 
+use keepass::{Database, DatabaseKey, config::KdfConfig, db::fields};
 use keeva_core::{
-    AccessIntent, AccessPhase, Core, Effect, Reply, WebTotpBindConfirm, WebTotpBindPhase,
-    WebTotpBindTarget, Zeroizing, workspace::Scope,
+    AccessIntent, AccessPhase, Core, Effect, PasskeyCreateConfirm, PasskeyCreateTarget, Reply,
+    WebPasskeyCreatePhase, WebTotpBindConfirm, WebTotpBindPhase, WebTotpBindTarget, Zeroizing,
+    workspace::Scope,
 };
 use keeva_platform::LocalIpcEvent;
-use keepass::{Database, DatabaseKey, config::KdfConfig, db::fields};
 use serde_json::{Value, json};
 use std::{
     collections::VecDeque,
@@ -436,4 +437,188 @@ fn extension_binds_web_totp_through_authenticated_save_and_unique_continuation()
     assert!(fixture.core.autofill_view().client_ids.len() == 1);
     assert!(fixture.core.access_view().phase == AccessPhase::Locked);
     assert!(fixture.core.web_totp_bind_view(NOW as i64).is_none());
+}
+
+fn confirm_web_passkey_create(fixture: &mut Fixture, session: &str) -> Value {
+    let view = fixture
+        .core
+        .web_passkey_create_view()
+        .expect("pending passkey confirmation");
+    assert!(matches!(view.phase, WebPasskeyCreatePhase::PendingConfirm));
+    assert_eq!(view.session, session);
+    let original = Zeroizing::new(
+        fixture
+            .platform
+            .file_bytes(WEB_TOTP_VAULT)
+            .unwrap()
+            .to_vec(),
+    );
+    let mut save = AuthenticatedBindSave::new(fixture.core.confirm_web_passkey_create(
+        PasskeyCreateConfirm {
+            session_id: view.session_id.clone(),
+            target: PasskeyCreateTarget::NewLogin {
+                title: "Synthetic passkey login".into(),
+                username: view.prefill_username,
+                url: view.prefill_url,
+            },
+            overwrite_confirmed: false,
+        },
+    ));
+    let read = save.next_file(fixture);
+    assert!(matches!(read, Effect::ReadFile { .. }));
+    assert!(
+        fixture.platform.sent_frames.is_empty(),
+        "no registration before source authentication"
+    );
+    save.execute(fixture, read);
+    let replace = save.next_file(fixture);
+    assert!(matches!(replace, Effect::AtomicReplace { .. }));
+    assert!(
+        fixture.platform.sent_frames.is_empty(),
+        "no registration before publication"
+    );
+    assert_eq!(
+        fixture.platform.file_bytes(WEB_TOTP_VAULT),
+        Some(original.as_slice())
+    );
+    save.execute(fixture, replace);
+    let readback = save.next_file(fixture);
+    assert!(matches!(readback, Effect::ReadFile { .. }));
+    assert!(
+        fixture.platform.sent_frames.is_empty(),
+        "no registration before authenticated readback"
+    );
+    assert_eq!(
+        entries(&fixture.core, session, &Scope::All).unwrap().len(),
+        1
+    );
+    save.execute(fixture, readback);
+    save.finish(fixture);
+    let completed = fixture.core.web_passkey_create_view().unwrap();
+    assert_eq!(completed.session_id, view.session_id);
+    let WebPasskeyCreatePhase::Completed { entry, .. } = completed.phase else {
+        panic!("authenticated readback must complete registration");
+    };
+    let detail = fixture.core.workspace_entry(session, &entry).unwrap();
+    assert_eq!(detail.passkey.as_ref().unwrap().rp_id, "example.com");
+    assert_eq!(
+        entries(&fixture.core, session, &Scope::All).unwrap().len(),
+        2
+    );
+    let mut published = fixture.platform.file_bytes(WEB_TOTP_VAULT).unwrap();
+    assert_ne!(published, original.as_slice());
+    let database =
+        Database::open(&mut published, DatabaseKey::new().with_password(PASSWORD)).unwrap();
+    let root = database.root();
+    assert!(root.entries().any(|entry| {
+        keeva_core::passkey::read_summary(&entry)
+            .is_some_and(|summary| summary.rp_id == "example.com")
+    }));
+    json!({ "saveStages": true, "readbackVerified": true, "persistedPasskey": true })
+}
+
+#[test]
+fn extension_creates_verifies_and_asserts_passkey() {
+    let (mut fixture, session, _) = unlocked_web_totp_fixture();
+    drive(
+        &fixture.core,
+        &mut fixture.platform,
+        fixture.core.autofill_set_enabled(true),
+        NOW,
+    );
+    let connection = fixture.platform.connect("ipc.sock").unwrap();
+    drive(
+        &fixture.core,
+        &mut fixture.platform,
+        fixture.core.autofill_local_event(
+            LocalIpcEvent::Connected {
+                connection_id: connection.clone(),
+                peer: "synthetic-helper".into(),
+            },
+            NOW,
+        ),
+        NOW,
+    );
+    let client = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../crates/keeva_core/tests/chrome/passkey_extension.mjs");
+    let mut child = Command::new("node")
+        .arg(client)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("start Node passkey extension test client");
+    let mut input = child.stdin.take().unwrap();
+    let mut completed = false;
+    let mut confirmed = false;
+    for line in BufReader::new(child.stdout.take().unwrap()).lines() {
+        let message: Value = serde_json::from_str(&line.unwrap()).unwrap();
+        let mut checks = json!({});
+        let reply = match message["op"].as_str().unwrap() {
+            "packet" => Some(fixture.core.autofill_local_event(
+                LocalIpcEvent::Message {
+                    connection_id: connection.clone(),
+                    bytes: Zeroizing::new(serde_json::to_vec(&message["frame"]).unwrap()),
+                },
+                NOW,
+            )),
+            "approve" => {
+                let prompt = fixture
+                    .core
+                    .autofill_view()
+                    .pairing
+                    .expect("native pairing prompt");
+                Some(
+                    fixture
+                        .core
+                        .autofill_decide_pairing(&prompt.pairing_id, true),
+                )
+            }
+            "confirm_create" => {
+                assert!(!confirmed, "registration may save only once");
+                checks = confirm_web_passkey_create(&mut fixture, &session);
+                confirmed = true;
+                None
+            }
+            "lock" => {
+                assert!(confirmed);
+                assert!(matches!(
+                    fixture.core.web_passkey_create_view().unwrap().phase,
+                    WebPasskeyCreatePhase::PendingConfirm
+                ));
+                Some(fixture.core.lock())
+            }
+            "done" => {
+                completed = true;
+                break;
+            }
+            _ => panic!("unknown passkey fixture operation"),
+        };
+        if let Some(reply) = reply {
+            drive(&fixture.core, &mut fixture.platform, reply, NOW);
+        }
+        let frames: Vec<Value> = fixture
+            .platform
+            .sent_frames
+            .drain(..)
+            .map(|(id, bytes)| {
+                assert_eq!(id, connection);
+                serde_json::from_slice(&bytes).unwrap()
+            })
+            .collect();
+        serde_json::to_writer(&mut input, &json!({ "frames": frames, "checks": checks })).unwrap();
+        writeln!(input).unwrap();
+        input.flush().unwrap();
+    }
+    drop(input);
+    assert!(
+        child.wait().unwrap().success(),
+        "passkey extension client failed"
+    );
+    assert!(
+        completed && confirmed,
+        "passkey assertions did not complete"
+    );
+    assert_eq!(fixture.core.autofill_view().client_ids.len(), 1);
+    assert!(fixture.core.access_view().phase == AccessPhase::Locked);
+    assert!(fixture.core.web_passkey_create_view().is_none());
 }

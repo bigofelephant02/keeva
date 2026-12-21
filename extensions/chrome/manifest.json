@@ -3,7 +3,7 @@
   "name": "Keeva",
   "description": "从 Keeva 选择账号，填写登录表单或验证码",
   "version": "1.0.0",
-  "minimum_chrome_version": "106",
+  "minimum_chrome_version": "111",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA9ts/O8iFyxgQW9Sz+4hG4OxFTFWOwHASEUVe6mRJ6k5IPmGzIP8o2PZaY2uIfJUP42vqfm3zfPb7cAK15fbtiqMTUD/RerC11sn20sxBWhY0FzyW8VbF9vqMDg3z/mzwxs7IJCjKtYOTWyEcPXqtH3bWhtJj351fY6aU4GCO5zp+HeaHO2Ek25autlNVxHOD+cA9tYLxNBYef1mwaXeL9qbfQrF0wmVSYifhh/PwIvugi0fqL/Ff+01oxZk5U5dcTOvOSdfW5L2dVmOEHD1l1G2YkUcI67YPmZzByPpXEBKNuOjNdusJTjvTVJ/+TamtOjKJhMs18btasqxtPaPPcwIDAQAB",
   "permissions": ["nativeMessaging", "storage", "webNavigation", "activeTab"],
   "background": {"service_worker": "worker.mjs", "type": "module"},
@@ -13,6 +13,8 @@
   "content_security_policy": {"extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'"},
   "content_scripts": [
     {"matches": ["http://*/*", "https://*/*"], "js": ["ui_assets.g.js", "forms.js", "ui_views.js", "ui.js", "content_dom.js", "qr_dom.js", "content.js"], "all_frames": true, "run_at": "document_idle"},
-    {"matches": ["http://*/*", "https://*/*"], "js": ["attest.js"], "all_frames": false, "run_at": "document_start"}
+    {"matches": ["http://*/*", "https://*/*"], "js": ["attest.js"], "all_frames": false, "run_at": "document_start"},
+    {"matches": ["https://*/*", "http://localhost/*"], "js": ["passkey_bridge.js"], "all_frames": false, "run_at": "document_start"},
+    {"matches": ["https://*/*", "http://localhost/*"], "js": ["passkey_page.js"], "world": "MAIN", "all_frames": false, "run_at": "document_start"}
   ]
 }

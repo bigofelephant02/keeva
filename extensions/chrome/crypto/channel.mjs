@@ -172,6 +172,11 @@ export class NativeChannel {
   async webTotpUnlock(payload) { return this.#readyConnection().webTotpUnlock(payload); }
   async awaitWebTotp(requestId) { return this.#readyConnection().awaitWebTotp(requestId); }
   async webTotpFillResult(payload) { return this.#readyConnection().webTotpFillResult(payload); }
+  async passkeyAssertQuery(payload) { return this.#readyConnection().passkeyAssertQuery(payload); }
+  async passkeyAssertSign(payload) { return this.#readyConnection().passkeyAssertSign(payload); }
+  async passkeyCreateBegin(payload) { return this.#readyConnection().passkeyCreateBegin(payload); }
+  async passkeyUnlock(payload) { return this.#readyConnection().passkeyUnlock(payload); }
+  async awaitPasskey(requestId) { return this.#readyConnection().awaitPasskey(requestId); }
 
   async cancel(requestId) {
     this.#attempt?.connection?.cancel(requestId);

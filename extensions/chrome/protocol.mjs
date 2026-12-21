@@ -7,7 +7,7 @@ export const CHUNK_BYTES = 32768;
 export const MAX_CHUNKS = 64;
 export const MAX_URL_BYTES = 2048;
 export const MAX_EDGE_PX = 2048;
-export const CAPABILITY_MASK = 31;
+export const CAPABILITY_MASK = 63;
 
 export const CONNECT_TIMEOUT_MS = 15000;
 export const ENROLLMENT_TIMEOUT_MS = 90000;

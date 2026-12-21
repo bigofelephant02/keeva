@@ -1,5 +1,6 @@
 import { FIELDS_BY_SET, REQUEST_LIFETIME_MS } from './protocol.mjs';
 import { WebTotpBroker } from './web_totp_broker.mjs';
+import { PasskeyBroker } from './passkey_broker.mjs';
 import {
   cancelPairing,
   cancelled,
@@ -19,6 +20,7 @@ export class AutofillBroker {
     this.onWebTotp = onWebTotp;
     this.browser = browser;
     this.channel = channel;
+    this.passkeyBroker = new PasskeyBroker(browser, channel);
     this.requests = new Map();
     this.hints = new Map();
     this.webTotpBroker = new WebTotpBroker(browser, channel, {
@@ -28,6 +30,8 @@ export class AutofillBroker {
       connectionView,
     });
   }
+
+  attachPasskey(port) { return this.passkeyBroker.attach(port); }
 
   get webTotp() {
     return this.webTotpBroker.webTotp;
@@ -53,6 +57,7 @@ export class AutofillBroker {
   }
 
   invalidate(preserveRequestId) {
+    this.passkeyBroker.invalidate(preserveRequestId);
     if (this.webTotp?.id !== preserveRequestId) this.cancelWebTotp();
     for (const req of this.requests.values()) this.drop(req);
     for (const hint of this.hints.values()) clearTimeout(hint.timer);
@@ -60,6 +65,7 @@ export class AutofillBroker {
   }
 
   navigate(tabId, frameId, url) {
+    this.passkeyBroker.navigate(tabId, frameId);
     const binding = this.webTotp;
     if (binding?.context.tabId === tabId && (!frameId || frameId === binding.context.frameId))
       this.cancelWebTotp();
