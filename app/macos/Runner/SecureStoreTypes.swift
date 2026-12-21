@@ -110,7 +110,7 @@ final class LABiometricAuthContext: BiometricAuthContext {
   }
 
   var evaluatedPolicyDomainState: Data? {
-    context.evaluatedPolicyDomainState
+    context.domainState.biometry.stateHash
   }
 
   var biometryType: LABiometryType {
