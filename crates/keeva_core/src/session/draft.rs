@@ -33,7 +33,7 @@ use zeroize::Zeroizing;
 use super::{Core, FileIdentity, Token, Unlocked};
 use crate::remote::RemoteVersion;
 use attachments::Uploads;
-use model::TotpEdit;
+use model::{PasskeyEdit, TotpEdit};
 
 const MAX_DRAFT_BYTES: usize = 1024 * 1024;
 // Leave room for the active form and its nearest history steps.
@@ -372,9 +372,10 @@ struct Payload {
     initial_form: [u8; 32],
     form: Form,
     totp: TotpEdit,
+    passkey: PasskeyEdit,
     history: History,
     accepted: Option<Accepted>,
-    /// Encoded bytes of `form` plus `totp`; cached, never serialized.
+    /// Encoded bytes of `form` plus `totp` and `passkey`; cached, never serialized.
     #[serde(skip)]
     pair_bytes: usize,
 }
@@ -382,11 +383,13 @@ struct Payload {
 impl Payload {
     fn new(form: Form) -> Result<Self, Error> {
         let totp = TotpEdit::Unchanged;
-        let pair_bytes = pair_len(&form, &totp)?;
+        let passkey = PasskeyEdit::Unchanged;
+        let pair_bytes = pair_len(&form, &totp, &passkey)?;
         Ok(Self {
-            initial_form: form.fingerprint(&totp)?,
+            initial_form: form.fingerprint(&totp, &passkey)?,
             form,
             totp,
+            passkey,
             history: History::default(),
             accepted: None,
             pair_bytes,
@@ -433,6 +436,7 @@ impl Payload {
         Snapshot {
             form: Shared::new(self.form.clone()),
             totp: Shared::new(self.totp.clone()),
+            passkey: Shared::new(self.passkey.clone()),
             pair_bytes: self.pair_bytes,
         }
     }
@@ -454,14 +458,18 @@ impl Payload {
                         && previous.field == input.field
                 })
         });
-        let changed = *before.form != self.form || *before.totp != self.totp;
+        let changed = *before.form != self.form
+            || *before.totp != self.totp
+            || *before.passkey != self.passkey;
         let mut remember_input = changed || grouped;
         if changed {
-            self.pair_bytes = pair_len(&self.form, &self.totp)?;
+            self.pair_bytes = pair_len(&self.form, &self.totp, &self.passkey)?;
             if !grouped {
                 self.history.undo.push_back(before);
             } else if self.history.undo.back().is_some_and(|checkpoint| {
-                *checkpoint.form == self.form && *checkpoint.totp == self.totp
+                *checkpoint.form == self.form
+                    && *checkpoint.totp == self.totp
+                    && *checkpoint.passkey == self.passkey
             }) {
                 self.history.undo.pop_back();
                 remember_input = false;
@@ -490,6 +498,10 @@ impl Payload {
         to.push_back(Snapshot {
             form: Shared::new(std::mem::replace(&mut self.form, snapshot.form.take())),
             totp: Shared::new(std::mem::replace(&mut self.totp, snapshot.totp.take())),
+            passkey: Shared::new(std::mem::replace(
+                &mut self.passkey,
+                snapshot.passkey.take(),
+            )),
             pair_bytes: std::mem::replace(&mut self.pair_bytes, snapshot.pair_bytes),
         });
         self.history.previous_input = None;
@@ -540,13 +552,14 @@ impl<T: Serialize> Serialize for Shared<T> {
 struct Snapshot {
     form: Shared<Form>,
     totp: Shared<TotpEdit>,
-    /// Encoded bytes of `form` plus `totp`; cached, never serialized.
+    passkey: Shared<PasskeyEdit>,
+    /// Encoded bytes of `form` plus `totp` and `passkey`; cached, never serialized.
     #[serde(skip)]
     pair_bytes: usize,
 }
 
-/// Bytes of the JSON object wrapping a snapshot: `{"form":` `,"totp":` `}`.
-const SNAPSHOT_FRAME_BYTES: usize = 17;
+/// Bytes of the JSON object wrapping a snapshot: `{"form":` `,"totp":` `,"passkey":` `}`.
+const SNAPSHOT_FRAME_BYTES: usize = 28;
 
 #[derive(Clone, Default, Serialize)]
 struct History {
@@ -696,15 +709,16 @@ pub(super) fn counted_len(value: &impl Serialize, limit: usize) -> Result<usize,
     Ok(counter.length)
 }
 
-/// Encoded bytes of the form and TOTP edit; bounded like a `(form, totp)` pair.
-fn pair_len(form: &Form, totp: &TotpEdit) -> Result<usize, Error> {
+/// Encoded bytes of the form, TOTP edit, and passkey edit.
+fn pair_len(form: &Form, totp: &TotpEdit, passkey: &PasskeyEdit) -> Result<usize, Error> {
     let form_bytes = counted_len(form, MAX_DRAFT_BYTES)?;
     let totp_bytes = counted_len(totp, MAX_DRAFT_BYTES)?;
-    // A JSON pair adds `[`, `,` and `]`.
-    if form_bytes + totp_bytes + 3 > MAX_DRAFT_BYTES {
+    let passkey_bytes = counted_len(passkey, MAX_DRAFT_BYTES)?;
+    // A JSON 3-tuple adds `[`, `,`, `,`, and `]`.
+    if form_bytes + totp_bytes + passkey_bytes + 4 > MAX_DRAFT_BYTES {
         return Err(Error::Limit);
     }
-    Ok(form_bytes + totp_bytes)
+    Ok(form_bytes + totp_bytes + passkey_bytes)
 }
 
 impl Payload {
@@ -917,6 +931,7 @@ impl Store {
                 payload.form.apply(
                     change,
                     &mut payload.totp,
+                    &mut payload.passkey,
                     is_new,
                     |group| editable_group(database, group),
                     || known_tags,
@@ -981,7 +996,8 @@ impl Store {
         let version = record.binding.version.checked_add(1).ok_or(Error::Limit)?;
         let binding = Binding {
             version,
-            dirty: payload.form.fingerprint(&payload.totp)? != payload.initial_form,
+            dirty: payload.form.fingerprint(&payload.totp, &payload.passkey)?
+                != payload.initial_form,
             ..record.binding.clone()
         };
         loop {

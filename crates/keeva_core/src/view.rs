@@ -159,6 +159,7 @@ pub struct EntryDetail {
     pub tags: Vec<String>,
     /// 备注明文；受保护或不存在时为 None。
     pub notes: Option<String>,
+    pub passkey: Option<crate::passkey::PasskeySummary>,
     pub created_at: Option<i64>,
     pub modified_at: Option<i64>,
 }
@@ -219,6 +220,7 @@ pub(crate) fn otp_config(name: &str) -> bool {
 
 pub(crate) fn reserved_field(name: &str) -> bool {
     otp_config(name)
+        || crate::passkey::is_passkey_field(name)
         || name.eq_ignore_ascii_case("Keeva.Type")
         || name.eq_ignore_ascii_case("Keeva.Icon")
 }
@@ -254,6 +256,7 @@ pub(crate) fn entry_detail(e: &EntryRef<'_>) -> EntryDetail {
         fields,
         tags: e.tags.clone(),
         notes: plain(e.fields.get(keepass::db::fields::NOTES)),
+        passkey: crate::passkey::read_summary(e),
         created_at: e.times.creation.map(|t| t.and_utc().timestamp()),
         modified_at: e.times.last_modification.map(|t| t.and_utc().timestamp()),
     }
@@ -284,7 +287,13 @@ mod tests {
     #[test]
     fn internal_fields_cannot_be_listed_or_revealed_in_any_case() {
         let mut db = Database::new();
-        let names = ["kEeVa.tYpE", "KEEVA FIELD", "kEeVa.iCoN"];
+        let names = [
+            "kEeVa.tYpE",
+            "KEEVA FIELD",
+            "kEeVa.iCoN",
+            "kpex_passkey_private_key_pem",
+            "KPEX_PASSKEY_RELYING_PARTY",
+        ];
         let id = {
             let mut root = db.root_mut();
             let mut entry = root.add_entry();
@@ -295,7 +304,7 @@ mod tests {
         };
         let entry = db.entry(id).unwrap();
         let detail = entry_detail(&entry);
-        for name in [names[0], names[2]] {
+        for name in [names[0], names[2], names[3], names[4]] {
             assert!(!detail.fields.iter().any(|field| field.key == name));
             assert_eq!(field_text(&entry, name).err(), Some(OpenError::NoSuchItem));
         }
