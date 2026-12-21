@@ -20,7 +20,21 @@ import 'workspace_transfer.dart';
 part 'passkey.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `decode_b64url_32`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
+
+WebPasskeyCreateView? autofillWebPasskeyCreateView() =>
+    RustLib.instance.api.crateApiPasskeyAutofillWebPasskeyCreateView();
+
+ReplyView autofillConfirmWebPasskeyCreate({
+  required PasskeyCreateConfirmInput input,
+}) => RustLib.instance.api.crateApiPasskeyAutofillConfirmWebPasskeyCreate(
+  input: input,
+);
+
+ReplyView autofillCancelWebPasskeyCreate({required String sessionId}) => RustLib
+    .instance
+    .api
+    .crateApiPasskeyAutofillCancelWebPasskeyCreate(sessionId: sessionId);
 
 PasskeyAssertQueryResultView passkeyQueryAssert({
   required PasskeyRequestContextView request,
@@ -317,4 +331,98 @@ enum PasskeySessionErrorView {
   saveFailed,
   readbackUncertain,
   unavailable,
+}
+
+@freezed
+sealed class WebPasskeyCreatePhaseView with _$WebPasskeyCreatePhaseView {
+  const WebPasskeyCreatePhaseView._();
+
+  const factory WebPasskeyCreatePhaseView.pendingConfirm() =
+      WebPasskeyCreatePhaseView_PendingConfirm;
+  const factory WebPasskeyCreatePhaseView.saving() =
+      WebPasskeyCreatePhaseView_Saving;
+  const factory WebPasskeyCreatePhaseView.readbackUncertain() =
+      WebPasskeyCreatePhaseView_ReadbackUncertain;
+  const factory WebPasskeyCreatePhaseView.completed({
+    required String entryId,
+    required String groupId,
+  }) = WebPasskeyCreatePhaseView_Completed;
+  const factory WebPasskeyCreatePhaseView.failed({
+    required PasskeySessionErrorView error,
+  }) = WebPasskeyCreatePhaseView_Failed;
+}
+
+class WebPasskeyCreateView {
+  final String sessionId;
+  final String requestId;
+  final String session;
+  final String rpId;
+  final String rpName;
+  final String originLabel;
+  final String username;
+  final String? userDisplayName;
+  final String prefillTitle;
+  final String prefillUsername;
+  final String prefillUrl;
+  final List<PasskeyCreateCandidateView> candidates;
+  final WebPasskeyCreatePhaseView phase;
+  final bool canSave;
+  final PasskeyBlockReasonView? blockReason;
+
+  const WebPasskeyCreateView({
+    required this.sessionId,
+    required this.requestId,
+    required this.session,
+    required this.rpId,
+    required this.rpName,
+    required this.originLabel,
+    required this.username,
+    this.userDisplayName,
+    required this.prefillTitle,
+    required this.prefillUsername,
+    required this.prefillUrl,
+    required this.candidates,
+    required this.phase,
+    required this.canSave,
+    this.blockReason,
+  });
+
+  @override
+  int get hashCode =>
+      sessionId.hashCode ^
+      requestId.hashCode ^
+      session.hashCode ^
+      rpId.hashCode ^
+      rpName.hashCode ^
+      originLabel.hashCode ^
+      username.hashCode ^
+      userDisplayName.hashCode ^
+      prefillTitle.hashCode ^
+      prefillUsername.hashCode ^
+      prefillUrl.hashCode ^
+      candidates.hashCode ^
+      phase.hashCode ^
+      canSave.hashCode ^
+      blockReason.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WebPasskeyCreateView &&
+          runtimeType == other.runtimeType &&
+          sessionId == other.sessionId &&
+          requestId == other.requestId &&
+          session == other.session &&
+          rpId == other.rpId &&
+          rpName == other.rpName &&
+          originLabel == other.originLabel &&
+          username == other.username &&
+          userDisplayName == other.userDisplayName &&
+          prefillTitle == other.prefillTitle &&
+          prefillUsername == other.prefillUsername &&
+          prefillUrl == other.prefillUrl &&
+          candidates == other.candidates &&
+          phase == other.phase &&
+          canSave == other.canSave &&
+          blockReason == other.blockReason;
 }

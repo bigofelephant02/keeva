@@ -1,4 +1,4 @@
-//! Safe FRB projection for Android passkey picker flows.
+//! Safe FRB projections for Android and desktop browser passkey flows.
 //! Private keys and signed WebAuthn response payloads never cross this boundary.
 
 use std::fmt;
@@ -390,6 +390,111 @@ impl From<PasskeyCreateConfirmInput> for PasskeyCreateConfirm {
     }
 }
 
+#[derive(Clone, PartialEq, Eq)]
+pub enum WebPasskeyCreatePhaseView {
+    PendingConfirm,
+    Saving,
+    ReadbackUncertain,
+    Completed { entry_id: String, group_id: String },
+    Failed { error: PasskeySessionErrorView },
+}
+
+impl fmt::Debug for WebPasskeyCreatePhaseView {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::PendingConfirm => f.write_str("PendingConfirm"),
+            Self::Saving => f.write_str("Saving"),
+            Self::ReadbackUncertain => f.write_str("ReadbackUncertain"),
+            Self::Completed { .. } => f.write_str("Completed"),
+            Self::Failed { error } => f.debug_struct("Failed").field("error", error).finish(),
+        }
+    }
+}
+
+impl From<keeva_core::WebPasskeyCreatePhase> for WebPasskeyCreatePhaseView {
+    fn from(phase: keeva_core::WebPasskeyCreatePhase) -> Self {
+        match phase {
+            keeva_core::WebPasskeyCreatePhase::PendingConfirm => Self::PendingConfirm,
+            keeva_core::WebPasskeyCreatePhase::Saving => Self::Saving,
+            keeva_core::WebPasskeyCreatePhase::ReadbackUncertain => Self::ReadbackUncertain,
+            keeva_core::WebPasskeyCreatePhase::Completed { entry, group } => Self::Completed {
+                entry_id: entry,
+                group_id: group,
+            },
+            keeva_core::WebPasskeyCreatePhase::Failed { error } => Self::Failed {
+                error: error.into(),
+            },
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct WebPasskeyCreateView {
+    pub session_id: String,
+    pub request_id: String,
+    pub session: String,
+    pub rp_id: String,
+    pub rp_name: String,
+    pub origin_label: String,
+    pub username: String,
+    pub user_display_name: Option<String>,
+    pub prefill_title: String,
+    pub prefill_username: String,
+    pub prefill_url: String,
+    pub candidates: Vec<PasskeyCreateCandidateView>,
+    pub phase: WebPasskeyCreatePhaseView,
+    pub can_save: bool,
+    pub block_reason: Option<PasskeyBlockReasonView>,
+}
+
+impl fmt::Debug for WebPasskeyCreateView {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WebPasskeyCreateView")
+            .field("phase", &self.phase)
+            .field("candidate_count", &self.candidates.len())
+            .field("can_save", &self.can_save)
+            .field("block_reason", &self.block_reason)
+            .finish_non_exhaustive()
+    }
+}
+
+impl From<keeva_core::WebPasskeyCreateView> for WebPasskeyCreateView {
+    fn from(view: keeva_core::WebPasskeyCreateView) -> Self {
+        Self {
+            session_id: view.session_id,
+            request_id: view.request_id,
+            session: view.session,
+            rp_id: view.rp_id,
+            rp_name: view.rp_name,
+            origin_label: view.origin_label,
+            username: view.username,
+            user_display_name: view.user_display_name,
+            prefill_title: view.prefill_title,
+            prefill_username: view.prefill_username,
+            prefill_url: view.prefill_url,
+            candidates: view.candidates.into_iter().map(Into::into).collect(),
+            phase: view.phase.into(),
+            can_save: view.can_save,
+            block_reason: view.block_reason.map(Into::into),
+        }
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn autofill_web_passkey_create_view() -> Option<WebPasskeyCreateView> {
+    core().web_passkey_create_view().map(Into::into)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn autofill_confirm_web_passkey_create(input: PasskeyCreateConfirmInput) -> ReplyView {
+    core().confirm_web_passkey_create(input.into()).into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn autofill_cancel_web_passkey_create(session_id: String) -> ReplyView {
+    core().cancel_web_passkey_create(&session_id).into()
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn passkey_query_assert(
     request: PasskeyRequestContextView,
@@ -430,6 +535,101 @@ pub fn passkey_cancel_create(session_id: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn web_passkey_view_preserves_metadata_and_redacts_terminal_debug() {
+        let marker = "synthetic-sensitive-metadata";
+        let view: WebPasskeyCreateView = keeva_core::WebPasskeyCreateView {
+            session_id: marker.into(),
+            request_id: marker.into(),
+            session: marker.into(),
+            rp_id: marker.into(),
+            rp_name: marker.into(),
+            origin_label: marker.into(),
+            username: marker.into(),
+            user_display_name: Some(marker.into()),
+            prefill_title: marker.into(),
+            prefill_username: marker.into(),
+            prefill_url: marker.into(),
+            candidates: vec![PasskeyCreateCandidate {
+                entry_id: marker.into(),
+                title: marker.into(),
+                username: marker.into(),
+                has_existing_passkey: true,
+                existing_passkey_rp_id: Some(marker.into()),
+            }],
+            phase: keeva_core::WebPasskeyCreatePhase::Completed {
+                entry: marker.into(),
+                group: marker.into(),
+            },
+            can_save: false,
+            block_reason: Some(PasskeyBlockReason::DraftActive),
+        }
+        .into();
+        assert_eq!(view.session_id, marker);
+        assert_eq!(view.request_id, marker);
+        assert_eq!(view.origin_label, marker);
+        assert_eq!(view.user_display_name.as_deref(), Some(marker));
+        assert_eq!(view.candidates[0].entry_id, marker);
+        assert!(view.candidates[0].has_existing_passkey);
+        assert_eq!(view.block_reason, Some(PasskeyBlockReasonView::DraftActive));
+        assert_eq!(
+            view.phase,
+            WebPasskeyCreatePhaseView::Completed {
+                entry_id: marker.into(),
+                group_id: marker.into(),
+            }
+        );
+        assert!(!format!("{view:?}").contains(marker));
+        assert!(!format!("{:?}", view.phase).contains(marker));
+    }
+
+    #[test]
+    fn web_passkey_phase_conversion_preserves_all_states() {
+        use keeva_core::WebPasskeyCreatePhase as Phase;
+        for (phase, expected) in [
+            (
+                Phase::PendingConfirm,
+                WebPasskeyCreatePhaseView::PendingConfirm,
+            ),
+            (Phase::Saving, WebPasskeyCreatePhaseView::Saving),
+            (
+                Phase::ReadbackUncertain,
+                WebPasskeyCreatePhaseView::ReadbackUncertain,
+            ),
+            (
+                Phase::Failed {
+                    error: PasskeySessionError::SaveFailed,
+                },
+                WebPasskeyCreatePhaseView::Failed {
+                    error: PasskeySessionErrorView::SaveFailed,
+                },
+            ),
+        ] {
+            assert_eq!(WebPasskeyCreatePhaseView::from(phase), expected);
+        }
+    }
+
+    #[test]
+    fn web_passkey_commands_delegate_without_creating_an_unowned_save() {
+        assert!(autofill_web_passkey_create_view().is_none());
+        let reply = autofill_confirm_web_passkey_create(PasskeyCreateConfirmInput {
+            session_id: "synthetic-unowned-session".into(),
+            target: PasskeyCreateTargetInput::NewLogin {
+                title: "Synthetic Login".into(),
+                username: "synthetic-user".into(),
+                url: "https://example.invalid".into(),
+            },
+            overwrite_confirmed: false,
+        });
+        assert!(reply.effects.is_empty());
+        assert!(
+            autofill_cancel_web_passkey_create("synthetic-unowned-session".into())
+                .effects
+                .is_empty()
+        );
+        assert!(autofill_web_passkey_create_view().is_none());
+    }
 
     #[test]
     fn passkey_request_rejects_invalid_base64_and_redacts_debug() {
