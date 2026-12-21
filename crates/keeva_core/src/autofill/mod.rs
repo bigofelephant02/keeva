@@ -10,6 +10,8 @@ pub mod protocol_constants;
 pub(crate) mod registration;
 pub(crate) mod runtime;
 pub mod system;
+pub mod web_passkey;
+pub use web_passkey::{WebPasskeyCreatePhase, WebPasskeyCreateView};
 pub(crate) mod web_totp;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

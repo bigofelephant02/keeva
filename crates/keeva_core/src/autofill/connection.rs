@@ -12,6 +12,8 @@ use std::sync::Arc;
 #[path = "bind.rs"]
 mod bind;
 use crate::autofill::web_totp::Capture;
+#[path = "web_passkey_connection.rs"]
+mod web_passkey;
 
 #[derive(Default)]
 pub struct Dispatch {
@@ -104,6 +106,7 @@ pub struct Connection {
     pending_copy: Option<(Token, String)>,
     last_appearance: Option<Vec<u8>>,
     web_totp: Option<Capture>,
+    web_passkey: web_passkey::WebPasskeyConnectionState,
 }
 
 fn vault_from<'a>(
@@ -158,6 +161,7 @@ impl Connection {
             pending_copy: None,
             last_appearance: None,
             web_totp: None,
+            web_passkey: web_passkey::WebPasskeyConnectionState::default(),
         })
     }
 
@@ -190,6 +194,9 @@ impl Connection {
         }
         if let Some(request) = step.request {
             self.require_paired(identity)?;
+            if self.receive_passkey(&request, identity, core, now_ms, &mut dispatch)? {
+                return Ok(dispatch);
+            }
             if self.receive_web(&request, identity, core, now_ms, &mut dispatch)? {
                 return Ok(dispatch);
             }
@@ -276,13 +283,18 @@ impl Connection {
             .next_deadline()
             .into_iter()
             .chain(self.web_deadline())
+            .chain(self.passkey_deadline())
             .min()
     }
 
     pub(crate) fn expire_requests(&mut self, core: &Core, now: u64) -> bool {
         let before = self.web_bind_id().map(str::to_owned);
-        core.with(|state| self.expire(state, now));
-        before.as_deref() != self.web_bind_id()
+        let passkey_changed = core.with(|state| {
+            let changed = self.expire_passkeys(state, now);
+            self.expire(state, now);
+            changed
+        });
+        passkey_changed || before.as_deref() != self.web_bind_id()
     }
 
     fn expire(&mut self, state: &mut State, now: u64) {
@@ -302,6 +314,7 @@ impl Connection {
         };
         self.requests.expire(now, live);
         self.expire_web(state, now);
+        self.expire_passkeys(state, now);
         self.retire_cancelled_copy(state);
     }
 
@@ -359,6 +372,7 @@ impl Connection {
         self.cancel_pending_copy(core);
         self.requests.clear();
         self.clear_web();
+        self.clear_passkeys();
         self.channel.send(br#"{"type":"invalidate"}"#, identity)
     }
 
@@ -373,6 +387,7 @@ impl Connection {
         self.require_paired(identity)?;
         let mut dispatch = Dispatch::default();
         core.with(|state| {
+            self.resume_passkeys(identity, state, now_ms, &mut dispatch)?;
             self.resume_web(identity, state, now_ms, &mut dispatch)?;
             let vault = vault_parts(&state.access, state.unlocked.as_ref(), state.epoch);
             let cache = state.system_fill.cache_mut();

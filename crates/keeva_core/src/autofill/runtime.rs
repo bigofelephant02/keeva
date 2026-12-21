@@ -268,6 +268,160 @@ impl Runtime {
         }
     }
 
+    pub(crate) fn web_passkey_view(
+        &self,
+        core: &Core,
+        now: u64,
+    ) -> Option<crate::WebPasskeyCreateView> {
+        self.links
+            .values()
+            .filter(|l| l.client.is_some())
+            .filter_map(|l| l.protocol.as_ref()?.web_passkey_view(core, now))
+            .min_by_key(|view| {
+                !matches!(
+                    view.phase,
+                    crate::WebPasskeyCreatePhase::PendingConfirm
+                        | crate::WebPasskeyCreatePhase::Saving
+                )
+            })
+    }
+    pub(crate) fn owns_web_passkey_save(&self, session_id: &str) -> bool {
+        self.links.values().filter(|l| l.client.is_some()).any(|l| {
+            l.protocol
+                .as_ref()
+                .is_some_and(|c| c.owns_web_passkey_save(session_id))
+        })
+    }
+    pub(crate) fn confirm_web_passkey(
+        &mut self,
+        core: &Core,
+        confirm: crate::PasskeyCreateConfirm,
+        now: u64,
+        r: &mut Reply,
+    ) {
+        let Some(id) = self
+            .links
+            .iter()
+            .find(|(_, l)| {
+                l.client.is_some()
+                    && l.protocol
+                        .as_ref()
+                        .is_some_and(|c| c.owns_web_passkey(&confirm.session_id))
+            })
+            .map(|(id, _)| id.clone())
+        else {
+            return;
+        };
+        let step = self.identity.as_ref().and_then(|identity| {
+            self.links
+                .get_mut(&id)?
+                .protocol
+                .as_mut()?
+                .confirm_web_passkey(core, confirm, identity, now)
+                .ok()
+        });
+        self.dispatch(core, &id, step, now, r);
+    }
+    pub(crate) fn cancel_web_passkey(
+        &mut self,
+        core: &Core,
+        session_id: &str,
+        now: u64,
+        r: &mut Reply,
+    ) {
+        let Some(id) = self
+            .links
+            .iter()
+            .find(|(_, l)| {
+                l.protocol
+                    .as_ref()
+                    .is_some_and(|c| c.owns_web_passkey(session_id))
+            })
+            .map(|(id, _)| id.clone())
+        else {
+            return;
+        };
+        let step = self.identity.as_ref().and_then(|identity| {
+            self.links
+                .get_mut(&id)?
+                .protocol
+                .as_mut()?
+                .cancel_web_passkey(core, identity, session_id)
+                .ok()
+        });
+        self.dispatch(core, &id, step, now, r);
+    }
+    pub(crate) fn verified_web_passkey_save(
+        &mut self,
+        core: &Core,
+        verified: &crate::session::save::VerifiedPasskeySave,
+        old_epoch: u64,
+        old_open: Option<Token>,
+        now: u64,
+        r: &mut Reply,
+    ) -> bool {
+        if verified.epoch != old_epoch || old_open != Some(verified.old_snapshot) {
+            return false;
+        }
+        let Some(owner) = self
+            .links
+            .iter()
+            .find(|(_, l)| {
+                l.client.is_some()
+                    && l.protocol
+                        .as_ref()
+                        .is_some_and(|c| c.owns_web_passkey_save(&verified.session_id))
+            })
+            .map(|(id, _)| id.clone())
+        else {
+            return false;
+        };
+        let link = self.links.get(&owner).expect("owner link");
+        if link.sending.as_ref().is_some_and(|s| s.guard.is_some())
+            || link.queue.iter().any(|(_, g)| g.is_some())
+        {
+            return false;
+        }
+        let step = self.identity.as_ref().and_then(|identity| {
+            self.links
+                .get_mut(&owner)?
+                .protocol
+                .as_mut()?
+                .finish_web_passkey_save(identity, core, verified, now)
+                .ok()
+        });
+        let Some(step) = step else {
+            return false;
+        };
+        for id in self.authenticated().into_iter().filter(|id| id != &owner) {
+            self.invalidate_link(core, &id, now, r);
+        }
+        self.dispatch(core, &owner, Some(step), now, r);
+        true
+    }
+    pub(crate) fn failed_web_passkey_save(
+        &mut self,
+        core: &Core,
+        session_id: &str,
+        error: crate::PasskeySessionError,
+        now: u64,
+        r: &mut Reply,
+    ) {
+        for id in self.authenticated() {
+            let step = self.identity.as_ref().and_then(|identity| {
+                self.links
+                    .get_mut(&id)?
+                    .protocol
+                    .as_mut()?
+                    .fail_web_passkey_save(identity, core, session_id, error)
+                    .ok()
+            });
+            if let Some(step) = step {
+                self.dispatch(core, &id, Some(step), now, r);
+            }
+        }
+    }
+
     pub(crate) fn busy(&self) -> bool {
         self.store.is_some()
     }
@@ -377,6 +531,7 @@ impl Runtime {
             LocalIpcEvent::Disconnected { connection_id } => {
                 if self.remove(core, &connection_id) {
                     r.events.push(crate::Event::WebTotpBindChanged);
+                    r.events.push(crate::Event::AutofillChanged);
                 }
                 None
             }
@@ -387,7 +542,8 @@ impl Runtime {
         let mut changed = false;
         if let Some(mut link) = self.links.remove(id) {
             if let Some(protocol) = &mut link.protocol {
-                changed = protocol.web_bind_id().is_some();
+                changed = protocol.web_bind_id().is_some() || protocol.has_web_passkey();
+                protocol.clear_passkeys();
                 protocol.cancel_pending_copy(core);
             }
             if matches!(&self.store, Some(Operation::Write { purpose: Purpose::Enroll { owner, .. }, claimed: false, .. }) if *owner == link.serial)
@@ -400,6 +556,7 @@ impl Runtime {
 
     fn close(&mut self, core: &Core, id: &str, r: &mut Reply) {
         if self.remove(core, id) {
+            r.events.push(crate::Event::AutofillChanged);
             r.events.push(crate::Event::WebTotpBindChanged);
         }
         r.effects.push(Effect::LocalIpcClose {
@@ -666,8 +823,7 @@ impl Runtime {
         let changed = link
             .protocol
             .as_ref()
-            .and_then(Connection::web_bind_id)
-            .is_some();
+            .is_some_and(|conn| conn.web_bind_id().is_some() || conn.has_web_passkey());
         // Noise sequence numbers cannot skip encrypted queued responses.
         if link
             .sending
@@ -689,6 +845,7 @@ impl Runtime {
         self.dispatch(core, id, step, now, r);
         if changed {
             r.events.push(crate::Event::WebTotpBindChanged);
+            r.events.push(crate::Event::AutofillChanged);
         }
     }
 
@@ -747,6 +904,7 @@ impl Runtime {
                 && conn.expire_requests(core, now)
             {
                 r.events.push(crate::Event::WebTotpBindChanged);
+                r.events.push(crate::Event::AutofillChanged);
             }
         }
         for id in expired {

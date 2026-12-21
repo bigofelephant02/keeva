@@ -1,4 +1,4 @@
-//! Dedicated Android passkey assertion and creation session state.
+//! Bounded platform-neutral passkey assertion and creation session state.
 //! Kept separate from read-only `SystemFillState`. Every token and response buffer is
 //! single-use, bounded, epoch/snapshot-bound, and wiped on `lock()` or `clear()`.
 
@@ -387,7 +387,11 @@ impl PasskeySessionState {
         self.assert_offers.insert(token, offer);
     }
 
-    fn insert_create_session(&mut self, session_id: String, session: PasskeyCreateSession) {
+    pub(crate) fn insert_create_session(
+        &mut self,
+        session_id: String,
+        session: PasskeyCreateSession,
+    ) {
         while self.create_sessions.len() >= MAX_CREATE_SESSIONS {
             let Some(oldest) = self
                 .create_sessions
@@ -785,13 +789,6 @@ impl PasskeySessionState {
             can_save,
             block_reason: effective_block,
         })
-    }
-
-    pub(crate) fn create_session_mut(
-        &mut self,
-        session_id: &str,
-    ) -> Option<&mut PasskeyCreateSession> {
-        self.create_sessions.get_mut(session_id)
     }
 
     pub(crate) fn remove_create_session(
