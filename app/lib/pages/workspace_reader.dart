@@ -9,6 +9,7 @@ import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
+import 'passkey_flow_views.dart';
 import 'shared/entry_visuals.dart';
 import 'workspace_reader_fields.dart';
 import 'workspace_reader_media.dart';
@@ -177,6 +178,8 @@ class _WorkspaceReaderState extends State<WorkspaceReader> {
                     _buildIdentity(context, ui, entry, actions, single),
                     const SizedBox(height: KSpace.fieldGap),
                     _buildFieldList(entry, detail),
+                    if (detail.passkey case final passkey?)
+                      WorkspacePasskeyCard(passkey: passkey),
                     if (detail.tags.isNotEmpty) _buildTagList(ui, detail.tags),
                     WorkspaceReaderMedia(
                       session: widget.session,

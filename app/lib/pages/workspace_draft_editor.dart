@@ -500,6 +500,23 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     );
   }
 
+  void _removePasskey() {
+    final passkey = _controller.draft.passkey;
+    if (passkey == null) return;
+    _openPrompt(
+      (close) => buildRemovePasskeyDialog(
+        rpId: passkey.rpId,
+        onCancel: close,
+        onRemove: () {
+          close();
+          _apply(
+            const DraftChangeView(kind: DraftChangeKindView.removePasskey),
+          );
+        },
+      ),
+    );
+  }
+
   void _removeField(String name) {
     if (_controller.markRemovedField(name)) _focusAfterFrame(_focus.restore);
   }
@@ -559,6 +576,7 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     onRestoreField: (n) => _controller.restoreField(n, onRestored: _focusField),
     onPickTags: _pickTags,
     onSetupTotp: _setTotp,
+    onRemovePasskey: _removePasskey,
     onPickAttachment: _pickAttachment,
   );
 }

@@ -62,7 +62,9 @@ class WorkspaceMutationCoordinator {
 
   void _onHostEvent(EventView event) {
     if (_store.disposed || _store.start == null) return;
-    if (event is EventView_Save && event.event is SaveEventView_WebTotpSaved) {
+    if (event is EventView_Save &&
+        (event.event is SaveEventView_WebTotpSaved ||
+            event.event is SaveEventView_PasskeyCreated)) {
       _browse.refreshSnapshot();
     }
   }

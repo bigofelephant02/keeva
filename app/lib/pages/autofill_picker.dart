@@ -7,11 +7,16 @@ import '../host/effect_host.dart';
 import '../platform/android_fill_bridge.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/autofill.dart';
+import '../src/rust/api/passkey.dart';
+import '../src/rust/api/session_views.dart';
+import '../src/rust/api/workspace_save.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'auto_quick_unlock.dart';
 import 'autofill_picker_views.dart';
+import 'draft_save_feedback.dart';
+import 'passkey_flow_views.dart';
 
 class AutofillFlowPage extends StatefulWidget {
   const AutofillFlowPage({
@@ -20,12 +25,29 @@ class AutofillFlowPage extends StatefulWidget {
     required this.bridge,
     required this.request,
     this.clock,
+    this.passkeyQueryAssertFn,
+    this.passkeyPrepareCreateFn,
+    this.passkeyConfirmCreateFn,
+    this.passkeyCancelCreateFn,
   });
 
   final EffectHost host;
   final AndroidFillBridge bridge;
   final PendingSystemFillRequest request;
   final BigInt Function()? clock;
+  final PasskeyAssertQueryResultView Function(
+    PasskeyRequestContextView request,
+    BigInt nowMs,
+  )?
+  passkeyQueryAssertFn;
+  final PasskeyCreatePreviewView Function(
+    PasskeyRequestContextView request,
+    BigInt nowMs,
+  )?
+  passkeyPrepareCreateFn;
+  final ReplyView Function(PasskeyCreateConfirmInput confirm, BigInt nowMs)?
+  passkeyConfirmCreateFn;
+  final void Function(String sessionId)? passkeyCancelCreateFn;
 
   @override
   State<AutofillFlowPage> createState() => _AutofillFlowPageState();
@@ -46,7 +68,24 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
   bool _showAppSearch = false;
   bool _pendingDispatched = false;
   bool _busy = false;
+  bool _saving = false;
   int _requestGeneration = 0;
+  PasskeyAssertQueryResultView_Candidates? _passkeyAssert;
+  PasskeyCreatePreviewView? _passkeyCreate;
+  String? _passkeyError;
+
+  bool get _isPasskeyAssertMode =>
+      widget.request.mode == 'passkey_assert' ||
+      widget.request.mode == 'passkey_auth';
+  bool get _isPasskeyCreateMode => widget.request.mode == 'passkey_create';
+
+  PasskeyRequestContextView _passkeyContext() => PasskeyRequestContextView(
+    requestJson: widget.request.requestJson ?? '',
+    clientDataHashB64: widget.request.clientDataHashB64,
+    appId: widget.request.appId,
+    rawVerifiedOrigin: widget.request.rawCallingOrigin,
+    apkCertSha256B64: widget.request.apkCertSha256B64,
+  );
 
   bool _isActiveGeneration(int generation) =>
       mounted && generation == _requestGeneration;
@@ -86,6 +125,10 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
       _showAppSearch = false;
       _pendingDispatched = false;
       _busy = false;
+      _saving = false;
+      _passkeyAssert = null;
+      _passkeyCreate = null;
+      _passkeyError = null;
       _targetLabel =
           widget.request.targetLabel ??
           widget.request.webDomain ??
@@ -152,6 +195,10 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
         _showAppSearch = false;
         _pendingDispatched = false;
         _busy = false;
+        _saving = false;
+        _passkeyAssert = null;
+        _passkeyCreate = null;
+        _passkeyError = null;
       }
     });
     if (becameUnlocked) {
@@ -161,6 +208,26 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
 
   Future<void> _onUnlocked(int generation) async {
     if (!_isActiveGeneration(generation)) return;
+    if (_isPasskeyCreateMode) {
+      _preparePasskeyCreate(generation);
+      return;
+    }
+    if (_isPasskeyAssertMode) {
+      final pendingToken = widget.request.pendingEntryToken;
+      if (!_pendingDispatched &&
+          pendingToken != null &&
+          pendingToken.isNotEmpty) {
+        _pendingDispatched = true;
+        await _completePasskeyAssert(
+          pendingToken,
+          generation: generation,
+          confirmed: false,
+        );
+        return;
+      }
+      _queryPasskeyAssert(generation);
+      return;
+    }
     final pendingToken = widget.request.pendingEntryToken;
     if (!_pendingDispatched &&
         pendingToken != null &&
@@ -170,6 +237,217 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
       return;
     }
     _runQuery(generation);
+  }
+
+  void _queryPasskeyAssert(int generation) {
+    if (!_isActiveGeneration(generation)) return;
+    final queryFn =
+        widget.passkeyQueryAssertFn ??
+        (req, nowMs) => passkeyQueryAssert(request: req, nowMs: nowMs);
+    final result = queryFn(_passkeyContext(), _nowMs());
+    if (!_isActiveGeneration(generation)) return;
+    switch (result) {
+      case PasskeyAssertQueryResultView_Locked():
+        setState(() {
+          _access = accessView();
+          _passkeyAssert = null;
+          _passkeyError = null;
+          _pendingDispatched = false;
+          _busy = false;
+        });
+      case PasskeyAssertQueryResultView_Error(:final error):
+        setState(() {
+          _passkeyAssert = null;
+          _passkeyError = passkeySessionErrorText(error);
+        });
+      case PasskeyAssertQueryResultView_Candidates():
+        setState(() {
+          _passkeyAssert = result;
+          _passkeyError = null;
+        });
+    }
+  }
+
+  Future<void> _selectPasskeyCandidate(PasskeyAssertCandidateView item) async {
+    if (_busy) return;
+    final generation = _requestGeneration;
+    final confirmed = item.requiresConfirmation;
+    if (confirmed) {
+      final appName = widget.request.appId?.trim();
+      final detail = appName != null && appName.isNotEmpty
+          ? '应用 $appName 请求使用 ${item.rpId} 的通行密钥登录'
+          : '确认向 ${item.rpId} 提供通行密钥登录签名';
+      final accepted = await _confirmation.ask(
+        context,
+        title: '确认使用通行密钥？',
+        subject: item.username.isNotEmpty ? item.username : item.entryTitle,
+        detail: detail,
+        action: '确认登录',
+      );
+      if (!_isActiveGeneration(generation) || !accepted) return;
+    }
+    await _completePasskeyAssert(
+      item.token,
+      generation: generation,
+      title: item.entryTitle,
+      username: item.username,
+      confirmed: confirmed,
+    );
+  }
+
+  Future<void> _completePasskeyAssert(
+    String entryToken, {
+    required int generation,
+    String? title,
+    String? username,
+    bool confirmed = false,
+  }) async {
+    if (_busy || !_isActiveGeneration(generation)) return;
+    setState(() => _busy = true);
+    final completion = await widget.bridge.completePasskeyAssert(
+      entryToken: entryToken,
+      title: title,
+      username: username,
+      confirmed: confirmed,
+    );
+    if (!mounted || !_isActiveGeneration(generation)) return;
+    switch (completion.status) {
+      case SystemFillStatus.done:
+        setState(() => _busy = false);
+      case SystemFillStatus.needsConfirmation:
+        setState(() => _busy = false);
+        final accepted = await _confirmation.ask(
+          context,
+          title: '确认使用通行密钥？',
+          subject: completion.entryTitle ?? title ?? '',
+          detail:
+              '确认向 ${completion.targetLabel ?? _displayTarget()} 提供通行密钥登录签名',
+          action: '确认登录',
+        );
+        if (!_isActiveGeneration(generation)) return;
+        if (accepted) {
+          await _completePasskeyAssert(
+            entryToken,
+            generation: generation,
+            title: title,
+            username: username,
+            confirmed: true,
+          );
+        } else {
+          _queryPasskeyAssert(generation);
+        }
+      case SystemFillStatus.locked:
+        setState(() {
+          _busy = false;
+          _access = accessView();
+          _passkeyAssert = null;
+          _pendingDispatched = false;
+        });
+      case SystemFillStatus.expired:
+      case SystemFillStatus.invalidToken:
+        setState(() => _busy = false);
+        showToast(context, '通行密钥会话已过期，已重新加载', tone: KToastTone.info);
+        _queryPasskeyAssert(generation);
+      case SystemFillStatus.unavailable:
+      case SystemFillStatus.failed:
+        setState(() {
+          _busy = false;
+          _passkeyError = '无法完成通行密钥验证';
+        });
+    }
+  }
+
+  void _preparePasskeyCreate(int generation) {
+    if (!_isActiveGeneration(generation)) return;
+    final prepareFn =
+        widget.passkeyPrepareCreateFn ??
+        (req, nowMs) => passkeyPrepareCreate(request: req, nowMs: nowMs);
+    try {
+      final preview = prepareFn(_passkeyContext(), _nowMs());
+      if (!_isActiveGeneration(generation)) return;
+      setState(() {
+        _passkeyCreate = preview;
+        _passkeyError = null;
+      });
+    } on PasskeySessionErrorView catch (error) {
+      if (!_isActiveGeneration(generation)) return;
+      setState(() {
+        _passkeyCreate = null;
+        _passkeyError = passkeySessionErrorText(error);
+      });
+    }
+  }
+
+  Future<void> _submitPasskeyCreate(
+    PasskeyCreateTargetInput target, {
+    required bool overwriteConfirmed,
+  }) async {
+    final preview = _passkeyCreate;
+    if (_busy || preview == null || !preview.canSave) return;
+    final generation = _requestGeneration;
+    setState(() {
+      _busy = true;
+      _saving = true;
+      _passkeyError = null;
+    });
+    final confirmFn =
+        widget.passkeyConfirmCreateFn ??
+        (confirm, nowMs) =>
+            passkeyConfirmCreate(confirm: confirm, nowMs: nowMs);
+    try {
+      final reply = confirmFn(
+        PasskeyCreateConfirmInput(
+          sessionId: preview.sessionId,
+          target: target,
+          overwriteConfirmed: overwriteConfirmed,
+        ),
+        _nowMs(),
+      );
+      final events = await widget.host.run(reply);
+      if (!_isActiveGeneration(generation)) return;
+      final saved = events
+          .whereType<EventView_Save>()
+          .map((e) => e.event)
+          .whereType<SaveEventView_PasskeyCreated>()
+          .where((e) => e.sessionId == preview.sessionId)
+          .firstOrNull;
+      if (saved == null) {
+        final failed = saveResult(events);
+        final message = switch (failed) {
+          SaveEventView_Failed(:final issue) => draftSaveIssueText(issue),
+          _ => '保存通行密钥失败，未向网站返回注册结果',
+        };
+        setState(() {
+          _busy = false;
+          _saving = false;
+          _passkeyError = message;
+        });
+        return;
+      }
+      final completion = await widget.bridge.completePasskeyCreate(
+        sessionId: saved.sessionId,
+      );
+      if (!_isActiveGeneration(generation)) return;
+      if (!completion.isDone) {
+        setState(() {
+          _busy = false;
+          _saving = false;
+          _passkeyError = '无法向调用方返回通行密钥注册结果';
+        });
+        return;
+      }
+      setState(() {
+        _busy = false;
+        _saving = false;
+      });
+    } on PasskeySessionErrorView catch (error) {
+      if (!_isActiveGeneration(generation)) return;
+      setState(() {
+        _busy = false;
+        _saving = false;
+        _passkeyError = passkeySessionErrorText(error);
+      });
+    }
   }
 
   void _onSearchChanged() {
@@ -332,6 +610,13 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
 
   Future<void> _cancel() {
     _autoQuickUnlock.handleUserInput();
+    final sessionId = _passkeyCreate?.sessionId;
+    if (sessionId != null) {
+      final cancelFn =
+          widget.passkeyCancelCreateFn ??
+          (id) => passkeyCancelCreate(sessionId: id);
+      cancelFn(sessionId);
+    }
     return widget.bridge.cancelFill();
   }
 
@@ -339,6 +624,87 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
     final label = _targetLabel?.trim() ?? '';
     if (label.isNotEmpty) return label;
     return widget.request.webDomain ?? widget.request.appId ?? '当前应用';
+  }
+
+  Widget _buildUnlockedBody() {
+    if (_isPasskeyCreateMode) {
+      final preview = _passkeyCreate;
+      if (preview == null) {
+        return PasskeyAssertFlowView(
+          rpId: widget.request.rpId ?? '',
+          originLabel: widget.request.rawCallingOrigin ?? '',
+          originVerifiedByBrowser: widget.request.rawCallingOrigin != null,
+          appId: widget.request.appId,
+          items: const [],
+          busy: _busy,
+          errorText: _passkeyError ?? '正在准备通行密钥请求…',
+          onCancel: _cancel,
+          onSelect: (_) {},
+        );
+      }
+      return PasskeyCreateFlowView(
+        preview: preview,
+        busy: _busy,
+        saving: _saving,
+        errorText: _passkeyError,
+        onCancel: _cancel,
+        onConfirmExisting: (candidate, overwrite) => unawaited(
+          _submitPasskeyCreate(
+            PasskeyCreateTargetInput.existing(entryId: candidate.entryId),
+            overwriteConfirmed: overwrite,
+          ),
+        ),
+        onConfirmNewLogin: (title, username, url) => unawaited(
+          _submitPasskeyCreate(
+            PasskeyCreateTargetInput.newLogin(
+              title: title,
+              username: username,
+              url: url,
+            ),
+            overwriteConfirmed: false,
+          ),
+        ),
+      );
+    }
+    if (_isPasskeyAssertMode) {
+      final result = _passkeyAssert;
+      return PasskeyAssertFlowView(
+        rpId: result?.rpId ?? widget.request.rpId ?? '',
+        originLabel:
+            result?.originLabel ?? widget.request.rawCallingOrigin ?? '',
+        originVerifiedByBrowser:
+            result?.originVerifiedByBrowser ??
+            (widget.request.rawCallingOrigin != null),
+        appId: result?.appId ?? widget.request.appId,
+        items: result?.items ?? const [],
+        busy: _busy,
+        errorText: _passkeyError,
+        onCancel: _cancel,
+        onSelect: (item) => unawaited(_selectPasskeyCandidate(item)),
+      );
+    }
+    return AutofillCandidatePickerView(
+      target: _displayTarget(),
+      showAppSearch: _showAppSearch,
+      searchController: _search,
+      searchFocusNode: _searchFocus,
+      candidates: _candidates,
+      busy: _busy,
+      onCancel: _cancel,
+      onSearchChanged: _onSearchChanged,
+      onSearchSubmitted: () {
+        _searchDebounce?.cancel();
+        _runQuery(_requestGeneration);
+        _searchFocus.unfocus();
+      },
+      onSearchClear: () {
+        _searchDebounce?.cancel();
+        _search.clear();
+        _runQuery(_requestGeneration);
+        _searchFocus.requestFocus();
+      },
+      onSelectCandidate: _selectCandidate,
+    );
   }
 
   @override
@@ -359,28 +725,7 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
             backgroundColor: ui.colors.surface,
             body: KAmbientCanvas.settings(
               child: unlocked
-                  ? AutofillCandidatePickerView(
-                      target: _displayTarget(),
-                      showAppSearch: _showAppSearch,
-                      searchController: _search,
-                      searchFocusNode: _searchFocus,
-                      candidates: _candidates,
-                      busy: _busy,
-                      onCancel: _cancel,
-                      onSearchChanged: _onSearchChanged,
-                      onSearchSubmitted: () {
-                        _searchDebounce?.cancel();
-                        _runQuery(_requestGeneration);
-                        _searchFocus.unfocus();
-                      },
-                      onSearchClear: () {
-                        _searchDebounce?.cancel();
-                        _search.clear();
-                        _runQuery(_requestGeneration);
-                        _searchFocus.requestFocus();
-                      },
-                      onSelectCandidate: _selectCandidate,
-                    )
+                  ? _buildUnlockedBody()
                   : AutofillUnlockView(
                       access: _access,
                       autoQuickUnlock: _autoQuickUnlock,
