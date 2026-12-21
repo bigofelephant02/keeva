@@ -21,7 +21,7 @@ export class NativeChannel {
 
   get state() { return this.#state; }
 
-  async connect({pair = false, resetHost = false} = {}) {
+  async connect({pair = false, resetHost = false, launch = false} = {}) {
     const current = this.#attempt;
     if (current) {
       if (pair === true) {
@@ -32,7 +32,10 @@ export class NativeChannel {
       return current.result;
     }
     const shouldResetHost = pair === true && resetHost === true && this.#state.status === 'hostChanged';
-    const attempt = {pair: pair === true, resetHost: shouldResetHost, queued: 0, queue: Promise.resolve()};
+    const attempt = {
+      pair: pair === true, resetHost: shouldResetHost, launch: launch === true,
+      awaitingLaunch: launch === true, receivedNoiseFrame: false, queued: 0, queue: Promise.resolve(),
+    };
     attempt.result = new Promise(resolve => { attempt.resolve = resolve; });
     this.#attempt = attempt;
     this.#timeout(attempt, CONNECT_TIMEOUT_MS);
@@ -77,17 +80,32 @@ export class NativeChannel {
     attempt.connection = connection;
     port.onDisconnect.addListener(() => {
       // Chrome supplies lastError only for the lifetime of this callback.
-      void chrome.runtime.lastError;
-      this.#end(attempt, 'offline');
+      const message = chrome.runtime.lastError?.message || '';
+      this.#end(attempt, !attempt.receivedNoiseFrame && /native messaging host not found/i.test(message)
+        ? 'hostMissing' : 'offline');
     });
     port.onMessage.addListener(frame => {
       if (this.#attempt !== attempt) return;
+      if (!attempt.receivedNoiseFrame && frame && typeof frame === 'object' && !Array.isArray(frame) &&
+          Object.keys(frame).length === 3 && frame.v === 1 && frame.kind === 'hostStatus' &&
+          typeof frame.reason === 'string') {
+        if (['appNotRunning', 'serviceDisabled', 'launchFailed'].includes(frame.reason)) {
+          this.#end(attempt, frame.reason === 'launchFailed' ? 'offline' : frame.reason);
+          return;
+        }
+        if (frame.reason === 'ready' && attempt.awaitingLaunch) {
+          attempt.awaitingLaunch = false;
+          connection.start();
+          return;
+        }
+      }
       if (++attempt.queued > 16) {
         this.#end(attempt, 'unavailable');
         return;
       }
       // Pairing includes asynchronous WebCrypto and IndexedDB calls. Preserve
       // the native port's FIFO order across both operations and Noise nonces.
+      attempt.receivedNoiseFrame = true;
       attempt.queue = attempt.queue.then(async () => {
         if (this.#attempt !== attempt) return;
         attempt.queued--;
@@ -97,7 +115,12 @@ export class NativeChannel {
         error.message === 'revoked' || error.message === 'hostChanged' ? error.message : 'unavailable',
       ));
     });
-    connection.start();
+    if (attempt.launch) {
+      try { port.postMessage({v: 1, kind: 'launch'}); }
+      catch { this.#end(attempt, 'offline'); }
+    } else {
+      connection.start();
+    }
   }
 
   #notify(attempt, state) {

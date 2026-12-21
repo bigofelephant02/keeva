@@ -439,6 +439,79 @@ FrameReadStatus ReadSyncExact(
 
 }  // namespace
 
+bool IsHostLaunchCommand(const std::vector<uint8_t>& frame) {
+  const std::string text(frame.begin(), frame.end());
+  size_t offset = 0;
+  const auto consume = [&](std::string_view token) {
+    while (offset < text.size() &&
+           (text[offset] == ' ' || text[offset] == '\t' || text[offset] == '\r' || text[offset] == '\n')) {
+      ++offset;
+    }
+    if (text.compare(offset, token.size(), token) != 0) {
+      return false;
+    }
+    offset += token.size();
+    return true;
+  };
+  const auto version = [&]() { return consume("\"v\"") && consume(":") && consume("1"); };
+  const auto kind = [&]() { return consume("\"kind\"") && consume(":") && consume("\"launch\""); };
+  if (!consume("{")) {
+    return false;
+  }
+  const size_t start = offset;
+  bool fields = version() && consume(",") && kind();
+  if (!fields) {
+    offset = start;
+    fields = kind() && consume(",") && version();
+  }
+  return fields && consume("}") && consume("") && offset == text.size();
+}
+
+std::vector<uint8_t> EncodeHostStatusFrame(std::string_view reason) {
+  if (reason != "ready" && reason != "appNotRunning" &&
+      reason != "serviceDisabled" && reason != "launchFailed") {
+    return {};
+  }
+  std::string packet = "{\"v\":1,\"kind\":\"hostStatus\",\"reason\":\"";
+  packet.append(reason);
+  packet.append("\"}");
+  return std::vector<uint8_t>(packet.begin(), packet.end());
+}
+
+std::optional<std::wstring> ResolveSiblingAppExecutablePath(const std::wstring& self_exe_path) {
+  const auto [parent, name] = SplitParentAndName(self_exe_path);
+  if (parent.empty() || !EqualsIgnoreCaseAscii(name, L"KeevaNativeMessagingHost.exe")) {
+    return std::nullopt;
+  }
+  return std::wstring(parent) + L"\\Keeva.exe";
+}
+
+bool VerifySiblingAppExecutableForLaunch(
+    const std::wstring& self_exe_path, const std::wstring& app_exe_path) {
+  const DWORD attributes = ::GetFileAttributesW(app_exe_path.c_str());
+  if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+    return false;
+  }
+  const auto self_sha1 = ExtractEmbeddedLeafSha1Hex(self_exe_path);
+  std::optional<std::string> app_sha1;
+  bool trusted = false;
+  if (self_sha1.has_value()) {
+    app_sha1 = ExtractEmbeddedLeafSha1Hex(app_exe_path);
+    trusted = app_sha1.has_value() && VerifyAuthenticodeSignature(app_exe_path);
+  }
+  return VerifyPeerIdentityFields(
+      self_exe_path, app_exe_path, LocalIpcPeerRole::kApp, self_sha1, app_sha1, trusted);
+}
+
+bool IsKeevaAppRunning(const wchar_t* mutex_name) {
+  HandleGuard mutex{::OpenMutexW(SYNCHRONIZE, FALSE, mutex_name)};
+  return mutex.handle != nullptr || ::GetLastError() == ERROR_ACCESS_DENIED;
+}
+
+std::optional<std::wstring> QueryCurrentProcessImagePath() {
+  return QueryProcessImagePath(::GetCurrentProcess());
+}
+
 bool ValidateLocalIpcEndpoint(std::string_view endpoint) {
   if (endpoint.empty() || endpoint == "." || endpoint == ".." || endpoint.size() > 128) {
     return false;

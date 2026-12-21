@@ -1162,6 +1162,28 @@ void TestLocalIpcNamedPipeLoopback() {
   using keeva::win::VerifyPeerIdentityFields;
   using keeva::win::WriteOverlappedFrame;
 
+  const auto bytes = [](std::string_view value) { return std::vector<uint8_t>(value.begin(), value.end()); };
+  for (const char* packet : {"{\"v\":1,\"kind\":\"launch\"}", " { \"kind\" : \"launch\", \"v\" : 1 } "}) {
+    CHECK(keeva::win::IsHostLaunchCommand(bytes(packet)));
+  }
+  for (const char* packet : {
+      "{\"v\":true,\"kind\":\"launch\"}", "{\"v\":\"1\",\"kind\":\"launch\"}",
+      "{\"v\":2,\"kind\":\"launch\"}", "{\"v\":1,\"kind\":\"handshake\"}",
+      "{\"v\":1,\"kind\":\"launch\",\"extra\":0}", "{\"v\":1,\"kind\":\"launch\"}garbage", "invalid"}) {
+    CHECK(!keeva::win::IsHostLaunchCommand(bytes(packet)));
+  }
+  CHECK(keeva::win::EncodeHostStatusFrame("appNotRunning") ==
+        bytes("{\"v\":1,\"kind\":\"hostStatus\",\"reason\":\"appNotRunning\"}"));
+  CHECK(keeva::win::EncodeHostStatusFrame("invalid").empty());
+  const std::wstring test_mutex = L"Local\\Keeva.Launch.Test." + std::to_wstring(::GetCurrentProcessId());
+  CHECK(!keeva::win::IsKeevaAppRunning(test_mutex.c_str()));
+  {
+    keeva::win::SingleInstanceGuard running;
+    CHECK(running.Acquire(test_mutex.c_str()));
+    CHECK(keeva::win::IsKeevaAppRunning(test_mutex.c_str()));
+  }
+  CHECK(!keeva::win::IsKeevaAppRunning(test_mutex.c_str()));
+
   CHECK(ValidateLocalIpcEndpoint("ipc.sock"));
   CHECK(ValidateLocalIpcEndpoint("test-1"));
   CHECK(!ValidateLocalIpcEndpoint(""));
@@ -1179,6 +1201,10 @@ void TestLocalIpcNamedPipeLoopback() {
   const std::wstring app_exe = L"C:\\Program Files\\Keeva\\Keeva.exe";
   const std::wstring helper_exe = L"C:\\Program Files\\Keeva\\KeevaNativeMessagingHost.exe";
   const std::wstring wrong_dir_helper = L"C:\\Temp\\KeevaNativeMessagingHost.exe";
+  CHECK(keeva::win::ResolveSiblingAppExecutablePath(helper_exe) == std::optional<std::wstring>(app_exe));
+  CHECK(!keeva::win::ResolveSiblingAppExecutablePath(app_exe).has_value());
+  CHECK(!keeva::win::ResolveSiblingAppExecutablePath(L"KeevaNativeMessagingHost.exe").has_value());
+  CHECK(!keeva::win::VerifySiblingAppExecutableForLaunch(helper_exe, L"C:\\synthetic-missing\\Keeva.exe"));
   CHECK(VerifyPeerIdentityFields(
       app_exe, helper_exe, LocalIpcPeerRole::kHelper, std::nullopt, std::nullopt, false));
   CHECK(!VerifyPeerIdentityFields(

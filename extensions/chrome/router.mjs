@@ -123,13 +123,15 @@ export function createRouter(browser, broker, channel, readAppearance, { probeTo
     let target = popups.get(key);
     const pair = msg.op === 'open' || (msg.op === 'retry' && msg.pair === true);
     const resetHost = msg.op === 'retry' && msg.pair === true && msg.resetHost === true;
+    const launch = msg.op === 'retry' && msg.launch === true;
     const opening = msg.op === 'open' || (!target && msg.op === 'retry');
     if (opening) {
       if (target) popups.delete(key);
       target = await choose(tabId).catch(() => null);
       if (!target) {
         const pageOrigin = await activePageOrigin(tabId).catch(() => null);
-        const state = await channel.connect(resetHost ? { pair, resetHost: true } : { pair });
+        const state = await channel.connect({ pair, ...(resetHost ? { resetHost: true } : {}),
+          ...(launch ? { launch: true } : {}) });
         const view = state.status === 'ready'
           ? { status: 'unsupported', canWebTotp: Boolean(pageOrigin) }
           : connectionView(state, pair);
@@ -151,6 +153,7 @@ export function createRouter(browser, broker, channel, readAppearance, { probeTo
       opening,
       pair,
       resetHost,
+      launch,
       contextKey: key,
       intent: msg.intent,
       search: msg.search,

@@ -40,6 +40,10 @@ test('toolbar actions stay attached to the document selected when the popup open
   await router.message({ ...message('query'), pair: true, resetHost: true }, popup);
   assert.equal(calls.at(-1).msg.pair, false);
   assert.equal(calls.at(-1).msg.resetHost, false);
+  await router.message({ ...message('retry'), pair: true, launch: true }, popup);
+  assert.equal(calls.at(-1).msg.launch, true);
+  await router.message({ ...message('query'), launch: true }, popup);
+  assert.equal(calls.at(-1).msg.launch, false);
   currentTab = 10;
   assert.equal((await router.message(message('release'), popup)).status, 'cancelled');
   assert.equal(
@@ -110,12 +114,16 @@ test('toolbar opening can authorize without a target page and cancellation uses 
   assert.deepEqual(await router.message({ ...message, op: 'retry', pair: true }, popup), view);
   assert.deepEqual(await router.message({ ...message, op: 'retry', pair: true, resetHost: true }, popup), view);
   assert.deepEqual(await router.message({ ...message, op: 'open', resetHost: true }, popup), view);
+  await router.message({ ...message, op: 'retry', pair: true, launch: true }, popup);
+  await router.message({ ...message, op: 'open', launch: true }, popup);
   await router.message({ ...message, op: 'cancelPairing', pairingId: view.pairingId }, popup);
   assert.deepEqual(calls, [
     { pair: true },
     { pair: false },
     { pair: true },
     { pair: true, resetHost: true },
+    { pair: true },
+    { pair: true, launch: true },
     { pair: true },
     { pairingId: waiting.pairingId },
   ]);
@@ -693,6 +701,18 @@ test('a repeated QR shortcut cannot replace the pending shortcut original tab', 
   assert.equal(fixture.toasts[1].tabId, 7);
   assert.equal(fixture.toasts[1].message.tone, 'success');
 });
+
+for (const [status, title] of [
+  ['appNotRunning', 'Keeva 未启动'], ['serviceDisabled', '浏览器填充未开启'], ['hostMissing', '未找到 Keeva'],
+]) {
+  test(`QR shortcut explains ${status} instead of generic offline`, async t => {
+    const fixture = await shortcutWorker(t, () => ({status}));
+    fixture.command('scan-totp-qr', {id: 7});
+    await settleShortcut();
+    assert.equal(fixture.toasts.length, 1);
+    assert.equal(fixture.toasts[0].message.title, title);
+  });
+}
 
 test('QR shortcut still scans when the popup API is absent', async t => {
   let began = 0;

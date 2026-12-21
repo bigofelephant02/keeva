@@ -16,6 +16,42 @@ final class LocalIPCTests: XCTestCase {
     try work(sockets[0], sockets[1])
   }
 
+  func testLaunchCommandIsStrictAndWhitespaceTolerant() {
+    for packet in ["{\"v\":1,\"kind\":\"launch\"}", " { \"kind\" : \"launch\", \"v\" : 1 } "] {
+      XCTAssertTrue(LocalIPCTransport.isLaunchCommand(Data(packet.utf8)))
+    }
+    for packet in [
+      "{\"v\":1,\"kind\":\"handshake\"}", "{\"v\":true,\"kind\":\"launch\"}",
+      "{\"v\":\"1\",\"kind\":\"launch\"}", "{\"v\":2,\"kind\":\"launch\"}",
+      "{\"v\":1,\"kind\":\"launch\",\"extra\":0}", "{\"v\":1.5,\"kind\":\"launch\"}", "invalid",
+    ] {
+      XCTAssertFalse(LocalIPCTransport.isLaunchCommand(Data(packet.utf8)), packet)
+    }
+  }
+
+  func testHostStatusFramesContainOnlyNonSensitiveReason() throws {
+    for reason in [LocalIPCTransport.HostStatusReason.appNotRunning, .serviceDisabled, .ready, .launchFailed] {
+      let frame = try JSONSerialization.jsonObject(with: LocalIPCTransport.hostStatusFrame(reason: reason)) as? [String: Any]
+      XCTAssertEqual(frame?.count, 3)
+      XCTAssertEqual(frame?["v"] as? Int, 1)
+      XCTAssertEqual(frame?["kind"] as? String, "hostStatus")
+      XCTAssertEqual(frame?["reason"] as? String, reason.rawValue)
+    }
+  }
+
+  func testSiblingAppResolutionRequiresExpectedBundleLayout() {
+    let app = URL(fileURLWithPath: "/synthetic/Keeva.app", isDirectory: true)
+    XCTAssertEqual(LocalIPCTransport.resolveSiblingAppBundleURL(
+      helperExecutableURL: app.appendingPathComponent("Contents/Helpers/KeevaNativeMessagingHost")), app)
+    for path in [
+      "/synthetic/Keeva/Contents/Helpers/KeevaNativeMessagingHost",
+      "/synthetic/Keeva.app/Contents/MacOS/KeevaNativeMessagingHost",
+      "/synthetic/Keeva.app/Contents/Helpers/Other",
+    ] {
+      XCTAssertNil(LocalIPCTransport.resolveSiblingAppBundleURL(helperExecutableURL: URL(fileURLWithPath: path)))
+    }
+  }
+
   func testSignedTestHostWithoutHardenedRuntimeCannotActAsEitherPeer() throws {
     // The native test host has the app's code identifier and signing identity,
     // but it does not enable Hardened Runtime and cannot act as a production peer.

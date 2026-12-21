@@ -51,6 +51,23 @@
     },
   };
   const statusSpecs = {
+    appNotRunning: {
+      title: 'Keeva 未启动', tone: 'info', icon: 'power',
+      buttons: [['启动 Keeva', 'retry', { pair: true, launch: true }, 'kl-primary']],
+    },
+    serviceDisabled: {
+      title: '浏览器填充未开启', text: '请在 Keeva 设置中开启自动填充',
+      tone: 'warning', icon: 'warning',
+      buttons: [
+        ['打开 Keeva', 'retry', { pair: true, launch: true }, 'kl-primary'],
+        ['重试', 'retry', { pair: true }],
+      ],
+    },
+    hostMissing: {
+      title: '未找到 Keeva', text: '请先安装 Keeva 桌面应用',
+      tone: 'warning', icon: 'warning',
+      buttons: [['重试', 'retry', { pair: true }]],
+    },
     unpaired: {
       title: 'Chrome 扩展尚未连接',
       tone: 'warning', icon: 'key',
@@ -97,6 +114,7 @@
   }
 
   const iconPaths = {
+    power: 'M12 3v9M6.8 6.8a8 8 0 1 0 10.4 0',
     close: 'M6 6l12 12M18 6L6 18',
     search: 'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
     key: 'M14 8a5 5 0 1 1-4 8l-5 5H2v-3l5-5a5 5 0 0 1 7-5Z',
@@ -147,6 +165,7 @@
 
   function resolveWaitingText(op, status, params) {
     if (op === 'unlock') return '正在等待 Keeva 解锁…';
+    if (params?.launch) return status === 'serviceDisabled' ? '正在打开 Keeva…' : '正在启动 Keeva…';
     if (params?.pair) return '正在连接 Keeva…';
     if (status === 'paired') return '正在获取账号…';
     return '正在重试…';
@@ -313,7 +332,7 @@
     if (view?.status === 'offline') {
       return {
         title: view.pairingId ? '连接未获允许或已断开' : '无法连接到 Keeva',
-        text: view.pairingId ? undefined : '请打开 Keeva，在「设置 → 自动填充」中启用后重试',
+        text: view.pairingId ? undefined : '请打开 Keeva 后重试',
         tone: 'error', icon: 'error',
         button: ['重试连接', 'retry', { pair: true }],
       };
@@ -408,11 +427,12 @@
     }
     const spec = resolveStatusSpec(view, pendingPairingId, host);
     appendNotice(host.doc, host.dom.body, spec.title, spec.text, spec);
-    if (!spec.button) return host.dom.close;
-    const [label, op, params, className] = spec.button;
-    const first = host.button(label, () => host.request(op, params), className);
-    appendActions(host.doc, host.dom.body, first);
-    return first;
+    const specs = spec.buttons || (spec.button ? [spec.button] : []);
+    if (!specs.length) return host.dom.close;
+    const buttons = specs.map(([label, op, params, className]) =>
+      host.button(label, () => host.request(op, params), className));
+    appendActions(host.doc, host.dom.body, ...buttons);
+    return buttons[0];
   }
 
   globalThis.KeevaUIViews = Object.freeze({
