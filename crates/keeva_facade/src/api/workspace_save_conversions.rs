@@ -170,9 +170,14 @@ impl From<save::Event> for SaveEventView {
             save::Event::CredentialKeyFileFailed(issue) => Self::CredentialKeyFileFailed {
                 issue: issue.into(),
             },
-            // Wired to SaveEventView::PasskeyCreated in PR-3 (unreachable before passkey FRB APIs).
-            save::Event::PasskeyCreated { .. } => Self::Failed {
-                issue: DraftSaveIssueView::Unsupported,
+            save::Event::PasskeyCreated {
+                session_id,
+                entry,
+                group,
+            } => Self::PasskeyCreated {
+                session_id,
+                entry_id: entry,
+                group_id: group,
             },
             save::Event::RecentSaveFailed => Self::RecentSaveFailed,
         }

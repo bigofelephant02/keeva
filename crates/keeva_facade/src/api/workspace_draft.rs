@@ -5,7 +5,7 @@ use keeva_core::{
 };
 
 use super::session::{FileErrorView, ReplyView, core};
-use super::vault::{EntryGlyphKindView, FieldRoleView};
+use super::vault::{EntryGlyphKindView, FieldRoleView, PasskeySummaryView};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DraftTemplateView {
@@ -101,6 +101,7 @@ pub struct DraftView {
     pub tags: Vec<String>,
     pub has_totp: bool,
     pub supports_totp: bool,
+    pub passkey: Option<PasskeySummaryView>,
     pub attachments: Vec<DraftAttachmentView>,
     pub dirty: bool,
     pub can_undo: bool,
@@ -122,6 +123,7 @@ pub enum DraftChangeKindView {
     SetTemplate,
     SetTotp,
     RemoveTotp,
+    RemovePasskey,
     RemoveAttachment,
     Undo,
     Redo,

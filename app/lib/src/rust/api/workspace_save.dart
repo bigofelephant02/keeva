@@ -411,6 +411,11 @@ sealed class SaveEventView with _$SaveEventView {
     required String entryId,
     required String groupId,
   }) = SaveEventView_WebTotpSaved;
+  const factory SaveEventView.passkeyCreated({
+    required String sessionId,
+    required String entryId,
+    required String groupId,
+  }) = SaveEventView_PasskeyCreated;
   const factory SaveEventView.structureSaved({
     required BigInt reference,
     required StructureActionView action,

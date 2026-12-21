@@ -7,6 +7,10 @@ mod android_autofill_codec;
 mod android_autofill_jni;
 #[cfg(any(target_os = "android", test))]
 mod android_autofill_json;
+#[cfg(any(target_os = "android", test))]
+mod android_passkey_codec;
+#[cfg(target_os = "android")]
+mod android_passkey_jni;
 #[cfg(target_os = "android")]
 mod android_tls;
 pub mod api;

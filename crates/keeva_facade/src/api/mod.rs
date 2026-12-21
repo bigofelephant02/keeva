@@ -7,6 +7,7 @@ pub mod close;
 pub mod diagnostics;
 pub mod generator;
 pub mod menu;
+pub mod passkey;
 pub mod remote;
 pub mod session;
 mod session_conversions;

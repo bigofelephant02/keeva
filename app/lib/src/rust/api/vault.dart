@@ -16,7 +16,7 @@ import 'workspace_save.dart';
 import 'workspace_structure.dart';
 import 'workspace_transfer.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// 评估新主密码强度（新建库强度条）。不保存密码。
 StrengthView passwordStrength({required String password}) =>
@@ -73,6 +73,7 @@ class EntryDetailView {
   final List<FieldViewDto> fields;
   final List<String> tags;
   final String? notes;
+  final PasskeySummaryView? passkey;
   final PlatformInt64? createdAt;
   final PlatformInt64? modifiedAt;
 
@@ -81,6 +82,7 @@ class EntryDetailView {
     required this.fields,
     required this.tags,
     this.notes,
+    this.passkey,
     this.createdAt,
     this.modifiedAt,
   });
@@ -91,6 +93,7 @@ class EntryDetailView {
       fields.hashCode ^
       tags.hashCode ^
       notes.hashCode ^
+      passkey.hashCode ^
       createdAt.hashCode ^
       modifiedAt.hashCode;
 
@@ -103,6 +106,7 @@ class EntryDetailView {
           fields == other.fields &&
           tags == other.tags &&
           notes == other.notes &&
+          passkey == other.passkey &&
           createdAt == other.createdAt &&
           modifiedAt == other.modifiedAt;
 }
@@ -178,6 +182,37 @@ class GroupNodeView {
 enum IconPackView { mingcute, solar, phosphor, hugeicons }
 
 enum IdleTimeoutView { oneMinute, fiveMinutes, fifteenMinutes, thirtyMinutes }
+
+class PasskeySummaryView {
+  final String rpId;
+  final String username;
+  final String? userDisplayName;
+  final String credentialId;
+
+  const PasskeySummaryView({
+    required this.rpId,
+    required this.username,
+    this.userDisplayName,
+    required this.credentialId,
+  });
+
+  @override
+  int get hashCode =>
+      rpId.hashCode ^
+      username.hashCode ^
+      userDisplayName.hashCode ^
+      credentialId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PasskeySummaryView &&
+          runtimeType == other.runtimeType &&
+          rpId == other.rpId &&
+          username == other.username &&
+          userDisplayName == other.userDisplayName &&
+          credentialId == other.credentialId;
+}
 
 enum RemoveMenuKindView { moveToRecycle, deletePermanently }
 

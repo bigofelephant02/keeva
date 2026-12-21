@@ -188,6 +188,7 @@ impl From<draft::View> for DraftView {
         let form = value.form;
         let template = form.template;
         let has_totp = form.has_totp();
+        let passkey = form.passkey().cloned().map(Into::into);
         Self {
             draft_id: value.revision.draft_id().to_string(),
             revision: value.revision.reference(),
@@ -201,6 +202,7 @@ impl From<draft::View> for DraftView {
             tags: form.tags.into_iter().map(|tag| tag.to_string()).collect(),
             has_totp,
             supports_totp: value.supports_totp,
+            passkey,
             attachments: project_attachments(form.attachments),
             dirty: value.dirty,
             can_undo: value.can_undo,
@@ -267,6 +269,7 @@ impl TryFrom<DraftChangeView> for Change {
             },
             Kind::SetTotp => Self::SetTotp(text(input.text)?),
             Kind::RemoveTotp => Self::RemoveTotp,
+            Kind::RemovePasskey => Self::RemovePasskey,
             Kind::RemoveAttachment => {
                 Self::RemoveAttachment(input.text.ok_or(Error::NoSuchAttachment)?)
             }

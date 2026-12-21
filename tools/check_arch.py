@@ -47,6 +47,9 @@ ANDROID_FILL_METHODS = frozenset({
     'getPendingFillRequest',
     'completeFill',
     'cancelFill',
+    'completePasskeyAssert',
+    'completePasskeyCreate',
+    'failPasskeyRequest',
 })
 
 DART_TEXT = (

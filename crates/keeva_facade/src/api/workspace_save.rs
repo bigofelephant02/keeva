@@ -99,6 +99,11 @@ pub enum SaveEventView {
         entry_id: String,
         group_id: String,
     },
+    PasskeyCreated {
+        session_id: String,
+        entry_id: String,
+        group_id: String,
+    },
     StructureSaved {
         reference: u64,
         action: StructureActionView,
@@ -416,6 +421,18 @@ mod tests {
             bound,
             View::WebTotpSaved { bind_id, entry_id, group_id }
                 if bind_id == "synthetic-bind"
+                    && entry_id == "synthetic-entry"
+                    && group_id == "synthetic-group"
+        ));
+        let passkey_created = View::from(Event::PasskeyCreated {
+            session_id: "synthetic-session".into(),
+            entry: "synthetic-entry".into(),
+            group: "synthetic-group".into(),
+        });
+        assert!(matches!(
+            passkey_created,
+            View::PasskeyCreated { session_id, entry_id, group_id }
+                if session_id == "synthetic-session"
                     && entry_id == "synthetic-entry"
                     && group_id == "synthetic-group"
         ));

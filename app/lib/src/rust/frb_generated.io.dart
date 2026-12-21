@@ -9,6 +9,7 @@ import 'api/close.dart';
 import 'api/diagnostics.dart';
 import 'api/generator.dart';
 import 'api/menu.dart';
+import 'api/passkey.dart';
 import 'api/remote.dart';
 import 'api/session.dart';
 import 'api/session_views.dart';
@@ -213,6 +214,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeInput dco_decode_box_autoadd_outcome_input(dynamic raw);
+
+  @protected
+  PasskeyBlockReasonView dco_decode_box_autoadd_passkey_block_reason_view(
+    dynamic raw,
+  );
+
+  @protected
+  PasskeyCreateConfirmInput dco_decode_box_autoadd_passkey_create_confirm_input(
+    dynamic raw,
+  );
+
+  @protected
+  PasskeyRequestContextView dco_decode_box_autoadd_passkey_request_context_view(
+    dynamic raw,
+  );
+
+  @protected
+  PasskeySummaryView dco_decode_box_autoadd_passkey_summary_view(dynamic raw);
 
   @protected
   QuickUnlockErrorView dco_decode_box_autoadd_quick_unlock_error_view(
@@ -648,6 +667,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<GroupNodeView> dco_decode_list_group_node_view(dynamic raw);
 
   @protected
+  List<PasskeyAssertCandidateView>
+  dco_decode_list_passkey_assert_candidate_view(dynamic raw);
+
+  @protected
+  List<PasskeyCreateCandidateView>
+  dco_decode_list_passkey_create_candidate_view(dynamic raw);
+
+  @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
 
   @protected
@@ -800,6 +827,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OpenErrorView? dco_decode_opt_box_autoadd_open_error_view(dynamic raw);
 
   @protected
+  PasskeyBlockReasonView? dco_decode_opt_box_autoadd_passkey_block_reason_view(
+    dynamic raw,
+  );
+
+  @protected
+  PasskeySummaryView? dco_decode_opt_box_autoadd_passkey_summary_view(
+    dynamic raw,
+  );
+
+  @protected
   QuickUnlockErrorView? dco_decode_opt_box_autoadd_quick_unlock_error_view(
     dynamic raw,
   );
@@ -901,6 +938,46 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeInput dco_decode_outcome_input(dynamic raw);
+
+  @protected
+  PasskeyAssertCandidateView dco_decode_passkey_assert_candidate_view(
+    dynamic raw,
+  );
+
+  @protected
+  PasskeyAssertQueryResultView dco_decode_passkey_assert_query_result_view(
+    dynamic raw,
+  );
+
+  @protected
+  PasskeyBlockReasonView dco_decode_passkey_block_reason_view(dynamic raw);
+
+  @protected
+  PasskeyCreateCandidateView dco_decode_passkey_create_candidate_view(
+    dynamic raw,
+  );
+
+  @protected
+  PasskeyCreateConfirmInput dco_decode_passkey_create_confirm_input(
+    dynamic raw,
+  );
+
+  @protected
+  PasskeyCreatePreviewView dco_decode_passkey_create_preview_view(dynamic raw);
+
+  @protected
+  PasskeyCreateTargetInput dco_decode_passkey_create_target_input(dynamic raw);
+
+  @protected
+  PasskeyRequestContextView dco_decode_passkey_request_context_view(
+    dynamic raw,
+  );
+
+  @protected
+  PasskeySessionErrorView dco_decode_passkey_session_error_view(dynamic raw);
+
+  @protected
+  PasskeySummaryView dco_decode_passkey_summary_view(dynamic raw);
 
   @protected
   QuickUnlockErrorView dco_decode_quick_unlock_error_view(dynamic raw);
@@ -1395,6 +1472,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeInput sse_decode_box_autoadd_outcome_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeyBlockReasonView sse_decode_box_autoadd_passkey_block_reason_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeyCreateConfirmInput sse_decode_box_autoadd_passkey_create_confirm_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeyRequestContextView sse_decode_box_autoadd_passkey_request_context_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeySummaryView sse_decode_box_autoadd_passkey_summary_view(
     SseDeserializer deserializer,
   );
 
@@ -1954,6 +2051,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<PasskeyAssertCandidateView>
+  sse_decode_list_passkey_assert_candidate_view(SseDeserializer deserializer);
+
+  @protected
+  List<PasskeyCreateCandidateView>
+  sse_decode_list_passkey_create_candidate_view(SseDeserializer deserializer);
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
   @protected
@@ -2140,6 +2245,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  PasskeyBlockReasonView? sse_decode_opt_box_autoadd_passkey_block_reason_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeySummaryView? sse_decode_opt_box_autoadd_passkey_summary_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   QuickUnlockErrorView? sse_decode_opt_box_autoadd_quick_unlock_error_view(
     SseDeserializer deserializer,
   );
@@ -2261,6 +2376,56 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeInput sse_decode_outcome_input(SseDeserializer deserializer);
+
+  @protected
+  PasskeyAssertCandidateView sse_decode_passkey_assert_candidate_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeyAssertQueryResultView sse_decode_passkey_assert_query_result_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeyBlockReasonView sse_decode_passkey_block_reason_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeyCreateCandidateView sse_decode_passkey_create_candidate_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeyCreateConfirmInput sse_decode_passkey_create_confirm_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeyCreatePreviewView sse_decode_passkey_create_preview_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeyCreateTargetInput sse_decode_passkey_create_target_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeyRequestContextView sse_decode_passkey_request_context_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeySessionErrorView sse_decode_passkey_session_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PasskeySummaryView sse_decode_passkey_summary_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   QuickUnlockErrorView sse_decode_quick_unlock_error_view(
@@ -2903,6 +3068,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_outcome_input(
     OutcomeInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_passkey_block_reason_view(
+    PasskeyBlockReasonView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_passkey_create_confirm_input(
+    PasskeyCreateConfirmInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_passkey_request_context_view(
+    PasskeyRequestContextView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_passkey_summary_view(
+    PasskeySummaryView self,
     SseSerializer serializer,
   );
 
@@ -3615,6 +3804,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_passkey_assert_candidate_view(
+    List<PasskeyAssertCandidateView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_passkey_create_candidate_view(
+    List<PasskeyCreateCandidateView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
 
   @protected
@@ -3849,6 +4050,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_passkey_block_reason_view(
+    PasskeyBlockReasonView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_passkey_summary_view(
+    PasskeySummaryView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_quick_unlock_error_view(
     QuickUnlockErrorView? self,
     SseSerializer serializer,
@@ -3991,6 +4204,66 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_outcome_input(OutcomeInput self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_passkey_assert_candidate_view(
+    PasskeyAssertCandidateView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_passkey_assert_query_result_view(
+    PasskeyAssertQueryResultView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_passkey_block_reason_view(
+    PasskeyBlockReasonView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_passkey_create_candidate_view(
+    PasskeyCreateCandidateView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_passkey_create_confirm_input(
+    PasskeyCreateConfirmInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_passkey_create_preview_view(
+    PasskeyCreatePreviewView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_passkey_create_target_input(
+    PasskeyCreateTargetInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_passkey_request_context_view(
+    PasskeyRequestContextView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_passkey_session_error_view(
+    PasskeySessionErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_passkey_summary_view(
+    PasskeySummaryView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_quick_unlock_error_view(

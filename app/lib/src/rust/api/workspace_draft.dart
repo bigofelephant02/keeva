@@ -232,6 +232,7 @@ enum DraftChangeKindView {
   setTemplate,
   setTotp,
   removeTotp,
+  removePasskey,
   removeAttachment,
   undo,
   redo,
@@ -468,6 +469,7 @@ class DraftView {
   final List<String> tags;
   final bool hasTotp;
   final bool supportsTotp;
+  final PasskeySummaryView? passkey;
   final List<DraftAttachmentView> attachments;
   final bool dirty;
   final bool canUndo;
@@ -489,6 +491,7 @@ class DraftView {
     required this.tags,
     required this.hasTotp,
     required this.supportsTotp,
+    this.passkey,
     required this.attachments,
     required this.dirty,
     required this.canUndo,
@@ -512,6 +515,7 @@ class DraftView {
       tags.hashCode ^
       hasTotp.hashCode ^
       supportsTotp.hashCode ^
+      passkey.hashCode ^
       attachments.hashCode ^
       dirty.hashCode ^
       canUndo.hashCode ^
@@ -537,6 +541,7 @@ class DraftView {
           tags == other.tags &&
           hasTotp == other.hasTotp &&
           supportsTotp == other.supportsTotp &&
+          passkey == other.passkey &&
           attachments == other.attachments &&
           dirty == other.dirty &&
           canUndo == other.canUndo &&

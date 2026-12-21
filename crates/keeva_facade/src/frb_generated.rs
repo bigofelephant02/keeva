@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1946070986;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -551778155;
 
 // Section: executor
 
@@ -1763,6 +1763,141 @@ fn wire__crate__api__workspace_save__parse_history_size_mib_impl(
                 std::result::Result::Ok(output_ok)
             })(
             ))
+        },
+    )
+}
+fn wire__crate__api__passkey__passkey_cancel_create_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "passkey_cancel_create",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>({
+                    crate::api::passkey::passkey_cancel_create(api_session_id);
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__passkey__passkey_confirm_create_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "passkey_confirm_create",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_confirm =
+                <crate::api::passkey::PasskeyCreateConfirmInput>::sse_decode(&mut deserializer);
+            let api_now_ms = <u64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::passkey::PasskeySessionErrorView>((move || {
+                let output_ok =
+                    crate::api::passkey::passkey_confirm_create(api_confirm, api_now_ms)?;
+                std::result::Result::Ok(output_ok)
+            })(
+            ))
+        },
+    )
+}
+fn wire__crate__api__passkey__passkey_prepare_create_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "passkey_prepare_create",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request =
+                <crate::api::passkey::PasskeyRequestContextView>::sse_decode(&mut deserializer);
+            let api_now_ms = <u64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::passkey::PasskeySessionErrorView>((move || {
+                let output_ok =
+                    crate::api::passkey::passkey_prepare_create(api_request, api_now_ms)?;
+                std::result::Result::Ok(output_ok)
+            })(
+            ))
+        },
+    )
+}
+fn wire__crate__api__passkey__passkey_query_assert_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "passkey_query_assert",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request =
+                <crate::api::passkey::PasskeyRequestContextView>::sse_decode(&mut deserializer);
+            let api_now_ms = <u64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::passkey::passkey_query_assert(
+                    api_request,
+                    api_now_ms,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -5934,11 +6069,12 @@ impl SseDecode for crate::api::workspace_draft::DraftChangeKindView {
             7 => crate::api::workspace_draft::DraftChangeKindView::SetTemplate,
             8 => crate::api::workspace_draft::DraftChangeKindView::SetTotp,
             9 => crate::api::workspace_draft::DraftChangeKindView::RemoveTotp,
-            10 => crate::api::workspace_draft::DraftChangeKindView::RemoveAttachment,
-            11 => crate::api::workspace_draft::DraftChangeKindView::Undo,
-            12 => crate::api::workspace_draft::DraftChangeKindView::Redo,
-            13 => crate::api::workspace_draft::DraftChangeKindView::AddStandardField,
-            14 => crate::api::workspace_draft::DraftChangeKindView::RestoreField,
+            10 => crate::api::workspace_draft::DraftChangeKindView::RemovePasskey,
+            11 => crate::api::workspace_draft::DraftChangeKindView::RemoveAttachment,
+            12 => crate::api::workspace_draft::DraftChangeKindView::Undo,
+            13 => crate::api::workspace_draft::DraftChangeKindView::Redo,
+            14 => crate::api::workspace_draft::DraftChangeKindView::AddStandardField,
+            15 => crate::api::workspace_draft::DraftChangeKindView::RestoreField,
             _ => unreachable!("Invalid variant for DraftChangeKindView: {}", inner),
         };
     }
@@ -6177,6 +6313,8 @@ impl SseDecode for crate::api::workspace_draft::DraftView {
         let mut var_tags = <Vec<String>>::sse_decode(deserializer);
         let mut var_hasTotp = <bool>::sse_decode(deserializer);
         let mut var_supportsTotp = <bool>::sse_decode(deserializer);
+        let mut var_passkey =
+            <Option<crate::api::vault::PasskeySummaryView>>::sse_decode(deserializer);
         let mut var_attachments =
             <Vec<crate::api::workspace_draft::DraftAttachmentView>>::sse_decode(deserializer);
         let mut var_dirty = <bool>::sse_decode(deserializer);
@@ -6200,6 +6338,7 @@ impl SseDecode for crate::api::workspace_draft::DraftView {
             tags: var_tags,
             has_totp: var_hasTotp,
             supports_totp: var_supportsTotp,
+            passkey: var_passkey,
             attachments: var_attachments,
             dirty: var_dirty,
             can_undo: var_canUndo,
@@ -6524,6 +6663,8 @@ impl SseDecode for crate::api::vault::EntryDetailView {
         let mut var_fields = <Vec<crate::api::vault::FieldViewDto>>::sse_decode(deserializer);
         let mut var_tags = <Vec<String>>::sse_decode(deserializer);
         let mut var_notes = <Option<String>>::sse_decode(deserializer);
+        let mut var_passkey =
+            <Option<crate::api::vault::PasskeySummaryView>>::sse_decode(deserializer);
         let mut var_createdAt = <Option<i64>>::sse_decode(deserializer);
         let mut var_modifiedAt = <Option<i64>>::sse_decode(deserializer);
         return crate::api::vault::EntryDetailView {
@@ -6531,6 +6672,7 @@ impl SseDecode for crate::api::vault::EntryDetailView {
             fields: var_fields,
             tags: var_tags,
             notes: var_notes,
+            passkey: var_passkey,
             created_at: var_createdAt,
             modified_at: var_modifiedAt,
         };
@@ -7367,6 +7509,30 @@ impl SseDecode for Vec<crate::api::vault::GroupNodeView> {
     }
 }
 
+impl SseDecode for Vec<crate::api::passkey::PasskeyAssertCandidateView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::passkey::PasskeyAssertCandidateView>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::passkey::PasskeyCreateCandidateView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::passkey::PasskeyCreateCandidateView>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -7934,6 +8100,32 @@ impl SseDecode for Option<crate::api::session_views::OpenErrorView> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::session_views::OpenErrorView>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::passkey::PasskeyBlockReasonView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::passkey::PasskeyBlockReasonView>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::vault::PasskeySummaryView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::vault::PasskeySummaryView>::sse_decode(
                 deserializer,
             ));
         } else {
@@ -8600,6 +8792,246 @@ impl SseDecode for crate::api::session_views::OutcomeInput {
     }
 }
 
+impl SseDecode for crate::api::passkey::PasskeyAssertCandidateView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_token = <String>::sse_decode(deserializer);
+        let mut var_entryTitle = <String>::sse_decode(deserializer);
+        let mut var_rpId = <String>::sse_decode(deserializer);
+        let mut var_username = <String>::sse_decode(deserializer);
+        let mut var_userDisplayName = <Option<String>>::sse_decode(deserializer);
+        let mut var_credentialId = <String>::sse_decode(deserializer);
+        let mut var_requiresConfirmation = <bool>::sse_decode(deserializer);
+        return crate::api::passkey::PasskeyAssertCandidateView {
+            token: var_token,
+            entry_title: var_entryTitle,
+            rp_id: var_rpId,
+            username: var_username,
+            user_display_name: var_userDisplayName,
+            credential_id: var_credentialId,
+            requires_confirmation: var_requiresConfirmation,
+        };
+    }
+}
+
+impl SseDecode for crate::api::passkey::PasskeyAssertQueryResultView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_hasTargetVault = <bool>::sse_decode(deserializer);
+                return crate::api::passkey::PasskeyAssertQueryResultView::Locked {
+                    has_target_vault: var_hasTargetVault,
+                };
+            }
+            1 => {
+                let mut var_error =
+                    <crate::api::passkey::PasskeySessionErrorView>::sse_decode(deserializer);
+                return crate::api::passkey::PasskeyAssertQueryResultView::Error {
+                    error: var_error,
+                };
+            }
+            2 => {
+                let mut var_rpId = <String>::sse_decode(deserializer);
+                let mut var_originLabel = <String>::sse_decode(deserializer);
+                let mut var_appId = <Option<String>>::sse_decode(deserializer);
+                let mut var_originVerifiedByBrowser = <bool>::sse_decode(deserializer);
+                let mut var_items =
+                    <Vec<crate::api::passkey::PasskeyAssertCandidateView>>::sse_decode(
+                        deserializer,
+                    );
+                return crate::api::passkey::PasskeyAssertQueryResultView::Candidates {
+                    rp_id: var_rpId,
+                    origin_label: var_originLabel,
+                    app_id: var_appId,
+                    origin_verified_by_browser: var_originVerifiedByBrowser,
+                    items: var_items,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for crate::api::passkey::PasskeyBlockReasonView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::passkey::PasskeyBlockReasonView::ReadOnly,
+            1 => crate::api::passkey::PasskeyBlockReasonView::OfflineCache,
+            2 => crate::api::passkey::PasskeyBlockReasonView::DraftActive,
+            3 => crate::api::passkey::PasskeyBlockReasonView::SaveBlocked,
+            4 => crate::api::passkey::PasskeyBlockReasonView::ExcludedCredential,
+            _ => unreachable!("Invalid variant for PasskeyBlockReasonView: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::passkey::PasskeyCreateCandidateView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_entryId = <String>::sse_decode(deserializer);
+        let mut var_title = <String>::sse_decode(deserializer);
+        let mut var_username = <String>::sse_decode(deserializer);
+        let mut var_hasExistingPasskey = <bool>::sse_decode(deserializer);
+        let mut var_existingPasskeyRpId = <Option<String>>::sse_decode(deserializer);
+        return crate::api::passkey::PasskeyCreateCandidateView {
+            entry_id: var_entryId,
+            title: var_title,
+            username: var_username,
+            has_existing_passkey: var_hasExistingPasskey,
+            existing_passkey_rp_id: var_existingPasskeyRpId,
+        };
+    }
+}
+
+impl SseDecode for crate::api::passkey::PasskeyCreateConfirmInput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_sessionId = <String>::sse_decode(deserializer);
+        let mut var_target =
+            <crate::api::passkey::PasskeyCreateTargetInput>::sse_decode(deserializer);
+        let mut var_overwriteConfirmed = <bool>::sse_decode(deserializer);
+        return crate::api::passkey::PasskeyCreateConfirmInput {
+            session_id: var_sessionId,
+            target: var_target,
+            overwrite_confirmed: var_overwriteConfirmed,
+        };
+    }
+}
+
+impl SseDecode for crate::api::passkey::PasskeyCreatePreviewView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_sessionId = <String>::sse_decode(deserializer);
+        let mut var_rpId = <String>::sse_decode(deserializer);
+        let mut var_rpName = <String>::sse_decode(deserializer);
+        let mut var_originLabel = <String>::sse_decode(deserializer);
+        let mut var_appId = <Option<String>>::sse_decode(deserializer);
+        let mut var_originVerifiedByBrowser = <bool>::sse_decode(deserializer);
+        let mut var_username = <String>::sse_decode(deserializer);
+        let mut var_userDisplayName = <Option<String>>::sse_decode(deserializer);
+        let mut var_prefillTitle = <String>::sse_decode(deserializer);
+        let mut var_prefillUsername = <String>::sse_decode(deserializer);
+        let mut var_prefillUrl = <String>::sse_decode(deserializer);
+        let mut var_candidates =
+            <Vec<crate::api::passkey::PasskeyCreateCandidateView>>::sse_decode(deserializer);
+        let mut var_canSave = <bool>::sse_decode(deserializer);
+        let mut var_blockReason =
+            <Option<crate::api::passkey::PasskeyBlockReasonView>>::sse_decode(deserializer);
+        return crate::api::passkey::PasskeyCreatePreviewView {
+            session_id: var_sessionId,
+            rp_id: var_rpId,
+            rp_name: var_rpName,
+            origin_label: var_originLabel,
+            app_id: var_appId,
+            origin_verified_by_browser: var_originVerifiedByBrowser,
+            username: var_username,
+            user_display_name: var_userDisplayName,
+            prefill_title: var_prefillTitle,
+            prefill_username: var_prefillUsername,
+            prefill_url: var_prefillUrl,
+            candidates: var_candidates,
+            can_save: var_canSave,
+            block_reason: var_blockReason,
+        };
+    }
+}
+
+impl SseDecode for crate::api::passkey::PasskeyCreateTargetInput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_entryId = <String>::sse_decode(deserializer);
+                return crate::api::passkey::PasskeyCreateTargetInput::Existing {
+                    entry_id: var_entryId,
+                };
+            }
+            1 => {
+                let mut var_title = <String>::sse_decode(deserializer);
+                let mut var_username = <String>::sse_decode(deserializer);
+                let mut var_url = <String>::sse_decode(deserializer);
+                return crate::api::passkey::PasskeyCreateTargetInput::NewLogin {
+                    title: var_title,
+                    username: var_username,
+                    url: var_url,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for crate::api::passkey::PasskeyRequestContextView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_requestJson = <String>::sse_decode(deserializer);
+        let mut var_clientDataHashB64 = <Option<String>>::sse_decode(deserializer);
+        let mut var_appId = <Option<String>>::sse_decode(deserializer);
+        let mut var_rawVerifiedOrigin = <Option<String>>::sse_decode(deserializer);
+        let mut var_apkCertSha256B64 = <Option<String>>::sse_decode(deserializer);
+        return crate::api::passkey::PasskeyRequestContextView {
+            request_json: var_requestJson,
+            client_data_hash_b64: var_clientDataHashB64,
+            app_id: var_appId,
+            raw_verified_origin: var_rawVerifiedOrigin,
+            apk_cert_sha256_b64: var_apkCertSha256B64,
+        };
+    }
+}
+
+impl SseDecode for crate::api::passkey::PasskeySessionErrorView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::passkey::PasskeySessionErrorView::Locked,
+            1 => crate::api::passkey::PasskeySessionErrorView::InvalidRequest,
+            2 => crate::api::passkey::PasskeySessionErrorView::UnsupportedAlgorithm,
+            3 => crate::api::passkey::PasskeySessionErrorView::InvalidOrigin,
+            4 => crate::api::passkey::PasskeySessionErrorView::RpIdMismatch,
+            5 => crate::api::passkey::PasskeySessionErrorView::ExcludedCredential,
+            6 => crate::api::passkey::PasskeySessionErrorView::NoMatchingCredential,
+            7 => crate::api::passkey::PasskeySessionErrorView::InvalidToken,
+            8 => crate::api::passkey::PasskeySessionErrorView::Expired,
+            9 => crate::api::passkey::PasskeySessionErrorView::OverwriteConfirmationRequired,
+            10 => crate::api::passkey::PasskeySessionErrorView::ReadOnly,
+            11 => crate::api::passkey::PasskeySessionErrorView::OfflineCache,
+            12 => crate::api::passkey::PasskeySessionErrorView::DraftActive,
+            13 => crate::api::passkey::PasskeySessionErrorView::SaveBlocked,
+            14 => crate::api::passkey::PasskeySessionErrorView::Busy,
+            15 => crate::api::passkey::PasskeySessionErrorView::SaveFailed,
+            16 => crate::api::passkey::PasskeySessionErrorView::ReadbackUncertain,
+            17 => crate::api::passkey::PasskeySessionErrorView::Unavailable,
+            _ => unreachable!("Invalid variant for PasskeySessionErrorView: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::vault::PasskeySummaryView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_rpId = <String>::sse_decode(deserializer);
+        let mut var_username = <String>::sse_decode(deserializer);
+        let mut var_userDisplayName = <Option<String>>::sse_decode(deserializer);
+        let mut var_credentialId = <String>::sse_decode(deserializer);
+        return crate::api::vault::PasskeySummaryView {
+            rp_id: var_rpId,
+            username: var_username,
+            user_display_name: var_userDisplayName,
+            credential_id: var_credentialId,
+        };
+    }
+}
+
 impl SseDecode for crate::api::session_views::QuickUnlockErrorView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -8961,6 +9393,16 @@ impl SseDecode for crate::api::workspace_save::SaveEventView {
                 };
             }
             3 => {
+                let mut var_sessionId = <String>::sse_decode(deserializer);
+                let mut var_entryId = <String>::sse_decode(deserializer);
+                let mut var_groupId = <String>::sse_decode(deserializer);
+                return crate::api::workspace_save::SaveEventView::PasskeyCreated {
+                    session_id: var_sessionId,
+                    entry_id: var_entryId,
+                    group_id: var_groupId,
+                };
+            }
+            4 => {
                 let mut var_reference = <u64>::sse_decode(deserializer);
                 let mut var_action =
                     <crate::api::workspace_structure::StructureActionView>::sse_decode(
@@ -8975,7 +9417,7 @@ impl SseDecode for crate::api::workspace_save::SaveEventView {
                     group_id: var_groupId,
                 };
             }
-            4 => {
+            5 => {
                 let mut var_entryId = <String>::sse_decode(deserializer);
                 let mut var_versionId = <String>::sse_decode(deserializer);
                 return crate::api::workspace_save::SaveEventView::HistoryDeleted {
@@ -8983,19 +9425,19 @@ impl SseDecode for crate::api::workspace_save::SaveEventView {
                     version_id: var_versionId,
                 };
             }
-            5 => {
+            6 => {
                 let mut var_reference = <u64>::sse_decode(deserializer);
                 return crate::api::workspace_save::SaveEventView::LibrarySettingsSaved {
                     reference: var_reference,
                 };
             }
-            6 => {
+            7 => {
                 let mut var_reference = <u64>::sse_decode(deserializer);
                 return crate::api::workspace_save::SaveEventView::CredentialsSaved {
                     reference: var_reference,
                 };
             }
-            7 => {
+            8 => {
                 let mut var_reference = <u64>::sse_decode(deserializer);
                 let mut var_importedEntries = <u64>::sse_decode(deserializer);
                 let mut var_importedGroups = <u64>::sse_decode(deserializer);
@@ -9009,7 +9451,7 @@ impl SseDecode for crate::api::workspace_save::SaveEventView {
                     target_group_name: var_targetGroupName,
                 };
             }
-            8 => {
+            9 => {
                 let mut var_selection =
                     <crate::api::workspace_save::CredentialKeyFileSelectionView>::sse_decode(
                         deserializer,
@@ -9018,14 +9460,14 @@ impl SseDecode for crate::api::workspace_save::SaveEventView {
                     selection: var_selection,
                 };
             }
-            9 => {
+            10 => {
                 let mut var_issue =
                     <crate::api::workspace_save::DraftSaveIssueView>::sse_decode(deserializer);
                 return crate::api::workspace_save::SaveEventView::CredentialKeyFileFailed {
                     issue: var_issue,
                 };
             }
-            10 => {
+            11 => {
                 return crate::api::workspace_save::SaveEventView::RecentSaveFailed;
             }
             _ => {
@@ -10286,111 +10728,111 @@ fn pde_ffi_dispatcher_primary_impl(
         ),
         26 => wire__crate__api__remote__delete_connection_impl(port, ptr, rust_vec_len, data_len),
         50 => wire__crate__api__remote__open_remote_vault_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__remote__reauthorize_dropbox_connection_impl(
+        58 => wire__crate__api__remote__reauthorize_dropbox_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        58 => wire__crate__api__session__report_effect_impl(port, ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__session__run_http_task_impl(port, ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__vault__set_appearance_mode_impl(port, ptr, rust_vec_len, data_len),
-        66 => {
+        62 => wire__crate__api__session__report_effect_impl(port, ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__session__run_http_task_impl(port, ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__vault__set_appearance_mode_impl(port, ptr, rust_vec_len, data_len),
+        70 => {
             wire__crate__api__vault__set_clipboard_timeout_impl(port, ptr, rust_vec_len, data_len)
         }
-        67 => wire__crate__api__vault__set_color_style_impl(port, ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__vault__set_custom_dropbox_app_key_impl(
+        71 => wire__crate__api__vault__set_color_style_impl(port, ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__vault__set_custom_dropbox_app_key_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        69 => wire__crate__api__diagnostics__set_diagnostic_logging_enabled_impl(
+        73 => wire__crate__api__diagnostics__set_diagnostic_logging_enabled_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        70 => wire__crate__api__vault__set_icon_pack_impl(port, ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__vault__set_idle_timeout_impl(port, ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__vault__set_lock_on_screen_sleep_impl(
+        74 => wire__crate__api__vault__set_icon_pack_impl(port, ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__vault__set_idle_timeout_impl(port, ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__vault__set_lock_on_screen_sleep_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        73 => wire__crate__api__access__set_quick_unlock_impl(port, ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__vault__set_surface_material_impl(port, ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__access__shutdown_impl(port, ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__access__start_access_impl(port, ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__access__submit_access_at_impl(port, ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__remote__update_webdav_credentials_impl(
+        77 => wire__crate__api__access__set_quick_unlock_impl(port, ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__vault__set_surface_material_impl(port, ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__access__shutdown_impl(port, ptr, rust_vec_len, data_len),
+        81 => wire__crate__api__access__start_access_impl(port, ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__access__submit_access_at_impl(port, ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__remote__update_webdav_credentials_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        82 => wire__crate__api__workspace_media__workspace_attachment_preview_impl(
+        86 => wire__crate__api__workspace_media__workspace_attachment_preview_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        94 => wire__crate__api__workspace_save__workspace_change_credentials_impl(
+        98 => wire__crate__api__workspace_save__workspace_change_credentials_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        96 => wire__crate__api__workspace_transfer__workspace_commit_import_impl(
+        100 => wire__crate__api__workspace_transfer__workspace_commit_import_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        97 => wire__crate__api__workspace_save__workspace_commit_structure_impl(
+        101 => wire__crate__api__workspace_save__workspace_commit_structure_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        102 => wire__crate__api__workspace_save__workspace_delete_history_impl(
+        106 => wire__crate__api__workspace_save__workspace_delete_history_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        108 => {
+        112 => {
             wire__crate__api__workspace__workspace_favorite_impl(port, ptr, rust_vec_len, data_len)
         }
-        120 => wire__crate__api__workspace_transfer__workspace_import_unlock_kdbx_impl(
+        124 => wire__crate__api__workspace_transfer__workspace_import_unlock_kdbx_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        131 => {
+        135 => {
             wire__crate__api__workspace__workspace_remember_impl(port, ptr, rust_vec_len, data_len)
         }
-        133 => wire__crate__api__workspace_save__workspace_retry_credentials_readback_impl(
+        137 => wire__crate__api__workspace_save__workspace_retry_credentials_readback_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        136 => wire__crate__api__workspace_save__workspace_save_draft_impl(
+        140 => wire__crate__api__workspace_save__workspace_save_draft_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        137 => wire__crate__api__workspace_save__workspace_save_library_settings_impl(
+        141 => wire__crate__api__workspace_save__workspace_save_library_settings_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        142 => wire__crate__api__workspace_save__workspace_undo_structure_impl(
+        146 => wire__crate__api__workspace_save__workspace_undo_structure_impl(
             port,
             ptr,
             rust_vec_len,
@@ -10526,233 +10968,237 @@ fn pde_ffi_dispatcher_sync_impl(
             rust_vec_len,
             data_len,
         ),
-        53 => wire__crate__api__vault__password_strength_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__remote__remote_browse_impl(ptr, rust_vec_len, data_len),
-        56 => {
+        53 => wire__crate__api__passkey__passkey_cancel_create_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__passkey__passkey_confirm_create_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__passkey__passkey_prepare_create_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__passkey__passkey_query_assert_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__vault__password_strength_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__remote__remote_browse_impl(ptr, rust_vec_len, data_len),
+        60 => {
             wire__crate__api__remote__remote_error_for_unavailable_impl(ptr, rust_vec_len, data_len)
         }
-        57 => wire__crate__api__session__report_activity_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__session__report_system_event_impl(ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__close__request_close_impl(ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__vault__reschedule_settings_timers_impl(ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__remote__resolve_remote_submit_impl(ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__workspace_save__save_block_kind_impl(ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__vault__settings_projection_impl(ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__autofill__system_autofill_query_impl(ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__close__timeout_close_coordination_impl(ptr, rust_vec_len, data_len),
-        83 => wire__crate__api__workspace_media__workspace_attachments_impl(
+        61 => wire__crate__api__session__report_activity_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__session__report_system_event_impl(ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__close__request_close_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__vault__reschedule_settings_timers_impl(ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__remote__resolve_remote_submit_impl(ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__workspace_save__save_block_kind_impl(ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__vault__settings_projection_impl(ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__autofill__system_autofill_query_impl(ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__close__timeout_close_coordination_impl(ptr, rust_vec_len, data_len),
+        87 => wire__crate__api__workspace_media__workspace_attachments_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        84 => wire__crate__api__workspace_draft__workspace_begin_draft_impl(
+        88 => wire__crate__api__workspace_draft__workspace_begin_draft_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        85 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_camera_image_impl(
+        89 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_camera_image_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        86 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_clipboard_image_impl(
+        90 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_clipboard_image_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        87 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_photo_image_impl(
+        91 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_photo_image_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        88 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_pick_image_impl(
+        92 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_pick_image_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        89 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_screen_capture_impl(
+        93 => wire__crate__api__workspace_draft__workspace_begin_draft_totp_screen_capture_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        90 => wire__crate__api__workspace__workspace_browse_impl(ptr, rust_vec_len, data_len),
-        91 => wire__crate__api__workspace_draft__workspace_cancel_draft_totp_setup_impl(
+        94 => wire__crate__api__workspace__workspace_browse_impl(ptr, rust_vec_len, data_len),
+        95 => wire__crate__api__workspace_draft__workspace_cancel_draft_totp_setup_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        92 => wire__crate__api__workspace_save__workspace_cancel_library_settings_impl(
+        96 => wire__crate__api__workspace_save__workspace_cancel_library_settings_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        93 => wire__crate__api__workspace_structure__workspace_cancel_structure_preview_impl(
+        97 => wire__crate__api__workspace_structure__workspace_cancel_structure_preview_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        95 => wire__crate__api__workspace_save__workspace_clear_credential_key_file_impl(
+        99 => wire__crate__api__workspace_save__workspace_clear_credential_key_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        98 => wire__crate__api__workspace_draft__workspace_confirm_draft_totp_candidate_impl(
+        102 => wire__crate__api__workspace_draft__workspace_confirm_draft_totp_candidate_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        99 => wire__crate__api__workspace__workspace_copy_impl(ptr, rust_vec_len, data_len),
-        100 => wire__crate__api__totp__workspace_copy_totp_impl(ptr, rust_vec_len, data_len),
-        101 => wire__crate__api__workspace_draft__workspace_decide_draft_attachment_impl(
+        103 => wire__crate__api__workspace__workspace_copy_impl(ptr, rust_vec_len, data_len),
+        104 => wire__crate__api__totp__workspace_copy_totp_impl(ptr, rust_vec_len, data_len),
+        105 => wire__crate__api__workspace_draft__workspace_decide_draft_attachment_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        103 => wire__crate__api__workspace_draft__workspace_discard_draft_impl(
+        107 => wire__crate__api__workspace_draft__workspace_discard_draft_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        104 => {
+        108 => {
             wire__crate__api__workspace__workspace_draft_groups_impl(ptr, rust_vec_len, data_len)
         }
-        105 => wire__crate__api__workspace__workspace_entry_impl(ptr, rust_vec_len, data_len),
-        106 => wire__crate__api__workspace_media__workspace_export_attachment_impl(
+        109 => wire__crate__api__workspace__workspace_entry_impl(ptr, rust_vec_len, data_len),
+        110 => wire__crate__api__workspace_media__workspace_export_attachment_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        107 => wire__crate__api__workspace_transfer__workspace_export_vault_impl(
+        111 => wire__crate__api__workspace_transfer__workspace_export_vault_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        109 => wire__crate__api__workspace_draft__workspace_fill_draft_password_impl(
+        113 => wire__crate__api__workspace_draft__workspace_fill_draft_password_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        110 => wire__crate__api__workspace_save__workspace_generate_credential_key_file_impl(
+        114 => wire__crate__api__workspace_save__workspace_generate_credential_key_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        111 => {
+        115 => {
             wire__crate__api__workspace_media__workspace_history_impl(ptr, rust_vec_len, data_len)
         }
-        112 => wire__crate__api__workspace_media__workspace_history_copy_impl(
+        116 => wire__crate__api__workspace_media__workspace_history_copy_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        113 => wire__crate__api__workspace_media__workspace_history_entry_impl(
+        117 => wire__crate__api__workspace_media__workspace_history_entry_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        114 => wire__crate__api__workspace_media__workspace_history_reveal_impl(
+        118 => wire__crate__api__workspace_media__workspace_history_reveal_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        115 => wire__crate__api__workspace__workspace_icon_impl(ptr, rust_vec_len, data_len),
-        116 => wire__crate__api__workspace_transfer__workspace_import_cancel_impl(
+        119 => wire__crate__api__workspace__workspace_icon_impl(ptr, rust_vec_len, data_len),
+        120 => wire__crate__api__workspace_transfer__workspace_import_cancel_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        117 => wire__crate__api__workspace_transfer__workspace_import_clear_key_file_impl(
+        121 => wire__crate__api__workspace_transfer__workspace_import_clear_key_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        118 => wire__crate__api__workspace_transfer__workspace_import_pick_file_impl(
+        122 => wire__crate__api__workspace_transfer__workspace_import_pick_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        119 => wire__crate__api__workspace_transfer__workspace_import_pick_key_file_impl(
+        123 => wire__crate__api__workspace_transfer__workspace_import_pick_key_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        121 => wire__crate__api__workspace_save__workspace_library_settings_impl(
+        125 => wire__crate__api__workspace_save__workspace_library_settings_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        122 => {
+        126 => {
             wire__crate__api__workspace__workspace_open_website_impl(ptr, rust_vec_len, data_len)
         }
-        123 => wire__crate__api__workspace_save__workspace_pick_credential_key_file_impl(
+        127 => wire__crate__api__workspace_save__workspace_pick_credential_key_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        124 => wire__crate__api__workspace_draft__workspace_pick_draft_attachment_impl(
+        128 => wire__crate__api__workspace_draft__workspace_pick_draft_attachment_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        125 => wire__crate__api__workspace_draft__workspace_preview_draft_totp_manual_impl(
+        129 => wire__crate__api__workspace_draft__workspace_preview_draft_totp_manual_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        126 => wire__crate__api__workspace_save__workspace_preview_library_settings_impl(
+        130 => wire__crate__api__workspace_save__workspace_preview_library_settings_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        127 => wire__crate__api__workspace_structure__workspace_preview_structure_impl(
+        131 => wire__crate__api__workspace_structure__workspace_preview_structure_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        128 => wire__crate__api__totp__workspace_read_totp_impl(ptr, rust_vec_len, data_len),
-        129 => wire__crate__api__workspace_draft__workspace_refresh_draft_totp_preview_impl(
+        132 => wire__crate__api__totp__workspace_read_totp_impl(ptr, rust_vec_len, data_len),
+        133 => wire__crate__api__workspace_draft__workspace_refresh_draft_totp_preview_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        130 => wire__crate__api__workspace_save__workspace_reload_after_save_block_impl(
+        134 => wire__crate__api__workspace_save__workspace_reload_after_save_block_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        132 => wire__crate__api__workspace_draft__workspace_resume_draft_impl(
+        136 => wire__crate__api__workspace_draft__workspace_resume_draft_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        134 => wire__crate__api__workspace_save__workspace_retry_web_totp_readback_impl(
+        138 => wire__crate__api__workspace_save__workspace_retry_web_totp_readback_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        135 => wire__crate__api__workspace__workspace_reveal_impl(ptr, rust_vec_len, data_len),
-        138 => wire__crate__api__workspace__workspace_start_impl(ptr, rust_vec_len, data_len),
-        139 => wire__crate__api__workspace_structure__workspace_structure_destinations_impl(
+        139 => wire__crate__api__workspace__workspace_reveal_impl(ptr, rust_vec_len, data_len),
+        142 => wire__crate__api__workspace__workspace_start_impl(ptr, rust_vec_len, data_len),
+        143 => wire__crate__api__workspace_structure__workspace_structure_destinations_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        140 => wire__crate__api__workspace_structure__workspace_structure_undo_state_impl(
+        144 => wire__crate__api__workspace_structure__workspace_structure_undo_state_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        141 => wire__crate__api__workspace_transfer__workspace_transfer_status_impl(
+        145 => wire__crate__api__workspace_transfer__workspace_transfer_status_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        143 => wire__crate__api__workspace_draft__workspace_update_draft_impl(
+        147 => wire__crate__api__workspace_draft__workspace_update_draft_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        144 => wire__crate__api__workspace_save__workspace_validate_credentials_impl(
+        148 => wire__crate__api__workspace_save__workspace_validate_credentials_impl(
             ptr,
             rust_vec_len,
             data_len,
@@ -11976,11 +12422,12 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_draft::DraftChangeK
             Self::SetTemplate => 7.into_dart(),
             Self::SetTotp => 8.into_dart(),
             Self::RemoveTotp => 9.into_dart(),
-            Self::RemoveAttachment => 10.into_dart(),
-            Self::Undo => 11.into_dart(),
-            Self::Redo => 12.into_dart(),
-            Self::AddStandardField => 13.into_dart(),
-            Self::RestoreField => 14.into_dart(),
+            Self::RemovePasskey => 10.into_dart(),
+            Self::RemoveAttachment => 11.into_dart(),
+            Self::Undo => 12.into_dart(),
+            Self::Redo => 13.into_dart(),
+            Self::AddStandardField => 14.into_dart(),
+            Self::RestoreField => 15.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -12287,6 +12734,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_draft::DraftView {
             self.tags.into_into_dart().into_dart(),
             self.has_totp.into_into_dart().into_dart(),
             self.supports_totp.into_into_dart().into_dart(),
+            self.passkey.into_into_dart().into_dart(),
             self.attachments.into_into_dart().into_dart(),
             self.dirty.into_into_dart().into_dart(),
             self.can_undo.into_into_dart().into_dart(),
@@ -12626,6 +13074,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::vault::EntryDetailView {
             self.fields.into_into_dart().into_dart(),
             self.tags.into_into_dart().into_dart(),
             self.notes.into_into_dart().into_dart(),
+            self.passkey.into_into_dart().into_dart(),
             self.created_at.into_into_dart().into_dart(),
             self.modified_at.into_into_dart().into_dart(),
         ]
@@ -13849,6 +14298,296 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::session_views::OutcomeInput>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::passkey::PasskeyAssertCandidateView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.token.into_into_dart().into_dart(),
+            self.entry_title.into_into_dart().into_dart(),
+            self.rp_id.into_into_dart().into_dart(),
+            self.username.into_into_dart().into_dart(),
+            self.user_display_name.into_into_dart().into_dart(),
+            self.credential_id.into_into_dart().into_dart(),
+            self.requires_confirmation.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::passkey::PasskeyAssertCandidateView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::passkey::PasskeyAssertCandidateView>
+    for crate::api::passkey::PasskeyAssertCandidateView
+{
+    fn into_into_dart(self) -> crate::api::passkey::PasskeyAssertCandidateView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::passkey::PasskeyAssertQueryResultView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::api::passkey::PasskeyAssertQueryResultView::Locked { has_target_vault } => {
+                [0.into_dart(), has_target_vault.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::passkey::PasskeyAssertQueryResultView::Error { error } => {
+                [1.into_dart(), error.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::passkey::PasskeyAssertQueryResultView::Candidates {
+                rp_id,
+                origin_label,
+                app_id,
+                origin_verified_by_browser,
+                items,
+            } => [
+                2.into_dart(),
+                rp_id.into_into_dart().into_dart(),
+                origin_label.into_into_dart().into_dart(),
+                app_id.into_into_dart().into_dart(),
+                origin_verified_by_browser.into_into_dart().into_dart(),
+                items.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::passkey::PasskeyAssertQueryResultView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::passkey::PasskeyAssertQueryResultView>
+    for crate::api::passkey::PasskeyAssertQueryResultView
+{
+    fn into_into_dart(self) -> crate::api::passkey::PasskeyAssertQueryResultView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::passkey::PasskeyBlockReasonView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::ReadOnly => 0.into_dart(),
+            Self::OfflineCache => 1.into_dart(),
+            Self::DraftActive => 2.into_dart(),
+            Self::SaveBlocked => 3.into_dart(),
+            Self::ExcludedCredential => 4.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::passkey::PasskeyBlockReasonView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::passkey::PasskeyBlockReasonView>
+    for crate::api::passkey::PasskeyBlockReasonView
+{
+    fn into_into_dart(self) -> crate::api::passkey::PasskeyBlockReasonView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::passkey::PasskeyCreateCandidateView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.entry_id.into_into_dart().into_dart(),
+            self.title.into_into_dart().into_dart(),
+            self.username.into_into_dart().into_dart(),
+            self.has_existing_passkey.into_into_dart().into_dart(),
+            self.existing_passkey_rp_id.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::passkey::PasskeyCreateCandidateView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::passkey::PasskeyCreateCandidateView>
+    for crate::api::passkey::PasskeyCreateCandidateView
+{
+    fn into_into_dart(self) -> crate::api::passkey::PasskeyCreateCandidateView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::passkey::PasskeyCreateConfirmInput {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.session_id.into_into_dart().into_dart(),
+            self.target.into_into_dart().into_dart(),
+            self.overwrite_confirmed.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::passkey::PasskeyCreateConfirmInput
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::passkey::PasskeyCreateConfirmInput>
+    for crate::api::passkey::PasskeyCreateConfirmInput
+{
+    fn into_into_dart(self) -> crate::api::passkey::PasskeyCreateConfirmInput {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::passkey::PasskeyCreatePreviewView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.session_id.into_into_dart().into_dart(),
+            self.rp_id.into_into_dart().into_dart(),
+            self.rp_name.into_into_dart().into_dart(),
+            self.origin_label.into_into_dart().into_dart(),
+            self.app_id.into_into_dart().into_dart(),
+            self.origin_verified_by_browser.into_into_dart().into_dart(),
+            self.username.into_into_dart().into_dart(),
+            self.user_display_name.into_into_dart().into_dart(),
+            self.prefill_title.into_into_dart().into_dart(),
+            self.prefill_username.into_into_dart().into_dart(),
+            self.prefill_url.into_into_dart().into_dart(),
+            self.candidates.into_into_dart().into_dart(),
+            self.can_save.into_into_dart().into_dart(),
+            self.block_reason.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::passkey::PasskeyCreatePreviewView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::passkey::PasskeyCreatePreviewView>
+    for crate::api::passkey::PasskeyCreatePreviewView
+{
+    fn into_into_dart(self) -> crate::api::passkey::PasskeyCreatePreviewView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::passkey::PasskeyCreateTargetInput {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::api::passkey::PasskeyCreateTargetInput::Existing { entry_id } => {
+                [0.into_dart(), entry_id.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::passkey::PasskeyCreateTargetInput::NewLogin {
+                title,
+                username,
+                url,
+            } => [
+                1.into_dart(),
+                title.into_into_dart().into_dart(),
+                username.into_into_dart().into_dart(),
+                url.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::passkey::PasskeyCreateTargetInput
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::passkey::PasskeyCreateTargetInput>
+    for crate::api::passkey::PasskeyCreateTargetInput
+{
+    fn into_into_dart(self) -> crate::api::passkey::PasskeyCreateTargetInput {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::passkey::PasskeyRequestContextView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.request_json.into_into_dart().into_dart(),
+            self.client_data_hash_b64.into_into_dart().into_dart(),
+            self.app_id.into_into_dart().into_dart(),
+            self.raw_verified_origin.into_into_dart().into_dart(),
+            self.apk_cert_sha256_b64.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::passkey::PasskeyRequestContextView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::passkey::PasskeyRequestContextView>
+    for crate::api::passkey::PasskeyRequestContextView
+{
+    fn into_into_dart(self) -> crate::api::passkey::PasskeyRequestContextView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::passkey::PasskeySessionErrorView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Locked => 0.into_dart(),
+            Self::InvalidRequest => 1.into_dart(),
+            Self::UnsupportedAlgorithm => 2.into_dart(),
+            Self::InvalidOrigin => 3.into_dart(),
+            Self::RpIdMismatch => 4.into_dart(),
+            Self::ExcludedCredential => 5.into_dart(),
+            Self::NoMatchingCredential => 6.into_dart(),
+            Self::InvalidToken => 7.into_dart(),
+            Self::Expired => 8.into_dart(),
+            Self::OverwriteConfirmationRequired => 9.into_dart(),
+            Self::ReadOnly => 10.into_dart(),
+            Self::OfflineCache => 11.into_dart(),
+            Self::DraftActive => 12.into_dart(),
+            Self::SaveBlocked => 13.into_dart(),
+            Self::Busy => 14.into_dart(),
+            Self::SaveFailed => 15.into_dart(),
+            Self::ReadbackUncertain => 16.into_dart(),
+            Self::Unavailable => 17.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::passkey::PasskeySessionErrorView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::passkey::PasskeySessionErrorView>
+    for crate::api::passkey::PasskeySessionErrorView
+{
+    fn into_into_dart(self) -> crate::api::passkey::PasskeySessionErrorView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::vault::PasskeySummaryView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.rp_id.into_into_dart().into_dart(),
+            self.username.into_into_dart().into_dart(),
+            self.user_display_name.into_into_dart().into_dart(),
+            self.credential_id.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::vault::PasskeySummaryView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::PasskeySummaryView>
+    for crate::api::vault::PasskeySummaryView
+{
+    fn into_into_dart(self) -> crate::api::vault::PasskeySummaryView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::session_views::QuickUnlockErrorView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -14314,13 +15053,24 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::SaveEventView
                 group_id.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            crate::api::workspace_save::SaveEventView::PasskeyCreated {
+                session_id,
+                entry_id,
+                group_id,
+            } => [
+                3.into_dart(),
+                session_id.into_into_dart().into_dart(),
+                entry_id.into_into_dart().into_dart(),
+                group_id.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             crate::api::workspace_save::SaveEventView::StructureSaved {
                 reference,
                 action,
                 entry_id,
                 group_id,
             } => [
-                3.into_dart(),
+                4.into_dart(),
                 reference.into_into_dart().into_dart(),
                 action.into_into_dart().into_dart(),
                 entry_id.into_into_dart().into_dart(),
@@ -14331,16 +15081,16 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::SaveEventView
                 entry_id,
                 version_id,
             } => [
-                4.into_dart(),
+                5.into_dart(),
                 entry_id.into_into_dart().into_dart(),
                 version_id.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::workspace_save::SaveEventView::LibrarySettingsSaved { reference } => {
-                [5.into_dart(), reference.into_into_dart().into_dart()].into_dart()
+                [6.into_dart(), reference.into_into_dart().into_dart()].into_dart()
             }
             crate::api::workspace_save::SaveEventView::CredentialsSaved { reference } => {
-                [6.into_dart(), reference.into_into_dart().into_dart()].into_dart()
+                [7.into_dart(), reference.into_into_dart().into_dart()].into_dart()
             }
             crate::api::workspace_save::SaveEventView::ImportSaved {
                 reference,
@@ -14349,7 +15099,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::SaveEventView
                 target_group_id,
                 target_group_name,
             } => [
-                7.into_dart(),
+                8.into_dart(),
                 reference.into_into_dart().into_dart(),
                 imported_entries.into_into_dart().into_dart(),
                 imported_groups.into_into_dart().into_dart(),
@@ -14358,13 +15108,13 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::SaveEventView
             ]
             .into_dart(),
             crate::api::workspace_save::SaveEventView::CredentialKeyFilePicked { selection } => {
-                [8.into_dart(), selection.into_into_dart().into_dart()].into_dart()
+                [9.into_dart(), selection.into_into_dart().into_dart()].into_dart()
             }
             crate::api::workspace_save::SaveEventView::CredentialKeyFileFailed { issue } => {
-                [9.into_dart(), issue.into_into_dart().into_dart()].into_dart()
+                [10.into_dart(), issue.into_into_dart().into_dart()].into_dart()
             }
             crate::api::workspace_save::SaveEventView::RecentSaveFailed => {
-                [10.into_dart()].into_dart()
+                [11.into_dart()].into_dart()
             }
             _ => {
                 unimplemented!("");
@@ -16760,11 +17510,12 @@ impl SseEncode for crate::api::workspace_draft::DraftChangeKindView {
                 crate::api::workspace_draft::DraftChangeKindView::SetTemplate => 7,
                 crate::api::workspace_draft::DraftChangeKindView::SetTotp => 8,
                 crate::api::workspace_draft::DraftChangeKindView::RemoveTotp => 9,
-                crate::api::workspace_draft::DraftChangeKindView::RemoveAttachment => 10,
-                crate::api::workspace_draft::DraftChangeKindView::Undo => 11,
-                crate::api::workspace_draft::DraftChangeKindView::Redo => 12,
-                crate::api::workspace_draft::DraftChangeKindView::AddStandardField => 13,
-                crate::api::workspace_draft::DraftChangeKindView::RestoreField => 14,
+                crate::api::workspace_draft::DraftChangeKindView::RemovePasskey => 10,
+                crate::api::workspace_draft::DraftChangeKindView::RemoveAttachment => 11,
+                crate::api::workspace_draft::DraftChangeKindView::Undo => 12,
+                crate::api::workspace_draft::DraftChangeKindView::Redo => 13,
+                crate::api::workspace_draft::DraftChangeKindView::AddStandardField => 14,
+                crate::api::workspace_draft::DraftChangeKindView::RestoreField => 15,
                 _ => {
                     unimplemented!("");
                 }
@@ -16989,6 +17740,7 @@ impl SseEncode for crate::api::workspace_draft::DraftView {
         <Vec<String>>::sse_encode(self.tags, serializer);
         <bool>::sse_encode(self.has_totp, serializer);
         <bool>::sse_encode(self.supports_totp, serializer);
+        <Option<crate::api::vault::PasskeySummaryView>>::sse_encode(self.passkey, serializer);
         <Vec<crate::api::workspace_draft::DraftAttachmentView>>::sse_encode(
             self.attachments,
             serializer,
@@ -17290,6 +18042,7 @@ impl SseEncode for crate::api::vault::EntryDetailView {
         <Vec<crate::api::vault::FieldViewDto>>::sse_encode(self.fields, serializer);
         <Vec<String>>::sse_encode(self.tags, serializer);
         <Option<String>>::sse_encode(self.notes, serializer);
+        <Option<crate::api::vault::PasskeySummaryView>>::sse_encode(self.passkey, serializer);
         <Option<i64>>::sse_encode(self.created_at, serializer);
         <Option<i64>>::sse_encode(self.modified_at, serializer);
     }
@@ -18026,6 +18779,26 @@ impl SseEncode for Vec<crate::api::vault::GroupNodeView> {
     }
 }
 
+impl SseEncode for Vec<crate::api::passkey::PasskeyAssertCandidateView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::passkey::PasskeyAssertCandidateView>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::passkey::PasskeyCreateCandidateView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::passkey::PasskeyCreateCandidateView>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -18489,6 +19262,26 @@ impl SseEncode for Option<crate::api::session_views::OpenErrorView> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::session_views::OpenErrorView>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::passkey::PasskeyBlockReasonView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::passkey::PasskeyBlockReasonView>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::vault::PasskeySummaryView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::vault::PasskeySummaryView>::sse_encode(value, serializer);
         }
     }
 }
@@ -19103,6 +19896,197 @@ impl SseEncode for crate::api::session_views::OutcomeInput {
     }
 }
 
+impl SseEncode for crate::api::passkey::PasskeyAssertCandidateView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.token, serializer);
+        <String>::sse_encode(self.entry_title, serializer);
+        <String>::sse_encode(self.rp_id, serializer);
+        <String>::sse_encode(self.username, serializer);
+        <Option<String>>::sse_encode(self.user_display_name, serializer);
+        <String>::sse_encode(self.credential_id, serializer);
+        <bool>::sse_encode(self.requires_confirmation, serializer);
+    }
+}
+
+impl SseEncode for crate::api::passkey::PasskeyAssertQueryResultView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::api::passkey::PasskeyAssertQueryResultView::Locked { has_target_vault } => {
+                <i32>::sse_encode(0, serializer);
+                <bool>::sse_encode(has_target_vault, serializer);
+            }
+            crate::api::passkey::PasskeyAssertQueryResultView::Error { error } => {
+                <i32>::sse_encode(1, serializer);
+                <crate::api::passkey::PasskeySessionErrorView>::sse_encode(error, serializer);
+            }
+            crate::api::passkey::PasskeyAssertQueryResultView::Candidates {
+                rp_id,
+                origin_label,
+                app_id,
+                origin_verified_by_browser,
+                items,
+            } => {
+                <i32>::sse_encode(2, serializer);
+                <String>::sse_encode(rp_id, serializer);
+                <String>::sse_encode(origin_label, serializer);
+                <Option<String>>::sse_encode(app_id, serializer);
+                <bool>::sse_encode(origin_verified_by_browser, serializer);
+                <Vec<crate::api::passkey::PasskeyAssertCandidateView>>::sse_encode(
+                    items, serializer,
+                );
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for crate::api::passkey::PasskeyBlockReasonView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::passkey::PasskeyBlockReasonView::ReadOnly => 0,
+                crate::api::passkey::PasskeyBlockReasonView::OfflineCache => 1,
+                crate::api::passkey::PasskeyBlockReasonView::DraftActive => 2,
+                crate::api::passkey::PasskeyBlockReasonView::SaveBlocked => 3,
+                crate::api::passkey::PasskeyBlockReasonView::ExcludedCredential => 4,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::passkey::PasskeyCreateCandidateView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.entry_id, serializer);
+        <String>::sse_encode(self.title, serializer);
+        <String>::sse_encode(self.username, serializer);
+        <bool>::sse_encode(self.has_existing_passkey, serializer);
+        <Option<String>>::sse_encode(self.existing_passkey_rp_id, serializer);
+    }
+}
+
+impl SseEncode for crate::api::passkey::PasskeyCreateConfirmInput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.session_id, serializer);
+        <crate::api::passkey::PasskeyCreateTargetInput>::sse_encode(self.target, serializer);
+        <bool>::sse_encode(self.overwrite_confirmed, serializer);
+    }
+}
+
+impl SseEncode for crate::api::passkey::PasskeyCreatePreviewView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.session_id, serializer);
+        <String>::sse_encode(self.rp_id, serializer);
+        <String>::sse_encode(self.rp_name, serializer);
+        <String>::sse_encode(self.origin_label, serializer);
+        <Option<String>>::sse_encode(self.app_id, serializer);
+        <bool>::sse_encode(self.origin_verified_by_browser, serializer);
+        <String>::sse_encode(self.username, serializer);
+        <Option<String>>::sse_encode(self.user_display_name, serializer);
+        <String>::sse_encode(self.prefill_title, serializer);
+        <String>::sse_encode(self.prefill_username, serializer);
+        <String>::sse_encode(self.prefill_url, serializer);
+        <Vec<crate::api::passkey::PasskeyCreateCandidateView>>::sse_encode(
+            self.candidates,
+            serializer,
+        );
+        <bool>::sse_encode(self.can_save, serializer);
+        <Option<crate::api::passkey::PasskeyBlockReasonView>>::sse_encode(
+            self.block_reason,
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::passkey::PasskeyCreateTargetInput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::api::passkey::PasskeyCreateTargetInput::Existing { entry_id } => {
+                <i32>::sse_encode(0, serializer);
+                <String>::sse_encode(entry_id, serializer);
+            }
+            crate::api::passkey::PasskeyCreateTargetInput::NewLogin {
+                title,
+                username,
+                url,
+            } => {
+                <i32>::sse_encode(1, serializer);
+                <String>::sse_encode(title, serializer);
+                <String>::sse_encode(username, serializer);
+                <String>::sse_encode(url, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for crate::api::passkey::PasskeyRequestContextView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.request_json, serializer);
+        <Option<String>>::sse_encode(self.client_data_hash_b64, serializer);
+        <Option<String>>::sse_encode(self.app_id, serializer);
+        <Option<String>>::sse_encode(self.raw_verified_origin, serializer);
+        <Option<String>>::sse_encode(self.apk_cert_sha256_b64, serializer);
+    }
+}
+
+impl SseEncode for crate::api::passkey::PasskeySessionErrorView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::passkey::PasskeySessionErrorView::Locked => 0,
+                crate::api::passkey::PasskeySessionErrorView::InvalidRequest => 1,
+                crate::api::passkey::PasskeySessionErrorView::UnsupportedAlgorithm => 2,
+                crate::api::passkey::PasskeySessionErrorView::InvalidOrigin => 3,
+                crate::api::passkey::PasskeySessionErrorView::RpIdMismatch => 4,
+                crate::api::passkey::PasskeySessionErrorView::ExcludedCredential => 5,
+                crate::api::passkey::PasskeySessionErrorView::NoMatchingCredential => 6,
+                crate::api::passkey::PasskeySessionErrorView::InvalidToken => 7,
+                crate::api::passkey::PasskeySessionErrorView::Expired => 8,
+                crate::api::passkey::PasskeySessionErrorView::OverwriteConfirmationRequired => 9,
+                crate::api::passkey::PasskeySessionErrorView::ReadOnly => 10,
+                crate::api::passkey::PasskeySessionErrorView::OfflineCache => 11,
+                crate::api::passkey::PasskeySessionErrorView::DraftActive => 12,
+                crate::api::passkey::PasskeySessionErrorView::SaveBlocked => 13,
+                crate::api::passkey::PasskeySessionErrorView::Busy => 14,
+                crate::api::passkey::PasskeySessionErrorView::SaveFailed => 15,
+                crate::api::passkey::PasskeySessionErrorView::ReadbackUncertain => 16,
+                crate::api::passkey::PasskeySessionErrorView::Unavailable => 17,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::vault::PasskeySummaryView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.rp_id, serializer);
+        <String>::sse_encode(self.username, serializer);
+        <Option<String>>::sse_encode(self.user_display_name, serializer);
+        <String>::sse_encode(self.credential_id, serializer);
+    }
+}
+
 impl SseEncode for crate::api::session_views::QuickUnlockErrorView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -19436,13 +20420,23 @@ impl SseEncode for crate::api::workspace_save::SaveEventView {
                 <String>::sse_encode(entry_id, serializer);
                 <String>::sse_encode(group_id, serializer);
             }
+            crate::api::workspace_save::SaveEventView::PasskeyCreated {
+                session_id,
+                entry_id,
+                group_id,
+            } => {
+                <i32>::sse_encode(3, serializer);
+                <String>::sse_encode(session_id, serializer);
+                <String>::sse_encode(entry_id, serializer);
+                <String>::sse_encode(group_id, serializer);
+            }
             crate::api::workspace_save::SaveEventView::StructureSaved {
                 reference,
                 action,
                 entry_id,
                 group_id,
             } => {
-                <i32>::sse_encode(3, serializer);
+                <i32>::sse_encode(4, serializer);
                 <u64>::sse_encode(reference, serializer);
                 <crate::api::workspace_structure::StructureActionView>::sse_encode(
                     action, serializer,
@@ -19454,16 +20448,16 @@ impl SseEncode for crate::api::workspace_save::SaveEventView {
                 entry_id,
                 version_id,
             } => {
-                <i32>::sse_encode(4, serializer);
+                <i32>::sse_encode(5, serializer);
                 <String>::sse_encode(entry_id, serializer);
                 <String>::sse_encode(version_id, serializer);
             }
             crate::api::workspace_save::SaveEventView::LibrarySettingsSaved { reference } => {
-                <i32>::sse_encode(5, serializer);
+                <i32>::sse_encode(6, serializer);
                 <u64>::sse_encode(reference, serializer);
             }
             crate::api::workspace_save::SaveEventView::CredentialsSaved { reference } => {
-                <i32>::sse_encode(6, serializer);
+                <i32>::sse_encode(7, serializer);
                 <u64>::sse_encode(reference, serializer);
             }
             crate::api::workspace_save::SaveEventView::ImportSaved {
@@ -19473,7 +20467,7 @@ impl SseEncode for crate::api::workspace_save::SaveEventView {
                 target_group_id,
                 target_group_name,
             } => {
-                <i32>::sse_encode(7, serializer);
+                <i32>::sse_encode(8, serializer);
                 <u64>::sse_encode(reference, serializer);
                 <u64>::sse_encode(imported_entries, serializer);
                 <u64>::sse_encode(imported_groups, serializer);
@@ -19481,17 +20475,17 @@ impl SseEncode for crate::api::workspace_save::SaveEventView {
                 <String>::sse_encode(target_group_name, serializer);
             }
             crate::api::workspace_save::SaveEventView::CredentialKeyFilePicked { selection } => {
-                <i32>::sse_encode(8, serializer);
+                <i32>::sse_encode(9, serializer);
                 <crate::api::workspace_save::CredentialKeyFileSelectionView>::sse_encode(
                     selection, serializer,
                 );
             }
             crate::api::workspace_save::SaveEventView::CredentialKeyFileFailed { issue } => {
-                <i32>::sse_encode(9, serializer);
+                <i32>::sse_encode(10, serializer);
                 <crate::api::workspace_save::DraftSaveIssueView>::sse_encode(issue, serializer);
             }
             crate::api::workspace_save::SaveEventView::RecentSaveFailed => {
-                <i32>::sse_encode(10, serializer);
+                <i32>::sse_encode(11, serializer);
             }
             _ => {
                 unimplemented!("");
