@@ -191,7 +191,7 @@ const beginCapture = (requestId = id, totalBytes = 4) => ({
 test('web TOTP keeps its final response when it arrives before the caller waits', async () => {
   const {connection, sent} = await pinnedConnection(31);
   try {
-    assert.deepEqual(Array.from(Buffer.from(sent[0].body, 'base64url')), [0, 0, 0, 31]);
+    assert.deepEqual(Array.from(Buffer.from(sent[0].body, 'base64url')), [0, 0, 0, 63]);
     const begin = connection.webTotpBegin(beginCapture());
     await connection.receive(control({type: 'webTotpAck', requestId: id, nextIndex: 0}));
     assert.equal((await begin).nextIndex, 0);

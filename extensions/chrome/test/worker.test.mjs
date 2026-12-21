@@ -198,6 +198,22 @@ test('capture permission is activeTab, host_permissions and web_accessible_resou
     all_frames: false,
     run_at: 'document_start',
   });
+  assert.equal(manifest.minimum_chrome_version, '111');
+  assert.equal(manifest.content_scripts.length, 4);
+  assert.deepEqual(manifest.content_scripts[2], {
+    matches: ['https://*/*', 'http://localhost/*'],
+    js: ['passkey_bridge.js'],
+    all_frames: false,
+    run_at: 'document_start',
+  });
+  assert.deepEqual(manifest.content_scripts[3], {
+    matches: ['https://*/*', 'http://localhost/*'],
+    js: ['passkey_page.js'],
+    world: 'MAIN',
+    all_frames: false,
+    run_at: 'document_start',
+  });
+  assert.equal(manifest.permissions.includes('webAuthenticationProxy'), false);
   assert.equal(manifest.permissions.includes('scripting'), false);
   assert.ok(manifest.commands['scan-totp-qr']);
 });

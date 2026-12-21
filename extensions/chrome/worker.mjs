@@ -233,6 +233,9 @@ if (globalThis.chrome?.runtime?.onMessage) {
   });
   handlers = createWorkerHandlers(chrome, broker);
   const router = createRouter(chrome, broker, channel, handlers.readAppearance);
+  chrome.runtime.onConnect?.addListener(port => {
+    if (!router.connect(port)) { try { port.disconnect(); } catch { /* Port closed. */ } }
+  });
   chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     if (!['field', 'popup', 'appearance', 'focus', 'identity', 'probeQr', 'webTotpElement'].includes(msg?.action)) return;
     const pending = msg.action === 'webTotpElement'

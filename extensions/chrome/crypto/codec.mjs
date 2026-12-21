@@ -4,6 +4,7 @@ import {
   MAX_CHUNKS,
   MAX_IPC_BYTES,
   MAX_NOISE_BASE64URL_BYTES,
+  MAX_NOISE_PLAINTEXT_BYTES,
   isValidPageUrl,
 } from '../protocol.mjs';
 
@@ -199,6 +200,28 @@ export function validateWebTotpBegin(payload) {
   ) {
     throw invalidChannelMessage();
   }
+}
+
+export function validatePasskeyPayload(payload, type) {
+  const field = type === 'passkeyAssertSign' ? 'entryToken'
+    : type === 'passkeyUnlock' ? null : 'requestJson';
+  const keys = ['requestId', 'context', ...(field ? [field] : [])];
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
+      Object.keys(payload).length !== keys.length || keys.some(key => !Object.hasOwn(payload, key))) {
+    throw invalidChannelMessage();
+  }
+  decodeBase64Url(payload.requestId, 16);
+  if (!payload.context || typeof payload.context !== 'object' || Array.isArray(payload.context) ||
+      (field && (typeof payload[field] !== 'string' || !payload[field]))) throw invalidChannelMessage();
+  const bytes = encodeJsonBytes({ type, ...payload });
+  try {
+    if (bytes.length > MAX_NOISE_PLAINTEXT_BYTES) throw invalidChannelMessage();
+  } finally { bytes.fill(0); }
+}
+
+export function isRetryablePasskeyError(message, stage) {
+  return stage === 'createPending' && message.type === 'error' &&
+    ['overwriteConfirmationRequired', 'invalidRequest', 'busy'].includes(message.code);
 }
 
 export function requiredRequestCapabilities(payload) {

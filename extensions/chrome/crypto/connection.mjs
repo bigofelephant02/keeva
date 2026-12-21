@@ -6,6 +6,7 @@ import {
   decodeBase64Url, decodeJsonBytes, decodePacket, encodeBase64Url,
   encodeJsonBytes, encodePacket, equalBytes, invalidChannelMessage, isControl,
   nextWebTotpStage, requiredRequestCapabilities, validateWebTotpBegin, validateWebTotpChunk,
+  isRetryablePasskeyError, validatePasskeyPayload,
 } from './codec.mjs';
 
 const ADVERTISED_CAPABILITIES = Uint8Array.of(0, 0, 0, CAPABILITY_MASK);
@@ -115,6 +116,7 @@ export class EncryptedConnection {
     const request = this.pending.get(message.requestId);
     if (!request) return;
     if (request.kind === 'webTotp') return this.deliverWebTotp(request, message);
+    if (request.kind === 'passkey') return this.deliverPasskey(request, message);
     if (!request.responses.includes(message.type) && message.type !== 'error') throw invalidChannelMessage();
     this.pending.delete(message.requestId);
     clearTimeout(request.timeout);
@@ -127,7 +129,9 @@ export class EncryptedConnection {
       try {
         decodeBase64Url(message.preserveRequestId, 16);
         const request = this.pending.get(message.preserveRequestId);
-        if ((this.capabilities & 16) && request?.kind === 'webTotp' && request.stage !== 'terminal') {
+        if (request?.stage !== 'terminal' &&
+            (((this.capabilities & 16) && request?.kind === 'webTotp') ||
+             ((this.capabilities & 32) && request?.kind === 'passkey'))) {
           preserve = message.preserveRequestId;
         }
       } catch { /* An invalid preservation token is a plain invalidation. */ }
@@ -142,7 +146,7 @@ export class EncryptedConnection {
   pruneTerminalPending() {
     if (this.pending.size < MAX_PENDING_REQUESTS) return;
     for (const [id, entry] of this.pending) {
-      if (entry.kind === 'webTotp' && entry.stage === 'terminal') {
+      if (['webTotp', 'passkey'].includes(entry.kind) && entry.stage === 'terminal') {
         this.clearWebTotpTimer(entry);
         entry.terminal = undefined;
         this.pending.delete(id);
@@ -304,6 +308,109 @@ export class EncryptedConnection {
     }
   }
 
+  passkeyAssertQuery(payload) { return this.beginPasskey(payload, 'passkeyAssertQuery'); }
+
+  passkeyCreateBegin(payload) { return this.beginPasskey(payload, 'passkeyCreateBegin'); }
+
+  beginPasskey(payload, type) {
+    if (this.phase !== 'ready') throw new Error('Native channel unavailable');
+    validatePasskeyPayload(payload, type);
+    const { requestId, context } = payload;
+    if (!(this.capabilities & 32)) return Promise.resolve({ type: 'error', requestId, code: 'unsupported' });
+    this.pruneTerminalPending();
+    if (this.pending.has(requestId) || this.pending.size >= MAX_PENDING_REQUESTS) {
+      throw new Error('Native channel busy');
+    }
+    const request = {
+      kind: 'passkey', requestId, context, create: type === 'passkeyCreateBegin', stage: 'begin', waiters: [],
+    };
+    request.timeout = setTimeout(() => {
+      if (request.stage === 'terminal') {
+        this.rejectRequest(requestId, new Error('Connection request expired'));
+      } else {
+        try { this.cancel(requestId); } catch { /* Transport closes on write failure. */ }
+      }
+    }, REQUEST_LIFETIME_MS);
+    this.pending.set(requestId, request);
+    return this.webTotpStep(request, { type, ...payload });
+  }
+
+  activePasskey(payload, type, stage) {
+    validatePasskeyPayload(payload, type);
+    const request = this.passkeyRequest(payload.requestId);
+    if (request.stage !== stage || request.step ||
+        Object.keys(request.context).some(key => request.context[key] !== payload.context[key]) ||
+        Object.keys(request.context).length !== Object.keys(payload.context).length) throw invalidChannelMessage();
+    return request;
+  }
+
+  passkeyAssertSign(payload) {
+    const request = this.activePasskey(payload, 'passkeyAssertSign', 'candidates');
+    if (request.create) throw invalidChannelMessage();
+    request.stage = 'sign';
+    return this.webTotpStep(request, { type: 'passkeyAssertSign', ...payload });
+  }
+
+  passkeyUnlock(payload) {
+    const request = this.activePasskey(payload, 'passkeyUnlock', 'locked');
+    request.stage = 'unlock';
+    return this.webTotpStep(request, { type: 'passkeyUnlock', ...payload });
+  }
+
+  passkeyRequest(requestId) {
+    decodeBase64Url(requestId, 16);
+    if (this.phase !== 'ready') throw new Error('Native channel unavailable');
+    const request = this.pending.get(requestId);
+    if (request?.kind !== 'passkey') throw new Error('Connection request expired');
+    return request;
+  }
+
+  awaitPasskey(requestId) {
+    const request = this.passkeyRequest(requestId);
+    if (request.terminal) return Promise.resolve(request.terminal);
+    if (request.update) {
+      const update = request.update;
+      request.update = undefined;
+      return Promise.resolve(update);
+    }
+    if (request.waiters.length) throw new Error('Native channel busy');
+    return new Promise((resolve, reject) => request.waiters.push({ resolve, reject }));
+  }
+
+  deliverPasskey(request, message) {
+    if (request.stage === 'terminal') return;
+    const { type } = message;
+    const field = type === 'passkeyCandidates' ? ['rpId', 'origin', 'items']
+      : ['passkeySigned', 'passkeyCreated'].includes(type) ? ['responseJson']
+        : type === 'error' ? ['code'] : [];
+    const keys = ['type', 'requestId', ...field];
+    if (Object.keys(message).length !== keys.length || keys.some(key => !Object.hasOwn(message, key))) {
+      throw invalidChannelMessage();
+    }
+    const retryable = isRetryablePasskeyError(message, request.stage);
+    let stage;
+    if (type === 'error' && typeof message.code === 'string') stage = retryable ? 'createPending' : 'terminal';
+    else if (type === 'locked' && ['begin', 'unlock'].includes(request.stage)) stage = 'locked';
+    else if (type === 'passkeyCandidates' && !request.create && ['begin', 'unlock'].includes(request.stage) &&
+             typeof message.rpId === 'string' && typeof message.origin === 'string' && Array.isArray(message.items)) {
+      stage = 'candidates';
+    } else if (type === 'passkeyCreatePending' && request.create && ['begin', 'unlock'].includes(request.stage)) {
+      stage = 'createPending';
+    } else if (((type === 'passkeySigned' && request.stage === 'sign' && !request.create) ||
+                (type === 'passkeyCreated' && request.stage === 'createPending' && request.create)) &&
+               typeof message.responseJson === 'string') stage = 'terminal';
+    else throw invalidChannelMessage();
+    request.stage = stage;
+    if (stage === 'terminal') request.terminal = message;
+    const step = request.step;
+    request.step = undefined;
+    const waiters = request.waiters;
+    request.waiters = [];
+    if (step) step.resolve(message);
+    for (const waiter of waiters) waiter.resolve(message);
+    if (!step && !waiters.length && stage !== 'terminal') request.update = message;
+  }
+
   cancel(requestId) {
     decodeBase64Url(requestId, 16);
     this.rejectRequest(requestId, new Error('Cancelled'));
@@ -315,12 +422,13 @@ export class EncryptedConnection {
     if (!request) return;
     this.pending.delete(requestId);
     clearTimeout(request.timeout);
-    if (request.kind === 'webTotp') {
+    if (['webTotp', 'passkey'].includes(request.kind)) {
       request.step?.reject(error);
       request.step = undefined;
       for (const waiter of request.waiters) waiter.reject(error);
       request.waiters = [];
       request.terminal = undefined;
+      request.update = undefined;
     } else request.reject(error);
   }
 
