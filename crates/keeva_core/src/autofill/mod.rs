@@ -5,6 +5,7 @@ pub(crate) use channel::Identity;
 pub use channel::PairingPrompt;
 pub(crate) mod lookup;
 pub(crate) mod matching;
+pub mod passkey_session;
 pub mod protocol_constants;
 pub(crate) mod registration;
 pub(crate) mod runtime;

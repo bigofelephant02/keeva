@@ -21,6 +21,7 @@ pub mod generator;
 mod host;
 mod http;
 pub mod menu;
+mod passkey;
 mod quick_unlock;
 mod quick_unlock_sweep;
 mod receipt_diagnostics;

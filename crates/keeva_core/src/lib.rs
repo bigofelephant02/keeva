@@ -19,6 +19,11 @@ pub use clock::{Clock, SystemClock};
 pub mod http;
 pub use http::{HttpError, HttpHeader, HttpMethod, HttpRequest, HttpResponse};
 pub mod passkey;
+pub use autofill::passkey_session::{
+    PasskeyAssertCandidate, PasskeyAssertQueryResult, PasskeyAssertSignOutcome,
+    PasskeyBeginCreateStatus, PasskeyBlockReason, PasskeyCreateCandidate, PasskeyCreateConfirm,
+    PasskeyCreatePreview, PasskeyCreateTarget, PasskeyRequestContext, PasskeySessionError,
+};
 pub use passkey::{PasskeyCallerOrigin, PasskeyError, PasskeyMatch, PasskeyRecord, PasskeySummary};
 pub mod connections;
 #[path = "generator.rs"]

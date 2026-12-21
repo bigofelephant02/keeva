@@ -15,6 +15,7 @@ use crate::remote::{SourceSelection, VaultSource};
 pub(super) mod credential_picker;
 mod credentials;
 mod operation;
+mod passkey;
 mod pending;
 mod readback;
 mod receipts;
@@ -28,6 +29,8 @@ pub use credential_picker::CredentialKeyFileSelection;
 use credentials::Credentials;
 pub use credentials::{CredentialChange, CredentialKeyFileChange, CredentialSaveRequest};
 use operation::Operation;
+pub(crate) use passkey::VerifiedPasskeySave;
+pub(super) use passkey::{PasskeyCreateOperation, PasskeySaveTarget};
 pub(super) use pending::{Pending, SaveBlock};
 use pending::{Phase, SaveFactors, VerifiedModel, source_factors};
 pub(super) use settings::SettingsPreview;
@@ -462,6 +465,8 @@ impl State {
             if let Operation::Credentials(credentials) = &mut save.operation {
                 credentials.revoke();
             } else if let Operation::WebTotpBind(operation) = &mut save.operation {
+                operation.revoke();
+            } else if let Operation::PasskeyCreate(operation) = &mut save.operation {
                 operation.revoke();
             }
             if let Phase::Replacing { verified, .. } | Phase::ReadingPublished { verified, .. } =
