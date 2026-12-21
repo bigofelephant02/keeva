@@ -95,6 +95,14 @@ class SystemAutofillAdapterTest {
         ) {
             items += RecordedCredentialItem.Entry(title, displayName, intentSpec)
         }
+
+        override fun addPasskeyEntry(
+            username: String,
+            displayName: String?,
+            intentSpec: FillIntentSpec,
+        ) {
+            items += RecordedCredentialItem.Entry(username, displayName, intentSpec)
+        }
     }
 
     @Test

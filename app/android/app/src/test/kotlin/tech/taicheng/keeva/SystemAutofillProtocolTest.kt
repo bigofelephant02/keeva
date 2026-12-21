@@ -414,6 +414,51 @@ class SystemAutofillProtocolTest {
             cls.getDeclaredMethod("nativeClear").returnType,
         )
         assertEquals(
+            String::class.java,
+            cls.getDeclaredMethod(
+                "nativePasskeyQueryAssert",
+                String::class.java,
+                Long::class.javaPrimitiveType,
+            ).returnType,
+        )
+        assertEquals(
+            String::class.java,
+            cls.getDeclaredMethod(
+                "nativePasskeyConfirmAssert",
+                String::class.java,
+                Long::class.javaPrimitiveType,
+            ).returnType,
+        )
+        assertEquals(
+            String::class.java,
+            cls.getDeclaredMethod(
+                "nativePasskeySignAssert",
+                String::class.java,
+                String::class.java,
+                Long::class.javaPrimitiveType,
+            ).returnType,
+        )
+        assertEquals(
+            String::class.java,
+            cls.getDeclaredMethod(
+                "nativePasskeyBeginCreateStatus",
+                String::class.java,
+                Long::class.javaPrimitiveType,
+            ).returnType,
+        )
+        assertEquals(
+            String::class.java,
+            cls.getDeclaredMethod(
+                "nativePasskeyTakeCreateResponse",
+                String::class.java,
+                Long::class.javaPrimitiveType,
+            ).returnType,
+        )
+        assertEquals(
+            Void.TYPE,
+            cls.getDeclaredMethod("nativePasskeyClear").returnType,
+        )
+        assertEquals(
             Boolean::class.javaPrimitiveType,
             cls.getDeclaredMethod(
                 "nativeProbeLumaQrPresence",

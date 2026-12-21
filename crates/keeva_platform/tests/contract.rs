@@ -862,6 +862,9 @@ fn android_system_fill_channel_methods_match_bidirectionally() {
         "getPendingFillRequest",
         "completeFill",
         "cancelFill",
+        "completePasskeyAssert",
+        "completePasskeyCreate",
+        "failPasskeyRequest",
     ]
     .into_iter()
     .collect();

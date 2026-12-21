@@ -9,12 +9,18 @@ import android.service.autofill.Field
 import android.view.autofill.AutofillId
 import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
+import androidx.credentials.CreatePublicKeyCredentialRequest
+import androidx.credentials.CreatePublicKeyCredentialResponse
 import androidx.credentials.GetCredentialResponse
+import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.PasswordCredential
+import androidx.credentials.PublicKeyCredential
 import androidx.credentials.provider.BeginGetCredentialResponse
 import androidx.credentials.provider.BeginGetPasswordOption
+import androidx.credentials.provider.BeginGetPublicKeyCredentialOption
 import androidx.credentials.provider.PasswordCredentialEntry
 import androidx.credentials.provider.PendingIntentHandler
+import androidx.credentials.provider.PublicKeyCredentialEntry
 import java.util.concurrent.atomic.AtomicInteger
 
 internal data class FillIntentSpec(
@@ -36,6 +42,11 @@ internal data class FillIntentSpec(
     val usernameId: AutofillId? = null,
     val passwordId: AutofillId? = null,
     val otpId: AutofillId? = null,
+    val passkeyRequestJson: String? = null,
+    val passkeyClientDataHashB64: String? = null,
+    val passkeyApkCertSha256B64: String? = null,
+    val passkeyRpId: String? = null,
+    val passkeyUsername: String? = null,
 ) {
     fun toPendingMapFields(): Map<String, Any?> = AutofillIntentContract.buildPendingMap(
         mode = mode,
@@ -47,6 +58,11 @@ internal data class FillIntentSpec(
         requireUsernameAndPassword = requireUsernameAndPassword,
         entryToken = entryToken,
         targetLabel = targetLabel,
+        requestJson = passkeyRequestJson,
+        clientDataHashB64 = passkeyClientDataHashB64,
+        apkCertSha256B64 = passkeyApkCertSha256B64,
+        rpId = passkeyRpId,
+        username = passkeyUsername,
     )
 
     fun toIntent(context: Context): Intent = Intent(context, targetActivity).apply {
@@ -79,6 +95,27 @@ internal data class FillIntentSpec(
         }
         if (otpId != null) {
             putExtra(AutofillIntentContract.EXTRA_OTP_ID, otpId)
+        }
+        if (passkeyRequestJson != null) {
+            putExtra(AutofillIntentContract.EXTRA_PASSKEY_REQUEST_JSON, passkeyRequestJson)
+        }
+        if (passkeyClientDataHashB64 != null) {
+            putExtra(
+                AutofillIntentContract.EXTRA_PASSKEY_CLIENT_DATA_HASH_B64,
+                passkeyClientDataHashB64,
+            )
+        }
+        if (passkeyApkCertSha256B64 != null) {
+            putExtra(
+                AutofillIntentContract.EXTRA_PASSKEY_APK_CERT_SHA256_B64,
+                passkeyApkCertSha256B64,
+            )
+        }
+        if (passkeyRpId != null) {
+            putExtra(AutofillIntentContract.EXTRA_PASSKEY_RP_ID, passkeyRpId)
+        }
+        if (passkeyUsername != null) {
+            putExtra(AutofillIntentContract.EXTRA_PASSKEY_USERNAME, passkeyUsername)
         }
     }
 }
@@ -122,6 +159,9 @@ internal object AutofillIntentContract {
     const val MODE_AUTOFILL = "autofill"
     const val MODE_CREDENTIAL_ENTRY = "credential_entry"
     const val MODE_CREDENTIAL_AUTH = "credential_auth"
+    const val MODE_PASSKEY_ASSERT = "passkey_assert"
+    const val MODE_PASSKEY_CREATE = "passkey_create"
+    const val MODE_PASSKEY_AUTH = "passkey_auth"
 
     const val EXTRA_MODE = "keeva.autofill.mode"
     const val EXTRA_APP_ID = "keeva.autofill.app_id"
@@ -137,6 +177,11 @@ internal object AutofillIntentContract {
     const val EXTRA_USERNAME_ID = "keeva.autofill.username_id"
     const val EXTRA_PASSWORD_ID = "keeva.autofill.password_id"
     const val EXTRA_OTP_ID = "keeva.autofill.otp_id"
+    const val EXTRA_PASSKEY_REQUEST_JSON = "keeva.passkey.request_json"
+    const val EXTRA_PASSKEY_CLIENT_DATA_HASH_B64 = "keeva.passkey.client_data_hash_b64"
+    const val EXTRA_PASSKEY_APK_CERT_SHA256_B64 = "keeva.passkey.apk_cert_sha256_b64"
+    const val EXTRA_PASSKEY_RP_ID = "keeva.passkey.rp_id"
+    const val EXTRA_PASSKEY_USERNAME = "keeva.passkey.username"
 
     internal sealed interface ConfirmationTokenValidation {
         data object Omit : ConfirmationTokenValidation
@@ -161,27 +206,104 @@ internal object AutofillIntentContract {
         requireUsernameAndPassword: Boolean,
         entryToken: String?,
         targetLabel: String?,
-    ): Map<String, Any?> = mapOf(
-        "mode" to mode,
-        "appId" to appId,
-        "webDomain" to webDomain,
-        "webScheme" to webScheme,
-        "rawCallingOrigin" to rawCallingOrigin,
-        "fieldSet" to fieldSet,
-        "requireUsernameAndPassword" to requireUsernameAndPassword,
-        "pendingEntryToken" to entryToken,
-        "targetLabel" to targetLabel,
-    )
+        requestJson: String? = null,
+        clientDataHashB64: String? = null,
+        apkCertSha256B64: String? = null,
+        rpId: String? = null,
+        username: String? = null,
+    ): Map<String, Any?> = buildMap {
+        put("mode", mode)
+        put("appId", appId)
+        put("webDomain", webDomain)
+        put("webScheme", webScheme)
+        put("rawCallingOrigin", rawCallingOrigin)
+        put("fieldSet", fieldSet)
+        put("requireUsernameAndPassword", requireUsernameAndPassword)
+        put("pendingEntryToken", entryToken)
+        put("targetLabel", targetLabel)
+        if (requestJson != null) put("requestJson", requestJson)
+        if (clientDataHashB64 != null) put("clientDataHashB64", clientDataHashB64)
+        if (apkCertSha256B64 != null) put("apkCertSha256B64", apkCertSha256B64)
+        if (rpId != null) put("rpId", rpId)
+        if (username != null) put("username", username)
+    }
 
     fun toPendingMap(intent: Intent): Map<String, Any?>? {
         val mode = intent.getStringExtra(EXTRA_MODE)
         if (mode.isNullOrEmpty()) return null
+        var requestJson = intent.getStringExtra(EXTRA_PASSKEY_REQUEST_JSON)
+        var clientDataHashB64 = intent.getStringExtra(EXTRA_PASSKEY_CLIENT_DATA_HASH_B64)
+        var apkCertSha256B64 = intent.getStringExtra(EXTRA_PASSKEY_APK_CERT_SHA256_B64)
+        var appId = intent.getStringExtra(EXTRA_APP_ID)
+        var rawCallingOrigin = intent.getStringExtra(EXTRA_RAW_CALLING_ORIGIN)
+        if (mode == MODE_PASSKEY_ASSERT && requestJson.isNullOrEmpty()) {
+            val providerReq = runCatching {
+                PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)
+            }.getOrNull()
+            val opt = providerReq?.credentialOptions
+                ?.filterIsInstance<GetPublicKeyCredentialOption>()
+                ?.firstOrNull()
+            if (opt != null) {
+                requestJson = opt.requestJson
+                if (clientDataHashB64.isNullOrEmpty()) {
+                    clientDataHashB64 = PasskeyProtocol.encodeBytesB64Url(opt.clientDataHash)
+                }
+            }
+            if (appId.isNullOrEmpty()) {
+                appId = providerReq?.callingAppInfo?.packageName
+            }
+            if (apkCertSha256B64.isNullOrEmpty() && rawCallingOrigin.isNullOrEmpty()) {
+                apkCertSha256B64 = PasskeyProtocol.extractApkSigningCertSha256B64(
+                    providerReq?.callingAppInfo?.signingInfo,
+                )
+            }
+        } else if (mode == MODE_PASSKEY_AUTH && requestJson.isNullOrEmpty()) {
+            val beginReq = runCatching {
+                PendingIntentHandler.retrieveBeginGetCredentialRequest(intent)
+            }.getOrNull()
+            val opt = beginReq?.beginGetCredentialOptions
+                ?.filterIsInstance<BeginGetPublicKeyCredentialOption>()
+                ?.firstOrNull()
+            if (opt != null) {
+                requestJson = opt.requestJson
+                if (clientDataHashB64.isNullOrEmpty()) {
+                    clientDataHashB64 = PasskeyProtocol.encodeBytesB64Url(opt.clientDataHash)
+                }
+            }
+            if (appId.isNullOrEmpty()) {
+                appId = beginReq?.callingAppInfo?.packageName
+            }
+            if (apkCertSha256B64.isNullOrEmpty() && rawCallingOrigin.isNullOrEmpty()) {
+                apkCertSha256B64 = PasskeyProtocol.extractApkSigningCertSha256B64(
+                    beginReq?.callingAppInfo?.signingInfo,
+                )
+            }
+        } else if (mode == MODE_PASSKEY_CREATE && requestJson.isNullOrEmpty()) {
+            val createReq = runCatching {
+                PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent)
+            }.getOrNull()
+            val pkReq = createReq?.callingRequest as? CreatePublicKeyCredentialRequest
+            if (pkReq != null) {
+                requestJson = pkReq.requestJson
+                if (clientDataHashB64.isNullOrEmpty()) {
+                    clientDataHashB64 = PasskeyProtocol.encodeBytesB64Url(pkReq.clientDataHash)
+                }
+            }
+            if (appId.isNullOrEmpty()) {
+                appId = createReq?.callingAppInfo?.packageName
+            }
+            if (apkCertSha256B64.isNullOrEmpty() && rawCallingOrigin.isNullOrEmpty()) {
+                apkCertSha256B64 = PasskeyProtocol.extractApkSigningCertSha256B64(
+                    createReq?.callingAppInfo?.signingInfo,
+                )
+            }
+        }
         return buildPendingMap(
             mode = mode,
-            appId = intent.getStringExtra(EXTRA_APP_ID),
+            appId = appId,
             webDomain = intent.getStringExtra(EXTRA_WEB_DOMAIN),
             webScheme = intent.getStringExtra(EXTRA_WEB_SCHEME),
-            rawCallingOrigin = intent.getStringExtra(EXTRA_RAW_CALLING_ORIGIN),
+            rawCallingOrigin = rawCallingOrigin,
             fieldSet = intent.getStringExtra(EXTRA_FIELD_SET)
                 ?: SystemFillFieldSet.USERNAME_PASSWORD.wire,
             requireUsernameAndPassword = intent.getBooleanExtra(
@@ -190,7 +312,99 @@ internal object AutofillIntentContract {
             ),
             entryToken = intent.getStringExtra(EXTRA_ENTRY_TOKEN),
             targetLabel = intent.getStringExtra(EXTRA_TARGET_LABEL),
+            requestJson = requestJson,
+            clientDataHashB64 = clientDataHashB64,
+            apkCertSha256B64 = apkCertSha256B64,
+            rpId = intent.getStringExtra(EXTRA_PASSKEY_RP_ID),
+            username = intent.getStringExtra(EXTRA_PASSKEY_USERNAME),
         )
+    }
+
+    fun buildPasskeyAssertResult(authenticationResponseJson: String): Intent? {
+        if (authenticationResponseJson.isEmpty()) return null
+        val result = Intent()
+        PendingIntentHandler.setGetCredentialResponse(
+            result,
+            GetCredentialResponse(PublicKeyCredential(authenticationResponseJson)),
+        )
+        return result
+    }
+
+    fun buildPasskeyCreateResult(registrationResponseJson: String): Intent? {
+        if (registrationResponseJson.isEmpty()) return null
+        val result = Intent()
+        PendingIntentHandler.setCreateCredentialResponse(
+            result,
+            CreatePublicKeyCredentialResponse(registrationResponseJson),
+        )
+        return result
+    }
+
+    fun buildPasskeyAuthResult(
+        activity: Activity,
+        sourceIntent: Intent,
+        entryToken: String,
+        title: String,
+        username: String,
+        confirmationToken: String?,
+    ): Intent? {
+        val tokenDecision = validateConfirmationToken(confirmationToken)
+        if (tokenDecision is ConfirmationTokenValidation.Reject) return null
+        val beginRequest = PendingIntentHandler.retrieveBeginGetCredentialRequest(sourceIntent)
+            ?: return null
+        val pkOption = beginRequest.beginGetCredentialOptions
+            .filterIsInstance<BeginGetPublicKeyCredentialOption>()
+            .firstOrNull()
+            ?: return null
+        val requestCode = FillPendingIntentAllocator.nextRequestCode()
+        val spec = FillIntentSpec(
+            targetActivity = AutofillFastPathActivity::class.java,
+            requestCode = requestCode,
+            flags = PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
+            action = FillPendingIntentAllocator.intentAction(requestCode),
+            identifier = FillPendingIntentAllocator.intentIdentifier(requestCode),
+            mode = MODE_PASSKEY_ASSERT,
+            appId = sourceIntent.getStringExtra(EXTRA_APP_ID),
+            rawCallingOrigin = sourceIntent.getStringExtra(EXTRA_RAW_CALLING_ORIGIN),
+            fieldSet = sourceIntent.getStringExtra(EXTRA_FIELD_SET)
+                ?: SystemFillFieldSet.USERNAME_PASSWORD.wire,
+            requireUsernameAndPassword = false,
+            targetLabel = sourceIntent.getStringExtra(EXTRA_TARGET_LABEL),
+            entryToken = entryToken,
+            confirmationToken = (tokenDecision as? ConfirmationTokenValidation.Include)?.token,
+            passkeyRequestJson = sourceIntent.getStringExtra(EXTRA_PASSKEY_REQUEST_JSON),
+            passkeyClientDataHashB64 = sourceIntent.getStringExtra(EXTRA_PASSKEY_CLIENT_DATA_HASH_B64),
+            passkeyApkCertSha256B64 = sourceIntent.getStringExtra(EXTRA_PASSKEY_APK_CERT_SHA256_B64),
+            passkeyRpId = sourceIntent.getStringExtra(EXTRA_PASSKEY_RP_ID),
+            passkeyUsername = username,
+        )
+        val entryUsername = username.ifEmpty {
+            title.ifEmpty { activity.getString(R.string.credential_entry_fallback_title) }
+        }
+        val displayName = title.takeIf { it.isNotEmpty() && it != entryUsername }
+        val pending = PendingIntent.getActivity(
+            activity,
+            spec.requestCode,
+            spec.toIntent(activity),
+            spec.flags,
+        )
+        val entryBuilder = PublicKeyCredentialEntry.Builder(
+            activity,
+            entryUsername,
+            pending,
+            pkOption,
+        )
+        if (!displayName.isNullOrEmpty()) {
+            entryBuilder.setDisplayName(displayName)
+        }
+        val result = Intent()
+        PendingIntentHandler.setBeginGetCredentialResponse(
+            result,
+            BeginGetCredentialResponse.Builder()
+                .addCredentialEntry(entryBuilder.build())
+                .build(),
+        )
+        return result
     }
 
     fun buildSuccessResultIntent(
