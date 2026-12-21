@@ -54,6 +54,59 @@ function fixture(opts = {}) {
 const account = { entryToken: 'fixture-token', title: '<img>Fixture', username: 'fixture-user', matchLevel: 'exact', hasTotp: true };
 const ready = (entries = [account]) => ({ status: 'ready', candidates: entries });
 
+test('not running has one calm launch action and continues without a second click', async () => {
+  const calls = [];
+  let finish;
+  const { menu, root, button } = fixture({ retry: params => {
+    calls.push(params);
+    return new Promise(resolve => { finish = resolve; });
+  } });
+  menu.show({ status: 'appNotRunning' });
+  assert.ok(root.text.includes('Keeva 未启动'));
+  assert.equal(root.descendants().find(node => node.className === 'kl-notice').dataset.tone, 'info');
+  assert.equal(button('启动 Keeva').className, 'kl-primary');
+  assert.ok(!root.text.includes('设置'));
+  button('启动 Keeva').emit('click', { isTrusted: false });
+  assert.deepEqual(calls, []);
+  button('启动 Keeva').emit('click');
+  button('启动 Keeva').emit('click');
+  assert.deepEqual(calls, [{ pair: true, launch: true }]);
+  assert.ok(root.text.includes('正在启动 Keeva…'));
+  finish(ready());
+  await settle();
+  assert.ok(button('Fixture'));
+});
+
+test('disabled filling offers open app and a secondary retry', async () => {
+  const calls = [];
+  let finish;
+  const { menu, root, button } = fixture({ retry: params => {
+    calls.push(params);
+    return new Promise(resolve => { finish = resolve; });
+  } });
+  menu.show({ status: 'serviceDisabled' });
+  assert.ok(root.text.includes('浏览器填充未开启'));
+  assert.ok(root.text.includes('请在 Keeva 设置中开启自动填充'));
+  assert.equal(button('打开 Keeva').className, 'kl-primary');
+  button('打开 Keeva').emit('click');
+  assert.ok(root.text.includes('正在打开 Keeva…'));
+  finish({ status: 'serviceDisabled' });
+  await settle();
+  button('重试').emit('click');
+  assert.deepEqual(calls, [{ pair: true, launch: true }, { pair: true }]);
+  finish(ready());
+  await settle();
+});
+
+test('missing app gives a brief installation hint', () => {
+  const { menu, root, button } = fixture();
+  menu.show({ status: 'hostMissing' });
+  assert.ok(root.text.includes('未找到 Keeva'));
+  assert.ok(root.text.includes('请先安装 Keeva 桌面应用'));
+  assert.ok(button('重试'));
+  assert.ok(!button('启动 Keeva'));
+});
+
 test('a user selects a summary then explicitly confirms the destination returned by Rust', async () => {
   const calls = [];
   const { menu, root, button, doc } = fixture({ release: async params => {
@@ -289,6 +342,7 @@ test('popup views never render a standalone QR scan button on ordinary, ready, o
   const { menu, root, button } = fixture({ surface: 'popup', webTotp() {} });
   for (const status of [
     'connecting', 'unpaired', 'pairing', 'paired', 'locked', 'offline', 'revoked',
+    'appNotRunning', 'serviceDisabled', 'hostMissing',
     'hostChanged', 'busy', 'denied', 'confirmation', 'filled', 'copied', 'cancelled',
   ]) {
     menu.show({ status, candidates: [] });

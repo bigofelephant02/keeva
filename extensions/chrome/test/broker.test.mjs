@@ -54,6 +54,15 @@ function fixture(options) {
   return { sender, top, frame, operation, native, sent, deliveries, broker };
 }
 
+test('explicit query launch reaches the native channel without changing release authorization', async () => {
+  const f = fixture();
+  const options = [];
+  f.native.connect = async value => { options.push(value); return f.native.state; };
+  assert.equal((await f.operation('query', {pair: true, launch: true})).status, 'ready');
+  assert.equal((await f.operation('release', {entryToken: 'pick', launch: true})).status, 'filled');
+  assert.deepEqual(options, [{pair: true, launch: true}, {pair: false}]);
+});
+
 test('query binds the actual tab and both Chrome documents, ignoring supplied origin', async () => {
   const f = fixture();
   const view = await f.operation('query', { topOrigin: 'https://other.fixture.test', context: { tabId: 9 } });

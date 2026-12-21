@@ -5,7 +5,10 @@ import { APPEARANCE_SETTINGS } from './protocol.mjs';
 
 const WEB_TOTP_TOASTS = {
   webTotpLocked: { title: '扫码需要解锁', text: '请在 Keeva 中解锁密码库', tone: 'warning' },
-  offline: { title: 'Keeva 未连接', text: '请打开 Keeva，然后重试扫码', tone: 'warning' },
+  offline: { title: '无法连接到 Keeva', text: '请打开 Keeva 后重试', tone: 'warning' },
+  appNotRunning: { title: 'Keeva 未启动', text: '请先启动 Keeva', tone: 'warning' },
+  serviceDisabled: { title: '浏览器填充未开启', text: '请在 Keeva 设置中开启自动填充', tone: 'warning' },
+  hostMissing: { title: '未找到 Keeva', text: '请先安装 Keeva 桌面应用', tone: 'warning' },
   unpaired: { title: '扩展尚未配对', text: '请在扩展面板中连接 Keeva', tone: 'warning' },
   revoked: { title: '扩展授权已撤销', text: '请在扩展面板中重新连接 Keeva', tone: 'warning' },
   hostChanged: { title: 'Keeva 身份已变化', text: '仅在重装或重置 Keeva 后重新配对', tone: 'warning' },
@@ -78,9 +81,11 @@ export function createWorkerHandlers(browser, broker, appearanceSettings = APPEA
   let shortcutScan;
   let inlineScan;
   const INLINE_TERMINAL = new Set([
+    'appNotRunning', 'serviceDisabled', 'hostMissing',
     'webTotpSaved', 'webTotpError', 'cancelled', 'offline', 'unpaired', 'revoked', 'hostChanged',
   ]);
   const INLINE_ACTIONABLE = new Set([
+    'appNotRunning', 'serviceDisabled', 'hostMissing',
     'webTotpSaved', 'webTotpError', 'webTotpLocked', 'offline', 'unpaired', 'revoked', 'hostChanged',
   ]);
   function sendInlineStatus(attempt, view) {

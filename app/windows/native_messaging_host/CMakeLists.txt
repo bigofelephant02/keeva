@@ -37,6 +37,7 @@ target_link_libraries(KeevaNativeMessagingHost PRIVATE
   "crypt32.lib"
   "shell32.lib"
   "wintrust.lib"
+  "user32.lib"
 )
 
 set_target_properties(KeevaNativeMessagingHost PROPERTIES

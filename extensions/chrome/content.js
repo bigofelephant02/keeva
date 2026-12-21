@@ -422,6 +422,7 @@
       intent: allowTotpCopy ? 'copyTotp' : current.intent,
       pair: params.pair === true,
       resetHost: op === 'retry' && params.pair === true && params.resetHost === true,
+      launch: op === 'retry' && params.launch === true,
       pairingId: params.pairingId,
       search: params.search,
       entryToken: params.entryToken,

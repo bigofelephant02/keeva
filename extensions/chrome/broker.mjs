@@ -172,7 +172,8 @@ export class AutofillBroker {
     if (!prepared) return cancelled();
     const pair = msg.op === 'query' && msg.pair === true;
     const resetHost = pair && msg.resetHost === true;
-    return this.#executeRequest(sender, context, key, prepared.req, prepared.payload, pair, resetHost, msg, mark, timing);
+    const launch = msg.op === 'query' && msg.launch === true;
+    return this.#executeRequest(sender, context, key, prepared.req, prepared.payload, pair, resetHost, launch, msg, mark, timing);
   }
 
   #prepareQuery(context, key, msg, intent) {
@@ -237,11 +238,12 @@ export class AutofillBroker {
     return null;
   }
 
-  async #executeRequest(sender, context, key, req, payload, pair, resetHost, msg, mark, timing) {
+  async #executeRequest(sender, context, key, req, payload, pair, resetHost, launch, msg, mark, timing) {
     req.busy = true;
     try {
       if (timing) timing.reconnected = this.channel.state?.status !== 'ready';
-      const state = await this.channel.connect(resetHost ? { pair, resetHost: true } : { pair });
+      const state = await this.channel.connect({ pair, ...(resetHost ? { resetHost: true } : {}),
+        ...(launch ? { launch: true } : {}) });
       mark?.('connectMs');
       if (state.status !== 'ready') {
         this.drop(req, false);

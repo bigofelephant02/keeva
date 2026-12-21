@@ -16,6 +16,64 @@ enum LocalIPCTransport {
     case helper = "tech.taicheng.keeva.bridge"
   }
 
+  enum HostStatusReason: String {
+    case appNotRunning, serviceDisabled, ready, launchFailed
+  }
+
+  static func isLaunchCommand(_ frame: Data) -> Bool {
+    guard let object = try? JSONSerialization.jsonObject(with: frame),
+          let packet = object as? [String: Any], packet.count == 2,
+          let version = packet["v"] as? NSNumber,
+          CFGetTypeID(version) != CFBooleanGetTypeID(),
+          version.intValue == 1, version.doubleValue == 1,
+          packet["kind"] as? String == "launch" else { return false }
+    return true
+  }
+
+  static func hostStatusFrame(reason: HostStatusReason) -> Data {
+    Data("{\"v\":1,\"kind\":\"hostStatus\",\"reason\":\"\(reason.rawValue)\"}".utf8)
+  }
+
+  static func resolveSiblingAppBundleURL(helperExecutableURL: URL) -> URL? {
+    let helper = helperExecutableURL.standardizedFileURL
+    let helpers = helper.deletingLastPathComponent()
+    let contents = helpers.deletingLastPathComponent()
+    let app = contents.deletingLastPathComponent()
+    guard helper.lastPathComponent == "KeevaNativeMessagingHost",
+          helpers.lastPathComponent == "Helpers", contents.lastPathComponent == "Contents",
+          app.pathExtension == "app" else { return nil }
+    return app
+  }
+
+  static func verifySiblingAppBundle(at appURL: URL) throws {
+    var code: SecStaticCode?
+    var requirement: SecRequirement?
+    guard let leafSHA1 = cachedSelfLeafCertificateSHA1,
+          let rule = peerRequirementString(for: .app, leafSHA1: leafSHA1),
+          SecStaticCodeCreateWithPath(appURL as CFURL, [], &code) == errSecSuccess,
+          let code,
+          SecRequirementCreateWithString(rule as CFString, [], &requirement) == errSecSuccess,
+          let requirement,
+          SecStaticCodeCheckValidity(code, [], requirement) == errSecSuccess else {
+      throw POSIXError(.EACCES)
+    }
+    var infoRef: CFDictionary?
+    #if DEBUG || PROFILE
+    let allowDebugEntitlements = true
+    #else
+    let allowDebugEntitlements = false
+    #endif
+    guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &infoRef) == errSecSuccess,
+          let info = infoRef as? [String: Any],
+          let flags = (info[kSecCodeInfoFlags as String] as? NSNumber)?.uint32Value,
+          SecCodeSignatureFlags(rawValue: flags).contains(.runtime),
+          hasAllowedEntitlements(
+            for: .app, hasRawEntitlements: info[kSecCodeInfoEntitlements as String] != nil,
+            entitlements: info[kSecCodeInfoEntitlementsDict as String] as? [String: Any],
+            allowDebugEntitlements: allowDebugEntitlements
+          ) else { throw POSIXError(.EACCES) }
+  }
+
   static func peerRequirementString(for peer: Peer, leafSHA1: String) -> String? {
     let normalized = leafSHA1.lowercased()
     guard normalized.count == 40,

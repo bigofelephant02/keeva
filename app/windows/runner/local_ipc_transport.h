@@ -17,6 +17,7 @@ namespace keeva::win {
 inline constexpr size_t kMaxLocalIpcFrameBytes = 96 * 1024;
 inline constexpr char kDefaultLocalIpcEndpoint[] = "ipc.sock";
 inline constexpr char kLocalIpcPeerHelper[] = "tech.taicheng.keeva.bridge";
+inline constexpr wchar_t kSingleInstanceMutexName[] = L"Local\\Keeva.SingleInstance.Mutex";
 
 enum class LocalIpcPeerRole {
   kApp,
@@ -30,6 +31,13 @@ enum class FrameReadStatus {
   kProtocolError,
   kIoError,
 };
+
+bool IsHostLaunchCommand(const std::vector<uint8_t>& frame);
+std::vector<uint8_t> EncodeHostStatusFrame(std::string_view reason);
+std::optional<std::wstring> ResolveSiblingAppExecutablePath(const std::wstring& self_exe_path);
+bool VerifySiblingAppExecutableForLaunch(const std::wstring& self_exe_path, const std::wstring& app_exe_path);
+bool IsKeevaAppRunning(const wchar_t* mutex_name = kSingleInstanceMutexName);
+std::optional<std::wstring> QueryCurrentProcessImagePath();
 
 bool ValidateLocalIpcEndpoint(std::string_view endpoint);
 FileResult<std::wstring> ResolveNamedPipePath(std::string_view endpoint);

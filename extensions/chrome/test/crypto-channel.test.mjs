@@ -402,7 +402,7 @@ test('NativeChannel enforces 15s connect timeout and 90s enrollment timeout', as
   assert.equal(onMessage, undefined);
 });
 
-async function createNoiseChannelHarness(t) {
+async function createNoiseChannelHarness(t, {knownPeer = false} = {}) {
   const nodeCrypto = await import('node:crypto');
   const {NativeChannel} = await import('../crypto/channel.mjs');
   const {readFile} = await import('node:fs/promises');
@@ -544,9 +544,16 @@ async function createNoiseChannelHarness(t) {
             } else if (step === 2) {
               step = 3;
               const req = JSON.parse(aead(false, clientSendKey, 0, Buffer.alloc(0), msg).toString('utf8'));
-              assert.deepEqual(req, {type: 'auth', pinned: false});
-              const reply = aead(true, hostSendKey, 0, Buffer.alloc(0), Buffer.from('{"type":"auth","pinned":false}'));
-              queueMicrotask(() => onMessage(frame('transport', reply)));
+              assert.deepEqual(req, {type: 'auth', pinned: knownPeer});
+              const reply = aead(true, hostSendKey, 0, Buffer.alloc(0),
+                Buffer.from(JSON.stringify({type: 'auth', pinned: knownPeer})));
+              queueMicrotask(() => {
+                onMessage(frame('transport', reply));
+                if (knownPeer) {
+                  const ready = aead(true, hostSendKey, 1, Buffer.alloc(0), Buffer.from('{"type":"ready"}'));
+                  onMessage(frame('transport', ready));
+                }
+              });
             }
           },
           disconnect() {},
@@ -557,8 +564,75 @@ async function createNoiseChannelHarness(t) {
     },
     storage: {local: {async setAccessLevel() {}}},
   };
-  return {NativeChannel, seenClientPublicKeys};
+  return {NativeChannel, seenClientPublicKeys, hostPublicKey: new Uint8Array(rawX25519(hostStatic.publicKey))};
 }
+
+for (const [reason, status] of [['appNotRunning', 'appNotRunning'], ['serviceDisabled', 'serviceDisabled'], ['launchFailed', 'offline']]) {
+  test(`NativeChannel recognizes helper ${reason} before Noise`, async t => {
+    const {NativeChannel} = await createNoiseChannelHarness(t);
+    const sent = [];
+    let receive;
+    chrome.runtime.connectNative = () => ({
+      postMessage(packet) {
+        sent.push(packet);
+        queueMicrotask(() => receive({v: 1, kind: 'hostStatus', reason}));
+      },
+      disconnect() {}, onDisconnect: {addListener() {}},
+      onMessage: {addListener(callback) { receive = callback; }},
+    });
+    const channel = new NativeChannel();
+    assert.deepEqual(await channel.connect({pair: true, ...(reason === 'launchFailed' ? {launch: true} : {})}), {status});
+    assert.equal(sent[0].kind, reason === 'launchFailed' ? 'launch' : 'handshake');
+  });
+}
+
+test('NativeChannel distinguishes missing registration from an unexpected disconnect', async t => {
+  const {NativeChannel} = await createNoiseChannelHarness(t);
+  for (const [message, status] of [['Specified native messaging host not found.', 'hostMissing'], ['Native host has exited.', 'offline']]) {
+    let disconnect;
+    chrome.runtime.connectNative = () => ({
+      postMessage() { queueMicrotask(() => {
+        chrome.runtime.lastError = {message};
+        disconnect();
+        delete chrome.runtime.lastError;
+      }); },
+      disconnect() {}, onDisconnect: {addListener(callback) { disconnect = callback; }},
+      onMessage: {addListener() {}},
+    });
+    assert.deepEqual(await new NativeChannel().connect({pair: true}), {status});
+  }
+});
+
+test('explicit launch waits for helper ready then completes authenticated Noise on the same port', async t => {
+  const {NativeChannel, hostPublicKey} = await createNoiseChannelHarness(t, {knownPeer: true});
+  const {loadIdentity, pinHost} = await import('../crypto/identity.mjs');
+  const identity = await loadIdentity();
+  await pinHost(identity.privateKey, hostPublicKey);
+  const connect = chrome.runtime.connectNative;
+  const sent = [];
+  let acknowledge, receive;
+  chrome.runtime.connectNative = () => {
+    const port = connect();
+    return {...port,
+      onMessage: {addListener(callback) { receive = callback; port.onMessage.addListener(callback); }},
+      postMessage(packet) {
+        sent.push(packet);
+        if (packet.kind === 'launch') acknowledge = () => receive({v: 1, kind: 'hostStatus', reason: 'ready'});
+        else port.postMessage(packet);
+      },
+    };
+  };
+  const channel = new NativeChannel();
+  const pending = channel.connect({pair: true, launch: true});
+  while (!acknowledge) await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent, [{v: 1, kind: 'launch'}]);
+  acknowledge();
+  assert.deepEqual(await pending, {status: 'ready'});
+  assert.equal(sent[1].kind, 'handshake');
+  receive({v: 1, kind: 'hostStatus', reason: 'appNotRunning'});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(channel.state, {status: 'unavailable'});
+});
 
 test('NativeChannel enrollment pairing expires at 90s rather than 120s', async t => {
   t.mock.timers.enable({apis: ['setTimeout']});
