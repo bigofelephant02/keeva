@@ -222,13 +222,19 @@ make test-interop
 | [`extensions/chrome/`](extensions/chrome/) | Chrome 自动填充扩展与共享 Rust/WASM Noise 加密模块 |
 | [`vendor/keepass/`](vendor/keepass/) | 带解析资源上限补丁的 `keepass-rs` |
 | [`design/`](design/) | [设计令牌](design/tokens.json)、[图标字形定义](design/glyphs.json) 与品牌图形 |
-| [`docs/screenshots/`](docs/screenshots/) | 由 `make showcase` 生成的宣传截图与 GitHub Social Preview 封面 |
+| [`docs/`](docs/) | [第三方声明](docs/THIRD_PARTY_NOTICES.md)与由 `make showcase` 生成的 [`docs/screenshots/`](docs/screenshots/) 宣传截图 |
 | [`installer/`](installer/) | macOS 与 Windows 安装器共享元数据与契约规范 |
 | [`tools/`](tools/) | 令牌生成器、架构门禁、界面规范检查与 macOS、Windows 打包签名脚本 |
 | [`AGENTS.md`](AGENTS.md) | 仓库开发约定与安全边界 |
 
+## 社区与交流
+
+反馈问题或提出建议请使用 [GitHub Issues](https://github.com/iamdennisme/keeva/issues)。
+
+**友情链接** · [LINUX DO](https://linux.do/)
+
 ## 许可证
 
-Keeva 源代码采用 [Apache-2.0](LICENSE)。第三方署名、随包资源与 vendored 代码的独立条款见 [NOTICE](NOTICE) 和[第三方声明](THIRD_PARTY_NOTICES.md)。MiSans 字体保留小米字体协议，不适用 Apache-2.0。
+Keeva 源代码采用 [Apache-2.0](LICENSE)。第三方署名、随包资源与 vendored 代码的独立条款见 [NOTICE](NOTICE) 和[第三方声明](docs/THIRD_PARTY_NOTICES.md)。MiSans 字体保留小米字体协议，不适用 Apache-2.0。
 
-安全漏洞按 [SECURITY.md](SECURITY.md) 私密提交。报告中不要包含真实密码库或凭据。
+安全漏洞按 [SECURITY.md](.github/SECURITY.md) 私密提交。报告中不要包含真实密码库或凭据。
