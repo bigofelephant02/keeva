@@ -4,7 +4,7 @@
   const OWNER_SEL = 'input,form,[role="form"],dialog,fieldset,section,main';
   const CONTEXT_SEL = 'button,legend,h1,h2,[role="heading"]';
   const RELEVANT_SEL = `${OWNER_SEL},${CONTEXT_SEL}`;
-  const FIELD_ATTRS = new Set(['type', 'autocomplete', 'name', 'id', 'placeholder', 'aria-label', 'action', 'form', 'disabled', 'readonly']);
+  const FIELD_ATTRS = new Set(['type', 'autocomplete', 'name', 'id', 'placeholder', 'aria-label', 'inputmode', 'pattern', 'maxlength', 'action', 'form', 'disabled', 'readonly']);
   const VIS_ATTRS = new Set(['hidden', 'inert', 'aria-hidden', 'style', 'class']);
   const RELEVANT_ATTRS = [...FIELD_ATTRS, ...VIS_ATTRS];
   const LOGIN_LABEL = /sign[\s_-]*in|log[\s_-]*in|登录|登入/i;

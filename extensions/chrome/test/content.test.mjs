@@ -1026,3 +1026,89 @@ test('document_start attest.js answers top-frame identity probes and deduplicate
   assert.equal(reply, undefined);
   assert.equal(page.sent.length, beforeSent);
 });
+
+test('GitHub Confirm access sudo page recognizes OTP inline trigger and fills totp from popup', async () => {
+  const page = documentPort();
+  page.fields.length = 0;
+  page.ctx.location = new URL('https://github.com/sessions/sudo');
+  const heading = new page.Element('h1');
+  heading.textContent = 'Confirm access';
+  const submit = new page.Element('button');
+  submit.textContent = 'Verify';
+  const sudoForm = {
+    action: 'https://github.com/sessions/sudo',
+    id: '',
+    name: '',
+    getAttribute: () => null,
+    querySelectorAll: () => [heading, submit],
+  };
+  const otpInput = new page.ctx.HTMLInputElement('off', 'text');
+  otpInput.name = 'app_otp';
+  otpInput.id = 'app_totp';
+  otpInput.placeholder = 'XXXXXX';
+  otpInput.inputMode = 'numeric';
+  otpInput.form = sudoForm;
+  page.fields.push(otpInput);
+
+  page.doc.activeElement = otpInput;
+  page.doc.emit('focusin', { target: otpInput });
+  page.refresh();
+  assert.equal(page.trigger.hidden, false, 'inline Keeva trigger must appear on sudo OTP field');
+  assert.equal(page.deliver({ op: 'describe' }).supported, true);
+
+  const popupReply = await page.documentMessage({
+    op: 'popup',
+    command: 'open',
+    opening: true,
+    pair: false,
+    contextKey: 'github-sudo-otp',
+  });
+  assert.equal(popupReply.status, 'ready');
+  assert.equal(popupReply.fieldSet, 'totp');
+
+  const applied = await page.documentMessage({
+    op: 'apply',
+    fieldSet: 'totp',
+    marker: page.targets.at(-1),
+    fields: { totp: '482619' },
+  });
+  assert.equal(applied.valid, true);
+  assert.equal(otpInput.value, '482619');
+});
+
+test('focused unrecognized OTP input on non-login URL falls back to totp instead of username in popup', async () => {
+  const page = documentPort();
+  page.fields.length = 0;
+  page.ctx.location = new URL('https://github.com/settings/passkeys/register');
+  const sudoOtp = new page.ctx.HTMLInputElement('off', 'text');
+  sudoOtp.name = 'app_otp';
+  sudoOtp.id = 'app_totp';
+  sudoOtp.placeholder = 'XXXXXX';
+  sudoOtp.inputMode = 'numeric';
+  page.fields.push(sudoOtp);
+
+  page.doc.activeElement = sudoOtp;
+  page.doc.emit('focusin', { target: sudoOtp });
+  page.refresh();
+  assert.equal(page.trigger.hidden, true, 'non-login URL must not show automatic inline trigger');
+  assert.equal(page.deliver({ op: 'describe' }).supported, true);
+
+  const popupReply = await page.documentMessage({
+    op: 'popup',
+    command: 'open',
+    opening: true,
+    pair: false,
+    contextKey: 'sudo-fallback-otp',
+  });
+  assert.equal(popupReply.status, 'ready');
+  assert.equal(popupReply.fieldSet, 'totp');
+
+  const applied = await page.documentMessage({
+    op: 'apply',
+    fieldSet: 'totp',
+    marker: page.targets.at(-1),
+    fields: { totp: '739104' },
+  });
+  assert.equal(applied.valid, true);
+  assert.equal(sudoOtp.value, '739104');
+});

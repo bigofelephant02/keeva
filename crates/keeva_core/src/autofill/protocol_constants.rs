@@ -321,24 +321,81 @@ const OTP_POSITIVE_WORDS: &[&str] = &[
     "2fa",
     "mfa",
     "twofactor",
+    "twostep",
     "authcode",
     "authenticator",
     "googlecode",
     "mfacode",
     "otpcode",
+    "totpcode",
+    "onetimecode",
 ];
 
-const OTP_POSITIVE_CJK: &[&str] = &["动态码", "动态口令", "双因素", "两步验证", "身份验证器"];
+const OTP_POSITIVE_CJK: &[&str] = &[
+    "动态码",
+    "动态口令",
+    "双因素",
+    "两步验证",
+    "二步验证",
+    "二次验证",
+    "身份验证器",
+    "一次性密码",
+    "一次性验证码",
+    "一次性口令",
+];
+
+const OTP_CONTEXTUAL_WORDS: &[&str] = &[
+    "code",
+    "vcode",
+    "verifycode",
+    "verificationcode",
+    "passcode",
+    "seccode",
+];
+
+const OTP_CONTEXTUAL_CJK: &[&str] = &["验证码", "校验码", "安全码", "口令"];
+
+const OTP_CONTEXT_WORDS: &[&str] = &[
+    "verify",
+    "verification",
+    "sudo",
+    "twofactor",
+    "twostep",
+    "2fa",
+    "mfa",
+    "otp",
+    "totp",
+    "authenticator",
+    "authenticate",
+    "reauthenticate",
+    "challenge",
+];
+
+const OTP_CONTEXT_CJK: &[&str] = &[
+    "验证",
+    "确认访问",
+    "确认身份",
+    "二次验证",
+    "两步验证",
+    "二步验证",
+    "双因素",
+    "身份验证",
+    "安全确认",
+];
 
 const OTP_NEGATIVE_WORDS: &[&str] = &[
     "captcha", "img", "image", "pic", "postal", "postcode", "zip", "zipcode", "coupon", "promo",
-    "referral", "invite", "country", "area", "currency", "product", "order",
+    "voucher", "discount", "gift", "redeem", "referral", "invite", "country", "area", "currency",
+    "product", "order", "cvv", "cvc", "card", "search", "query",
 ];
 
-const OTP_NEGATIVE_CJK: &[&str] = &["图形", "图片", "邮编", "区号", "优惠", "邀请"];
+const OTP_NEGATIVE_CJK: &[&str] = &[
+    "图形", "图片", "邮编", "区号", "优惠", "邀请", "折扣", "兑换", "礼品", "搜索", "查找",
+];
 
-fn contains_ascii_word(text: &str, words: &[&str]) -> bool {
+fn collect_ascii_words(text: &str) -> Vec<&str> {
     let bytes = text.as_bytes();
+    let mut words = Vec::new();
     let mut start = 0;
     while start < bytes.len() {
         while start < bytes.len() && !bytes[start].is_ascii_alphanumeric() {
@@ -349,17 +406,85 @@ fn contains_ascii_word(text: &str, words: &[&str]) -> bool {
             end += 1;
         }
         if end > start {
-            let word = &text[start..end];
-            if words
-                .iter()
-                .any(|candidate| word.eq_ignore_ascii_case(candidate))
-            {
-                return true;
-            }
+            words.push(&text[start..end]);
         }
         start = end;
     }
-    false
+    words
+}
+
+fn contains_ascii_word(text: &str, words: &[&str]) -> bool {
+    collect_ascii_words(text).into_iter().any(|word| {
+        words
+            .iter()
+            .any(|candidate| word.eq_ignore_ascii_case(candidate))
+    })
+}
+
+fn has_ascii_word(words: &[&str], candidates: &[&str]) -> bool {
+    words.iter().any(|word| {
+        candidates
+            .iter()
+            .any(|candidate| word.eq_ignore_ascii_case(candidate))
+    })
+}
+
+fn has_ascii_pair(words: &[&str], first: &[&str], second: &[&str]) -> bool {
+    words.windows(2).any(|pair| {
+        first.iter().any(|a| pair[0].eq_ignore_ascii_case(a))
+            && second.iter().any(|b| pair[1].eq_ignore_ascii_case(b))
+    })
+}
+
+fn has_ascii_triple(words: &[&str], first: &[&str], second: &[&str], third: &[&str]) -> bool {
+    words.windows(3).any(|triple| {
+        first.iter().any(|a| triple[0].eq_ignore_ascii_case(a))
+            && second.iter().any(|b| triple[1].eq_ignore_ascii_case(b))
+            && third.iter().any(|c| triple[2].eq_ignore_ascii_case(c))
+    })
+}
+
+fn is_repeat_mask(token: &str, min_len: usize, max_len: usize) -> bool {
+    let mut chars = token.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    let canonical = match first {
+        'x' | 'X' => 'x',
+        '0' | '*' | '•' | '●' | '#' => first,
+        _ => return false,
+    };
+    let mut count = 1usize;
+    for ch in chars {
+        let norm = if matches!(ch, 'x' | 'X') { 'x' } else { ch };
+        if norm != canonical {
+            return false;
+        }
+        count += 1;
+    }
+    (min_len..=max_len).contains(&count)
+}
+
+fn is_split_mask_pair(a: &str, b: &str) -> bool {
+    (is_repeat_mask(a, 3, 4) && a.eq_ignore_ascii_case(b)) || (a == "123" && b == "456")
+}
+
+pub fn has_masked_otp_placeholder(text: &str) -> bool {
+    let tokens: Vec<&str> = text.split_whitespace().collect();
+    for token in &tokens {
+        if is_repeat_mask(token, 6, 8) || matches!(*token, "123456" | "12345678") {
+            return true;
+        }
+        if let Some((a, b)) = token.split_once('-')
+            && !b.contains('-')
+            && is_split_mask_pair(a, b)
+        {
+            return true;
+        }
+    }
+    tokens
+        .windows(2)
+        .any(|pair| is_split_mask_pair(pair[0], pair[1]))
 }
 
 fn contains_any_substr(text: &str, needles: &[&str]) -> bool {
@@ -388,12 +513,55 @@ pub fn is_login_field_name(name: &str) -> bool {
         || contains_any_substr(name, USERNAME_POSITIVE_CJK)
 }
 
+pub fn is_negative_otp_hint(hint: &str) -> bool {
+    contains_ascii_word(hint, OTP_NEGATIVE_WORDS) || contains_any_substr(hint, OTP_NEGATIVE_CJK)
+}
+
 pub fn is_otp_field_hint(hint: &str) -> bool {
-    if contains_ascii_word(hint, OTP_NEGATIVE_WORDS) || contains_any_substr(hint, OTP_NEGATIVE_CJK)
-    {
+    if is_negative_otp_hint(hint) {
         return false;
     }
-    contains_ascii_word(hint, OTP_POSITIVE_WORDS) || contains_any_substr(hint, OTP_POSITIVE_CJK)
+    if contains_any_substr(hint, OTP_POSITIVE_CJK) {
+        return true;
+    }
+    let words = collect_ascii_words(hint);
+    has_ascii_word(&words, OTP_POSITIVE_WORDS)
+        || has_ascii_pair(&words, &["two", "2"], &["factor", "step"])
+        || has_ascii_pair(
+            &words,
+            &["auth", "authentication", "authenticator"],
+            &["code", "token"],
+        )
+        || has_ascii_triple(
+            &words,
+            &["one"],
+            &["time"],
+            &["code", "password", "passcode", "pin"],
+        )
+}
+
+pub fn is_contextual_otp_hint(hint: &str) -> bool {
+    if is_negative_otp_hint(hint) || is_login_field_name(hint) {
+        return false;
+    }
+    if contains_any_substr(hint, OTP_CONTEXTUAL_CJK) || has_masked_otp_placeholder(hint) {
+        return true;
+    }
+    let words = collect_ascii_words(hint);
+    has_ascii_word(&words, OTP_CONTEXTUAL_WORDS)
+        || has_ascii_pair(&words, &["6", "six", "8", "eight"], &["digit", "digits"])
+}
+
+pub fn is_otp_context(description: &str) -> bool {
+    if is_login_description(description) || contains_any_substr(description, OTP_CONTEXT_CJK) {
+        return true;
+    }
+    let words = collect_ascii_words(description);
+    has_ascii_word(&words, OTP_CONTEXT_WORDS)
+        || has_ascii_pair(&words, &["confirm"], &["access", "identity"])
+        || has_ascii_pair(&words, &["two", "2"], &["factor", "step"])
+        || has_ascii_pair(&words, &["one"], &["time"])
+        || has_ascii_pair(&words, &["re"], &["authenticate"])
 }
 
 pub fn classify_field_role(
@@ -445,19 +613,25 @@ pub fn classify_field_role(
         if has_one_time_code {
             return Some(FormFieldRole::Totp);
         }
-        if is_otp_field_hint(name_or_id) && login {
+        if is_otp_field_hint(name_or_id) {
             return Some(FormFieldRole::Totp);
         }
-        if is_text_type {
-            if has_username {
-                return Some(FormFieldRole::Username);
-            }
-            if !is_negative_username_hint(name_or_id)
-                && login
-                && (field_type == "email" || has_email || is_login_field_name(name_or_id))
-            {
-                return Some(FormFieldRole::Username);
-            }
+        if is_text_type && has_username {
+            return Some(FormFieldRole::Username);
+        }
+        if field_type != "email"
+            && !has_email
+            && is_contextual_otp_hint(name_or_id)
+            && is_otp_context(description)
+        {
+            return Some(FormFieldRole::Totp);
+        }
+        if is_text_type
+            && !is_negative_username_hint(name_or_id)
+            && login
+            && (field_type == "email" || has_email || is_login_field_name(name_or_id))
+        {
+            return Some(FormFieldRole::Username);
         }
     }
     None
@@ -753,6 +927,52 @@ mod tests {
         );
         assert_eq!(
             classify_field_role("text", "section-验证码 username", "", "Sign in"),
+            Some(FormFieldRole::Username)
+        );
+        assert_eq!(
+            classify_field_role(
+                "text",
+                "off",
+                "app_otp app_totp XXXXXX",
+                "/sessions/sudo Confirm access Verify"
+            ),
+            Some(FormFieldRole::Totp)
+        );
+        assert_eq!(
+            classify_field_role(
+                "text",
+                "off",
+                "XXXXXX",
+                "/settings/tokens Confirm access Verify"
+            ),
+            Some(FormFieldRole::Totp)
+        );
+        assert_eq!(
+            classify_field_role("text", "", "two_factor_code", ""),
+            Some(FormFieldRole::Totp)
+        );
+        assert_eq!(
+            classify_field_role("text", "", "一次性密码", "/security"),
+            Some(FormFieldRole::Totp)
+        );
+        assert_eq!(
+            classify_field_role("text", "", "postal_code 000000", "Confirm access Verify"),
+            None
+        );
+        assert_eq!(
+            classify_field_role("text", "", "captcha_code 图形验证码", "Sign in Verify"),
+            None
+        );
+        assert_eq!(
+            classify_field_role("text", "", "promo_code", "Verify"),
+            None
+        );
+        assert_eq!(
+            classify_field_role("text", "", "code", "/settings/profile Save"),
+            None
+        );
+        assert_eq!(
+            classify_field_role("text", "", "user_code", "/login Sign in"),
             Some(FormFieldRole::Username)
         );
     }

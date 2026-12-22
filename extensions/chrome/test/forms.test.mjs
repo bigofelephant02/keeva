@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../forms.js';
-const { inspectForm, planFor, initialField } = globalThis.KeevaForms;
+const { inspectForm, planFor, fallbackPlanFor, initialField } = globalThis.KeevaForms;
 const field = (autocomplete, type = 'text', props = {}) => ({ autocomplete, type, ...props });
 const user = field('username');
 const password = field('current-password', 'password');
@@ -163,6 +163,15 @@ test('forms.js single-field classification matches real Rust WASM classify_field
     ['text', 'one-time-code', '', 'Checkout'],
     ['text', 'one-time-code', '', '忘记密码'],
     ['text', 'username', '', '注册'],
+    ['text', 'off', 'app_otp app_totp XXXXXX', '/sessions/sudo Confirm access Verify'],
+    ['text', 'off', 'XXXXXX', '/settings/tokens Confirm access Verify'],
+    ['text', '', 'two_factor_code', ''],
+    ['text', '', '一次性密码', '/security'],
+    ['text', '', 'postal_code 000000', 'Confirm access Verify'],
+    ['text', '', 'captcha_code 图形验证码', 'Sign in Verify'],
+    ['text', '', 'promo_code', 'Verify'],
+    ['text', '', 'code', '/settings/profile Save'],
+    ['text', '', 'user_code', '/login Sign in'],
   ];
 
   for (const [type, autocomplete, nameOrId, description] of cases) {
@@ -208,4 +217,75 @@ test('formless password login with plain id=name username field plans usernamePa
     fieldSet: 'usernamePassword',
     targets: { username: user, password: pass },
   });
+});
+
+test('non-login verification OTP fields (including GitHub sudo mode) are recognized without false positives', () => {
+  const githubSudoAppOtp = field('off', 'text', {
+    name: 'app_otp',
+    id: 'app_totp',
+    placeholder: 'XXXXXX',
+    inputMode: 'numeric',
+  });
+  const sudoForm = inspectForm([githubSudoAppOtp], '/sessions/sudo Confirm access Verify');
+  assert.equal(sudoForm.totp, githubSudoAppOtp);
+  assert.deepEqual(planFor(sudoForm, githubSudoAppOtp), {
+    fieldSet: 'totp',
+    targets: { totp: githubSudoAppOtp },
+  });
+
+  const maskedOnly = field('off', 'text', { placeholder: 'XXXXXX', inputMode: 'numeric' });
+  const maskedForm = inspectForm([maskedOnly], '/settings/tokens Confirm access Verify /sessions/sudo');
+  assert.equal(maskedForm.totp, maskedOnly);
+
+  const twoFactor = field('', 'text', { name: 'two_factor_code' });
+  assert.equal(inspectForm([twoFactor], '').totp, twoFactor);
+
+  const cjkOtp = field('', 'text', { placeholder: '请输入一次性密码' });
+  assert.equal(inspectForm([cjkOtp], '/security/check').totp, cjkOtp);
+
+  const labelOnly = field('off', 'text', {
+    name: 'code',
+    labels: [{ textContent: 'Authentication code' }],
+  });
+  assert.equal(inspectForm([labelOnly], '/settings/security').totp, labelOnly);
+
+  // Non-target inputs must stay unrecognized even in verify-like or generic contexts.
+  for (const [candidate, description] of [
+    [field('search', 'text', { name: 'q', placeholder: 'Search' }), '/search Verify'],
+    [field('', 'text', { name: 'postal_code', placeholder: '000000' }), '/address Verify'],
+    [field('', 'text', { name: 'zip', placeholder: 'XXXXXX' }), 'Confirm access Verify'],
+    [field('', 'text', { name: 'promo_code', placeholder: 'Enter coupon code' }), 'Verify'],
+    [field('', 'text', { name: 'captcha_code', placeholder: '图形验证码' }), 'Sign in Verify'],
+    [field('', 'text', { name: 'cvv', placeholder: '000000' }), 'Verify'],
+    [field('', 'text', { name: 'code', placeholder: 'Project code' }), '/settings/profile Save'],
+    [field('', 'text', { name: 'user_code' }), '/login Sign in'],
+    [field('off', 'text', { name: 'app_otp', placeholder: 'XXXXXX' }), 'Create an account'],
+    [field('off', 'text', { name: 'app_otp', placeholder: 'XXXXXX' }), 'Change password'],
+  ]) {
+    assert.equal(
+      inspectForm([candidate], description).totp,
+      undefined,
+      `unexpected totp for ${JSON.stringify({ candidate, description })}`,
+    );
+  }
+});
+
+test('fallbackPlanFor routes OTP-like inputs to totp instead of username while preserving ordinary fallback', () => {
+  const sudoOtp = field('off', 'text', { name: 'app_otp', placeholder: 'XXXXXX', inputMode: 'numeric' });
+  assert.deepEqual(fallbackPlanFor(sudoOtp), { fieldSet: 'totp', targets: { totp: sudoOtp } });
+
+  const maskedOtp = field('off', 'text', { placeholder: 'XXXXXX' });
+  assert.deepEqual(fallbackPlanFor(maskedOtp), { fieldSet: 'totp', targets: { totp: maskedOtp } });
+
+  const numericSix = field('off', 'number', { maxLength: 6, inputMode: 'numeric' });
+  assert.deepEqual(fallbackPlanFor(numericSix), { fieldSet: 'totp', targets: { totp: numericSix } });
+
+  const passwordOtp = field('one-time-code', 'password');
+  assert.deepEqual(fallbackPlanFor(passwordOtp), { fieldSet: 'totp', targets: { totp: passwordOtp } });
+
+  const obscureText = field('', 'text', { name: 'x9a2', id: 'f0' });
+  assert.deepEqual(fallbackPlanFor(obscureText), { fieldSet: 'username', targets: { username: obscureText } });
+
+  const plainNumber = field('', 'number', { name: 'quantity' });
+  assert.equal(fallbackPlanFor(plainNumber), null);
 });
