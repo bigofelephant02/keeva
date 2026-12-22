@@ -219,34 +219,49 @@ jobs:
 
       - name: Ensure Inno Setup 6.6 or newer
         run: |
+          function Get-InnoVersion([string]$isccPath) {
+            if (-not $isccPath -or -not (Test-Path $isccPath)) { return $null }
+            $dir = Split-Path -Parent $isccPath
+            foreach ($name in @('ISCmplr.dll', 'Compil32.exe', 'ISCC.exe')) {
+              $bin = Join-Path $dir $name
+              if (Test-Path $bin) {
+                $v = (Get-Item $bin).VersionInfo.FileVersionRaw
+                if ($v -and $v -gt [version]'0.0.0.0') { return $v }
+              }
+            }
+            $banner = ((& $isccPath 2>&1) -join "`n")
+            if ($banner -match 'Inno Setup\s+([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)') {
+              return [version]$Matches[1]
+            }
+            return $null
+          }
           $innoDir = 'C:\Program Files (x86)\Inno Setup 6'
           $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue)?.Source
           if (-not $iscc -and (Test-Path (Join-Path $innoDir 'ISCC.exe'))) {
             $iscc = Join-Path $innoDir 'ISCC.exe'
           }
           $minVersion = [version]'6.6.0.0'
-          $needsInstall = $true
-          if ($iscc) {
-            $ver = (Get-Item $iscc).VersionInfo.FileVersionRaw
-            if ($ver -ge $minVersion) {
-              $needsInstall = $false
-            }
-          }
-          if ($needsInstall) {
-            if (Get-Item $iscc -ErrorAction SilentlyContinue) {
+          $ver = Get-InnoVersion $iscc
+          if (-not $iscc -or (-not $ver) -or ($ver -lt $minVersion)) {
+            if ($iscc) {
               choco upgrade innosetup -y --no-progress
             } else {
               choco install innosetup -y --no-progress
             }
           }
-          if (-not (Test-Path (Join-Path $innoDir 'ISCC.exe'))) {
+          $finalIscc = Join-Path $innoDir 'ISCC.exe'
+          if (-not (Test-Path $finalIscc)) {
+            $finalIscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue)?.Source
+          }
+          if (-not $finalIscc -or -not (Test-Path $finalIscc)) {
             throw 'ISCC.exe not found after installing Inno Setup.'
           }
-          Add-Content -Path $env:GITHUB_PATH -Value $innoDir
-          $env:PATH = "$innoDir;$env:PATH"
-          $finalVer = (Get-Item (Join-Path $innoDir 'ISCC.exe')).VersionInfo.FileVersionRaw
-          Write-Host "Using Inno Setup $finalVer"
-          if ($finalVer -lt $minVersion) {
+          $finalDir = Split-Path -Parent $finalIscc
+          Add-Content -Path $env:GITHUB_PATH -Value $finalDir
+          $env:PATH = "$finalDir;$env:PATH"
+          $finalVer = Get-InnoVersion $finalIscc
+          Write-Host "Using Inno Setup $finalVer ($finalIscc)"
+          if ($finalVer -and $finalVer -lt $minVersion) {
             throw "Inno Setup $finalVer is older than required $minVersion."
           }
 

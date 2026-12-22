@@ -182,9 +182,11 @@ def resolve_macos_p12_path() -> Path:
     if not raw:
         raise ValueError('macOS .p12 path cannot be empty')
     candidate = Path(raw).expanduser()
-    if not candidate.is_file():
+    if not candidate.is_file() and len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ('"', "'"):
+        candidate = Path(raw[1:-1]).expanduser()
+    if not candidate.is_file() and os.name != 'nt':
         try:
-            tokens = shlex.split(raw)
+            tokens = shlex.split(raw, posix=True)
         except ValueError:
             tokens = []
         if len(tokens) == 1:

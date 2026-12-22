@@ -1075,6 +1075,9 @@ def evaluate(payload):
 
 
 def main():
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8')
     try:
         result = evaluate(json.load(sys.stdin))
     except Exception as error:  # noqa: BLE001
