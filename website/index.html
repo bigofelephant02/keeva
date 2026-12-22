@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Keeva · 本地优先的跨平台 KeePass 密码管理器</title>
+    <meta
+      name="description"
+      content="Keeva 是一款本地优先、跨平台的 KeePass KDBX 4.0 / 4.1 密码管理器。采用零 unsafe Rust 核心与 Flutter 界面，支持 macOS、Windows、Android 与 Chrome 扩展。"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="canonical" href="https://keeva.taicheng.tech/" />
+    <meta property="og:url" content="https://keeva.taicheng.tech/" />
+    <meta property="og:title" content="Keeva · 本地优先的跨平台 KeePass 密码管理器" />
+    <meta
+      property="og:description"
+      content="支持 KDBX 4.0 / 4.1 无损编辑、WebDAV / Dropbox 加密缓存同步、硬件快速解锁、TOTP 与通行密钥。基于零 unsafe Rust 核心构建。"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://keeva.taicheng.tech/assets/og-cover.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Keeva · Local-first KeePass Password Manager" />
+    <meta
+      name="twitter:description"
+      content="Cross-platform KDBX 4.0 / 4.1 password manager with a zero-unsafe Rust core and Liquid Glass UI."
+    />
+    <meta name="twitter:image" content="https://keeva.taicheng.tech/assets/og-cover.jpg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
+    <script src="./theme-init.js?v=2"></script>
+    <link rel="stylesheet" href="./styles.css?v=2" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main" data-i18n="a11y.skip">跳转到正文</a>
+    <div class="ambient-backdrop" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#top" aria-label="Keeva">
+          <img class="brand-mark" src="./assets/keeva-mark.webp" alt="Keeva" width="30" height="30" />
+          <span>Keeva</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="nav-link" href="#features" data-i18n="nav.features">特性</a>
+          <a class="nav-link" href="#showcase" data-i18n="nav.showcase">预览</a>
+          <a class="nav-link" href="#security" data-i18n="nav.security">安全</a>
+          <a class="nav-link" href="#architecture" data-i18n="nav.architecture">架构</a>
+          <a class="nav-link" href="#download" data-i18n="nav.download">下载</a>
+        </nav>
+
+        <div class="header-actions">
+          <button
+            class="icon-btn"
+            id="lang-toggle"
+            type="button"
+            aria-label="Switch to English"
+          >EN</button>
+          <button
+            class="icon-btn"
+            id="theme-toggle"
+            type="button"
+            aria-label="切换深色模式"
+            aria-pressed="false"
+          >
+            <svg width="17" height="17" class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+            </svg>
+            <svg width="17" height="17" class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </button>
+          <a
+            class="icon-btn"
+            href="https://github.com/iamdennisme/keeva"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="GitHub"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.88-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.05 1.53 1.05.9 1.56 2.35 1.11 2.92.85.09-.66.35-1.11.63-1.36-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.3 9.3 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.59.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2z" />
+            </svg>
+          </a>
+          <a class="btn btn-primary btn-sm" href="#download" data-i18n="nav.cta">下载</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Hero -->
+      <section class="hero" id="top">
+        <div class="container">
+          <p class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span data-i18n="hero.eyebrow">KDBX 4.0 &amp; 4.1 · Rust 核心 · Apache-2.0</span>
+          </p>
+          <h1 class="hero-title" data-i18n="hero.title">你的密码库，只属于你。</h1>
+          <p class="hero-lead" data-i18n="hero.lead">
+            本地优先、跨平台的 KeePass KDBX 4.0 与 4.1 密码管理器。共享零 unsafe Rust 核心与 Flutter 液态玻璃界面，在 macOS、Windows、Android 与 Chrome 间安全一致地管理凭据。
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" id="hero-download-btn" href="#download">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M5 21h14" />
+              </svg>
+              <span id="hero-download-label" data-i18n="hero.cta.download">下载 Keeva</span>
+            </a>
+            <a
+              class="btn btn-secondary"
+              href="https://github.com/iamdennisme/keeva"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.88-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.05 1.53 1.05.9 1.56 2.35 1.11 2.92.85.09-.66.35-1.11.63-1.36-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.3 9.3 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.59.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2z" />
+              </svg>
+              <span data-i18n="hero.cta.github">GitHub 源码</span>
+            </a>
+          </div>
+
+          <ul class="platform-strip" aria-label="Supported platforms">
+            <li data-i18n="hero.plat.macos">macOS 15+</li>
+            <li data-i18n="hero.plat.windows">Windows 11</li>
+            <li data-i18n="hero.plat.android">Android 14+</li>
+            <li data-i18n="hero.plat.chrome">Chrome 扩展</li>
+          </ul>
+
+          <div class="hero-visual">
+            <img
+              class="hero-img hero-img--light"
+              src="./assets/hero-light.webp"
+              alt="Keeva 浅色模式桌面端与 Android 移动端界面"
+              data-i18n-alt="hero.imgLightAlt"
+              width="1600"
+              height="960"
+              decoding="async"
+            />
+            <img
+              class="hero-img hero-img--dark"
+              src="./assets/hero-dark.webp"
+              alt="Keeva 深色模式桌面端与 Android 移动端界面"
+              data-i18n-alt="hero.imgDarkAlt"
+              width="1600"
+              height="960"
+              decoding="async"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker" data-i18n="features.kicker">核心能力</p>
+            <h2 class="section-title" data-i18n="features.title">为日常可靠而设计</h2>
+            <p class="section-subtitle" data-i18n="features.subtitle">
+              完整兼容 KeePass 生态标准，兼顾本地掌控力、多端同步与原生交互体验。
+            </p>
+          </div>
+
+          <div class="feature-grid">
+            <article class="glass-card feature-card">
+              <div class="feature-icon tone-blue" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <path d="M14 2v6h6" />
+                  <path d="m9 15 2 2 4-4" />
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="feat.1.title">标准 KDBX 无损编辑</h3>
+              <p class="card-desc" data-i18n="feat.1.desc">
+                支持 KDBX 4.0 / 4.1 嵌套分组、多标签、中文拼音检索与历史版本。保存时保留未知字段、UUID 与自定义图标，无法保证无损往返时阻断写入。
+              </p>
+            </article>
+
+            <article class="glass-card feature-card">
+              <div class="feature-icon tone-teal" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="feat.2.title">本机与远端同步</h3>
+              <p class="card-desc" data-i18n="feat.2.desc">
+                同一面板管理本机 .kdbx、WebDAV 与 Dropbox。全程强制 HTTPS 与冲突校验（ETag / rev），断网时自动回退至加密只读缓存。
+              </p>
+            </article>
+
+            <article class="glass-card feature-card">
+              <div class="feature-icon tone-orange" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" />
+                  <path d="M14 13.12c0 2.38 0 6.38-1 8.88" />
+                  <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" />
+                  <path d="M2 12a10 10 0 0 1 18-6" />
+                  <path d="M2 16h.01" />
+                  <path d="M21.8 16c.2-2 .131-5.354 0-6" />
+                  <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" />
+                  <path d="M8.65 22c.21-.66.45-1.32.57-2" />
+                  <path d="M9 6.8a6 6 0 0 1 9 5.2v2" />
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="feat.3.title">硬件快速解锁</h3>
+              <p class="card-desc" data-i18n="feat.3.desc">
+                支持 XML v1/v2、二进制与 SHA-256 密钥文件及 .keyx 生成。接入 Touch ID、Android Keystore 生物识别与 Windows Hello / TPM。
+              </p>
+            </article>
+
+            <article class="glass-card feature-card">
+              <div class="feature-icon tone-rose" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="8" cy="15" r="4" />
+                  <path d="m10.85 12.15 8.15-8.15" />
+                  <path d="m18 5 3 3" />
+                  <path d="m15 8 2 2" />
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="feat.4.title">自动填充与通行密钥</h3>
+              <p class="card-desc" data-i18n="feat.4.desc">
+                Chrome 扩展通过 Rust/WASM Noise 本地加密配对并支持 WebAuthn 通行密钥；Android 集成 AutofillService 与 CredentialProviderService。
+              </p>
+            </article>
+
+            <article class="glass-card feature-card">
+              <div class="feature-icon tone-blue" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="feat.5.title">TOTP 与密码生成</h3>
+              <p class="card-desc" data-i18n="feat.5.desc">
+                兼容 RFC 6238 otpauth:// 与 KeePassXC otp 字段，支持屏幕、图片及网页扫码绑定；内置 CSPRNG 随机密码与易记短语生成器。
+              </p>
+            </article>
+
+            <article class="glass-card feature-card">
+              <div class="feature-icon tone-neutral" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2 3 7l9 5 9-5-9-5Z" />
+                  <path d="m3 12 9 5 9-5" />
+                  <path d="m3 17 9 5 9-5" />
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="feat.6.title">液态玻璃多主题</h3>
+              <p class="card-desc" data-i18n="feat.6.desc">
+                六套液态玻璃配色覆盖浅色与深色模式，提供标准材质与四套图标包切换，兼顾高对比度与跨端统一视觉节奏。
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Showcase -->
+      <section class="section" id="showcase">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker" data-i18n="showcase.kicker">界面预览</p>
+            <h2 class="section-title" data-i18n="showcase.title">通透秩序，一目了然</h2>
+            <p class="section-subtitle" data-i18n="showcase.subtitle">
+              从桌面三栏工作区到移动端单手操作，围绕高频读取与安全编辑打磨细节。
+            </p>
+          </div>
+
+          <div class="showcase-controls">
+            <div class="showcase-tabs" role="tablist" aria-label="Interface views">
+              <button
+                class="tab-btn"
+                id="tab-themes"
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-controls="panel-themes"
+                data-tab="themes"
+                data-i18n="showcase.tab.themes"
+              >液态玻璃主题</button>
+              <button
+                class="tab-btn"
+                id="tab-workflow"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-workflow"
+                data-tab="workflow"
+                tabindex="-1"
+                data-i18n="showcase.tab.workflow"
+              >高频安全工作流</button>
+              <button
+                class="tab-btn"
+                id="tab-mobile"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-mobile"
+                data-tab="mobile"
+                tabindex="-1"
+                data-i18n="showcase.tab.mobile"
+              >Android 移动端</button>
+            </div>
+          </div>
+
+          <div class="showcase-panel" id="panel-themes" role="tabpanel" aria-labelledby="tab-themes">
+            <figure class="showcase-frame">
+              <img
+                src="./assets/themes-showcase.webp"
+                alt="Keeva 六套液态玻璃主题预览"
+                data-i18n-alt="showcase.alt.themes"
+                width="1600"
+                height="944"
+                loading="lazy"
+                decoding="async"
+              />
+            </figure>
+            <p class="showcase-caption" data-i18n="showcase.cap.themes">
+              六套液态玻璃配色主题覆盖浅色与深色模式，并支持标准材质与四套图标包切换。
+            </p>
+          </div>
+
+          <div class="showcase-panel" id="panel-workflow" role="tabpanel" aria-labelledby="tab-workflow" hidden>
+            <figure class="showcase-frame">
+              <img
+                src="./assets/features-workflow.webp"
+                alt="硬件快速解锁、远端密码库浏览与密码生成器界面"
+                data-i18n-alt="showcase.alt.workflow"
+                width="1600"
+                height="688"
+                loading="lazy"
+                decoding="async"
+              />
+            </figure>
+            <p class="showcase-caption" data-i18n="showcase.cap.workflow">
+              硬件快速解锁与密钥文件、本机 / WebDAV / Dropbox 统一密码库浏览，以及内置 CSPRNG 密码生成器。
+            </p>
+          </div>
+
+          <div class="showcase-panel" id="panel-mobile" role="tabpanel" aria-labelledby="tab-mobile" hidden>
+            <figure class="showcase-frame">
+              <img
+                src="./assets/mobile-showcase.webp"
+                alt="Keeva Android 移动端界面预览"
+                data-i18n-alt="showcase.alt.mobile"
+                width="1600"
+                height="832"
+                loading="lazy"
+                decoding="async"
+              />
+            </figure>
+            <p class="showcase-caption" data-i18n="showcase.cap.mobile">
+              响应式 Android 移动端界面，支持生物识别快速解锁、TOTP 验证码与通行密钥摘要。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Security -->
+      <section class="section" id="security">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker" data-i18n="security.kicker">安全设计</p>
+            <h2 class="section-title" data-i18n="security.title">安全是架构前提，不是附加功能</h2>
+            <p class="section-subtitle" data-i18n="security.subtitle">
+              每一次写入、解锁与回调都由 Rust 状态机强制校验，避免竞态与静默覆写。
+            </p>
+          </div>
+
+          <div class="security-grid">
+            <article class="glass-card security-card">
+              <div class="security-head">
+                <div class="security-icon tone-teal" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <path d="m9 12 2 2 4-4" />
+                  </svg>
+                </div>
+                <h3 class="card-title" data-i18n="sec.1.title">写前核验，写后读回</h3>
+              </div>
+              <p class="card-desc" data-i18n="sec.1.desc">
+                保存前校验来源身份与内容哈希以阻断外部覆写；完成原子替换与刷盘后，Rust 重新读回并解密通过才报告成功，不确定结果触发核对而非盲目重试。
+              </p>
+              <div class="tech-tags">
+                <span class="tech-tag">F_FULLFSYNC</span>
+                <span class="tech-tag">fd.sync()</span>
+                <span class="tech-tag">ReplaceFileW</span>
+              </div>
+            </article>
+
+            <article class="glass-card security-card">
+              <div class="security-head">
+                <div class="security-icon tone-blue" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="10" rx="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                </div>
+                <h3 class="card-title" data-i18n="sec.2.title">零残留内存清零</h3>
+              </div>
+              <p class="card-desc" data-i18n="sec.2.desc">
+                手动锁定、切库、空闲超时、系统锁屏或退出时，通过 Zeroizing 清零内存草稿与已解码秘密，并递增 epoch 与 generation 丢弃过期回调。
+              </p>
+              <div class="tech-tags">
+                <span class="tech-tag">Zeroizing</span>
+                <span class="tech-tag">epoch</span>
+                <span class="tech-tag">generation</span>
+              </div>
+            </article>
+
+            <article class="glass-card security-card">
+              <div class="security-head">
+                <div class="security-icon tone-rose" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                    <path d="M1 1l22 22" />
+                  </svg>
+                </div>
+                <h3 class="card-title" data-i18n="sec.3.title">防截屏与剪贴板所有权</h3>
+              </div>
+              <p class="card-desc" data-i18n="sec.3.desc">
+                敏感剪贴板写入附带所有权令牌，定时清除只删除 Keeva 写入的内容；各端开启系统级防截屏与安全输入保护，阻止屏幕捕获。
+              </p>
+              <div class="tech-tags">
+                <span class="tech-tag">sharingType = .none</span>
+                <span class="tech-tag">FLAG_SECURE</span>
+                <span class="tech-tag">WDA_EXCLUDEFROMCAPTURE</span>
+              </div>
+            </article>
+
+            <article class="glass-card security-card">
+              <div class="security-head">
+                <div class="security-icon tone-orange" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2v4" />
+                    <path d="M12 18v4" />
+                    <path d="M4.93 4.93l2.83 2.83" />
+                    <path d="M16.24 16.24l2.83 2.83" />
+                    <path d="M2 12h4" />
+                    <path d="M18 12h4" />
+                    <path d="m1 1 22 22" />
+                  </svg>
+                </div>
+                <h3 class="card-title" data-i18n="sec.4.title">零遥测、零追踪</h3>
+              </div>
+              <p class="card-desc" data-i18n="sec.4.desc">
+                Keeva 不包含任何遥测上报或第三方统计。诊断日志默认关闭，仅写本地文件，并按白名单对所有输出字段严格脱敏。
+              </p>
+              <div class="tech-tags">
+                <span class="tech-tag">No Telemetry</span>
+                <span class="tech-tag">Local Logs</span>
+                <span class="tech-tag">Allowlist Redaction</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Architecture -->
+      <section class="section" id="architecture">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker" data-i18n="arch.kicker">清晰分层</p>
+            <h2 class="section-title" data-i18n="arch.title">一套核心，四端原生</h2>
+            <p class="section-subtitle" data-i18n="arch.subtitle">
+              依赖严格单向流动。核心业务不碰平台 API，原生宿主不持有密码库状态。
+            </p>
+          </div>
+
+          <div class="arch-stack" aria-label="Keeva layered architecture">
+            <div class="arch-layer">
+              <div class="arch-layer-meta">
+                <span class="arch-layer-name" data-i18n="arch.ui.name">Flutter UI 呈现层</span>
+                <span class="arch-layer-desc" data-i18n="arch.ui.desc">负责页面、导航与未提交输入，不包含业务规则或网络请求</span>
+              </div>
+              <span class="arch-badge">app/lib/</span>
+            </div>
+
+            <div class="arch-connector" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 5v14" />
+                <path d="m19 12-7 7-7-7" />
+              </svg>
+            </div>
+
+            <div class="arch-layer">
+              <div class="arch-layer-meta">
+                <span class="arch-layer-name" data-i18n="arch.facade.name">Rust 门面与共享 HTTPS 层</span>
+                <span class="arch-layer-desc" data-i18n="arch.facade.desc">唯一 FRB 绑定出口，后台线程经系统证书校验访问 WebDAV 与 Dropbox</span>
+              </div>
+              <span class="arch-badge">keeva_facade</span>
+            </div>
+
+            <div class="arch-connector" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 5v14" />
+                <path d="m19 12-7 7-7-7" />
+              </svg>
+            </div>
+
+            <div class="arch-layer arch-layer--core">
+              <div class="arch-layer-meta">
+                <span class="arch-layer-name" data-i18n="arch.core.name">Rust 核心引擎</span>
+                <span class="arch-layer-desc" data-i18n="arch.core.desc">KDBX 4.0 / 4.1 编解码、业务规则、会话状态机与 epoch 撤销</span>
+              </div>
+              <span class="arch-badge">keeva_core · 0 unsafe</span>
+            </div>
+
+            <div class="arch-connector" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 5v14" />
+                <path d="m19 12-7 7-7-7" />
+              </svg>
+            </div>
+
+            <div class="arch-layer">
+              <div class="arch-layer-meta">
+                <span class="arch-layer-name" data-i18n="arch.platform.name">平台契约层</span>
+                <span class="arch-layer-desc" data-i18n="arch.platform.desc">无状态原子能力与跨端合约测试，约束各端行为一致</span>
+              </div>
+              <span class="arch-badge">keeva_platform</span>
+            </div>
+
+            <div class="arch-connector" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 5v14" />
+                <path d="m19 12-7 7-7-7" />
+              </svg>
+            </div>
+
+            <div class="arch-hosts">
+              <div class="arch-host">
+                <span class="arch-host-os">macOS</span>
+                <span class="arch-host-tech">Swift · Touch ID</span>
+              </div>
+              <div class="arch-host">
+                <span class="arch-host-os">Windows</span>
+                <span class="arch-host-tech">C++ · Hello / TPM</span>
+              </div>
+              <div class="arch-host">
+                <span class="arch-host-os">Android</span>
+                <span class="arch-host-tech">Kotlin · Keystore</span>
+              </div>
+              <div class="arch-host">
+                <span class="arch-host-os">Chrome</span>
+                <span class="arch-host-tech">WASM · Noise IPC</span>
+              </div>
+            </div>
+          </div>
+
+          <p class="arch-note" data-i18n="arch.note">
+            全部远端密码库请求仅在 Rust 后台线程执行，URL、OAuth 令牌与密文缓冲区不跨越 Dart FFI。
+          </p>
+        </div>
+      </section>
+
+      <!-- Download -->
+      <section class="section" id="download">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker" data-i18n="dl.kicker">获取 Keeva</p>
+            <h2 class="section-title" data-i18n="dl.title">选择你的平台</h2>
+            <p class="section-subtitle" data-i18n="dl.subtitle">
+              开源免费，安装包由 GitHub Actions 自动构建并附带 SHA-256 校验清单。
+            </p>
+            <div class="release-pill-wrap">
+              <a
+                class="release-pill"
+                id="release-pill"
+                href="https://github.com/iamdennisme/keeva/releases"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span id="release-pill-text" data-i18n="dl.pill">GitHub Releases</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="download-grid">
+            <article class="glass-card download-card" data-platform="macos">
+              <div class="download-top">
+                <div class="download-icon" aria-hidden="true">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.32c.73-.89 1.22-2.12 1.09-3.32-1.05.04-2.32.7-3.07 1.59-.67.78-1.26 2.04-1.1 3.22 1.17.09 2.36-.59 3.08-1.49" />
+                  </svg>
+                </div>
+                <span class="rec-badge" data-i18n="dl.recommended">推荐</span>
+              </div>
+              <div>
+                <h3 class="download-name">macOS</h3>
+                <p class="download-req" data-i18n="dl.macos.req">Apple 芯片 arm64 · macOS 15.0+</p>
+              </div>
+              <p class="download-file" data-asset-label="macos">Keeva-*-macos-arm64.dmg</p>
+              <a
+                class="btn btn-primary download-btn"
+                data-download="macos"
+                href="https://github.com/iamdennisme/keeva/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="dl.macos.btn"
+              >下载 DMG</a>
+            </article>
+
+            <article class="glass-card download-card" data-platform="windows">
+              <div class="download-top">
+                <div class="download-icon" aria-hidden="true">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M3 5.55 10.35 4.5v7.1H3V5.55Zm0 12.9L10.35 19.5v-7.05H3v6Zm8.25 1.18L21 21v-8.55h-9.75v7.18Zm0-15.26v7.23H21V3l-9.75 1.37Z" />
+                  </svg>
+                </div>
+                <span class="rec-badge" data-i18n="dl.recommended">推荐</span>
+              </div>
+              <div>
+                <h3 class="download-name">Windows</h3>
+                <p class="download-req" data-i18n="dl.windows.req">x64 · Windows 11 22H2+</p>
+              </div>
+              <p class="download-file" data-asset-label="windows">Keeva-*-x64-setup.exe</p>
+              <a
+                class="btn btn-primary download-btn"
+                data-download="windows"
+                href="https://github.com/iamdennisme/keeva/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="dl.windows.btn"
+              >下载安装包</a>
+            </article>
+
+            <article class="glass-card download-card" data-platform="android">
+              <div class="download-top">
+                <div class="download-icon" aria-hidden="true">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="6" y="9" width="12" height="10" rx="2" />
+                    <path d="M8 9a4 4 0 0 1 8 0" />
+                    <path d="m8 4 1.5 2" />
+                    <path d="m16 4-1.5 2" />
+                    <path d="M4 12v4" />
+                    <path d="M20 12v4" />
+                  </svg>
+                </div>
+                <span class="rec-badge" data-i18n="dl.recommended">推荐</span>
+              </div>
+              <div>
+                <h3 class="download-name">Android</h3>
+                <p class="download-req" data-i18n="dl.android.req">arm64-v8a · Android 14 / API 34+</p>
+              </div>
+              <p class="download-file" data-asset-label="android">Keeva-*-android-arm64.apk</p>
+              <a
+                class="btn btn-primary download-btn"
+                data-download="android"
+                href="https://github.com/iamdennisme/keeva/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="dl.android.btn"
+              >下载 APK</a>
+            </article>
+
+            <article class="glass-card download-card" data-platform="chrome">
+              <div class="download-top">
+                <div class="download-icon" aria-hidden="true">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <circle cx="12" cy="12" r="3.5" />
+                    <path d="M12 8.5h8.2" />
+                    <path d="m8.97 13.75-4.1-7.1" />
+                    <path d="m15.03 13.75-4.1 7.1" />
+                  </svg>
+                </div>
+              </div>
+              <div>
+                <h3 class="download-name" data-i18n="dl.chrome.name">Chrome 扩展</h3>
+                <p class="download-req" data-i18n="dl.chrome.req">桌面版 Chrome · 本地 Noise 桥接</p>
+              </div>
+              <p class="download-file" data-asset-label="chrome">Keeva-*-chrome-extension.zip</p>
+              <a
+                class="btn btn-secondary download-btn"
+                data-download="chrome"
+                href="https://github.com/iamdennisme/keeva/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="dl.chrome.btn"
+              >下载 ZIP</a>
+            </article>
+          </div>
+
+          <p class="download-note" id="download-note">
+            <span data-i18n="dl.note.pre">下载后请使用发布页的 </span>
+            <a
+              id="checksums-link"
+              href="https://github.com/iamdennisme/keeva/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+            >SHA256SUMS.txt</a>
+            <span data-i18n="dl.note.post"> 核对文件完整性。Chrome 扩展解压后在 chrome://extensions 开启开发者模式并选择“加载已解压的扩展程序”，本地桥接需在同一台电脑安装 Keeva 桌面版。</span>
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <img src="./assets/keeva-mark.webp" alt="Keeva" width="24" height="24" />
+          <p class="footer-copy" data-i18n="footer.copy">Keeva · 源代码采用 Apache-2.0 许可证开源</p>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/iamdennisme/keeva" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/iamdennisme/keeva/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a href="./privacy" data-i18n="footer.privacy">隐私政策</a>
+          <a href="https://github.com/iamdennisme/keeva/blob/main/.github/SECURITY.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.security">安全报告</a>
+          <a href="https://github.com/iamdennisme/keeva/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footer.license">许可证</a>
+          <a href="https://github.com/iamdennisme/keeva/issues" target="_blank" rel="noopener noreferrer" data-i18n="footer.issues">反馈问题</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="./app.js?v=2" defer></script>
+  </body>
+</html>
