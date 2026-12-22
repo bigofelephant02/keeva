@@ -50,7 +50,7 @@ class SyncGithubSecretsTests(unittest.TestCase):
             jks_bytes = b'SYNTHETIC-JKS-BYTES'
             p12.write_bytes(p12_bytes)
             jks.write_bytes(jks_bytes)
-            escaped_p12 = str(p12).replace(' ', '\\ ')
+            escaped_p12 = f'"{p12}"' if os.name == 'nt' else str(p12).replace(' ', '\\ ')
             config = {
                 'KEEVA_MACOS_SIGN_IDENTITY': 'Synthetic Signing CN',
                 'KEEVA_ANDROID_STORE_FILE': str(jks),

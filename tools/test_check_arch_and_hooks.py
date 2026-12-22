@@ -39,6 +39,7 @@ def _run_hook(script: str, raw_stdin: str) -> subprocess.CompletedProcess:
         input=raw_stdin,
         capture_output=True,
         text=True,
+        encoding='utf-8',
         timeout=5,
         check=False,
     )
