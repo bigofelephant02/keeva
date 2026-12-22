@@ -130,6 +130,10 @@ test('real WASM classify_field_role matches forms.js inspectForm policy across d
     '重置密码',
     '更改密碼',
     '忘记密码',
+    'Confirm access Verify',
+    '/sessions/sudo',
+    '安全验证',
+    '/settings/profile Save',
   ];
   const fields = [
     { type: 'text', autocomplete: 'username', name: '', id: '' },
@@ -156,6 +160,15 @@ test('real WASM classify_field_role matches forms.js inspectForm policy across d
     { type: 'text', autocomplete: 'a验证码', name: '', id: '' },
     { type: 'text', autocomplete: 'section-验证码 username', name: '', id: '' },
     { type: 'hidden', autocomplete: 'username', name: 'username', id: '' },
+    { type: 'text', autocomplete: 'off', name: 'app_otp', id: 'app_totp', placeholder: 'XXXXXX' },
+    { type: 'text', autocomplete: 'off', name: '', id: '', placeholder: 'XXXXXX' },
+    { type: 'text', autocomplete: '', name: 'two_factor_code', id: '' },
+    { type: 'text', autocomplete: '', name: 'code', id: '' },
+    { type: 'text', autocomplete: '', name: 'user_code', id: '' },
+    { type: 'text', autocomplete: '', name: 'postal_code', id: '', placeholder: '000000' },
+    { type: 'text', autocomplete: '', name: 'captcha_code', id: '', placeholder: '图形验证码' },
+    { type: 'text', autocomplete: '', name: 'promo_code', id: '' },
+    { type: 'text', autocomplete: '', name: '', id: '', placeholder: '一次性密码' },
   ];
 
   for (const description of descriptions) {
