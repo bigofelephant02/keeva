@@ -205,7 +205,7 @@ DMG_OUTPUT ?= $(CURDIR)/target/package/Keeva.dmg
 DEV_APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Debug/Keeva.app
 export INSTALLER_IDENTITY NOTARY_PROFILE
 
-.PHONY: package-macos test-package-macos package-windows test-package-windows register-chrome-dev unregister-chrome-dev register-chrome-dev-windows unregister-chrome-dev-windows uninstall-macos
+.PHONY: package-macos test-package-macos package-windows test-package-windows package-chrome register-chrome-dev unregister-chrome-dev register-chrome-dev-windows unregister-chrome-dev-windows uninstall-macos
 WINDOWS_ARCH ?= x64
 WINDOWS_RUST_TARGET ?= $(if $(filter arm64,$(WINDOWS_ARCH)),aarch64-pc-windows-msvc,x86_64-pc-windows-msvc)
 WINDOWS_FLUTTER_TARGET := $(if $(filter arm64,$(WINDOWS_ARCH)),--target-platform windows-arm64,)
@@ -247,6 +247,12 @@ package-windows:
 
 test-package-windows:
 	$(PYTHON) -B tools/windows/test_package.py --staging-dir "$(WINDOWS_PACKAGE_DIR)/staging" --output-dir "$(WINDOWS_PACKAGE_DIR)" --arch "$(WINDOWS_ARCH)"
+
+CHROME_PACKAGE_DIR ?= $(CURDIR)/target/package/chrome
+
+package-chrome:
+	$(_ensure_dropbox_client_id)
+	CARGO_ARGS="$(_EXTENSION_CARGO_ARGS)" $(PYTHON) -B tools/chrome/package.py --output-dir "$(CHROME_PACKAGE_DIR)"
 
 register-chrome-dev:
 	$(PYTHON) -B tools/macos/chrome_host.py register "$(DEV_APP_BUNDLE)"

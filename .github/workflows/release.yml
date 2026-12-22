@@ -1,0 +1,498 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate release tag and versions
+        id: meta
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 -B - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import sys
+
+          sys.path.insert(0, str(Path('tools').resolve()))
+          from installer.spec import load_spec
+
+          tag = os.environ['TAG']
+          match = re.fullmatch(r'v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?', tag)
+          if match is None:
+              raise SystemExit(f'Invalid release tag: {tag!r} (expected vX.Y.Z or vX.Y.Z-prerelease)')
+          tag_version, suffix = match.groups()
+          spec = load_spec()
+          manifest = json.loads(Path('extensions/chrome/manifest.json').read_text(encoding='utf-8'))
+          manifest_version = manifest.get('version')
+          if tag_version != spec.version_short:
+              raise SystemExit(
+                  f'Tag version {tag_version} differs from app/pubspec.yaml ({spec.version_short})'
+              )
+          if manifest_version != spec.version_short:
+              raise SystemExit(
+                  f'extensions/chrome/manifest.json version ({manifest_version}) differs from '
+                  f'app/pubspec.yaml ({spec.version_short})'
+              )
+          output_path = Path(os.environ['GITHUB_OUTPUT'])
+          with output_path.open('a', encoding='utf-8') as stream:
+              stream.write(f'tag={tag}\n')
+              stream.write(f'version={spec.version_short}\n')
+              stream.write(f"prerelease={'true' if suffix else 'false'}\n")
+          print(f"Validated tag={tag} version={spec.version_short} prerelease={bool(suffix)}")
+          PY
+
+  package-macos:
+    needs: prepare
+    runs-on: macos-15
+    env:
+      MACOS_SIGN_P12_BASE64: ${{ secrets.MACOS_SIGN_P12_BASE64 }}
+      MACOS_SIGN_P12_PASSWORD: ${{ secrets.MACOS_SIGN_P12_PASSWORD }}
+      KEEVA_MACOS_SIGN_IDENTITY: ${{ secrets.KEEVA_MACOS_SIGN_IDENTITY }}
+      KEEVA_DROPBOX_CLIENT_ID: ${{ vars.KEEVA_DROPBOX_CLIENT_ID || secrets.KEEVA_DROPBOX_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate macOS signing secrets
+        run: |
+          missing=""
+          [ -n "$MACOS_SIGN_P12_BASE64" ] || missing="$missing MACOS_SIGN_P12_BASE64"
+          [ -n "$MACOS_SIGN_P12_PASSWORD" ] || missing="$missing MACOS_SIGN_P12_PASSWORD"
+          [ -n "$KEEVA_MACOS_SIGN_IDENTITY" ] || missing="$missing KEEVA_MACOS_SIGN_IDENTITY"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required macOS signing secrets:$missing"
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python packaging dependencies
+        run: python3 -m pip install Pillow
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.92.0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .flutter-version
+          cache: true
+
+      - name: Import macOS signing certificate into temporary keychain
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/keeva-signing.keychain-db"
+          P12_PATH="$RUNNER_TEMP/keeva-signing.p12"
+          CERT_PEM="$RUNNER_TEMP/keeva-signing-cert.pem"
+          KEYCHAIN_PASS="$(/usr/bin/openssl rand -base64 32)"
+
+          printf '%s' "$MACOS_SIGN_P12_BASE64" | /usr/bin/base64 --decode > "$P12_PATH"
+          chmod 600 "$P12_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+
+          existing_keychains=()
+          while IFS= read -r line; do
+            trimmed="$(printf '%s' "$line" | sed 's/^[[:space:]]*"//; s/"[[:space:]]*$//')"
+            [ -n "$trimmed" ] && existing_keychains+=("$trimmed")
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$KEYCHAIN" "${existing_keychains[@]}"
+          security default-keychain -s "$KEYCHAIN"
+
+          security import "$P12_PATH" -k "$KEYCHAIN" -P "$MACOS_SIGN_P12_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security -T /usr/bin/productsign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN"
+
+          if ! /usr/bin/openssl pkcs12 -in "$P12_PATH" -clcerts -nokeys \
+            -passin env:MACOS_SIGN_P12_PASSWORD -out "$CERT_PEM" 2>/dev/null; then
+            /usr/bin/openssl pkcs12 -legacy -in "$P12_PATH" -clcerts -nokeys \
+              -passin env:MACOS_SIGN_P12_PASSWORD -out "$CERT_PEM"
+          fi
+          chmod 600 "$CERT_PEM"
+
+          subject="$(/usr/bin/openssl x509 -in "$CERT_PEM" -noout -subject | sed 's/^subject=[[:space:]]*//')"
+          issuer="$(/usr/bin/openssl x509 -in "$CERT_PEM" -noout -issuer | sed 's/^issuer=[[:space:]]*//')"
+          if [ "$subject" = "$issuer" ]; then
+            sudo security add-trusted-cert -d -r trustRoot -p codeSign -k "$KEYCHAIN" "$CERT_PEM"
+          fi
+
+          if ! security find-identity -v -p codesigning "$KEYCHAIN" | grep -Fq "$KEEVA_MACOS_SIGN_IDENTITY"; then
+            echo "::error::Signing identity not found in temporary keychain."
+            security find-identity -p codesigning "$KEYCHAIN"
+            exit 1
+          fi
+
+      - name: Configure compile-time environment
+        run: |
+          if [ -n "$KEEVA_DROPBOX_CLIENT_ID" ]; then
+            printf 'KEEVA_DROPBOX_CLIENT_ID=%s\n' "$KEEVA_DROPBOX_CLIENT_ID" > .env
+            chmod 600 .env
+          fi
+          python3 -B tools/macos/sync_signing.py
+
+      - name: Build macOS Release app
+        working-directory: app
+        run: flutter build macos --release
+
+      - name: Package and verify macOS DMG
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          DMG_PATH="target/package/Keeva-${VERSION}-macos-arm64.dmg"
+          python3 -B tools/macos/package.py app/build/macos/Build/Products/Release/Keeva.app "$DMG_PATH"
+          python3 -B tools/macos/test_package.py "$DMG_PATH"
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-arm64
+          path: target/package/Keeva-${{ needs.prepare.outputs.version }}-macos-arm64.dmg
+          if-no-files-found: error
+
+      - name: Clean up macOS signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/keeva-signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/keeva-signing.p12" "$RUNNER_TEMP/keeva-signing-cert.pem" \
+            .env app/macos/Runner/Configs/LocalSigning.xcconfig
+
+  package-windows:
+    needs: prepare
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      KEEVA_DROPBOX_CLIENT_ID: ${{ vars.KEEVA_DROPBOX_CLIENT_ID || secrets.KEEVA_DROPBOX_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python packaging dependencies
+        run: python -m pip install Pillow
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.92.0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .flutter-version
+          cache: true
+
+      - name: Ensure Inno Setup 6.6 or newer
+        run: |
+          $innoDir = 'C:\Program Files (x86)\Inno Setup 6'
+          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue)?.Source
+          if (-not $iscc -and (Test-Path (Join-Path $innoDir 'ISCC.exe'))) {
+            $iscc = Join-Path $innoDir 'ISCC.exe'
+          }
+          $minVersion = [version]'6.6.0.0'
+          $needsInstall = $true
+          if ($iscc) {
+            $ver = (Get-Item $iscc).VersionInfo.FileVersionRaw
+            if ($ver -ge $minVersion) {
+              $needsInstall = $false
+            }
+          }
+          if ($needsInstall) {
+            if (Get-Item $iscc -ErrorAction SilentlyContinue) {
+              choco upgrade innosetup -y --no-progress
+            } else {
+              choco install innosetup -y --no-progress
+            }
+          }
+          if (-not (Test-Path (Join-Path $innoDir 'ISCC.exe'))) {
+            throw 'ISCC.exe not found after installing Inno Setup.'
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $innoDir
+          $env:PATH = "$innoDir;$env:PATH"
+          $finalVer = (Get-Item (Join-Path $innoDir 'ISCC.exe')).VersionInfo.FileVersionRaw
+          Write-Host "Using Inno Setup $finalVer"
+          if ($finalVer -lt $minVersion) {
+            throw "Inno Setup $finalVer is older than required $minVersion."
+          }
+
+      - name: Configure compile-time environment
+        run: |
+          if ($env:KEEVA_DROPBOX_CLIENT_ID) {
+            [System.IO.File]::WriteAllText(
+              (Join-Path $PWD '.env'),
+              "KEEVA_DROPBOX_CLIENT_ID=$($env:KEEVA_DROPBOX_CLIENT_ID)`n",
+              [System.Text.UTF8Encoding]::new($false)
+            )
+          }
+
+      - name: Build Windows x64 Release bundle
+        working-directory: app
+        run: flutter build windows --release
+
+      - name: Package and verify Windows x64 installer
+        run: |
+          python -B tools/windows/package.py `
+            --arch x64 `
+            --bundle-dir app/build/windows/x64/runner/Release `
+            --output-dir target/package/windows/x64
+          python -B tools/windows/test_package.py `
+            --staging-dir target/package/windows/x64/staging `
+            --output-dir target/package/windows/x64 `
+            --arch x64
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-x64
+          path: target/package/windows/x64/Keeva-${{ needs.prepare.outputs.version }}-x64-setup.exe
+          if-no-files-found: error
+
+      - name: Clean up compile-time environment
+        if: always()
+        run: Remove-Item -Force -ErrorAction SilentlyContinue .env
+
+  package-android:
+    needs: prepare
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEEVA_ANDROID_STORE_PASSWORD: ${{ secrets.KEEVA_ANDROID_STORE_PASSWORD }}
+      KEEVA_ANDROID_KEY_ALIAS: ${{ secrets.KEEVA_ANDROID_KEY_ALIAS }}
+      KEEVA_ANDROID_KEY_PASSWORD: ${{ secrets.KEEVA_ANDROID_KEY_PASSWORD }}
+      KEEVA_DROPBOX_CLIENT_ID: ${{ vars.KEEVA_DROPBOX_CLIENT_ID || secrets.KEEVA_DROPBOX_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Android signing secrets
+        run: |
+          missing=""
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -n "$KEEVA_ANDROID_STORE_PASSWORD" ] || missing="$missing KEEVA_ANDROID_STORE_PASSWORD"
+          [ -n "$KEEVA_ANDROID_KEY_ALIAS" ] || missing="$missing KEEVA_ANDROID_KEY_ALIAS"
+          [ -n "$KEEVA_ANDROID_KEY_PASSWORD" ] || missing="$missing KEEVA_ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required Android signing secrets:$missing"
+            exit 1
+          fi
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.92.0
+          targets: aarch64-linux-android
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .flutter-version
+          cache: true
+
+      - name: Install Android NDK 28.2.13676358
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT" -name sdkmanager -type f | sort -V | tail -n 1)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "ndk;28.2.13676358"
+          echo "ANDROID_NDK=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Prepare Android keystore and compile-time environment
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/keeva-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "KEEVA_ANDROID_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          if [ -n "$KEEVA_DROPBOX_CLIENT_ID" ]; then
+            printf 'KEEVA_DROPBOX_CLIENT_ID=%s\n' "$KEEVA_DROPBOX_CLIENT_ID" > .env
+            chmod 600 .env
+          fi
+
+      - name: Build Android arm64-v8a Release APK
+        working-directory: app
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Verify APK ABIs, signature, and stage artifact
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          SRC_APK="app/build/app/outputs/flutter-apk/app-release.apk"
+          DST_APK="target/package/Keeva-${VERSION}-android-arm64.apk"
+          python3 -B - "$SRC_APK" <<'PY'
+          import sys
+          from zipfile import ZipFile
+
+          apk = sys.argv[1]
+          with ZipFile(apk) as archive:
+              abis = sorted({
+                  name.split('/')[1]
+                  for name in archive.namelist()
+                  if name.startswith('lib/') and len(name.split('/')) > 2
+              })
+          print('APK ABIs:', abis)
+          if abis != ['arm64-v8a']:
+              raise SystemExit(f'Unexpected APK ABIs: {abis}')
+          PY
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --print-certs "$SRC_APK"
+          mkdir -p target/package
+          cp "$SRC_APK" "$DST_APK"
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android-arm64
+          path: target/package/Keeva-${{ needs.prepare.outputs.version }}-android-arm64.apk
+          if-no-files-found: error
+
+      - name: Clean up Android signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/keeva-release.jks" .env
+
+  package-chrome:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.92.0
+          targets: wasm32-unknown-unknown
+
+      - name: Build and package Chrome extension
+        run: python3 -B tools/chrome/package.py --output-dir target/package/chrome
+
+      - name: Test Chrome extension with built WASM
+        working-directory: extensions/chrome
+        run: node --test test/*.test.mjs
+
+      - name: Upload Chrome extension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-chrome
+          path: target/package/chrome/Keeva-${{ needs.prepare.outputs.version }}-chrome-extension.zip
+          if-no-files-found: error
+
+  release:
+    needs: [prepare, package-macos, package-windows, package-android, package-chrome]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+          pattern: release-*
+
+      - name: Generate and verify SHA256SUMS.txt
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          python3 -B - <<'PY'
+          import os
+          from pathlib import Path
+          import sys
+
+          sys.path.insert(0, str(Path('tools').resolve()))
+          from installer.checksums import verify_sha256sums, write_sha256sums
+
+          version = os.environ['VERSION']
+          expected = sorted([
+              f'Keeva-{version}-macos-arm64.dmg',
+              f'Keeva-{version}-x64-setup.exe',
+              f'Keeva-{version}-android-arm64.apk',
+              f'Keeva-{version}-chrome-extension.zip',
+          ])
+          dist = Path('dist')
+          files = sorted(p for p in dist.iterdir() if p.is_file())
+          actual = [p.name for p in files]
+          if actual != expected:
+              raise SystemExit(f'Unexpected release assets: {actual} (expected {expected})')
+          sums = write_sha256sums(files, dist / 'SHA256SUMS.txt')
+          verified = verify_sha256sums(sums, dist)
+          if verified != expected:
+              raise SystemExit(f'SHA256SUMS mismatch: {verified} (expected {expected})')
+          print('Verified release assets:', verified)
+          PY
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+        run: |
+          args=(release create "$TAG" dist/* --title "Keeva $TAG" --generate-notes)
+          if [ "$PRERELEASE" = "true" ]; then
+            args+=(--prerelease)
+          fi
+          gh "${args[@]}"
