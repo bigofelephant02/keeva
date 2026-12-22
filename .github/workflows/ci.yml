@@ -32,18 +32,12 @@ jobs:
         with:
           toolchain: 1.92.0
           components: rustfmt, clippy
-          targets: wasm32-unknown-unknown
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version-file: .flutter-version
           cache: true
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
 
       - name: Run Python token, UI, and architecture gates
         run: |
@@ -76,14 +70,6 @@ jobs:
           cmake -S app/windows/tests -B app/windows/tests/build
           cmake --build app/windows/tests/build --config Release
           ctest --test-dir app/windows/tests/build -C Release --output-on-failure
-
-      - name: Build and test Chrome extension
-        run: |
-          python -B extensions/chrome/crypto/build.py
-          Push-Location extensions/chrome
-          node --test test/*.test.mjs
-          Pop-Location
-          cargo test --locked --manifest-path extensions/chrome/test/interop/Cargo.toml --target-dir target --test chrome_core
 
   macos:
     runs-on: macos-15
@@ -129,3 +115,91 @@ jobs:
           dart format --output=none --set-exit-if-changed lib test test_shots integration_test
           flutter analyze --fatal-infos
           flutter test
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.92.0
+          components: clippy
+          targets: aarch64-linux-android
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .flutter-version
+          cache: true
+
+      - name: Install Android NDK 28.2.13676358
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT" -name sdkmanager -type f | sort -V | tail -n 1)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "ndk;28.2.13676358"
+          echo "ANDROID_NDK=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Run Android Rust cross-target clippy
+        run: |
+          ANDROID_NDK_BIN="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          CC_aarch64_linux_android="$ANDROID_NDK_BIN/aarch64-linux-android34-clang" \
+            AR_aarch64_linux_android="$ANDROID_NDK_BIN/llvm-ar" \
+            cargo clippy --locked -p keeva_facade --target aarch64-linux-android -- -D warnings
+
+      - name: Generate Android Gradle build files
+        working-directory: app
+        run: flutter build apk --debug --config-only --target-platform android-arm64
+
+      - name: Run Android Kotlin JVM unit tests
+        run: |
+          set -euo pipefail
+          (cd app/android && ./gradlew :app:testDebugUnitTest)
+          python3 -B -c 'import glob, sys, xml.etree.ElementTree as ET; files = sorted(glob.glob("app/build/app/test-results/testDebugUnitTest/TEST-*.xml")); suites = [ET.parse(f).getroot() for f in files]; total = sum(int(s.attrib.get("tests", 0)) for s in suites); fails = sum(int(s.attrib.get("failures", 0)) + int(s.attrib.get("errors", 0)) for s in suites); skips = sum(int(s.attrib.get("skipped", 0)) for s in suites); print(f"Android tests: {total - fails - skips} passed, {fails} failed, {skips} skipped (total {total})"); sys.exit(1 if total == 0 or fails > 0 else 0)'
+
+  chrome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.92.0
+          targets: wasm32-unknown-unknown
+
+      - name: Build and package Chrome extension
+        run: python3 -B tools/chrome/package.py --output-dir target/package/chrome
+
+      - name: Test Chrome extension and interop core
+        run: |
+          set -euo pipefail
+          (cd extensions/chrome && node --test test/*.test.mjs)
+          cargo test --locked --manifest-path extensions/chrome/test/interop/Cargo.toml --target-dir target --test chrome_core
