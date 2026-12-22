@@ -9,21 +9,57 @@
     <img src="https://img.shields.io/badge/Platforms-macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20Chrome-1F7A6E?style=flat-square" alt="Platforms" />
   </p>
   <p>
+    <a href="https://github.com/iamdennisme/keeva/actions/workflows/ci.yml"><img src="https://github.com/iamdennisme/keeva/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+    <a href="https://github.com/iamdennisme/keeva/releases"><img src="https://img.shields.io/github/v/release/iamdennisme/keeva?style=flat-square" alt="Latest release" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-4C1?style=flat-square" alt="Apache-2.0" /></a>
+  </p>
+  <p>
     <strong>English</strong> | <a href="README.zh-CN.md">简体中文</a>
   </p>
   <p>
+    <a href="#screenshots">Screenshots</a> ·
     <a href="#features">Features</a> ·
     <a href="#security-design">Security</a> ·
     <a href="#platform-support">Platforms</a> ·
     <a href="#architecture">Architecture</a> ·
+    <a href="#download">Download</a> ·
     <a href="#build-from-source">Build</a> ·
+    <a href="#license">License</a> ·
     <a href="#repository-layout">Layout</a>
   </p>
 </div>
 
 ---
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-light.png" />
+    <img src="docs/screenshots/hero-light.png" alt="Keeva desktop and Android workspace" width="100%" />
+  </picture>
+</p>
+
 Keeva manages KeePass KDBX 4.0 and 4.1 vaults stored on disk, WebDAV, or Dropbox. `keeva_core` holds all business rules, KDBX parsing, and session state machines in safe Rust with zero `unsafe` blocks. `keeva_facade` runs shared HTTPS transport. Flutter renders the UI, and native hosts run thin OS calls.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/themes-showcase.png" alt="Keeva Liquid Glass themes" width="100%" />
+  <br />
+  <sub>Six Liquid Glass color palettes across light and dark modes, with selectable standard material and four icon packs.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/features-workflow.png" alt="Quick unlock, remote vaults, and password generator" width="100%" />
+  <br />
+  <sub>Hardware quick unlock with keyfiles, unified local, WebDAV, and Dropbox vault browsing, and the built-in CSPRNG password generator.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/mobile-showcase.png" alt="Keeva Android interface" width="100%" />
+  <br />
+  <sub>Responsive Android interface with biometric quick unlock, TOTP codes, and passkey summaries.</sub>
+</p>
 
 ## Features
 
@@ -50,7 +86,8 @@ Keeva manages KeePass KDBX 4.0 and 4.1 vaults stored on disk, WebDAV, or Dropbox
 
 - Support KeePass XML v1.0 and v2.0, 32-byte binary, 64-character hex, and SHA-256 keyfiles, plus local `.keyx` generation. Quick unlock wraps vault keys with macOS Touch ID via `biometryCurrentSet`, Android Keystore biometrics, or Windows TPM and Windows Hello.
 - The Chrome extension in `extensions/chrome/` pairs locally over Native Messaging with Rust and WASM Noise encryption. It performs two-phase read-only credential release, relays multi-step forms on the same origin, and blocks HTTPS downgrades.
-- Android integrates `AutofillService` and `CredentialProviderService` for read-only password and TOTP suggestions in `androidapp://` apps and allowlisted browsers.
+- Android integrates `AutofillService` for password and TOTP suggestions. Its `CredentialProviderService` supports passkey creation and sign-in, alongside read-only password and TOTP suggestions for `androidapp://` apps and allowlisted browsers.
+- The Chrome extension intercepts WebAuthn passkey creation and sign-in requests with a credential chooser. Desktop UI shows passkey summaries, creation confirmation, and draft management.
 
 ## Security design
 
@@ -64,9 +101,9 @@ Keeva manages KeePass KDBX 4.0 and 4.1 vaults stored on disk, WebDAV, or Dropbox
 | Platform | Target baseline | Scope |
 | --- | --- | --- |
 | macOS | 15.0+ on Apple Silicon `arm64` | Swift host, Touch ID and Keychain, single-frame screen QR scan, system menus and tray, Chrome local bridge, Distribution PKG installer |
-| Android | 14 / API 34+ on `arm64-v8a` with 16 KB page alignment | Kotlin host, SAF file IO, Keystore biometrics, gallery and camera QR scan, `AutofillService` and `CredentialProviderService` |
+| Android | 14 / API 34+ on `arm64-v8a` with 16 KB page alignment | Kotlin host, SAF file IO, Keystore biometrics, gallery and camera QR scan, password and TOTP autofill, passkey creation and sign-in through `CredentialProviderService` |
 | Windows | 11 22H2+ on `x64` or `arm64` | Win32 C++ Runner, TPM and Windows Hello envelopes, single-frame screen QR scan, frameless titlebar, tray, multi-view settings, Inno Setup 6.6+ installer, Named Pipe IPC and Chrome Native Messaging bridge |
-| Chrome extension | Chrome Desktop in `extensions/chrome/` | Rust and WASM Noise pairing, two-phase read-only fill, same-origin relay, webpage QR scan |
+| Chrome extension | Chrome Desktop in `extensions/chrome/` | Rust and WASM Noise pairing, two-phase read-only fill, same-origin relay, webpage QR scan, WebAuthn passkey creation and sign-in chooser |
 
 > [!NOTE]
 > Passing `make check`, `make test`, `make test-swift`, `make test-android`, or `make test-extension` does not certify real-device hardware, signed PKG or APK packages, or OS service acceptance. Track development status and manual acceptance checklists in GitHub Issues.
@@ -89,6 +126,19 @@ flowchart TD
 - `keeva_facade` depends on `keeva_core`, which depends on `keeva_platform`. `keeva_core` contains no `unsafe` code, no OS conditional compilation, and no FRB or HTTP client dependencies.
 - All remote vault HTTPS requests run on `keeva_facade` background workers with OS certificate validation via `rustls-platform-verifier`. Native hosts and Dart never issue vault HTTP requests, and URLs, OAuth tokens, and secret buffers do not cross Dart FFI.
 - [`tools/check_arch.py`](tools/check_arch.py), [`tools/check_ui.py`](tools/check_ui.py), [`tools/gen_tokens.py`](tools/gen_tokens.py) with `--check`, and [`crates/keeva_platform/tests/contract.rs`](crates/keeva_platform/tests/contract.rs) check layer boundaries, design tokens, zero skipped tests, and cross-platform capability parity.
+
+## Download
+
+Download packages from [GitHub Releases](https://github.com/iamdennisme/keeva/releases). Replace `<version>` below with the release version:
+
+| Platform | Package |
+| --- | --- |
+| macOS arm64 | `Keeva-<version>-macos-arm64.dmg` |
+| Windows x64 | `Keeva-<version>-x64-setup.exe` |
+| Android arm64 | `Keeva-<version>-android-arm64.apk` |
+| Chrome Desktop | `Keeva-<version>-chrome-extension.zip` |
+
+Verify downloads against the release's `SHA256SUMS.txt`. Extract the Chrome extension ZIP and load the extracted directory through **Load unpacked** in `chrome://extensions` with Developer mode enabled. Install Keeva on the same desktop for the local bridge.
 
 ## Build from source
 
@@ -159,7 +209,7 @@ make test-interop
 ```
 
 - On Windows 11 `x64` or `arm64`, run C++/WinRT native contract tests with `ctest --test-dir <build-dir> -C Release` and build installers with `make package-windows`.
-- See [`Makefile`](Makefile) for all build, check, test, code generation (`make tokens`, `make frb`), screenshot (`make shots`), and packaging targets.
+- See [`Makefile`](Makefile) for all build, check, test, code generation (`make tokens`, `make frb`), screenshot (`make shots`, `make showcase`), and packaging targets.
 
 ## Repository layout
 
@@ -172,6 +222,13 @@ make test-interop
 | [`extensions/chrome/`](extensions/chrome/) | Chrome autofill extension and shared Rust and WASM Noise encryption module |
 | [`vendor/keepass/`](vendor/keepass/) | Patched `keepass-rs` with bounded parsing limits |
 | [`design/`](design/) | [Design tokens](design/tokens.json), [icon glyph definitions](design/glyphs.json), and brand mark |
+| [`docs/screenshots/`](docs/screenshots/) | Promotional screenshots and GitHub Social Preview cover generated by `make showcase` |
 | [`installer/`](installer/) | Shared macOS and Windows installer metadata and contract specification |
 | [`tools/`](tools/) | Token generator, architecture and UI static checks, and macOS and Windows signing or packaging scripts |
 | [`AGENTS.md`](AGENTS.md) | Repository rules and safety boundaries |
+
+## License
+
+Keeva source code is licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md) for attribution and separate terms for bundled assets and vendored code. MiSans fonts retain Xiaomi's font license and are not covered by Apache-2.0.
+
+Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Do not include real vaults or credentials in reports.

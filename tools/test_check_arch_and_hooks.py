@@ -833,12 +833,12 @@ class PreToolUseHookTest(unittest.TestCase):
         inline_denies = [
             'python3 -c \'open(".env")\'',
             'python3 -Bc "open(\'.signing.env\')"',
-            'python3 -Bc \'open("/Users/taicheng/My Vaults/real.kdbx")\'',
-            'node -e "require(\'fs\').readFileSync(\'/Users/taicheng/My Vaults/real.kdbx\')"',
+            'python3 -Bc \'open("/Users/demo/My Vaults/real.kdbx")\'',
+            'node -e "require(\'fs\').readFileSync(\'/Users/demo/My Vaults/real.kdbx\')"',
             'node -p "require(\'fs\').readFileSync(\'.env\', \'utf8\')"',
-            'perl -e \'open F, "/Users/taicheng/My Vaults/real.kdbx"\'',
-            'ruby -e \'puts File.read("/Users/taicheng/My Vaults/real.kdbx")\'',
-            'osascript -e \'read POSIX file "/Users/taicheng/My Vaults/real.kdbx"\'',
+            'perl -e \'open F, "/Users/demo/My Vaults/real.kdbx"\'',
+            'ruby -e \'puts File.read("/Users/demo/My Vaults/real.kdbx")\'',
+            'osascript -e \'read POSIX file "/Users/demo/My Vaults/real.kdbx"\'',
         ]
         for cmd in inline_denies:
             with self.subTest(inline_cmd=cmd):

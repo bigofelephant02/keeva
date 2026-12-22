@@ -1,0 +1,10 @@
+Keeva
+Copyright 2026 daicheng
+
+Keeva source code is licensed under the Apache License, Version 2.0.
+Third-party assets and vendored code retain their own licenses as documented
+in THIRD_PARTY_NOTICES.md. This notice does not replace those licenses.
+
+Xiaomi MiSans fonts in app/assets/fonts/misans_10k/ and
+app/assets/fonts/misans_latin/ are governed by the Xiaomi MiSans Font
+Intellectual Property License Agreement, not the Apache License, Version 2.0.

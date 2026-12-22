@@ -9,21 +9,57 @@
     <img src="https://img.shields.io/badge/Platforms-macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20Chrome-1F7A6E?style=flat-square" alt="支持平台" />
   </p>
   <p>
+    <a href="https://github.com/iamdennisme/keeva/actions/workflows/ci.yml"><img src="https://github.com/iamdennisme/keeva/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+    <a href="https://github.com/iamdennisme/keeva/releases"><img src="https://img.shields.io/github/v/release/iamdennisme/keeva?style=flat-square" alt="最新版本" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-4C1?style=flat-square" alt="Apache-2.0" /></a>
+  </p>
+  <p>
     <a href="README.md">English</a> | <strong>简体中文</strong>
   </p>
   <p>
+    <a href="#界面预览">预览</a> ·
     <a href="#核心特性">核心特性</a> ·
     <a href="#安全设计与边界">安全</a> ·
     <a href="#平台支持">平台</a> ·
     <a href="#架构设计">架构</a> ·
+    <a href="#下载安装">下载</a> ·
     <a href="#从源码构建">构建</a> ·
+    <a href="#许可证">许可证</a> ·
     <a href="#仓库结构">结构</a>
   </p>
 </div>
 
 ---
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-light.png" />
+    <img src="docs/screenshots/hero-light.png" alt="Keeva 桌面端与 Android 端工作区" width="100%" />
+  </picture>
+</p>
+
 Keeva 管理本机文件以及 WebDAV、Dropbox 上的 KeePass KDBX 4.0 和 4.1 密码库。`keeva_core` 用不含 `unsafe` 的 Rust 实现全部业务规则、KDBX 编解码与会话状态机。`keeva_facade` 负责共享 HTTPS 传输。Flutter 负责界面呈现，各端原生宿主只负责操作系统调用。
+
+## 界面预览
+
+<p align="center">
+  <img src="docs/screenshots/themes-showcase.png" alt="Keeva 六套液态玻璃主题" width="100%" />
+  <br />
+  <sub>六套液态玻璃配色主题覆盖浅色与深色模式，并支持标准材质与四套图标包切换。</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/features-workflow.png" alt="快速解锁、远端密码库与密码生成器" width="100%" />
+  <br />
+  <sub>硬件快速解锁与密钥文件、本机/WebDAV/Dropbox 统一密码库浏览，以及内置 CSPRNG 密码生成器。</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/mobile-showcase.png" alt="Keeva Android 移动端界面" width="100%" />
+  <br />
+  <sub>响应式 Android 移动端界面，支持生物识别快速解锁、TOTP 验证码与通行密钥摘要。</sub>
+</p>
 
 ## 核心特性
 
@@ -50,7 +86,8 @@ Keeva 管理本机文件以及 WebDAV、Dropbox 上的 KeePass KDBX 4.0 和 4.1 
 
 - 支持 KeePass XML v1.0 与 v2.0、32 字节二进制、64 位十六进制文本以及 SHA-256 密钥文件，并可在本机生成 `.keyx`。快速解锁分别接入 macOS Touch ID（`biometryCurrentSet`）、Android Keystore 生物识别和 Windows TPM 与 Windows Hello。
 - `extensions/chrome/` 中的 Chrome 扩展通过 Native Messaging 和 Rust/WASM Noise 协议在本地加密配对，提供两阶段只读凭据释放、同源分步表单接力与 HTTPS 防降级保护。
-- Android 接入 `AutofillService` 与 `CredentialProviderService`，为 `androidapp://` 原生应用和白名单浏览器提供只读密码与验证码建议。
+- Android 通过 `AutofillService` 提供密码与验证码建议。`CredentialProviderService` 支持通行密钥创建与登录，并为 `androidapp://` 原生应用和白名单浏览器提供只读密码与验证码建议。
+- Chrome 扩展拦截 WebAuthn 通行密钥创建与登录请求，并提供凭据选择界面。桌面端支持通行密钥摘要、创建确认与草稿管理。
 
 ## 安全设计与边界
 
@@ -64,9 +101,9 @@ Keeva 管理本机文件以及 WebDAV、Dropbox 上的 KeePass KDBX 4.0 和 4.1 
 | 平台 | 最低基线 | 支持范围 |
 | --- | --- | --- |
 | macOS | 15.0+，仅 Apple 芯片 `arm64` | Swift 宿主、Touch ID 与钥匙串、单帧屏幕扫码、系统菜单与常驻图标、Chrome 本地桥接、Distribution PKG 安装器 |
-| Android | 14 / API 34+，`arm64-v8a`，16 KB 页对齐 | Kotlin 宿主、SAF 读写、Keystore 生物识别、相册与相机扫码、`AutofillService` 与 `CredentialProviderService` |
+| Android | 14 / API 34+，`arm64-v8a`，16 KB 页对齐 | Kotlin 宿主、SAF 读写、Keystore 生物识别、相册与相机扫码、密码与验证码自动填充、通过 `CredentialProviderService` 创建通行密钥与登录 |
 | Windows | 11 22H2+，`x64` 或 `arm64` | Win32 C++ Runner、TPM 与 Windows Hello 信封、单帧屏幕扫码、无边框标题栏、托盘、多视图设置、Inno Setup 6.6+ 安装器、Named Pipe IPC 与 Chrome 本地桥接 |
-| Chrome 扩展 | Chrome 桌面端，`extensions/chrome/` | Rust/WASM Noise 配对、两阶段只读填充、同源接力与网页扫码 |
+| Chrome 扩展 | Chrome 桌面端，`extensions/chrome/` | Rust/WASM Noise 配对、两阶段只读填充、同源接力与网页扫码、WebAuthn 通行密钥创建与登录选择界面 |
 
 > [!NOTE]
 > `make check`、`make test`、`make test-swift`、`make test-android` 或 `make test-extension` 通过不代表真机硬件、签名安装包或系统服务已完成验收。开发进度与人工实机验收在 GitHub Issues 追踪。
@@ -89,6 +126,19 @@ flowchart TD
 - 依赖单向流动：`keeva_facade` 依赖 `keeva_core`，`keeva_core` 依赖 `keeva_platform`。`keeva_core` 不含 `unsafe`、不含平台条件编译，也不依赖 FRB 或 HTTP 客户端。
 - 全部远端密码库 HTTPS 请求在 `keeva_facade` 后台线程执行，通过 `rustls-platform-verifier` 走系统证书校验。原生宿主与 Dart 不发起密码库 HTTP 请求，URL、OAuth 令牌与密文缓冲区不跨越 Dart FFI。
 - [`tools/check_arch.py`](tools/check_arch.py)、[`tools/check_ui.py`](tools/check_ui.py)、[`tools/gen_tokens.py`](tools/gen_tokens.py) 的 `--check` 模式和 [`crates/keeva_platform/tests/contract.rs`](crates/keeva_platform/tests/contract.rs) 负责校验分层边界、设计令牌同步、零跳测及各端能力一致性。
+
+## 下载安装
+
+从 [GitHub Releases](https://github.com/iamdennisme/keeva/releases) 下载安装包。将下面的 `<version>` 替换为发布版本号：
+
+| 平台 | 安装包 |
+| --- | --- |
+| macOS arm64 | `Keeva-<version>-macos-arm64.dmg` |
+| Windows x64 | `Keeva-<version>-x64-setup.exe` |
+| Android arm64 | `Keeva-<version>-android-arm64.apk` |
+| Chrome 桌面端 | `Keeva-<version>-chrome-extension.zip` |
+
+使用发布页的 `SHA256SUMS.txt` 核对下载文件。解压 Chrome 扩展 ZIP，在 `chrome://extensions` 开启开发者模式，然后选择**加载已解压的扩展程序**。本地桥接要求在同一台电脑上安装 Keeva。
 
 ## 从源码构建
 
@@ -159,7 +209,7 @@ make test-interop
 ```
 
 - 在 Windows 11 `x64` 或 `arm64` 上，使用 `ctest --test-dir <build-dir> -C Release` 运行 C++/WinRT 合约测试，使用 `make package-windows` 打包安装器。
-- 查看 [`Makefile`](Makefile) 获取全部构建、校验、测试、代码生成（`make tokens`、`make frb`）、截图（`make shots`）与打包目标。
+- 查看 [`Makefile`](Makefile) 获取全部构建、校验、测试、代码生成（`make tokens`、`make frb`）、截图（`make shots`、`make showcase`）与打包目标。
 
 ## 仓库结构
 
@@ -172,6 +222,13 @@ make test-interop
 | [`extensions/chrome/`](extensions/chrome/) | Chrome 自动填充扩展与共享 Rust/WASM Noise 加密模块 |
 | [`vendor/keepass/`](vendor/keepass/) | 带解析资源上限补丁的 `keepass-rs` |
 | [`design/`](design/) | [设计令牌](design/tokens.json)、[图标字形定义](design/glyphs.json) 与品牌图形 |
+| [`docs/screenshots/`](docs/screenshots/) | 由 `make showcase` 生成的宣传截图与 GitHub Social Preview 封面 |
 | [`installer/`](installer/) | macOS 与 Windows 安装器共享元数据与契约规范 |
 | [`tools/`](tools/) | 令牌生成器、架构门禁、界面规范检查与 macOS、Windows 打包签名脚本 |
 | [`AGENTS.md`](AGENTS.md) | 仓库开发约定与安全边界 |
+
+## 许可证
+
+Keeva 源代码采用 [Apache-2.0](LICENSE)。第三方署名、随包资源与 vendored 代码的独立条款见 [NOTICE](NOTICE) 和[第三方声明](THIRD_PARTY_NOTICES.md)。MiSans 字体保留小米字体协议，不适用 Apache-2.0。
+
+安全漏洞按 [SECURITY.md](SECURITY.md) 私密提交。报告中不要包含真实密码库或凭据。
