@@ -3,6 +3,8 @@
 
 use std::net::IpAddr;
 
+#[cfg(any(target_os = "linux", test))]
+mod linux;
 #[cfg(any(target_os = "windows", test))]
 mod windows;
 
@@ -186,12 +188,22 @@ fn read_system_proxy_settings() -> Option<SystemProxySettings> {
     android::read_system_proxy_settings()
 }
 
+#[cfg(target_os = "linux")]
+fn read_system_proxy_settings() -> Option<SystemProxySettings> {
+    linux::read_system_proxy_settings()
+}
+
 #[cfg(target_os = "windows")]
 fn read_system_proxy_settings() -> Option<SystemProxySettings> {
     windows::read_system_proxy_settings()
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "android", target_os = "windows")))]
+#[cfg(not(any(
+    target_os = "macos",
+    target_os = "android",
+    target_os = "windows",
+    target_os = "linux"
+)))]
 fn read_system_proxy_settings() -> Option<SystemProxySettings> {
     None
 }

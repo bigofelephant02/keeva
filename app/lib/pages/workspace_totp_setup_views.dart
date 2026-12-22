@@ -33,6 +33,8 @@ String totpSetupErrorText(
         ? '未获得相机权限，请在系统设置中开启'
         : (platform ?? defaultTargetPlatform) == TargetPlatform.windows
         ? '无法截取当前屏幕，请确认窗口保护与显示环境后重试'
+        : (platform ?? defaultTargetPlatform) == TargetPlatform.linux
+        ? '无法截取当前屏幕，请确认桌面截屏权限或显示环境后重试'
         : '未获得屏幕录制权限，请在系统设置中开启',
   TotpSetupErrorView.readOnly => '密码库只读，无法设置验证码',
   TotpSetupErrorView.saveBlocked => '请先解决保存冲突',

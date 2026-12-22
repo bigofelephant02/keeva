@@ -22,14 +22,29 @@ FLUTTER ?= flutter
 DART ?= dart
 PYTHON ?= python
 else
+_HAS_FENV := $(shell command -v fenv 2>/dev/null)
+ifeq ($(_HAS_FENV),)
+FLUTTER ?= flutter
+DART ?= dart
+PYTHON ?= python3
+else ifneq ($(shell fenv exec --help >/dev/null 2>&1 && echo ok),)
 FLUTTER ?= fenv exec flutter
 DART ?= fenv exec dart
 PYTHON ?= fenv exec python3
+else ifneq ($(shell fenv which flutter >/dev/null 2>&1 && echo ok),)
+FLUTTER ?= $(shell fenv which flutter)
+DART ?= $(shell fenv which dart)
+PYTHON ?= python3
+else
+FLUTTER ?= flutter
+DART ?= dart
+PYTHON ?= python3
+endif
 endif
 DESKTOP := app
 MACOS_TARGET ?= 15.0
 
-.PHONY: quick check check-arch check-rust check-rust-android check-desktop check-tokens check-ui test test-rust test-interop test-desktop test-swift test-windows sync-macos-signing build-rust build-rust-windows build-macos build-macos-release build-windows build-windows-release build-rust-android build-android build-android-release test-android test-ui test-ui-windows shots showcase tokens frb
+.PHONY: quick check check-arch check-rust check-rust-android check-desktop check-tokens check-ui test test-rust test-interop test-desktop test-swift test-windows test-linux sync-macos-signing build-rust build-rust-windows build-rust-linux build-macos build-macos-release build-windows build-windows-release build-linux build-linux-release build-rust-android build-android build-android-release test-android test-ui test-ui-windows test-ui-linux shots showcase tokens frb
 
 # 迭代：与 check 相同，范围很小，全量检查即可。
 quick: check
@@ -214,7 +229,7 @@ DMG_OUTPUT ?= $(CURDIR)/target/package/Keeva.dmg
 DEV_APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Debug/Keeva.app
 export INSTALLER_IDENTITY NOTARY_PROFILE
 
-.PHONY: package-macos test-package-macos package-windows test-package-windows package-chrome register-chrome-dev unregister-chrome-dev register-chrome-dev-windows unregister-chrome-dev-windows uninstall-macos
+.PHONY: package-macos test-package-macos package-windows test-package-windows package-linux test-package-linux package-chrome register-chrome-dev unregister-chrome-dev register-chrome-dev-windows unregister-chrome-dev-windows register-chrome-dev-linux unregister-chrome-dev-linux uninstall-macos
 WINDOWS_ARCH ?= x64
 WINDOWS_RUST_TARGET ?= $(if $(filter arm64,$(WINDOWS_ARCH)),aarch64-pc-windows-msvc,x86_64-pc-windows-msvc)
 WINDOWS_FLUTTER_TARGET := $(if $(filter arm64,$(WINDOWS_ARCH)),--target-platform windows-arm64,)
@@ -276,6 +291,49 @@ register-chrome-dev-windows:
 
 unregister-chrome-dev-windows:
 	$(PYTHON) -B tools/windows/chrome_host.py unregister --bundle-dir "$(WINDOWS_DEV_BUNDLE_DIR)"
+
+LINUX_ARCH ?= x64
+LINUX_RUST_TARGET ?= $(if $(filter arm64,$(LINUX_ARCH)),aarch64-unknown-linux-gnu,x86_64-unknown-linux-gnu)
+LINUX_FLUTTER_TARGET := $(if $(filter arm64,$(LINUX_ARCH)),--target-platform linux-arm64,)
+LINUX_BUNDLE_DIR ?= $(CURDIR)/app/build/linux/$(LINUX_ARCH)/release/bundle
+LINUX_PACKAGE_DIR ?= $(CURDIR)/target/package/linux/$(LINUX_ARCH)
+LINUX_TEST_BUILD_DIR ?= $(CURDIR)/app/linux/tests/build
+LINUX_DEV_BUNDLE_DIR ?= $(CURDIR)/app/build/linux/$(LINUX_ARCH)/debug/bundle
+
+build-rust-linux:
+	$(_ensure_dropbox_client_id)
+	cargo build $(CARGO_ARGS) --locked -p keeva_facade --target $(LINUX_RUST_TARGET) --release --target-dir target
+
+build-linux:
+	$(_ensure_dropbox_client_id)
+	cd $(DESKTOP) && $(FLUTTER) build linux --debug $(LINUX_FLUTTER_TARGET)
+
+build-linux-release:
+	$(_ensure_dropbox_client_id)
+	cd $(DESKTOP) && $(FLUTTER) build linux --release $(LINUX_FLUTTER_TARGET)
+
+test-linux:
+	cmake -S app/linux/tests -B "$(LINUX_TEST_BUILD_DIR)" -G Ninja
+	cmake --build "$(LINUX_TEST_BUILD_DIR)"
+	ctest --test-dir "$(LINUX_TEST_BUILD_DIR)" --output-on-failure
+
+test-ui-linux:
+	$(_ensure_dropbox_client_id)
+	mkdir -p $(dir $(SYNTHETIC_VAULT))
+	cargo run $(CARGO_ARGS) --locked -q -p keeva_platform --example synthetic_vault -- "$(SYNTHETIC_VAULT)" "$(COMPOUND_FIXTURE)"
+	cd $(DESKTOP) && $(FLUTTER) test integration_test -d linux --dart-define=SYNTHETIC_VAULT_B64=$$(base64 -w 0 "$(SYNTHETIC_VAULT)") --dart-define=COMPOUND_FIXTURE_B64=$$(base64 -w 0 "$(COMPOUND_FIXTURE)")
+
+package-linux:
+	$(PYTHON) -B tools/linux/package.py --arch "$(LINUX_ARCH)" --bundle-dir "$(LINUX_BUNDLE_DIR)" --output-dir "$(LINUX_PACKAGE_DIR)"
+
+test-package-linux:
+	$(PYTHON) -B tools/linux/test_package.py --output-dir "$(LINUX_PACKAGE_DIR)" --arch "$(LINUX_ARCH)"
+
+register-chrome-dev-linux:
+	$(PYTHON) -B tools/linux/chrome_host.py register "$(LINUX_DEV_BUNDLE_DIR)"
+
+unregister-chrome-dev-linux:
+	$(PYTHON) -B tools/linux/chrome_host.py unregister
 
 uninstall-macos:
 	./tools/macos/uninstall.sh

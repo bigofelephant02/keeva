@@ -1,12 +1,19 @@
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kPrimaryMouseButton;
 import 'package:flutter/services.dart'
     show EventChannel, MethodCall, MethodChannel, MissingPluginException;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeva/host/effect_host.dart';
+import 'package:keeva/host/window_presentation.dart';
 import 'package:keeva/platform/platform_channel.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
 import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/access_fixture.dart';
 
 void main() {
   const macInsets = WindowInsets(
@@ -497,6 +504,95 @@ void main() {
       await t.tapAt(const Offset(785, 18));
       await t.pump();
       expect(controls, ['close', 'minimize']);
+    });
+
+    testWidgets('Linux 通过 buildAppWindowChrome 渲染沉浸标题栏按钮', (t) async {
+      RustLib.initMock(api: AccessFixture());
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      t.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(900, 640)
+        ..padding = FakeViewPadding.zero;
+      addTearDown(t.view.reset);
+
+      final messenger = t.binding.defaultBinaryMessenger;
+      final actions = <String>[];
+      const platformChannel = MethodChannel('keeva/platform');
+      messenger.setMockMethodCallHandler(platformChannel, (call) async {
+        if (call.method == 'performWindowControl') {
+          final args = call.arguments as Map<Object?, Object?>;
+          actions.add(args['action'] as String);
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(platformChannel, null),
+      );
+
+      final host = EffectHost(
+        const PlatformChannel(),
+        observeSystemEvents: false,
+      );
+      addTearDown(host.dispose);
+
+      const linuxInsets = WindowInsets(
+        topInset: 38,
+        extendsIntoTitlebar: true,
+        controlRects: [Rect.fromLTWH(782, 0, 118, 38)],
+      );
+
+      await t.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: keevaTheme(
+            brightness: Brightness.dark,
+            platform: TargetPlatform.linux,
+          ),
+          builder: (_, child) => buildAppWindowChrome(
+            host: host,
+            platform: const PlatformChannel(),
+            insets: linuxInsets,
+            child: child!,
+          ),
+          home: const SizedBox.expand(),
+        ),
+      );
+
+      expect(find.byKey(const Key('window-control-minimize')), findsOneWidget);
+      expect(find.byKey(const Key('window-control-maximize')), findsOneWidget);
+      expect(find.byKey(const Key('window-control-close')), findsOneWidget);
+
+      final clip = t.widget<ClipRSuperellipse>(find.byType(ClipRSuperellipse));
+      expect(clip.borderRadius, BorderRadius.circular(KRadius.dialog));
+
+      await t.tap(find.byKey(const Key('window-control-maximize')));
+      await t.pump();
+      expect(actions, ['maximize']);
+
+      const maximizedInsets = WindowInsets(
+        topInset: 38,
+        extendsIntoTitlebar: true,
+        isMaximized: true,
+        controlRects: [Rect.fromLTWH(782, 0, 118, 38)],
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: keevaTheme(
+            brightness: Brightness.dark,
+            platform: TargetPlatform.linux,
+          ),
+          builder: (_, child) => buildAppWindowChrome(
+            host: host,
+            platform: const PlatformChannel(),
+            insets: maximizedInsets,
+            child: child!,
+          ),
+          home: const SizedBox.expand(),
+        ),
+      );
+      expect(find.byType(ClipRSuperellipse), findsNothing);
     });
   });
 }

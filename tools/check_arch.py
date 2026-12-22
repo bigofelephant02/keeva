@@ -102,6 +102,9 @@ ARCH_PATHS = (
     'app/windows/runner/',
     'app/windows/native_messaging_host/',
     'app/windows/tests/',
+    'app/linux/runner/',
+    'app/linux/native_messaging_host/',
+    'app/linux/tests/',
     'extensions/chrome/',
     'vendor/keepass/',
 )
@@ -262,12 +265,12 @@ def test_skip_rule(rel_posix):
             ('skip',),
             '禁止在扩展测试中使用 test.skip / it.skip / describe.skip / { skip: true }；请直接修复或删除失效测试',
         )
-    if suffix in {'.cpp', '.cc', '.cxx'} and posix.startswith('app/windows/tests/'):
+    if suffix in {'.cpp', '.cc', '.cxx'} and posix.startswith(('app/windows/tests/', 'app/linux/tests/')):
         return (
             CPP_SKIP,
             {'cpp': True},
             ('GTEST_SKIP',),
-            '禁止在 Windows C++ 测试中使用 GTEST_SKIP 跳过用例；请直接修复或删除失效测试',
+            '禁止在原生 C++ 测试中使用 GTEST_SKIP 跳过用例；请直接修复或删除失效测试',
         )
     return None
 
@@ -439,6 +442,18 @@ def check_source(relative, raw):
             mask(raw, cpp=True),
         ):
             report(match.start(), 'Windows 原生层禁止私接 WinHTTP / WinINet / URLDownloadToFile 等网络请求；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
+
+    if (
+        relative.startswith(('app/linux/runner/', 'app/linux/native_messaging_host/', 'app/linux/tests/'))
+        and relative.endswith(('.h', '.hpp', '.hxx', '.cpp', '.cc', '.cxx', '.c'))
+        and any(k in raw for k in ('curl_easy_', 'curl_multi_', 'curl_global_', 'curl/curl.h', 'SoupSession', 'soup_session_', 'libsoup/'))
+    ):
+        for match in re.finditer(
+            r'\b(?:curl_easy_[A-Za-z0-9_]+|curl_multi_[A-Za-z0-9_]+|curl_global_[A-Za-z0-9_]+'
+            r'|SoupSession|soup_session_[A-Za-z0-9_]+)\b|curl/curl\.h|libsoup/',
+            mask(raw, cpp=True),
+        ):
+            report(match.start(), 'Linux 原生层禁止私接 libcurl / libsoup 网络请求；网络传输统一走 keeva_facade 共享 Rust HTTPS 传输层')
 
     if (
         relative.startswith('extensions/chrome/')
@@ -742,6 +757,9 @@ def code_targets(root=ROOT):
         ('app/windows/runner', ('*.h', '*.hpp', '*.hxx', '*.cpp', '*.cc', '*.cxx')),
         ('app/windows/native_messaging_host', ('*.h', '*.hpp', '*.hxx', '*.cpp', '*.cc', '*.cxx')),
         ('app/windows/tests', ('*.h', '*.hpp', '*.hxx', '*.cpp', '*.cc', '*.cxx')),
+        ('app/linux/runner', ('*.h', '*.hpp', '*.hxx', '*.cpp', '*.cc', '*.cxx', '*.c')),
+        ('app/linux/native_messaging_host', ('*.h', '*.hpp', '*.hxx', '*.cpp', '*.cc', '*.cxx', '*.c')),
+        ('app/linux/tests', ('*.h', '*.hpp', '*.hxx', '*.cpp', '*.cc', '*.cxx', '*.c')),
         ('extensions/chrome', ('*.js', '*.mjs')),
         ('extensions/chrome/crypto/wasm', ('*.rs',)),
         ('extensions/chrome/test/interop', ('*.rs',)),

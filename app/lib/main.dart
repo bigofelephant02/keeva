@@ -23,7 +23,7 @@ import 'src/rust/frb_generated.dart';
 import 'theme/theme.dart';
 import 'ui/ui.dart';
 
-ExternalLibrary _rustLibrary() => Platform.isAndroid
+ExternalLibrary _rustLibrary() => Platform.isAndroid || Platform.isLinux
     ? ExternalLibrary.open('libkeeva_facade.so')
     : Platform.isWindows
     ? ExternalLibrary.open('keeva_facade.dll')
@@ -39,7 +39,7 @@ Future<void> main() async {
   ).wait;
   final host = EffectHost(platform);
   final reply = await access.startAccess(supportDir: support);
-  if (Platform.isWindows) {
+  if (Platform.isWindows || Platform.isLinux) {
     final windows = MultiViewWindowRegistry(
       host: host,
       platform: platform,

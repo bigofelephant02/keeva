@@ -63,12 +63,15 @@ void main() {
       expect(hasSystemMenuBar(platform), platform == TargetPlatform.macOS);
       expect(
         supportsBrowserAutofill(platform),
-        platform == TargetPlatform.macOS || platform == TargetPlatform.windows,
+        platform == TargetPlatform.macOS ||
+            platform == TargetPlatform.windows ||
+            platform == TargetPlatform.linux,
       );
       expect(
         supportsSystemAutofillSettings(platform),
         platform == TargetPlatform.macOS ||
             platform == TargetPlatform.windows ||
+            platform == TargetPlatform.linux ||
             platform == TargetPlatform.android,
       );
     }
@@ -77,7 +80,9 @@ void main() {
     for (final platform in TargetPlatform.values) {
       expect(
         usesSeparateSettingsWindow(platform),
-        platform == TargetPlatform.macOS || platform == TargetPlatform.windows,
+        platform == TargetPlatform.macOS ||
+            platform == TargetPlatform.windows ||
+            platform == TargetPlatform.linux,
       );
     }
   });
@@ -128,7 +133,8 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
-      if (platform == TargetPlatform.windows) {
+      if (platform == TargetPlatform.windows ||
+          platform == TargetPlatform.linux) {
         if (call.method == 'openWindow') return 100;
         if (call.method == 'closeWindow') {
           final approved = await dispatchWindowCall(tester, 'requestClose', {
@@ -161,7 +167,8 @@ void main() {
     final host = EffectHost(native, observeSystemEvents: false);
     addTearDown(host.dispose);
     MultiViewWindowRegistry? windows;
-    if (platform == TargetPlatform.windows) {
+    if (platform == TargetPlatform.windows ||
+        platform == TargetPlatform.linux) {
       windows = MultiViewWindowRegistry(
         host: host,
         platform: native,
@@ -425,7 +432,7 @@ void main() {
       expect(mounted.navigator.currentState!.canPop(), isFalse);
       expect(
         mounted.calls.where((call) => call.method == 'closeWindow'),
-        platform == TargetPlatform.windows ? hasLength(1) : isEmpty,
+        hasLength(1),
       );
     });
   }

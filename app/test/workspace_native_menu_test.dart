@@ -200,14 +200,9 @@ void main() {
     testWidgets('$platform 保留工作区设置入口', (t) async {
       await setupMenu(t, platform: platform);
       await tapWorkspace(t, 'workspace-settings');
-      if (platform == TargetPlatform.windows) {
-        expect(calls.where((c) => c.method == 'openWindow'), hasLength(1));
-        expect(find.byType(AppSettingsPage), findsNothing);
-        expect(workspaceKey('entry-synthetic'), findsOneWidget);
-      } else {
-        expect(calls.where((c) => c.method == 'openWindow'), isEmpty);
-        expect(find.byType(AppSettingsPage), findsOneWidget);
-      }
+      expect(calls.where((c) => c.method == 'openWindow'), hasLength(1));
+      expect(find.byType(AppSettingsPage), findsNothing);
+      expect(workspaceKey('entry-synthetic'), findsOneWidget);
       expect(api.menuContexts, isNotEmpty);
       expect(reports, isEmpty);
     });

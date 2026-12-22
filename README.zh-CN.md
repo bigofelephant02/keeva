@@ -6,7 +6,7 @@
     <img src="https://img.shields.io/badge/KDBX-4.0%20%2F%204.1-0A58CA?style=flat-square" alt="KDBX 4.0 / 4.1" />
     <img src="https://img.shields.io/badge/Core-Rust-B7410E?style=flat-square" alt="Rust 核心" />
     <img src="https://img.shields.io/badge/UI-Flutter-02569B?style=flat-square" alt="Flutter 界面" />
-    <img src="https://img.shields.io/badge/Platforms-macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20Chrome-1F7A6E?style=flat-square" alt="支持平台" />
+    <img src="https://img.shields.io/badge/Platforms-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20Chrome-1F7A6E?style=flat-square" alt="支持平台" />
   </p>
   <p>
     <a href="https://github.com/iamdennisme/keeva/actions/workflows/ci.yml"><img src="https://github.com/iamdennisme/keeva/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -78,7 +78,7 @@ Keeva 管理本机文件以及 WebDAV、Dropbox 上的 KeePass KDBX 4.0 和 4.1 
 
 ### TOTP、密码生成器与导入导出
 
-- 支持 RFC 6238 `otpauth://` 链接（SHA-1、SHA-256、SHA-512，6 位或 8 位）以及 KeePassXC `otp` 字段。可通过手动输入、选图或拖图、剪贴板读图、macOS 和 Windows 单帧扫屏、Android 相册或相机扫码，以及 Chrome 网页扫码绑定。
+- 支持 RFC 6238 `otpauth://` 链接（SHA-1、SHA-256、SHA-512，6 位或 8 位）以及 KeePassXC `otp` 字段。可通过手动输入、选图或拖图、剪贴板读图、macOS/Windows/Linux 单帧扫屏、Android 相册或相机扫码，以及 Chrome 网页扫码绑定。
 - 内置 CSPRNG 密码生成器，支持随机密码与易记短语，可在解锁页、系统托盘或菜单栏以及条目编辑器中直接使用。
 - 支持将通用 CSV、未加密 Bitwarden JSON 和 KDBX 4.0 或 4.1 导入到按日期新建的顶层分组。导出支持加密 KDBX 4.1 副本，或经警告与主密码重验后的明文 CSV。
 
@@ -91,9 +91,9 @@ Keeva 管理本机文件以及 WebDAV、Dropbox 上的 KeePass KDBX 4.0 和 4.1 
 
 ## 安全设计与边界
 
-- 写入前，Rust 核对文件身份与内容哈希，发现外部修改时阻断覆盖并保留草稿。平台完成原子替换与刷盘（macOS 使用 `F_FULLFSYNC`，Android SAF 使用 `fd.sync()`，Windows 使用 `FlushFileBuffers` 与 `ReplaceFileW`）后，Rust 重新读回并解密验证通过才报告成功。遇到网络或 IO 不确定结果（`OutcomeUncertain`）时触发读回核对，不盲目重试。
+- 写入前，Rust 核对文件身份与内容哈希，发现外部修改时阻断覆盖并保留草稿。平台完成原子替换与刷盘（macOS 使用 `F_FULLFSYNC`，Android SAF 使用 `fd.sync()`，Windows 使用 `FlushFileBuffers` 与 `ReplaceFileW`，Linux 使用 `renameat` 与 `fsync`）后，Rust 重新读回并解密验证通过才报告成功。遇到网络或 IO 不确定结果（`OutcomeUncertain`）时触发读回核对，不盲目重试。
 - 手动锁定、切库、空闲超时、系统锁屏、睡眠或退出会通过 `Zeroizing` 清零内存草稿与已解码秘密，并递增 `epoch` 与 `generation` 丢弃在途平台或网络回执。
-- 敏感剪贴板写入附带所有权令牌，定时清除只删除 Keeva 写入的内容。macOS 启用 `EnableSecureEventInput` 与 `NSWindow.sharingType = .none`，Android Release 启用 `FLAG_SECURE` 与 `android:allowBackup="false"`，Windows 启用 `WDA_EXCLUDEFROMCAPTURE`。
+- 敏感剪贴板写入附带所有权令牌，定时清除只删除 Keeva 写入的内容（Linux 同时附加 `x-kde-passwordManagerHint` 标记）。macOS 启用 `EnableSecureEventInput` 与 `NSWindow.sharingType = .none`，Android Release 启用 `FLAG_SECURE` 与 `android:allowBackup="false"`，Windows 启用 `WDA_EXCLUDEFROMCAPTURE`。
 - Keeva 不发送任何遥测。诊断日志默认关闭，仅写本地文件，并按白名单脱敏。
 
 ## 平台支持
@@ -103,10 +103,11 @@ Keeva 管理本机文件以及 WebDAV、Dropbox 上的 KeePass KDBX 4.0 和 4.1 
 | macOS | 15.0+，仅 Apple 芯片 `arm64` | Swift 宿主、Touch ID 与钥匙串、单帧屏幕扫码、系统菜单与常驻图标、Chrome 本地桥接、Distribution PKG 安装器 |
 | Android | 14 / API 34+，`arm64-v8a`，16 KB 页对齐 | Kotlin 宿主、SAF 读写、Keystore 生物识别、相册与相机扫码、密码与验证码自动填充、通过 `CredentialProviderService` 创建通行密钥与登录 |
 | Windows | 11 22H2+，`x64` 或 `arm64` | Win32 C++ Runner、TPM 与 Windows Hello 信封、单帧屏幕扫码、无边框标题栏、托盘、多视图设置、Inno Setup 6.6+ 安装器、Named Pipe IPC 与 Chrome 本地桥接 |
+| Linux | `x64` 或 `arm64` 桌面端 | GTK3 C++ Runner、`libsecret-1` Secret Service、XDG Desktop Portal 单帧屏幕扫码、无边框 CSD 标题栏、托盘、多视图设置、Unix Domain Socket IPC 与 Chrome 本地桥接、`.deb` 与 `.tar.gz` 安装包 |
 | Chrome 扩展 | Chrome 桌面端，`extensions/chrome/` | Rust/WASM Noise 配对、两阶段只读填充、同源接力与网页扫码、WebAuthn 通行密钥创建与登录选择界面 |
 
 > [!NOTE]
-> `make check`、`make test`、`make test-swift`、`make test-android` 或 `make test-extension` 通过不代表真机硬件、签名安装包或系统服务已完成验收。开发进度与人工实机验收在 GitHub Issues 追踪。
+> `make check`、`make test`、`make test-swift`、`make test-linux`、`make test-android` 或 `make test-extension` 通过不代表真机硬件、签名安装包或系统服务已完成验收。开发进度与人工实机验收在 GitHub Issues 追踪。
 
 ## 架构设计
 
@@ -119,7 +120,7 @@ flowchart TD
     Facade -->|"业务规则与状态机"| Core["Rust 核心 (crates/keeva_core)"]
     Facade -->|"共享 HTTPS / TLS (rustls-platform-verifier)"| Remote["WebDAV / Dropbox HTTPS"]
     Core -->|"无状态原子能力与不透明 Token"| Platform["平台契约 (crates/keeva_platform)"]
-    Platform -->|"原生适配器 (macOS / Android / Windows)"| Hosts["原生宿主 (Swift / Kotlin / C++)"]
+    Platform -->|"原生适配器 (macOS / Android / Windows / Linux)"| Hosts["原生宿主 (Swift / Kotlin / C++)"]
     Hosts <-->|"本地 IPC / Native Messaging (Noise WASM)"| Ext["Chrome 扩展 (extensions/chrome)"]
 ```
 
@@ -135,6 +136,7 @@ flowchart TD
 | --- | --- |
 | macOS arm64 | `Keeva-<version>-macos-arm64.dmg` |
 | Windows x64 | `Keeva-<version>-x64-setup.exe` |
+| Linux x64 | `Keeva-<version>-linux-x64.deb`、`Keeva-<version>-linux-x64.tar.gz` |
 | Android arm64 | `Keeva-<version>-android-arm64.apk` |
 | Chrome 桌面端 | `Keeva-<version>-chrome-extension.zip` |
 
@@ -147,7 +149,7 @@ flowchart TD
 - Rust，版本锁定在 [`rust-toolchain.toml`](rust-toolchain.toml)，包含 `rustfmt` 与 `clippy`。
 - Flutter，版本锁定在 [`.flutter-version`](.flutter-version)，默认经 [fenv](https://github.com/gavinliu/fenv) 调用。若使用全局 Flutter，可覆盖 `FLUTTER=flutter DART=dart`。
 - Python 3（打包与安装包测试还需 `Pillow`），用于架构门禁、UI 检查、设计令牌生成与打包脚本。
-- 各端工具链：macOS 需要 Xcode；Windows 需要 Visual Studio、CMake 与 Inno Setup 6.6+；Android 需要 Android SDK、NDK `28.2.13676358` 与 `aarch64-linux-android` Rust 目标；Chrome 扩展需要 Node.js 与 `wasm32-unknown-unknown` 目标。
+- 各端工具链：macOS 需要 Xcode；Windows 需要 Visual Studio、CMake 与 Inno Setup 6.6+；Linux 需要 `clang`、`cmake`、`ninja-build`、`pkg-config`、`libgtk-3-dev`、`libsecret-1-dev`、`libayatana-appindicator3-dev`、`libgdk-pixbuf-2.0-dev`、`libpng-dev`、`liblzma-dev`；Android 需要 Android SDK、NDK `28.2.13676358` 与 `aarch64-linux-android` Rust 目标；Chrome 扩展需要 Node.js 与 `wasm32-unknown-unknown` 目标。
 - 开发与测试仅使用本机生成的合成 KDBX 文件（存放于 `test-vaults/`），严禁读取真实密码库。
 - 中国大陆网络环境可按需设置 `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'`。
 
@@ -194,6 +196,14 @@ make build-macos
 make build-macos-release
 make test-swift
 
+# Linux（x64 或 arm64）
+make build-rust-linux
+make build-linux
+make build-linux-release
+make test-linux
+make package-linux
+make test-package-linux
+
 # Android（arm64-v8a，16 KB 页对齐）
 make build-rust-android
 make build-android
@@ -215,7 +225,7 @@ make test-interop
 
 | 路径 | 职责 |
 | --- | --- |
-| [`app/`](app/) | Flutter 共享界面与 macOS、Android、Windows 原生宿主 |
+| [`app/`](app/) | Flutter 共享界面与 macOS、Android、Windows、Linux 原生宿主 |
 | [`crates/keeva_core/`](crates/keeva_core/) | 业务规则、KDBX 4.0 与 4.1 编解码、协议状态机及 epoch/generation 撤销 |
 | [`crates/keeva_facade/`](crates/keeva_facade/) | UI 唯一门面（FRB 绑定）与共享 HTTPS 传输适配 |
 | [`crates/keeva_platform/`](crates/keeva_platform/) | 无状态平台原子能力、请求与回执类型及跨端合约测试 |
@@ -223,8 +233,8 @@ make test-interop
 | [`vendor/keepass/`](vendor/keepass/) | 带解析资源上限补丁的 `keepass-rs` |
 | [`design/`](design/) | [设计令牌](design/tokens.json)、[图标字形定义](design/glyphs.json) 与品牌图形 |
 | [`docs/`](docs/) | [第三方声明](docs/THIRD_PARTY_NOTICES.md)与由 `make showcase` 生成的 [`docs/screenshots/`](docs/screenshots/) 宣传截图 |
-| [`installer/`](installer/) | macOS 与 Windows 安装器共享元数据与契约规范 |
-| [`tools/`](tools/) | 令牌生成器、架构门禁、界面规范检查与 macOS、Windows 打包签名脚本 |
+| [`installer/`](installer/) | macOS、Windows 与 Linux 安装器共享元数据与契约规范 |
+| [`tools/`](tools/) | 令牌生成器、架构门禁、界面规范检查与 macOS、Windows、Linux 打包签名脚本 |
 | [`AGENTS.md`](AGENTS.md) | 仓库开发约定与安全边界 |
 
 ## 社区与交流

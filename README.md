@@ -6,7 +6,7 @@
     <img src="https://img.shields.io/badge/KDBX-4.0%20%2F%204.1-0A58CA?style=flat-square" alt="KDBX 4.0 / 4.1" />
     <img src="https://img.shields.io/badge/Core-Rust-B7410E?style=flat-square" alt="Rust Core" />
     <img src="https://img.shields.io/badge/UI-Flutter-02569B?style=flat-square" alt="Flutter UI" />
-    <img src="https://img.shields.io/badge/Platforms-macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20Chrome-1F7A6E?style=flat-square" alt="Platforms" />
+    <img src="https://img.shields.io/badge/Platforms-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20Chrome-1F7A6E?style=flat-square" alt="Platforms" />
   </p>
   <p>
     <a href="https://github.com/iamdennisme/keeva/actions/workflows/ci.yml"><img src="https://github.com/iamdennisme/keeva/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -78,7 +78,7 @@ Keeva manages KeePass KDBX 4.0 and 4.1 vaults stored on disk, WebDAV, or Dropbox
 
 ### TOTP, password generator, and import or export
 
-- Parse `otpauth://` URIs using SHA-1, SHA-256, or SHA-512 with 6 or 8 digits, and read KeePassXC `otp` fields. Bind codes by typing, dropping an image, reading the clipboard, capturing a single screen frame on macOS or Windows, scanning from the Android gallery or camera, or scanning a webpage QR code in Chrome.
+- Parse `otpauth://` URIs using SHA-1, SHA-256, or SHA-512 with 6 or 8 digits, and read KeePassXC `otp` fields. Bind codes by typing, dropping an image, reading the clipboard, capturing a single screen frame on macOS, Windows, or Linux, scanning from the Android gallery or camera, or scanning a webpage QR code in Chrome.
 - Generate CSPRNG random passwords or passphrases from the unlock screen, system tray or menu bar, or entry editor.
 - Import generic CSV, unencrypted Bitwarden JSON, and KDBX 4.0 or 4.1 vaults into a dated top-level group. Export encrypted KDBX 4.1 copies or plaintext CSV after an explicit warning and master-password check.
 
@@ -91,9 +91,9 @@ Keeva manages KeePass KDBX 4.0 and 4.1 vaults stored on disk, WebDAV, or Dropbox
 
 ## Security design
 
-- Before saving, Rust checks source identity and content hash to block external overwrites while keeping your draft intact. After an atomic replace and flush (`F_FULLFSYNC` on macOS, `fd.sync()` on Android SAF, and `FlushFileBuffers` with `ReplaceFileW` on Windows), Rust reads the file back and decrypts it before reporting success. Uncertain IO or network outcomes (`OutcomeUncertain`) trigger read-back verification instead of blind retries.
+- Before saving, Rust checks source identity and content hash to block external overwrites while keeping your draft intact. After an atomic replace and flush (`F_FULLFSYNC` on macOS, `fd.sync()` on Android SAF, `FlushFileBuffers` with `ReplaceFileW` on Windows, and `renameat` with `fsync` on Linux), Rust reads the file back and decrypts it before reporting success. Uncertain IO or network outcomes (`OutcomeUncertain`) trigger read-back verification instead of blind retries.
 - Locking, switching vaults, screen lock, sleep, or shutdown zeroizes in-memory drafts and decoded secrets via `Zeroizing`. Rust increments `epoch` and `generation` so late platform or network callbacks are dropped.
-- Sensitive clipboard writes attach ownership tokens so timed clearing removes only Keeva's entry. macOS enables `EnableSecureEventInput` and sets `NSWindow.sharingType = .none`, Android Release sets `FLAG_SECURE` and `android:allowBackup="false"`, and Windows sets `WDA_EXCLUDEFROMCAPTURE`.
+- Sensitive clipboard writes attach ownership tokens so timed clearing removes only Keeva's entry (and mark `x-kde-passwordManagerHint` on Linux). macOS enables `EnableSecureEventInput` and sets `NSWindow.sharingType = .none`, Android Release sets `FLAG_SECURE` and `android:allowBackup="false"`, and Windows sets `WDA_EXCLUDEFROMCAPTURE`.
 - Keeva sends no telemetry. Diagnostic logging stays off by default, writes only local files, and redacts every field outside an allowlist.
 
 ## Platform support
@@ -103,10 +103,11 @@ Keeva manages KeePass KDBX 4.0 and 4.1 vaults stored on disk, WebDAV, or Dropbox
 | macOS | 15.0+ on Apple Silicon `arm64` | Swift host, Touch ID and Keychain, single-frame screen QR scan, system menus and tray, Chrome local bridge, Distribution PKG installer |
 | Android | 14 / API 34+ on `arm64-v8a` with 16 KB page alignment | Kotlin host, SAF file IO, Keystore biometrics, gallery and camera QR scan, password and TOTP autofill, passkey creation and sign-in through `CredentialProviderService` |
 | Windows | 11 22H2+ on `x64` or `arm64` | Win32 C++ Runner, TPM and Windows Hello envelopes, single-frame screen QR scan, frameless titlebar, tray, multi-view settings, Inno Setup 6.6+ installer, Named Pipe IPC and Chrome Native Messaging bridge |
+| Linux | `x64` or `arm64` desktop | GTK3 C++ Runner, Secret Service via `libsecret-1`, XDG Desktop Portal single-frame screen QR scan, frameless CSD titlebar, tray, multi-view settings, Unix Domain Socket IPC and Chrome Native Messaging bridge, `.deb` and `.tar.gz` packages |
 | Chrome extension | Chrome Desktop in `extensions/chrome/` | Rust and WASM Noise pairing, two-phase read-only fill, same-origin relay, webpage QR scan, WebAuthn passkey creation and sign-in chooser |
 
 > [!NOTE]
-> Passing `make check`, `make test`, `make test-swift`, `make test-android`, or `make test-extension` does not certify real-device hardware, signed PKG or APK packages, or OS service acceptance. Track development status and manual acceptance checklists in GitHub Issues.
+> Passing `make check`, `make test`, `make test-swift`, `make test-linux`, `make test-android`, or `make test-extension` does not certify real-device hardware, signed PKG or APK packages, or OS service acceptance. Track development status and manual acceptance checklists in GitHub Issues.
 
 ## Architecture
 
@@ -119,7 +120,7 @@ flowchart TD
     Facade -->|"Business rules & state machine"| Core["Rust Core (crates/keeva_core)"]
     Facade -->|"Shared HTTPS / TLS (rustls-platform-verifier)"| Remote["WebDAV / Dropbox HTTPS"]
     Core -->|"Stateless atomic capabilities & opaque Tokens"| Platform["Platform Contract (crates/keeva_platform)"]
-    Platform -->|"Native adapters (macOS / Android / Windows)"| Hosts["Native Hosts (Swift / Kotlin / C++)"]
+    Platform -->|"Native adapters (macOS / Android / Windows / Linux)"| Hosts["Native Hosts (Swift / Kotlin / C++)"]
     Hosts <-->|"Local IPC / Native Messaging (Noise WASM)"| Ext["Chrome Extension (extensions/chrome)"]
 ```
 
@@ -135,6 +136,7 @@ Download packages from [GitHub Releases](https://github.com/iamdennisme/keeva/re
 | --- | --- |
 | macOS arm64 | `Keeva-<version>-macos-arm64.dmg` |
 | Windows x64 | `Keeva-<version>-x64-setup.exe` |
+| Linux x64 | `Keeva-<version>-linux-x64.deb`, `Keeva-<version>-linux-x64.tar.gz` |
 | Android arm64 | `Keeva-<version>-android-arm64.apk` |
 | Chrome Desktop | `Keeva-<version>-chrome-extension.zip` |
 
@@ -147,7 +149,7 @@ Verify downloads against the release's `SHA256SUMS.txt`. Extract the Chrome exte
 - Rust pinned in [`rust-toolchain.toml`](rust-toolchain.toml), including `rustfmt` and `clippy`.
 - Flutter pinned in [`.flutter-version`](.flutter-version) via [fenv](https://github.com/gavinliu/fenv). Override with `FLUTTER=flutter DART=dart` if you manage Flutter directly.
 - Python 3 (plus `Pillow` for installer packaging and installer tests) for architecture checks, UI lints, token generation, and packaging scripts.
-- Platform SDKs: Xcode on macOS, Visual Studio, CMake, and Inno Setup 6.6+ on Windows, Android SDK and NDK `28.2.13676358` with the `aarch64-linux-android` Rust target on Android, and Node.js with the `wasm32-unknown-unknown` target for the Chrome extension.
+- Platform SDKs: Xcode on macOS, Visual Studio, CMake, and Inno Setup 6.6+ on Windows, Linux desktop build deps (`clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `libsecret-1-dev`, `libayatana-appindicator3-dev`, `libgdk-pixbuf-2.0-dev`, `libpng-dev`, `liblzma-dev`), Android SDK and NDK `28.2.13676358` with the `aarch64-linux-android` Rust target on Android, and Node.js with the `wasm32-unknown-unknown` target for the Chrome extension.
 - Use only locally generated synthetic KDBX files from `test-vaults/` during development and testing. Never open real vaults.
 - In Mainland China, export `KEEVA_CARGO_ARGS='--config config/cargo-china.toml'` when needed.
 
@@ -194,6 +196,14 @@ make build-macos
 make build-macos-release
 make test-swift
 
+# Linux (x64 or arm64)
+make build-rust-linux
+make build-linux
+make build-linux-release
+make test-linux
+make package-linux
+make test-package-linux
+
 # Android (arm64-v8a, 16 KB page aligned)
 make build-rust-android
 make build-android
@@ -215,7 +225,7 @@ make test-interop
 
 | Path | Responsibility |
 | --- | --- |
-| [`app/`](app/) | Shared Flutter UI and native platform hosts for macOS, Android, and Windows |
+| [`app/`](app/) | Shared Flutter UI and native platform hosts for macOS, Android, Windows, and Linux |
 | [`crates/keeva_core/`](crates/keeva_core/) | Business rules, KDBX 4.0 and 4.1 codec, protocol state machines, and epoch or generation revocation |
 | [`crates/keeva_facade/`](crates/keeva_facade/) | Single FRB UI facade and shared HTTPS transport adapter |
 | [`crates/keeva_platform/`](crates/keeva_platform/) | Stateless platform atomic operations, request and outcome types, and cross-end contract tests |
@@ -223,8 +233,8 @@ make test-interop
 | [`vendor/keepass/`](vendor/keepass/) | Patched `keepass-rs` with bounded parsing limits |
 | [`design/`](design/) | [Design tokens](design/tokens.json), [icon glyph definitions](design/glyphs.json), and brand mark |
 | [`docs/`](docs/) | [Third-party notices](docs/THIRD_PARTY_NOTICES.md) and promotional screenshots in [`docs/screenshots/`](docs/screenshots/) generated by `make showcase` |
-| [`installer/`](installer/) | Shared macOS and Windows installer metadata and contract specification |
-| [`tools/`](tools/) | Token generator, architecture and UI static checks, and macOS and Windows signing or packaging scripts |
+| [`installer/`](installer/) | Shared macOS, Windows, and Linux installer metadata and contract specification |
+| [`tools/`](tools/) | Token generator, architecture and UI static checks, and macOS, Windows, and Linux signing or packaging scripts |
 | [`AGENTS.md`](AGENTS.md) | Repository rules and safety boundaries |
 
 ## Community

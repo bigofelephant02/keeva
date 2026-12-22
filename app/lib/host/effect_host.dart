@@ -16,7 +16,9 @@ import 'local_ipc_relay.dart';
 BigInt _now() => BigInt.from(DateTime.now().millisecondsSinceEpoch);
 
 bool usesSeparateSettingsWindow(TargetPlatform platform) =>
-    platform == TargetPlatform.macOS || platform == TargetPlatform.windows;
+    platform == TargetPlatform.macOS ||
+    platform == TargetPlatform.windows ||
+    platform == TargetPlatform.linux;
 
 bool usesDesktopWindows(TargetPlatform platform) => switch (platform) {
   TargetPlatform.macOS ||
@@ -29,7 +31,9 @@ bool hasSystemMenuBar(TargetPlatform platform) =>
     platform == TargetPlatform.macOS;
 
 bool supportsBrowserAutofill(TargetPlatform platform) =>
-    platform == TargetPlatform.macOS || platform == TargetPlatform.windows;
+    platform == TargetPlatform.macOS ||
+    platform == TargetPlatform.windows ||
+    platform == TargetPlatform.linux;
 
 bool supportsSystemAutofillSettings(TargetPlatform platform) =>
     supportsBrowserAutofill(platform) || platform == TargetPlatform.android;

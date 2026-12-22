@@ -25,6 +25,18 @@
     "desktop_shortcut_default": false,
     "launch_after_install_default": false
   },
+  "linux": {
+    "arches": ["x64", "arm64"],
+    "install_dir": "/opt/keeva",
+    "app_bin": "keeva",
+    "helper_bin": "KeevaNativeMessagingHost",
+    "facade_so": "lib/libkeeva_facade.so",
+    "desktop_file": "tech.taicheng.keeva.desktop",
+    "chrome_system_manifest_path": "/etc/opt/chrome/native-messaging-hosts/tech.taicheng.keeva.json",
+    "chromium_system_manifest_path": "/etc/chromium/native-messaging-hosts/tech.taicheng.keeva.json",
+    "chrome_user_manifest_rel_path": ".config/google-chrome/NativeMessagingHosts/tech.taicheng.keeva.json",
+    "chromium_user_manifest_rel_path": ".config/chromium/NativeMessagingHosts/tech.taicheng.keeva.json"
+  },
   "copy": {
     "install_title": "安装 Keeva",
     "upgrade_title": "更新 Keeva",

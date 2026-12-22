@@ -271,6 +271,81 @@ jobs:
         if: always()
         run: Remove-Item -Force -ErrorAction SilentlyContinue .env
 
+  package-linux:
+    needs: prepare
+    runs-on: ubuntu-latest
+    env:
+      KEEVA_DROPBOX_CLIENT_ID: ${{ vars.KEEVA_DROPBOX_CLIENT_ID || secrets.KEEVA_DROPBOX_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config dpkg \
+            libgtk-3-dev libsecret-1-dev libayatana-appindicator3-dev \
+            libgdk-pixbuf-2.0-dev libpng-dev liblzma-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python packaging dependencies
+        run: python3 -m pip install Pillow
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.92.0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .flutter-version
+          cache: true
+
+      - name: Configure compile-time environment
+        run: |
+          if [ -n "$KEEVA_DROPBOX_CLIENT_ID" ]; then
+            printf 'KEEVA_DROPBOX_CLIENT_ID=%s\n' "$KEEVA_DROPBOX_CLIENT_ID" > .env
+            chmod 600 .env
+          fi
+
+      - name: Build Linux x64 Release bundle
+        working-directory: app
+        run: |
+          flutter config --enable-linux-desktop
+          flutter build linux --release
+
+      - name: Package and verify Linux x64 artifacts
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          python3 -B tools/linux/package.py \
+            --arch x64 \
+            --bundle-dir app/build/linux/x64/release/bundle \
+            --output-dir target/package/linux/x64
+          python3 -B tools/linux/test_package.py \
+            --output-dir target/package/linux/x64 \
+            --arch x64
+          dpkg-deb --info "target/package/linux/x64/Keeva-${VERSION}-linux-x64.deb"
+          dpkg-deb --contents "target/package/linux/x64/Keeva-${VERSION}-linux-x64.deb"
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-x64
+          path: |
+            target/package/linux/x64/Keeva-${{ needs.prepare.outputs.version }}-linux-x64.deb
+            target/package/linux/x64/Keeva-${{ needs.prepare.outputs.version }}-linux-x64.tar.gz
+          if-no-files-found: error
+
+      - name: Clean up compile-time environment
+        if: always()
+        run: rm -f .env
+
   package-android:
     needs: prepare
     runs-on: ubuntu-latest
@@ -422,7 +497,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [prepare, package-macos, package-windows, package-android, package-chrome]
+    needs: [prepare, package-macos, package-windows, package-linux, package-android, package-chrome]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -455,6 +530,8 @@ jobs:
           expected = sorted([
               f'Keeva-{version}-macos-arm64.dmg',
               f'Keeva-{version}-x64-setup.exe',
+              f'Keeva-{version}-linux-x64.deb',
+              f'Keeva-{version}-linux-x64.tar.gz',
               f'Keeva-{version}-android-arm64.apk',
               f'Keeva-{version}-chrome-extension.zip',
           ])

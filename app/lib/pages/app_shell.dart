@@ -368,7 +368,8 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
           minHeight: KWindow.settingsMinHeight,
           backgroundArgb: ui.colors.surface.toARGB32(),
         );
-        if (targetPlatform == TargetPlatform.windows) {
+        if (targetPlatform == TargetPlatform.windows ||
+            targetPlatform == TargetPlatform.linux) {
           if (viewId == null || widget.windows == null) {
             throw PlatformException(code: 'unsupportedWindow');
           }

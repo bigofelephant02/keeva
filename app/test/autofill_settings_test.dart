@@ -123,6 +123,7 @@ void main() {
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,
       TargetPlatform.windows,
+      TargetPlatform.linux,
     }),
   );
 
@@ -141,6 +142,7 @@ void main() {
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,
       TargetPlatform.windows,
+      TargetPlatform.linux,
     }),
   );
 
@@ -179,6 +181,7 @@ void main() {
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,
       TargetPlatform.windows,
+      TargetPlatform.linux,
     }),
   );
 
@@ -212,6 +215,7 @@ void main() {
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,
       TargetPlatform.windows,
+      TargetPlatform.linux,
     }),
   );
 
@@ -228,6 +232,7 @@ void main() {
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,
       TargetPlatform.windows,
+      TargetPlatform.linux,
     }),
   );
 
@@ -256,6 +261,7 @@ void main() {
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,
       TargetPlatform.windows,
+      TargetPlatform.linux,
     }),
   );
 
@@ -369,12 +375,8 @@ void main() {
     expect(settingsKey('android-chrome-autofill-open-settings'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets(
-    '其他平台隐藏自动填充分类',
-    (tester) async {
-      await mount(tester);
-      expect(settingsKey('settings-category-autofill'), findsNothing);
-    },
-    variant: TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.iOS}),
-  );
+  testWidgets('其他平台隐藏自动填充分类', (tester) async {
+    await mount(tester);
+    expect(settingsKey('settings-category-autofill'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }

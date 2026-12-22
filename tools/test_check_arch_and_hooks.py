@@ -1100,5 +1100,27 @@ class StopCheckHookTest(unittest.TestCase):
             self.assertTrue(sens_mock.called)
 
 
+class LinuxArchRulesTest(unittest.TestCase):
+    def test_rejects_direct_network_calls_in_linux_native_code(self):
+        raw = (
+            '#include <curl/curl.h>\n'
+            'void f() { curl_easy_init(); SoupSession* s = soup_session_new(); }\n'
+        )
+        problems = check_arch.check_source('app/linux/runner/sample.cc', raw)
+        self.assertGreaterEqual(len(problems), 3, problems)
+        self.assertTrue(all('keeva_facade' in p for p in problems), problems)
+
+        clean = '// curl_easy_init()\nconst char* s = "libsoup/";\n'
+        self.assertEqual(check_arch.check_source('app/linux/runner/sample.cc', clean), [])
+
+    def test_rejects_gtest_skip_in_linux_tests(self):
+        problems = check_arch.check_source(
+            'app/linux/tests/sample_test.cc',
+            'void t() { GTEST_SKIP(); }\n',
+        )
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn('GTEST_SKIP', problems[0])
+
+
 if __name__ == '__main__':
     unittest.main()

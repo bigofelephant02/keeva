@@ -40,12 +40,27 @@ class WindowsSpec:
 
 
 @dataclass(frozen=True)
+class LinuxSpec:
+    arches: tuple[str, ...]
+    install_dir: str
+    app_bin: str
+    helper_bin: str
+    facade_so: str
+    desktop_file: str
+    chrome_system_manifest_path: str
+    chromium_system_manifest_path: str
+    chrome_user_manifest_rel_path: str
+    chromium_user_manifest_rel_path: str
+
+
+@dataclass(frozen=True)
 class InstallerSpec:
     app_name: str
     host_id: str
     chrome_extension_origin: str
     macos: MacOSSpec
     windows: WindowsSpec
+    linux: LinuxSpec
     copy: Mapping[str, str]
     forbidden_ui_terms: tuple[str, ...]
     version_short: str
@@ -82,7 +97,7 @@ def load_spec(repo_root: Path = REPO_ROOT) -> InstallerSpec:
     data = json.loads((repo_root / 'installer/spec.json').read_text(encoding='utf-8'))
     scalar_names = ('app_name', 'host_id', 'chrome_extension_origin')
     if not isinstance(data, dict) or set(data) != set(scalar_names) | {
-        'macos', 'windows', 'copy', 'forbidden_ui_terms',
+        'macos', 'windows', 'linux', 'copy', 'forbidden_ui_terms',
     }:
         raise ValueError('Invalid installer spec fields')
     if any(type(data[name]) is not str or not data[name] for name in scalar_names):
@@ -120,6 +135,7 @@ def load_spec(repo_root: Path = REPO_ROOT) -> InstallerSpec:
         **{name: data[name] for name in scalar_names},
         macos=_platform_spec(MacOSSpec, data['macos']),
         windows=_platform_spec(WindowsSpec, data['windows']),
+        linux=_platform_spec(LinuxSpec, data['linux']),
         copy=MappingProxyType(dict(copy)), forbidden_ui_terms=tuple(forbidden),
         version_short=match[1], build_number=match[2], repo_root=repo_root,
     )

@@ -1985,3 +1985,91 @@ fn file_metadata_accepts_missing_display_name_and_preserves_none() {
         b"new"
     );
 }
+
+#[test]
+fn linux_cpp_channel_methods_and_events_match_the_capability_inventory() {
+    let platform_cc = include_str!("../../../app/linux/runner/platform_channel.cc");
+    assert!(platform_cc.contains("\"keeva/platform\""));
+    assert!(platform_cc.contains("\"keeva/platform/events\""));
+
+    let dart = include_str!("../../../app/lib/platform/platform_channel.dart");
+    let linux_calls = extract_cpp_channel_methods(platform_cc);
+    let flutter_calls = extract_dart_channel_methods(dart);
+    assert_eq!(linux_calls, flutter_calls);
+
+    let (_, after_events) = platform_cc
+        .split_once("kSystemEvents = {")
+        .expect("platform_channel.cc missing `kSystemEvents`");
+    let (events_block, _) = after_events
+        .split_once('}')
+        .expect("platform_channel.cc missing `kSystemEvents` closing brace");
+    let linux_events: BTreeSet<_> = events_block
+        .lines()
+        .flat_map(|line| extract_quoted_literals(strip_line_comment(line)))
+        .collect();
+    let expected_events: BTreeSet<_> = [
+        "screenLocked",
+        "willSleep",
+        "didWake",
+        "appActivated",
+        "appDeactivated",
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(linux_events, expected_events);
+    assert_effect_host_handles_system_events(&linux_events);
+
+    let flutter_map_events: BTreeSet<_> = dart
+        .match_indices("e['event'] == '")
+        .map(|(index, prefix)| {
+            let rest = &dart[index + prefix.len()..];
+            rest.split_once('\'').unwrap().0
+        })
+        .collect();
+    let mut linux_map_events = BTreeSet::new();
+    for (index, prefix) in platform_cc.match_indices("EmitEventMap(") {
+        let rest = &platform_cc[index + prefix.len()..];
+        let trimmed = rest.trim_start();
+        if trimmed.starts_with('"')
+            && let Some(name) = extract_quoted_literals(trimmed).into_iter().next()
+        {
+            linux_map_events.insert(name);
+        }
+    }
+    assert!(!linux_map_events.is_empty());
+    assert_eq!(
+        linux_map_events, flutter_map_events,
+        "Linux map events must match Flutter PlatformChannel bidirectionally"
+    );
+
+    let window_manager_cc = include_str!("../../../app/linux/runner/window_manager.cc");
+    let close_bindings_dart = include_str!("../../../app/lib/host/close_bindings.dart");
+    for reverse_method in [
+        "coordinateTermination",
+        "requestClose",
+        "windowWillClose",
+        "applicationWillTerminate",
+    ] {
+        let quoted = format!("\"{reverse_method}\"");
+        assert!(
+            platform_cc.contains(&quoted) || window_manager_cc.contains(&quoted),
+            "Linux host missing reverse invoke `{reverse_method}`"
+        );
+        let dart_quoted = format!("'{reverse_method}'");
+        assert!(
+            dart.contains(&dart_quoted) || close_bindings_dart.contains(&dart_quoted),
+            "Flutter host missing reverse handler `{reverse_method}`"
+        );
+    }
+    for name in linux_calls
+        .iter()
+        .chain(linux_events.iter())
+        .chain(linux_map_events.iter())
+    {
+        let lower = name.to_ascii_lowercase();
+        assert!(
+            BANNED_WORDS.iter().all(|word| !lower.contains(word)),
+            "Linux channel identifier `{name}` contains banned word"
+        );
+    }
+}

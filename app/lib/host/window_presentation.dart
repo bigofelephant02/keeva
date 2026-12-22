@@ -214,27 +214,67 @@ Widget buildAppWindowChrome({
   required PlatformChannel platform,
   required WindowInsets insets,
   required Widget child,
-}) => Listener(
-  onPointerDown: (_) => host.activity(),
-  child: Focus(
-    onKeyEvent: (_, event) {
-      if (event is KeyDownEvent) host.activity();
-      return KeyEventResult.ignored;
-    },
-    canRequestFocus: false,
-    child: KWindowChrome.host(
-      insets: insets,
-      onStartWindowDrag: platform.startWindowDrag,
-      onTitlebarDoubleClick: platform.performTitlebarDoubleClick,
-      onWindowControl: defaultTargetPlatform == TargetPlatform.windows
-          ? platform.performWindowControl
-          : null,
-      child: defaultTargetPlatform == TargetPlatform.macOS
-          ? KSecureInputScope(
-              setActive: platform.setSecureInputActive,
-              child: KFocusVisibility(child: child),
+}) {
+  final chrome = KWindowChrome.host(
+    insets: insets,
+    onStartWindowDrag: platform.startWindowDrag,
+    onTitlebarDoubleClick: platform.performTitlebarDoubleClick,
+    onWindowControl:
+        defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux
+        ? platform.performWindowControl
+        : null,
+    child: defaultTargetPlatform == TargetPlatform.macOS
+        ? KSecureInputScope(
+            setActive: platform.setSecureInputActive,
+            child: KFocusVisibility(child: child),
+          )
+        : KFocusVisibility(child: child),
+  );
+  final rounded =
+      defaultTargetPlatform == TargetPlatform.linux &&
+      insets.extendsIntoTitlebar &&
+      !insets.isMaximized;
+  return Listener(
+    onPointerDown: (_) => host.activity(),
+    child: Focus(
+      onKeyEvent: (_, event) {
+        if (event is KeyDownEvent) host.activity();
+        return KeyEventResult.ignored;
+      },
+      canRequestFocus: false,
+      child: rounded
+          ? Builder(
+              builder: (context) {
+                final theme = Theme.of(context);
+                final dark = theme.brightness == Brightness.dark;
+                final c =
+                    theme.extension<KeevaTokens>()?.colors ??
+                    keevaColors(
+                      brightness: theme.brightness,
+                      highContrast: MediaQuery.highContrastOf(context),
+                    );
+                final rimColor = dark
+                    ? c.highlight.withValues(
+                        alpha: KLiquidTone.dark.workspaceRimAlpha,
+                      )
+                    : c.onSurface.withValues(
+                        alpha: KStateOpacity.selectedRowStart,
+                      );
+                final radius = BorderRadius.circular(KRadius.dialog);
+                return DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: ShapeDecoration(
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: radius,
+                      side: BorderSide(color: rimColor, width: KStroke.border),
+                    ),
+                  ),
+                  child: ClipRSuperellipse(borderRadius: radius, child: chrome),
+                );
+              },
             )
-          : KFocusVisibility(child: child),
+          : chrome,
     ),
-  ),
-);
+  );
+}

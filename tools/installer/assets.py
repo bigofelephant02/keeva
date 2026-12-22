@@ -190,3 +190,19 @@ def generate_windows_assets(out_dir: Path, spec: InstallerSpec) -> dict[str, Pat
                 image.save(path, format='BMP')
                 outputs[name] = path
     return outputs
+
+
+def generate_linux_icons(out_dir: Path, spec: InstallerSpec) -> dict[str, Path]:
+    """Generate hicolor PNG icons for Linux desktop integration."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    outputs = {}
+    with Image.open(spec.repo_root / 'design/keeva-mark.png') as source:
+        mark = source.convert('RGBA')
+    for size in (16, 32, 48, 64, 128, 256, 512):
+        path = out_dir / f'{size}x{size}.png'
+        icon = ImageOps.contain(mark, (size, size), Image.Resampling.LANCZOS)
+        canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+        canvas.alpha_composite(icon, ((size - icon.width) // 2, (size - icon.height) // 2))
+        canvas.save(path, format='PNG')
+        outputs[str(size)] = path
+    return outputs

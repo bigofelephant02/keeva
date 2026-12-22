@@ -329,6 +329,39 @@ class _WindowCaptionOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bounds = _controlsBounds();
+    final isLinux = Theme.of(context).platform == TargetPlatform.linux;
+    final row = Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: _WindowCaptionButton(
+            key: const Key('window-control-minimize'),
+            kind: _WindowCaptionKind.minimize,
+            label: '最小化',
+            isMaximized: insets.isMaximized,
+            onPressed: () => onWindowControl('minimize'),
+          ),
+        ),
+        Expanded(
+          child: _WindowCaptionButton(
+            key: const Key('window-control-maximize'),
+            kind: _WindowCaptionKind.maximize,
+            label: insets.isMaximized ? '还原' : '最大化',
+            isMaximized: insets.isMaximized,
+            onPressed: () => onWindowControl('maximize'),
+          ),
+        ),
+        Expanded(
+          child: _WindowCaptionButton(
+            key: const Key('window-control-close'),
+            kind: _WindowCaptionKind.close,
+            label: '关闭',
+            isMaximized: insets.isMaximized,
+            onPressed: () => onWindowControl('close'),
+          ),
+        ),
+      ],
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -338,38 +371,12 @@ class _WindowCaptionOverlay extends StatelessWidget {
           child: ExcludeFocus(
             child: Directionality(
               textDirection: TextDirection.ltr,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _WindowCaptionButton(
-                      key: const Key('window-control-minimize'),
-                      kind: _WindowCaptionKind.minimize,
-                      label: '最小化',
-                      isMaximized: insets.isMaximized,
-                      onPressed: () => onWindowControl('minimize'),
-                    ),
-                  ),
-                  Expanded(
-                    child: _WindowCaptionButton(
-                      key: const Key('window-control-maximize'),
-                      kind: _WindowCaptionKind.maximize,
-                      label: insets.isMaximized ? '还原' : '最大化',
-                      isMaximized: insets.isMaximized,
-                      onPressed: () => onWindowControl('maximize'),
-                    ),
-                  ),
-                  Expanded(
-                    child: _WindowCaptionButton(
-                      key: const Key('window-control-close'),
-                      kind: _WindowCaptionKind.close,
-                      label: '关闭',
-                      isMaximized: insets.isMaximized,
-                      onPressed: () => onWindowControl('close'),
-                    ),
-                  ),
-                ],
-              ),
+              child: isLinux
+                  ? Padding(
+                      padding: const EdgeInsets.only(right: KSpace.sm),
+                      child: row,
+                    )
+                  : row,
             ),
           ),
         ),
@@ -408,6 +415,7 @@ class _WindowCaptionButtonState extends State<_WindowCaptionButton> {
           brightness: Theme.of(context).brightness,
           highContrast: MediaQuery.highContrastOf(context),
         );
+    final isLinux = Theme.of(context).platform == TargetPlatform.linux;
     final isClose = widget.kind == _WindowCaptionKind.close;
     final Color background;
     final Color foreground;
@@ -427,12 +435,21 @@ class _WindowCaptionButtonState extends State<_WindowCaptionButton> {
       if (_pressed) {
         background = c.onSurface.withValues(alpha: KStateOpacity.pressed);
       } else if (_hovered) {
-        background = c.onSurface.withValues(alpha: KStateOpacity.hover);
+        background = c.onSurface.withValues(
+          alpha: isLinux ? KStateOpacity.selectedRowStart : KStateOpacity.hover,
+        );
       } else {
         background = Colors.transparent;
       }
     }
 
+    final glyph = CustomPaint(
+      painter: _WindowCaptionPainter(
+        kind: widget.kind,
+        isMaximized: widget.isMaximized,
+        color: foreground,
+      ),
+    );
     return Semantics(
       button: true,
       label: widget.label,
@@ -448,16 +465,20 @@ class _WindowCaptionButtonState extends State<_WindowCaptionButton> {
           onTapUp: (_) => setState(() => _pressed = false),
           onTapCancel: () => setState(() => _pressed = false),
           onTap: widget.onPressed,
-          child: ColoredBox(
-            color: background,
-            child: CustomPaint(
-              painter: _WindowCaptionPainter(
-                kind: widget.kind,
-                isMaximized: widget.isMaximized,
-                color: foreground,
-              ),
-            ),
-          ),
+          child: isLinux
+              ? Center(
+                  child: SizedBox.square(
+                    dimension: KControlShared.protectionFace,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: background,
+                        shape: BoxShape.circle,
+                      ),
+                      child: glyph,
+                    ),
+                  ),
+                )
+              : ColoredBox(color: background, child: glyph),
         ),
       ),
     );

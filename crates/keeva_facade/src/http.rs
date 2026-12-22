@@ -79,7 +79,14 @@ impl UreqTransport {
         if !self.use_system_proxy {
             return None;
         }
-        ureq::Proxy::try_from_env().or_else(|| crate::proxy::resolve_system_proxy(url))
+        #[cfg(target_os = "linux")]
+        {
+            crate::proxy::resolve_system_proxy(url)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            ureq::Proxy::try_from_env().or_else(|| crate::proxy::resolve_system_proxy(url))
+        }
     }
 
     fn agent_for(&self, url: &str) -> ureq::Agent {
