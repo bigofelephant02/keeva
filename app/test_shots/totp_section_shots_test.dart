@@ -293,12 +293,15 @@ void main() {
   testWidgets('设置外观页 解锁后默认打开', (t) async {
     await t.runAsync(loadFonts);
     api.settingsUnlockLanding = UnlockLandingView.totp;
-    final b1 = await mountSettingsShot(
+    final b1 = await mountWorkspace(
       t,
       api,
       size: const Size(780, 620),
-      brightness: Brightness.light,
+      inputPlatform: TargetPlatform.iOS,
+      theme: appearance(Brightness.light, false, KColorStyle.ocean),
     );
+    await tapWorkspace(t, 'workspace-drawer');
+    await tapWorkspace(t, 'workspace-settings');
     await selectSettingsCategory(t, 'appearance');
     await t.ensureVisible(workspaceKey('settings-unlock-landing'));
     await t.pumpAndSettle();

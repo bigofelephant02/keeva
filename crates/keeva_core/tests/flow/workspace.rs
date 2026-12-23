@@ -1755,6 +1755,41 @@ fn totp_scope_filters_pins_favorites_reads_batch_codes_and_tracks_totp_only() {
         let mut plain = root.add_entry();
         plain.set_unprotected(fields::TITLE, "Plain Login");
         plain.set_protected(fields::PASSWORD, "synthetic-pass");
+
+        let mut custom = root.add_entry();
+        custom.set_unprotected(fields::TITLE, "Custom 2FA");
+        custom.set_protected("RecoveryCode", "synthetic-code");
+        custom.set_protected(
+            "otp",
+            "otpauth://totp/Custom:x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+        );
+
+        let mut lower_pw = root.add_entry();
+        lower_pw.set_unprotected(fields::TITLE, "Lowercase Pw 2FA");
+        lower_pw.set_protected("password", "synthetic-pass");
+        lower_pw.set_protected(
+            "otp",
+            "otpauth://totp/Lower:x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+        );
+
+        let mut noted = root.add_entry();
+        noted.set_unprotected(fields::TITLE, "Noted 2FA");
+        noted.set_unprotected(fields::NOTES, "synthetic note");
+        noted.set_protected(
+            "otp",
+            "otpauth://totp/Noted:x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+        );
+
+        let mut attached = root.add_entry();
+        attached.set_unprotected(fields::TITLE, "Attached 2FA");
+        attached.set_protected(
+            "otp",
+            "otpauth://totp/Attach:x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+        );
+        attached.add_attachment(
+            "codes.txt",
+            keepass::db::Value::Unprotected(b"synthetic".to_vec()),
+        );
     }
     {
         let mut bin = db.group_mut(bin_id).unwrap();
@@ -1767,33 +1802,53 @@ fn totp_scope_filters_pins_favorites_reads_batch_codes_and_tracks_totp_only() {
     }
 
     let start = open(&mut f, &db, "/syn/totp.kdbx");
-    assert_eq!(start.totp_entries, 2);
+    assert_eq!(start.totp_entries, 6);
     let page = read(&f.core, &start.session, &Scope::Totp, "");
-    assert_eq!(page.total, 2);
-    assert_eq!(page.totp_entries, 2);
+    assert_eq!(page.total, 6);
+    assert_eq!(page.totp_entries, 6);
     assert!(!page.show_sections);
     assert_eq!(
         page.entries
             .iter()
             .filter_map(|e| e.title.as_deref())
             .collect::<Vec<_>>(),
-        ["Alpha 2FA", "GitHub"]
+        [
+            "Alpha 2FA",
+            "Attached 2FA",
+            "Custom 2FA",
+            "GitHub",
+            "Lowercase Pw 2FA",
+            "Noted 2FA"
+        ]
     );
 
     let alpha_id = page.entries[0].id.clone();
-    let github_id = page.entries[1].id.clone();
+    let attached_id = page.entries[1].id.clone();
+    let custom_id = page.entries[2].id.clone();
+    let github_id = page.entries[3].id.clone();
+    let lower_pw_id = page.entries[4].id.clone();
+    let noted_id = page.entries[5].id.clone();
     assert!(
         f.core
             .workspace_entry(&start.session, &alpha_id)
             .unwrap()
             .totp_only
     );
-    assert!(
-        !f.core
-            .workspace_entry(&start.session, &github_id)
-            .unwrap()
-            .totp_only
-    );
+    for id in [
+        &github_id,
+        &attached_id,
+        &custom_id,
+        &lower_pw_id,
+        &noted_id,
+    ] {
+        assert!(
+            !f.core
+                .workspace_entry(&start.session, id)
+                .unwrap()
+                .totp_only,
+            "entry {id} must not be marked totp_only"
+        );
+    }
 
     f.core
         .workspace_favorite(&start.session, &github_id, true)
@@ -1813,7 +1868,12 @@ fn totp_scope_filters_pins_favorites_reads_batch_codes_and_tracks_totp_only() {
         .core
         .workspace_read_totp_codes(
             &start.session,
-            &[github_id.clone(), alpha_id.clone(), trashed_id],
+            &[
+                github_id.clone(),
+                github_id.clone(),
+                alpha_id.clone(),
+                trashed_id,
+            ],
             14_000,
         )
         .unwrap();
@@ -1879,4 +1939,69 @@ fn save_outcome_in_totp_scope_stays_in_totp_even_when_removing_totp() {
     assert_eq!(removed.target_scope, Scope::Totp);
     assert!(!removed.clear_search);
     assert!(!removed.remember_scope);
+}
+
+#[test]
+fn workspace_remember_io_failure_preserves_active_scope() {
+    let mut f = Fixture::new();
+    let mut db = Database::new();
+    db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    let start = open(&mut f, &db, "/syn/remember-io.kdbx");
+    assert_eq!(start.scope, Scope::All);
+
+    let prefs_path = f.dir.path().join("workspace.json");
+    let _ = std::fs::remove_file(&prefs_path);
+    std::fs::create_dir(&prefs_path).unwrap();
+
+    assert_eq!(
+        f.core.workspace_remember(&start.session, Scope::Totp).err(),
+        Some(OpenError::Io)
+    );
+    assert_eq!(f.core.workspace_start(2).unwrap().scope, Scope::All);
+}
+
+#[test]
+fn moving_active_group_to_recycle_falls_back_to_all() {
+    let mut f = Fixture::new();
+    let mut db = Database::new();
+    db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    let (bin_id, work_id) = {
+        let mut root = db.root_mut();
+        let mut bin = root.add_group();
+        bin.name = "Recycle Bin".into();
+        let bin_id = bin.id();
+        let mut work = root.add_group();
+        work.name = "Work".into();
+        let work_id = work.id();
+        (bin_id, work_id)
+    };
+    db.meta.recyclebin_uuid = Some(bin_id.uuid());
+
+    let start = open(&mut f, &db, "/syn/group-trash.kdbx");
+    let gid = work_id.uuid().to_string();
+    f.core
+        .workspace_remember(&start.session, Scope::Group(gid.clone()))
+        .unwrap();
+    assert_eq!(
+        f.core.workspace_start(2).unwrap().scope,
+        Scope::Group(gid.clone())
+    );
+
+    let preview = f
+        .core
+        .preview_structure(
+            &start.session,
+            structure::Intent::Remove(structure::ObjectRef::Group(&gid)),
+        )
+        .unwrap();
+    f.run(
+        f.core
+            .request_structure_save(
+                &start.session,
+                preview.reference,
+                structure::Decision::default(),
+            )
+            .unwrap(),
+    );
+    assert_eq!(f.core.workspace_start(2).unwrap().scope, Scope::All);
 }

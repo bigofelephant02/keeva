@@ -475,13 +475,8 @@ impl Core {
             let mut totp_edit = super::TotpEdit::Unchanged;
             let title = issuer.unwrap_or_default().trim().to_owned();
             let username = account.trim().to_owned();
-            for field in &mut form.fields {
-                if field.name.as_str() == keepass::db::fields::TITLE {
-                    field.value = Zeroizing::new(title.clone());
-                } else if field.name.as_str() == keepass::db::fields::USERNAME {
-                    field.value = Zeroizing::new(username.clone());
-                }
-            }
+            form.set_value(keepass::db::fields::TITLE, Zeroizing::new(title))?;
+            form.set_value(keepass::db::fields::USERNAME, Zeroizing::new(username))?;
             form.set_totp_uri(uri, &mut totp_edit)?;
             let initial_form = blank.fingerprint(
                 &super::TotpEdit::Unchanged,
@@ -1276,5 +1271,48 @@ mod tests {
                 .err(),
             Some(Error::StaleSession)
         );
+    }
+
+    #[test]
+    fn pre_editor_totp_rejects_nul_and_clears_on_begin_draft() {
+        let core = crate::session::tests::unlocked(0);
+        let session = core.workspace_start(3).unwrap().session;
+        let nul_preview = core
+            .preview_draft_totp_manual(
+                &session,
+                None,
+                Zeroizing::new(
+                    "otpauth://totp/Acme%00Inc:alice%00ops?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Acme%00Inc"
+                        .into(),
+                ),
+                14_000,
+            )
+            .unwrap();
+        assert_eq!(
+            core.begin_draft_from_totp_candidate(&session, nul_preview.candidate)
+                .err(),
+            Some(Error::InvalidFieldValue)
+        );
+
+        let _ = core
+            .preview_draft_totp_manual(
+                &session,
+                None,
+                Zeroizing::new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".into()),
+                59_999,
+            )
+            .unwrap();
+        let draft = core
+            .begin_draft(
+                &session,
+                super::super::Target::New {
+                    template: super::super::Template::Login,
+                    group: None,
+                },
+            )
+            .unwrap();
+        let cancel = core.cancel_draft_totp_setup(&session);
+        assert!(cancel.events.is_empty());
+        core.discard_draft(&session, &draft.revision).unwrap();
     }
 }

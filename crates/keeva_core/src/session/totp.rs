@@ -40,8 +40,12 @@ impl Core {
     ) -> Result<Vec<EntryTotpCode>, OpenError> {
         self.with(|s| {
             let u = unlocked(s, session)?;
+            let mut seen = std::collections::HashSet::with_capacity(ids.len());
             let mut result = Vec::with_capacity(ids.len());
             for id in ids {
+                if !seen.insert(id.as_str()) {
+                    continue;
+                }
                 let Ok(entry) = entry_ref(u, id) else {
                     continue;
                 };

@@ -429,7 +429,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
       _releaseDrop = null;
       _dismissToast();
       widget.onApplied(draft);
-      widget.onClose();
+      if (revision != null) widget.onClose();
     } on DraftIssueView catch (error) {
       if (error.kind == DraftIssueKindView.stale) {
         _fail(TotpSetupErrorView.staleRevision, preview.source);

@@ -351,7 +351,6 @@ impl Core {
                 .ok_or(OpenError::StaleSession)?;
             let (stored_scope, recycled_group) =
                 index::ensure(u).scope_for_storage(&target.id, scope.clone())?;
-            u.active_scope = scope;
             Ok((
                 &data.workspace,
                 target.id.clone(),
@@ -363,6 +362,11 @@ impl Core {
             p.scope = stored_scope;
             p.recycled_group = recycled_group;
         })?;
+        self.with(|s| {
+            if let Some(u) = s.unlocked.as_mut().filter(|u| u.workspace == session) {
+                u.active_scope = scope;
+            }
+        });
         if let Some(section) = stable
             && self.settings().last_stable_section != section
         {

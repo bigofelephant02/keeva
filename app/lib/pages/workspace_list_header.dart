@@ -26,17 +26,37 @@ class WorkspaceListHeader extends StatelessWidget {
   final bool inRecycle;
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _buildHeadingRow(context),
-      if (!inRecycle) ...[
-        const SizedBox(height: KSpace.lg),
-        _buildSearchSortRow(context),
+  Widget build(BuildContext context) {
+    final showDesktopAddTotp =
+        !model.compact &&
+        model.scope.kind == ScopeKindView.totp &&
+        model.canWrite &&
+        actions.onBeginNewTotp != null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildHeadingRow(context),
+        if (showDesktopAddTotp) ...[
+          const SizedBox(height: KSpace.sm),
+          KButton(
+            '添加验证码',
+            key: const Key('workspace-add-totp'),
+            focusNode: controls.newEntryFocus,
+            glyph: Glyph.plus,
+            kind: KButtonKind.tonal,
+            invertOnHover: true,
+            layout: KButtonLayout.form,
+            onPressed: actions.onBeginNewTotp,
+          ),
+        ],
+        if (!inRecycle) ...[
+          SizedBox(height: showDesktopAddTotp ? KSpace.sm : KSpace.lg),
+          _buildSearchSortRow(context),
+        ],
       ],
-    ],
-  );
+    );
+  }
 
   Widget _buildHeadingRow(BuildContext context) {
     final ui = KUi.of(context);
@@ -177,29 +197,16 @@ class WorkspaceListHeader extends StatelessWidget {
 
   Widget? _buildPrimaryAction(bool empty, bool compact, BrowseScopeView scope) {
     if (scope.kind == ScopeKindView.totp) {
-      if (!model.canWrite || actions.onBeginNewTotp == null) return null;
-      if (compact) {
-        return KIconAction(
-          key: const Key('workspace-add-totp'),
-          style: KIconActionStyle.liquidToolbar,
-          focusNode: controls.newEntryFocus,
-          glyph: Glyph.plus,
-          label: '添加验证码',
-          onPressed: actions.onBeginNewTotp,
-        );
+      if (!compact || !model.canWrite || actions.onBeginNewTotp == null) {
+        return null;
       }
-      return KTooltip(
-        message: '添加验证码',
-        child: KButton(
-          '添加验证码',
-          key: const Key('workspace-add-totp'),
-          focusNode: controls.newEntryFocus,
-          glyph: Glyph.plus,
-          kind: KButtonKind.tonal,
-          invertOnHover: true,
-          layout: KButtonLayout.compact,
-          onPressed: actions.onBeginNewTotp,
-        ),
+      return KIconAction(
+        key: const Key('workspace-add-totp'),
+        style: KIconActionStyle.liquidToolbar,
+        focusNode: controls.newEntryFocus,
+        glyph: Glyph.plus,
+        label: '添加验证码',
+        onPressed: actions.onBeginNewTotp,
       );
     }
     if (model.canWrite && !inRecycle && !compact) {

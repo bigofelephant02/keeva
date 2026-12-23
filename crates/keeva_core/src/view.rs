@@ -257,18 +257,20 @@ pub(crate) fn entry_detail(e: &EntryRef<'_>) -> EntryDetail {
         .fields
         .get("otp")
         .is_some_and(|v| crate::totp::accepts_configuration(v.get()));
-    let has_password = e
-        .fields
-        .get(keepass::db::fields::PASSWORD)
-        .is_some_and(|v| !v.get().trim().is_empty());
-    let has_url = e
-        .fields
-        .get(keepass::db::fields::URL)
-        .is_some_and(|v| !v.get().trim().is_empty());
+    let has_other_data = e.fields.iter().any(|(k, v)| {
+        if reserved_field(k)
+            || k == keepass::db::fields::TITLE
+            || k == keepass::db::fields::USERNAME
+        {
+            return false;
+        }
+        !v.get().trim().is_empty()
+    });
+    let has_attachments = e.attachments_named().next().is_some();
     let totp_only = matches!(template, None | Some(crate::template::Template::Login))
         && has_valid_totp
-        && !has_password
-        && !has_url;
+        && !has_other_data
+        && !has_attachments;
     EntryDetail {
         id: e.id().uuid().to_string(),
         fields,

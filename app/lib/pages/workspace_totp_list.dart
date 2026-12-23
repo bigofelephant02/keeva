@@ -11,6 +11,7 @@ import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'shared/entry_visuals.dart';
 import 'shared/totp_preview_card.dart';
+import 'workspace_controller_operations.dart';
 import 'workspace_models.dart';
 import 'workspace_structure_menus.dart';
 
@@ -42,6 +43,7 @@ class _WorkspaceTotpListState extends State<WorkspaceTotpList>
   Timer? _tickTimer;
   Timer? _copiedTimer;
   String? _copiedEntryId;
+  int _copyToken = 0;
   bool _paused = false;
 
   DateTime _now() => widget.model.clock?.call() ?? DateTime.now();
@@ -113,7 +115,7 @@ class _WorkspaceTotpListState extends State<WorkspaceTotpList>
   void _scheduleTick() {
     _tickTimer?.cancel();
     _tickTimer = null;
-    if (!mounted || _paused || _codes.isEmpty) return;
+    if (!mounted || _paused || widget.entries.isEmpty) return;
     final nowMs = _now().millisecondsSinceEpoch;
     final delayMs =
         Duration.millisecondsPerSecond -
@@ -125,11 +127,11 @@ class _WorkspaceTotpListState extends State<WorkspaceTotpList>
     _tickTimer = null;
     if (!mounted || _paused) return;
     final nowMs = _now().millisecondsSinceEpoch;
-    final expired = _codes.values.any(
-      (code) => code.validUntilMs.toInt() <= nowMs,
-    );
+    final needsRefresh =
+        _codes.length < widget.entries.length ||
+        _codes.values.any((code) => code.validUntilMs.toInt() <= nowMs);
     setState(() {
-      if (expired) _refreshCodes();
+      if (needsRefresh) _refreshCodes();
     });
     _scheduleTick();
   }
@@ -137,22 +139,30 @@ class _WorkspaceTotpListState extends State<WorkspaceTotpList>
   Future<void> _copy(String entryId) async {
     final copyTotp = widget.actions.onCopyTotp;
     if (copyTotp == null) return;
+    final token = ++_copyToken;
     try {
       final events = await copyTotp(entryId);
-      if (!mounted) return;
+      if (!mounted || token != _copyToken) return;
       if (events.any((event) => event is EventView_ClipboardCopied)) {
         _copiedTimer?.cancel();
         setState(() => _copiedEntryId = entryId);
         _copiedTimer = Timer(KDurations.totpCopied, () {
-          if (!mounted) return;
+          if (!mounted || token != _copyToken) return;
           setState(() {
             if (_copiedEntryId == entryId) _copiedEntryId = null;
           });
         });
       }
     } on OpenErrorView catch (error) {
-      if (mounted) {
+      if (mounted && token == _copyToken) {
         KStatusToast.show(context, errorText(error), tone: KToastTone.error);
+      }
+    } on Object catch (error) {
+      if (mounted && token == _copyToken) {
+        final message = workspaceOperationErrorText(error);
+        if (message != null) {
+          KStatusToast.show(context, message, tone: KToastTone.error);
+        }
       }
     }
   }
@@ -418,14 +428,18 @@ class _TotpDesktopCard extends StatelessWidget {
                           ),
                         ),
                         if (urgent && codeView != null)
-                          Text(
-                            '下一组 ${formatTotpCode(codeView!.nextCode)}',
-                            key: Key('workspace-totp-next-${entry.id}'),
-                            maxLines: 1,
-                            softWrap: false,
-                            style: ui
-                                .style(ui.type.caption, color: muted)
-                                .copyWith(fontFeatures: tabular),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              '下一组 ${formatTotpCode(codeView!.nextCode)}',
+                              key: Key('workspace-totp-next-${entry.id}'),
+                              maxLines: 1,
+                              softWrap: false,
+                              style: ui
+                                  .style(ui.type.caption, color: muted)
+                                  .copyWith(fontFeatures: tabular),
+                            ),
                           ),
                       ],
                     ),
@@ -581,7 +595,7 @@ class _TotpCompactCard extends StatelessWidget {
                 ),
                 KIconAction(
                   key: Key('workspace-totp-detail-${entry.id}'),
-                  glyph: Glyph.chevron,
+                  glyph: Glyph.chevronRight,
                   label: '查看详情',
                   onPressed: onOpenDetail,
                 ),
@@ -642,14 +656,21 @@ class _TotpCompactCard extends StatelessWidget {
                           ),
                         )
                       else if (urgent && codeView != null)
-                        Text(
-                          '下一组 ${formatTotpCode(codeView!.nextCode)}',
-                          key: Key('workspace-totp-next-${entry.id}'),
-                          maxLines: 1,
-                          softWrap: false,
-                          style: ui
-                              .style(ui.type.caption, color: c.onSurfaceVariant)
-                              .copyWith(fontFeatures: tabular),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            '下一组 ${formatTotpCode(codeView!.nextCode)}',
+                            key: Key('workspace-totp-next-${entry.id}'),
+                            maxLines: 1,
+                            softWrap: false,
+                            style: ui
+                                .style(
+                                  ui.type.caption,
+                                  color: c.onSurfaceVariant,
+                                )
+                                .copyWith(fontFeatures: tabular),
+                          ),
                         ),
                     ],
                   ),

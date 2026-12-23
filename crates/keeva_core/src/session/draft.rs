@@ -895,6 +895,7 @@ impl Store {
             dirty: false,
         };
         let view = payload.view(&binding, &unlocked.workspace, false);
+        unlocked.totp_setup = None;
         unlocked.drafts.record = Some(Record { binding, payload });
         Ok(view)
     }

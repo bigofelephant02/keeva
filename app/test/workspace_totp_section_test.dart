@@ -1,8 +1,16 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show EventChannel;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64Util;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeva/host/effect_host.dart';
 import 'package:keeva/pages/app_settings_appearance.dart';
 import 'package:keeva/pages/shared/totp_preview_card.dart';
+import 'package:keeva/pages/workspace_controller.dart';
+import 'package:keeva/pages/workspace_models.dart';
+import 'package:keeva/pages/workspace_totp_list.dart';
+import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
 import 'package:keeva/src/rust/api/totp.dart';
 import 'package:keeva/src/rust/api/ui.dart';
@@ -11,6 +19,7 @@ import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_draft.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/glyphs.dart';
 import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -253,6 +262,7 @@ void main() {
 
   setUp(() {
     api
+      ..resetDraft()
       ..totpCopies.clear()
       ..totpBatchReads.clear()
       ..totpManualRequests.clear()
@@ -339,6 +349,304 @@ void main() {
     await tapWorkspace(t, 'workspace-totp-detail-npm');
     expect(workspaceKey('workspace-reader-title'), findsOneWidget);
     expect(workspaceKey('workspace-reader-totp-only-hint'), findsOneWidget);
+  });
+
+  testWidgets('移动端卡片右侧详情箭头使用朝右 chevronRight', (t) async {
+    await mountWorkspace(t, api, size: const Size(390, 844));
+    final detailBtn = t.widget<KIconAction>(
+      workspaceKey('workspace-totp-detail-gh'),
+    );
+    expect(detailBtn.glyph, Glyph.chevronRight);
+  });
+
+  testWidgets('瞬时读取失败与部分响应可在后续每秒 tick 自动恢复', (t) async {
+    var call = 0;
+    final now = DateTime.fromMillisecondsSinceEpoch(1_700_000_000_000);
+    TotpCodeView fixedCode(String id) => TotpCodeView(
+      code: switch (id) {
+        'gh' => '48291304',
+        'aws' => '205841',
+        _ => '751028',
+      },
+      nextCode: '999999',
+      validUntilMs: PlatformInt64Util.from(now.millisecondsSinceEpoch + 15_000),
+      period: 30,
+      digits: id == 'gh' ? 8 : 6,
+    );
+    api.totpBatchReply = (ids) {
+      call += 1;
+      if (call == 1) throw OpenErrorView.staleSession;
+      if (call == 2) {
+        return [EntryTotpCodeView(id: 'gh', code: fixedCode('gh'))];
+      }
+      return [
+        for (final id in ids) EntryTotpCodeView(id: id, code: fixedCode(id)),
+      ];
+    };
+    final scroll = ScrollController();
+    final search = TextEditingController();
+    final searchFocus = FocusNode();
+    final drawerFocus = FocusNode();
+    final newEntryFocus = FocusNode();
+    addTearDown(() {
+      scroll.dispose();
+      search.dispose();
+      searchFocus.dispose();
+      drawerFocus.dispose();
+      newEntryFocus.dispose();
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keevaTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: WorkspaceTotpList(
+            model: WorkspaceListModel(
+              session: 'fixture-session',
+              scope: const BrowseScopeView(kind: ScopeKindView.totp),
+              order: BrowseOrderView.title,
+              descending: false,
+              canWrite: true,
+              canAscend: false,
+              inRecycle: false,
+              compact: false,
+              single: false,
+              rail: false,
+              page: null,
+              error: null,
+              selectedEntryId: null,
+              savedEntryId: null,
+              query: '',
+              undoState: null,
+              refreshToken: 0,
+              clock: () => now,
+            ),
+            controls: WorkspaceListControls(
+              searchController: search,
+              searchFocus: searchFocus,
+              drawerFocus: drawerFocus,
+              newEntryFocus: newEntryFocus,
+              scrollController: scroll,
+              savedEntryKey: GlobalKey(),
+            ),
+            actions: WorkspaceListActions(
+              onOpenDrawer: () {},
+              onToggleRail: () {},
+              onBack: () {},
+              onQueryChanged: (_) {},
+              onClearQuery: () {},
+              onSortChanged: (_) {},
+              onSelectEntry: (_) {},
+              onNavigateScope: (_, {bool drill = false}) {},
+              onBeginNewEntry: () {},
+              onCopyTotp: (_) async => const [],
+              onOpenStructure: (_) {},
+              onSubmitUndo: (_, _) {},
+              onRetry: () {},
+            ),
+            entries: api.totpRows,
+            query: '',
+            padding: const EdgeInsets.all(KSpace.md),
+          ),
+        ),
+      ),
+    );
+    expect(call, 1);
+    expect(find.text('—'), findsNWidgets(3));
+
+    await t.pump(const Duration(seconds: 1));
+    expect(call, 2);
+    expect(find.text('4829 1304'), findsOneWidget);
+    expect(find.text('—'), findsNWidgets(2));
+
+    await t.pump(const Duration(seconds: 1));
+    expect(call, 3);
+    expect(find.text('—'), findsNothing);
+    expect(find.text('205 841'), findsOneWidget);
+    expect(find.text('751 028'), findsOneWidget);
+  });
+
+  testWidgets('乱序完成的复制请求不会用旧条目覆盖新条目的已复制状态', (t) async {
+    final first = Completer<List<EventView>>();
+    final second = Completer<List<EventView>>();
+    final calls = <String>[];
+    final now = DateTime.fromMillisecondsSinceEpoch(1_700_000_000_000);
+    api.totpBatchReply = (ids) => [
+      for (final id in ids)
+        EntryTotpCodeView(
+          id: id,
+          code: TotpCodeView(
+            code: '123456',
+            nextCode: '654321',
+            validUntilMs: PlatformInt64Util.from(
+              now.millisecondsSinceEpoch + 20_000,
+            ),
+            period: 30,
+            digits: 6,
+          ),
+        ),
+    ];
+    final scroll = ScrollController();
+    final search = TextEditingController();
+    final searchFocus = FocusNode();
+    final drawerFocus = FocusNode();
+    final newEntryFocus = FocusNode();
+    addTearDown(() {
+      scroll.dispose();
+      search.dispose();
+      searchFocus.dispose();
+      drawerFocus.dispose();
+      newEntryFocus.dispose();
+    });
+
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keevaTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: WorkspaceTotpList(
+            model: WorkspaceListModel(
+              session: 'fixture-session',
+              scope: const BrowseScopeView(kind: ScopeKindView.totp),
+              order: BrowseOrderView.title,
+              descending: false,
+              canWrite: true,
+              canAscend: false,
+              inRecycle: false,
+              compact: true,
+              single: true,
+              rail: false,
+              page: null,
+              error: null,
+              selectedEntryId: null,
+              savedEntryId: null,
+              query: '',
+              undoState: null,
+              refreshToken: 0,
+              clock: () => now,
+            ),
+            controls: WorkspaceListControls(
+              searchController: search,
+              searchFocus: searchFocus,
+              drawerFocus: drawerFocus,
+              newEntryFocus: newEntryFocus,
+              scrollController: scroll,
+              savedEntryKey: GlobalKey(),
+            ),
+            actions: WorkspaceListActions(
+              onOpenDrawer: () {},
+              onToggleRail: () {},
+              onBack: () {},
+              onQueryChanged: (_) {},
+              onClearQuery: () {},
+              onSortChanged: (_) {},
+              onSelectEntry: (_) {},
+              onNavigateScope: (_, {bool drill = false}) {},
+              onBeginNewEntry: () {},
+              onCopyTotp: (id) {
+                calls.add(id);
+                return id == 'gh' ? first.future : second.future;
+              },
+              onOpenStructure: (_) {},
+              onSubmitUndo: (_, _) {},
+              onRetry: () {},
+            ),
+            entries: api.totpRows,
+            query: '',
+            padding: const EdgeInsets.all(KSpace.md),
+          ),
+        ),
+      ),
+    );
+    await t.tap(workspaceKey('entry-gh'));
+    await t.pump();
+    await t.tap(workspaceKey('entry-aws'));
+    await t.pump();
+    expect(calls, ['gh', 'aws']);
+
+    second.complete([
+      EventView.clipboardCopied(
+        source: ClipboardSourceView.entry,
+        field: const ClipboardFieldView.totp(),
+        clearAfterMs: BigInt.from(30000),
+      ),
+    ]);
+    await t.pump();
+    await t.pump();
+    expect(workspaceKey('workspace-totp-copied-aws'), findsOneWidget);
+    expect(workspaceKey('workspace-totp-copied-gh'), findsNothing);
+
+    first.complete([
+      EventView.clipboardCopied(
+        source: ClipboardSourceView.entry,
+        field: const ClipboardFieldView.totp(),
+        clearAfterMs: BigInt.from(30000),
+      ),
+    ]);
+    await t.pump();
+    await t.pump();
+    expect(workspaceKey('workspace-totp-copied-aws'), findsOneWidget);
+    expect(workspaceKey('workspace-totp-copied-gh'), findsNothing);
+  });
+
+  testWidgets('确认含标题的验证码后不会把焦点抢回添加验证码按钮', (t) async {
+    api.totpManualPreview = () => TotpPreviewView(
+      candidate: BigInt.from(77),
+      source: TotpSetupSourceView.manual,
+      issuer: 'GitHub',
+      account: 'alice',
+      digits: 6,
+      period: 30,
+      code: '123456',
+      validUntilMs: PlatformInt64Util.from(
+        DateTime.now().millisecondsSinceEpoch + 25_000,
+      ),
+      replacesExisting: false,
+    );
+    api.totpNewDraftConfirmation = (_) =>
+        _newTotpDraft(title: 'GitHub', username: 'alice');
+
+    await mountWorkspace(t, api, size: const Size(1280, 800));
+    await tapWorkspace(t, 'workspace-add-totp');
+    await tapWorkspace(t, 'workspace-totp-manual');
+    await t.enterText(
+      workspaceKey('workspace-draft-prompt-input'),
+      'otpauth://totp/GitHub:alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=GitHub',
+    );
+    await t.pumpAndSettle();
+    await tapWorkspace(t, 'workspace-totp-manual-preview');
+    await t.pumpAndSettle();
+    await tapWorkspace(t, 'workspace-totp-confirm');
+    await t.pumpAndSettle();
+
+    final addButton = t.widget<KButton>(workspaceKey('workspace-add-totp'));
+    expect(addButton.focusNode?.hasFocus ?? false, isFalse);
+  });
+
+  testWidgets('已有面板打开时 beginTotpAdd 不叠加 totpSetupOpen', (t) async {
+    t.binding.defaultBinaryMessenger.setMockStreamHandler(
+      const EventChannel('keeva/ui/events'),
+      MockStreamHandler.inline(onListen: (_, _) {}),
+    );
+    addTearDown(
+      () => t.binding.defaultBinaryMessenger.setMockStreamHandler(
+        const EventChannel('keeva/ui/events'),
+        null,
+      ),
+    );
+    final host = EffectHost(
+      const PlatformChannel(),
+      observeSystemEvents: false,
+    );
+    final controller = WorkspaceController(host: host)..initialize();
+    addTearDown(() {
+      controller.dispose();
+      host.dispose();
+    });
+    await t.pump();
+    await controller.openGenerator();
+    expect(controller.generatorOpen, isTrue);
+    await controller.beginTotpAdd();
+    expect(controller.generatorOpen, isTrue);
+    expect(controller.totpSetupOpen, isFalse);
   });
 
   testWidgets('添加验证码先采集：取消不建草稿，确认带入登录编辑器', (t) async {

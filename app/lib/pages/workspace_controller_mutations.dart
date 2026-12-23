@@ -197,7 +197,12 @@ class WorkspaceMutationCoordinator {
 
   Future<void> beginTotpAdd() async {
     final start = _store.start;
-    if (start == null || !_store.canWrite || _store.inRecycle) return;
+    if (start == null ||
+        !_store.canWrite ||
+        _store.inRecycle ||
+        panels.hasPanel) {
+      return;
+    }
     if (_store.draft != null && (!await leaveDraft() || _store.disposed)) {
       return;
     }

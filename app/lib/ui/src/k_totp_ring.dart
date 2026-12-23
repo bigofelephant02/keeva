@@ -45,15 +45,21 @@ class KTotpRing extends StatelessWidget {
               strokeWidth: KStroke.focus,
             ),
             child: Center(
-              child: Text(
-                '$remainingSeconds',
-                maxLines: 1,
-                softWrap: false,
-                style: ui
-                    .style(KTypeTokens.totpRingLabel, color: active)
-                    .copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+              child: Padding(
+                padding: const EdgeInsets.all(KStroke.focus * 2),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$remainingSeconds',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: ui
+                        .style(KTypeTokens.totpRingLabel, color: active)
+                        .copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                  ),
+                ),
               ),
             ),
           ),

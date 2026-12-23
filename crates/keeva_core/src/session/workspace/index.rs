@@ -451,8 +451,10 @@ impl BrowseIndex {
                 }
             }
             Scope::Group(id) => match self.group_idx_by_str(id) {
-                Ok(_) => Scope::Group(id.clone()),
-                Err(_) => Scope::All,
+                Ok(idx) if self.groups[idx].in_trash == prefs.recycled_group => {
+                    Scope::Group(id.clone())
+                }
+                _ => Scope::All,
             },
             scope => scope.clone(),
         };
