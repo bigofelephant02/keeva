@@ -125,6 +125,7 @@ impl Core {
             if record.kind != ConnectionKind::WebDav {
                 return Err(RemoteError::InvalidConnection);
             }
+            state.revoke_background_restore(Some(connection_id));
             if state.connections.remote.connection_is_active(connection_id) {
                 return Err(RemoteError::Busy);
             }

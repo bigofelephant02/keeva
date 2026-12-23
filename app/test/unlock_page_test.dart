@@ -1435,6 +1435,49 @@ void main() {
     expect(find.byType(KSpinner), findsNothing);
   });
 
+  testWidgets('阶段从 unlocking 回到 locked 时立即清除按钮 busy，不等未完成 Future', (t) async {
+    final pending = Completer<void>();
+    Widget buildPage(AccessPhase phase) => MaterialApp(
+      theme: keevaTheme(brightness: Brightness.light),
+      home: Scaffold(
+        body: UnlockPage(
+          skipSplashHold: true,
+          view: AccessView(
+            phase: phase,
+            target: target,
+            recent: const [target],
+            actions: const [password],
+            autoQuickUnlockReady: false,
+          ),
+          onIntent: (intent) =>
+              intent.kind == AccessIntentKind.unlockWithPassword
+              ? pending.future
+              : null,
+          onCreate: () {},
+        ),
+      ),
+    );
+
+    await t.pumpWidget(buildPage(AccessPhase.locked));
+    await t.pump();
+    await t.enterText(find.byKey(const Key('password')), 'secret');
+    await t.tap(control('unlock'));
+    await t.pump();
+    expect(t.widget<KButton>(control('unlock')).busy, isTrue);
+
+    await t.pumpWidget(buildPage(AccessPhase.unlocking));
+    await t.pump();
+    expect(t.widget<KButton>(control('unlock')).busy, isTrue);
+
+    await t.pumpWidget(buildPage(AccessPhase.locked));
+    await t.pump();
+    expect(t.widget<KButton>(control('unlock')).busy, isFalse);
+    expect(find.byType(KSpinner), findsNothing);
+
+    pending.complete();
+    await t.pump();
+  });
+
   group('解锁页头部方案 A（A2 + R1 + 视觉补偿居中）', () {
     for (final sourceKind in [
       VaultSourceKindView.local,

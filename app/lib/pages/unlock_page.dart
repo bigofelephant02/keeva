@@ -223,8 +223,13 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     super.didUpdateWidget(oldWidget);
     _scheduleAutoQuickUnlockCheck();
     final changedTarget = oldWidget.view.target?.id != _selected;
+    final finished =
+        oldWidget.view.phase == AccessPhase.unlocking &&
+        widget.view.phase == AccessPhase.locked;
     final issue = widget.view.issue;
-    if (changedTarget || widget.view.phase == AccessPhase.unlocked) {
+    if (changedTarget ||
+        widget.view.phase == AccessPhase.unlocked ||
+        finished) {
       _submittingUnlock = false;
       _unlockSubmitGen++;
     }
@@ -242,9 +247,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     }
     final nextIssue =
         issue != null && oldWidget.view.issue?.serial != issue.serial;
-    final finished =
-        oldWidget.view.phase == AccessPhase.unlocking &&
-        widget.view.phase == AccessPhase.locked;
     final changedAccess =
         oldWidget.view.target?.unavailableReason !=
         widget.view.target?.unavailableReason;

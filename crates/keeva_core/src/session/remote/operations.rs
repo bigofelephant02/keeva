@@ -367,6 +367,7 @@ impl Core {
             if !state.access.started || state.access.stopped {
                 return Err(RemoteError::NotStarted);
             }
+            state.revoke_background_restore(Some(connection_id));
             if connection.kind == ConnectionKind::WebDav
                 && state.connections.remote.connection_is_active(connection_id)
             {

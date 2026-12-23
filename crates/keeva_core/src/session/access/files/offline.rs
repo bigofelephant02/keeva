@@ -53,15 +53,23 @@ impl Core {
                         RemoteError::NotFound => crate::UnavailableReason::NotFound,
                         _ => crate::UnavailableReason::Unreadable,
                     };
+                    let mut unchanged_background = false;
                     if let Some(target) = state.access.target.as_mut().filter(|target| {
                         job.file
                             .as_ref()
                             .is_some_and(|file| file.source == target.source)
                     }) {
-                        target.unavailable_reason = Some(reason);
-                        self.mark_recent(&target.id, Some(reason), reply);
+                        if job.is_background_restore() && target.unavailable_reason == Some(reason)
+                        {
+                            unchanged_background = true;
+                        } else {
+                            target.unavailable_reason = Some(reason);
+                            self.mark_recent(&target.id, Some(reason), reply);
+                        }
                     }
-                    state.issue(AccessIssueKind::Open(remote::open_error(error)));
+                    if !unchanged_background {
+                        state.issue(AccessIssueKind::Open(remote::open_error(error)));
+                    }
                 });
                 reply
             }

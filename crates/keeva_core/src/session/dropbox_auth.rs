@@ -122,7 +122,8 @@ impl Core {
             .connections
             .dropbox_app_key
             .as_deref()
-            .ok_or(RemoteError::DropboxNotConfigured)?;
+            .ok_or(RemoteError::DropboxNotConfigured)?
+            .to_owned();
         if !state.access.started || state.access.stopped {
             return Err(RemoteError::NotStarted);
         }
@@ -144,13 +145,14 @@ impl Core {
                 if record.kind != ConnectionKind::Dropbox || record.dropbox_account_id.is_none() {
                     return Err(RemoteError::InvalidConnection);
                 }
+                state.revoke_background_restore(Some(id));
                 if state.connections.remote.connection_is_active(id) {
                     return Err(RemoteError::Busy);
                 }
                 Ok(record)
             })
             .transpose()?;
-        let (authorization, auth_url) = dropbox::Authorization::new(client_id)?;
+        let (authorization, auth_url) = dropbox::Authorization::new(&client_id)?;
         let token = state.tokens.issue(TokenOwner::DropboxAuth);
         let deadline_ms = self
             .clock

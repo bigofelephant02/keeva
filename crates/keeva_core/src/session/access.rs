@@ -137,6 +137,7 @@ impl Core {
         reply: &mut Reply,
     ) {
         s.clear_inspected_remote();
+        s.revoke_background_restore(v.source.connection_id());
         let op_id = self.diagnostics.next_op_id();
         let related_op_id = s.access.last_failure_op_id.get(&v.id).copied();
         let vault_id = Some(v.id.clone());

@@ -203,6 +203,57 @@ impl RemoteState {
         }
     }
 
+    pub(in crate::session) fn cancel_access_reads(
+        &mut self,
+        owner_tokens: &std::collections::HashSet<Token>,
+        tokens: &mut TokenRegistry,
+    ) -> Vec<Token> {
+        let mut removed_http = Vec::new();
+        self.pending.retain(|token, pending| {
+            let matches = matches!(
+                pending.kind,
+                RemoteKind::Read {
+                    owner_token,
+                    owner: ReadOwner::Access,
+                    ..
+                } if owner_tokens.contains(&owner_token)
+            );
+            if matches {
+                tokens.remove(*token);
+                if pending.http {
+                    removed_http.push(*token);
+                }
+            }
+            !matches
+        });
+        self.refreshes.retain(|_, refresh| {
+            refresh.waiting.retain(|pending| {
+                !matches!(
+                    pending.kind,
+                    RemoteKind::Read {
+                        owner_token,
+                        owner: ReadOwner::Access,
+                        ..
+                    } if owner_tokens.contains(&owner_token)
+                )
+            });
+            if !refresh.waiting.is_empty() {
+                return true;
+            }
+            if matches!(refresh.phase, RefreshPhase::Request) {
+                removed_http.push(refresh.token);
+            }
+            if matches!(refresh.phase, RefreshPhase::Persist { claimed: true, .. }) {
+                refresh.cancelled = true;
+                true
+            } else {
+                tokens.remove(refresh.token);
+                false
+            }
+        });
+        removed_http
+    }
+
     pub(in crate::session) fn connection_is_active(&self, connection_id: &str) -> bool {
         self.pending
             .values()

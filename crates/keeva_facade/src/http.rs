@@ -134,6 +134,7 @@ impl HttpTransport for UreqTransport {
         let outbound = agent
             .configure_request(outbound)
             .timeout_global(Some(req.io_timeout))
+            .timeout_resolve(Some(connect_timeout))
             .timeout_connect(Some(connect_timeout))
             .timeout_per_read(Some(req.io_timeout))
             .timeout_per_write(Some(req.io_timeout))
