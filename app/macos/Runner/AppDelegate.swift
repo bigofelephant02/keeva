@@ -31,7 +31,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
     super.applicationWillFinishLaunching(notification)
     residentWindow = mainFlutterWindow as? MainFlutterWindow
     KeevaHostBridge.shared.start(appDelegate: self)
-    if residentWindow?.engine != nil, residentWindow?.startEngineIfNeeded() == true {
+    if residentWindow?.attachInitialEngine() == true {
       _ = engineLifecycle.adoptRunningEngine()
     }
     NotificationCenter.default.addObserver(
@@ -188,6 +188,10 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
       main.contentViewController = nil
       main.delegate = nil
       main.unregisterDraggedTypes()
+      main.close()
+      if mainFlutterWindow === main {
+        mainFlutterWindow = nil
+      }
       let platform = main.platform
       let engine = main.takeEngineForTeardown()
       if residentWindow === main {
@@ -335,6 +339,10 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
       main.contentViewController = nil
       main.delegate = nil
       main.unregisterDraggedTypes()
+      main.close()
+      if mainFlutterWindow === main {
+        mainFlutterWindow = nil
+      }
       let engine = main.takeEngineForTeardown()
       residentWindow = nil
       draining.enter()
