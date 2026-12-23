@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/pages/app_shell.dart';
 import 'package:keeva/src/rust/api/session.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/totp.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
@@ -39,7 +40,7 @@ class _ReaderFixture extends WorkspaceStructureFixture {
   bool largeAttachment = false;
 
   @override
-  ReplyView crateApiWorkspaceMediaWorkspaceHistoryCopy({
+  CommandResultView crateApiWorkspaceMediaWorkspaceHistoryCopy({
     required String session,
     required String entryId,
     required String versionId,
@@ -51,7 +52,7 @@ class _ReaderFixture extends WorkspaceStructureFixture {
       versionId: versionId,
       key: key,
     );
-    return ReplyView(changed: false, effects: const [], events: copyEvents);
+    return CommandResultView(stateSeq: BigInt.zero, changed: false, events: copyEvents);
   }
 
   @override

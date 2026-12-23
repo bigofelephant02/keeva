@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
-import '../src/rust/api/session_views.dart';
+import '../src/rust/api/ui.dart';
 import '../src/rust/api/workspace_save.dart';
 import '../src/rust/api/workspace_transfer.dart';
 import '../theme/theme.dart';
@@ -45,7 +45,7 @@ class _WorkspaceLibraryTransferState extends State<WorkspaceLibraryTransfer> {
   final _pickFocus = FocusNode();
   final _exportCsvFocus = FocusNode();
   late final WorkspaceTransferController _controller;
-  PopupRoute<ReplyView?>? _csvDialogRoute;
+  PopupRoute<CommandResultView?>? _csvDialogRoute;
 
   @override
   void initState() {
@@ -138,7 +138,7 @@ class _WorkspaceLibraryTransferState extends State<WorkspaceLibraryTransfer> {
     if (!_controller.canExport) return;
     final session = widget.session;
     final navigator = Navigator.of(context);
-    final route = confirmationRoute<ReplyView?>(
+    final route = confirmationRoute<CommandResultView?>(
       context,
       cancelled: null,
       barrierDismissible: false,
@@ -164,9 +164,9 @@ class _WorkspaceLibraryTransferState extends State<WorkspaceLibraryTransfer> {
       ),
     );
     _csvDialogRoute = route;
-    ReplyView? reply;
+    CommandResultView? reply;
     try {
-      reply = await navigator.push<ReplyView?>(route);
+      reply = await navigator.push<CommandResultView?>(route);
     } finally {
       if (identical(_csvDialogRoute, route)) _csvDialogRoute = null;
     }

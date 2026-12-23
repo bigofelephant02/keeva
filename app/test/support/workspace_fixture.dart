@@ -5,7 +5,10 @@ import 'dart:typed_data';
 
 import 'package:keeva/src/rust/api/session_views.dart';
 import 'package:keeva/src/rust/api/totp.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
+
+import 'access_fixture.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_draft.dart';
 import 'package:keeva/src/rust/api/workspace_media.dart';
@@ -480,13 +483,13 @@ mixin WorkspaceFixtureResponses {
     );
   }
 
-  ReplyView crateApiWorkspaceWorkspaceOpenWebsite({
+  CommandResultView crateApiWorkspaceWorkspaceOpenWebsite({
     required String session,
     required String id,
   }) {
     websiteRequests.add((session, id));
     if (websiteError case final error?) throw error;
-    return const ReplyView(changed: false, effects: [], events: []);
+    return unchanged;
   }
 
   TotpCodeView? crateApiTotpWorkspaceReadTotp({
@@ -497,20 +500,20 @@ mixin WorkspaceFixtureResponses {
     return totpReply?.call(id);
   }
 
-  ReplyView crateApiTotpWorkspaceCopyTotp({
+  CommandResultView crateApiTotpWorkspaceCopyTotp({
     required String session,
     required String id,
   }) {
     totpCopies.add((session, id));
-    return const ReplyView(changed: false, effects: [], events: []);
+    return unchanged;
   }
 
-  ReplyView crateApiWorkspaceWorkspaceCopy({
+  CommandResultView crateApiWorkspaceWorkspaceCopy({
     required String session,
     required String id,
     required String key,
   }) {
     copiedFields.add((id, key));
-    return const ReplyView(changed: false, effects: [], events: []);
+    return unchanged;
   }
 }

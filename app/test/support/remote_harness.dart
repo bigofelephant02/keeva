@@ -12,13 +12,7 @@ import 'remote_fixture.dart';
 class RemoteTestPlatform extends PlatformChannel {
   const RemoteTestPlatform();
   @override
-  Stream<String> systemEvents() => const Stream.empty();
-  @override
-  Stream<void> stateChanges() => const Stream.empty();
-  @override
   Stream<DroppedFile> fileDrops() => const Stream.empty();
-  @override
-  Stream<LocalIpcEvent> localIpcEvents() => const Stream.empty();
 }
 
 Future<({EffectHost host, GlobalKey boundary})> mountRemoteShell(

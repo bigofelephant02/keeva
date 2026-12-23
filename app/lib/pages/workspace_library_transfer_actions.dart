@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ChangeNotifier, VoidCallback;
 
 import '../host/effect_host.dart';
 import '../src/rust/api/session_views.dart';
+import '../src/rust/api/ui.dart';
 import '../src/rust/api/workspace_transfer.dart';
 import '../ui/ui.dart';
 import 'workspace_library_transfer_feedback.dart';
@@ -202,7 +203,7 @@ class WorkspaceTransferController extends ChangeNotifier {
 
   Future<void> _runImportStep(
     TransferImportOp op,
-    FutureOr<ReplyView> Function(String session) invoke, {
+    FutureOr<CommandResultView> Function(String session) invoke, {
     bool clearCredentialError = false,
     bool inlineWrongPassword = false,
     VoidCallback? onSuccess,
@@ -354,7 +355,7 @@ class WorkspaceTransferController extends ChangeNotifier {
 
   Future<void> executeExport(
     ExportFormatView format,
-    ReplyView Function(String session) invoke,
+    CommandResultView Function(String session) invoke,
   ) async {
     final session = _session;
     _exportingFormat = format;

@@ -10,6 +10,7 @@ import 'package:keeva/pages/remote_webdav_form_view.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
@@ -21,7 +22,7 @@ import 'support/remote_harness.dart';
 
 class _WaveE1RemoteApi extends RemoteFixture {
   AccessRecoveryView? accessRecovery;
-  FutureOr<ReplyView> Function()? beginDropboxConnectReply;
+  FutureOr<CommandResultView> Function()? beginDropboxConnectReply;
   RemoteSubmitOutcomeView Function(
     RemoteSubmitKindView kind,
     List<EventView> events,
@@ -58,7 +59,7 @@ class _WaveE1RemoteApi extends RemoteFixture {
   }
 
   @override
-  Future<ReplyView> crateApiRemoteBeginDropboxConnect() async {
+  Future<CommandResultView> crateApiRemoteBeginDropboxConnect() async {
     beginDropboxConnectCalls++;
     if (beginDropboxConnectReply != null) {
       return await beginDropboxConnectReply!();
@@ -861,7 +862,7 @@ void main() {
       api.startup = syntheticRemoteVault.id;
       api.fail(AccessIssueKind.unavailable);
       api.openReply = () =>
-          const ReplyView(changed: true, effects: [], events: []);
+          CommandResultView(stateSeq: BigInt.zero, changed: true, events: []);
       await controller.openVault(
         const RemoteEntryView(
           path: '/a.kdbx',
@@ -1014,7 +1015,7 @@ void main() {
         );
 
         // 1. invalidUrl -> preserves credentials, restores _urlFocus after busy ends.
-        final pendingUrl = Completer<ReplyView>();
+        final pendingUrl = Completer<CommandResultView>();
         api.addReply = () => pendingUrl.future;
         await tester.ensureVisible(remoteKey('webdav-submit'));
         await tester.tap(remoteKey('webdav-submit'));
@@ -1157,7 +1158,7 @@ void main() {
 
         // Start async recovery: recovery view must stay visible and busy instead of
         // clearing _error and flashing the WebDAV credential form.
-        final pendingRecovery = Completer<ReplyView>();
+        final pendingRecovery = Completer<CommandResultView>();
         api.accessReply = (_) => pendingRecovery.future;
         await tester.tap(remoteKey('retry'));
         await tester.pump();

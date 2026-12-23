@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../pages/draft_save_feedback.dart';
 import '../src/rust/api/close.dart';
 import '../src/rust/api/session_views.dart';
+import '../src/rust/api/ui.dart';
 import '../src/rust/api/workspace_save.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
@@ -152,16 +153,16 @@ class _CloseFlowRunner {
       var result = _request();
       while (!_cancelledByCore) {
         switch (result) {
-          case CloseReplyView_Allow(:final reply):
+          case CloseReplyView_Allow(:final result):
             _settled = true;
-            await host.run(reply);
+            await host.run(result);
             return true;
           case CloseReplyView_Cancel():
             return false;
           case CloseReplyView_Confirm(:final canSave):
             result = await _confirm(canSave);
-          case CloseReplyView_StartSave(:final reply):
-            result = await _startSave(reply);
+          case CloseReplyView_StartSave(result: final commandResult):
+            result = await _startSave(commandResult);
           case CloseReplyView_WaitForSave():
             result = await _waitForSave();
         }
@@ -223,13 +224,13 @@ class _CloseFlowRunner {
     );
   }
 
-  Future<CloseReplyView> _startSave(ReplyView reply) async {
+  Future<CloseReplyView> _startSave(CommandResultView commandResult) async {
     if (_activateBeforePrompt() case final activation?) {
       await activation;
     }
     final events = await _withCloseSavingDialog(
       _liveNav(),
-      () => host.run(reply),
+      () => host.run(commandResult),
       onRouteCreated: (route) => _savingDialog = route,
       onRouteCleared: (route) {
         if (identical(_savingDialog, route)) _savingDialog = null;

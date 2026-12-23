@@ -145,7 +145,7 @@ void main() {
 
   testWidgets('平台端口仅传布尔状态并传播平台错误', (t) async {
     final messenger = t.binding.defaultBinaryMessenger;
-    const channel = MethodChannel('keeva/platform');
+    const channel = MethodChannel('keeva/ui');
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);

@@ -7,6 +7,7 @@ import 'package:keeva/pages/workspace_controller.dart';
 import 'package:keeva/pages/workspace_view.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_draft.dart';
@@ -26,8 +27,8 @@ class _ControllerMockApi implements RustLibApi {
   int browseCalls = 0;
   Object? nextUndoError;
   Object? nextReloadError;
-  ReplyView? nextUndoReply;
-  ReplyView? nextReportEffectReply;
+  CommandResultView? nextUndoReply;
+  CommandResultView? nextReportEffectReply;
   Object? nextReportEffectError;
 
   @override
@@ -117,12 +118,11 @@ class _ControllerMockApi implements RustLibApi {
   );
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceSaveDraft({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceSaveDraft({
     required String session,
     required String revision,
-  }) async => const ReplyView(
+  }) async => CommandResultView(stateSeq: BigInt.zero, 
     changed: false,
-    effects: [],
     events: [
       EventView.save(
         event: SaveEventView.saved(
@@ -142,7 +142,7 @@ class _ControllerMockApi implements RustLibApi {
   );
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceUndoStructure({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceUndoStructure({
     required String session,
     required BigInt reference,
     required StructureUndoDirectionView direction,
@@ -152,9 +152,8 @@ class _ControllerMockApi implements RustLibApi {
       throw error;
     }
     return nextUndoReply ??
-        ReplyView(
+        CommandResultView(stateSeq: BigInt.zero, 
           changed: true,
-          effects: const [],
           events: [
             EventView.save(
               event: SaveEventView.structureSaved(
@@ -169,14 +168,14 @@ class _ControllerMockApi implements RustLibApi {
   }
 
   @override
-  ReplyView crateApiWorkspaceSaveWorkspaceReloadAfterSaveBlock({
+  CommandResultView crateApiWorkspaceSaveWorkspaceReloadAfterSaveBlock({
     required String session,
   }) {
     if (nextReloadError case final error?) {
       nextReloadError = null;
       throw error;
     }
-    return const ReplyView(changed: false, effects: [], events: []);
+    return CommandResultView(stateSeq: BigInt.zero, changed: false, events: []);
   }
 
   @override
@@ -188,26 +187,13 @@ class _ControllerMockApi implements RustLibApi {
       issue == DraftSaveIssueView.outcomeUncertain;
 
   @override
-  Future<ReplyView> crateApiSessionReportEffect({
-    required OutcomeInput outcome,
-    required BigInt nowMs,
-  }) async {
-    if (nextReportEffectError case final error?) {
-      nextReportEffectError = null;
-      throw error;
-    }
-    return nextReportEffectReply ??
-        const ReplyView(changed: false, effects: [], events: []);
-  }
-
-  @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('${invocation.memberName}');
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const eventChannel = EventChannel('keeva/platform/events');
+  const eventChannel = EventChannel('keeva/ui/events');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 

@@ -30,7 +30,7 @@ void main() {
     WidgetTester t, {
     required Future<Object?>? Function(MethodCall call) onCall,
   }) {
-    const channel = MethodChannel('keeva/platform');
+    const channel = MethodChannel('keeva/ui');
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, onCall);
     addTearDown(
       () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -76,7 +76,7 @@ void main() {
     testWidgets('windowInsetsChanges 实时转发全屏、缩放与控制区变化', (t) async {
       MockStreamHandlerEventSink? eventSink;
       t.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keeva/platform/events'),
+        const EventChannel('keeva/ui/events'),
         MockStreamHandler.inline(
           onListen: (_, sink) {
             eventSink = sink;
@@ -88,7 +88,7 @@ void main() {
       );
       addTearDown(
         () => t.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keeva/platform/events'),
+          const EventChannel('keeva/ui/events'),
           null,
         ),
       );
@@ -518,7 +518,7 @@ void main() {
 
       final messenger = t.binding.defaultBinaryMessenger;
       final actions = <String>[];
-      const platformChannel = MethodChannel('keeva/platform');
+      const platformChannel = MethodChannel('keeva/ui');
       messenger.setMockMethodCallHandler(platformChannel, (call) async {
         if (call.method == 'performWindowControl') {
           final args = call.arguments as Map<Object?, Object?>;

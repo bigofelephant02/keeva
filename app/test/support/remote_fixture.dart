@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 
 import 'access_fixture.dart';
@@ -53,8 +54,8 @@ VaultSummary remoteVault({
   canRevealInFileManager: false,
 );
 
-ReplyView remoteEvents(List<EventView> events) =>
-    ReplyView(changed: true, effects: const [], events: events);
+CommandResultView remoteEvents(List<EventView> events) =>
+    commandResult(changed: true, events: events);
 
 class RemoteFixture extends AccessFixture {
   List<ConnectionSummaryView> connections = [syntheticWebdav, syntheticDropbox];
@@ -70,13 +71,13 @@ class RemoteFixture extends AccessFixture {
   final offlineOpens = <({String vaultId, BigInt nowMs})>[];
   int dropboxAuthRequests = 0;
   bool submittedSyntheticCredential = false;
-  FutureOr<ReplyView> Function()? addReply;
-  FutureOr<ReplyView> Function()? updateReply;
-  FutureOr<ReplyView> Function()? dropboxReply;
-  FutureOr<ReplyView> Function()? deleteReply;
-  FutureOr<ReplyView> Function(String)? browseReplyRemote;
-  FutureOr<ReplyView> Function()? openReply;
-  FutureOr<ReplyView> Function(AccessIntent)? accessReply;
+  FutureOr<CommandResultView> Function()? addReply;
+  FutureOr<CommandResultView> Function()? updateReply;
+  FutureOr<CommandResultView> Function()? dropboxReply;
+  FutureOr<CommandResultView> Function()? deleteReply;
+  FutureOr<CommandResultView> Function(String)? browseReplyRemote;
+  FutureOr<CommandResultView> Function()? openReply;
+  FutureOr<CommandResultView> Function(AccessIntent)? accessReply;
   List<AccessAction>? projectedActions;
 
   void resetRemote() {
@@ -117,7 +118,7 @@ class RemoteFixture extends AccessFixture {
   }
 
   @override
-  Future<ReplyView> crateApiAccessSubmitAccessAt({
+  Future<CommandResultView> crateApiAccessSubmitAccessAt({
     required AccessIntent intent,
     required BigInt nowMs,
   }) async {
@@ -187,7 +188,7 @@ class RemoteFixture extends AccessFixture {
   }
 
   @override
-  Future<ReplyView> crateApiRemoteBeginDropboxConnect() async {
+  Future<CommandResultView> crateApiRemoteBeginDropboxConnect() async {
     if (!dropboxEnabled) {
       throw const RemoteSubmitErrorView.dropboxDisabled();
     }
@@ -547,7 +548,7 @@ class RemoteFixture extends AccessFixture {
   RemoteBrowseView? crateApiRemoteRemoteBrowse() => folder;
 
   @override
-  Future<ReplyView> crateApiRemoteBrowseRemoteFolder({
+  Future<CommandResultView> crateApiRemoteBrowseRemoteFolder({
     required String connectionId,
     required String folderPath,
   }) async {
@@ -582,7 +583,7 @@ class RemoteFixture extends AccessFixture {
   }
 
   @override
-  Future<ReplyView> crateApiRemoteAddWebdavConnection({
+  Future<CommandResultView> crateApiRemoteAddWebdavConnection({
     required String displayName,
     required String baseUrl,
     required String username,
@@ -623,7 +624,7 @@ class RemoteFixture extends AccessFixture {
   }
 
   @override
-  Future<ReplyView> crateApiRemoteUpdateWebdavCredentials({
+  Future<CommandResultView> crateApiRemoteUpdateWebdavCredentials({
     required String connectionId,
     required String username,
     required String password,
@@ -639,7 +640,7 @@ class RemoteFixture extends AccessFixture {
   }
 
   @override
-  Future<ReplyView> crateApiRemoteReauthorizeDropboxConnection({
+  Future<CommandResultView> crateApiRemoteReauthorizeDropboxConnection({
     required String connectionId,
   }) async {
     reauthorizations.add(connectionId);
@@ -648,7 +649,7 @@ class RemoteFixture extends AccessFixture {
   }
 
   @override
-  Future<ReplyView> crateApiRemoteDeleteConnection({
+  Future<CommandResultView> crateApiRemoteDeleteConnection({
     required String connectionId,
   }) async {
     deletions.add(connectionId);
@@ -657,7 +658,7 @@ class RemoteFixture extends AccessFixture {
   }
 
   @override
-  Future<ReplyView> crateApiRemoteOpenRemoteVault({
+  Future<CommandResultView> crateApiRemoteOpenRemoteVault({
     required String connectionId,
     required String path,
     String? fileId,

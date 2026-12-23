@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
-import '../src/rust/api/session_views.dart';
+import '../src/rust/api/ui.dart';
 import '../src/rust/api/workspace.dart';
 import '../src/rust/api/workspace_draft.dart';
 import '../src/rust/api/workspace_save.dart';
@@ -247,7 +247,7 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
 
   Future<void> _runAttachment(
     DraftEditorController controller,
-    ReplyView Function() request,
+    CommandResultView Function() request,
   ) async {
     try {
       final events = await widget.host.run(request());

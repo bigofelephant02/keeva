@@ -6,6 +6,7 @@ import 'package:keeva/host/effect_host.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/close.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
@@ -15,11 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/access_fixture.dart';
 
 class _Platform extends PlatformChannel {
-  final changes = StreamController<void>.broadcast();
-  @override
-  Stream<void> stateChanges() => changes.stream;
-  @override
-  Future<void> notifyStateChanged() async {}
+  const _Platform();
 }
 
 void main() {
@@ -36,13 +33,10 @@ void main() {
   });
 
   Future<void> buildApp(WidgetTester t) async {
-    platform = _Platform();
+    platform = const _Platform();
     host = EffectHost(platform, observeSystemEvents: false);
     navigator = GlobalKey<NavigatorState>();
-    addTearDown(() {
-      host.dispose();
-      unawaited(platform.changes.close());
-    });
+    addTearDown(host.dispose);
     await t.pumpWidget(
       MaterialApp(
         navigatorKey: navigator,
@@ -103,11 +97,9 @@ void main() {
   });
 
   testWidgets('保存失败后保留原窗口并显示原因', (t) async {
-    api.save = const CloseReplyView.startSave(
-      reply: ReplyView(
-        changed: false,
-        effects: [],
-        events: [
+    api.save = CloseReplyView.startSave(
+      result: commandResult(
+        events: const [
           EventView.save(
             event: SaveEventView.failed(issue: DraftSaveIssueView.writeFailed),
           ),
@@ -135,12 +127,12 @@ void main() {
     await t.pumpAndSettle();
     api.activeRequests.add('other-id');
     api.activeRequests.remove('other-id');
-    platform.changes.add(null);
+    unawaited(host.notifyChanged());
     await t.pumpAndSettle();
     expect(find.text('保存并退出'), findsOneWidget);
     expect(api.decisions, isEmpty);
     api.activeRequests.remove('close-id');
-    platform.changes.add(null);
+    unawaited(host.notifyChanged());
     await t.pumpAndSettle();
     expect(await pending, isFalse);
     expect(api.decisions, isEmpty);
@@ -149,11 +141,10 @@ void main() {
   });
 
   testWidgets('保存一次，收到放行后才关闭窗口', (t) async {
-    api.save = const CloseReplyView.startSave(
-      reply: ReplyView(
+    api.save = CloseReplyView.startSave(
+      result: commandResult(
         changed: true,
-        effects: [],
-        events: [
+        events: const [
           EventView.save(
             event: SaveEventView.saved(
               entryId: 'entry',
@@ -168,7 +159,7 @@ void main() {
         ],
       ),
     );
-    api.afterSave = const CloseReplyView.allow(reply: unchanged);
+    api.afterSave = CloseReplyView.allow(result: unchanged);
     await buildApp(t);
     bool? finished;
     final pending = request().then((value) => finished = value);
@@ -195,21 +186,20 @@ void main() {
 
   testWidgets('保存并关闭进行中显示加载弹窗，完成后消失', (t) async {
     api.status = const CloseReplyView.waitForSave();
-    api.afterSave = const CloseReplyView.allow(reply: unchanged);
+    api.afterSave = CloseReplyView.allow(result: unchanged);
     await buildApp(t);
-    final pendingSave = Completer<ReplyView>();
+    final pendingSave = Completer<CommandResultView>();
     final done = host.run(pendingSave.future);
     final closing = request(scope: CloseScopeView.window);
     await t.pump();
     await t.pump(const Duration(milliseconds: 50));
     expect(find.byKey(const Key('close-flow-saving')), findsOneWidget);
     expect(find.byKey(const Key('close-flow-saving-spinner')), findsOneWidget);
-    api.status = const CloseReplyView.allow(reply: unchanged);
+    api.status = CloseReplyView.allow(result: unchanged);
     pendingSave.complete(
-      const ReplyView(
+      commandResult(
         changed: true,
-        effects: [],
-        events: [EventView.closeSaveSettled(requestId: 'close-id')],
+        events: const [EventView.closeSaveSettled(requestId: 'close-id')],
       ),
     );
     await done;
@@ -221,7 +211,7 @@ void main() {
   testWidgets('WaitForSave 在保存失败或会话失效时遵循 Core Cancel，不自行推断成功', (t) async {
     api.status = const CloseReplyView.waitForSave();
     await buildApp(t);
-    final pendingSave = Completer<ReplyView>();
+    final pendingSave = Completer<CommandResultView>();
     final done = host.run(pendingSave.future);
     final closing = request(scope: CloseScopeView.window);
     await t.pump();
@@ -230,10 +220,8 @@ void main() {
 
     // Unrelated event id does not settle or abort.
     await host.run(
-      const ReplyView(
-        changed: false,
-        effects: [],
-        events: [EventView.closeSaveSettled(requestId: 'other-close')],
+      commandResult(
+        events: const [EventView.closeSaveSettled(requestId: 'other-close')],
       ),
     );
     await t.pump();
@@ -242,10 +230,9 @@ void main() {
     // Real terminal CloseSaveSettled with Core returning Cancel -> returns false.
     api.status = const CloseReplyView.cancel();
     pendingSave.complete(
-      const ReplyView(
+      commandResult(
         changed: true,
-        effects: [],
-        events: [EventView.closeSaveSettled(requestId: 'close-id')],
+        events: const [EventView.closeSaveSettled(requestId: 'close-id')],
       ),
     );
     await done;
@@ -312,7 +299,7 @@ class _CloseFixture extends AccessFixture {
     decisions.add((requestId, decision));
     final reply = switch (decision) {
       CloseDecisionView.continueEditing => const CloseReplyView.cancel(),
-      CloseDecisionView.discard => const CloseReplyView.allow(reply: unchanged),
+      CloseDecisionView.discard => CloseReplyView.allow(result: unchanged),
       CloseDecisionView.save => () {
         status = afterSave;
         return save;

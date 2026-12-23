@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_media.dart';
@@ -152,7 +152,7 @@ class ReaderMediaFixture extends GeneratorFixture {
   }
 
   @override
-  ReplyView crateApiWorkspaceMediaWorkspaceHistoryCopy({
+  CommandResultView crateApiWorkspaceMediaWorkspaceHistoryCopy({
     required String session,
     required String entryId,
     required String versionId,
@@ -189,7 +189,7 @@ class ReaderMediaFixture extends GeneratorFixture {
   }
 
   @override
-  ReplyView crateApiWorkspaceMediaWorkspaceExportAttachment({
+  CommandResultView crateApiWorkspaceMediaWorkspaceExportAttachment({
     required String session,
     required String entryId,
     required String attachmentId,

@@ -11,6 +11,7 @@ import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/remote.dart' show VaultSourceKindView;
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,29 +52,10 @@ AccessView _lockedView({
 );
 
 class _FakePlatform extends PlatformChannel {
-  _FakePlatform({this.notifyGate});
-
-  Completer<void>? notifyGate;
-  int notifyCalls = 0;
-
-  @override
-  Stream<String> systemEvents() => const Stream.empty();
-
-  @override
-  Stream<LocalIpcEvent> localIpcEvents() => const Stream.empty();
+  const _FakePlatform();
 
   @override
   Stream<DroppedFile> fileDrops() => const Stream.empty();
-
-  @override
-  Stream<void> stateChanges() => const Stream.empty();
-
-  @override
-  Future<void> notifyStateChanged() async {
-    notifyCalls++;
-    final gate = notifyGate;
-    if (gate != null) await gate.future;
-  }
 
   @override
   Future<void> setMenuItems(
@@ -83,16 +65,7 @@ class _FakePlatform extends PlatformChannel {
   }) async {}
 
   @override
-  Future<void> setStatusItem(Map<String, Object?>? item) async {}
-
-  @override
   Future<void> activateWindow() async {}
-
-  @override
-  Future<void> hideWindow() async {}
-
-  @override
-  Future<void> requestApplicationTermination() async {}
 
   @override
   Future<void> setSecureInputActive(bool active) async {}
@@ -298,9 +271,8 @@ void main() {
 
         // After a manual lock Rust leaves autoQuickUnlockReady=false, so autofill must not auto-prompt.
         await host.run(
-          const ReplyView(
+          CommandResultView(stateSeq: BigInt.zero, 
             changed: true,
-            effects: [],
             events: [EventView.locked(reason: LockReasonView.manual)],
           ),
         );
@@ -338,10 +310,9 @@ void main() {
 
   group('EffectHost event ordering', () {
     testWidgets(
-      'delivers reply events before awaiting peer notifyStateChanged IPC',
+      'delivers CommandResultView events synchronously before awaiting next frame',
       (tester) async {
-        final gate = Completer<void>();
-        final platform = _FakePlatform(notifyGate: gate);
+        final platform = _FakePlatform();
         final host = EffectHost(platform, observeSystemEvents: false);
         addTearDown(host.dispose);
 
@@ -349,22 +320,17 @@ void main() {
         final sub = host.events.listen(received.add);
         addTearDown(sub.cancel);
 
-        final task = host.run(
-          const ReplyView(
+        await host.run(
+          CommandResultView(
+            stateSeq: BigInt.zero,
             changed: true,
-            effects: [],
-            events: [EventView.locked(reason: LockReasonView.manual)],
+            events: const [EventView.locked(reason: LockReasonView.manual)],
           ),
         );
-        await tester.pump();
 
-        expect(platform.notifyCalls, 1);
         expect(received, const [
           EventView.locked(reason: LockReasonView.manual),
         ]);
-
-        gate.complete();
-        await task;
       },
     );
   });

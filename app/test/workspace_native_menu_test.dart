@@ -19,7 +19,9 @@ import 'package:keeva/pages/workspace_view.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/menu.dart';
+import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_structure.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
@@ -35,7 +37,7 @@ void main() {
   final api = WorkspaceStructureFixture();
   RustLib.initMock(api: api);
   setUp(api.resetStructure);
-  const channel = MethodChannel('keeva/platform');
+  const channel = MethodChannel('keeva/ui');
   late List<Map<Object?, Object?>> reports;
   late MockStreamHandlerEventSink events;
   late List<MethodCall> calls;
@@ -111,15 +113,15 @@ void main() {
         reference: 'R-16',
       ),
     ];
-    api.menuResults['R-41'] = () => const MenuResultView(
+    api.menuResults['R-41'] = () => MenuResultView(
       action: 'appSettings',
       command: MenuItemActionView.appSettings,
-      reply: unchanged,
+      result: unchanged,
     );
-    api.menuResults['R-16'] = () => const MenuResultView(
+    api.menuResults['R-16'] = () => MenuResultView(
       action: 'vaultSettings',
       command: MenuItemActionView.vaultSettings,
-      reply: unchanged,
+      result: unchanged,
     );
     await setupMenu(t);
     await tapWorkspace(t, 'workspace-settings');
@@ -170,10 +172,10 @@ void main() {
         reference: 'R-settings',
       ),
     ];
-    api.menuResults['R-settings'] = () => const MenuResultView(
+    api.menuResults['R-settings'] = () => MenuResultView(
       action: 'appSettings',
       command: MenuItemActionView.appSettings,
-      reply: unchanged,
+      result: unchanged,
     );
     await setupMenu(t);
     await tapWorkspace(t, 'workspace-sort');
@@ -274,10 +276,10 @@ void main() {
         reference: 'R-74',
       ),
     ];
-    api.menuResults['R-74'] = () => const MenuResultView(
+    api.menuResults['R-74'] = () => MenuResultView(
       action: 'editEntry',
       command: MenuItemActionView.editEntry,
-      reply: unchanged,
+      result: unchanged,
     );
     await select(t, await openItem(t, 'editEntry'));
     expect(api.began.single.entryId, 'aurora');
@@ -335,16 +337,16 @@ void main() {
         reference: 'R-24',
       ),
     ];
-    api.menuResults['R-24'] = () => const MenuResultView(
+    api.menuResults['R-24'] = () => MenuResultView(
       action: 'generator',
       command: MenuItemActionView.generator,
-      reply: ReplyView(
+      result: CommandResultView(
+        stateSeq: BigInt.zero,
         changed: false,
-        effects: [EffectView.activateWindow()],
-        events: [],
+        events: const [],
       ),
     );
-    events.success({'event': 'stateChanged'});
+    await t.widget<NativeMenuHost>(find.byType(NativeMenuHost)).host.notifyChanged();
     await t.idle();
     expect(reports, isNotEmpty);
     expect(api.menuContexts.last.session, isNull);
@@ -352,7 +354,6 @@ void main() {
     expect(item['enabled'], isTrue);
     events.success({'event': 'menuSelected', 'item': item['reference']});
     await t.idle();
-    expect(calls.where((c) => c.method == 'activateWindow'), hasLength(1));
     expect(api.menuExecutions.single.context.session, isNull);
     await t.pumpAndSettle();
     expect(workspaceKey('generator-close').hitTestable(), findsOneWidget);
@@ -375,10 +376,10 @@ void main() {
         reference: 'R-63',
       ),
     ];
-    api.menuResults['R-34'] = () => const MenuResultView(
+    api.menuResults['R-34'] = () => MenuResultView(
       action: 'generator',
       command: MenuItemActionView.generator,
-      reply: unchanged,
+      result: unchanged,
     );
     await setupMenu(t);
     await tapWorkspace(t, 'entry-synthetic');
@@ -417,17 +418,33 @@ void main() {
     ];
     api.menuResults['R-65'] = () {
       api.phase = AccessPhase.locked;
-      return const MenuResultView(
+      return MenuResultView(
         action: 'newVault',
         command: MenuItemActionView.newVault,
-        reply: ReplyView(
+        result: CommandResultView(stateSeq: BigInt.zero, 
           changed: true,
-          effects: [],
           events: [EventView.locked(reason: LockReasonView.switched)],
         ),
       );
     };
     final savePanel = Completer<void>();
+    api.localCreateReply = (name, _) async {
+      await savePanel.future;
+      api.created.add(('grant-new', name));
+      const row = VaultSummary(
+        sourceKind: VaultSourceKindView.local,
+        id: 'created',
+        displayName: 'New',
+        fileName: 'New.kdbx',
+        directory: '/synthetic',
+        readOnly: false,
+        canRevealInFileManager: true,
+      );
+      api.recent = [...api.recent, row];
+      api.startup = row.id;
+      return commandResult(changed: true, events: const [EventView.created()]);
+    };
+    addTearDown(() => api.localCreateReply = null);
     await setupMenu(t, savePanel: savePanel);
     await tapWorkspace(t, 'entry-synthetic');
     await select(t, await openItem(t, 'newVault'));
@@ -470,7 +487,7 @@ void main() {
     ];
     api.menuResults['R-45'] = () => MenuResultView(
       command: MenuItemActionView.lock,
-      reply: api.crateApiSessionLock(),
+      result: api.crateApiSessionLock(),
     );
     await setupMenu(t);
     await select(t, await openItem(t, 'lock'));
@@ -507,15 +524,15 @@ void main() {
         reference: 'R-88',
       ),
     ];
-    api.menuResults['R-31'] = () => const MenuResultView(
+    api.menuResults['R-31'] = () => MenuResultView(
       action: 'textUndo',
       command: MenuItemActionView.undo,
-      reply: unchanged,
+      result: unchanged,
     );
-    api.menuResults['R-88'] = () => const MenuResultView(
+    api.menuResults['R-88'] = () => MenuResultView(
       action: 'textRedo',
       command: MenuItemActionView.redo,
-      reply: unchanged,
+      result: unchanged,
     );
     await setupMenu(t);
     final search = field('workspace-search');
@@ -564,10 +581,10 @@ void main() {
         reference: 'R-96',
       ),
     ];
-    api.menuResults['R-96'] = () => const MenuResultView(
+    api.menuResults['R-96'] = () => MenuResultView(
       action: 'undo',
       command: MenuItemActionView.undo,
-      reply: unchanged,
+      result: unchanged,
     );
     await select(t, await openItem(t, 'undo'));
     expect(api.undoRequests.single, (
@@ -615,7 +632,7 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final messenger = t.binding.defaultBinaryMessenger;
     messenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     messenger.setMockMethodCallHandler(channel, (call) async {

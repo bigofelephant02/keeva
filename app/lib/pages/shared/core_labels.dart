@@ -32,19 +32,6 @@ String menuItemLabel(MenuItemActionView action) => switch (action) {
   MenuItemActionView.selectAll => '全选',
 };
 
-String statusTitleLabel(StatusTitleKindView kind, String? vaultName) {
-  if (kind == StatusTitleKindView.noVault) return '未选择密码库';
-  final status = switch (kind) {
-    StatusTitleKindView.noVault => '未选择密码库',
-    StatusTitleKindView.locked => '已锁定',
-    StatusTitleKindView.unlocked => '已解锁',
-    StatusTitleKindView.unlockedReadOnly => '已解锁 · 只读',
-  };
-  final trimmed = vaultName?.trim();
-  final name = (trimmed != null && trimmed.isNotEmpty) ? trimmed : '未命名密码库';
-  return '$name · $status';
-}
-
 String templateFieldLabel(TemplateFieldKindView kind) => switch (kind) {
   TemplateFieldKindView.title => '标题',
   TemplateFieldKindView.username => '用户名',

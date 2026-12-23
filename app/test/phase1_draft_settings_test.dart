@@ -31,6 +31,7 @@ import 'package:keeva/src/rust/api/diagnostics.dart';
 import 'package:keeva/src/rust/api/menu.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_draft.dart';
@@ -41,7 +42,7 @@ import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Phase1MockApi implements RustLibApi {
-  static const emptyReply = ReplyView(changed: false, effects: [], events: []);
+  static final emptyReply = CommandResultView(stateSeq: BigInt.zero, changed: false, events: []);
 
   SettingsProjectionView settings = const SettingsProjectionView(
     colorStyle: ColorStyleView.ocean,
@@ -64,8 +65,8 @@ class _Phase1MockApi implements RustLibApi {
 
   int settingsProjectionCalls = 0;
   int copyRedirectCalls = 0;
-  ReplyView? copyRedirectReply;
-  Completer<ReplyView>? setCustomDropboxCompleter;
+  CommandResultView? copyRedirectReply;
+  Completer<CommandResultView>? setCustomDropboxCompleter;
   Object? setCustomDropboxError;
   final setCustomDropboxCalls = <String?>[];
 
@@ -90,10 +91,10 @@ class _Phase1MockApi implements RustLibApi {
     busy: false,
     clientIds: [],
   );
-  Completer<ReplyView>? autofillSetEnabledCompleter;
+  Completer<CommandResultView>? autofillSetEnabledCompleter;
   Object? autofillSetEnabledError;
   final autofillSetEnabledCalls = <bool>[];
-  Completer<ReplyView>? autofillRevokeCompleter;
+  Completer<CommandResultView>? autofillRevokeCompleter;
   Object? autofillRevokeError;
   final autofillRevokeCalls = <String>[];
 
@@ -272,48 +273,24 @@ class _Phase1MockApi implements RustLibApi {
   String crateApiVaultDropboxRedirectUri() => 'keeva://auth/dropbox';
 
   @override
-  ReplyView crateApiVaultCopyDropboxRedirectUri() {
+  CommandResultView crateApiVaultCopyDropboxRedirectUri() {
     copyRedirectCalls++;
     return copyRedirectReply ??
-        ReplyView(
+        CommandResultView(
+          stateSeq: BigInt.zero,
           changed: false,
-          effects: [
-            EffectView.clipboardWrite(
-              token: BigInt.one,
-              text: 'keeva://auth/dropbox',
-              concealed: false,
+          events: [
+            EventView.clipboardCopied(
+              source: ClipboardSourceView.entry,
+              field: const ClipboardFieldView.custom('Redirect URI'),
+              clearAfterMs: BigInt.zero,
             ),
           ],
-          events: const [],
         );
   }
 
   @override
-  Future<ReplyView> crateApiSessionReportEffect({
-    required OutcomeInput outcome,
-    required BigInt nowMs,
-  }) async {
-    if (outcome is OutcomeInput_ClipboardWritten) {
-      return ReplyView(
-        changed: false,
-        effects: const [],
-        events: [
-          EventView.clipboardCopied(
-            source: ClipboardSourceView.entry,
-            field: const ClipboardFieldView.custom('Redirect URI'),
-            clearAfterMs: BigInt.zero,
-          ),
-        ],
-      );
-    }
-    return emptyReply;
-  }
-
-  @override
-  bool crateApiSessionClaimEffect({required BigInt token}) => true;
-
-  @override
-  Future<ReplyView> crateApiVaultSetCustomDropboxAppKey({
+  Future<CommandResultView> crateApiVaultSetCustomDropboxAppKey({
     String? appKey,
   }) async {
     setCustomDropboxCalls.add(appKey);
@@ -366,7 +343,7 @@ class _Phase1MockApi implements RustLibApi {
   AutofillView crateApiAutofillAutofillView() => autofill;
 
   @override
-  Future<ReplyView> crateApiAutofillAutofillSetEnabled({
+  Future<CommandResultView> crateApiAutofillAutofillSetEnabled({
     required bool enabled,
   }) async {
     autofillSetEnabledCalls.add(enabled);
@@ -380,11 +357,11 @@ class _Phase1MockApi implements RustLibApi {
       busy: false,
       clientIds: autofill.clientIds,
     );
-    return const ReplyView(changed: true, effects: [], events: []);
+    return CommandResultView(stateSeq: BigInt.zero, changed: true, events: []);
   }
 
   @override
-  Future<ReplyView> crateApiAutofillAutofillRevokeClient({
+  Future<CommandResultView> crateApiAutofillAutofillRevokeClient({
     required String id,
   }) async {
     autofillRevokeCalls.add(id);
@@ -401,7 +378,7 @@ class _Phase1MockApi implements RustLibApi {
           if (other != id) other,
       ],
     );
-    return const ReplyView(changed: true, effects: [], events: []);
+    return CommandResultView(stateSeq: BigInt.zero, changed: true, events: []);
   }
 
   @override
@@ -436,7 +413,7 @@ class _Phase1MockApi implements RustLibApi {
   }
 
   @override
-  ReplyView crateApiWorkspaceDraftWorkspaceCancelDraftTotpSetup({
+  CommandResultView crateApiWorkspaceDraftWorkspaceCancelDraftTotpSetup({
     required String session,
   }) {
     totpCancelledSessions.add(session);
@@ -554,13 +531,12 @@ class _Phase1MockApi implements RustLibApi {
   }
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceSaveLibrarySettings({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceSaveLibrarySettings({
     required String session,
     required BigInt reference,
     required bool confirmed,
-  }) async => ReplyView(
+  }) async => CommandResultView(stateSeq: BigInt.zero, 
     changed: true,
-    effects: const [],
     events: [
       EventView.save(
         event: SaveEventView.librarySettingsSaved(reference: reference),
@@ -592,9 +568,8 @@ class _Phase1MockApi implements RustLibApi {
     credentialChanges.add((session, change));
     return CredentialSaveRequestView(
       reference: BigInt.from(99),
-      reply: ReplyView(
+      result: CommandResultView(stateSeq: BigInt.zero, 
         changed: true,
-        effects: const [],
         events: [
           EventView.save(
             event: SaveEventView.credentialsSaved(reference: BigInt.from(99)),
@@ -636,7 +611,7 @@ class _Phase1MockApi implements RustLibApi {
   @override
   MenuSnapshotView crateApiMenuMenuSnapshot({
     required MenuContextView context,
-  }) => const MenuSnapshotView(items: [], reply: emptyReply);
+  }) => MenuSnapshotView(items: const [], result: emptyReply);
 
   Future<bool> _runPrefSetter(String name, void Function() apply) async {
     prefSetterCalls.add(name);
@@ -732,7 +707,7 @@ class _Phase1MockApi implements RustLibApi {
     closeRequests.add((requestId, scope, unsubmitted));
     final reply =
         onRequestClose?.call(requestId, scope, unsubmitted) ??
-        const CloseReplyView.allow(reply: emptyReply);
+        CloseReplyView.allow(result: emptyReply);
     if (reply is CloseReplyView_Allow || reply is CloseReplyView_Cancel) {
       activeCloseRequests.remove(requestId);
     } else {
@@ -749,7 +724,7 @@ class _Phase1MockApi implements RustLibApi {
     closeDecisions.add((requestId, decision));
     final reply =
         onDecideClose?.call(requestId, decision) ??
-        const CloseReplyView.allow(reply: emptyReply);
+        CloseReplyView.allow(result: emptyReply);
     if (reply is CloseReplyView_Allow || reply is CloseReplyView_Cancel) {
       activeCloseRequests.remove(requestId);
     } else {
@@ -767,7 +742,7 @@ void main() {
   final api = _Phase1MockApi();
   RustLib.initMock(api: api);
 
-  const platformChannel = MethodChannel('keeva/platform');
+  const platformChannel = MethodChannel('keeva/ui');
 
   setUp(api.reset);
 
@@ -857,16 +832,11 @@ void main() {
           clipboardCalls.where((c) => c.method == 'Clipboard.setData'),
           isEmpty,
         );
-        expect(
-          platformCalls.where((c) => c.method == 'clipboardWrite'),
-          hasLength(1),
-        );
         expect(find.text('已复制回调地址'), findsOneWidget);
 
         // Copy failure event must show failure feedback, not false success.
-        api.copyRedirectReply = const ReplyView(
+        api.copyRedirectReply = CommandResultView(stateSeq: BigInt.zero, 
           changed: false,
-          effects: [],
           events: [EventView.clipboardCopyFailed()],
         );
         await t.tap(find.byKey(const Key('dropbox-copy-redirect')));
@@ -878,7 +848,7 @@ void main() {
         );
 
         // Awaited setCustomDropboxAppKey handles unmount mid-flight without throwing.
-        final completer = Completer<ReplyView>();
+        final completer = Completer<CommandResultView>();
         api.setCustomDropboxCompleter = completer;
         await t.enterText(
           find.byKey(const Key('dropbox-app-key-input')),
@@ -999,12 +969,12 @@ void main() {
           (_) async => null,
         );
         t.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keeva/platform/events'),
+          const EventChannel('keeva/ui/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         addTearDown(() {
           t.binding.defaultBinaryMessenger.setMockStreamHandler(
-            const EventChannel('keeva/platform/events'),
+            const EventChannel('keeva/ui/events'),
             null,
           );
         });
@@ -1037,7 +1007,7 @@ void main() {
         await t.pumpAndSettle();
 
         // Pending autofillSetEnabled holds busy and ignores repeat taps.
-        final enableCompleter = Completer<ReplyView>();
+        final enableCompleter = Completer<CommandResultView>();
         api.autofillSetEnabledCompleter = enableCompleter;
         await t.tap(find.byKey(const Key('autofill-enabled')));
         await t.pump();
@@ -1050,7 +1020,7 @@ void main() {
           isNull,
         );
         enableCompleter.complete(
-          const ReplyView(changed: true, effects: [], events: []),
+          CommandResultView(stateSeq: BigInt.zero, changed: true, events: []),
         );
         await t.pumpAndSettle();
         expect(busyHistory, [true, false]);
@@ -1074,7 +1044,7 @@ void main() {
         );
 
         // Unmount while autofillSetEnabled is pending does not throw.
-        final unmountCompleter = Completer<ReplyView>();
+        final unmountCompleter = Completer<CommandResultView>();
         api.autofillSetEnabledCompleter = unmountCompleter;
         await t.tap(find.byKey(const Key('autofill-enabled')));
         await t.pump();
@@ -1723,12 +1693,12 @@ void main() {
             (_) async => null,
           );
           t.binding.defaultBinaryMessenger.setMockStreamHandler(
-            const EventChannel('keeva/platform/events'),
+            const EventChannel('keeva/ui/events'),
             MockStreamHandler.inline(onListen: (_, _) {}),
           );
           addTearDown(() {
             t.binding.defaultBinaryMessenger.setMockStreamHandler(
-              const EventChannel('keeva/platform/events'),
+              const EventChannel('keeva/ui/events'),
               null,
             );
           });
@@ -1851,12 +1821,12 @@ void main() {
             (_) async => null,
           );
           t.binding.defaultBinaryMessenger.setMockStreamHandler(
-            const EventChannel('keeva/platform/events'),
+            const EventChannel('keeva/ui/events'),
             MockStreamHandler.inline(onListen: (_, _) {}),
           );
           addTearDown(() {
             t.binding.defaultBinaryMessenger.setMockStreamHandler(
-              const EventChannel('keeva/platform/events'),
+              const EventChannel('keeva/ui/events'),
               null,
             );
           });
@@ -1961,7 +1931,7 @@ void main() {
           };
           api.onDecideClose = (requestId, decision) {
             return decision == CloseDecisionView.discard
-                ? const CloseReplyView.allow(reply: _Phase1MockApi.emptyReply)
+                ? CloseReplyView.allow(result: _Phase1MockApi.emptyReply)
                 : const CloseReplyView.cancel();
           };
 
@@ -1992,7 +1962,7 @@ void main() {
           );
           await t.pumpAndSettle();
           api.onRequestClose = (requestId, scope, unsubmitted) =>
-              const CloseReplyView.allow(reply: _Phase1MockApi.emptyReply);
+              CloseReplyView.allow(result: _Phase1MockApi.emptyReply);
           await t.tap(find.byKey(const Key('settings-return')));
           await t.pumpAndSettle();
           expect(api.closeRequests.last.$1, isNot(firstReqId));

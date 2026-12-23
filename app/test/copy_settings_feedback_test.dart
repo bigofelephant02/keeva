@@ -1,4 +1,3 @@
-import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
@@ -9,6 +8,7 @@ import 'package:keeva/pages/password_generator.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
@@ -18,7 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/generator_fixture.dart';
 
 class _GeneratorCopyApi extends GeneratorFixture {
-  ReplyView Function()? nextCopyReply;
+  CommandResultView Function()? nextCopyReply;
 
   @override
   void resetGenerator() {
@@ -27,16 +27,7 @@ class _GeneratorCopyApi extends GeneratorFixture {
   }
 
   @override
-  bool crateApiSessionClaimEffect({required BigInt token}) => true;
-
-  @override
-  Future<ReplyView> crateApiSessionReportEffect({
-    required OutcomeInput outcome,
-    required BigInt nowMs,
-  }) async => const ReplyView(changed: false, effects: [], events: []);
-
-  @override
-  ReplyView crateApiGeneratorGeneratorCopy({
+  CommandResultView crateApiGeneratorGeneratorCopy({
     String? session,
     required BigInt id,
   }) {
@@ -46,17 +37,7 @@ class _GeneratorCopyApi extends GeneratorFixture {
 }
 
 class _StubPlatform extends PlatformChannel {
-  Future<String> Function()? onClipboardWrite;
-
-  @override
-  Stream<void> stateChanges() => const Stream.empty();
-
-  @override
-  Future<void> notifyStateChanged() async {}
-
-  @override
-  Future<String> clipboardWrite(String text, {required bool concealed}) =>
-      onClipboardWrite?.call() ?? Future.value('owner-1');
+  const _StubPlatform();
 }
 
 void main() {
@@ -165,7 +146,7 @@ void main() {
         await t.pumpAndSettle();
 
         api.nextCopyReply = () =>
-            const ReplyView(changed: false, effects: [], events: []);
+            CommandResultView(stateSeq: BigInt.zero, changed: false, events: []);
         await t.tap(find.byKey(const Key('generator-copy')));
         await t.pumpAndSettle();
         expect(find.text('复制失败，请重试'), findsOneWidget);
@@ -195,30 +176,20 @@ void main() {
     testWidgets(
       'preserves stale candidate guard when copy completes or fails after regenerate',
       (t) async {
-        final platform = _StubPlatform();
-        final completer = Completer<String>();
-        platform.onClipboardWrite = () => completer.future;
+        const platform = _StubPlatform();
         final host = EffectHost(platform, observeSystemEvents: false);
         addTearDown(host.dispose);
         await t.pumpWidget(wrapPanel(host));
         await t.pumpAndSettle();
 
-        api.nextCopyReply = () => ReplyView(
+        api.nextCopyReply = () => CommandResultView(
+          stateSeq: BigInt.zero,
           changed: false,
-          effects: [
-            EffectView.clipboardWrite(
-              token: BigInt.one,
-              text: 'synthetic',
-              concealed: true,
-            ),
-          ],
           events: const [],
         );
         await t.tap(find.byKey(const Key('generator-copy')));
         await t.pump();
         await t.tap(find.byKey(const Key('generator-regenerate')));
-        await t.pump();
-        completer.completeError(StateError('late failure'));
         await t.pumpAndSettle();
         expect(find.text('复制失败'), findsNothing);
         expect(find.text('已复制'), findsNothing);

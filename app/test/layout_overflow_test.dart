@@ -144,7 +144,7 @@ Future<void> _mount(
           ],
         );
   tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keeva/platform/events'),
+    const EventChannel('keeva/ui/events'),
     MockStreamHandler.inline(onListen: (_, _) {}),
   );
   const platform = PlatformChannel();

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../host/effect_host.dart';
 import '../src/rust/api/autofill.dart';
 import '../src/rust/api/session_views.dart';
+import '../src/rust/api/ui.dart';
 import '../src/rust/api/workspace_save.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
@@ -158,7 +159,7 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
   }
 
   Future<void> _act(
-    ReplyView Function() action, {
+    CommandResultView Function() action, {
     bool save = false,
     bool leave = false,
   }) async {

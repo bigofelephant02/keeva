@@ -3,9 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../platform/platform_channel.dart';
-import '../src/rust/api/access.dart' as access;
 import '../src/rust/api/close.dart';
-import 'close_coordinator.dart';
 import 'close_flow.dart';
 import 'effect_host.dart';
 
@@ -17,27 +15,13 @@ void attachMainCloseHandler({
   required bool Function() hasUnsubmittedInput,
   Future<bool> Function(Future<bool> Function() request)? runCloseRequest,
   bool Function({required String requestId})? isRequestActive,
-  Future<bool> Function(String id, String scope, String windowId)?
-  onSecondaryRequest,
-  Future<void> Function(String windowId, int? viewId)? onSecondaryWillClose,
 }) {
-  final coordinator = CloseCoordinator(
-    platform: platform,
-    host: host,
-    isRequestActive: isRequestActive,
-  );
   platform.setCloseHandler(
-    'applicationWillTerminate',
-    () async {
-      coordinator.dispose();
-      await host.run(access.shutdown());
-      await host.drain();
-      host.dispose();
-    },
-    onRequest: (id, scope) async {
+    onRequestClose: (id, scope) async {
       final target = switch (scope) {
         'window' => CloseScopeView.window,
         'process' => CloseScopeView.process,
+        'secondaryWindow' => CloseScopeView.secondaryWindow,
         _ => null,
       };
       if (target == null) return false;
@@ -53,9 +37,11 @@ void attachMainCloseHandler({
       );
       return runCloseRequest != null ? runCloseRequest(run) : run();
     },
-    onCoordinateTermination: coordinator.coordinate,
-    onSecondaryRequest: onSecondaryRequest,
-    onSecondaryWillClose: onSecondaryWillClose,
+    onWindowWillClose: (_) async {
+      await host.drain();
+      host.dispose();
+      return true;
+    },
   );
 }
 
@@ -71,8 +57,20 @@ void attachSettingsCloseHandler({
   bool Function({required String requestId})? isRequestActive,
 }) {
   platform.setCloseHandler(
-    'windowWillClose',
-    () async {
+    onRequestClose: (id, scope) async {
+      if (scope != 'window' && scope != 'secondaryWindow') return false;
+      Future<bool> run() => handleCloseRequest(
+        host,
+        navigator,
+        id,
+        CloseScopeView.secondaryWindow,
+        canRequestClose: canRequestClose,
+        hasUnsubmittedInput: hasUnsubmittedInput,
+        isRequestActive: isRequestActive,
+      );
+      return runCloseRequest != null ? runCloseRequest(run) : run();
+    },
+    onWindowWillClose: (_) async {
       // 隐藏窗口可能不再绘制。同步拆卸，以便登记所有资源归还任务。
       final binding = WidgetsBinding.instance;
       final root = binding.rootElement;
@@ -86,19 +84,7 @@ void attachSettingsCloseHandler({
       unawaited(arguments.close());
       await host.drain();
       host.dispose();
-    },
-    onRequest: (id, scope) async {
-      if (scope != 'window' && scope != 'secondaryWindow') return false;
-      Future<bool> run() => handleCloseRequest(
-        host,
-        navigator,
-        id,
-        CloseScopeView.secondaryWindow,
-        canRequestClose: canRequestClose,
-        hasUnsubmittedInput: hasUnsubmittedInput,
-        isRequestActive: isRequestActive,
-      );
-      return runCloseRequest != null ? runCloseRequest(run) : run();
+      return true;
     },
   );
 }

@@ -21,6 +21,7 @@ Future<GlobalKey> mountWorkspace(
   bool readOnly = false,
   bool canRevealInFileManager = true,
   bool settle = true,
+  EffectHost? host,
   ValueChanged<MockStreamHandlerEventSink>? onNativeEvents,
 }) async {
   tester.view
@@ -41,17 +42,20 @@ Future<GlobalKey> mountWorkspace(
     ..recent = [row]
     ..startup = row.id
     ..phase = AccessPhase.unlocked;
-  tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keeva/platform/events'),
-    MockStreamHandler.inline(
-      onListen: (_, events) {
-        onNativeEvents?.call(events);
-      },
-    ),
-  );
+  if (host == null || onNativeEvents != null) {
+    tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+      const EventChannel('keeva/ui/events'),
+      MockStreamHandler.inline(
+        onListen: (_, events) {
+          onNativeEvents?.call(events);
+        },
+      ),
+    );
+  }
   const platform = PlatformChannel();
-  final host = EffectHost(platform, observeSystemEvents: false);
-  addTearDown(host.dispose);
+  final resolvedHost =
+      host ?? EffectHost(platform, observeSystemEvents: false);
+  if (host == null) addTearDown(resolvedHost.dispose);
   final boundary = GlobalKey();
   final appearance =
       theme ?? keevaTheme(brightness: Brightness.light, highContrast: false);
@@ -72,7 +76,7 @@ Future<GlobalKey> mountWorkspace(
               .copyWith(textScaler: TextScaler.linear(textScale)),
           child: KFocusVisibility(child: child!),
         ),
-        home: AppShell(host: host, platform: platform),
+        home: AppShell(host: resolvedHost, platform: platform),
       ),
     ),
   );

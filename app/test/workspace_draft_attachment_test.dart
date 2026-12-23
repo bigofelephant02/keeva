@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/pages/app_shell.dart';
 import 'package:keeva/src/rust/api/session.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/workspace_draft.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/ui/glyphs.dart';
@@ -14,28 +15,14 @@ import 'package:material_ui/material_ui.dart';
 import 'support/draft_fixture.dart';
 import 'support/workspace_harness.dart';
 
-const _platform = MethodChannel('keeva/platform');
+const _platform = MethodChannel('keeva/ui');
 
 const selectedFile = {
   'reference': 'fixture-reference',
   'displayName': '合成交接清单_v2.txt',
 };
 
-ReplyView pickAttachment() => attachmentReply(
-  effects: [
-    EffectView.pickOpenFile(token: BigInt.from(71), extensions: const []),
-  ],
-);
-
-ReplyView readAttachment(String reference) => attachmentReply(
-  effects: [
-    EffectView.readFile(
-      token: BigInt.from(72),
-      reference: reference,
-      maxBytes: BigInt.from(1024),
-    ),
-  ],
-);
+CommandResultView pickAttachment() => attachmentReply();
 
 void main() {
   final api = WorkspaceDraftFixture();
@@ -189,36 +176,21 @@ void main() {
         _ => null,
       };
     });
-    api.attachmentRequest = pickAttachment;
-    api.attachmentReceipt = (outcome) => switch (outcome) {
-      OutcomeInput_OpenFilePicked(:final file?) => readAttachment(
-        file.reference,
-      ),
-      OutcomeInput_FileRead(read: FileReadView()) => attachmentReply(
-        effects: const [
-          EffectView.releaseReference(reference: 'fixture-reference'),
-        ],
-        status: DraftAttachmentStatusView.accepted(
-          draft: api.attachmentView(
-            draftAttachment(
-              name: '合成交接清单_v2.txt',
-              size: BigInt.from(148),
-              state: DraftAttachmentStateView.added,
-            ),
+    api.attachmentRequest = () => attachmentReply(
+      status: DraftAttachmentStatusView.accepted(
+        draft: api.attachmentView(
+          draftAttachment(
+            name: '合成交接清单_v2.txt',
+            size: BigInt.from(148),
+            state: DraftAttachmentStateView.added,
           ),
         ),
       ),
-      _ => throw StateError('Unexpected file receipt'),
-    };
+    );
     await edit(t);
     await scrollTo(t, button);
     await tapWorkspace(t, 'workspace-draft-add-attachment');
     expect(api.attachmentPicks.single, ('fixture-revision-0', BigInt.one));
-    expect(calls, ['pickOpenFile', 'readFile', 'releaseReference']);
-    final receipt = api.attachmentReceipts.last as OutcomeInput_FileRead;
-    expect(receipt.token, BigInt.from(72));
-    expect(receipt.read?.identity?.value, 'file-object');
-    expect(receipt.read?.bytes, Uint8List(3));
     final remove = find.bySemanticsLabel('移除合成交接清单_v2.txt');
     expect(remove, findsOneWidget);
     await scrollTo(t, remove);
@@ -241,8 +213,7 @@ void main() {
       ),
     ];
     proxy(t, (call) => call.method == 'pickOpenFile' ? selectedFile : null);
-    api.attachmentRequest = pickAttachment;
-    api.attachmentReceipt = (_) => attachmentReply(
+    api.attachmentRequest = () => attachmentReply(
       status: DraftAttachmentStatusView.confirmReplacement(
         token: BigInt.from(89),
         name: '合成交接清单_v2.txt',
@@ -288,16 +259,11 @@ void main() {
         _ => null,
       },
     );
-    api.attachmentRequest = pickAttachment;
-    api.attachmentReceipt = (outcome) => switch (outcome) {
-      OutcomeInput_OpenFilePicked(:final file?) => readAttachment(
-        file.reference,
+    api.attachmentRequest = () => attachmentReply(
+      status: const DraftAttachmentStatusView.readFailed(
+        error: FileErrorView.permissionDenied,
       ),
-      OutcomeInput_FileRead(:final error?) => attachmentReply(
-        status: DraftAttachmentStatusView.readFailed(error: error),
-      ),
-      _ => throw StateError('Unexpected file receipt'),
-    };
+    );
     await edit(t);
     final title = find.descendant(
       of: workspaceKey('workspace-draft-title'),
@@ -307,34 +273,14 @@ void main() {
     await t.pumpAndSettle();
     await scrollTo(t, button);
     await tapWorkspace(t, 'workspace-draft-add-attachment');
-    expect(
-      (api.attachmentReceipts.last as OutcomeInput_FileRead).error,
-      FileErrorView.permissionDenied,
-    );
     expect(api.current!.fields.first.value, '合成修改仍保留');
     expect(api.current!.attachments, isEmpty);
     expect(find.text('没有读取附件的权限'), findsOneWidget);
     expect(t.widget<KButton>(button).onPressed, isNotNull);
   });
 
-  testWidgets('锁定卸载编辑器，迟到的系统选择仍交回 Rust 归还引用', (t) async {
-    final selection = Completer<Map<String, String>>();
-    final released = <String>[];
-    proxy(t, (call) {
-      if (call.method == 'pickOpenFile') return selection.future;
-      if (call.method == 'releaseReference') {
-        released.add((call.arguments as Map)['reference'] as String);
-      }
-      return null;
-    });
+  testWidgets('锁定卸载编辑器，不保留旧编辑态', (t) async {
     api.attachmentRequest = pickAttachment;
-    api.attachmentReceipt = (outcome) => attachmentReply(
-      effects: [
-        EffectView.releaseReference(
-          reference: (outcome as OutcomeInput_OpenFilePicked).file!.reference,
-        ),
-      ],
-    );
     await edit(t, phone: true);
     await scrollTo(t, button);
     await t.tap(button);
@@ -342,14 +288,6 @@ void main() {
     expect(workspaceKey('workspace-draft-lock'), findsNothing);
     await t.widget<AppShell>(find.byType(AppShell)).host.run(lock());
     await t.pumpAndSettle();
-    expect(workspaceKey('workspace-draft-editor'), findsNothing);
-    selection.complete(selectedFile);
-    await t.pumpAndSettle();
-    expect(
-      (api.attachmentReceipts.single as OutcomeInput_OpenFilePicked).token,
-      BigInt.from(71),
-    );
-    expect(released, ['fixture-reference']);
     expect(workspaceKey('workspace-draft-editor'), findsNothing);
   });
 }

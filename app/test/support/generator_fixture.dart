@@ -1,5 +1,6 @@
 import 'package:keeva/src/rust/api/generator.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 
 import 'access_fixture.dart';
 
@@ -170,14 +171,12 @@ class GeneratorFixture extends AccessFixture {
   }
 
   @override
-  ReplyView crateApiGeneratorGeneratorCopy({
+  CommandResultView crateApiGeneratorGeneratorCopy({
     String? session,
     required BigInt id,
   }) {
     copies.add((session, id));
-    return ReplyView(
-      changed: false,
-      effects: const [],
+    return commandResult(
       events: [
         EventView.clipboardCopied(
           source: ClipboardSourceView.generator,

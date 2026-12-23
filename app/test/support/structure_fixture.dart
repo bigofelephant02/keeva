@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/workspace_media.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
 import 'package:keeva/src/rust/api/workspace_structure.dart';
@@ -83,7 +84,7 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
   }) => settingsCancelled.add(reference);
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceSaveLibrarySettings({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceSaveLibrarySettings({
     required String session,
     required BigInt reference,
     required bool confirmed,
@@ -95,9 +96,9 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
         ? reference
         : null;
     nextSettingsIssue = null;
-    return ReplyView(
+    return CommandResultView(
+      stateSeq: BigInt.zero,
       changed: false,
-      effects: const [],
       events: [
         EventView.save(
           event: issue == null
@@ -210,7 +211,7 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
   }) => cancelled.add(reference);
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceCommitStructure({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceCommitStructure({
     required String session,
     required BigInt reference,
     required StructureDecisionView decision,
@@ -219,9 +220,9 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
     await commitGate?.future;
     undoAvailable = previews.last.kind == StructureIntentKindView.remove;
     if (undoAvailable) _simulateTrash();
-    return ReplyView(
+    return CommandResultView(
+      stateSeq: BigInt.zero,
       changed: false,
-      effects: const [],
       events: [
         EventView.save(
           event: SaveEventView.structureSaved(
@@ -251,7 +252,7 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
   );
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceUndoStructure({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceUndoStructure({
     required String session,
     required BigInt reference,
     required StructureUndoDirectionView direction,
@@ -264,9 +265,9 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
     } else {
       browseReply = null;
     }
-    return ReplyView(
+    return CommandResultView(
+      stateSeq: BigInt.zero,
       changed: false,
-      effects: const [],
       events: [
         EventView.save(
           event: SaveEventView.structureSaved(
@@ -303,16 +304,16 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
       .toList();
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceDeleteHistory({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceDeleteHistory({
     required String session,
     required String entryId,
     required String versionId,
     required bool confirmed,
   }) async {
     deleted.add((entryId, versionId, confirmed));
-    return ReplyView(
+    return CommandResultView(
+      stateSeq: BigInt.zero,
       changed: false,
-      effects: const [],
       events: [
         EventView.save(
           event: SaveEventView.historyDeleted(

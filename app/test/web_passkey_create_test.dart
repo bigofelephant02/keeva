@@ -1,12 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/host/effect_host.dart';
 import 'package:keeva/pages/web_passkey_create.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/passkey.dart';
-import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
 import 'package:keeva/ui/ui.dart';
@@ -18,8 +16,8 @@ class _CreateApi extends AccessFixture {
   WebPasskeyCreateView? create;
   final confirmations = <PasskeyCreateConfirmInput>[];
   final cancellations = <String>[];
-  ReplyView Function(PasskeyCreateConfirmInput)? onConfirm;
-  ReplyView Function(String)? onCancel;
+  CommandResultView Function(PasskeyCreateConfirmInput)? onConfirm;
+  CommandResultView Function(String)? onCancel;
 
   void resetCreate() {
     create = null;
@@ -33,7 +31,7 @@ class _CreateApi extends AccessFixture {
   WebPasskeyCreateView? crateApiPasskeyAutofillWebPasskeyCreateView() => create;
 
   @override
-  ReplyView crateApiPasskeyAutofillConfirmWebPasskeyCreate({
+  CommandResultView crateApiPasskeyAutofillConfirmWebPasskeyCreate({
     required PasskeyCreateConfirmInput input,
   }) {
     confirmations.add(input);
@@ -41,7 +39,7 @@ class _CreateApi extends AccessFixture {
   }
 
   @override
-  ReplyView crateApiPasskeyAutofillCancelWebPasskeyCreate({
+  CommandResultView crateApiPasskeyAutofillCancelWebPasskeyCreate({
     required String sessionId,
   }) {
     cancellations.add(sessionId);
@@ -51,12 +49,6 @@ class _CreateApi extends AccessFixture {
 
 class _NoopPlatform extends PlatformChannel {
   const _NoopPlatform();
-
-  @override
-  Stream<void> stateChanges() => const Stream.empty();
-
-  @override
-  Future<void> notifyStateChanged() async {}
 }
 
 WebPasskeyCreateView _create({

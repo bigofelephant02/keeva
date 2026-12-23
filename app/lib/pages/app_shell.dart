@@ -7,7 +7,6 @@ import 'package:flutter/services.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
-import '../host/multi_view_host.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/autofill.dart';
@@ -15,6 +14,7 @@ import '../src/rust/api/menu.dart' show MenuItemActionView;
 import '../src/rust/api/remote.dart';
 import '../src/rust/api/session.dart';
 import '../src/rust/api/session_views.dart';
+import '../src/rust/api/ui.dart' show CommandResultView, UiLaunchIntentView;
 import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
@@ -41,12 +41,10 @@ class AppShell extends StatefulWidget {
     required this.host,
     required this.platform,
     this.dismissOverlays,
-    this.windows,
   });
   final EffectHost host;
   final PlatformChannel platform;
   final VoidCallback? dismissOverlays;
-  final MultiViewWindowRegistry? windows;
 
   @override
   State<AppShell> createState() => AppShellState();
@@ -56,6 +54,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   late final AppShellCoordinator _coordinator;
   late final StreamSubscription<void> _updates;
   late final StreamSubscription<EventView> _events;
+  late final StreamSubscription<UiLaunchIntentView> _intents;
   GlobalKey<WorkspaceState> _workspaceKey = GlobalKey<WorkspaceState>();
   (String?, Key)? _workspaceIdentity;
   final _nativeMenu = GlobalKey<NativeMenuHostState>();
@@ -66,7 +65,6 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   MaterialPageRoute<void>? _settingsRoute;
   GlobalKey<AppSettingsPageState>? _settingsPageKey;
   bool? _isCurrentRoute;
-  bool _secondaryClosedOnLock = false;
 
   @override
   void initState() {
@@ -92,7 +90,6 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _updates = widget.host.changes.listen((_) {
       if (!mounted) return;
       final lockedFromUnlocked = _coordinator.refreshAccess();
-      if (_coordinator.isUnlocked) _secondaryClosedOnLock = false;
       if (supportsBrowserAutofill(defaultTargetPlatform)) {
         _pairing.refresh(autofillView().pairing);
       }
@@ -105,6 +102,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _nativeMenu.currentState?.queueRefresh();
     });
     _events = widget.host.events.listen(_onEvent);
+    _intents = widget.host.intents.listen(_onLaunchIntent);
     if (supportsBrowserAutofill(defaultTargetPlatform)) {
       FocusManager.instance.addListener(_pairing.schedule);
     }
@@ -116,6 +114,27 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
     _bind.schedule();
     _passkey.schedule();
+    final initialIntent = widget.host.takeInitialIntent();
+    final pendingNotices = widget.host.takePendingNotices();
+    if (initialIntent != null || pendingNotices.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        for (final notice in pendingNotices) {
+          _onEvent(notice);
+        }
+        if (initialIntent != null) _onLaunchIntent(initialIntent);
+      });
+    }
+  }
+
+  void _onLaunchIntent(UiLaunchIntentView intent) {
+    if (!mounted) return;
+    switch (intent) {
+      case UiLaunchIntentView.openGenerator:
+        _coordinator.openGenerator();
+      case UiLaunchIntentView.openMain:
+        break;
+    }
   }
 
   @override
@@ -350,10 +369,9 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Future<void> _settings([String? argument]) async {
     final targetPlatform = Theme.of(context).platform;
     if (usesSeparateSettingsWindow(targetPlatform)) {
-      _secondaryClosedOnLock = false;
       final ui = KUi.of(context);
       try {
-        final viewId = await widget.platform.openWindow(
+        await widget.platform.openWindow(
           'settingsMain',
           'settings',
           title: '设置',
@@ -364,13 +382,6 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
           minHeight: KWindow.settingsMinHeight,
           backgroundArgb: ui.colors.surface.toARGB32(),
         );
-        if (targetPlatform == TargetPlatform.windows ||
-            targetPlatform == TargetPlatform.linux) {
-          if (viewId == null || widget.windows == null) {
-            throw PlatformException(code: 'unsupportedWindow');
-          }
-          widget.windows!.openSettings(viewId, argument: argument);
-        }
       } on MissingPluginException {
         if (mounted) {
           KStatusToast.show(context, '当前系统暂不支持设置窗口', tone: KToastTone.error);
@@ -413,29 +424,6 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void _dismissLockedUi() {
     _dismissSettings();
     widget.dismissOverlays?.call();
-    if (usesSeparateSettingsWindow(Theme.of(context).platform) &&
-        !_secondaryClosedOnLock) {
-      _secondaryClosedOnLock = true;
-      unawaited(_closeSecondaryWindows());
-    }
-  }
-
-  Future<void> _closeSecondaryWindows() async {
-    try {
-      await widget.platform.closeSecondaryWindows();
-    } on MissingPluginException {
-      if (mounted) {
-        KStatusToast.show(
-          context,
-          '当前系统暂不支持自动关闭设置窗口，请手动关闭',
-          tone: KToastTone.error,
-        );
-      }
-    } on PlatformException {
-      if (mounted) {
-        KStatusToast.show(context, '无法自动关闭设置窗口，请手动关闭', tone: KToastTone.error);
-      }
-    }
   }
 
   void _dismissSettings() {
@@ -445,7 +433,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     removeRouteSafely(route);
   }
 
-  Future<void> _runCreate(Future<ReplyView> Function() submit) async {
+  Future<void> _runCreate(Future<CommandResultView> Function() submit) async {
     _coordinator.beginCreating();
     try {
       final reply = await submit();
@@ -476,6 +464,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _touchGeneratorFocus.dispose();
     _updates.cancel();
     _events.cancel();
+    _intents.cancel();
     _coordinator.removeListener(_onCoordinatorChanged);
     _coordinator.dispose();
     super.dispose();
@@ -523,6 +512,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       onReauthorizeWebdav: (id) => _remoteSources(reauthorizeConnectionId: id),
       onCreate: () => _coordinator.openCreate(),
       topActions: _buildUnlockTopActions(ui),
+      skipSplashHold: widget.host.isReattach,
     );
   }
 

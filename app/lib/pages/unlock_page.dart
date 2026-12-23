@@ -26,6 +26,7 @@ class UnlockPage extends StatefulWidget {
     this.onAutoQuickUnlockInput,
     this.isAutoQuickUnlockUnobstructed,
     this.topActions,
+    this.skipSplashHold = false,
   });
 
   final AccessView view;
@@ -38,6 +39,7 @@ class UnlockPage extends StatefulWidget {
   final VoidCallback? onAutoQuickUnlockInput;
   final bool Function()? isAutoQuickUnlockUnobstructed;
   final Widget? topActions;
+  final bool skipSplashHold;
 
   @override
   State<UnlockPage> createState() => _UnlockPageState();
@@ -106,7 +108,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         _autoQuickRequestInFlight) {
       return;
     }
-    final still = MediaQuery.disableAnimationsOf(context);
+    final still = widget.skipSplashHold || MediaQuery.disableAnimationsOf(context);
     final splash = _restoring || (_splashHold && !still);
     final introDone = !splash && _introDone(context);
     if (!introDone) return;
@@ -135,7 +137,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       unawaited(precacheImage(kBrandMarkAsset, context));
     }
     _scheduleAutoQuickUnlockCheck();
-    final still = MediaQuery.disableAnimationsOf(context);
+    final still = widget.skipSplashHold || MediaQuery.disableAnimationsOf(context);
     if (still) {
       _splashHold = false;
       _hold?.stop();
@@ -149,9 +151,10 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       }
       return;
     }
-    final androidTakeover =
+    final skipHold =
+        widget.skipSplashHold ||
         Theme.of(context).platform == TargetPlatform.android;
-    if (androidTakeover) {
+    if (skipHold) {
       _splashHold = false;
       _hold?.stop();
       return;
@@ -315,7 +318,9 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   bool _completingIntroInDependencies = false;
 
   bool _introDone(BuildContext context) =>
-      MediaQuery.disableAnimationsOf(context) || (_intro?.isCompleted ?? false);
+      widget.skipSplashHold ||
+      MediaQuery.disableAnimationsOf(context) ||
+      (_intro?.isCompleted ?? false);
 
   @override
   Widget build(BuildContext context) => KWindowChrome.systemOverlay(
@@ -331,7 +336,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   );
 
   Widget _animatedAccess(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
+    final still = widget.skipSplashHold || MediaQuery.disableAnimationsOf(context);
     final splash = _restoring || (_splashHold && !still);
     if (!splash && !still && !_introStarted) {
       _introStarted = true;

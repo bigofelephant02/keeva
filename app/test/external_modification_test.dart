@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart' show KSpace;
@@ -30,9 +31,8 @@ void main() {
       testWidgets('$kind 保留草稿，可${reload ? '重新加载' : '放弃修改'}', (t) async {
         api.saveReply = (_) async {
           api.saveBlock = kind;
-          return ReplyView(
+          return CommandResultView(stateSeq: BigInt.zero, 
             changed: true,
-            effects: const [],
             events: [EventView.save(event: SaveEventView.failed(issue: issue))],
           );
         };

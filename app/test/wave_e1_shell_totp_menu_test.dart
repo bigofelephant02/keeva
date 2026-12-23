@@ -15,13 +15,14 @@ import 'package:keeva/src/rust/api/menu.dart';
 import 'package:keeva/src/rust/api/passkey.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
 import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _WaveE1MenuBindFixture implements RustLibApi {
-  static const _unchanged = ReplyView(changed: false, effects: [], events: []);
+  static final _unchanged = CommandResultView(stateSeq: BigInt.zero, changed: false, events: []);
 
   List<BoundMenuItemView> menuItems = const [];
   final Map<String, MenuResultView Function()> menuResults = {};
@@ -59,14 +60,14 @@ class _WaveE1MenuBindFixture implements RustLibApi {
   @override
   MenuSnapshotView crateApiMenuMenuSnapshot({
     required MenuContextView context,
-  }) => MenuSnapshotView(items: menuItems, reply: _unchanged);
+  }) => MenuSnapshotView(items: menuItems, result: _unchanged);
 
   @override
   MenuResultView crateApiMenuMenuExecute({
     required String reference,
     required MenuContextView context,
   }) =>
-      menuResults[reference]?.call() ?? const MenuResultView(reply: _unchanged);
+      menuResults[reference]?.call() ?? MenuResultView(result: _unchanged);
 
   @override
   WebPasskeyCreateView? crateApiPasskeyAutofillWebPasskeyCreateView() => null;
@@ -117,8 +118,8 @@ void main() {
       (t) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
-        const channel = MethodChannel('keeva/platform');
-        const eventsChannel = EventChannel('keeva/platform/events');
+        const channel = MethodChannel('keeva/ui');
+        const eventsChannel = EventChannel('keeva/ui/events');
         late MockStreamHandlerEventSink events;
         final calls = <MethodCall>[];
         final messenger = t.binding.defaultBinaryMessenger;
@@ -155,13 +156,13 @@ void main() {
             reference: 'R-lock',
           ),
         ];
-        api.menuResults['R-settings'] = () => const MenuResultView(
+        api.menuResults['R-settings'] = () => MenuResultView(
           command: MenuItemActionView.appSettings,
-          reply: ReplyView(changed: false, effects: [], events: []),
+          result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
         );
-        api.menuResults['R-lock'] = () => const MenuResultView(
+        api.menuResults['R-lock'] = () => MenuResultView(
           command: MenuItemActionView.lock,
-          reply: ReplyView(changed: false, effects: [], events: []),
+          result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
         );
 
         final host = EffectHost(
@@ -225,8 +226,8 @@ void main() {
       (t) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
-        const channel = MethodChannel('keeva/platform');
-        const eventsChannel = EventChannel('keeva/platform/events');
+        const channel = MethodChannel('keeva/ui');
+        const eventsChannel = EventChannel('keeva/ui/events');
         late MockStreamHandlerEventSink events;
         final calls = <MethodCall>[];
         final messenger = t.binding.defaultBinaryMessenger;
@@ -256,9 +257,9 @@ void main() {
             reference: 'R-open-settings',
           ),
         ];
-        api.menuResults['R-open-settings'] = () => const MenuResultView(
+        api.menuResults['R-open-settings'] = () => MenuResultView(
           command: MenuItemActionView.appSettings,
-          reply: ReplyView(changed: false, effects: [], events: []),
+          result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
         );
 
         final host = EffectHost(

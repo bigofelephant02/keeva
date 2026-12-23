@@ -11,6 +11,7 @@ import 'package:keeva/pages/access_feedback.dart';
 import 'package:keeva/pages/vault_info_panel.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
@@ -69,7 +70,7 @@ void main() {
       await tapRemote(tester, 'open');
       await tapRemote(tester, 'add-webdav');
       await fillWebdav(tester);
-      final pending = Completer<ReplyView>();
+      final pending = Completer<CommandResultView>();
       api.addReply = () => pending.future;
       addTearDown(() {
         if (!pending.isCompleted) pending.complete(remoteEvents([]));
@@ -127,7 +128,7 @@ void main() {
     await tapRemote(tester, 'open');
     await tapRemote(tester, 'more-dav-synthetic');
     await tapRemote(tester, 'delete-dav-synthetic');
-    final pending = Completer<ReplyView>();
+    final pending = Completer<CommandResultView>();
     api.deleteReply = () => pending.future;
     addTearDown(() {
       if (!pending.isCompleted) pending.complete(remoteEvents([]));
@@ -223,7 +224,7 @@ void main() {
     await tapRemote(tester, 'add-webdav');
     expect(remoteInput(tester, 'webdav-name').focusNode.hasFocus, isTrue);
     await fillWebdav(tester);
-    final pending = Completer<ReplyView>();
+    final pending = Completer<CommandResultView>();
     api.addReply = () => pending.future;
     await tester.ensureVisible(remoteKey('webdav-submit'));
     await tester.tap(remoteKey('webdav-submit'));
@@ -375,7 +376,7 @@ void main() {
         tester.widget<KRemoteStatus>(find.byType(KRemoteStatus)).message,
         remoteErrorText(RemoteErrorView.dropboxNotConfigured),
       );
-      final pending = Completer<ReplyView>();
+      final pending = Completer<CommandResultView>();
       api.dropboxReply = () => pending.future;
       await tester.ensureVisible(remoteKey('add-dropbox'));
       await tester.tap(remoteKey('add-dropbox'));
@@ -804,7 +805,7 @@ void main() {
         matching: remoteKey('offline-cache'),
       );
       expect(tester.widget<KButton>(offline).onPressed, isNotNull);
-      final pending = Completer<ReplyView>();
+      final pending = Completer<CommandResultView>();
       api.accessReply = (_) => pending.future;
       addTearDown(() {
         if (!pending.isCompleted) pending.complete(remoteEvents([]));
@@ -824,7 +825,7 @@ void main() {
       expect(tester.widget<KButton>(retry).busy, isFalse);
       expect(api.submitted(AccessIntentKind.retry), ['remote-synthetic']);
       expect(api.accessTimes, [BigInt.from(424242)]);
-      final offlinePending = Completer<ReplyView>();
+      final offlinePending = Completer<CommandResultView>();
       api.accessReply = (_) => offlinePending.future;
       addTearDown(() {
         if (!offlinePending.isCompleted) {
@@ -971,7 +972,7 @@ void main() {
       expect(remoteKey('add-webdav'), findsOneWidget);
       expect(remoteKey('dropbox-app-key-settings'), findsNothing);
 
-      final pending = Completer<ReplyView>();
+      final pending = Completer<CommandResultView>();
       api.dropboxReply = () => pending.future;
       await tester.tap(remoteKey('add-dropbox'));
       await tester.pump();
@@ -1437,7 +1438,7 @@ void main() {
 
   testWidgets('0 连接点击 Dropbox 与 1+ 连接重新授权时显示明确 loading 状态', (tester) async {
     api.connections = const [];
-    final connectPending = Completer<ReplyView>();
+    final connectPending = Completer<CommandResultView>();
     api.dropboxReply = () => connectPending.future;
     await mountRemoteShell(tester, api);
     await tapRemote(tester, 'open');
@@ -1455,7 +1456,7 @@ void main() {
 
     await tapRemote(tester, 'remote-close');
     api.resetRemote();
-    final reauthPending = Completer<ReplyView>();
+    final reauthPending = Completer<CommandResultView>();
     api.dropboxReply = () => reauthPending.future;
     await mountRemoteShell(tester, api);
     await tapRemote(tester, 'open');
@@ -1524,7 +1525,7 @@ void main() {
   });
 
   testWidgets('WebDAV 提交、仅添加对话框文案与目录浏览 loading 均显示转圈提示', (tester) async {
-    final submitPending = Completer<ReplyView>();
+    final submitPending = Completer<CommandResultView>();
     api.addReply = () => submitPending.future;
     await mountRemoteShell(tester, api);
     await tapRemote(tester, 'open');
@@ -1551,7 +1552,7 @@ void main() {
     expect(remoteKey('webdav-loading'), findsNothing);
 
     await tapRemote(tester, 'remote-close');
-    final browsePending = Completer<ReplyView>();
+    final browsePending = Completer<CommandResultView>();
     api.browseReplyRemote = (_) => browsePending.future;
     await tapRemote(tester, 'open');
     await tester.tap(remoteKey('connection-dav-synthetic'));

@@ -21,7 +21,7 @@ Future<void> checkMobileSettingsReturn(
   tester.view.physicalSize = const Size(390, 844);
   addTearDown(tester.view.reset);
   tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keeva/platform/events'),
+    const EventChannel('keeva/ui/events'),
     MockStreamHandler.inline(onListen: (_, _) {}),
   );
   const platform = PlatformChannel();

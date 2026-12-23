@@ -19,6 +19,7 @@ import 'package:keeva/pages/workspace_totp.dart';
 import 'package:keeva/pages/workspace_view.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/totp.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
@@ -33,7 +34,7 @@ import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Phase1MockApi implements RustLibApi {
-  static const emptyReply = ReplyView(changed: false, effects: [], events: []);
+  static final emptyReply = CommandResultView(stateSeq: BigInt.zero, changed: false, events: []);
 
   WorkspaceStartView? startReply;
   BrowsePageView Function(
@@ -181,7 +182,7 @@ class _Phase1MockApi implements RustLibApi {
   }
 
   @override
-  ReplyView crateApiWorkspaceWorkspaceCopy({
+  CommandResultView crateApiWorkspaceWorkspaceCopy({
     required String session,
     required String id,
     required String key,
@@ -226,7 +227,7 @@ class _Phase1MockApi implements RustLibApi {
   }) => totpReply;
 
   @override
-  ReplyView crateApiTotpWorkspaceCopyTotp({
+  CommandResultView crateApiTotpWorkspaceCopyTotp({
     required String session,
     required String id,
   }) => emptyReply;
@@ -275,12 +276,11 @@ class _Phase1MockApi implements RustLibApi {
   }) => cancelledPreviews.add(reference);
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceSaveDraft({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceSaveDraft({
     required String session,
     required String revision,
-  }) async => ReplyView(
+  }) async => CommandResultView(stateSeq: BigInt.zero, 
     changed: false,
-    effects: const [],
     events: [
       EventView.save(
         event: SaveEventView.saved(
@@ -414,7 +414,7 @@ Widget _appShellHarness(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const eventChannel = EventChannel('keeva/platform/events');
+  const eventChannel = EventChannel('keeva/ui/events');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final api = _Phase1MockApi();

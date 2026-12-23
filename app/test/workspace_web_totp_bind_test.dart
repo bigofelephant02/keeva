@@ -12,6 +12,7 @@ import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/autofill.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/totp.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
@@ -274,9 +275,8 @@ void main() {
   testWidgets('W-09a 草稿保存后同条目详情立即刷新', (t) async {
     await mountWithEntry(t);
     final before = api.totpReads.length;
-    api.saveReply = (_) async => const ReplyView(
+    api.saveReply = (_) async => CommandResultView(stateSeq: BigInt.zero, 
       changed: true,
-      effects: [],
       events: [
         EventView.save(
           event: SaveEventView.saved(
@@ -319,9 +319,8 @@ void main() {
           filled: true,
         ),
       );
-      return const ReplyView(
+      return CommandResultView(stateSeq: BigInt.zero, 
         changed: true,
-        effects: [],
         events: [
           EventView.save(
             event: SaveEventView.webTotpSaved(
@@ -366,7 +365,7 @@ void main() {
       ),
     );
     final host = t.widget<AppShell>(find.byType(AppShell)).host;
-    await host.run(const ReplyView(changed: true, effects: [], events: []));
+    await host.run(CommandResultView(stateSeq: BigInt.zero, changed: true, events: []));
     await t.pumpAndSettle();
     expect(find.text('已保存并填入验证码'), findsOneWidget);
   });
@@ -467,9 +466,8 @@ void main() {
   });
 
   testWidgets('W-12 保存失败显示错误 Toast，面板保持待确认并保留输入', (t) async {
-    api.webTotpConfirm = (_) => const ReplyView(
+    api.webTotpConfirm = (_) => CommandResultView(stateSeq: BigInt.zero, 
       changed: false,
-      effects: [],
       events: [
         EventView.save(
           event: SaveEventView.failed(issue: DraftSaveIssueView.conflict),
@@ -533,7 +531,7 @@ void main() {
       ..startup = 'workspace-a'
       ..phase = AccessPhase.unlocked;
     t.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     const platform = PlatformChannel();
