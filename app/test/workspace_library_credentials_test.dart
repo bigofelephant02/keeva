@@ -88,6 +88,7 @@ class _CredentialsRetryFixture extends CredentialsFixture {
       navigationDepth: navigationDepth,
     );
     return WorkspaceStartView(
+      totpEntries: 0,
       session: currentSession,
       groups: view.groups,
       recycleGroups: view.recycleGroups,

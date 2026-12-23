@@ -49,6 +49,7 @@ class _Phase1MockApi implements RustLibApi {
   );
 
   SettingsProjectionView settings = const SettingsProjectionView(
+    unlockLanding: UnlockLandingView.all,
     colorStyle: ColorStyleView.ocean,
     appearanceMode: AppearanceModeView.system,
     surfaceMaterial: SurfaceMaterialView.liquid,
@@ -170,6 +171,7 @@ class _Phase1MockApi implements RustLibApi {
 
   void reset() {
     settings = const SettingsProjectionView(
+      unlockLanding: UnlockLandingView.all,
       colorStyle: ColorStyleView.ocean,
       appearanceMode: AppearanceModeView.system,
       surfaceMaterial: SurfaceMaterialView.liquid,
@@ -388,14 +390,14 @@ class _Phase1MockApi implements RustLibApi {
   @override
   TotpPreviewView crateApiWorkspaceDraftWorkspacePreviewDraftTotpManual({
     required String session,
-    required String revision,
+    String? revision,
     required String input,
   }) => totpManualPreview!;
 
   @override
   TotpPreviewView crateApiWorkspaceDraftWorkspaceRefreshDraftTotpPreview({
     required String session,
-    required String revision,
+    String? revision,
     required BigInt candidate,
   }) => totpManualPreview!;
 
@@ -591,6 +593,7 @@ class _Phase1MockApi implements RustLibApi {
   @override
   WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) =>
       const WorkspaceStartView(
+        totpEntries: 0,
         session: 's-1',
         groups: GroupNodeView(
           id: 'root',
@@ -636,6 +639,7 @@ class _Phase1MockApi implements RustLibApi {
     bool? lockOnScreenSleep,
     ClipboardTimeoutView? clipboardTimeout,
   }) => SettingsProjectionView(
+    unlockLanding: UnlockLandingView.all,
     colorStyle: colorStyle ?? settings.colorStyle,
     appearanceMode: appearanceMode ?? settings.appearanceMode,
     surfaceMaterial: surfaceMaterial ?? settings.surfaceMaterial,
@@ -786,6 +790,7 @@ void main() {
         );
 
         api.settings = const SettingsProjectionView(
+          unlockLanding: UnlockLandingView.all,
           colorStyle: ColorStyleView.ocean,
           appearanceMode: AppearanceModeView.system,
           surfaceMaterial: SurfaceMaterialView.liquid,
@@ -1949,6 +1954,7 @@ void main() {
             autoQuickUnlockReady: false,
           );
           api.settings = const SettingsProjectionView(
+            unlockLanding: UnlockLandingView.all,
             colorStyle: ColorStyleView.ocean,
             appearanceMode: AppearanceModeView.system,
             surfaceMaterial: SurfaceMaterialView.liquid,

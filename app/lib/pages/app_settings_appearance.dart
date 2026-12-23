@@ -24,6 +24,12 @@ const kIconPackOptions = {
   IconPackView.hugeicons: (KIconPack.hugeicons, 'Hugeicons'),
 };
 
+const kUnlockLandingOptions = {
+  UnlockLandingView.all: '全部',
+  UnlockLandingView.totp: '二次验证码',
+  UnlockLandingView.lastSection: '上次停留的栏目',
+};
+
 String colorStyleLabel(ColorStyleView style) => switch (style) {
   ColorStyleView.ocean => '海蓝',
   ColorStyleView.violet => '鸢尾紫',
@@ -43,6 +49,7 @@ class AppearanceSettingsSection extends StatelessWidget {
     required this.onAppearanceMode,
     required this.onSurfaceMaterial,
     required this.onIconPack,
+    required this.onUnlockLanding,
   });
 
   final SettingsProjectionView projection;
@@ -51,6 +58,7 @@ class AppearanceSettingsSection extends StatelessWidget {
   final ValueChanged<AppearanceModeView> onAppearanceMode;
   final ValueChanged<SurfaceMaterialView> onSurfaceMaterial;
   final ValueChanged<IconPackView> onIconPack;
+  final ValueChanged<UnlockLandingView> onUnlockLanding;
 
   @override
   Widget build(BuildContext context) {
@@ -85,9 +93,51 @@ class AppearanceSettingsSection extends StatelessWidget {
         ),
         gap,
         _buildIconPackSection(context, ui),
+        gap,
+        _buildUnlockLandingSection(context, ui),
       ],
     );
   }
+
+  Widget _buildUnlockLandingSection(
+    BuildContext context,
+    KUi ui,
+  ) => SettingsSection(
+    title: '启动',
+    child: SettingsRows(
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            KSelectRow<UnlockLandingView>(
+              key: const Key('settings-unlock-landing'),
+              fill: Colors.transparent,
+              title: '解锁后默认打开',
+              value: projection.unlockLanding,
+              options: kUnlockLandingOptions,
+              onChanged: busy ? null : onUnlockLanding,
+            ),
+            Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                ui.settingsRowPadding.resolve(Directionality.of(context)).left,
+                0,
+                ui.settingsRowPadding.resolve(Directionality.of(context)).right,
+                KSpace.sm,
+              ),
+              child: Text(
+                '仅保存在本地应用设置中，不会修改密码库文件；上次停留仅记录全部、收藏或二次验证码。',
+                style: ui.style(
+                  ui.type.caption,
+                  color: ui.colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 
   Widget _choiceGrid(BuildContext context, int columns, List<Widget> children) {
     final direction = Directionality.of(context);

@@ -367,6 +367,7 @@ class _ShowcaseWorkspaceApi extends CredentialsFixture {
   @override
   WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) =>
       WorkspaceStartView(
+        totpEntries: 0,
         session: 'showcase-session',
         groups: _showcaseGroups,
         recycleGroups: const [],
@@ -386,6 +387,7 @@ class _ShowcaseWorkspaceApi extends CredentialsFixture {
     required bool descending,
     String? selectedId,
   }) => BrowsePageView(
+    totpEntries: 0,
     inRecycle: false,
     groups: const [],
     entries: [for (final idx in _orderedShowcaseEntries) _showcaseEntries[idx]],
@@ -404,6 +406,7 @@ class _ShowcaseWorkspaceApi extends CredentialsFixture {
   }) {
     if (id == 'github') {
       return const EntryDetailView(
+        totpOnly: false,
         id: 'github',
         fields: [
           FieldViewDto(
@@ -452,6 +455,7 @@ class _ShowcaseWorkspaceApi extends CredentialsFixture {
       orElse: () => _showcaseEntries.first,
     );
     return EntryDetailView(
+      totpOnly: false,
       id: row.id,
       fields: [
         FieldViewDto(
@@ -492,6 +496,9 @@ class _ShowcaseWorkspaceApi extends CredentialsFixture {
     required String id,
   }) => id == 'github'
       ? TotpCodeView(
+          digits: 6,
+          nextCode: '654321',
+          period: 30,
           code: '482619',
           validUntilMs: PlatformInt64Util.from(
             DateTime.now().millisecondsSinceEpoch + 19000,

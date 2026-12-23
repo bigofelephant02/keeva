@@ -86,6 +86,7 @@ class _Phase1MockApi implements RustLibApi {
   WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) =>
       startReply ??
       const WorkspaceStartView(
+        totpEntries: 0,
         session: 's1',
         groups: GroupNodeView(
           id: 'root',
@@ -129,6 +130,7 @@ class _Phase1MockApi implements RustLibApi {
   }) =>
       onBrowse?.call(scope, query, order, descending, selectedId) ??
       const BrowsePageView(
+        totpEntries: 0,
         groups: [],
         entries: [],
         total: 0,
@@ -170,7 +172,13 @@ class _Phase1MockApi implements RustLibApi {
     required String session,
     required String id,
   }) =>
-      detailReply ?? EntryDetailView(id: id, fields: const [], tags: const []);
+      detailReply ??
+      EntryDetailView(
+        totpOnly: false,
+        id: id,
+        fields: const [],
+        tags: const [],
+      );
 
   @override
   RevealedFieldView crateApiWorkspaceWorkspaceReveal({
@@ -212,7 +220,12 @@ class _Phase1MockApi implements RustLibApi {
     required String versionId,
   }) =>
       detailReply ??
-      EntryDetailView(id: versionId, fields: const [], tags: const []);
+      EntryDetailView(
+        totpOnly: false,
+        id: versionId,
+        fields: const [],
+        tags: const [],
+      );
 
   @override
   Future<WorkspaceAttachmentPreviewView?>
@@ -487,6 +500,7 @@ void main() {
       final e2 = _entry(id: 'e2', favorite: true);
       var e1Fav = false;
       api.onBrowse = (_, _, _, _, selectedId) => BrowsePageView(
+        totpEntries: 0,
         groups: const [],
         entries: [
           _entry(id: 'e1', favorite: e1Fav),
@@ -538,6 +552,7 @@ void main() {
       'computes saved entry list index and single-jump scroll offset cleanly',
       () {
         final page = BrowsePageView(
+          totpEntries: 0,
           groups: const [
             GroupNodeView(
               id: 'g-sub',
@@ -802,6 +817,7 @@ void main() {
             DateTime(2026, 7, 15, 10, 0).millisecondsSinceEpoch ~/ 1000;
         final openedRequests = <StructureRequest>[];
         final page = BrowsePageView(
+          totpEntries: 0,
           groups: const [],
           entries: [
             _entry(
@@ -1099,7 +1115,13 @@ void main() {
         await t.pumpWidget(
           _appShellHarness(
             TotpRow(
-              code: TotpCodeView(code: '123456', validUntilMs: now + 2500),
+              code: TotpCodeView(
+                digits: 6,
+                nextCode: '654321',
+                period: 30,
+                code: '123456',
+                validUntilMs: now + 2500,
+              ),
               nowMs: () => now,
               onCopy: () async {
                 copied++;
@@ -1143,6 +1165,7 @@ void main() {
       addTearDown(host.dispose);
 
       api.detailReply = const EntryDetailView(
+        totpOnly: false,
         id: 'e1',
         fields: [
           FieldViewDto(
@@ -1248,6 +1271,7 @@ void main() {
         api.onBrowse = (scope, query, order, descending, selectedId) {
           if (scope.kind == ScopeKindView.group && scope.value == 'g-target') {
             return BrowsePageView(
+              totpEntries: 0,
               groups: const [],
               entries: entries,
               total: entries.length,
@@ -1262,6 +1286,7 @@ void main() {
             );
           }
           return const BrowsePageView(
+            totpEntries: 0,
             groups: [],
             entries: [],
             total: 0,
@@ -1412,6 +1437,7 @@ void main() {
 
         api.onBrowse = (scope, query, order, descending, selectedId) =>
             BrowsePageView(
+              totpEntries: 0,
               groups: const [],
               entries: [_entry(id: 'e1', title: 'Alpha')],
               total: 1,
@@ -1487,6 +1513,9 @@ void main() {
         expect(find.byKey(const Key('workspace-related-card')), findsNothing);
 
         api.totpReply = TotpCodeView(
+          digits: 6,
+          nextCode: '654321',
+          period: 30,
           code: '654321',
           validUntilMs: DateTime.now().millisecondsSinceEpoch + 30000,
         );

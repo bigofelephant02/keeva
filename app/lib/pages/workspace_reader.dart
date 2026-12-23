@@ -21,7 +21,7 @@ class WorkspaceReader extends StatefulWidget {
     required this.session,
     required this.entry,
     required this.host,
-    required this.onFavorite,
+    this.onFavorite,
     required this.favorite,
     required this.onMedia,
     required this.hideRevealed,
@@ -35,7 +35,7 @@ class WorkspaceReader extends StatefulWidget {
   final String session;
   final BrowseEntryView entry;
   final EffectHost host;
-  final VoidCallback onFavorite;
+  final VoidCallback? onFavorite;
   final bool favorite, hideRevealed;
   final ValueChanged<ReaderMediaRequest> onMedia;
   final VoidCallback? onBack;
@@ -105,7 +105,7 @@ class _WorkspaceReaderState extends State<WorkspaceReader> {
           StructureRequest.entry(StructureIntentKindView.restore, entry.id),
         ),
       ),
-    if (!entry.recycled)
+    if (!entry.recycled && widget.onFavorite != null)
       KIconAction(
         key: const Key('workspace-favorite'),
         label: widget.favorite ? '取消收藏' : '收藏条目',
@@ -188,6 +188,23 @@ class _WorkspaceReaderState extends State<WorkspaceReader> {
                       onOpen: widget.onMedia,
                       clock: widget.clock,
                     ),
+                    if (detail.totpOnly && widget.onEdit != null)
+                      Container(
+                        key: const Key('workspace-reader-totp-only-hint'),
+                        margin: const EdgeInsets.only(top: KSpace.sm),
+                        padding: const EdgeInsets.all(KSpace.md),
+                        decoration: BoxDecoration(
+                          color: ui.colors.container,
+                          borderRadius: BorderRadius.circular(KRadius.control),
+                        ),
+                        child: Text(
+                          '仅包含二次验证码，随时可点『编辑』补充密码和网址。',
+                          style: ui.style(
+                            ui.type.caption,
+                            color: ui.colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                     if (modifiedDate != null)
                       _buildModifiedDate(ui, modifiedDate),
                   ],

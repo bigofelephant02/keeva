@@ -70,14 +70,14 @@ class _DraftMockApi extends Fake implements RustLibApi {
   @override
   TotpPreviewView crateApiWorkspaceDraftWorkspacePreviewDraftTotpManual({
     required String session,
-    required String revision,
+    String? revision,
     required String input,
   }) => totpPreview!();
 
   @override
   TotpPreviewView crateApiWorkspaceDraftWorkspaceRefreshDraftTotpPreview({
     required String session,
-    required String revision,
+    String? revision,
     required BigInt candidate,
   }) => totpRefresh!(candidate);
 

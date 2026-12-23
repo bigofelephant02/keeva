@@ -29,6 +29,7 @@ class WorkspaceListModel {
     this.query = '',
     this.undoState,
     this.refreshToken,
+    this.clock,
   });
 
   final String? session;
@@ -48,6 +49,7 @@ class WorkspaceListModel {
   final String query;
   final StructureUndoStateView? undoState;
   final Object? refreshToken;
+  final DateTime Function()? clock;
 }
 
 class WorkspaceListControls {
@@ -79,6 +81,8 @@ class WorkspaceListActions {
     required this.onSelectEntry,
     required this.onNavigateScope,
     required this.onBeginNewEntry,
+    this.onBeginNewTotp,
+    this.onCopyTotp,
     required this.onOpenStructure,
     required this.onSubmitUndo,
     required this.onRetry,
@@ -93,6 +97,8 @@ class WorkspaceListActions {
   final ValueChanged<BrowseEntryView> onSelectEntry;
   final void Function(BrowseScopeView scope, {bool drill}) onNavigateScope;
   final VoidCallback onBeginNewEntry;
+  final VoidCallback? onBeginNewTotp;
+  final Future<List<EventView>> Function(String entryId)? onCopyTotp;
   final ValueChanged<StructureRequest> onOpenStructure;
   final void Function(BigInt reference, StructureUndoDirectionView direction)
   onSubmitUndo;
@@ -113,6 +119,7 @@ class WorkspaceNavigationModel {
     this.tags = const [],
     this.writeRestriction,
     this.totalEntries,
+    this.totpEntries,
   });
 
   final BrowseScopeView scope;
@@ -126,6 +133,7 @@ class WorkspaceNavigationModel {
   final List<String> tags;
   final WriteRestrictionView? writeRestriction;
   final int? totalEntries;
+  final int? totpEntries;
 }
 
 class WorkspaceNavigationControls {

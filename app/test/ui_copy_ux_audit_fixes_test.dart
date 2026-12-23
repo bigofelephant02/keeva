@@ -148,6 +148,7 @@ class _AuditTestApi extends WorkspaceDraftFixture {
     final base = super.crateApiVaultSettingsProjection();
     if (!useBlockReasonOverride) return base;
     return SettingsProjectionView(
+      unlockLanding: UnlockLandingView.all,
       colorStyle: base.colorStyle,
       appearanceMode: base.appearanceMode,
       surfaceMaterial: base.surfaceMaterial,

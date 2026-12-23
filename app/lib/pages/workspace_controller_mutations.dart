@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/session_views.dart';
+import '../src/rust/api/totp.dart';
+import '../src/rust/api/vault.dart';
 import '../src/rust/api/workspace.dart';
 import '../src/rust/api/workspace_draft.dart';
 import '../src/rust/api/workspace_save.dart';
@@ -176,6 +178,7 @@ class WorkspaceMutationCoordinator {
     _browse.cancelSearchDebounce();
     _store.searchFocus.unfocus();
     try {
+      _store.autofocusDraftTitle = false;
       _store.draft = workspaceBeginDraft(
         session: start.session,
         entryId: entryId,
@@ -192,8 +195,49 @@ class WorkspaceMutationCoordinator {
     }
   }
 
+  Future<void> beginTotpAdd() async {
+    final start = _store.start;
+    if (start == null || !_store.canWrite || _store.inRecycle) return;
+    if (_store.draft != null && (!await leaveDraft() || _store.disposed)) {
+      return;
+    }
+    _browse.cancelSearchDebounce();
+    _store.searchFocus.unfocus();
+    _store.onCloseDrawer?.call();
+    panels.openTotpSetup();
+    _store.onNotify();
+  }
+
+  void closeTotpSetup({bool restoreFocus = true}) {
+    panels.closeTotpSetup();
+    _store.onNotify();
+    if (restoreFocus) {
+      restoreWorkspaceFocus(
+        _store.newEntryFocus,
+        isDisposed: () => _store.disposed,
+      );
+    }
+  }
+
+  void openDraftFromTotp(DraftView draft) {
+    panels.closeTotpSetup();
+    final titleEmpty = draft.fields
+        .where((field) => field.role == FieldRoleView.title)
+        .every((field) => field.value.trim().isEmpty);
+    _store.draft = draft;
+    _store.autofocusDraftTitle = titleEmpty;
+    _store.onNotify();
+  }
+
+  Future<List<EventView>> copyTotp(String entryId) async {
+    final session = _store.activeSession;
+    if (session == null) return const [];
+    return _store.host.run(workspaceCopyTotp(session: session, id: entryId));
+  }
+
   void closeDraft(DraftView draft, {bool restoreFocus = true}) {
     _store.draft = null;
+    _store.autofocusDraftTitle = false;
     _store.onNotify();
     if (!restoreFocus) return;
     final origin = draft.entryId == null

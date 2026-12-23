@@ -106,12 +106,6 @@ class _TotpRowState extends State<TotpRow> with WidgetsBindingObserver {
     List<FontFeature> tabular,
   ) {
     final colors = ui.colors;
-    final codeStyle = ui
-        .style(KTypeTokens.totpCode)
-        .copyWith(
-          fontFeatures: tabular,
-          letterSpacing: KTypeTokens.totpCodeSpacing,
-        );
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: KSpace.sm,
@@ -123,21 +117,47 @@ class _TotpRowState extends State<TotpRow> with WidgetsBindingObserver {
           colors.onTealC,
         ),
         Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('验证码', style: labelStyle),
-              ValueListenableBuilder<int>(
-                valueListenable: _countdown,
-                builder: (_, _, _) => Text(
-                  formatTotpCode(
-                    widget.code.code,
-                    remainingMs: _countdown.remainingMs,
+          child: ValueListenableBuilder<int>(
+            valueListenable: _countdown,
+            builder: (_, _, _) {
+              final remaining = _countdown.remainingSeconds;
+              final urgent = isTotpUrgent(remaining, widget.code.period);
+              final codeStyle = ui
+                  .style(
+                    KTypeTokens.totpCode,
+                    color: urgent ? colors.error : colors.onSurface,
+                  )
+                  .copyWith(
+                    fontFeatures: tabular,
+                    letterSpacing: KTypeTokens.totpCodeSpacing,
+                  );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('验证码 · ${widget.code.period} 秒刷新', style: labelStyle),
+                  Text(
+                    formatTotpCode(
+                      widget.code.code,
+                      remainingMs: _countdown.remainingMs,
+                    ),
+                    style: codeStyle,
                   ),
-                  style: codeStyle,
-                ),
-              ),
-            ],
+                  if (urgent)
+                    Text(
+                      '下一组 ${formatTotpCode(widget.code.nextCode)}',
+                      key: const Key('workspace-reader-totp-next'),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: ui
+                          .style(
+                            ui.type.caption,
+                            color: colors.onSurfaceVariant,
+                          )
+                          .copyWith(fontFeatures: tabular),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ],
@@ -148,23 +168,17 @@ class _TotpRowState extends State<TotpRow> with WidgetsBindingObserver {
     mainAxisSize: MainAxisSize.min,
     spacing: KSpace.sm,
     children: [
-      Flexible(
-        child: Stack(
-          alignment: AlignmentDirectional.centerEnd,
-          children: [
-            ExcludeSemantics(
-              child: Opacity(
-                opacity: 0,
-                child: Text('剩 000 秒', style: timerStyle),
-              ),
-            ),
-            ValueListenableBuilder<int>(
-              valueListenable: _countdown,
-              builder: (_, _, _) =>
-                  Text('剩 ${_countdown.remainingSeconds} 秒', style: timerStyle),
-            ),
-          ],
-        ),
+      ValueListenableBuilder<int>(
+        valueListenable: _countdown,
+        builder: (_, _, _) {
+          final remaining = _countdown.remainingSeconds;
+          return KTotpRing(
+            remainingSeconds: remaining,
+            period: widget.code.period,
+            urgent: isTotpUrgent(remaining, widget.code.period),
+            size: KControlShared.totpRingLarge,
+          );
+        },
       ),
       ReaderCopyAction(
         actionKey: const Key('workspace-copy-totp'),

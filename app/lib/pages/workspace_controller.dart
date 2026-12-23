@@ -92,6 +92,7 @@ class WorkspaceController extends ChangeNotifier {
   bool get selectionFavorite => _store.selectionFavorite;
   bool get tagSheet => _mutations.panels.tagSheet;
   bool get generatorOpen => _mutations.panels.generatorOpen;
+  bool get totpSetupOpen => _mutations.panels.totpSetupOpen;
   ReaderMediaRequest? get readerMedia => _mutations.panels.readerMedia;
   StructureRequest? get structureRequest => _mutations.panels.structureRequest;
   SaveBlockKindView? get saveBlock => _store.saveBlock;
@@ -101,6 +102,7 @@ class WorkspaceController extends ChangeNotifier {
   Object get readerRefresh => _store.readerRefresh;
   String? get savedEntryId => _store.savedEntryId;
   DraftView? get draft => _store.draft;
+  bool get autofocusDraftTitle => _store.autofocusDraftTitle;
 
   Listenable get navigationListenable => _panes.navigationListenable;
   Listenable get listListenable => _panes.listListenable;
@@ -125,6 +127,7 @@ class WorkspaceController extends ChangeNotifier {
   WorkspacePaneSnapshot _paneSnapshot() => _store.toPaneSnapshot(
     tagSheet: tagSheet,
     generatorOpen: generatorOpen,
+    totpSetupOpen: totpSetupOpen,
     readerMedia: readerMedia,
     structureRequest: structureRequest,
     undoState: currentUndoState(),
@@ -203,6 +206,17 @@ class WorkspaceController extends ChangeNotifier {
 
   Future<void> beginDraft({String? entryId}) =>
       _mutations.beginDraft(entryId: entryId);
+
+  Future<void> beginTotpAdd() => _mutations.beginTotpAdd();
+
+  void closeTotpSetup({bool restoreFocus = true}) =>
+      _mutations.closeTotpSetup(restoreFocus: restoreFocus);
+
+  void openDraftFromTotp(DraftView draft) =>
+      _mutations.openDraftFromTotp(draft);
+
+  Future<List<EventView>> copyTotp(String entryId) =>
+      _mutations.copyTotp(entryId);
 
   void closeDraft(DraftView draft, {bool restoreFocus = true}) =>
       _mutations.closeDraft(draft, restoreFocus: restoreFocus);

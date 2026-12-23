@@ -102,6 +102,7 @@ class _FakeApi implements RustLibApi {
   @override
   SettingsProjectionView crateApiVaultSettingsProjection() =>
       SettingsProjectionView(
+        unlockLanding: UnlockLandingView.all,
         colorStyle: style,
         appearanceMode: mode,
         surfaceMaterial: material,
@@ -211,6 +212,7 @@ class _FakeApi implements RustLibApi {
   WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) {
     workspaceReads++;
     return WorkspaceStartView(
+      totpEntries: 0,
       session: session,
       groups: const GroupNodeView(
         id: 'root',

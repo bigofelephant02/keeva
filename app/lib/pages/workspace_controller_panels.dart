@@ -19,6 +19,7 @@ void restoreWorkspaceFocus(
 class WorkspacePanelCoordinator {
   bool tagSheet = false;
   bool generatorOpen = false;
+  bool totpSetupOpen = false;
   ReaderMediaRequest? readerMedia;
   StructureRequest? structureRequest;
   FocusNode? _structureOrigin;
@@ -28,6 +29,7 @@ class WorkspacePanelCoordinator {
   bool get hasPanel =>
       tagSheet ||
       generatorOpen ||
+      totpSetupOpen ||
       readerMedia != null ||
       structureRequest != null;
 
@@ -43,6 +45,14 @@ class WorkspacePanelCoordinator {
 
   void openGenerator() {
     generatorOpen = true;
+  }
+
+  void openTotpSetup() {
+    totpSetupOpen = true;
+  }
+
+  void closeTotpSetup() {
+    totpSetupOpen = false;
   }
 
   void openDraftGenerator(FocusNode origin) {

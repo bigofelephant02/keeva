@@ -207,6 +207,17 @@ class AppSettingsCoordinator extends ChangeNotifier {
     await _savePreference(() => setIconPack(pack: pack), onFailure: onFailure);
   }
 
+  Future<void> changeUnlockLanding(
+    UnlockLandingView landing, {
+    required VoidCallback onFailure,
+  }) async {
+    if (_snapshot.projection.unlockLanding == landing) return;
+    await _savePreference(
+      () => setUnlockLanding(landing: landing),
+      onFailure: onFailure,
+    );
+  }
+
   Future<void> changeIdleTimeout(
     IdleTimeoutView timeout, {
     required VoidCallback onFailure,

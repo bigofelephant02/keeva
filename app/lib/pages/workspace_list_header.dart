@@ -176,6 +176,32 @@ class WorkspaceListHeader extends StatelessWidget {
   }
 
   Widget? _buildPrimaryAction(bool empty, bool compact, BrowseScopeView scope) {
+    if (scope.kind == ScopeKindView.totp) {
+      if (!model.canWrite || actions.onBeginNewTotp == null) return null;
+      if (compact) {
+        return KIconAction(
+          key: const Key('workspace-add-totp'),
+          style: KIconActionStyle.liquidToolbar,
+          focusNode: controls.newEntryFocus,
+          glyph: Glyph.plus,
+          label: '添加验证码',
+          onPressed: actions.onBeginNewTotp,
+        );
+      }
+      return KTooltip(
+        message: '添加验证码',
+        child: KButton(
+          '添加验证码',
+          key: const Key('workspace-add-totp'),
+          focusNode: controls.newEntryFocus,
+          glyph: Glyph.plus,
+          kind: KButtonKind.tonal,
+          invertOnHover: true,
+          layout: KButtonLayout.compact,
+          onPressed: actions.onBeginNewTotp,
+        ),
+      );
+    }
     if (model.canWrite && !inRecycle && !compact) {
       return KTooltip(
         message: '新建条目',
@@ -264,8 +290,10 @@ class WorkspaceListHeader extends StatelessWidget {
               size: ui.metrics.buttonIcon,
               color: c.onSurfaceVariant,
             ),
-            hint: '搜索条目',
-            semanticLabel: '搜索条目',
+            hint: model.scope.kind == ScopeKindView.totp ? '搜索二次验证码' : '搜索条目',
+            semanticLabel: model.scope.kind == ScopeKindView.totp
+                ? '搜索二次验证码'
+                : '搜索条目',
             onChanged: actions.onQueryChanged,
             onSubmitted: (_) => controls.searchFocus.unfocus(),
             trailing: ValueListenableBuilder<TextEditingValue>(

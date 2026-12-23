@@ -234,6 +234,9 @@ void main() {
               ),
               TotpRow(
                 code: TotpCodeView(
+                  digits: 6,
+                  nextCode: '654321',
+                  period: 30,
                   code: '123456',
                   validUntilMs: now.millisecondsSinceEpoch + 30000,
                 ),
@@ -245,7 +248,8 @@ void main() {
         ),
       );
 
-      expect(find.text('验证码'), findsNWidgets(2));
+      expect(find.text('验证码'), findsOneWidget);
+      expect(find.text('验证码 · 30 秒刷新'), findsOneWidget);
       expect(find.text('一次性验证码'), findsNothing);
       final removeAction = t.widget<KIconAction>(
         find.byWidgetPredicate(

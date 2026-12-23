@@ -1267,6 +1267,7 @@ abstract final class KDurations {
   static const errorToast = Duration(milliseconds: 6000);
   static const actionToast = Duration(milliseconds: 8000);
   static const fieldCopied = Duration(milliseconds: 1200);
+  static const totpCopied = Duration(milliseconds: 1500);
   static const press = Duration(milliseconds: 140);
   static const splashHold = Duration(milliseconds: 180);
   static const logoTravel = Duration(milliseconds: 450);
@@ -1312,6 +1313,8 @@ abstract final class KControlShared {
   static const double tonalFace = 32.0;
   static const double selectFace = 32.0;
   static const double circleFace = 30.0;
+  static const double totpRing = 28.0;
+  static const double totpRingLarge = 32.0;
   static const double numberFieldWidth = 78.0;
   static const double tooltipPadV = 8.0;
   static const double tooltipPadH = 12.0;
@@ -1418,6 +1421,8 @@ abstract final class KTypeTokens {
   static const entrySubtitle = KTypeRole(14.0, 20.0, FontWeight.w400);
   static const confirmSubject = KTypeRole(15.0, 22.0, FontWeight.w500);
   static const totpCode = KTypeRole(19.0, 26.0, FontWeight.w600);
+  static const totpListCode = KTypeRole(18.0, 24.0, FontWeight.w600);
+  static const totpRingLabel = KTypeRole(10.0, 12.0, FontWeight.w600);
   static const settingsCategory = KTypeRole(14.0, 20.3, FontWeight.w500);
   static const settingsCategoryGroup = KTypeRole(12.0, 17.4, FontWeight.w500);
   static const settingsSection = KTypeRole(13.0, 18.0, FontWeight.w500);
