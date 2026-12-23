@@ -145,12 +145,12 @@ class WorkspaceState extends State<Workspace> implements WorkspaceMenuPort {
     });
   }
 
-  void _showToast(String message, {bool isError = false}) {
+  void _showToast(String message, {bool isError = false, KToastTone? tone}) {
     if (!mounted) return;
     showToast(
       context,
       message,
-      tone: isError ? KToastTone.error : KToastTone.success,
+      tone: tone ?? (isError ? KToastTone.error : KToastTone.success),
     );
   }
 

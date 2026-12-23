@@ -134,8 +134,6 @@ class PasskeyOriginSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    final c = ui.colors;
     final packageName = appId?.trim() ?? '';
     return SettingsSection(
       title: '请求来源',
@@ -154,18 +152,11 @@ class PasskeyOriginSummaryCard extends StatelessWidget {
             ),
           if (!originVerifiedByBrowser)
             Padding(
-              key: const Key('passkey-origin-unverified-warning'),
               padding: const EdgeInsets.all(KSpace.md),
-              child: Container(
-                padding: const EdgeInsets.all(KSpace.sm),
-                decoration: BoxDecoration(
-                  color: c.orangeC,
-                  borderRadius: BorderRadius.circular(KRadius.control),
-                ),
-                child: Text(
-                  '原生应用来源：$originLabel。请核对上方应用包名与网站域名是否可信后再继续',
-                  style: ui.style(ui.type.caption, color: c.onOrangeC),
-                ),
+              child: KNotice(
+                key: const Key('passkey-origin-unverified-warning'),
+                tone: KNoticeTone.warning,
+                body: '原生应用来源：$originLabel。请核对上方应用包名与网站域名是否可信后再继续',
               ),
             ),
         ],

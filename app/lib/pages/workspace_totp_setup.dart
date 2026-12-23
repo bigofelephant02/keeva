@@ -50,6 +50,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
   TotpSetupErrorView? _persistentError;
   TotpSetupSourceView? _lastSource;
   String? _inputError;
+  String? _inlineError;
   VoidCallback? _releaseDrop;
   FocusNode? _sourceFocus;
   int _flight = 0;
@@ -127,6 +128,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     _busy = false;
     _persistentError = null;
     _inputError = null;
+    _inlineError = null;
     _input.clear();
     if (manual != null) _manual = manual;
   }
@@ -173,9 +175,9 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     KStatusToast.dismiss(context);
   }
 
-  void _showErrorToast(String message) {
+  void _showInlineError(String message) {
     if (!mounted || _closed) return;
-    KStatusToast.show(context, message, tone: KToastTone.error);
+    setState(() => _inlineError = message);
   }
 
   bool _owns(int flight, String? revision) =>
@@ -191,6 +193,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
       _preview = null;
       _persistentError = null;
       _inputError = null;
+      _inlineError = null;
       _input.clear();
     });
   }
@@ -355,6 +358,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
       _preview = preview;
       _persistentError = null;
       _inputError = null;
+      _inlineError = null;
     });
     _countdown.restart(preview.validUntilMs.toInt());
     if (focusConfirm) {
@@ -376,12 +380,14 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
       _preview = null;
       _persistentError = persistent ? error : null;
       _inputError = manualInvalid ? totpSetupErrorText(error, source) : null;
+      _inlineError = (!persistent && !manualInvalid)
+          ? totpSetupErrorText(error, source)
+          : null;
       _manual = manualInvalid;
     });
     if (manualInvalid) {
       _focus.input.requestFocus();
     } else if (!persistent) {
-      _showErrorToast(totpSetupErrorText(error, source));
       _restoreSourceFocus();
     }
   }
@@ -446,7 +452,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
           _preview = null;
           _busy = false;
         });
-        _showErrorToast(draftIssueText(error.kind));
+        _showInlineError(draftIssueText(error.kind));
       }
     } on TotpSetupErrorView catch (error) {
       _fail(error, preview.source);
@@ -466,6 +472,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     persistentError: _persistentError,
     lastSource: _lastSource,
     inputError: _inputError,
+    inlineError: _inlineError,
     inputController: _input,
     inputFocus: _focus.input,
     confirmFocus: _focus.confirm,

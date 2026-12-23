@@ -228,6 +228,7 @@ class TotpSetupSources extends StatelessWidget {
       Wrap(
         spacing: KSpace.sm,
         runSpacing: KSpace.sm,
+        alignment: WrapAlignment.spaceBetween,
         children: [
           KButton(
             Theme.of(context).platform == TargetPlatform.macOS
@@ -280,29 +281,13 @@ class TotpSetupPersistentMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ui = KUi.of(context);
     final permission = error == TotpSetupErrorView.screenPermissionDenied;
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        key: Key(
-          permission ? 'workspace-totp-permission' : 'workspace-totp-guard',
-        ),
-        padding: const EdgeInsets.all(KSpace.md),
-        decoration: BoxDecoration(
-          color: permission ? ui.colors.orangeC : ui.colors.errorContainer,
-          borderRadius: BorderRadius.circular(KRadius.control),
-        ),
-        child: Text(
-          totpSetupErrorText(error, source),
-          style: ui.style(
-            ui.type.body,
-            color: permission
-                ? ui.colors.onOrangeC
-                : ui.colors.onErrorContainer,
-          ),
-        ),
+    return KNotice(
+      key: Key(
+        permission ? 'workspace-totp-permission' : 'workspace-totp-guard',
       ),
+      tone: permission ? KNoticeTone.warning : KNoticeTone.error,
+      body: totpSetupErrorText(error, source),
     );
   }
 }
@@ -321,6 +306,7 @@ class TotpSetupPanel extends StatelessWidget {
     required this.persistentError,
     required this.lastSource,
     required this.inputError,
+    this.inlineError,
     required this.inputController,
     required this.inputFocus,
     required this.confirmFocus,
@@ -341,6 +327,7 @@ class TotpSetupPanel extends StatelessWidget {
   final TotpSetupErrorView? persistentError;
   final TotpSetupSourceView? lastSource;
   final String? inputError;
+  final String? inlineError;
   final TextEditingController inputController;
   final FocusNode inputFocus, confirmFocus;
   final Widget sources;
@@ -372,10 +359,10 @@ class TotpSetupPanel extends StatelessWidget {
   );
 
   Widget? _buildFooter(bool compact) {
-    if (compact && preview == null && !manual) {
-      return KButton('取消', capsule: true, onPressed: onClose);
-    }
     final active = preview;
+    if (active == null && !manual) {
+      return null;
+    }
     return Wrap(
       alignment: WrapAlignment.end,
       spacing: KSpace.sm,
@@ -471,7 +458,13 @@ class TotpSetupPanel extends StatelessWidget {
         ),
       ],
       if (persistentError case final error?)
-        TotpSetupPersistentMessage(error: error, source: lastSource),
+        TotpSetupPersistentMessage(error: error, source: lastSource)
+      else if (inlineError case final message?)
+        KNotice(
+          key: const Key('workspace-totp-inline-error'),
+          tone: KNoticeTone.error,
+          body: message,
+        ),
       if (!compact && _canReselect)
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -505,12 +498,14 @@ class TotpSetupPanel extends StatelessWidget {
         compact: compact,
         title: hasTotp ? '更换验证码' : '设置验证码',
         leading: compact && _canReselect
-            ? KIconAction(
-                key: const Key('workspace-totp-reselect'),
-                label: '重新选择',
-                glyph: Glyph.back,
-                style: KIconActionStyle.liquidToolbar,
-                onPressed: busy ? null : onReselect,
+            ? KPageHeader.opticalLeading(
+                child: KIconAction(
+                  key: const Key('workspace-totp-reselect'),
+                  label: '重新选择',
+                  glyph: Glyph.back,
+                  style: KIconActionStyle.standard,
+                  onPressed: busy ? null : onReselect,
+                ),
               )
             : null,
         closeKey: const Key('workspace-totp-close'),

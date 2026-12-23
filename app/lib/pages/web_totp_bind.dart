@@ -46,6 +46,7 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
   late WebTotpBindView _view;
   late final StreamSubscription<void> _updates;
   String? _targetId;
+  String? _inlineError;
   bool _createNew = false;
   bool _overwrite = false;
   bool _crossSite = false;
@@ -154,8 +155,8 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
     }
   }
 
-  void _toast(String message) {
-    if (mounted) KStatusToast.show(context, message, tone: KToastTone.error);
+  void _showInlineError(String message) {
+    if (mounted) setState(() => _inlineError = message);
   }
 
   Future<void> _act(
@@ -167,15 +168,16 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
     setState(() {
       _busy = true;
       _saving = save;
+      _inlineError = null;
     });
     try {
       final events = await widget.host.run(action());
       if (!mounted) return;
       if (saveResult(events) case SaveEventView_Failed(:final issue)) {
-        _toast(draftSaveIssueText(issue));
+        _showInlineError(draftSaveIssueText(issue));
       }
     } on DraftSaveIssueView catch (issue) {
-      if (mounted) _toast(draftSaveIssueText(issue));
+      if (mounted) _showInlineError(draftSaveIssueText(issue));
     } on OpenErrorView {
       // Rust revoked this bind. The reload below closes the dialog.
     } finally {
@@ -283,6 +285,12 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
       '绑定网页验证码',
       [
         WebTotpSourceCard(view: _view),
+        if (_view.crossSiteIframe)
+          KNotice(
+            key: const Key('workspace-web-totp-cross-site-notice'),
+            tone: KNoticeTone.warning,
+            body: '二维码来自跨站嵌入页面（${_view.frameOrigin}），请确认来源可信后再绑定',
+          ),
         WebTotpCountdownPreview(view: _view, countdown: _countdown),
         WebTotpTargetSelector(
           entries: _view.entries,
@@ -329,9 +337,9 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
   (String, List<Widget>, List<Widget>) _readbackUncertainLayout() => (
     '保存结果待确认',
     [
-      WebTotpNoteBox(
-        text: webTotpErrorText(WebTotpBindErrorView.readbackUncertain),
-        error: true,
+      KNotice(
+        tone: KNoticeTone.warning,
+        body: webTotpErrorText(WebTotpBindErrorView.readbackUncertain),
       ),
     ],
     [
@@ -376,11 +384,17 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
   @override
   Widget build(BuildContext context) {
     final (title, body, actions) = _layout();
+    final canDismiss =
+        !_busy &&
+        (_view.phase is WebTotpBindPhaseView_PendingConfirm ||
+            _view.phase is WebTotpBindPhaseView_Completed ||
+            _view.phase is WebTotpBindPhaseView_Failed);
     final panel = Center(
       child: KDialogShell(
         key: const Key('workspace-web-totp-bind'),
         title: title,
-        showClose: false,
+        showClose: canDismiss,
+        onClose: canDismiss ? _escape : null,
         footer: actions.isEmpty
             ? null
             : Wrap(
@@ -392,7 +406,15 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: KSpace.md,
-          children: body,
+          children: [
+            if (_inlineError case final message?)
+              KNotice(
+                key: const Key('workspace-web-totp-inline-error'),
+                tone: KNoticeTone.error,
+                body: message,
+              ),
+            ...body,
+          ],
         ),
       ),
     );

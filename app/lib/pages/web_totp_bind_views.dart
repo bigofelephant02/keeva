@@ -41,26 +41,10 @@ class WebTotpNoteBox extends StatelessWidget {
   final bool error;
 
   @override
-  Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.all(KSpace.md),
-        decoration: BoxDecoration(
-          color: error ? ui.colors.errorContainer : ui.colors.orangeC,
-          borderRadius: BorderRadius.circular(KRadius.control),
-        ),
-        child: Text(
-          text,
-          style: ui.style(
-            ui.type.body,
-            color: error ? ui.colors.onErrorContainer : ui.colors.onOrangeC,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => KNotice(
+    tone: error ? KNoticeTone.error : KNoticeTone.warning,
+    body: text,
+  );
 }
 
 class WebTotpSourceCard extends StatelessWidget {

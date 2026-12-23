@@ -29,31 +29,13 @@ class WorkspaceListHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showDesktopAddTotp =
-        !model.compact &&
-        model.scope.kind == ScopeKindView.totp &&
-        model.canWrite &&
-        actions.onBeginNewTotp != null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildHeadingRow(context),
-        if (showDesktopAddTotp) ...[
-          const SizedBox(height: KSpace.sm),
-          KButton(
-            '添加验证码',
-            key: const Key('workspace-add-totp'),
-            focusNode: controls.newEntryFocus,
-            glyph: Glyph.plus,
-            kind: KButtonKind.tonal,
-            invertOnHover: true,
-            layout: KButtonLayout.form,
-            onPressed: actions.onBeginNewTotp,
-          ),
-        ],
         if (!inRecycle) ...[
-          SizedBox(height: showDesktopAddTotp ? KSpace.sm : KSpace.lg),
+          const SizedBox(height: KSpace.lg),
           _buildSearchSortRow(context),
         ],
       ],
@@ -161,7 +143,7 @@ class WorkspaceListHeader extends StatelessWidget {
   Widget _buildOfflinePill(KUi ui) {
     final c = ui.colors;
     return KMenuAnchor(
-      outerWidth: KPopover.sortWidth,
+      outerWidth: KPopover.infoWidth,
       menuChildren: [
         Padding(
           padding: const EdgeInsets.symmetric(
@@ -169,7 +151,7 @@ class WorkspaceListHeader extends StatelessWidget {
             vertical: KSpace.xs,
           ),
           child: Text(
-            '离线缓存（只读）· 无法连接远端，暂不可编辑',
+            '离线缓存（只读）\n无法连接远端，暂不可编辑',
             style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
           ),
         ),
@@ -188,32 +170,11 @@ class WorkspaceListHeader extends StatelessWidget {
             key: const Key('offline-pill'),
             behavior: HitTestBehavior.opaque,
             onTap: () => menu.isOpen ? menu.close() : menu.open(),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KControlShared.chipPadH,
-                vertical: KControlShared.chipPadV,
-              ),
-              decoration: BoxDecoration(
-                color: c.orangeC,
-                borderRadius: BorderRadius.circular(KRadius.pill),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: KSpace.xs,
-                children: [
-                  GlyphIcon(
-                    Glyph.wifiOff,
-                    size: KIconSize.sm,
-                    color: c.onOrangeC,
-                  ),
-                  Text(
-                    '离线',
-                    style: ui
-                        .style(ui.type.caption, color: c.onOrangeC)
-                        .copyWith(fontWeight: KTypeTokens.medium),
-                  ),
-                ],
-              ),
+            child: KStatusChip(
+              label: '离线',
+              tone: KStatusTone.warning,
+              glyph: Glyph.wifiOff,
+              pill: true,
             ),
           ),
         ),
@@ -306,8 +267,23 @@ class WorkspaceListHeader extends StatelessWidget {
 
   Widget? _buildPrimaryAction(bool empty, bool compact, BrowseScopeView scope) {
     if (scope.kind == ScopeKindView.totp) {
-      if (!compact || !model.canWrite || actions.onBeginNewTotp == null) {
+      if (!model.canWrite || actions.onBeginNewTotp == null) {
         return null;
+      }
+      if (!compact) {
+        return KTooltip(
+          message: '添加验证码',
+          child: KButton(
+            '添加',
+            key: const Key('workspace-add-totp'),
+            focusNode: controls.newEntryFocus,
+            glyph: Glyph.plus,
+            kind: KButtonKind.tonal,
+            invertOnHover: true,
+            layout: KButtonLayout.compact,
+            onPressed: actions.onBeginNewTotp,
+          ),
+        );
       }
       return KIconAction(
         key: const Key('workspace-add-totp'),

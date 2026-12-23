@@ -166,6 +166,7 @@ class TransferImportSection extends StatelessWidget {
             child: KRemoteStatus(
               key: const Key('transfer-import-disabled-notice'),
               message: _disabledMessage(),
+              tone: KNoticeTone.warning,
               error: false,
             ),
           );

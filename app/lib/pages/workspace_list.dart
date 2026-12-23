@@ -142,8 +142,7 @@ class _WorkspaceEntryListState extends State<WorkspaceEntryList> {
                     entries: page.entries,
                     query: query,
                     padding: EdgeInsets.only(
-                      bottom:
-                          (hasFooter ? KSpace.sm : KSpace.sm) + chrome.bottom,
+                      bottom: hasFooter ? KSpace.sm : KSpace.sm + chrome.bottom,
                     ),
                   )
                 : _buildListView(
@@ -168,75 +167,39 @@ class _WorkspaceEntryListState extends State<WorkspaceEntryList> {
       return WorkspaceMessage(_emptyMessage(query), retry: actions.onRetry);
     }
     if (query.isNotEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: KSpace.md,
-          children: [
-            WorkspaceMessage(_emptyMessage(query)),
-            if (isTotp)
-              Text(
-                '换个名称、账号或网址关键词试试。',
-                style: ui.style(
-                  ui.type.caption,
-                  color: ui.colors.onSurfaceVariant,
-                ),
-              ),
-            KButton(
-              '清除搜索',
-              key: const Key('workspace-empty-clear-search'),
-              kind: KButtonKind.tonal,
-              onPressed: actions.onClearQuery,
-            ),
-          ],
+      return KEmptyState(
+        title: _emptyMessage(query),
+        subtitle: isTotp ? '换个名称、账号或网址关键词试试。' : null,
+        action: KButton(
+          '清除搜索',
+          key: const Key('workspace-empty-clear-search'),
+          kind: KButtonKind.tonal,
+          onPressed: actions.onClearQuery,
         ),
       );
     }
     if (isTotp) {
       final canAdd = model.canWrite && actions.onBeginNewTotp != null;
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: KSpace.md,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(KSpace.md),
-              decoration: BoxDecoration(
-                color: ui.colors.tealC,
-                borderRadius: BorderRadius.circular(KRadius.entryDetail),
-              ),
-              child: IdentityGlyphIcon(
-                IdentityGlyph.timer,
-                color: ui.colors.onTealC,
-                size: KIconSize.lg,
-              ),
-            ),
-            Text(
-              '还没有二次验证码',
-              style: ui
-                  .style(ui.type.rowTitle, color: ui.colors.onSurface)
-                  .copyWith(fontWeight: KTypeTokens.semibold),
-            ),
-            Text(
-              model.canWrite
-                  ? '扫码、导入图片或粘贴密钥即可添加，也可以在现有登录条目中开启。'
-                  : '当前密码库为只读，无法新增条目。',
-              textAlign: TextAlign.center,
-              style: ui.style(
-                ui.type.caption,
-                color: ui.colors.onSurfaceVariant,
-              ),
-            ),
-            if (canAdd)
-              KButton(
+      return KEmptyState(
+        title: '还没有二次验证码',
+        subtitle: model.canWrite
+            ? '扫码、导入图片或粘贴密钥即可添加，也可以在现有登录条目中开启。'
+            : '当前密码库为只读，无法新增条目。',
+        iconFill: ui.colors.tealC,
+        icon: IdentityGlyphIcon(
+          IdentityGlyph.timer,
+          color: ui.colors.onTealC,
+          size: KIconSize.lg,
+        ),
+        action: canAdd
+            ? KButton(
                 '添加验证码',
                 key: const Key('workspace-totp-empty-add'),
                 glyph: Glyph.plus,
                 kind: KButtonKind.primary,
                 onPressed: actions.onBeginNewTotp,
-              ),
-          ],
-        ),
+              )
+            : null,
       );
     }
     return WorkspaceMessage(_emptyMessage(query));

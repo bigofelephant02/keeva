@@ -275,27 +275,9 @@ class WorkspaceMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GlyphIcon(
-            Glyph.empty,
-            color: ui.colors.onSurfaceVariant,
-            size: KIconSize.lg,
-          ),
-          const SizedBox(height: KSpace.md),
-          Text(
-            message,
-            style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
-          ),
-          if (retry != null) ...[
-            const SizedBox(height: KSpace.md),
-            KButton('重试', onPressed: retry),
-          ],
-        ],
-      ),
+    return KEmptyState(
+      title: message,
+      action: retry == null ? null : KButton('重试', onPressed: retry),
     );
   }
 }
@@ -316,7 +298,6 @@ class SaveBlockBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ui = KUi.of(context);
     final message = switch ((kind, onDiscard != null)) {
       (SaveBlockKindView.externalModification, true) => '密码库已被其他应用修改，当前内容未被覆盖。',
       (SaveBlockKindView.conflict, true) => '密码库版本冲突，当前内容未被覆盖。',
@@ -325,62 +306,24 @@ class SaveBlockBanner extends StatelessWidget {
       (SaveBlockKindView.conflict, false) => '密码库版本冲突。',
       (SaveBlockKindView.outcomeUncertain, false) => '无法确认上次保存是否成功。',
     };
-    return Container(
+    return KNotice(
       key: const Key('workspace-save-block'),
-      padding: const EdgeInsets.all(KSpace.md),
-      decoration: BoxDecoration(
-        color: ui.colors.orangeC,
-        borderRadius: BorderRadius.circular(KRadius.control),
-        border: Border.all(
-          color: MediaQuery.highContrastOf(context)
-              ? ui.colors.outlineStrong
-              : ui.colors.orange.withValues(alpha: KStateOpacity.selectionRim),
+      tone: KNoticeTone.warning,
+      body: onDiscard == null ? message : '$message可先复制内容，重新加载将放弃当前草稿。',
+      actions: [
+        KButton(
+          onDiscard == null ? '重新加载' : '加载最新版',
+          kind: KButtonKind.tonal,
+          busy: busy,
+          onPressed: busy ? null : onReload,
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: KSpace.sm,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: KSpace.sm,
-            children: [
-              GlyphIcon(
-                Glyph.error,
-                size: ui.metrics.buttonIcon,
-                color: ui.colors.onOrangeC,
-              ),
-              Expanded(
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    onDiscard == null ? message : '$message可先复制内容，重新加载将放弃当前草稿。',
-                    style: ui.style(ui.type.body, color: ui.colors.onOrangeC),
-                  ),
-                ),
-              ),
-            ],
+        if (onDiscard != null)
+          KButton(
+            '放弃修改',
+            kind: KButtonKind.danger,
+            onPressed: busy ? null : onDiscard,
           ),
-          Wrap(
-            spacing: KSpace.sm,
-            runSpacing: KSpace.sm,
-            children: [
-              KButton(
-                onDiscard == null ? '重新加载' : '加载最新版',
-                kind: KButtonKind.tonal,
-                busy: busy,
-                onPressed: busy ? null : onReload,
-              ),
-              if (onDiscard != null)
-                KButton(
-                  '放弃修改',
-                  kind: KButtonKind.danger,
-                  onPressed: busy ? null : onDiscard,
-                ),
-            ],
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

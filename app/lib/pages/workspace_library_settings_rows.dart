@@ -43,20 +43,30 @@ class LibrarySettingsFeedbackPanel extends StatelessWidget {
       onRetryPendingReadback,
       onRetrySave;
 
-  List<Widget> _recovery(
+  Widget _recovery(
     KUi ui,
     String text, {
+    LibraryFeedbackTone tone = LibraryFeedbackTone.error,
     String? btn,
     String? key,
     bool busy = false,
     VoidCallback? onPressed,
-  }) => [
-    librarySaveFeedback(ui, text),
-    if (btn != null && key != null)
-      libraryRecoveryAction(
-        KButton(btn, key: Key(key), busy: busy, onPressed: onPressed),
-      ),
-  ];
+  }) => librarySaveFeedback(
+    ui,
+    text,
+    tone: tone,
+    actions: [
+      if (btn != null && key != null)
+        KButton(
+          btn,
+          key: Key(key),
+          kind: KButtonKind.tonal,
+          layout: KButtonLayout.compact,
+          busy: busy,
+          onPressed: onPressed,
+        ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -85,22 +95,9 @@ class LibrarySettingsFeedbackPanel extends StatelessWidget {
           ),
         ),
       if (!writable && saveBlock == null)
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: KSpace.sm,
-            vertical: KSpace.xs,
-          ),
-          decoration: BoxDecoration(
-            color: ui.colors.orangeC,
-            borderRadius: BorderRadius.circular(KRadius.control),
-          ),
-          child: Text(
-            '当前密码库为只读模式，无法修改设置或密码',
-            style: ui.style(ui.type.caption, color: ui.colors.onOrangeC),
-          ),
-        ),
+        const KNotice(tone: KNoticeTone.warning, body: '当前密码库为只读模式，无法修改设置或密码'),
       if (saveBlock case final block?)
-        ..._recovery(
+        _recovery(
           ui,
           switch (block) {
             SaveBlockKindView.externalModification =>
@@ -109,27 +106,32 @@ class LibrarySettingsFeedbackPanel extends StatelessWidget {
             SaveBlockKindView.outcomeUncertain =>
               '无法确认上次保存是否成功，当前无法保存；请重新加载核对内容',
           },
+          tone: LibraryFeedbackTone.warning,
           btn: '重新加载',
           key: 'library-settings-reload',
           busy: reloading,
           onPressed: busy ? null : onReload,
         ),
       if (!showCredentials && pendingCredentialsReadback != null)
-        ..._recovery(
+        _recovery(
           ui,
           '上次修改的主密码与密钥文件尚未确认结果',
+          tone: LibraryFeedbackTone.warning,
           btn: onOpenCredentials != null ? '前往检查' : null,
           key: 'library-settings-open-credentials-readback',
           onPressed: busy ? null : onOpenCredentials,
         ),
       if (pending != null || issue != null)
-        ..._recovery(
+        _recovery(
           ui,
           pending != null
               ? draftSaveIssueText(DraftSaveIssueView.readbackUnavailable)
               : issue == DraftSaveIssueView.invalidHistoryLimit
               ? '请输入有效的历史版本上限（保留个数为正整数，大小上限为正数，留空表示不限）'
               : draftSaveIssueText(issue!),
+          tone: pending != null
+              ? LibraryFeedbackTone.warning
+              : LibraryFeedbackTone.error,
           btn: pending != null
               ? '检查保存结果'
               : (hasRetryEdit && editable ? '重试保存' : null),
@@ -145,12 +147,19 @@ class LibrarySettingsFeedbackPanel extends StatelessWidget {
         if ((credentialIssue ??
                 (pendingCredentialsReadback != null ? '暂时无法确认是否保存成功' : null))
             case final msg?)
-          librarySaveFeedback(ui, msg),
+          librarySaveFeedback(
+            ui,
+            msg,
+            tone: credentialIssue != null
+                ? LibraryFeedbackTone.error
+                : LibraryFeedbackTone.warning,
+          ),
     ];
     return items.isEmpty
         ? const SizedBox.shrink()
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: KSpace.sm,
             children: items,
           );
   }

@@ -353,20 +353,10 @@ class LibraryCredentialKeyFileField extends StatelessWidget {
             onPressed: editable ? onPickKeyFile : null,
           ),
           if (generating)
-            Container(
-              key: const Key('library-credentials-generate-note'),
-              padding: const EdgeInsets.symmetric(
-                horizontal: KSpace.md,
-                vertical: KSpace.sm,
-              ),
-              decoration: BoxDecoration(
-                color: ui.colors.tealC,
-                borderRadius: BorderRadius.circular(KRadius.notice),
-              ),
-              child: Text(
-                '取消不会删除此文件，请与密码库分开保管；此前生成的文件不会自动删除',
-                style: ui.style(ui.type.caption, color: ui.colors.onTealC),
-              ),
+            const KNotice(
+              key: Key('library-credentials-generate-note'),
+              tone: KNoticeTone.info,
+              body: '取消不会删除此文件，请与密码库分开保管；此前生成的文件不会自动删除',
             ),
         ],
       );
