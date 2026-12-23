@@ -2,14 +2,9 @@ import AppKit
 import Foundation
 
 protocol WindowChannelHost: AnyObject {
-  var isMainWindow: Bool { get }
   func setSecureInputActive(_ active: Bool) -> OSStatus?
   func updateMenuItems(references: [String: String], hiddenIds: Set<String>) -> Bool
-  func setStatusItem(_ arguments: Any?) -> Bool
   func activateMainWindow() -> Bool
-  func hideMainWindow() -> Bool
-  func requestApplicationTermination() -> Bool
-  func notifyStateChanged()
   func applyWindowPresentation(_ presentation: WindowPresentation) -> Bool
   func openSecondaryWindow(
     main: String,
@@ -20,11 +15,6 @@ protocol WindowChannelHost: AnyObject {
     reply: @escaping PlatformReply
   )
   func closeSecondaryWindow() -> Bool
-  func closeSecondaryWindows() -> Bool
-  func promptWindowClose(requestId: String, windowId: String, scope: String, reply: @escaping PlatformReply)
-  func hideSecondaryWindow(_ windowId: String) -> PlatformChannelError?
-  func restoreSecondaryWindows(_ windowIds: [String])
-  func completeTermination(closeWindowIds: [String], reply: @escaping PlatformReply)
   func currentWindowChromeMetrics() -> WindowChromeMetrics?
   func startWindowDrag()
   func performTitlebarDoubleClick()
@@ -59,10 +49,6 @@ final class WindowChannelHandler: PlatformMethodHandling {
     }
   }
 
-  func emitPeerStateChanged() {
-    _ = emitEvent?(["event": "stateChanged"])
-  }
-
   func emitWindowInsetsIfChanged() {
     guard let host, let metrics = host.currentWindowChromeMetrics() else { return }
     guard metrics != lastWindowChromeMetrics else { return }
@@ -74,12 +60,10 @@ final class WindowChannelHandler: PlatformMethodHandling {
   func handle(method: String, arguments: Any?, reply: @escaping PlatformReply) -> Bool {
     guard let host else { return false }
     switch method {
-    case "setSecureInputActive":
-      handleSetSecureInputActive(arguments, host: host, reply: reply)
-    case "setMenuItems":
-      handleSetMenuItems(arguments, host: host, reply: reply)
-    case "setStatusItem":
-      guard host.isMainWindow, host.setStatusItem(arguments) else {
+    case "openWindow":
+      handleOpenWindow(arguments, host: host, reply: reply)
+    case "closeWindow":
+      guard host.closeSecondaryWindow() else {
         reply(.failure(.invalidArgument))
         return true
       }
@@ -90,45 +74,6 @@ final class WindowChannelHandler: PlatformMethodHandling {
         return true
       }
       reply(.success(nil))
-    case "hideWindow":
-      guard host.hideMainWindow() else {
-        reply(.failure(.invalidArgument))
-        return true
-      }
-      reply(.success(nil))
-    case "requestApplicationTermination":
-      guard host.requestApplicationTermination() else {
-        reply(.failure(.unsupported))
-        return true
-      }
-      reply(.success(nil))
-    case "stateChanged":
-      host.notifyStateChanged()
-      reply(.success(nil))
-    case "setWindowPresentation":
-      handleSetWindowPresentation(arguments, host: host, reply: reply)
-    case "openWindow":
-      handleOpenWindow(arguments, host: host, reply: reply)
-    case "closeWindow":
-      guard host.closeSecondaryWindow() else {
-        reply(.failure(.invalidArgument))
-        return true
-      }
-      reply(.success(nil))
-    case "closeSecondaryWindows":
-      guard host.isMainWindow, host.closeSecondaryWindows() else {
-        reply(.failure(.unsupported))
-        return true
-      }
-      reply(.success(nil))
-    case "promptWindowClose":
-      handlePromptWindowClose(arguments, host: host, reply: reply)
-    case "hideSecondaryWindow":
-      handleHideSecondaryWindow(arguments, host: host, reply: reply)
-    case "restoreSecondaryWindows":
-      handleRestoreSecondaryWindows(arguments, host: host, reply: reply)
-    case "completeTermination":
-      handleCompleteTermination(arguments, host: host, reply: reply)
     case "windowInsets":
       let metrics = host.currentWindowChromeMetrics() ?? .empty
       lastWindowChromeMetrics = metrics
@@ -147,6 +92,12 @@ final class WindowChannelHandler: PlatformMethodHandling {
         return true
       }
       reply(.success(nil))
+    case "setSecureInputActive":
+      handleSetSecureInputActive(arguments, host: host, reply: reply)
+    case "setMenuItems":
+      handleSetMenuItems(arguments, host: host, reply: reply)
+    case "setWindowPresentation":
+      handleSetWindowPresentation(arguments, host: host, reply: reply)
     default:
       return false
     }
@@ -233,57 +184,5 @@ final class WindowChannelHandler: PlatformMethodHandling {
       presentation: presentation,
       reply: reply
     )
-  }
-
-  private func handlePromptWindowClose(_ arguments: Any?, host: WindowChannelHost, reply: @escaping PlatformReply) {
-    guard host.isMainWindow,
-          let args = arguments as? [String: Any],
-          let requestId = args["requestId"] as? String, !requestId.isEmpty,
-          let windowId = args["windowId"] as? String, !windowId.isEmpty,
-          let scope = args["scope"] as? String,
-          ["window", "process", "secondaryWindow"].contains(scope) else {
-      reply(.failure(.invalidArgument))
-      return
-    }
-    host.promptWindowClose(requestId: requestId, windowId: windowId, scope: scope, reply: reply)
-  }
-
-  private func handleHideSecondaryWindow(_ arguments: Any?, host: WindowChannelHost, reply: @escaping PlatformReply) {
-    guard host.isMainWindow,
-          let args = arguments as? [String: Any],
-          let windowId = args["windowId"] as? String,
-          !windowId.isEmpty,
-          windowId != "main" else {
-      reply(.failure(.invalidArgument))
-      return
-    }
-    if let error = host.hideSecondaryWindow(windowId) {
-      reply(.failure(error))
-      return
-    }
-    reply(.success(nil))
-  }
-
-  private func handleRestoreSecondaryWindows(_ arguments: Any?, host: WindowChannelHost, reply: @escaping PlatformReply) {
-    guard host.isMainWindow,
-          let args = arguments as? [String: Any],
-          let windowIds = args["windowIds"] as? [String],
-          windowIds.allSatisfy({ !$0.isEmpty && $0 != "main" }) else {
-      reply(.failure(.invalidArgument))
-      return
-    }
-    host.restoreSecondaryWindows(windowIds)
-    reply(.success(nil))
-  }
-
-  private func handleCompleteTermination(_ arguments: Any?, host: WindowChannelHost, reply: @escaping PlatformReply) {
-    guard host.isMainWindow,
-          let args = arguments as? [String: Any],
-          let closeWindowIds = args["closeWindowIds"] as? [String],
-          closeWindowIds.allSatisfy({ !$0.isEmpty && $0 != "main" }) else {
-      reply(.failure(.invalidArgument))
-      return
-    }
-    host.completeTermination(closeWindowIds: closeWindowIds, reply: reply)
   }
 }

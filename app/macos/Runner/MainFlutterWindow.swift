@@ -28,7 +28,7 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
-    platform = PlatformChannel(messenger: flutterViewController.engine.binaryMessenger, window: self)
+    platform = PlatformChannel(messenger: flutterViewController.engine.binaryMessenger, window: self, windowId: "main")
     delegate = self
     registerForDraggedTypes([.fileURL])
 
@@ -71,7 +71,8 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
 
   func windowWillClose(_ notification: Notification) {
     startupReveal?.cancel()
-    platform?.cancelWindowOperations()
+    KeevaHostBridge.shared.setUIAttached(windowId: "main", attached: false)
+    KeevaHostBridge.shared.cancelWindowOperations()
   }
 
   @objc func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
@@ -79,8 +80,13 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
   }
 
   @objc func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-    guard let url = droppedURL(sender) else { return false }
-    return platform?.fileDropped(url) ?? false
+    guard let url = droppedURL(sender),
+          let handle = try? KeevaHostBridge.shared.drops.receive(url) else { return false }
+    if platform?.fileDropped(handle: handle) == true {
+      return true
+    }
+    KeevaHostBridge.shared.fileDropped(handle: handle)
+    return true
   }
 
   private func droppedURL(_ sender: NSDraggingInfo) -> URL? {
@@ -146,7 +152,9 @@ final class SettingsWindow: MenuWindow, NSWindowDelegate, WindowPresentationConf
 
   func windowWillClose(_ notification: Notification) {
     closeRequest = nil
-    platform?.cancelWindowOperations()
+    if let windowId = platform?.windowId {
+      KeevaHostBridge.shared.setUIAttached(windowId: windowId, attached: false)
+    }
   }
 }
 
@@ -264,7 +272,7 @@ enum ChildWindows {
       controller: controller
     )
     RegisterGeneratedPlugins(registry: controller)
-    let channel = PlatformChannel(messenger: controller.engine.binaryMessenger, window: window)
+    let channel = PlatformChannel(messenger: controller.engine.binaryMessenger, window: window, windowId: id)
     if let argument { channel.windowArgument(argument) }
     window.platform = channel
     window.delegate = window
@@ -288,12 +296,12 @@ enum ChildWindows {
       window.setFrameAutosaveName("")
       open.removeValue(forKey: id)
       held.remove(id: id)
+      KeevaHostBridge.shared.setUIAttached(windowId: id, attached: false)
       let pending = DispatchGroup()
       pending.enter()
       draining[id] = pending
       closing.enter()
-      channel.prepareToClose(windowOnly: true) {
-        channel.notifyStateChanged()
+      channel.prepareToClose {
         controller.engine.shutDownEngine()
         draining.removeValue(forKey: id)
         pending.leave()
