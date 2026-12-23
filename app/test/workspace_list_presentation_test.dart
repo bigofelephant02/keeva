@@ -171,11 +171,15 @@ void main() {
       final emptyIcon = find.byWidgetPredicate(
         (w) => w is GlyphIcon && w.glyph == Glyph.empty,
       );
+      final emptyBadge = find.ancestor(
+        of: emptyIcon,
+        matching: find.byType(Container),
+      );
       expect(
-        t.getTopLeft(emptyList).dy - t.getBottomLeft(emptyIcon).dy,
+        t.getTopLeft(emptyList).dy - t.getBottomLeft(emptyBadge.first).dy,
         KSpace.md,
       );
-      expect(t.widget<Text>(emptyList).style?.fontSize, ui.type.caption.size);
+      expect(t.widget<Text>(emptyList).style?.fontSize, ui.type.rowTitle.size);
       expect(t.widget<Text>(emptyReader).style?.fontSize, ui.type.caption.size);
       expect(pane(emptyList, listColor), findsWidgets);
       expect(pane(emptyReader, stageColor), findsWidgets);

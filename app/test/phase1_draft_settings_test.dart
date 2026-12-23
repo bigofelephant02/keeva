@@ -1050,10 +1050,8 @@ void main() {
         await t.pumpAndSettle();
         expect(api.autofillRevokeCalls, ['client-a-1234']);
         expect(busyHistory.last, isFalse);
-        expect(
-          find.byKey(const Key('autofill-settings-feedback')),
-          findsOneWidget,
-        );
+        expect(find.byType(KStatusToast), findsOneWidget);
+        expect(find.text('更新自动填充设置失败'), findsOneWidget);
 
         // Unmount while autofillSetEnabled is pending does not throw.
         final unmountCompleter = Completer<CommandResultView>();

@@ -301,9 +301,9 @@ void main() {
         );
         await tapWorkspace(t, 'workspace-draft-add-attachment');
         await capture(t, boundary, 'draft-attachment-confirm-$surface-$name');
-        await t.tap(find.text('替换'));
+        await t.tap(find.text('覆盖'));
         await t.pumpAndSettle();
-        await t.ensureVisible(find.text('168 B · 待替换'));
+        await t.ensureVisible(find.text('168 B · 待覆盖'));
         await t.pumpAndSettle();
         await capture(t, boundary, 'draft-attachment-pending-$surface-$name');
       }
@@ -481,7 +481,7 @@ void main() {
       await tapWorkspace(t, 'entry-synthetic');
       await tapWorkspace(t, 'workspace-edit-entry');
       await tapWorkspace(t, 'workspace-draft-group');
-      expect(find.text('选定此分组'), findsOneWidget);
+      expect(find.text('选择分组'), findsOneWidget);
       await capture(t, boundary, 'draft-group-$surface');
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
@@ -533,7 +533,7 @@ void main() {
       );
       final group = await mountWorkspace(t, api, size: size, theme: theme);
       await tapWorkspace(t, 'workspace-group-actions');
-      await t.tap(find.text('重命名'));
+      await t.tap(find.text('重命名…'));
       await t.pumpAndSettle();
       await t.enterText(workspaceKey('workspace-structure-name'), '项目资料');
       await t.pumpAndSettle();
@@ -578,15 +578,19 @@ void main() {
       );
       await tapWorkspace(t, 'entry-synthetic');
       final image = workspaceKey('workspace-attachment-image');
-      await t.runAsync(() async {
-        await tapWorkspace(t, 'workspace-attachment-preview');
-        // Engine image decoding uses the real clock.
-        final deadline = DateTime.now().add(const Duration(seconds: 5));
-        while (image.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-          await t.pump();
-        }
-      });
+      final previewBtn = workspaceKey('workspace-attachment-preview');
+      await t.ensureVisible(previewBtn);
+      await t.pumpAndSettle();
+      await t.tap(previewBtn);
+      await t.pump();
+      // Engine image decoding uses the real clock while KSpinner animates.
+      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      while (image.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await t.pump();
+      }
       expect(image, findsOneWidget);
       await capture(t, boundary, 'attachment-image-$surface');
       await tapWorkspace(t, 'workspace-media-close');

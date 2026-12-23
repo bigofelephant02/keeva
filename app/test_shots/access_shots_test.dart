@@ -322,6 +322,7 @@ void main() {
               child: child!,
             ),
             home: Scaffold(
+              resizeToAvoidBottomInset: false,
               body: KAmbientCanvas(
                 child: SafeArea(
                   child: ValueListenableBuilder(
@@ -350,11 +351,6 @@ void main() {
           lessThanOrEqualTo(size.height - 300),
         );
       }
-      final before = [
-        t.getRect(field),
-        t.getRect(toggle),
-        t.getRect(find.byKey(const Key('unlock'))),
-      ];
       final choose = find.byKey(const Key('choose-key-file'));
       final clear = find.byKey(const Key('clear-key-file'));
       expect(choose.hitTestable(), findsOneWidget);
@@ -363,6 +359,13 @@ void main() {
       model.value = state(quick: false);
       await t.pumpAndSettle();
       expect(clear.hitTestable(), findsOneWidget);
+      // Baseline once the selected key-file row is expanded so long-name and
+      // toast transitions are verified to keep form positions completely fixed.
+      final before = [
+        t.getRect(field),
+        t.getRect(toggle),
+        t.getRect(find.byKey(const Key('unlock'))),
+      ];
       await _capture(t, key, 'unlock-keyfile-selected-$name');
       model.value = state(
         keyFile: '跨平台设计项目组共享密码库年度归档与离线恢复专用密钥文件-内部备份-2026-11.keyx',

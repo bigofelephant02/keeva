@@ -642,7 +642,7 @@ void main() {
       expect(remoteKey('offline-banner'), findsNothing);
       expect(remoteKey('offline-pill'), findsOneWidget);
       await tapRemote(tester, 'offline-pill');
-      expect(find.text('离线缓存（只读）· 无法连接远端，暂不可编辑'), findsOneWidget);
+      expect(find.text('离线缓存（只读）\n无法连接远端，暂不可编辑'), findsOneWidget);
       expect(remoteKey('offline-pill-retry'), findsOneWidget);
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();

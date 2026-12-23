@@ -3,20 +3,30 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show PlatformInt64Util;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/pages/access_feedback.dart';
 import 'package:keeva/pages/access_recovery_card.dart';
 import 'package:keeva/pages/app_shell_feedback.dart';
 import 'package:keeva/pages/unlock_page.dart';
+import 'package:keeva/pages/workspace_list_header.dart';
+import 'package:keeva/pages/workspace_models.dart';
 import 'package:keeva/pages/workspace_reader_reveals.dart';
+import 'package:keeva/pages/workspace_totp_list.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/totp.dart';
 import 'package:keeva/src/rust/api/vault.dart';
+import 'package:keeva/src/rust/api/workspace.dart';
+import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
 import 'package:keeva/ui/glyphs.dart';
 import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/access_fixture.dart';
 
 Widget _app({
   required Widget home,
@@ -660,6 +670,227 @@ void main() {
       );
       await t.pump();
       expect(find.byType(KStatusToast), findsNothing);
+    }
+  });
+
+  testWidgets('12. KNotice 警告/错误启用 liveRegion 且操作按钮位于框内', (t) async {
+    await t.pumpWidget(
+      _app(
+        home: const Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(KSpace.lg),
+            child: KNotice(
+              key: Key('test-notice'),
+              tone: KNoticeTone.warning,
+              body: '密码库版本冲突，当前内容未被覆盖。',
+              actions: [
+                KButton(
+                  '重新加载',
+                  key: Key('test-notice-action'),
+                  kind: KButtonKind.tonal,
+                  layout: KButtonLayout.compact,
+                  onPressed: null,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final sem = find.descendant(
+      of: find.byKey(const Key('test-notice')),
+      matching: find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.liveRegion == true,
+      ),
+    );
+    expect(sem, findsOneWidget);
+    final noticeRect = t.getRect(find.byKey(const Key('test-notice')));
+    final actionRect = t.getRect(find.byKey(const Key('test-notice-action')));
+    expect(actionRect.top, greaterThanOrEqualTo(noticeRect.top));
+    expect(actionRect.bottom, lessThanOrEqualTo(noticeRect.bottom));
+    expect(actionRect.left, greaterThanOrEqualTo(noticeRect.left));
+    expect(actionRect.right, lessThanOrEqualTo(noticeRect.right));
+  });
+
+  testWidgets('13. 桌面端 TOTP 与全部栏目顶栏高度一致，无搜索框跳动', (t) async {
+    Future<double> measureHeader(ScopeKindView kind) async {
+      final ctrl = TextEditingController();
+      final focus = FocusNode();
+      final sortFocus = FocusNode();
+      final drawerFocus = FocusNode();
+      final newFocus = FocusNode();
+      final scroll = ScrollController();
+      try {
+        await t.pumpWidget(
+          _app(
+            platform: TargetPlatform.macOS,
+            home: Scaffold(
+              body: SizedBox(
+                width: 420,
+                child: WorkspaceListHeader(
+                  model: WorkspaceListModel(
+                    session: null,
+                    scope: BrowseScopeView(kind: kind),
+                    order: BrowseOrderView.title,
+                    descending: false,
+                    canWrite: true,
+                    compact: false,
+                    single: false,
+                    rail: false,
+                    canAscend: false,
+                    inRecycle: false,
+                  ),
+                  controls: WorkspaceListControls(
+                    searchController: ctrl,
+                    searchFocus: focus,
+                    drawerFocus: drawerFocus,
+                    newEntryFocus: newFocus,
+                    scrollController: scroll,
+                    savedEntryKey: GlobalKey(),
+                  ),
+                  actions: WorkspaceListActions(
+                    onBack: () {},
+                    onOpenDrawer: () {},
+                    onToggleRail: () {},
+                    onBeginNewEntry: () {},
+                    onBeginNewTotp: () {},
+                    onSortChanged: (_) {},
+                    onQueryChanged: (_) {},
+                    onClearQuery: () {},
+                    onOpenStructure: (_) {},
+                    onSubmitUndo: (_, _) {},
+                    onRetry: () {},
+                    onNavigateScope: (_, {drill = false}) {},
+                    onSelectEntry: (_) {},
+                  ),
+                  scopeTitle: kind == ScopeKindView.totp ? '二次验证码' : '全部',
+                  inRecycle: false,
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        return t.getSize(find.byType(WorkspaceListHeader)).height;
+      } finally {
+        ctrl.dispose();
+        focus.dispose();
+        sortFocus.dispose();
+        drawerFocus.dispose();
+        newFocus.dispose();
+        scroll.dispose();
+      }
+    }
+
+    final allH = await measureHeader(ScopeKindView.all);
+    final totpH = await measureHeader(ScopeKindView.totp);
+    expect(totpH, allH);
+  });
+
+  testWidgets('14. 移动端 TOTP 卡片右箭头与倒计时环光学右轴对齐且收藏用实心星标', (t) async {
+    final api = AccessFixture()
+      ..totpBatchReply = (ids) => [
+        for (final id in ids)
+          EntryTotpCodeView(
+            id: id,
+            code: TotpCodeView(
+              code: '482913',
+              validUntilMs: PlatformInt64Util.from(
+                DateTime.now().millisecondsSinceEpoch + 22000,
+              ),
+              period: 30,
+              digits: 6,
+            ),
+          ),
+      ];
+    RustLib.initMock(api: api);
+    final ctrl = TextEditingController();
+    final focus = FocusNode();
+    final drawerFocus = FocusNode();
+    final newFocus = FocusNode();
+    final scroll = ScrollController();
+    try {
+      await t.pumpWidget(
+        _app(
+          home: Scaffold(
+            body: SizedBox(
+              width: 390,
+              height: 400,
+              child: WorkspaceTotpList(
+                model: const WorkspaceListModel(
+                  session: 'invariant-session',
+                  scope: BrowseScopeView(kind: ScopeKindView.totp),
+                  order: BrowseOrderView.title,
+                  descending: false,
+                  canWrite: true,
+                  compact: true,
+                  single: true,
+                  rail: false,
+                  canAscend: false,
+                  inRecycle: false,
+                ),
+                controls: WorkspaceListControls(
+                  searchController: ctrl,
+                  searchFocus: focus,
+                  drawerFocus: drawerFocus,
+                  newEntryFocus: newFocus,
+                  scrollController: scroll,
+                  savedEntryKey: GlobalKey(),
+                ),
+                actions: WorkspaceListActions(
+                  onBack: () {},
+                  onOpenDrawer: () {},
+                  onToggleRail: () {},
+                  onBeginNewEntry: () {},
+                  onSortChanged: (_) {},
+                  onQueryChanged: (_) {},
+                  onClearQuery: () {},
+                  onOpenStructure: (_) {},
+                  onSubmitUndo: (_, _) {},
+                  onRetry: () {},
+                  onNavigateScope: (_, {drill = false}) {},
+                  onSelectEntry: (_) {},
+                ),
+                entries: const [
+                  BrowseEntryView(
+                    id: 'fav',
+                    groupId: 'root',
+                    groupName: '',
+                    titleSection: 'G',
+                    title: 'GitHub',
+                    username: 'dev@example.invalid',
+                    favorite: true,
+                    recycled: false,
+                    safeNote: false,
+                    glyph: EntryGlyphKindView.key,
+                    toneSlot: 0,
+                    removeMenu: RemoveMenuKindView.moveToRecycle,
+                  ),
+                ],
+                query: '',
+                padding: const EdgeInsets.all(KSpace.md),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pump();
+      final chevronCenter = t
+          .getCenter(find.byKey(const Key('workspace-totp-detail-fav')))
+          .dx;
+      final ringCenter = t.getCenter(find.byType(KTotpRing)).dx;
+      expect((chevronCenter - ringCenter).abs(), lessThanOrEqualTo(3.0));
+      final star = t.widget<IdentityGlyphIcon>(
+        find.byType(IdentityGlyphIcon).first,
+      );
+      expect(star.glyph, IdentityGlyph.star);
+    } finally {
+      ctrl.dispose();
+      focus.dispose();
+      drawerFocus.dispose();
+      newFocus.dispose();
+      scroll.dispose();
     }
   });
 }

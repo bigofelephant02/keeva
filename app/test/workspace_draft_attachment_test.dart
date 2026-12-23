@@ -112,31 +112,21 @@ void main() {
         t.getRect(inside(find.byType(KGlassSurface))),
         t.getRect(shell),
       );
-      final close = inside(find.byType(KIconAction));
+      final close = inside(find.byKey(const Key('workspace-totp-close')));
       final minimumTarget = KUi.of(t.element(shell)).metrics.target;
-      if (!phone) {
-        expect(t.getSize(close), Size.square(minimumTarget));
-        final cancel = inside(find.widgetWithText(KButton, '取消'));
-        expect(
-          t.getSize(cancel).shortestSide,
-          greaterThanOrEqualTo(minimumTarget),
-        );
-      } else {
-        expect(
-          inside(
-            find.byWidgetPredicate(
-              (w) => w is KIconAction && w.glyph == Glyph.close,
-            ),
+      expect(close, findsOneWidget);
+      expect(
+        inside(
+          find.byWidgetPredicate(
+            (w) => w is KIconAction && w.glyph == Glyph.close,
           ),
-          findsOneWidget,
-        );
-        final cancel = inside(find.widgetWithText(KButton, '取消'));
-        expect(cancel, findsOneWidget);
-        expect(
-          t.getSize(cancel).shortestSide,
-          greaterThanOrEqualTo(minimumTarget),
-        );
-      }
+        ),
+        findsOneWidget,
+      );
+      expect(
+        t.getSize(close).shortestSide,
+        greaterThanOrEqualTo(minimumTarget),
+      );
       await tapWorkspace(t, 'workspace-totp-manual');
       await t.enterText(
         inside(

@@ -64,10 +64,11 @@ void main() {
           api.copyEvent = const EventView.clipboardCopyFailed();
           await tapWorkspace(t, 'copy-Password');
           expect(
-            find.descendant(of: toast, matching: find.text('复制失败')),
+            find.descendant(of: toast, matching: find.text('复制失败，请重试')),
             findsOneWidget,
           );
           await capture(t, boundary, 'failure-$name', prefix: 'toast-');
+          await tapWorkspace(t, 'k-toast-close');
 
           await tapWorkspace(t, 'workspace-entry-actions');
           await tapWorkspace(t, 'workspace-entry-remove');

@@ -239,11 +239,12 @@ void main() {
         clients: const ['client01-synthetic'],
       );
       await open(t);
-      expect(find.byType(SettingsActionRow), findsNWidgets(2));
+      expect(find.byType(SettingsActionRow), findsOneWidget);
+      expect(find.byType(KNotice), findsOneWidget);
+      expect(t.widget<KNotice>(find.byType(KNotice)).tone, KNoticeTone.error);
       final retry = t.widget<KButton>(settingsKey('autofill-retry'));
       expect(retry.label, '重试');
-      expect(retry.kind, KButtonKind.neutral);
-      expect(retry.capsule, isTrue);
+      expect(retry.kind, KButtonKind.tonal);
 
       final revoke = t.widget<KButton>(
         settingsKey('autofill-revoke-client01-synthetic'),

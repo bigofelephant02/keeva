@@ -1399,7 +1399,17 @@ void main() {
       );
       await tapWorkspace(t, trigger);
       expect(find.text(title), findsOneWidget);
-      expect(find.widgetWithText(KButton, '取消').hitTestable(), findsOneWidget);
+      if (trigger == 'workspace-draft-totp') {
+        expect(
+          workspaceKey('workspace-totp-close').hitTestable(),
+          findsOneWidget,
+        );
+      } else {
+        expect(
+          find.widgetWithText(KButton, '取消').hitTestable(),
+          findsOneWidget,
+        );
+      }
       await t.tapAt(const Offset(2, 2));
       await t.pumpAndSettle();
       expect(find.text(title), findsNothing);

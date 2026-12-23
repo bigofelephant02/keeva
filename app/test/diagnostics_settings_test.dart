@@ -247,14 +247,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.exports, 1);
       expectLogActions(tester, enabled: true);
-      final feedbackWidget = tester.widget<Text>(find.textContaining(feedback));
-      final colors = KUi.of(tester.element(find.textContaining(feedback)))
-          .colors;
+      final toast = tester.widget<KStatusToast>(find.byType(KStatusToast));
+      expect(find.textContaining(feedback), findsOneWidget);
       final expectError = outcome is! DiagnosticExportOutcomeView_Succeeded;
-      expect(
-        feedbackWidget.style?.color,
-        expectError ? colors.error : colors.onSurfaceVariant,
-      );
+      expect(toast.tone, expectError ? KToastTone.error : KToastTone.success);
     });
   }
 
@@ -354,8 +350,8 @@ void main() {
     final toggleError = find.text('无法更新记录日志开关，请稍后重试');
     expect(toggleError, findsOneWidget);
     expect(
-      tester.widget<Text>(toggleError).style?.color,
-      KUi.of(tester.element(toggleError)).colors.error,
+      tester.widget<KStatusToast>(find.byType(KStatusToast)).tone,
+      KToastTone.error,
     );
 
     api.clearError = DiagnosticClearErrorView.io;
@@ -370,8 +366,8 @@ void main() {
     final clearError = find.text('未能清除全部诊断日志，部分文件可能已删除，请稍后重试');
     expect(clearError, findsOneWidget);
     expect(
-      tester.widget<Text>(clearError).style?.color,
-      KUi.of(tester.element(clearError)).colors.error,
+      tester.widget<KStatusToast>(find.byType(KStatusToast)).tone,
+      KToastTone.error,
     );
   });
 }
