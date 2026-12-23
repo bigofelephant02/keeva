@@ -156,6 +156,7 @@ pub enum DiagnosticReason {
     SettingAppearanceMode,
     SettingSurfaceMaterial,
     SettingIconPack,
+    SettingUnlockLanding,
     SettingIdleTimeout,
     SettingLockOnScreenSleep,
     SettingClipboardTimeout,

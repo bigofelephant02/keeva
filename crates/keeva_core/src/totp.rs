@@ -24,7 +24,10 @@ struct Config {
 
 pub struct Code {
     pub code: Zeroizing<String>,
+    pub next_code: Zeroizing<String>,
     pub valid_until_ms: i64,
+    pub period: u32,
+    pub digits: u8,
 }
 
 impl Config {
@@ -93,11 +96,7 @@ impl Config {
         })
     }
 
-    fn code_at(&self, now_ms: i64) -> Option<Code> {
-        let time = u64::try_from(now_ms).ok()?;
-        let period_ms = u64::from(self.period) * 1000;
-        let counter = time / period_ms;
-        let valid_until_ms = i64::try_from(time + (period_ms - time % period_ms)).ok()?;
+    fn code_for_counter(&self, counter: u64) -> Option<Zeroizing<String>> {
         let message = counter.to_be_bytes();
         let truncated = match self.algorithm {
             Algorithm::Sha1 => truncate(Hmac::<Sha1>::new_from_slice(&self.seed).ok()?, &message),
@@ -110,9 +109,21 @@ impl Config {
         };
         let digits = usize::from(self.digits);
         let number = truncated % 10_u32.pow(u32::from(self.digits));
+        Some(Zeroizing::new(format!("{number:0digits$}")))
+    }
+
+    fn code_at(&self, now_ms: i64) -> Option<Code> {
+        let time = u64::try_from(now_ms).ok()?;
+        let period_ms = u64::from(self.period) * 1000;
+        let counter = time / period_ms;
+        let next_counter = counter.checked_add(1)?;
+        let valid_until_ms = i64::try_from(time + (period_ms - time % period_ms)).ok()?;
         Some(Code {
-            code: Zeroizing::new(format!("{number:0digits$}")),
+            code: self.code_for_counter(counter)?,
+            next_code: self.code_for_counter(next_counter)?,
             valid_until_ms,
+            period: self.period,
+            digits: self.digits,
         })
     }
 }
@@ -308,6 +319,23 @@ mod tests {
             "otpauth://totp/?secret=AAAA",
         ] {
             assert!(!accepts_configuration(invalid));
+        }
+    }
+
+    #[test]
+    fn code_includes_next_code_period_and_digits_for_nonstandard_configs() {
+        let seed = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+        for (period, digits, now_ms) in
+            [(10_u32, 6_u8, 17_000_i64), (45, 8, 59_999), (60, 6, 1_000)]
+        {
+            let uri =
+                format!("otpauth://totp/Synthetic?secret={seed}&period={period}&digits={digits}");
+            let current = code_at(&uri, now_ms).unwrap();
+            let following = code_at(&uri, current.valid_until_ms).unwrap();
+            assert_eq!(current.period, period);
+            assert_eq!(current.digits, digits);
+            assert_eq!(current.code.len(), usize::from(digits));
+            assert_eq!(current.next_code.as_str(), following.code.as_str());
         }
     }
 }

@@ -16,7 +16,7 @@ import 'workspace_save.dart';
 import 'workspace_structure.dart';
 import 'workspace_transfer.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// 评估新主密码强度（新建库强度条）。不保存密码。
 StrengthView passwordStrength({required String password}) =>
@@ -47,6 +47,9 @@ Future<bool> setSurfaceMaterial({required SurfaceMaterialView material}) =>
 Future<bool> setIconPack({required IconPackView pack}) =>
     RustLib.instance.api.crateApiVaultSetIconPack(pack: pack);
 
+Future<bool> setUnlockLanding({required UnlockLandingView landing}) =>
+    RustLib.instance.api.crateApiVaultSetUnlockLanding(landing: landing);
+
 Future<bool> setIdleTimeout({required IdleTimeoutView timeout}) =>
     RustLib.instance.api.crateApiVaultSetIdleTimeout(timeout: timeout);
 
@@ -76,6 +79,7 @@ class EntryDetailView {
   final List<String> tags;
   final String? notes;
   final PasskeySummaryView? passkey;
+  final bool totpOnly;
   final PlatformInt64? createdAt;
   final PlatformInt64? modifiedAt;
 
@@ -85,6 +89,7 @@ class EntryDetailView {
     required this.tags,
     this.notes,
     this.passkey,
+    required this.totpOnly,
     this.createdAt,
     this.modifiedAt,
   });
@@ -96,6 +101,7 @@ class EntryDetailView {
       tags.hashCode ^
       notes.hashCode ^
       passkey.hashCode ^
+      totpOnly.hashCode ^
       createdAt.hashCode ^
       modifiedAt.hashCode;
 
@@ -109,6 +115,7 @@ class EntryDetailView {
           tags == other.tags &&
           notes == other.notes &&
           passkey == other.passkey &&
+          totpOnly == other.totpOnly &&
           createdAt == other.createdAt &&
           modifiedAt == other.modifiedAt;
 }
@@ -223,6 +230,7 @@ class SettingsProjectionView {
   final AppearanceModeView appearanceMode;
   final SurfaceMaterialView surfaceMaterial;
   final IconPackView iconPack;
+  final UnlockLandingView unlockLanding;
   final IdleTimeoutView idleTimeout;
   final bool lockOnScreenSleep;
   final ClipboardTimeoutView clipboardTimeout;
@@ -241,6 +249,7 @@ class SettingsProjectionView {
     required this.appearanceMode,
     required this.surfaceMaterial,
     required this.iconPack,
+    required this.unlockLanding,
     required this.idleTimeout,
     required this.lockOnScreenSleep,
     required this.clipboardTimeout,
@@ -261,6 +270,7 @@ class SettingsProjectionView {
       appearanceMode.hashCode ^
       surfaceMaterial.hashCode ^
       iconPack.hashCode ^
+      unlockLanding.hashCode ^
       idleTimeout.hashCode ^
       lockOnScreenSleep.hashCode ^
       clipboardTimeout.hashCode ^
@@ -283,6 +293,7 @@ class SettingsProjectionView {
           appearanceMode == other.appearanceMode &&
           surfaceMaterial == other.surfaceMaterial &&
           iconPack == other.iconPack &&
+          unlockLanding == other.unlockLanding &&
           idleTimeout == other.idleTimeout &&
           lockOnScreenSleep == other.lockOnScreenSleep &&
           clipboardTimeout == other.clipboardTimeout &&
@@ -325,3 +336,5 @@ enum UnavailableReasonView {
   authExpired,
   networkUnavailable,
 }
+
+enum UnlockLandingView { all, totp, lastSection }

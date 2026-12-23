@@ -160,6 +160,7 @@ pub struct EntryDetail {
     /// 备注明文；受保护或不存在时为 None。
     pub notes: Option<String>,
     pub passkey: Option<crate::passkey::PasskeySummary>,
+    pub totp_only: bool,
     pub created_at: Option<i64>,
     pub modified_at: Option<i64>,
 }
@@ -251,12 +252,30 @@ pub(crate) fn entry_detail(e: &EntryRef<'_>) -> EntryDetail {
         })
         .collect();
     fields.sort_by(|a, b| compare_field_names(&a.key, &b.key));
+    let template = crate::template::Template::from_entry(e);
+    let has_valid_totp = e
+        .fields
+        .get("otp")
+        .is_some_and(|v| crate::totp::accepts_configuration(v.get()));
+    let has_password = e
+        .fields
+        .get(keepass::db::fields::PASSWORD)
+        .is_some_and(|v| !v.get().trim().is_empty());
+    let has_url = e
+        .fields
+        .get(keepass::db::fields::URL)
+        .is_some_and(|v| !v.get().trim().is_empty());
+    let totp_only = matches!(template, None | Some(crate::template::Template::Login))
+        && has_valid_totp
+        && !has_password
+        && !has_url;
     EntryDetail {
         id: e.id().uuid().to_string(),
         fields,
         tags: e.tags.clone(),
         notes: plain(e.fields.get(keepass::db::fields::NOTES)),
         passkey: crate::passkey::read_summary(e),
+        totp_only,
         created_at: e.times.creation.map(|t| t.and_utc().timestamp()),
         modified_at: e.times.last_modification.map(|t| t.and_utc().timestamp()),
     }

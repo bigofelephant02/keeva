@@ -9,6 +9,7 @@ use keeva_core::workspace::{DraftGroup, Order, Query, Row, Scope, WriteRestricti
 pub enum ScopeKindView {
     All,
     Favorites,
+    Totp,
     Group,
     Tag,
     Recycle,
@@ -23,6 +24,7 @@ impl From<Scope> for BrowseScopeView {
         let (kind, value) = match scope {
             Scope::All => (ScopeKindView::All, None),
             Scope::Favorites => (ScopeKindView::Favorites, None),
+            Scope::Totp => (ScopeKindView::Totp, None),
             Scope::Group(id) => (ScopeKindView::Group, Some(id)),
             Scope::Tag(tag) => (ScopeKindView::Tag, Some(tag)),
             Scope::Recycle => (ScopeKindView::Recycle, None),
@@ -36,6 +38,7 @@ impl TryFrom<BrowseScopeView> for Scope {
         match (v.kind, v.value) {
             (ScopeKindView::All, None) => Ok(Self::All),
             (ScopeKindView::Favorites, None) => Ok(Self::Favorites),
+            (ScopeKindView::Totp, None) => Ok(Self::Totp),
             (ScopeKindView::Group, Some(id)) => Ok(Self::Group(id)),
             (ScopeKindView::Tag, Some(tag)) => Ok(Self::Tag(tag)),
             (ScopeKindView::Recycle, None) => Ok(Self::Recycle),
@@ -52,6 +55,7 @@ pub struct WorkspaceStartView {
     pub write_restriction: Option<WriteRestrictionView>,
     pub total_entries: u32,
     pub favorite_entries: u32,
+    pub totp_entries: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -147,6 +151,7 @@ pub struct BrowsePageView {
     pub in_recycle: bool,
     pub total_entries: u32,
     pub favorite_entries: u32,
+    pub totp_entries: u32,
     pub show_sections: bool,
     pub remove_menu: RemoveMenuKindView,
 }
@@ -166,6 +171,7 @@ pub fn workspace_start(navigation_depth: Option<u8>) -> Result<WorkspaceStartVie
         scope: p.scope.into(),
         total_entries: p.total_entries,
         favorite_entries: p.favorite_entries,
+        totp_entries: p.totp_entries,
         write_restriction: p.write_restriction.map(Into::into),
     })
 }
@@ -203,6 +209,7 @@ pub fn workspace_browse(
         in_recycle: p.in_recycle,
         total_entries: p.total_entries,
         favorite_entries: p.favorite_entries,
+        totp_entries: p.totp_entries,
         show_sections: p.show_sections,
         remove_menu: p.remove_menu.into(),
     })

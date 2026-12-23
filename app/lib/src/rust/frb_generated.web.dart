@@ -504,6 +504,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EntryGlyphKindView dco_decode_entry_glyph_kind_view(dynamic raw);
 
   @protected
+  EntryTotpCodeView dco_decode_entry_totp_code_view(dynamic raw);
+
+  @protected
   EventView dco_decode_event_view(dynamic raw);
 
   @protected
@@ -614,6 +617,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<DraftStandardFieldView> dco_decode_list_draft_standard_field_view(
     dynamic raw,
   );
+
+  @protected
+  List<EntryTotpCodeView> dco_decode_list_entry_totp_code_view(dynamic raw);
 
   @protected
   List<EventView> dco_decode_list_event_view(dynamic raw);
@@ -1090,6 +1096,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void dco_decode_unit(dynamic raw);
+
+  @protected
+  UnlockLandingView dco_decode_unlock_landing_view(dynamic raw);
 
   @protected
   UnlockPresentationView dco_decode_unlock_presentation_view(dynamic raw);
@@ -1742,6 +1751,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  EntryTotpCodeView sse_decode_entry_totp_code_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   EventView sse_decode_event_view(SseDeserializer deserializer);
 
   @protected
@@ -1878,6 +1892,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DraftStandardFieldView> sse_decode_list_draft_standard_field_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<EntryTotpCodeView> sse_decode_list_entry_totp_code_view(
     SseDeserializer deserializer,
   );
 
@@ -2480,6 +2499,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
+
+  @protected
+  UnlockLandingView sse_decode_unlock_landing_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   UnlockPresentationView sse_decode_unlock_presentation_view(
@@ -3309,6 +3333,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_entry_totp_code_view(
+    EntryTotpCodeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_event_view(EventView self, SseSerializer serializer);
 
   @protected
@@ -3479,6 +3509,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_draft_standard_field_view(
     List<DraftStandardFieldView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_entry_totp_code_view(
+    List<EntryTotpCodeView> self,
     SseSerializer serializer,
   );
 
@@ -4219,6 +4255,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_unlock_landing_view(
+    UnlockLandingView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_unlock_presentation_view(

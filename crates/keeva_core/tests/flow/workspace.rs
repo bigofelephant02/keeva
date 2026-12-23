@@ -257,7 +257,7 @@ fn metadata_survives_restart_and_file_changes_without_storing_text_or_crossing_f
         .set_unprotected(fields::TITLE, "external edit");
     f.restart();
     let reopened = open(&mut f, &db, "/syn/a.kdbx");
-    assert_eq!(reopened.scope, tag);
+    assert_eq!(reopened.scope, Scope::All);
     assert_eq!(
         read(&f.core, &reopened.session, &Scope::Favorites, "").total,
         1
@@ -1713,4 +1713,170 @@ fn start_has_no_recycle_groups_without_a_recycle_bin() {
     db.root_mut().add_group().name = "plain".into();
     let start = open(&mut f, &db, "/syn/no-bin.kdbx");
     assert!(start.recycle_groups.is_empty());
+}
+
+#[test]
+fn totp_scope_filters_pins_favorites_reads_batch_codes_and_tracks_totp_only() {
+    let mut f = Fixture::new();
+    let mut db = Database::new();
+    db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    let bin_id = {
+        let mut root = db.root_mut();
+        let mut bin = root.add_group();
+        bin.name = "Recycle Bin".into();
+        bin.id()
+    };
+    db.meta.recyclebin_uuid = Some(bin_id.uuid());
+
+    {
+        let mut root = db.root_mut();
+        let mut gh = root.add_entry();
+        gh.set_unprotected(fields::TITLE, "GitHub");
+        gh.set_unprotected(fields::USERNAME, "alice@dev.invalid");
+        gh.set_protected(fields::PASSWORD, "synthetic-pass");
+        gh.set_unprotected(fields::URL, "https://github.invalid");
+        gh.set_protected(
+            "otp",
+            "otpauth://totp/GitHub:alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8&period=15",
+        );
+
+        let mut only = root.add_entry();
+        only.set_unprotected(fields::TITLE, "Alpha 2FA");
+        only.set_unprotected(fields::USERNAME, "ops@alpha.invalid");
+        only.set_protected(
+            "otp",
+            "otpauth://totp/Alpha:ops?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=6&period=30",
+        );
+
+        let mut broken = root.add_entry();
+        broken.set_unprotected(fields::TITLE, "Broken OTP");
+        broken.set_protected("otp", "not-an-otpauth-uri");
+
+        let mut plain = root.add_entry();
+        plain.set_unprotected(fields::TITLE, "Plain Login");
+        plain.set_protected(fields::PASSWORD, "synthetic-pass");
+    }
+    {
+        let mut bin = db.group_mut(bin_id).unwrap();
+        let mut trashed = bin.add_entry();
+        trashed.set_unprotected(fields::TITLE, "Trashed OTP");
+        trashed.set_protected(
+            "otp",
+            "otpauth://totp/Trash:x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+        );
+    }
+
+    let start = open(&mut f, &db, "/syn/totp.kdbx");
+    assert_eq!(start.totp_entries, 2);
+    let page = read(&f.core, &start.session, &Scope::Totp, "");
+    assert_eq!(page.total, 2);
+    assert_eq!(page.totp_entries, 2);
+    assert!(!page.show_sections);
+    assert_eq!(
+        page.entries
+            .iter()
+            .filter_map(|e| e.title.as_deref())
+            .collect::<Vec<_>>(),
+        ["Alpha 2FA", "GitHub"]
+    );
+
+    let alpha_id = page.entries[0].id.clone();
+    let github_id = page.entries[1].id.clone();
+    assert!(
+        f.core
+            .workspace_entry(&start.session, &alpha_id)
+            .unwrap()
+            .totp_only
+    );
+    assert!(
+        !f.core
+            .workspace_entry(&start.session, &github_id)
+            .unwrap()
+            .totp_only
+    );
+
+    f.core
+        .workspace_favorite(&start.session, &github_id, true)
+        .unwrap();
+    let pinned = read(&f.core, &start.session, &Scope::Totp, "");
+    assert_eq!(pinned.entries[0].id, github_id);
+    assert_eq!(pinned.entries[1].id, alpha_id);
+
+    let searched = read(&f.core, &start.session, &Scope::Totp, "github.invalid");
+    assert_eq!(searched.total, 1);
+    assert_eq!(searched.entries[0].id, github_id);
+
+    let trashed_id = read(&f.core, &start.session, &Scope::Recycle, "").entries[0]
+        .id
+        .clone();
+    let batch = f
+        .core
+        .workspace_read_totp_codes(
+            &start.session,
+            &[github_id.clone(), alpha_id.clone(), trashed_id],
+            14_000,
+        )
+        .unwrap();
+    assert_eq!(batch.len(), 2);
+    assert_eq!(batch[0].id, github_id);
+    assert_eq!(batch[0].code.digits, 8);
+    assert_eq!(batch[0].code.period, 15);
+    assert_eq!(batch[1].id, alpha_id);
+    assert_eq!(batch[1].code.digits, 6);
+    assert_eq!(batch[1].code.period, 30);
+
+    // Unlock landing respects All / Totp / LastSection, and LastSection ignores Recycle/Group/Tag.
+    f.core
+        .workspace_remember(&start.session, Scope::Totp)
+        .unwrap();
+    f.core
+        .workspace_remember(&start.session, Scope::Recycle)
+        .unwrap();
+    assert!(
+        f.core
+            .set_unlock_landing(keeva_core::UnlockLanding::LastSection)
+    );
+    f.run(f.core.lock());
+    let reopened = open(&mut f, &db, "/syn/totp.kdbx");
+    assert_eq!(reopened.scope, Scope::Totp);
+
+    assert!(f.core.set_unlock_landing(keeva_core::UnlockLanding::Totp));
+    f.core
+        .workspace_remember(&reopened.session, Scope::Favorites)
+        .unwrap();
+    f.run(f.core.lock());
+    let forced_totp = open(&mut f, &db, "/syn/totp.kdbx");
+    assert_eq!(forced_totp.scope, Scope::Totp);
+
+    assert!(f.core.set_unlock_landing(keeva_core::UnlockLanding::All));
+    f.run(f.core.lock());
+    let forced_all = open(&mut f, &db, "/syn/totp.kdbx");
+    assert_eq!(forced_all.scope, Scope::All);
+}
+
+#[test]
+fn save_outcome_in_totp_scope_stays_in_totp_even_when_removing_totp() {
+    let created = keeva_core::draft::SaveOutcome::resolve(
+        "s/e1".into(),
+        "g1".into(),
+        true,
+        None,
+        &Scope::Totp,
+        true,
+    );
+    assert_eq!(created.target_scope, Scope::Totp);
+    assert!(created.clear_search);
+    assert!(!created.remember_scope);
+
+    let removed = keeva_core::draft::SaveOutcome::resolve(
+        "s/e1".into(),
+        "g1".into(),
+        false,
+        Some(uuid::Uuid::nil()),
+        &Scope::Totp,
+        false,
+    );
+    assert_eq!(removed.target_scope, Scope::Totp);
+    assert!(!removed.clear_search);
+    assert!(!removed.remember_scope);
 }

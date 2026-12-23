@@ -54,6 +54,24 @@ pub enum IconPack {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum UnlockLanding {
+    #[default]
+    All,
+    Totp,
+    LastSection,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StableSection {
+    #[default]
+    All,
+    Favorites,
+    Totp,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum IdleTimeout {
     OneMinute,
     #[default]
@@ -104,6 +122,10 @@ pub struct SettingsSnapshot {
     pub surface_material: SurfaceMaterial,
     #[serde(deserialize_with = "deserialize_preference")]
     pub icon_pack: IconPack,
+    #[serde(deserialize_with = "deserialize_preference")]
+    pub unlock_landing: UnlockLanding,
+    #[serde(deserialize_with = "deserialize_preference")]
+    pub last_stable_section: StableSection,
     pub idle_timeout: IdleTimeout,
     pub lock_on_screen_sleep: bool,
     pub clipboard_timeout: ClipboardTimeout,
@@ -120,6 +142,8 @@ impl std::fmt::Debug for SettingsSnapshot {
             .field("appearance_mode", &self.appearance_mode)
             .field("surface_material", &self.surface_material)
             .field("icon_pack", &self.icon_pack)
+            .field("unlock_landing", &self.unlock_landing)
+            .field("last_stable_section", &self.last_stable_section)
             .field("idle_timeout", &self.idle_timeout)
             .field("lock_on_screen_sleep", &self.lock_on_screen_sleep)
             .field("clipboard_timeout", &self.clipboard_timeout)
@@ -189,6 +213,8 @@ impl Default for SettingsSnapshot {
             appearance_mode: AppearanceMode::default(),
             surface_material: SurfaceMaterial::default(),
             icon_pack: IconPack::default(),
+            unlock_landing: UnlockLanding::default(),
+            last_stable_section: StableSection::default(),
             idle_timeout: IdleTimeout::default(),
             lock_on_screen_sleep: true,
             clipboard_timeout: ClipboardTimeout::default(),
@@ -731,5 +757,41 @@ mod tests {
         fs::create_dir(&path).unwrap();
         assert!(!core.set_diagnostic_logging_enabled(true));
         assert!(!core.settings().diagnostic_logging_enabled);
+    }
+
+    #[test]
+    fn unlock_landing_and_stable_section_persist_and_fallback_on_corrupt_values() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE_NAME);
+        fs::write(
+            &path,
+            br#"{"unlock_landing":"bogus","last_stable_section":"invalid","appearance_mode":"dark"}"#,
+        )
+        .unwrap();
+        let loaded = AppSettings::load(dir.path().to_owned()).snapshot();
+        assert_eq!(loaded.unlock_landing, UnlockLanding::All);
+        assert_eq!(loaded.last_stable_section, StableSection::All);
+        assert_eq!(loaded.appearance_mode, AppearanceMode::Dark);
+
+        let core = crate::Core::new();
+        core.start(dir.path().to_owned());
+        assert!(core.set_unlock_landing(UnlockLanding::Totp));
+        assert_eq!(
+            core.settings_projection().unlock_landing,
+            UnlockLanding::Totp
+        );
+        assert_eq!(
+            AppSettings::load(dir.path().to_owned())
+                .snapshot()
+                .unlock_landing,
+            UnlockLanding::Totp
+        );
+        assert!(core.set_unlock_landing(UnlockLanding::LastSection));
+        assert_eq!(
+            AppSettings::load(dir.path().to_owned())
+                .snapshot()
+                .unlock_landing,
+            UnlockLanding::LastSection
+        );
     }
 }
