@@ -221,7 +221,7 @@ fn authenticated_unmodeled_header_is_readable_but_cannot_produce_a_candidate() {
         iterations: 1,
         memory: 8 * 1024,
         parallelism: 1,
-        version: argon2::Version::Version13,
+        version: argon2::Version::V0x13,
     };
     let original = save(&source, DatabaseKey::new().with_password(PASSWORD));
     let mut master_seed = &[][..];
@@ -247,27 +247,20 @@ fn authenticated_unmodeled_header_is_readable_but_cannot_produce_a_candidate() {
         + u32::from_le_bytes(original[offset + 1..offset + 5].try_into().unwrap()) as usize;
     header.extend_from_slice(&original[offset..footer]);
     let composite = Zeroizing::new(Sha256::digest(digest()).to_vec());
-    let transformed = Zeroizing::new(
-        argon2::hash_raw(
-            &composite,
-            salt,
-            &argon2::Config {
-                mem_cost: 8,
-                time_cost: 1,
-                lanes: 1,
-                variant: argon2::Variant::Argon2id,
-                version: argon2::Version::Version13,
-                hash_length: 32,
-                ..Default::default()
-            },
-        )
-        .unwrap(),
-    );
+    let transformed = {
+        let params = argon2::Params::new(8, 1, 1, Some(32)).unwrap();
+        let mut blocks = vec![argon2::Block::default(); params.block_count()];
+        let mut out = Zeroizing::new([0_u8; 32]);
+        argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params)
+            .hash_password_into_with_memory(&composite, salt, &mut *out, &mut blocks)
+            .unwrap();
+        out
+    };
     // The payload stays authenticated under the original block key.
     // Only the outer header digest and HMAC cover the added comment.
     let mut block_key = Sha512::new();
     block_key.update(master_seed);
-    block_key.update(&*transformed);
+    block_key.update(*transformed);
     block_key.update([1]);
     let mut header_key = Sha512::new();
     header_key.update(u64::MAX.to_le_bytes());
@@ -400,7 +393,7 @@ fn non_standard_end_of_header_opens_and_saves_with_standard_marker() {
         iterations: 2,
         memory: 1024 * 1024,
         parallelism: 1,
-        version: argon2::Version::Version13,
+        version: argon2::Version::V0x13,
     };
     {
         let mut root = source.root_mut();
@@ -435,25 +428,18 @@ fn non_standard_end_of_header_opens_and_saves_with_standard_marker() {
     rewritten.extend_from_slice(&non_standard);
 
     let composite = Zeroizing::new(Sha256::digest(digest()).to_vec());
-    let transformed = Zeroizing::new(
-        argon2::hash_raw(
-            &composite,
-            salt,
-            &argon2::Config {
-                mem_cost: 1024,
-                time_cost: 2,
-                lanes: 1,
-                variant: argon2::Variant::Argon2d,
-                version: argon2::Version::Version13,
-                hash_length: 32,
-                ..Default::default()
-            },
-        )
-        .unwrap(),
-    );
+    let transformed = {
+        let params = argon2::Params::new(1024, 2, 1, Some(32)).unwrap();
+        let mut blocks = vec![argon2::Block::default(); params.block_count()];
+        let mut out = Zeroizing::new([0_u8; 32]);
+        argon2::Argon2::new(argon2::Algorithm::Argon2d, argon2::Version::V0x13, params)
+            .hash_password_into_with_memory(&composite, salt, &mut *out, &mut blocks)
+            .unwrap();
+        out
+    };
     let mut block_key = Sha512::new();
     block_key.update(master_seed);
-    block_key.update(&*transformed);
+    block_key.update(*transformed);
     block_key.update([1]);
     let mut header_key = Sha512::new();
     header_key.update(u64::MAX.to_le_bytes());

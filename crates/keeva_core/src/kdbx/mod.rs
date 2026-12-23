@@ -32,7 +32,7 @@ pub fn default_kdf() -> KdfConfig {
         iterations: 3,
         memory: 64 * 1024 * 1024,
         parallelism: 2,
-        version: argon2::Version::Version13,
+        version: argon2::Version::V0x13,
     }
 }
 

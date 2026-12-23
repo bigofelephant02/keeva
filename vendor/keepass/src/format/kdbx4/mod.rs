@@ -230,13 +230,13 @@ mod kdbx4_tests {
                 iterations: 10,
                 memory: 65536,
                 parallelism: 2,
-                version: argon2::Version::Version13,
+                version: argon2::Version::V0x13,
             },
             KdfConfig::Argon2id {
                 iterations: 10,
                 memory: 65536,
                 parallelism: 2,
-                version: argon2::Version::Version13,
+                version: argon2::Version::V0x13,
             },
         ];
 
@@ -380,7 +380,7 @@ mod kdbx4_tests {
                     iterations: 2,
                     memory: 64 * 1024,
                     parallelism: 1,
-                    version: argon2::Version::Version13,
+                    version: argon2::Version::V0x13,
                 },
                 public_custom_data: Default::default(),
             };

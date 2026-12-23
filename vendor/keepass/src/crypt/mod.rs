@@ -80,6 +80,12 @@ pub enum CryptographyError {
     InvalidPadding(#[from] cipher::block_padding::Error),
 
     /// Errors related to the Argon2 key derivation function
-    #[error(transparent)]
-    Argon2(#[from] argon2::Error),
+    #[error("Argon2 error: {0}")]
+    Argon2(argon2::Error),
+}
+
+impl From<argon2::Error> for CryptographyError {
+    fn from(err: argon2::Error) -> Self {
+        Self::Argon2(err)
+    }
 }
