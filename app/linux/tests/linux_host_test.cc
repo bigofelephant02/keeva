@@ -21,7 +21,6 @@
 #include "clipboard_store.h"
 #include "file_store.h"
 #include "held_windows.h"
-#include "local_ipc.h"
 #include "local_ipc_transport.h"
 #include "screen_capture.h"
 #include "secure_store.h"
@@ -200,9 +199,13 @@ void TestFileStore() {
   CHECK(taken.ok() && *taken.value == target);
   CHECK(!drops.TakeDrop(*drop_h.value).ok());
 
-  // FirstDroppedRegularFile skips symlink and returns regular file.
-  auto first = FirstDroppedRegularFile({sym_file, target});
-  CHECK(first.has_value() && *first == target);
+  // DroppedRegularFiles skips symlink and returns all regular files in order.
+  const std::string target2 = tmp.Child("sample2.bin");
+  auto grant2 = grants.CreateGrant(target2);
+  CHECK(grant2.ok());
+  CHECK(WriteExclusiveNewFile(grants, grant2.value->token, v2).ok());
+  auto dropped = DroppedRegularFiles({sym_file, target, tmp.path, target2});
+  CHECK(dropped.size() == 2 && dropped[0] == target && dropped[1] == target2);
 }
 
 void TestSecureStore() {
@@ -358,118 +361,6 @@ void TestLocalIpc() {
   TempDir tmp;
   const auto sock_res = ResolveSocketPathInDir(tmp.path, "test.sock");
   CHECK(sock_res.ok());
-
-  std::mutex mu;
-  std::condition_variable cv;
-  bool got_connected = false;
-  bool got_message = false;
-  bool got_disconnected = false;
-  std::string conn_id;
-  std::vector<uint8_t> received;
-
-  LocalIpcServer server(
-      [&](LocalIpcEventPayload ev) {
-        std::lock_guard<std::mutex> lock(mu);
-        if (ev.kind == LocalIpcEventKind::kConnected) {
-          got_connected = true;
-          conn_id = ev.connection_id;
-        } else if (ev.kind == LocalIpcEventKind::kMessage) {
-          got_message = true;
-          received = std::move(ev.bytes);
-        } else if (ev.kind == LocalIpcEventKind::kDisconnected) {
-          got_disconnected = true;
-        }
-        cv.notify_all();
-      },
-      [&](std::string_view ep) { return ResolveSocketPathInDir(tmp.path, ep); },
-      [](int fd, std::string* peer) {
-        struct ucred cred{};
-        socklen_t len = sizeof(cred);
-        if (::getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cred, &len) != 0) return false;
-        if (cred.uid != ::geteuid()) return false;
-        *peer = kLocalIpcPeerHelper;
-        return true;
-      });
-
-  CHECK(server.Listen("test.sock").ok());
-  CHECK(server.Listen("test.sock").error->code == "alreadyExists");
-
-  const int client_fd = ConnectUnixSocket(*sock_res.value);
-  CHECK(client_fd >= 0);
-  const std::vector<uint8_t> ping = {'p', 'i', 'n', 'g'};
-  CHECK(WriteFrame(client_fd, ping, 2000).ok());
-
-  {
-    std::unique_lock<std::mutex> lock(mu);
-    CHECK(cv.wait_for(lock, std::chrono::seconds(3),
-                      [&]() { return got_connected && got_message; }));
-    CHECK(received == ping);
-  }
-
-  const std::vector<uint8_t> pong = {'p', 'o', 'n', 'g'};
-  CHECK(server.Send(conn_id, pong).ok());
-  std::vector<uint8_t> reply;
-  CHECK(ReadFrame(client_fd, &reply) == FrameReadStatus::kOk);
-  CHECK(reply == pong);
-
-  ::close(client_fd);
-  {
-    std::unique_lock<std::mutex> lock(mu);
-    CHECK(cv.wait_for(lock, std::chrono::seconds(3), [&]() { return got_disconnected; }));
-  }
-  CHECK(server.Stop("test.sock").ok());
-  server.Shutdown();
-
-  // Regression test: kConnected must strictly precede kMessage and kDisconnected.
-  std::unordered_map<std::string, std::vector<LocalIpcEventKind>> order_by_conn;
-  std::mutex order_mu;
-  std::condition_variable order_cv;
-  int disconnected_count = 0;
-  LocalIpcServer order_server(
-      [&](LocalIpcEventPayload ev) {
-        std::lock_guard<std::mutex> lock(order_mu);
-        order_by_conn[ev.connection_id].push_back(ev.kind);
-        if (ev.kind == LocalIpcEventKind::kDisconnected) {
-          ++disconnected_count;
-        }
-        order_cv.notify_all();
-      },
-      [&](std::string_view ep) { return ResolveSocketPathInDir(tmp.path, ep); },
-      [](int fd, std::string* peer) {
-        struct ucred cred{};
-        socklen_t len = sizeof(cred);
-        if (::getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cred, &len) != 0) return false;
-        if (cred.uid != ::geteuid()) return false;
-        *peer = kLocalIpcPeerHelper;
-        return true;
-      });
-  CHECK(order_server.Listen("order.sock").ok());
-  const auto order_sock = ResolveSocketPathInDir(tmp.path, "order.sock");
-  CHECK(order_sock.ok());
-  constexpr int kOrderIterations = 20;
-  const std::vector<uint8_t> burst = {'h', 'e', 'l', 'l', 'o'};
-  for (int i = 0; i < kOrderIterations; ++i) {
-    const int fd = ConnectUnixSocket(*order_sock.value);
-    CHECK(fd >= 0);
-    CHECK(WriteFrame(fd, burst, 2000).ok());
-    ::close(fd);
-  }
-  {
-    std::unique_lock<std::mutex> lock(order_mu);
-    CHECK(order_cv.wait_for(lock, std::chrono::seconds(5),
-                            [&]() { return disconnected_count == kOrderIterations; }));
-    CHECK(order_by_conn.size() == kOrderIterations);
-    for (const auto& [_, kinds] : order_by_conn) {
-      CHECK(kinds.size() == 3);
-      if (kinds.size() == 3) {
-        CHECK(kinds[0] == LocalIpcEventKind::kConnected);
-        CHECK(kinds[1] == LocalIpcEventKind::kMessage);
-        CHECK(kinds[2] == LocalIpcEventKind::kDisconnected);
-      }
-    }
-  }
-  CHECK(order_server.Stop("order.sock").ok());
-  order_server.Shutdown();
 }
 
 void TestChromeGeometryAndThemePolicy() {

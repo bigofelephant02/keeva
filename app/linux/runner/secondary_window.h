@@ -5,10 +5,13 @@
 #include <gtk/gtk.h>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "platform_channel.h"
+#include "theme_sync.h"
 
 namespace keeva::linux_host {
 
@@ -17,9 +20,10 @@ class WindowManager;
 class SecondaryFlutterWindow {
  public:
   SecondaryFlutterWindow(
-      FlEngine* engine,
       std::string window_id,
-      WindowManager* manager);
+      WindowManager* manager,
+      PlatformWindowHost* main_host,
+      PlatformChannel::UiAttachedCallback on_ui_attached);
   ~SecondaryFlutterWindow();
 
   SecondaryFlutterWindow(const SecondaryFlutterWindow&) = delete;
@@ -44,6 +48,8 @@ class SecondaryFlutterWindow {
   bool PerformWindowControl(std::string_view action);
   void PerformTitlebarDoubleClick();
   GtkWindow* window() const { return window_; }
+  FlEngine* engine() const { return engine_; }
+  PlatformChannel* channel() const { return channel_.get(); }
   int64_t view_id() const { return view_id_; }
   bool is_visible() const;
   bool is_minimized() const;
@@ -61,11 +67,15 @@ class SecondaryFlutterWindow {
       GtkWidget* widget, GtkAllocation* allocation, gpointer user_data);
   static void OnDestroy(GtkWidget* widget, gpointer user_data);
 
-  FlEngine* engine_ = nullptr;
   std::string window_id_;
   WindowManager* manager_ = nullptr;
+  PlatformWindowHost* main_host_ = nullptr;
+  PlatformChannel::UiAttachedCallback on_ui_attached_;
   GtkWindow* window_ = nullptr;
   FlView* view_ = nullptr;
+  FlEngine* engine_ = nullptr;
+  std::unique_ptr<PlatformChannel> channel_;
+  std::unique_ptr<LinuxThemeSync> theme_sync_;
   int64_t view_id_ = -1;
   bool closing_approved_ = false;
   bool suppress_show_ = false;

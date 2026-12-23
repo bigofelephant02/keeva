@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -16,6 +17,7 @@
 
 namespace keeva::linux_host {
 
+class RustHost;
 class SecondaryFlutterWindow;
 
 struct OpenWindowSpec {
@@ -37,9 +39,11 @@ class WindowManager {
   WindowManager(const WindowManager&) = delete;
   WindowManager& operator=(const WindowManager&) = delete;
 
-  void SetMainHost(PlatformWindowHost* host, PlatformChannel* channel);
+  void SetMainHost(PlatformWindowHost* host, PlatformChannel* channel, RustHost* rust_host);
   void OnMainWindowDestroyed();
   void OnSecondaryWindowDestroyed(const std::string& id, SecondaryFlutterWindow* window);
+
+  bool IsTerminationDraining() const { return termination_draining_; }
 
   std::optional<WindowChromeInsets> GetSecondaryChromeInsets(const std::string& id) const;
   void NotifySecondaryInsetsChanged(const std::string& id);
@@ -56,24 +60,22 @@ class WindowManager {
   void OpenSecondaryWindow(
       OpenWindowSpec spec,
       std::function<void(std::optional<int64_t> view_id, std::optional<std::string> error_code)> reply);
+  void OpenSettingsWindow(std::optional<std::string> argument);
   void RequestSecondaryClose(const std::string& id);
   void CloseAllSecondaryWindows();
   void HideAllSecondaryWindows();
   void RestoreAllSecondaryWindows();
 
-  void BeginMainCloseCoordination(const std::string& kind);
+  void BeginMainCloseCoordination(uint32_t kind);
   std::vector<std::string> OrderedSecondaryIds() const;
 
   void PromptWindowClose(
       const std::string& request_id,
       const std::string& window_id,
-      const std::string& scope,
-      std::function<void(std::optional<bool> approved, std::optional<std::string> error_code)> reply);
-  std::optional<std::string> HideSecondaryWindow(const std::string& window_id);
+      uint32_t scope_code);
+  void HideSecondaryWindow(const std::string& window_id);
   void RestoreSecondaryWindows(const std::vector<std::string>& window_ids);
-  void CompleteTermination(
-      const std::vector<std::string>& close_window_ids,
-      std::function<void(std::optional<std::string> error_code)> reply);
+  void CompleteTermination(const std::vector<std::string>& close_window_ids);
 
  private:
   struct PendingOpenRequest {
@@ -90,6 +92,7 @@ class WindowManager {
 
   PlatformWindowHost* main_host_ = nullptr;
   PlatformChannel* main_channel_ = nullptr;
+  RustHost* rust_host_ = nullptr;
   std::unordered_map<std::string, std::unique_ptr<SecondaryFlutterWindow>> open_secondary_;
   std::unordered_map<std::string, std::unique_ptr<SecondaryFlutterWindow>> draining_secondary_;
   std::unordered_map<std::string, std::vector<PendingOpenRequest>> pending_reopens_;
@@ -99,7 +102,6 @@ class WindowManager {
   HeldSecondaryWindows held_;
   bool termination_draining_ = false;
   int pending_termination_drains_ = 0;
-  std::function<void(std::optional<std::string> error_code)> termination_reply_;
   uint64_t close_request_counter_ = 0;
 };
 

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 
+#include "flutter/generated_plugin_registrant.h"
 #include "window_chrome.h"
 #include "window_manager.h"
 
@@ -26,8 +27,14 @@ void ApplyTransparentBg(FlView* view) {
 }  // namespace
 
 SecondaryFlutterWindow::SecondaryFlutterWindow(
-    FlEngine* engine, std::string window_id, WindowManager* manager)
-    : engine_(engine), window_id_(std::move(window_id)), manager_(manager) {}
+    std::string window_id,
+    WindowManager* manager,
+    PlatformWindowHost* main_host,
+    PlatformChannel::UiAttachedCallback on_ui_attached)
+    : window_id_(std::move(window_id)),
+      manager_(manager),
+      main_host_(main_host),
+      on_ui_attached_(std::move(on_ui_attached)) {}
 
 SecondaryFlutterWindow::~SecondaryFlutterWindow() {
   Destroy();
@@ -40,7 +47,7 @@ bool SecondaryFlutterWindow::Create(
     std::optional<double> min_width,
     std::optional<double> min_height,
     std::optional<uint32_t> background_argb) {
-  if (engine_ == nullptr || window_ != nullptr) {
+  if (window_ != nullptr) {
     return false;
   }
   GtkWidget* widget = gtk_window_new(GTK_WINDOW_TOPLEVEL);
@@ -61,7 +68,14 @@ bool SecondaryFlutterWindow::Create(
     gtk_window_set_geometry_hints(window_, nullptr, &geom, GDK_HINT_MIN_SIZE);
   }
 
-  view_ = fl_view_new_for_engine(engine_);
+  // Flutter Linux GTK has no fl_dart_project_set_dart_entrypoint API; pass the
+  // requested entrypoint via dart_entrypoint_arguments for main(List<String> args).
+  g_autoptr(FlDartProject) project = fl_dart_project_new();
+  char* entrypoint_args[] = {const_cast<char*>("--entrypoint=settingsMain"), nullptr};
+  fl_dart_project_set_dart_entrypoint_arguments(project, entrypoint_args);
+  fl_dart_project_set_enable_impeller(project, FALSE);
+
+  view_ = fl_view_new(project);
   if (view_ == nullptr) {
     gtk_widget_destroy(GTK_WIDGET(window_));
     window_ = nullptr;
@@ -69,6 +83,15 @@ bool SecondaryFlutterWindow::Create(
   }
   (void)background_argb;
   ApplyTransparentBg(view_);
+  engine_ = fl_view_get_engine(view_);
+  fl_register_plugins(FL_PLUGIN_REGISTRY(view_));
+
+  FlBinaryMessenger* messenger = fl_engine_get_binary_messenger(engine_);
+  channel_ = std::make_unique<PlatformChannel>(
+      messenger, main_host_, window_id_, on_ui_attached_);
+  theme_sync_ = std::make_unique<LinuxThemeSync>();
+  theme_sync_->Start(messenger, view_);
+
   gtk_widget_show(GTK_WIDGET(view_));
   gtk_container_add(GTK_CONTAINER(window_), GTK_WIDGET(view_));
   view_id_ = fl_view_get_id(view_);
@@ -182,10 +205,19 @@ void SecondaryFlutterWindow::CompleteApprovedClose() {
 
 void SecondaryFlutterWindow::Destroy() {
   suppress_show_ = true;
+  if (theme_sync_) {
+    theme_sync_->Stop();
+    theme_sync_.reset();
+  }
+  if (channel_) {
+    channel_->Shutdown();
+    channel_.reset();
+  }
   if (window_ != nullptr) {
     GtkWindow* to_destroy = window_;
     window_ = nullptr;
     view_ = nullptr;
+    engine_ = nullptr;
     UnregisterChromeWindow(to_destroy);
     g_signal_handlers_disconnect_by_data(to_destroy, this);
     gtk_widget_destroy(GTK_WIDGET(to_destroy));
@@ -237,9 +269,20 @@ void SecondaryFlutterWindow::OnDestroy(GtkWidget*, gpointer user_data) {
   if (self == nullptr) {
     return;
   }
-  UnregisterChromeWindow(self->window_);
-  self->window_ = nullptr;
-  self->view_ = nullptr;
+  if (self->theme_sync_) {
+    self->theme_sync_->Stop();
+    self->theme_sync_.reset();
+  }
+  if (self->channel_) {
+    self->channel_->Shutdown();
+    self->channel_.reset();
+  }
+  if (self->window_ != nullptr) {
+    UnregisterChromeWindow(self->window_);
+    self->window_ = nullptr;
+    self->view_ = nullptr;
+    self->engine_ = nullptr;
+  }
   if (self->manager_ != nullptr) {
     self->manager_->OnSecondaryWindowDestroyed(self->window_id_, self);
   }
