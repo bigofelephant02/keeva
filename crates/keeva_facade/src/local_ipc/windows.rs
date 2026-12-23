@@ -296,6 +296,12 @@ struct SendHandle(Handle);
 // by `Listener::stop()` before the underlying `HandleGuard` is dropped.
 unsafe impl Send for SendHandle {}
 
+impl SendHandle {
+    fn raw(self) -> Handle {
+        self.0
+    }
+}
+
 fn wide_null(s: &str) -> Vec<u16> {
     std::ffi::OsStr::new(s)
         .encode_wide()
@@ -925,7 +931,9 @@ impl LocalIpcServer {
                     if ok == FALSE {
                         let err = unsafe { GetLastError() };
                         if err == ERROR_IO_PENDING {
-                            if wait_overlapped(pipe.raw(), &mut ov, INFINITE, stop_raw.0).is_err() {
+                            if wait_overlapped(pipe.raw(), &mut ov, INFINITE, stop_raw.raw())
+                                .is_err()
+                            {
                                 break;
                             }
                         } else if err != ERROR_PIPE_CONNECTED {
