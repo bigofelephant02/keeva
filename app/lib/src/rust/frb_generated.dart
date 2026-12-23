@@ -555,7 +555,8 @@ abstract class RustLibApi extends BaseApi {
     required BigInt candidateId,
   });
 
-  CommandResultView crateApiWorkspaceSaveWorkspaceGenerateCredentialKeyFile({
+  Future<CommandResultView>
+  crateApiWorkspaceSaveWorkspaceGenerateCredentialKeyFile({
     required String session,
   });
 
@@ -619,7 +620,8 @@ abstract class RustLibApi extends BaseApi {
     required String id,
   });
 
-  CommandResultView crateApiWorkspaceSaveWorkspacePickCredentialKeyFile({
+  Future<CommandResultView>
+  crateApiWorkspaceSaveWorkspacePickCredentialKeyFile({
     required String session,
   });
 
@@ -4124,19 +4126,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  CommandResultView crateApiWorkspaceSaveWorkspaceGenerateCredentialKeyFile({
+  Future<CommandResultView>
+  crateApiWorkspaceSaveWorkspaceGenerateCredentialKeyFile({
     required String session,
   }) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(session, serializer);
-          return pdeCallFfi(
+          pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
             funcId: 112,
-          )!;
+            port: port_,
+          );
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_command_result_view,
@@ -4573,19 +4577,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  CommandResultView crateApiWorkspaceSaveWorkspacePickCredentialKeyFile({
+  Future<CommandResultView>
+  crateApiWorkspaceSaveWorkspacePickCredentialKeyFile({
     required String session,
   }) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(session, serializer);
-          return pdeCallFfi(
+          pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
             funcId: 125,
-          )!;
+            port: port_,
+          );
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_command_result_view,

@@ -229,6 +229,34 @@ class _SettingsPageApi extends Fake implements RustLibApi {
   }
 
   @override
+  void crateApiWorkspaceSaveWorkspaceValidateCredentials({
+    required String session,
+    required CredentialChangeView change,
+  }) {
+    if (change.newPassword != change.confirmation) {
+      throw DraftSaveIssueView.credentialConfirmationMismatch;
+    }
+    if (change.newPassword.isEmpty &&
+        change.keyFile == CredentialKeyFileChangeView.keep) {
+      throw DraftSaveIssueView.emptyCredential;
+    }
+    if (change.keyFile == CredentialKeyFileChangeView.replace &&
+        change.pickedReference == null) {
+      throw DraftSaveIssueView.credentialKeyFileFailed;
+    }
+    if (change.currentPassword.isEmpty) {
+      throw DraftSaveIssueView.currentCredentialRequired;
+    }
+  }
+
+  @override
+  Future<CommandResultView>
+  crateApiWorkspaceSaveWorkspacePickCredentialKeyFile({
+    required String session,
+  }) async =>
+      CommandResultView(stateSeq: BigInt.zero, changed: false, events: []);
+
+  @override
   CommandResultView crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile({
     required String session,
     required BigInt reference,
@@ -860,8 +888,6 @@ void main() {
         await t.tap(find.text('更换'));
         await t.pumpAndSettle();
 
-        await t.tap(find.byKey(const Key('library-credentials-key-file')));
-        await t.pumpAndSettle();
         final button = t.widget<KFileButton>(
           find.byKey(const Key('library-credentials-key-file')),
         );
@@ -1377,8 +1403,6 @@ void main() {
           );
           await t.pumpAndSettle();
           await t.tap(find.text('选择已有文件'));
-          await t.pumpAndSettle();
-          await t.tap(find.byKey(const Key('library-credentials-key-file')));
           await t.pumpAndSettle();
           expect(credKey.currentState!.hasUnsubmittedInput, isTrue);
           expect(find.text('picked.keyx'), findsOneWidget);

@@ -494,9 +494,6 @@ void main() {
         await t.tap(find.text('更换'));
         await t.pumpAndSettle();
 
-        await t.tap(find.byKey(const Key('library-credentials-key-file')));
-        await t.pumpAndSettle();
-
         await t.tap(find.byKey(const Key('library-credentials-save')));
         await t.pumpAndSettle();
 

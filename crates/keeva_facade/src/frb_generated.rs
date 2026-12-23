@@ -3815,15 +3815,16 @@ fn wire__crate__api__workspace_draft__workspace_fill_draft_password_impl(
     )
 }
 fn wire__crate__api__workspace_save__workspace_generate_credential_key_file_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
     data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "workspace_generate_credential_key_file",
-            port: None,
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
             let message = unsafe {
@@ -3837,13 +3838,17 @@ fn wire__crate__api__workspace_save__workspace_generate_credential_key_file_impl
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_session = <String>::sse_decode(&mut deserializer);
             deserializer.end();
-            transform_result_sse::<_, crate::api::workspace_save::DraftSaveIssueView>((move || {
-                let output_ok = crate::api::workspace_save::workspace_generate_credential_key_file(
-                    api_session,
-                )?;
-                std::result::Result::Ok(output_ok)
-            })(
-            ))
+            move |context| {
+                transform_result_sse::<_, crate::api::workspace_save::DraftSaveIssueView>(
+                    (move || {
+                        let output_ok =
+                            crate::api::workspace_save::workspace_generate_credential_key_file(
+                                api_session,
+                            )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
         },
     )
 }
@@ -4261,15 +4266,16 @@ fn wire__crate__api__workspace__workspace_open_website_impl(
     )
 }
 fn wire__crate__api__workspace_save__workspace_pick_credential_key_file_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
     data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "workspace_pick_credential_key_file",
-            port: None,
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
             let message = unsafe {
@@ -4283,12 +4289,17 @@ fn wire__crate__api__workspace_save__workspace_pick_credential_key_file_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_session = <String>::sse_decode(&mut deserializer);
             deserializer.end();
-            transform_result_sse::<_, crate::api::workspace_save::DraftSaveIssueView>((move || {
-                let output_ok =
-                    crate::api::workspace_save::workspace_pick_credential_key_file(api_session)?;
-                std::result::Result::Ok(output_ok)
-            })(
-            ))
+            move |context| {
+                transform_result_sse::<_, crate::api::workspace_save::DraftSaveIssueView>(
+                    (move || {
+                        let output_ok =
+                            crate::api::workspace_save::workspace_pick_credential_key_file(
+                                api_session,
+                            )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
         },
     )
 }
@@ -6107,12 +6118,13 @@ impl SseDecode for crate::api::workspace_save::DraftSaveIssueView {
             17 => crate::api::workspace_save::DraftSaveIssueView::InvalidHistoryLimit,
             18 => crate::api::workspace_save::DraftSaveIssueView::ConfirmationRequired,
             19 => crate::api::workspace_save::DraftSaveIssueView::EmptyCredential,
-            20 => crate::api::workspace_save::DraftSaveIssueView::CredentialTooLong,
-            21 => crate::api::workspace_save::DraftSaveIssueView::CredentialConfirmationMismatch,
-            22 => crate::api::workspace_save::DraftSaveIssueView::CurrentCredentialRejected,
-            23 => crate::api::workspace_save::DraftSaveIssueView::CredentialKeyFileFailed,
-            24 => crate::api::workspace_save::DraftSaveIssueView::CredentialSameFile,
-            25 => crate::api::workspace_save::DraftSaveIssueView::AlreadyExists,
+            20 => crate::api::workspace_save::DraftSaveIssueView::CurrentCredentialRequired,
+            21 => crate::api::workspace_save::DraftSaveIssueView::CredentialTooLong,
+            22 => crate::api::workspace_save::DraftSaveIssueView::CredentialConfirmationMismatch,
+            23 => crate::api::workspace_save::DraftSaveIssueView::CurrentCredentialRejected,
+            24 => crate::api::workspace_save::DraftSaveIssueView::CredentialKeyFileFailed,
+            25 => crate::api::workspace_save::DraftSaveIssueView::CredentialSameFile,
+            26 => crate::api::workspace_save::DraftSaveIssueView::AlreadyExists,
             _ => unreachable!("Invalid variant for DraftSaveIssueView: {}", inner),
         };
     }
@@ -9854,7 +9866,19 @@ fn pde_ffi_dispatcher_primary_impl(
         110 => {
             wire__crate__api__workspace__workspace_favorite_impl(port, ptr, rust_vec_len, data_len)
         }
+        112 => wire__crate__api__workspace_save__workspace_generate_credential_key_file_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
         122 => wire__crate__api__workspace_transfer__workspace_import_unlock_kdbx_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        125 => wire__crate__api__workspace_save__workspace_pick_credential_key_file_impl(
             port,
             ptr,
             rust_vec_len,
@@ -10144,11 +10168,6 @@ fn pde_ffi_dispatcher_sync_impl(
             rust_vec_len,
             data_len,
         ),
-        112 => wire__crate__api__workspace_save__workspace_generate_credential_key_file_impl(
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
         113 => {
             wire__crate__api__workspace_media__workspace_history_impl(ptr, rust_vec_len, data_len)
         }
@@ -10196,11 +10215,6 @@ fn pde_ffi_dispatcher_sync_impl(
         124 => {
             wire__crate__api__workspace__workspace_open_website_impl(ptr, rust_vec_len, data_len)
         }
-        125 => wire__crate__api__workspace_save__workspace_pick_credential_key_file_impl(
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
         126 => wire__crate__api__workspace_draft__workspace_pick_draft_attachment_impl(
             ptr,
             rust_vec_len,
@@ -11610,12 +11624,13 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::DraftSaveIssu
             Self::InvalidHistoryLimit => 17.into_dart(),
             Self::ConfirmationRequired => 18.into_dart(),
             Self::EmptyCredential => 19.into_dart(),
-            Self::CredentialTooLong => 20.into_dart(),
-            Self::CredentialConfirmationMismatch => 21.into_dart(),
-            Self::CurrentCredentialRejected => 22.into_dart(),
-            Self::CredentialKeyFileFailed => 23.into_dart(),
-            Self::CredentialSameFile => 24.into_dart(),
-            Self::AlreadyExists => 25.into_dart(),
+            Self::CurrentCredentialRequired => 20.into_dart(),
+            Self::CredentialTooLong => 21.into_dart(),
+            Self::CredentialConfirmationMismatch => 22.into_dart(),
+            Self::CurrentCredentialRejected => 23.into_dart(),
+            Self::CredentialKeyFileFailed => 24.into_dart(),
+            Self::CredentialSameFile => 25.into_dart(),
+            Self::AlreadyExists => 26.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -15885,14 +15900,15 @@ impl SseEncode for crate::api::workspace_save::DraftSaveIssueView {
                 crate::api::workspace_save::DraftSaveIssueView::InvalidHistoryLimit => 17,
                 crate::api::workspace_save::DraftSaveIssueView::ConfirmationRequired => 18,
                 crate::api::workspace_save::DraftSaveIssueView::EmptyCredential => 19,
-                crate::api::workspace_save::DraftSaveIssueView::CredentialTooLong => 20,
+                crate::api::workspace_save::DraftSaveIssueView::CurrentCredentialRequired => 20,
+                crate::api::workspace_save::DraftSaveIssueView::CredentialTooLong => 21,
                 crate::api::workspace_save::DraftSaveIssueView::CredentialConfirmationMismatch => {
-                    21
+                    22
                 }
-                crate::api::workspace_save::DraftSaveIssueView::CurrentCredentialRejected => 22,
-                crate::api::workspace_save::DraftSaveIssueView::CredentialKeyFileFailed => 23,
-                crate::api::workspace_save::DraftSaveIssueView::CredentialSameFile => 24,
-                crate::api::workspace_save::DraftSaveIssueView::AlreadyExists => 25,
+                crate::api::workspace_save::DraftSaveIssueView::CurrentCredentialRejected => 23,
+                crate::api::workspace_save::DraftSaveIssueView::CredentialKeyFileFailed => 24,
+                crate::api::workspace_save::DraftSaveIssueView::CredentialSameFile => 25,
+                crate::api::workspace_save::DraftSaveIssueView::AlreadyExists => 26,
                 _ => {
                     unimplemented!("");
                 }

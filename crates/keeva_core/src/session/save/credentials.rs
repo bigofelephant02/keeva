@@ -175,11 +175,13 @@ fn validate_change_state<'a>(
     state: &'a State,
     session: &str,
     key_file: CredentialKeyFileChange,
+    current_is_empty: bool,
 ) -> Result<ValidatedChangeState<'a>, Error> {
     if state.save.pending.is_some() {
         return Err(Error::Busy);
     }
-    let snapshot = save_workspace(state, session)?.snapshot;
+    let vault = save_workspace(state, session)?;
+    let snapshot = vault.snapshot;
     let original = state.non_draft_source(session)?;
     let replacement = match key_file {
         CredentialKeyFileChange::Keep | CredentialKeyFileChange::Remove => None,
@@ -200,6 +202,9 @@ fn validate_change_state<'a>(
     ) {
         return Err(Error::Unsupported);
     }
+    if current_is_empty && *vault.digest != *password_digest("") {
+        return Err(Error::CredentialCurrentRequired);
+    }
     Ok(ValidatedChangeState {
         snapshot,
         original,
@@ -215,8 +220,9 @@ impl Core {
         change: &CredentialChange,
     ) -> Result<(), Error> {
         validate_change_inputs(change)?;
+        let current_is_empty = change.current_password.is_empty();
         self.with(|state| {
-            validate_change_state(state, session, change.key_file)?;
+            validate_change_state(state, session, change.key_file, current_is_empty)?;
             Ok(())
         })
     }
@@ -227,6 +233,7 @@ impl Core {
         change: CredentialChange,
     ) -> Result<CredentialSaveRequest, Error> {
         validate_change_inputs(&change)?;
+        let current_is_empty = change.current_password.is_empty();
         let current = password_digest(&change.current_password);
         let replacement = if change.new_password.is_empty() {
             current.clone()
@@ -245,7 +252,7 @@ impl Core {
                 snapshot,
                 original,
                 replacement: replacement_selection,
-            } = validate_change_state(state, session, key_file_change)?;
+            } = validate_change_state(state, session, key_file_change, current_is_empty)?;
             let (key_file, replacement_factor) = match replacement_selection {
                 None => match key_file_change {
                     CredentialKeyFileChange::Keep => (KeyFile::Keep, None),

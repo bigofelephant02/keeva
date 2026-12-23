@@ -25,7 +25,7 @@ class LibraryCredentialBridge {
   final VoidCallback onRefresh;
   final BuildContext Function() toastContext;
 
-  Future<LibraryKeyFile?> selectKeyFile(CommandResultView reply) async {
+  Future<LibraryKeyFile?> selectKeyFile(Future<CommandResultView> reply) async {
     final events = await host.run(reply);
     return switch (saveResult(events)) {
       SaveEventView_CredentialKeyFilePicked(:final selection) => (
@@ -99,7 +99,7 @@ class LibraryCredentialBridge {
         workspaceValidateCredentials(session: session, change: change);
         return null;
       } on DraftSaveIssueView catch (issue) {
-        return draftSaveIssueText(issue);
+        return issue;
       }
     },
     submit: (change) => finishSave(() async {
