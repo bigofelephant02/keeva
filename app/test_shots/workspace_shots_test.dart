@@ -605,6 +605,8 @@ void main() {
     await t.runAsync(loadFonts);
     api.totpReply = (id) => id == 'synthetic'
         ? TotpCodeView(
+            digits: 6,
+            period: 30,
             code: '482619',
             validUntilMs: PlatformInt64Util.from(
               DateTime.now().millisecondsSinceEpoch + 9000,

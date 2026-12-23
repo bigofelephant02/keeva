@@ -411,6 +411,7 @@ impl Core {
         live.browse_index = None;
         live.structure_command = None;
         live.settings_preview = None;
+        live.totp_setup = None;
         reply.events.push(SessionEvent::Save(event));
         if !recent_saved {
             reply

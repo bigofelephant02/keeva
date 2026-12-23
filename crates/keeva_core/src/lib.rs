@@ -72,7 +72,7 @@ pub use session::access::{
 pub use session::close::{
     CloseCoordinationKind, CloseCoordinationStep, TERMINATION_STEP_TIMEOUT_MS,
 };
-pub use session::draft::{DropContext, TemplateFieldKind};
+pub use session::draft::{DropContext, DropTotpTarget, TemplateFieldKind};
 pub use session::generator::{CharacterClass, CharacterClasses};
 pub use session::menu::{MenuItemAction, StatusAction, StatusProjection, StatusTitleKind};
 pub use session::transfer::{
@@ -90,7 +90,7 @@ pub use session::{
 pub use session::{close, draft, generator, menu, save, structure, workspace, workspace_media};
 pub use settings::{
     AppSettings, AppearanceMode, ClipboardTimeout, ColorStyle, DropboxSupportError, IconPack,
-    IdleTimeout, SettingsSnapshot, SurfaceMaterial,
+    IdleTimeout, SettingsSnapshot, StableSection, SurfaceMaterial, UnlockLanding,
 };
 pub use strength::{Strength, password_strength};
 pub use totp::qr::probe_luma_qr_presence;

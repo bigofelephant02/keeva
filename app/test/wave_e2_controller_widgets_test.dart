@@ -36,6 +36,7 @@ class _ControllerMockApi implements RustLibApi {
     startCalls++;
     if (failStart) throw OpenErrorView.io;
     return WorkspaceStartView(
+      totpEntries: 0,
       session: 's1',
       groups: const GroupNodeView(
         id: 'root',
@@ -80,6 +81,7 @@ class _ControllerMockApi implements RustLibApi {
   }) {
     browseCalls++;
     return BrowsePageView(
+      totpEntries: 0,
       groups: const [],
       entries: [
         for (var i = 0; i < 40; i++)

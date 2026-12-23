@@ -247,7 +247,7 @@ sealed class DropContextView with _$DropContextView {
   const factory DropContextView.access() = DropContextView_Access;
   const factory DropContextView.totpSetup({
     required String session,
-    required String revision,
+    String? revision,
   }) = DropContextView_TotpSetup;
 }
 

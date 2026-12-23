@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/src/rust/api/totp.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
+import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
@@ -18,6 +19,8 @@ void main() {
   });
 
   TotpCodeView code(String value, int secondsRemaining) => TotpCodeView(
+    digits: 6,
+    period: 30,
     code: value,
     validUntilMs:
         DateTime.now().millisecondsSinceEpoch + secondsRemaining * 1000,
@@ -30,9 +33,7 @@ void main() {
 
     expect(find.text('123 456'), findsOneWidget);
     final copy = workspaceKey('workspace-copy-totp');
-    final countdown = find
-        .ancestor(of: find.text('剩 000 秒'), matching: find.byType(Stack))
-        .first;
+    final countdown = find.byType(KTotpRing);
     final codeColumn = find
         .ancestor(of: find.text('123 456'), matching: find.byType(Column))
         .first;

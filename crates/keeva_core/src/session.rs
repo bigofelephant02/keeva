@@ -163,6 +163,14 @@ impl Core {
         self.workspace_read_totp(session, id, self.wall_ms_i64()?)
     }
 
+    pub fn workspace_read_totp_codes_now(
+        &self,
+        session: &str,
+        ids: &[String],
+    ) -> Result<Vec<totp::EntryTotpCode>, OpenError> {
+        self.workspace_read_totp_codes(session, ids, self.wall_ms_i64()?)
+    }
+
     pub fn workspace_copy_totp_now(&self, session: &str, id: &str) -> Result<Reply, OpenError> {
         self.workspace_copy_totp(session, id, self.wall_ms_i64()?)
     }
@@ -189,7 +197,7 @@ impl Core {
     pub fn preview_draft_totp_manual_now(
         &self,
         session: &str,
-        revision: &draft::Revision,
+        revision: Option<&draft::Revision>,
         input: Zeroizing<String>,
     ) -> Result<draft::TotpPreview, draft::TotpSetupError> {
         let now_ms = self
@@ -201,7 +209,7 @@ impl Core {
     pub fn refresh_draft_totp_preview_now(
         &self,
         session: &str,
-        revision: &draft::Revision,
+        revision: Option<&draft::Revision>,
         candidate: Token,
     ) -> Result<draft::TotpPreview, draft::TotpSetupError> {
         let now_ms = self

@@ -16,6 +16,7 @@ import 'workspace_media_requests.dart';
 import 'workspace_navigation.dart';
 import 'workspace_reader_media.dart';
 import 'workspace_structure.dart';
+import 'workspace_totp_setup.dart';
 
 Widget buildWorkspaceShortcutsAndPopScope({
   required WorkspaceController controller,
@@ -41,6 +42,8 @@ Widget buildWorkspaceShortcutsAndPopScope({
           LogicalKeyboardKey.escape,
         ): controller.generatorOpen
             ? () => controller.closeGenerator(compact: compact)
+            : controller.totpSetupOpen
+            ? () => controller.closeTotpSetup()
             : readerMedia != null
             ? onCloseReaderMedia
             : controller.tagSheet
@@ -62,6 +65,8 @@ Widget buildWorkspaceShortcutsAndPopScope({
         if (popped) return;
         if (controller.generatorOpen) {
           controller.closeGenerator(compact: compact);
+        } else if (controller.totpSetupOpen) {
+          controller.closeTotpSetup();
         } else if (readerMedia != null) {
           if (historyPanelKey.currentState?.backToVersions() != true) {
             onCloseReaderMedia();
@@ -305,6 +310,20 @@ Widget buildWorkspaceOverlayStack({
           compact: compact,
           editorKey: editorKey,
         ),
+      if (controller.totpSetupOpen && controller.activeSession != null) ...[
+        KModalScrim(
+          semanticsLabel: '关闭添加验证码',
+          onDismiss: () => controller.closeTotpSetup(),
+        ),
+        TotpSetupDialog(
+          session: controller.activeSession!,
+          revision: null,
+          host: host,
+          hasTotp: false,
+          onApplied: controller.openDraftFromTotp,
+          onClose: () => controller.closeTotpSetup(),
+        ),
+      ],
       if (controller.tagSheet) ...[
         KModalScrim(
           semanticsLabel: '关闭标签筛选',

@@ -46,6 +46,7 @@ impl Core {
                 appearance_mode: snapshot.appearance_mode,
                 surface_material: snapshot.surface_material,
                 icon_pack: snapshot.icon_pack,
+                unlock_landing: snapshot.unlock_landing,
                 idle_timeout: snapshot.idle_timeout,
                 lock_on_screen_sleep: snapshot.lock_on_screen_sleep,
                 clipboard_timeout: snapshot.clipboard_timeout,
@@ -231,6 +232,12 @@ impl Core {
 
     pub fn set_icon_pack(&self, pack: crate::IconPack) -> bool {
         self.update_settings_logged(DiagnosticReason::SettingIconPack, |s| s.icon_pack = pack)
+    }
+
+    pub fn set_unlock_landing(&self, landing: crate::UnlockLanding) -> bool {
+        self.update_settings_logged(DiagnosticReason::SettingUnlockLanding, |s| {
+            s.unlock_landing = landing
+        })
     }
 
     pub fn set_idle_timeout(&self, timeout: crate::IdleTimeout) -> bool {

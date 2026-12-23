@@ -119,7 +119,7 @@ return totpSetup(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  access,TResult Function( String session,  String revision)?  totpSetup,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  access,TResult Function( String session,  String? revision)?  totpSetup,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case DropContextView_Access() when access != null:
 return access();case DropContextView_TotpSetup() when totpSetup != null:
@@ -141,7 +141,7 @@ return totpSetup(_that.session,_that.revision);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  access,required TResult Function( String session,  String revision)  totpSetup,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  access,required TResult Function( String session,  String? revision)  totpSetup,}) {final _that = this;
 switch (_that) {
 case DropContextView_Access():
 return access();case DropContextView_TotpSetup():
@@ -159,7 +159,7 @@ return totpSetup(_that.session,_that.revision);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  access,TResult? Function( String session,  String revision)?  totpSetup,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  access,TResult? Function( String session,  String? revision)?  totpSetup,}) {final _that = this;
 switch (_that) {
 case DropContextView_Access() when access != null:
 return access();case DropContextView_TotpSetup() when totpSetup != null:
@@ -207,11 +207,11 @@ String toString() {
 
 
 class DropContextView_TotpSetup extends DropContextView {
-  const DropContextView_TotpSetup({required this.session, required this.revision}): super._();
+  const DropContextView_TotpSetup({required this.session, this.revision}): super._();
   
 
  final  String session;
- final  String revision;
+ final  String? revision;
 
 /// Create a copy of DropContextView
 /// with the given fields replaced by the non-null parameter values.
@@ -243,7 +243,7 @@ abstract mixin class $DropContextView_TotpSetupCopyWith<$Res> implements $DropCo
   factory $DropContextView_TotpSetupCopyWith(DropContextView_TotpSetup value, $Res Function(DropContextView_TotpSetup) _then) = _$DropContextView_TotpSetupCopyWithImpl;
 @useResult
 $Res call({
- String session, String revision
+ String session, String? revision
 });
 
 
@@ -260,11 +260,11 @@ class _$DropContextView_TotpSetupCopyWithImpl<$Res>
 
 /// Create a copy of DropContextView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? session = null,Object? revision = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? session = null,Object? revision = freezed,}) {
   return _then(DropContextView_TotpSetup(
 session: null == session ? _self.session : session // ignore: cast_nullable_to_non_nullable
-as String,revision: null == revision ? _self.revision : revision // ignore: cast_nullable_to_non_nullable
-as String,
+as String,revision: freezed == revision ? _self.revision : revision // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

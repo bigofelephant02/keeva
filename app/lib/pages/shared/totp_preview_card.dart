@@ -22,6 +22,15 @@ int totpRemainingSeconds(int remainingMs) {
   return (remainingMs + second - 1) ~/ second;
 }
 
+/// Returns true during the expiry warning window: remaining `<= 5s`, or the
+/// final 1/3 of a short period (at least 1s).
+bool isTotpUrgent(int remainingSeconds, int period) {
+  if (remainingSeconds <= 0 || period <= 0) return false;
+  final third = period ~/ 3;
+  final threshold = third < 1 ? 1 : (third > 5 ? 5 : third);
+  return remainingSeconds <= threshold;
+}
+
 /// Second-aligned TOTP countdown controller with an injectable [now] clock.
 ///
 /// Extends [ValueNotifier<int>] so consumers can bind it to

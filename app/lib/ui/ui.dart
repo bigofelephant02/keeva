@@ -9,6 +9,7 @@ export 'src/k_modal_route.dart';
 export 'src/k_remote_browser.dart';
 export 'src/k_field.dart';
 export 'src/k_tooltip.dart';
+export 'src/k_totp_ring.dart';
 export 'src/k_switch.dart';
 export 'src/k_strength_meter.dart';
 export 'src/k_surface.dart';

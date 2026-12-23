@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
 import '../src/rust/api/access.dart';
+import '../src/rust/api/workspace.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'workspace_controller.dart';
@@ -37,6 +38,7 @@ Widget buildWorkspaceNavigationPane({
       tags: start?.tags ?? const [],
       writeRestriction: start?.writeRestriction,
       totalEntries: results?.totalEntries ?? start?.totalEntries,
+      totpEntries: results?.totpEntries ?? start?.totpEntries,
     ),
     controls: WorkspaceNavigationControls(
       generatorFocus: controller.generatorFocus,
@@ -106,6 +108,8 @@ Widget buildWorkspaceListPane({
     onNavigateScope: (scope, {drill = false}) =>
         unawaited(controller.navigate(scope, drill: drill)),
     onBeginNewEntry: () => unawaited(controller.beginDraft()),
+    onBeginNewTotp: () => unawaited(controller.beginTotpAdd()),
+    onCopyTotp: controller.copyTotp,
     onOpenStructure: (request) => unawaited(controller.openStructure(request)),
     onSubmitUndo: (reference, direction) =>
         unawaited(controller.submitUndo(reference, direction)),
@@ -140,6 +144,7 @@ Widget _buildStageContent({
       onReloadLatest: () => unawaited(controller.reloadLatest()),
       onOpenGenerator: controller.openDraftGenerator,
       onHistoryChanged: onEditMenuChanged,
+      autofocusTitleWhenEmpty: controller.autofocusDraftTitle,
     );
   }
   if (selected == null || controller.error != null) {
@@ -153,7 +158,10 @@ Widget _buildStageContent({
     favorite: controller.selectionFavorite,
     hideRevealed: controller.hasPanel,
     onMedia: controller.openReaderMedia,
-    onFavorite: () => unawaited(controller.favorite(selected)),
+    onFavorite:
+        controller.scope.kind == ScopeKindView.totp && !controller.canWrite
+        ? null
+        : () => unawaited(controller.favorite(selected)),
     onBack: single
         ? () => controller.back(
             isDrawerOpen: scaffoldKey.currentState?.isDrawerOpen ?? false,

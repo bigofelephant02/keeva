@@ -212,6 +212,7 @@ pub struct SettingsProjection {
     pub appearance_mode: crate::AppearanceMode,
     pub surface_material: crate::SurfaceMaterial,
     pub icon_pack: crate::IconPack,
+    pub unlock_landing: crate::UnlockLanding,
     pub idle_timeout: crate::IdleTimeout,
     pub lock_on_screen_sleep: bool,
     pub clipboard_timeout: crate::ClipboardTimeout,
@@ -233,6 +234,7 @@ impl std::fmt::Debug for SettingsProjection {
             .field("appearance_mode", &self.appearance_mode)
             .field("surface_material", &self.surface_material)
             .field("icon_pack", &self.icon_pack)
+            .field("unlock_landing", &self.unlock_landing)
             .field("idle_timeout", &self.idle_timeout)
             .field("lock_on_screen_sleep", &self.lock_on_screen_sleep)
             .field("clipboard_timeout", &self.clipboard_timeout)

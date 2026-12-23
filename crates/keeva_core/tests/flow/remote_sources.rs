@@ -416,37 +416,39 @@ fn offline_cache_rejects_vault_mutations_and_old_write_claims() {
     assert!(
         fixture.core.preview_draft_totp_manual(
             session,
-            &revision,
+            Some(&revision),
             Zeroizing::new("JBSWY3DPEHPK3PXP".into()),
             0
         ) == Err(draft::TotpSetupError::ReadOnly)
     );
     assert!(
-        fixture.core.begin_draft_totp_pick_image(session, &revision)
+        fixture
+            .core
+            .begin_draft_totp_pick_image(session, Some(&revision))
             == Err(draft::TotpSetupError::ReadOnly)
     );
     assert!(
         fixture
             .core
-            .begin_draft_totp_clipboard_image(session, &revision)
+            .begin_draft_totp_clipboard_image(session, Some(&revision))
             == Err(draft::TotpSetupError::ReadOnly)
     );
     assert!(
         fixture
             .core
-            .begin_draft_totp_screen_capture(session, &revision, None)
+            .begin_draft_totp_screen_capture(session, Some(&revision), None)
             == Err(draft::TotpSetupError::ReadOnly)
     );
     assert!(
         fixture
             .core
-            .begin_draft_totp_photo_image(session, &revision)
+            .begin_draft_totp_photo_image(session, Some(&revision))
             == Err(draft::TotpSetupError::ReadOnly)
     );
     assert!(
         fixture
             .core
-            .begin_draft_totp_camera_image(session, &revision)
+            .begin_draft_totp_camera_image(session, Some(&revision))
             == Err(draft::TotpSetupError::ReadOnly)
     );
     assert!(fixture.core.request_draft_save(session, &revision) == Err(save::Error::Unavailable));
