@@ -74,6 +74,7 @@ class PairingConfirmationPresenter {
     );
     _displayedRequestId = pending.id;
     _route = dialog;
+    var failed = false;
     try {
       final choice = await Navigator.of(context).push(dialog);
       if (choice != null &&
@@ -84,6 +85,7 @@ class PairingConfirmationPresenter {
             autofillDecidePairing(id: pending.id, approved: choice),
           );
         } on Object {
+          failed = true;
           final ctx = _contextGetter();
           if (!_disposed && ctx != null && ctx.mounted) {
             KStatusToast.show(
@@ -100,7 +102,8 @@ class PairingConfirmationPresenter {
         _displayedRequestId = null;
       }
       if (!_disposed && (_contextGetter()?.mounted ?? false)) {
-        refresh(_readPending());
+        final next = _readPending();
+        if (!failed || next?.id != pending.id) refresh(next);
       }
     }
   }

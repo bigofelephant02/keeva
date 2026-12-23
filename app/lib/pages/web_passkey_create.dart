@@ -249,8 +249,17 @@ class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
     final panel = active
         ? KDialogShell(
             key: const Key('web-passkey-create-active'),
-            subtitle: Text(_view.originLabel, style: ui.style(ui.type.caption)),
-            showClose: false,
+            title: '创建通行密钥',
+            subtitle: Text(
+              _view.originLabel,
+              style: ui.style(
+                ui.type.caption,
+                color: ui.colors.onSurfaceVariant,
+              ),
+            ),
+            showClose: true,
+            closeKey: const Key('autofill-cancel'),
+            onClose: _saving ? null : _dismiss,
             scrollable: false,
             expandBody: true,
             bodyPadding: EdgeInsets.zero,
@@ -258,6 +267,7 @@ class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
             child: PasskeyCreateFlowView(
               key: _flowKey,
               preview: _preview,
+              embedded: true,
               busy: _busy || _saving,
               saving: _saving,
               onCancel: _dismiss,
@@ -281,19 +291,30 @@ class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
                 ? '已保存通行密钥'
                 : '未完成通行密钥注册',
             showClose: false,
+            onClose: _busy ? null : _dismiss,
             footer: KButton(
               _view.phase is WebPasskeyCreatePhaseView_Completed ? '完成' : '关闭',
               key: const Key('web-passkey-create-dismiss'),
+              kind: KButtonKind.primary,
+              capsule: true,
               onPressed: _busy ? null : _dismiss,
             ),
-            child: Text(switch (_view.phase) {
-              WebPasskeyCreatePhaseView_Completed() => '通行密钥已保存到密码库',
-              WebPasskeyCreatePhaseView_ReadbackUncertain() =>
-                '无法确认保存结果，未向网站返回注册结果，请返回密码库检查是否已保存',
-              WebPasskeyCreatePhaseView_Failed(:final error) =>
-                passkeySessionErrorText(error),
-              _ => '',
-            }, style: ui.style(ui.type.rowTitle)),
+            child: Text(
+              switch (_view.phase) {
+                WebPasskeyCreatePhaseView_Completed() => '通行密钥已保存到密码库',
+                WebPasskeyCreatePhaseView_ReadbackUncertain() =>
+                  '无法确认保存结果，未向网站返回注册结果，请返回密码库检查是否已保存',
+                WebPasskeyCreatePhaseView_Failed(:final error) =>
+                  passkeySessionErrorText(error),
+                _ => '',
+              },
+              style: ui.style(
+                ui.type.rowTitle,
+                color: _view.phase is WebPasskeyCreatePhaseView_Failed
+                    ? ui.colors.error
+                    : ui.colors.onSurface,
+              ),
+            ),
           );
     return PopScope<void>(
       canPop: false,

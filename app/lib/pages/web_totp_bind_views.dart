@@ -154,37 +154,14 @@ class WebTotpTargetSelector extends StatelessWidget {
           entries.isEmpty ? '没有匹配条目' : '选择保存条目',
           style: ui.style(ui.type.fieldLabel),
         ),
-        if (entries.length <= 8)
-          for (final entry in entries)
-            KChoice(
-              key: ValueKey('workspace-web-totp-target-${entry.entryId}'),
-              label:
-                  '${entry.title}\n${entry.username} · ${webTotpMatchText(entry.matchLevel)}',
-              selected: !createNew && targetId == entry.entryId,
-              onPressed: busy ? null : () => onSelectExisting(entry.entryId),
-            )
-        else
-          ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxHeight: KLayout.selectionTriggerMax,
-            ),
-            child: ListView.separated(
-              primary: false,
-              itemCount: entries.length,
-              separatorBuilder: (_, _) => const SizedBox(height: KSpace.sm),
-              itemBuilder: (context, index) {
-                final entry = entries[index];
-                return KChoice(
-                  key: ValueKey('workspace-web-totp-target-${entry.entryId}'),
-                  label:
-                      '${entry.title}\n${entry.username} · ${webTotpMatchText(entry.matchLevel)}',
-                  selected: !createNew && targetId == entry.entryId,
-                  onPressed: busy
-                      ? null
-                      : () => onSelectExisting(entry.entryId),
-                );
-              },
-            ),
+        for (final entry in entries)
+          KChoice(
+            key: ValueKey('workspace-web-totp-target-${entry.entryId}'),
+            label: entry.username.trim().isEmpty
+                ? '${entry.title}\n${webTotpMatchText(entry.matchLevel)}'
+                : '${entry.title}\n${entry.username} · ${webTotpMatchText(entry.matchLevel)}',
+            selected: !createNew && targetId == entry.entryId,
+            onPressed: busy ? null : () => onSelectExisting(entry.entryId),
           ),
         KChoice(
           key: const Key('workspace-web-totp-target-new'),

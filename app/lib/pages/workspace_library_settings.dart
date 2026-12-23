@@ -427,6 +427,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
   Future<void> _reload() async {
     if (_reloading || !await _confirmDiscardForReload() || !mounted) return;
     setState(() => _reloading = true);
+    _busyChanged();
     try {
       await widget.host.run(
         workspaceReloadAfterSaveBlock(session: widget.session),
@@ -441,6 +442,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
       if (mounted) {
         widget.onRefresh();
         setState(() => _reloading = false);
+        _busyChanged();
       }
     }
   }
@@ -514,6 +516,16 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
     final pending = settings.pendingSettingsReadback;
     final showCredentials =
         widget.section == LibrarySettingsSection.credentials;
+    final hasFeedback =
+        _saving ||
+        (!widget.writable && widget.saveBlock == null) ||
+        widget.saveBlock != null ||
+        (!showCredentials && settings.pendingCredentialsReadback != null) ||
+        pending != null ||
+        _issue != null ||
+        (showCredentials &&
+            (_credentialIssue != null ||
+                settings.pendingCredentialsReadback != null));
     return LibrarySettingsBody(
       compact: widget.compact,
       contentPadding: widget.contentPadding,
@@ -536,24 +548,26 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
       buildHistory: _buildHistory,
       buildTransfer: _buildTransfer,
       credentials: _credentialCallbacks(),
-      feedbackPanel: LibrarySettingsFeedbackPanel(
-        saving: _saving,
-        reloading: _reloading,
-        writable: widget.writable,
-        editable: _editable,
-        busy: _busy,
-        showCredentials: showCredentials,
-        hasRetryEdit: _retryEdit != null,
-        saveBlock: widget.saveBlock,
-        pendingSettingsReadback: pending,
-        pendingCredentialsReadback: settings.pendingCredentialsReadback,
-        issue: _issue,
-        credentialIssue: _credentialIssue,
-        onReload: _reload,
-        onOpenCredentials: widget.onOpenCredentials,
-        onRetryPendingReadback: () => _save(pending!, confirmed: true),
-        onRetrySave: () => _review(_retryEdit!),
-      ),
+      feedbackPanel: hasFeedback
+          ? LibrarySettingsFeedbackPanel(
+              saving: _saving,
+              reloading: _reloading,
+              writable: widget.writable,
+              editable: _editable,
+              busy: _busy,
+              showCredentials: showCredentials,
+              hasRetryEdit: _retryEdit != null,
+              saveBlock: widget.saveBlock,
+              pendingSettingsReadback: pending,
+              pendingCredentialsReadback: settings.pendingCredentialsReadback,
+              issue: _issue,
+              credentialIssue: _credentialIssue,
+              onReload: _reload,
+              onOpenCredentials: widget.onOpenCredentials,
+              onRetryPendingReadback: () => _save(pending!, confirmed: true),
+              onRetrySave: () => _review(_retryEdit!),
+            )
+          : null,
     );
   }
 }

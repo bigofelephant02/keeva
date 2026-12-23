@@ -85,7 +85,20 @@ class LibrarySettingsFeedbackPanel extends StatelessWidget {
           ),
         ),
       if (!writable && saveBlock == null)
-        librarySaveFeedback(ui, '当前密码库为只读模式，无法修改设置或密码'),
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: KSpace.sm,
+            vertical: KSpace.xs,
+          ),
+          decoration: BoxDecoration(
+            color: ui.colors.orangeC,
+            borderRadius: BorderRadius.circular(KRadius.control),
+          ),
+          child: Text(
+            '当前密码库为只读模式，无法修改设置或密码',
+            style: ui.style(ui.type.caption, color: ui.colors.onOrangeC),
+          ),
+        ),
       if (saveBlock case final block?)
         ..._recovery(
           ui,
@@ -255,9 +268,12 @@ class LibraryHistoryLimitRow extends StatelessWidget {
                   onChanged: (_) => onChanged(),
                 ),
               ),
-              Flexible(
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: KSpace.xl),
                 child: Text(
                   unit,
+                  maxLines: 1,
+                  softWrap: false,
                   style: ui.style(
                     ui.type.caption,
                     color: ui.colors.onSurfaceVariant,

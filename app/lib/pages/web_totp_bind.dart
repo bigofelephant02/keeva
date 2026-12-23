@@ -287,6 +287,7 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
         WebTotpTargetSelector(
           entries: _view.entries,
           createNew: _createNew,
+          busy: _busy,
           targetId: _targetId,
           onSelectExisting: _selectExisting,
           onSelectNew: _selectNew,

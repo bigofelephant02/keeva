@@ -758,7 +758,7 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
         child: KWindowChrome.systemOverlay(
           brightness: Theme.of(context).brightness,
           child: Scaffold(
-            resizeToAvoidBottomInset: true,
+            resizeToAvoidBottomInset: false,
             backgroundColor: ui.colors.surface,
             body: KAmbientCanvas.settings(
               child: unlocked
