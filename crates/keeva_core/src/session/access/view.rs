@@ -1,4 +1,5 @@
 use super::*;
+use crate::session::auto_quick_unlock::AutoQuickArm;
 
 impl Core {
     pub fn access_view(&self) -> AccessView {
@@ -26,11 +27,54 @@ impl Core {
         recent
     }
 
-    pub(super) fn project_access(&self, s: &State) -> AccessView {
-        let visible_target = s.access.target.as_ref().filter(|vault| {
+    pub(in crate::session) fn visible_target<'a>(&self, s: &'a State) -> Option<&'a RecentVault> {
+        s.access.target.as_ref().filter(|vault| {
             vault.source.kind() != crate::remote::VaultSourceKind::Dropbox
                 || s.connections.dropbox_app_key.is_some()
-        });
+        })
+    }
+
+    pub(in crate::session) fn quick_unlock_enabled_for_target(
+        &self,
+        s: &State,
+        v: &RecentVault,
+        sign_in_available: bool,
+    ) -> bool {
+        if s.access.invalidated.contains(&v.id) {
+            return false;
+        }
+        let Some(q) = self.recent().and_then(|r| r.registration(&v.id)) else {
+            return false;
+        };
+        sign_in_available
+            && s.quick.pending.is_none()
+            && !s.quick.startup_unverified.contains_key(&v.id)
+            && s.access.source_mode != Some(SourceMode::OfflineCache)
+            && v.unavailable_reason.is_none()
+            && v.identity.is_some()
+            && s.access.biometric.is_some()
+            && !s.access.suspended.contains(&v.id)
+            && !q.requires_password
+            && v.quick_unlock.as_ref().is_none_or(|q| !q.requires_password)
+            && s.access.key == v.key_file
+    }
+
+    pub(in crate::session) fn auto_quick_unlock_ready_in(&self, s: &State) -> bool {
+        if s.access.stopped
+            || s.phase() != AccessPhase::Locked
+            || s.close_coordination_active()
+            || s.quick.auto_unlock.arm != AutoQuickArm::Armed
+            || s.quick.auto_unlock.visibility != WindowVisibility::Foreground
+            || s.quick.auto_unlock.is_suppressed(self.clock.monotonic_ms())
+        {
+            return false;
+        }
+        self.visible_target(s)
+            .is_some_and(|v| self.quick_unlock_enabled_for_target(s, v, true))
+    }
+
+    pub(super) fn project_access(&self, s: &State) -> AccessView {
+        let visible_target = self.visible_target(s);
         let mut target = visible_target.map(|v| self.vault_summary(v));
         if let Some(t) = &mut target {
             t.key_file_name = s.access.key.as_ref().and_then(|k| k.display_name.clone());
@@ -56,6 +100,19 @@ impl Core {
         let target_unverified =
             visible_target.is_some_and(|v| s.quick.startup_unverified.contains_key(&v.id));
         let biometric = (!target_unverified).then_some(s.access.biometric).flatten();
+        let auto_quick_unlock_ready = available
+            && phase == AccessPhase::Locked
+            && !s.close_coordination_active()
+            && s.quick.auto_unlock.arm == AutoQuickArm::Armed
+            && s.quick.auto_unlock.visibility == WindowVisibility::Foreground
+            && !s.quick.auto_unlock.is_suppressed(self.clock.monotonic_ms())
+            && visible_target.is_some_and(|v| {
+                actions.iter().any(|a| {
+                    a.kind == AccessActionKind::QuickUnlock
+                        && a.id.as_deref() == Some(v.id.as_str())
+                        && a.enabled
+                })
+            });
         AccessView {
             biometric,
             phase,
@@ -64,6 +121,7 @@ impl Core {
             actions,
             recovery,
             issue: s.access.issue.clone(),
+            auto_quick_unlock_ready,
         }
     }
 
@@ -149,21 +207,11 @@ impl Core {
             add(AccessActionKind::ClearKeyFile, usable);
         }
         if !s.access.invalidated.contains(&v.id)
-            && let Some(q) = self.recent().and_then(|r| r.registration(&v.id))
+            && self.recent().and_then(|r| r.registration(&v.id)).is_some()
         {
             add(
                 AccessActionKind::QuickUnlock,
-                sign_in_available
-                    && s.quick.pending.is_none()
-                    && !s.quick.startup_unverified.contains_key(&v.id)
-                    && s.access.source_mode != Some(SourceMode::OfflineCache)
-                    && v.unavailable_reason.is_none()
-                    && v.identity.is_some()
-                    && s.access.biometric.is_some()
-                    && !s.access.suspended.contains(&v.id)
-                    && !q.requires_password
-                    && v.quick_unlock.as_ref().is_none_or(|q| !q.requires_password)
-                    && s.access.key == v.key_file,
+                self.quick_unlock_enabled_for_target(s, v, sign_in_available),
             );
         }
     }

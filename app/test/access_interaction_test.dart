@@ -1297,20 +1297,30 @@ void main() {
   });
 
   testWidgets('快速解锁：已配置自动提交一次，取消后保留主密码与手动快速解锁入口', (tester) async {
-    api.quick = true;
+    api
+      ..quick = true
+      ..autoQuickUnlockReady = true
+      ..onTryAutoQuickUnlock = (_) {
+        api.autoQuickUnlockReady = false;
+        return const ReplyView(changed: true, effects: [], events: []);
+      };
     addTearDown(() {
-      api.quick = false;
+      api
+        ..quick = false
+        ..autoQuickUnlockReady = false
+        ..onTryAutoQuickUnlock = null;
     });
     await pump(tester, [_v('a')], settle: false);
-    expect(api.submitted(AccessIntentKind.quickUnlock), ['a']);
+    expect(api.autoQuickUnlockTries.length, 1);
     // 取消由 Rust 投影交回 locked，不因重建再次自动提交。
     api
       ..phase = AccessPhase.locked
+      ..autoQuickUnlockReady = false
       ..fail(AccessIssueKind.quick, quickError: QuickUnlockErrorView.cancelled);
     await host.notifyChanged();
     await tester.pump();
     await tester.pump();
-    expect(api.submitted(AccessIntentKind.quickUnlock), ['a']);
+    expect(api.autoQuickUnlockTries.length, 1);
     final quickUnlock = find.byKey(const Key('quick-unlock'));
     expect(
       find.descendant(
@@ -1328,7 +1338,7 @@ void main() {
     // 解锁中转圈持续到 Rust 交回事件；假 API 不交回，只推进一帧。
     await tester.pump();
     // 不走主密码解锁；读 Keychain 与解锁由 Rust 决定。
-    expect(api.submitted(AccessIntentKind.quickUnlock), ['a', 'a']);
+    expect(api.submitted(AccessIntentKind.quickUnlock), ['a']);
     expect(api.submitted(AccessIntentKind.unlockWithPassword), isEmpty);
     // 进行中不能重复提交。
     final button = tester.widget<KButton>(

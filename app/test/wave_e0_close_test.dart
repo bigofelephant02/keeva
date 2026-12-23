@@ -6,6 +6,7 @@ import 'package:keeva/host/close_flow.dart';
 import 'package:keeva/host/effect_host.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/close.dart';
+import 'package:keeva/src/rust/api/session_views.dart' show ReplyView;
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -591,6 +592,73 @@ void main() {
           api.activeChecks.where((id) => id == 'default-frb-req').length,
           greaterThanOrEqualTo(2),
         );
+      },
+    );
+
+    testWidgets(
+      'handleCloseRequest skips onBeforePrompt on clean allow and invokes it once before confirm dialog',
+      (t) async {
+        final navKey = GlobalKey<NavigatorState>();
+        final platform = _PeerPlatform();
+        final host = EffectHost(platform, observeSystemEvents: false);
+        addTearDown(host.dispose);
+
+        await t.pumpWidget(
+          MaterialApp(
+            navigatorKey: navKey,
+            theme: keevaTheme(brightness: Brightness.light),
+            home: const Scaffold(body: Text('lazy-activate-host')),
+          ),
+        );
+
+        var activateCalls = 0;
+        api.reset();
+        api.activeRequests.add('clean-close');
+        api.onRequest = (_, _, _) => const CloseReplyView.allow(
+          reply: ReplyView(changed: false, effects: [], events: []),
+        );
+        final cleanApproved = await handleCloseRequest(
+          host,
+          navKey,
+          'clean-close',
+          CloseScopeView.window,
+          canRequestClose: () => true,
+          hasUnsubmittedInput: () => false,
+          isRequestActive: api.isRequestActive,
+          onBeforePrompt: () async {
+            activateCalls++;
+          },
+        );
+        expect(cleanApproved, isTrue);
+        expect(activateCalls, 0);
+
+        api.reset();
+        api.activeRequests.add('dirty-close');
+        api.onRequest = (_, _, _) =>
+            const CloseReplyView.confirm(canSave: true);
+        api.onDecide = (_, _) => const CloseReplyView.allow(
+          reply: ReplyView(changed: false, effects: [], events: []),
+        );
+        final dirtyFuture = handleCloseRequest(
+          host,
+          navKey,
+          'dirty-close',
+          CloseScopeView.window,
+          canRequestClose: () => true,
+          hasUnsubmittedInput: () => false,
+          isRequestActive: api.isRequestActive,
+          onBeforePrompt: () async {
+            activateCalls++;
+          },
+        );
+        await t.pumpAndSettle();
+        expect(activateCalls, 1);
+        expect(find.byKey(const Key('close-confirmation')), findsOneWidget);
+
+        await t.tap(find.text('放弃并关闭'));
+        await t.pumpAndSettle();
+        expect(await dirtyFuture, isTrue);
+        expect(activateCalls, 1);
       },
     );
   });

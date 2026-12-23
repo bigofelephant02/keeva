@@ -597,7 +597,19 @@ impl Core {
                     .reply
                     .effects
                     .push(Effect::RequestApplicationTermination),
-                MenuItemAction::OpenMain => result.reply.effects.push(Effect::ActivateWindow),
+                MenuItemAction::OpenMain => {
+                    let before_ready = self.auto_quick_unlock_ready_in(s);
+                    let now_ms = self.clock.monotonic_ms();
+                    s.quick.auto_unlock.arm_for_external_activation(
+                        s.phase(),
+                        s.close_coordination_active(),
+                        now_ms,
+                    );
+                    if !before_ready && self.auto_quick_unlock_ready_in(s) {
+                        result.reply.events.push(crate::Event::AccessChanged);
+                    }
+                    result.reply.effects.push(Effect::ActivateWindow);
+                }
                 MenuItemAction::Generator => {
                     result.reply.effects.push(Effect::ActivateWindow);
                     result.action = Some(command.id());

@@ -13,7 +13,6 @@ import '../src/rust/api/workspace_save.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
-import 'auto_quick_unlock.dart';
 import 'autofill_picker_views.dart';
 import 'draft_save_feedback.dart';
 import 'passkey_flow_views.dart';
@@ -56,11 +55,11 @@ class AutofillFlowPage extends StatefulWidget {
 class _AutofillFlowPageState extends State<AutofillFlowPage>
     with WidgetsBindingObserver {
   final _confirmation = KConfirmationController();
+  final _passkeyCreateKey = GlobalKey<PasskeyCreateFlowViewState>();
   final _search = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'autofill-search');
 
   late AccessView _access;
-  late final AutoQuickUnlockController _autoQuickUnlock;
   late final StreamSubscription<void> _changes;
   Timer? _searchDebounce;
   String? _targetLabel;
@@ -99,7 +98,6 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _access = accessView();
-    _autoQuickUnlock = AutoQuickUnlockController(initialPhase: _access.phase);
     _targetLabel =
         widget.request.targetLabel ??
         widget.request.webDomain ??
@@ -134,9 +132,8 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
           widget.request.webDomain ??
           widget.request.appId;
       _access = accessView();
-      _autoQuickUnlock.syncPhase(_access.phase);
       if (_access.phase == AccessPhase.locked) {
-        _autoQuickUnlock.handleWindowActivated();
+        unawaited(widget.host.run(armAutoQuickUnlockForAutofill()));
       }
       if (_access.phase == AccessPhase.unlocked) {
         final generation = _requestGeneration;
@@ -151,9 +148,20 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _autoQuickUnlock.handleLifecycleState(
-      state,
-      pageUnobstructed: _isUnlockPageUnobstructed(),
+    final visibility = switch (state) {
+      AppLifecycleState.resumed => WindowVisibilityView.foreground,
+      AppLifecycleState.inactive => WindowVisibilityView.inactive,
+      AppLifecycleState.hidden ||
+      AppLifecycleState.paused => WindowVisibilityView.hidden,
+      AppLifecycleState.detached => WindowVisibilityView.detached,
+    };
+    unawaited(
+      widget.host.run(
+        reportWindowVisibility(
+          visibility: visibility,
+          pageUnobstructed: _isUnlockPageUnobstructed(),
+        ),
+      ),
     );
   }
 
@@ -165,7 +173,6 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _autoQuickUnlock.dispose();
     _requestGeneration++;
     _searchDebounce?.cancel();
     unawaited(_changes.cancel());
@@ -178,7 +185,6 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
   void _onHostChanged() {
     if (!mounted) return;
     final next = accessView();
-    _autoQuickUnlock.syncPhase(next.phase);
     final becameUnlocked =
         _access.phase != AccessPhase.unlocked &&
         next.phase == AccessPhase.unlocked;
@@ -608,8 +614,15 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
     }
   }
 
+  void _handleEscapeOrBack() {
+    if (_saving) return;
+    if (_passkeyCreateKey.currentState?.dismissPendingOverlay() == true) return;
+    unawaited(_cancel());
+  }
+
   Future<void> _cancel() {
-    _autoQuickUnlock.handleUserInput();
+    if (_saving) return Future.value();
+    unawaited(widget.host.run(reportAutoQuickUnlockInput()));
     final sessionId = _passkeyCreate?.sessionId;
     if (sessionId != null) {
       final cancelFn =
@@ -630,19 +643,21 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
     if (_isPasskeyCreateMode) {
       final preview = _passkeyCreate;
       if (preview == null) {
-        return PasskeyAssertFlowView(
+        return PasskeyCreatePendingView(
           rpId: widget.request.rpId ?? '',
           originLabel: widget.request.rawCallingOrigin ?? '',
           originVerifiedByBrowser: widget.request.rawCallingOrigin != null,
           appId: widget.request.appId,
-          items: const [],
-          busy: _busy,
-          errorText: _passkeyError ?? '正在准备通行密钥请求…',
+          errorText: _passkeyError,
           onCancel: _cancel,
-          onSelect: (_) {},
+          onRetry: () {
+            setState(() => _passkeyError = null);
+            _preparePasskeyCreate(_requestGeneration);
+          },
         );
       }
       return PasskeyCreateFlowView(
+        key: _passkeyCreateKey,
         preview: preview,
         busy: _busy,
         saving: _saving,
@@ -714,10 +729,12 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
     return PopScope<Object?>(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) unawaited(_cancel());
+        if (!popped) _handleEscapeOrBack();
       },
       child: CallbackShortcuts(
-        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _cancel},
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): _handleEscapeOrBack,
+        },
         child: KWindowChrome.systemOverlay(
           brightness: Theme.of(context).brightness,
           child: Scaffold(
@@ -728,7 +745,12 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
                   ? _buildUnlockedBody()
                   : AutofillUnlockView(
                       access: _access,
-                      autoQuickUnlock: _autoQuickUnlock,
+                      onTryAutoQuickUnlock: (presentation) => widget.host.run(
+                        tryAutoQuickUnlock(presentation: presentation),
+                      ),
+                      onAutoQuickUnlockInput: () => unawaited(
+                        widget.host.run(reportAutoQuickUnlockInput()),
+                      ),
                       isAutoQuickUnlockUnobstructed: _isUnlockPageUnobstructed,
                       onIntent: widget.host.submitAccessIntent,
                       onCancel: _cancel,

@@ -26,6 +26,7 @@ impl Core {
                 return None;
             }
             s.access.started = true;
+            s.quick.auto_unlock.on_start();
             if recent_corrupt {
                 self.record_recent_corrupt_on_start(s);
             }
@@ -119,6 +120,7 @@ impl Core {
             let mut reply = Reply::default();
             let vault_id = s.access.target.as_ref().map(|v| v.id.clone());
             s.access.stopped = true;
+            s.quick.auto_unlock.disarm();
             if let Some(token) = s.access.capability_query.take() {
                 s.tokens.remove(token);
             }

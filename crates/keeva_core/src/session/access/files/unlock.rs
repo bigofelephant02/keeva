@@ -315,6 +315,7 @@ impl Core {
             Self::build_unlocked_session(s, unlocked, workspace_id, snapshot, browse_index, now);
         live.remember_history_limits();
         s.unlocked = Some(live);
+        s.quick.auto_unlock.on_unlocked();
         s.access.issue = None;
         reply.events.push(Event::Unlocked);
         reply.effects.extend(s.wake());

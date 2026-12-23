@@ -462,9 +462,6 @@ void WindowManager::PromptWindowClose(
       reply(std::nullopt, "invalidArgument");
       return;
     }
-    if (main_window_->IsVisible() || main_window_->IsMinimized()) {
-      main_window_->ActivateWindow();
-    }
     main_window_->channel()->InvokeRequestClose(request_id, scope, [reply](bool approved) {
       reply(approved, std::nullopt);
     });

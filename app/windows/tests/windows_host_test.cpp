@@ -1088,6 +1088,18 @@ void TestSecureStoreEnvelopesAndPolicies(const TempDir& dir) {
   CHECK(!cancelled_get.ok() && cancelled_get.error->code == "cancelled");
   CHECK(wrap_state.unwrap_calls == unwrap_before_list);
 
+  // Stale auth generation captured before CancelPendingAuth must never invoke HelloVerifier::Verify.
+  const uint64_t stale_gen = store.CurrentAuthGeneration();
+  store.CancelPendingAuth();
+  CHECK(store.CurrentAuthGeneration() != stale_gen);
+  const int verify_before_stale = hello_state.verify_calls;
+  auto stale_get = store.Get(nullptr, "quick-1", "Unlock", stale_gen);
+  CHECK(!stale_get.ok() && stale_get.error->code == "cancelled");
+  CHECK(hello_state.verify_calls == verify_before_stale);
+  auto stale_put = store.Put(nullptr, "quick-1", secret1, "windowsHello", "Enable Hello", stale_gen);
+  CHECK(!stale_put.ok() && stale_put.error->code == "cancelled");
+  CHECK(hello_state.verify_calls == verify_before_stale);
+
   hello_state.next_status = HelloVerifyStatus::kVerified;
   const int wrapper_probes_before_verified_get = wrap_state.is_available_calls;
   const int hello_probes_before_verified_get = hello_state.is_available_calls;
@@ -1528,6 +1540,15 @@ int main() {
   TestWindowReentrantChildDestroyDuringOnDestroy();
   TestWindowActivatePreservesMaximizedAndClearsTopmost();
   TestWindowInactiveActivateDoesNotFocusChild();
+  {
+    const HWND fake_child = reinterpret_cast<HWND>(static_cast<uintptr_t>(1));
+    CHECK(!ShouldFocusChildOnActivate(MAKEWPARAM(WA_ACTIVE, 0), false, fake_child));
+    CHECK(!ShouldFocusChildOnActivate(MAKEWPARAM(WA_CLICKACTIVE, 0), false, fake_child));
+    CHECK(!ShouldFocusChildOnActivate(MAKEWPARAM(WA_INACTIVE, 0), true, fake_child));
+    CHECK(!ShouldFocusChildOnActivate(MAKEWPARAM(WA_ACTIVE, 1), true, fake_child));
+    CHECK(!ShouldFocusChildOnActivate(MAKEWPARAM(WA_ACTIVE, 0), true, nullptr));
+    CHECK(ShouldFocusChildOnActivate(MAKEWPARAM(WA_ACTIVE, 0), true, fake_child));
+  }
   TestTrayIconPresentation();
   TestScreenCaptureEncoderAndDisplaySelection();
   TestWebAuthValidationAndLifecycle();

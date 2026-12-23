@@ -53,6 +53,7 @@ class _WaveE1RemoteApi extends RemoteFixture {
       actions: base.actions,
       recovery: accessRecovery ?? base.recovery,
       issue: base.issue,
+      autoQuickUnlockReady: base.autoQuickUnlockReady,
     );
   }
 
@@ -570,6 +571,7 @@ void main() {
                     ),
                   ],
                 ),
+                autoQuickUnlockReady: false,
               ),
               error: RemoteErrorView.networkUnavailable,
               nameController: name,
@@ -635,6 +637,7 @@ void main() {
                     ),
                   ],
                 ),
+                autoQuickUnlockReady: false,
               ),
               error: RemoteErrorView.networkUnavailable,
               nameController: name,
@@ -701,6 +704,7 @@ void main() {
               phase: AccessPhase.welcome,
               recent: [],
               actions: [],
+              autoQuickUnlockReady: false,
             ),
             error: RemoteErrorView.insecureTransport,
             nameController: name,

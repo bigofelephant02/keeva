@@ -18,6 +18,7 @@ Future<bool> handleCloseRequest(
   required bool Function() canRequestClose,
   required bool Function() hasUnsubmittedInput,
   bool Function({required String requestId})? isRequestActive,
+  Future<void> Function()? onBeforePrompt,
 }) => _CloseFlowRunner(
   host: host,
   resolveNavigator: () => navigator.currentState,
@@ -26,6 +27,7 @@ Future<bool> handleCloseRequest(
   canRequestClose: canRequestClose,
   hasUnsubmittedInput: hasUnsubmittedInput,
   isRequestActive: isRequestActive ?? closeRequestActive,
+  onBeforePrompt: onBeforePrompt,
 ).run();
 
 Future<bool> handleCloseRequestWithNavigator(
@@ -36,6 +38,7 @@ Future<bool> handleCloseRequestWithNavigator(
   required bool Function() canRequestClose,
   required bool Function() hasUnsubmittedInput,
   bool Function({required String requestId})? isRequestActive,
+  Future<void> Function()? onBeforePrompt,
 }) => _CloseFlowRunner(
   host: host,
   resolveNavigator: () => nav,
@@ -44,6 +47,7 @@ Future<bool> handleCloseRequestWithNavigator(
   canRequestClose: canRequestClose,
   hasUnsubmittedInput: hasUnsubmittedInput,
   isRequestActive: isRequestActive ?? closeRequestActive,
+  onBeforePrompt: onBeforePrompt,
 ).run();
 
 class _CloseFlowRunner {
@@ -55,6 +59,7 @@ class _CloseFlowRunner {
     required this.canRequestClose,
     required this.hasUnsubmittedInput,
     required this.isRequestActive,
+    this.onBeforePrompt,
   });
 
   final EffectHost host;
@@ -64,6 +69,14 @@ class _CloseFlowRunner {
   final bool Function() canRequestClose;
   final bool Function() hasUnsubmittedInput;
   final bool Function({required String requestId}) isRequestActive;
+  final Future<void> Function()? onBeforePrompt;
+  bool _promptActivated = false;
+
+  Future<void>? _activateBeforePrompt() {
+    if (_promptActivated) return null;
+    _promptActivated = true;
+    return onBeforePrompt?.call();
+  }
 
   KModalRoute<CloseDecisionView>? _dialog;
   KModalRoute<void>? _savingDialog;
@@ -72,6 +85,7 @@ class _CloseFlowRunner {
   int _requestSeq = 0;
   bool _cancelledByCore = false;
   bool _settled = false;
+  String? _lastSaveError;
 
   NavigatorState? _liveNav() {
     final current = resolveNavigator();
@@ -176,6 +190,13 @@ class _CloseFlowRunner {
       _cancelledByCore = true;
       return const CloseReplyView.cancel();
     }
+    if (_activateBeforePrompt() case final activation?) {
+      await activation;
+    }
+    if (_cancelledByCore || !_isRequestActiveSafe(id)) {
+      _cancelledByCore = true;
+      return const CloseReplyView.cancel();
+    }
     final nav = _liveNav();
     final context = nav?.overlay?.context;
     if (nav == null || context == null || !context.mounted) {
@@ -186,6 +207,7 @@ class _CloseFlowRunner {
       context,
       scope: scope,
       canSave: canSave,
+      error: _lastSaveError,
     );
     _dialog = route;
     final choice = await nav.push(route);
@@ -202,6 +224,9 @@ class _CloseFlowRunner {
   }
 
   Future<CloseReplyView> _startSave(ReplyView reply) async {
+    if (_activateBeforePrompt() case final activation?) {
+      await activation;
+    }
     final events = await _withCloseSavingDialog(
       _liveNav(),
       () => host.run(reply),
@@ -210,27 +235,36 @@ class _CloseFlowRunner {
         if (identical(_savingDialog, route)) _savingDialog = null;
       },
     );
+    _lastSaveError = null;
     if (_cancelledByCore || !_isRequestActiveSafe(id)) {
       _cancelledByCore = true;
       return const CloseReplyView.cancel();
     }
-    final overlay = _liveNav()?.overlay;
-    if (overlay != null && overlay.mounted) {
-      for (final event in events) {
-        if (event case EventView_Save(event: SaveEventView_Failed(:final issue))
-            when !draftSaveIssueBlocksSave(issue: issue)) {
-          KStatusToast.showIn(
-            overlay,
-            draftSaveIssueText(issue),
-            tone: KToastTone.error,
-          );
-        }
+    for (final event in events) {
+      if (event case EventView_Save(event: SaveEventView_Failed(:final issue))
+          when !draftSaveIssueBlocksSave(issue: issue)) {
+        _lastSaveError = draftSaveIssueText(issue);
       }
     }
-    return _request();
+    final next = _request();
+    if (next is! CloseReplyView_Confirm && _lastSaveError != null) {
+      final overlay = _liveNav()?.overlay;
+      if (overlay != null && overlay.mounted) {
+        KStatusToast.showIn(overlay, _lastSaveError!, tone: KToastTone.error);
+      }
+      _lastSaveError = null;
+    }
+    return next;
   }
 
   Future<CloseReplyView> _waitForSave() async {
+    if (_cancelledByCore || !_isRequestActiveSafe(id)) {
+      _cancelledByCore = true;
+      return const CloseReplyView.cancel();
+    }
+    if (_activateBeforePrompt() case final activation?) {
+      await activation;
+    }
     if (_cancelledByCore || !_isRequestActiveSafe(id)) {
       _cancelledByCore = true;
       return const CloseReplyView.cancel();
@@ -281,7 +315,7 @@ Future<T> _withCloseSavingDialog<T>(
               const KSpinner(key: Key('close-flow-saving-spinner')),
               Expanded(
                 child: Text(
-                  '请稍候',
+                  '完成前请勿强制退出',
                   style: ui.style(
                     ui.type.caption,
                     color: ui.colors.onSurfaceVariant,
@@ -308,6 +342,7 @@ KModalRoute<CloseDecisionView> closeConfirmationRoute(
   BuildContext context, {
   required CloseScopeView scope,
   required bool canSave,
+  String? error,
 }) {
   final (title, action, discard) = switch ((scope, canSave)) {
     (CloseScopeView.window, true) => ('关闭窗口前保存修改？', '保存并关闭', '放弃并关闭'),
@@ -317,13 +352,15 @@ KModalRoute<CloseDecisionView> closeConfirmationRoute(
     (CloseScopeView.process, true) => ('退出应用前保存修改？', '保存并退出', '放弃并退出'),
     (CloseScopeView.process, false) => ('放弃修改并退出应用？', '放弃并退出', '放弃并退出'),
   };
+  final detail = canSave ? '可先保存修改，或直接放弃未保存的更改' : '当前无法保存，未保存的修改将丢失';
   return confirmationRoute<CloseDecisionView>(
     context,
     cancelled: CloseDecisionView.continueEditing,
     builder: (choose) => KConfirmation(
       key: const Key('close-confirmation'),
       title: title,
-      detail: '未保存的修改将丢失',
+      detail: detail,
+      error: error,
       cancel: '继续编辑',
       onCancel: () => choose(CloseDecisionView.continueEditing),
       action: action,

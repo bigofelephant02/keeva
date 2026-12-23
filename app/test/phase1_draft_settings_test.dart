@@ -137,6 +137,7 @@ class _Phase1MockApi implements RustLibApi {
     phase: AccessPhase.welcome,
     recent: [],
     actions: [],
+    autoQuickUnlockReady: false,
   );
   LibrarySettingsView librarySettings = const LibrarySettingsView(
     name: 'Synthetic Library',
@@ -239,6 +240,7 @@ class _Phase1MockApi implements RustLibApi {
       phase: AccessPhase.welcome,
       recent: [],
       actions: [],
+      autoQuickUnlockReady: false,
     );
     librarySettings = const LibrarySettingsView(
       name: 'Synthetic Library',
@@ -1868,6 +1870,7 @@ void main() {
             ),
             recent: [],
             actions: [],
+            autoQuickUnlockReady: false,
           );
           api.settings = const SettingsProjectionView(
             colorStyle: ColorStyleView.ocean,

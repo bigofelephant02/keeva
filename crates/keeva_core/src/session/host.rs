@@ -45,6 +45,7 @@ impl State {
         self.revoke_save(reply);
         self.timers.pending_timeout_notice = None;
         self.retire_clip(lock_reason, &mut reply.effects);
+        self.quick.auto_unlock.on_locked(reason);
         if had_standalone_candidate
             || was_unlocked
             || (reason != LockReason::Switched && self.access.target.is_some())
@@ -231,6 +232,7 @@ impl Core {
             if state.access.stopped {
                 return close::CloseCoordinationStep::NoOp;
             }
+            state.quick.auto_unlock.disarm();
             let now_ms = self.clock.monotonic_ms();
             state
                 .close
@@ -253,6 +255,7 @@ impl Core {
                 .close
                 .termination
                 .advance_with_status(request_id, approved, now_ms);
+            state.quick.auto_unlock.disarm();
             if aborted {
                 close::cancel_pending_close_for_request(self, state, request_id);
             }

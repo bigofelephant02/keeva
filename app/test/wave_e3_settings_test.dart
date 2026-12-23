@@ -116,12 +116,14 @@ class _SettingsPageApi extends Fake implements RustLibApi {
           ),
           recent: const [],
           actions: const [],
+          autoQuickUnlockReady: false,
         )
       : AccessView(
           biometric: biometric,
           phase: AccessPhase.welcome,
           recent: const [],
           actions: const [],
+          autoQuickUnlockReady: false,
         );
 
   @override

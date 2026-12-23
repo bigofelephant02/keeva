@@ -66,6 +66,10 @@ impl TerminationCoordinator {
         Self::default()
     }
 
+    pub(in crate::session) fn is_active(&self) -> bool {
+        self.active.is_some()
+    }
+
     pub fn reset(&mut self) {
         self.active = None;
         self.termination_queued = false;
@@ -457,6 +461,7 @@ impl Core {
                 );
                 return CloseReply::Cancel;
             }
+            state.quick.auto_unlock.disarm();
             let mut close = match state.close.pending.take() {
                 Some(close) if close.request == request && close.scope == scope => close,
                 Some(close) => {

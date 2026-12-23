@@ -43,6 +43,7 @@ RECT ClampWindowRectToWorkArea(
     int min_height);
 std::optional<SavedWindowBounds> LoadSavedWindowBounds(const std::wstring& path);
 bool SaveWindowBounds(const std::wstring& path, const SavedWindowBounds& bounds);
+bool ShouldFocusChildOnActivate(WPARAM wparam, bool window_visible, HWND child_content);
 
 class Win32Window {
  public:

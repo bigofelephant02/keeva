@@ -296,6 +296,51 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
     );
   }
 
+  bool autoQuickUnlockReady = false;
+  final visibilityReports = <(WindowVisibilityView, bool)>[];
+  int autoQuickUnlockInputReports = 0;
+  int autoQuickUnlockAutofillArms = 0;
+  final autoQuickUnlockTries = <UnlockPresentationView>[];
+  ReplyView Function(WindowVisibilityView visibility, bool pageUnobstructed)?
+  onReportWindowVisibility;
+  ReplyView Function()? onReportAutoQuickUnlockInput;
+  ReplyView Function()? onArmAutoQuickUnlockForAutofill;
+  FutureOr<ReplyView> Function(UnlockPresentationView presentation)?
+  onTryAutoQuickUnlock;
+
+  @override
+  ReplyView crateApiAccessReportWindowVisibility({
+    required WindowVisibilityView visibility,
+    required bool pageUnobstructed,
+  }) {
+    visibilityReports.add((visibility, pageUnobstructed));
+    return onReportWindowVisibility?.call(visibility, pageUnobstructed) ??
+        const ReplyView(changed: false, effects: [], events: []);
+  }
+
+  @override
+  ReplyView crateApiAccessReportAutoQuickUnlockInput() {
+    autoQuickUnlockInputReports++;
+    return onReportAutoQuickUnlockInput?.call() ??
+        const ReplyView(changed: false, effects: [], events: []);
+  }
+
+  @override
+  ReplyView crateApiAccessArmAutoQuickUnlockForAutofill() {
+    autoQuickUnlockAutofillArms++;
+    return onArmAutoQuickUnlockForAutofill?.call() ??
+        const ReplyView(changed: false, effects: [], events: []);
+  }
+
+  @override
+  Future<ReplyView> crateApiAccessTryAutoQuickUnlock({
+    required UnlockPresentationView presentation,
+  }) async {
+    autoQuickUnlockTries.add(presentation);
+    return await onTryAutoQuickUnlock?.call(presentation) ??
+        const ReplyView(changed: false, effects: [], events: []);
+  }
+
   @override
   AccessView crateApiAccessAccessView() {
     final vault = target;
@@ -311,6 +356,7 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
           : null,
       issue: issue,
       biometric: biometric,
+      autoQuickUnlockReady: autoQuickUnlockReady,
       actions: [
         AccessAction(kind: AccessIntentKind.openFile, enabled: interactive),
         for (final row in recent)

@@ -815,6 +815,18 @@ class WinRtHelloVerifier final : public HelloVerifier {
   }
 
   HelloVerifyStatus Verify(HWND owner, std::wstring_view prompt) override {
+    return Verify(owner, prompt, nullptr, 0);
+  }
+
+  HelloVerifyStatus Verify(
+      HWND owner,
+      std::wstring_view prompt,
+      const std::atomic<uint64_t>* generation,
+      uint64_t expected_generation) override {
+    if (generation != nullptr &&
+        generation->load(std::memory_order_acquire) != expected_generation) {
+      return HelloVerifyStatus::kCancelled;
+    }
     RoInitScope ro;
     if (!ro.ok()) {
       return HelloVerifyStatus::kUnavailable;
@@ -826,6 +838,10 @@ class WinRtHelloVerifier final : public HelloVerifier {
       return HelloVerifyStatus::kFailed;
     }
 
+    if (generation != nullptr &&
+        generation->load(std::memory_order_acquire) != expected_generation) {
+      return HelloVerifyStatus::kCancelled;
+    }
     ComPtr<__FIAsyncOperation_1_Windows__CSecurity__CCredentials__CUI__CUserConsentVerificationResult>
         op;
     if (owner != nullptr) {
@@ -864,9 +880,24 @@ class WinRtHelloVerifier final : public HelloVerifier {
     HANDLE cancel_event = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
     ComPtr<IAsyncInfo> async_info;
     op.ptr->QueryInterface(IID_PPV_ARGS(&async_info.ptr));
+    bool cancelled_before_wait = false;
     {
       std::lock_guard<std::mutex> lock(active_mutex_);
-      active_ops_.push_back(ActiveVerify{cancel_event, async_info.ptr});
+      if (generation != nullptr &&
+          generation->load(std::memory_order_acquire) != expected_generation) {
+        cancelled_before_wait = true;
+      } else {
+        active_ops_.push_back(ActiveVerify{cancel_event, async_info.ptr});
+      }
+    }
+    if (cancelled_before_wait) {
+      if (async_info.ptr != nullptr) {
+        async_info.ptr->Cancel();
+      }
+      if (cancel_event != nullptr) {
+        ::CloseHandle(cancel_event);
+      }
+      return HelloVerifyStatus::kCancelled;
     }
     auto unregister_active = [this, cancel_event]() {
       std::lock_guard<std::mutex> lock(active_mutex_);
@@ -1002,7 +1033,8 @@ FileResult<bool> WindowsSecureStore::Put(
     std::string_view account,
     const std::vector<uint8_t>& bytes,
     std::string_view policy,
-    std::string_view prompt) {
+    std::string_view prompt,
+    std::optional<uint64_t> expected_auth_generation) {
   if (!IsValidAccount(account)) {
     return FileResult<bool>::Err("invalidArgument");
   }
@@ -1030,7 +1062,16 @@ FileResult<bool> WindowsSecureStore::Put(
     if (!wide_prompt.has_value()) {
       return FileResult<bool>::Err("invalidArgument");
     }
-    auto verified = MapHelloStatusToResult(hello_->Verify(owner, *wide_prompt));
+    const uint64_t expected_gen = expected_auth_generation.value_or(
+        auth_generation_.load(std::memory_order_acquire));
+    const std::atomic<uint64_t>* gen_ptr =
+        expected_auth_generation.has_value() ? &auth_generation_ : nullptr;
+    if (gen_ptr != nullptr &&
+        gen_ptr->load(std::memory_order_acquire) != expected_gen) {
+      return FileResult<bool>::Err("cancelled");
+    }
+    auto verified = MapHelloStatusToResult(
+        hello_->Verify(owner, *wide_prompt, gen_ptr, expected_gen));
     if (!verified.ok()) {
       return verified;
     }
@@ -1087,7 +1128,8 @@ FileResult<bool> WindowsSecureStore::Put(
 FileResult<std::vector<uint8_t>> WindowsSecureStore::Get(
     HWND owner,
     std::string_view account,
-    std::string_view prompt) {
+    std::string_view prompt,
+    std::optional<uint64_t> expected_auth_generation) {
   if (!IsValidAccount(account)) {
     return FileResult<std::vector<uint8_t>>::Err("invalidArgument");
   }
@@ -1154,7 +1196,16 @@ FileResult<std::vector<uint8_t>> WindowsSecureStore::Get(
     if (!wide_prompt.has_value()) {
       return FileResult<std::vector<uint8_t>>::Err("invalidArgument");
     }
-    auto verified = MapHelloStatusToResult(hello_->Verify(owner, *wide_prompt));
+    const uint64_t expected_gen = expected_auth_generation.value_or(
+        auth_generation_.load(std::memory_order_acquire));
+    const std::atomic<uint64_t>* gen_ptr =
+        expected_auth_generation.has_value() ? &auth_generation_ : nullptr;
+    if (gen_ptr != nullptr &&
+        gen_ptr->load(std::memory_order_acquire) != expected_gen) {
+      return FileResult<std::vector<uint8_t>>::Err("cancelled");
+    }
+    auto verified = MapHelloStatusToResult(
+        hello_->Verify(owner, *wide_prompt, gen_ptr, expected_gen));
     if (!verified.ok()) {
       return FileResult<std::vector<uint8_t>>::Err(verified.error->code, verified.error->system);
     }
@@ -1190,7 +1241,12 @@ FileResult<bool> WindowsSecureStore::Delete(std::string_view account) {
   return FileResult<bool>::Ok(true);
 }
 
+uint64_t WindowsSecureStore::CurrentAuthGeneration() const {
+  return auth_generation_.load(std::memory_order_acquire);
+}
+
 void WindowsSecureStore::CancelPendingAuth() {
+  auth_generation_.fetch_add(1, std::memory_order_acq_rel);
   if (hello_) {
     hello_->CancelActive();
   }

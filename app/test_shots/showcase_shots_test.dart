@@ -711,6 +711,7 @@ void main() {
           enabled: true,
         ),
       ],
+      autoQuickUnlockReady: false,
     );
     final unlockBoundary = await _mountUnlock(
       t,
@@ -839,6 +840,7 @@ void main() {
           enabled: true,
         ),
       ],
+      autoQuickUnlockReady: false,
     );
     final unlockBoundary = await _mountUnlock(
       t,

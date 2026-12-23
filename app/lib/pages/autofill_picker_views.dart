@@ -6,7 +6,6 @@ import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
-import 'auto_quick_unlock.dart';
 import 'unlock_page.dart';
 
 String autofillCandidatePrimaryLabel(SystemAutofillCandidateView item) {
@@ -38,14 +37,17 @@ class AutofillUnlockView extends StatelessWidget {
     required this.access,
     required this.onIntent,
     required this.onCancel,
-    this.autoQuickUnlock,
+    this.onTryAutoQuickUnlock,
+    this.onAutoQuickUnlockInput,
     this.isAutoQuickUnlockUnobstructed,
   });
 
   final AccessView access;
   final ValueChanged<AccessIntent> onIntent;
   final VoidCallback onCancel;
-  final AutoQuickUnlockController? autoQuickUnlock;
+  final Future<void> Function(UnlockPresentationView presentation)?
+  onTryAutoQuickUnlock;
+  final VoidCallback? onAutoQuickUnlockInput;
   final bool Function()? isAutoQuickUnlockUnobstructed;
 
   @override
@@ -76,7 +78,8 @@ class AutofillUnlockView extends StatelessWidget {
         Expanded(
           child: UnlockPage(
             view: access,
-            autoQuickUnlock: autoQuickUnlock,
+            onTryAutoQuickUnlock: onTryAutoQuickUnlock,
+            onAutoQuickUnlockInput: onAutoQuickUnlockInput,
             isAutoQuickUnlockUnobstructed: isAutoQuickUnlockUnobstructed,
             onIntent: onIntent,
             onCreate: () =>

@@ -122,10 +122,6 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
         reply(.failure(.notFound))
         return
       }
-      if main.isVisible || main.isMiniaturized || (NSApp.isHidden && !isMainWindowHiddenInTray) {
-        isMainWindowHiddenInTray = false
-        main.activate()
-      }
       channel.requestClose(id: requestId, scope: scope) { outcome in
         reply(outcome.map { $0 as Any? })
       }

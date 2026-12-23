@@ -72,17 +72,37 @@ impl Core {
     }
 
     pub fn submit_access_at(&self, intent: AccessIntent, now_ms: u64) -> Reply {
-        self.track_access(|| match intent {
-            AccessIntent::UnlockWithPassword { id, secret } => {
-                if self.with(|state| state.access.source_mode == Some(SourceMode::OfflineCache)) {
-                    return self.unlock_offline_cache(&id, secret, now_ms);
+        self.track_access(|| {
+            match &intent {
+                AccessIntent::UnlockWithPassword { .. }
+                | AccessIntent::SelectRecent(_)
+                | AccessIntent::OpenFile
+                | AccessIntent::ChooseKeyFile(_)
+                | AccessIntent::ClearKeyFile(_)
+                | AccessIntent::Retry(_)
+                | AccessIntent::Reauthorize(_)
+                | AccessIntent::OpenOfflineCache(_) => {
+                    self.with(|s| s.quick.auto_unlock.disarm());
                 }
-                self.unlock_with_password(&id, secret, now_ms)
+                AccessIntent::QuickUnlock(_) => {
+                    let mono = self.clock.monotonic_ms();
+                    self.with(|s| s.quick.auto_unlock.disarm_with_cooldown(mono));
+                }
+                AccessIntent::ForgetRecent(_) | AccessIntent::RevealRecent(_) => {}
             }
-            AccessIntent::OpenOfflineCache(id) => {
-                self.open_offline_cache(&id, now_ms).unwrap_or_default()
+            match intent {
+                AccessIntent::UnlockWithPassword { id, secret } => {
+                    if self.with(|state| state.access.source_mode == Some(SourceMode::OfflineCache))
+                    {
+                        return self.unlock_offline_cache(&id, secret, now_ms);
+                    }
+                    self.unlock_with_password(&id, secret, now_ms)
+                }
+                AccessIntent::OpenOfflineCache(id) => {
+                    self.open_offline_cache(&id, now_ms).unwrap_or_default()
+                }
+                other => self.submit_inner(other),
             }
-            other => self.submit_inner(other),
         })
     }
 
@@ -369,13 +389,21 @@ impl Core {
         );
     }
 
-    fn submit_quick_unlock(&self, s: &mut State, v: RecentVault, reply: &mut Reply) {
+    pub(in crate::session) fn submit_quick_unlock(
+        &self,
+        s: &mut State,
+        v: RecentVault,
+        reply: &mut Reply,
+    ) {
         let Some(q) = self.recent().and_then(|r| r.registration(&v.id)) else {
             return;
         };
         if q.requires_password {
             return;
         }
+        s.quick
+            .auto_unlock
+            .disarm_with_cooldown(self.clock.monotonic_ms());
         s.access.issue = None;
         let token = s.tokens.issue(TokenOwner::QuickUnlock);
         let op_id = self.diagnostics.next_op_id();

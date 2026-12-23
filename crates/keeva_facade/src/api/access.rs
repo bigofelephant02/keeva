@@ -120,6 +120,43 @@ pub struct AccessView {
     pub actions: Vec<AccessAction>,
     pub recovery: Option<AccessRecoveryView>,
     pub issue: Option<AccessIssue>,
+    pub auto_quick_unlock_ready: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowVisibilityView {
+    Foreground,
+    Inactive,
+    Hidden,
+    Detached,
+}
+
+impl From<WindowVisibilityView> for domain::WindowVisibility {
+    fn from(value: WindowVisibilityView) -> Self {
+        match value {
+            WindowVisibilityView::Foreground => Self::Foreground,
+            WindowVisibilityView::Inactive => Self::Inactive,
+            WindowVisibilityView::Hidden => Self::Hidden,
+            WindowVisibilityView::Detached => Self::Detached,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnlockPresentationView {
+    pub intro_done: bool,
+    pub page_unobstructed: bool,
+    pub has_password_draft: bool,
+}
+
+impl From<UnlockPresentationView> for domain::UnlockPresentation {
+    fn from(value: UnlockPresentationView) -> Self {
+        Self {
+            intro_done: value.intro_done,
+            page_unobstructed: value.page_unobstructed,
+            has_password_draft: value.has_password_draft,
+        }
+    }
 }
 
 impl From<domain::VaultSummary> for VaultSummary {
@@ -183,6 +220,7 @@ impl From<domain::AccessView> for AccessView {
                 .collect(),
             recovery: view.recovery.map(Into::into),
             issue: view.issue.map(Into::into),
+            auto_quick_unlock_ready: view.auto_quick_unlock_ready,
         }
     }
 }
@@ -249,6 +287,30 @@ impl TryFrom<AccessIntent> for domain::AccessIntent {
 #[flutter_rust_bridge::frb(sync)]
 pub fn access_view() -> AccessView {
     core().access_view().into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn report_window_visibility(
+    visibility: WindowVisibilityView,
+    page_unobstructed: bool,
+) -> ReplyView {
+    core()
+        .report_window_visibility(visibility.into(), page_unobstructed)
+        .into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn report_auto_quick_unlock_input() -> ReplyView {
+    core().report_auto_quick_unlock_input().into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn arm_auto_quick_unlock_for_autofill() -> ReplyView {
+    core().arm_auto_quick_unlock_for_autofill().into()
+}
+
+pub fn try_auto_quick_unlock(presentation: UnlockPresentationView) -> ReplyView {
+    core().try_auto_quick_unlock(presentation.into()).into()
 }
 
 /// The host supplies the clock. Rust alone selects and revokes the access operation.
@@ -406,6 +468,7 @@ mod drop_context_tests {
                 ],
             }),
             issue: None,
+            auto_quick_unlock_ready: false,
         };
         let mapped = AccessView::from(view);
         let actions = mapped.actions;

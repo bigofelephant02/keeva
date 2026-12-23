@@ -38,6 +38,7 @@ void main() {
         id: 'fixture',
         serial: BigInt.one,
       ),
+      autoQuickUnlockReady: false,
     );
     await tester.pumpWidget(
       MaterialApp(

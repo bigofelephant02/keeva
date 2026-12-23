@@ -372,6 +372,9 @@ impl Core {
                 Some(None)
             }
             Err(e) => {
+                s.quick
+                    .auto_unlock
+                    .disarm_with_cooldown(self.clock.monotonic_ms());
                 let (level, outcome_kind) = if e == KeychainError::Cancelled {
                     (DiagnosticLevel::INFO, DiagnosticOutcome::Cancelled)
                 } else {
@@ -409,6 +412,9 @@ impl Core {
         quick: QuickUnlock,
         reply: &mut Reply,
     ) {
+        s.quick
+            .auto_unlock
+            .disarm_with_cooldown(self.clock.monotonic_ms());
         s.access.last_failure_op_id.insert(target.id.clone(), op_id);
         self.diagnostics.record(
             DiagnosticEvent::new(

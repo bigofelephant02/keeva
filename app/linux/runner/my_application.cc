@@ -66,6 +66,7 @@ class LinuxMainHost final : public PlatformWindowHost {
   }
 
   void HideMainWindow() override {
+    CancelActiveWebAuth();
     if (window_ != nullptr) {
       gtk_widget_hide(GTK_WIDGET(window_));
     }
@@ -269,6 +270,9 @@ static void on_main_active_changed(GObject* obj, GParamSpec*, gpointer user_data
     return;
   }
   const gboolean active = gtk_window_is_active(GTK_WINDOW(obj));
+  if (active && !gtk_widget_get_visible(GTK_WIDGET(obj))) {
+    return;
+  }
   self->platform_channel->EmitSystemEvent(active ? "appActivated" : "appDeactivated");
 }
 

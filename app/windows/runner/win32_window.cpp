@@ -178,6 +178,11 @@ RECT ClampWindowRectToWorkArea(
   return RECT{left, top, left + width, top + height};
 }
 
+bool ShouldFocusChildOnActivate(WPARAM wparam, bool window_visible, HWND child_content) {
+  return LOWORD(wparam) != WA_INACTIVE && HIWORD(wparam) == 0 &&
+         window_visible && child_content != nullptr;
+}
+
 std::optional<SavedWindowBounds> LoadSavedWindowBounds(const std::wstring& path) {
   HANDLE handle = ::CreateFileW(
       path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
@@ -765,8 +770,8 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
     }
 
     case WM_ACTIVATE:
-      if (LOWORD(wparam) != WA_INACTIVE && HIWORD(wparam) == 0 &&
-          child_content_ != nullptr) {
+      if (ShouldFocusChildOnActivate(
+              wparam, ::IsWindowVisible(hwnd) != FALSE, child_content_)) {
         ::SetFocus(child_content_);
         return 0;
       }

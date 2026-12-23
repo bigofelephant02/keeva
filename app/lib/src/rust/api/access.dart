@@ -19,9 +19,29 @@ import 'workspace_structure.dart';
 import 'workspace_transfer.dart';
 part 'access.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
 
 AccessView accessView() => RustLib.instance.api.crateApiAccessAccessView();
+
+ReplyView reportWindowVisibility({
+  required WindowVisibilityView visibility,
+  required bool pageUnobstructed,
+}) => RustLib.instance.api.crateApiAccessReportWindowVisibility(
+  visibility: visibility,
+  pageUnobstructed: pageUnobstructed,
+);
+
+ReplyView reportAutoQuickUnlockInput() =>
+    RustLib.instance.api.crateApiAccessReportAutoQuickUnlockInput();
+
+ReplyView armAutoQuickUnlockForAutofill() =>
+    RustLib.instance.api.crateApiAccessArmAutoQuickUnlockForAutofill();
+
+Future<ReplyView> tryAutoQuickUnlock({
+  required UnlockPresentationView presentation,
+}) => RustLib.instance.api.crateApiAccessTryAutoQuickUnlock(
+  presentation: presentation,
+);
 
 /// The host supplies the clock. Rust alone selects and revokes the access operation.
 Future<ReplyView> submitAccessAt({
@@ -182,6 +202,7 @@ class AccessView {
   final List<AccessAction> actions;
   final AccessRecoveryView? recovery;
   final AccessIssue? issue;
+  final bool autoQuickUnlockReady;
 
   const AccessView({
     this.biometric,
@@ -191,6 +212,7 @@ class AccessView {
     required this.actions,
     this.recovery,
     this.issue,
+    required this.autoQuickUnlockReady,
   });
 
   @override
@@ -201,7 +223,8 @@ class AccessView {
       recent.hashCode ^
       actions.hashCode ^
       recovery.hashCode ^
-      issue.hashCode;
+      issue.hashCode ^
+      autoQuickUnlockReady.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -214,7 +237,8 @@ class AccessView {
           recent == other.recent &&
           actions == other.actions &&
           recovery == other.recovery &&
-          issue == other.issue;
+          issue == other.issue &&
+          autoQuickUnlockReady == other.autoQuickUnlockReady;
 }
 
 enum BiometricMethod { touchId, faceId, fingerprint, device, windowsHello }
@@ -274,6 +298,33 @@ class RecoveryActionView {
           id == other.id &&
           enabled == other.enabled &&
           isPrimary == other.isPrimary;
+}
+
+class UnlockPresentationView {
+  final bool introDone;
+  final bool pageUnobstructed;
+  final bool hasPasswordDraft;
+
+  const UnlockPresentationView({
+    required this.introDone,
+    required this.pageUnobstructed,
+    required this.hasPasswordDraft,
+  });
+
+  @override
+  int get hashCode =>
+      introDone.hashCode ^
+      pageUnobstructed.hashCode ^
+      hasPasswordDraft.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UnlockPresentationView &&
+          runtimeType == other.runtimeType &&
+          introDone == other.introDone &&
+          pageUnobstructed == other.pageUnobstructed &&
+          hasPasswordDraft == other.hasPasswordDraft;
 }
 
 class VaultSummary {
@@ -342,3 +393,5 @@ class VaultSummary {
           keyFileName == other.keyFileName &&
           canRevealInFileManager == other.canRevealInFileManager;
 }
+
+enum WindowVisibilityView { foreground, inactive, hidden, detached }

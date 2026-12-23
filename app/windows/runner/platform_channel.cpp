@@ -706,15 +706,18 @@ void PlatformChannel::DispatchMethod(
     }
     std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
     auto store = secure_store_;
+    const std::optional<uint64_t> auth_gen =
+        store ? std::optional<uint64_t>(store->CurrentAuthGeneration()) : std::nullopt;
     RunAsync([shared,
               store,
               owner,
+              auth_gen,
               account = std::move(*account),
               payload = std::move(*bytes),
               policy = std::move(*policy),
               prompt = std::move(*prompt)](auto post) mutable {
       auto put_res = store
-          ? store->Put(owner, account, payload, policy, prompt)
+          ? store->Put(owner, account, payload, policy, prompt, auth_gen)
           : FileResult<bool>::Err("unavailable");
       SecureWipe(payload);
       post([shared, put_res = std::move(put_res)]() {
@@ -734,13 +737,16 @@ void PlatformChannel::DispatchMethod(
     }
     std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared(std::move(result));
     auto store = secure_store_;
+    const std::optional<uint64_t> auth_gen =
+        store ? std::optional<uint64_t>(store->CurrentAuthGeneration()) : std::nullopt;
     RunAsync([shared,
               store,
               owner,
+              auth_gen,
               account = std::move(*account),
               prompt = std::move(*prompt)](auto post) mutable {
       auto get_res = store
-          ? store->Get(owner, account, prompt)
+          ? store->Get(owner, account, prompt, auth_gen)
           : FileResult<std::vector<uint8_t>>::Err("unavailable");
       post([shared, get_res = std::move(get_res)]() mutable {
         if (!get_res.ok()) {

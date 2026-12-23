@@ -81,6 +81,7 @@ void main() {
       recent: const [target, other],
       actions: [AccessAction(kind: password.kind, id: row.id, enabled: true)],
       issue: issue,
+      autoQuickUnlockReady: false,
     );
     AccessIssue wrong(String id, BigInt serial) => AccessIssue(
       kind: AccessIssueKind.password,
@@ -128,6 +129,7 @@ void main() {
       target: target,
       recent: const [target],
       actions: [AccessAction(kind: password.kind, id: 'a', enabled: enabled)],
+      autoQuickUnlockReady: false,
     );
     await showAccess(t, locked(true), intents.add);
     await t.pumpAndSettle();
@@ -158,6 +160,7 @@ void main() {
       target: target,
       recent: const [target],
       actions: const [password, quick],
+      autoQuickUnlockReady: false,
     );
     await showAccess(t, view(AccessPhase.locked), intents.add);
     await t.pumpAndSettle();
@@ -191,6 +194,7 @@ void main() {
         target: target,
         recent: [target],
         actions: [password],
+        autoQuickUnlockReady: false,
       ),
       (_) {},
     );
@@ -232,6 +236,7 @@ void main() {
             enabled: true,
           ),
         ],
+        autoQuickUnlockReady: false,
       ),
       intents.add,
       onCreate: () => creates++,
@@ -264,6 +269,7 @@ void main() {
               actions: [
                 AccessAction(kind: AccessIntentKind.openFile, enabled: true),
               ],
+              autoQuickUnlockReady: false,
             ),
             onIntent: intents.add,
             onCreate: () {},
@@ -291,6 +297,7 @@ void main() {
                 password,
                 AccessAction(kind: AccessIntentKind.openFile, enabled: true),
               ],
+              autoQuickUnlockReady: false,
             ),
             onIntent: intents.add,
             onCreate: () {},
@@ -335,6 +342,7 @@ void main() {
               actions: [
                 AccessAction(kind: AccessIntentKind.openFile, enabled: true),
               ],
+              autoQuickUnlockReady: false,
             ),
             onIntent: intents.add,
             onCreate: () {},
@@ -364,6 +372,7 @@ void main() {
               target: target,
               recent: [target],
               actions: [password],
+              autoQuickUnlockReady: false,
             ),
             onIntent: (_) {},
             onCreate: () {},
@@ -391,6 +400,7 @@ void main() {
               target: target,
               recent: [target],
               actions: [password],
+              autoQuickUnlockReady: false,
             ),
             onIntent: (_) {},
             onCreate: () {},
@@ -424,6 +434,7 @@ void main() {
               target: target,
               recent: [other],
               actions: [password],
+              autoQuickUnlockReady: false,
             ),
             onIntent: intents.add,
             onCreate: () {},
@@ -446,6 +457,7 @@ void main() {
         target: target,
         recent: [target],
         actions: [password, quick],
+        autoQuickUnlockReady: false,
       ),
     );
     addTearDown(view.dispose);
@@ -471,6 +483,7 @@ void main() {
       recent: [target],
       actions: [paused],
       biometric: BiometricMethod.touchId,
+      autoQuickUnlockReady: false,
     );
     await t.pump();
     view.value = AccessView(
@@ -485,6 +498,7 @@ void main() {
         kind: AccessIssueKind.quick,
         quickError: QuickUnlockErrorView.cancelled,
       ),
+      autoQuickUnlockReady: false,
     );
     await t.pumpAndSettle();
     final restored = t.widget<EditableText>(
@@ -508,6 +522,7 @@ void main() {
         id: 'a',
         kind: AccessIssueKind.requiresPassword,
       ),
+      autoQuickUnlockReady: false,
     );
     await t.pumpAndSettle();
     final editable = t.widget<EditableText>(
@@ -575,6 +590,7 @@ void main() {
                 target: row,
                 recent: [row],
                 actions: const [password],
+                autoQuickUnlockReady: false,
               ),
               onIntent: (_) {},
               onCreate: () {},
@@ -639,6 +655,7 @@ void main() {
                 ),
                 AccessAction(kind: AccessIntentKind.openFile, enabled: true),
               ],
+              autoQuickUnlockReady: false,
             ),
             onIntent: (_) {},
             onCreate: () {},
@@ -711,6 +728,7 @@ void main() {
                 ),
                 AccessAction(kind: AccessIntentKind.openFile, enabled: true),
               ],
+              autoQuickUnlockReady: false,
             ),
             onIntent: intents.add,
             onCreate: () {},
@@ -789,6 +807,7 @@ void main() {
                         enabled: true,
                       ),
                   ],
+                  autoQuickUnlockReady: false,
                 ),
                 onIntent: intents.add,
                 onCreate: () {},
@@ -931,6 +950,7 @@ void main() {
                 kind: AccessIssueKind.keyFile,
                 openError: OpenErrorView.invalidKeyFile,
               ),
+              autoQuickUnlockReady: false,
             ),
             onIntent: intents.add,
             onCreate: () {},
@@ -974,6 +994,7 @@ void main() {
                   enabled: true,
                 ),
               ],
+              autoQuickUnlockReady: false,
             ),
             onIntent: intents.add,
             onCreate: () {},
@@ -1039,6 +1060,7 @@ void main() {
                   target: target,
                   recent: [target],
                   actions: [password],
+                  autoQuickUnlockReady: false,
                 ),
                 onIntent: (_) {},
                 onCreate: () {},
@@ -1084,6 +1106,7 @@ void main() {
                 target: target,
                 recent: [target],
                 actions: [password],
+                autoQuickUnlockReady: false,
               ),
               onIntent: (_) {},
               onCreate: () {},
@@ -1140,6 +1163,7 @@ void main() {
                 target: target,
                 recent: [target],
                 actions: [password],
+                autoQuickUnlockReady: false,
               ),
               onIntent: (_) {},
               onCreate: () {},
@@ -1194,6 +1218,7 @@ void main() {
               target: target,
               recent: [target],
               actions: [password],
+              autoQuickUnlockReady: false,
             ),
             onIntent: (_) {},
             onCreate: () {},
@@ -1264,6 +1289,7 @@ void main() {
             actions: phase == AccessPhase.restoring
                 ? const []
                 : const [password],
+            autoQuickUnlockReady: false,
           ),
           onIntent: (_) {},
           onCreate: () {},

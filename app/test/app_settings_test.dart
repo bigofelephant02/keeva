@@ -272,6 +272,7 @@ class _FakeApi implements RustLibApi {
             enabled: false,
           ),
       ],
+      autoQuickUnlockReady: false,
     );
   }
 

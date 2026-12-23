@@ -1592,6 +1592,54 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(createdContexts.dropFirst(countBeforeClosedPut).first?.evaluateCount ?? 0, 0)
   }
 
+  func testCancelAuthenticationAdvancesGenerationAndRejectsQueuedBiometricWorkBeforeEvaluate() async throws {
+    let dir = try makeIsolatedStoreDirectory()
+    var createdContexts: [RecordingBiometricContext] = []
+    let store = SecureStore(
+      service: "tech.taicheng.keeva.contracts." + UUID().uuidString,
+      makeContext: {
+        let context = RecordingBiometricContext(domainState: Data([1, 2, 3]))
+        createdContexts.append(context)
+        return context
+      },
+      storageDirectory: dir,
+      biometricStorage: InMemoryBiometricStorage(),
+      deviceIdentifierProvider: StubDeviceIdentifierProvider()
+    )
+
+    try await store.put("acct", Data([11]), policy: "biometryCurrentSet", prompt: "Enroll Touch ID")
+    let staleGeneration = store.currentAuthGeneration()
+    store.cancelAuthentication(closingStore: false)
+    XCTAssertNotEqual(store.currentAuthGeneration(), staleGeneration)
+
+    let contextsBefore = createdContexts.count
+    do {
+      _ = try await store.get("acct", prompt: "Unlock", authGeneration: staleGeneration)
+      XCTFail("Stale generation get must be cancelled before biometric evaluation")
+    } catch {
+      XCTAssertEqual(error as? SecureStore.Failure, .cancelled)
+    }
+    do {
+      try await store.put(
+        "acct",
+        Data([22]),
+        policy: "biometryCurrentSet",
+        prompt: "Enroll Touch ID",
+        authGeneration: staleGeneration
+      )
+      XCTFail("Stale generation put must be cancelled before biometric evaluation")
+    } catch {
+      XCTAssertEqual(error as? SecureStore.Failure, .cancelled)
+    }
+    XCTAssertTrue(createdContexts.dropFirst(contextsBefore).allSatisfy {
+      $0.canEvaluateCount == 0 && $0.evaluateCount == 0
+    })
+
+    let freshGeneration = store.currentAuthGeneration()
+    let data = try await store.get("acct", prompt: "Unlock", authGeneration: freshGeneration)
+    XCTAssertEqual(data, Data([11]))
+  }
+
   func testKeychainPutDeviceBoundAllowsEmptyPromptWithoutBiometricAuth() async throws {
     let dir = try makeIsolatedStoreDirectory()
     var createdContexts: [RecordingBiometricContext] = []

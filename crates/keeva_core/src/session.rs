@@ -3,6 +3,10 @@
 //! 时间由调用方传入（毫秒），Rust 决定截止时间，平台不比较 token。
 
 pub(crate) mod access;
+mod auto_quick_unlock;
+pub use auto_quick_unlock::{
+    AUTO_QUICK_POST_BUSY_COOLDOWN_MS, UnlockPresentation, WindowVisibility,
+};
 #[path = "autofill/connection.rs"]
 pub(crate) mod autofill_connection;
 #[path = "autofill/controller.rs"]

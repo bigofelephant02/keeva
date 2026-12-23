@@ -73,6 +73,7 @@ void main() {
                 target: targetA,
                 recent: [targetA],
                 actions: [passwordA],
+                autoQuickUnlockReady: false,
               ),
               onIntent: (_) {},
               onCreate: () {},
@@ -173,6 +174,7 @@ void main() {
                 actions: [
                   AccessAction(kind: AccessIntentKind.openFile, enabled: true),
                 ],
+                autoQuickUnlockReady: false,
               ),
               onIntent: (_) {},
               onCreate: () {},
@@ -221,6 +223,7 @@ void main() {
                           enabled: true,
                         ),
                       ],
+                      autoQuickUnlockReady: false,
                     ),
                     onIntent: (_) {},
                     onCreate: () {},
@@ -268,6 +271,7 @@ void main() {
                           enabled: true,
                         ),
                       ],
+                      autoQuickUnlockReady: false,
                     ),
                     onIntent: (_) {},
                     onCreate: () {},
@@ -339,6 +343,7 @@ void main() {
               kind: AccessIssueKind.password,
               openError: OpenErrorView.wrongPassword,
             ),
+            autoQuickUnlockReady: false,
           ),
         );
         addTearDown(view.dispose);
@@ -369,6 +374,7 @@ void main() {
           recent: [targetA, targetB],
           actions: [passwordA, chooseKeyA],
           issue: null,
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
         view.value = AccessView(
@@ -382,6 +388,7 @@ void main() {
             kind: AccessIssueKind.password,
             openError: OpenErrorView.wrongPassword,
           ),
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
         expect(find.text(wrongText), findsOneWidget);
@@ -406,6 +413,7 @@ void main() {
             kind: AccessIssueKind.password,
             openError: OpenErrorView.wrongPassword,
           ),
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
         expect(find.text(wrongText), findsNothing);
@@ -421,6 +429,7 @@ void main() {
             kind: AccessIssueKind.keyFile,
             openError: OpenErrorView.invalidKeyFile,
           ),
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
         expect(find.byKey(const Key('key-file-error')), findsNothing);
@@ -437,6 +446,7 @@ void main() {
             kind: AccessIssueKind.password,
             openError: OpenErrorView.wrongPassword,
           ),
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
         expect(find.text(wrongText), findsNothing);
@@ -478,6 +488,7 @@ void main() {
               ),
             ],
           ),
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
         FocusManager.instance.primaryFocus?.unfocus();
@@ -506,6 +517,7 @@ void main() {
               ),
             ],
           ),
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
         expect(
@@ -533,6 +545,7 @@ void main() {
             target: targetA,
             recent: [targetA, targetB],
             actions: [passwordA],
+            autoQuickUnlockReady: false,
           ),
         );
         addTearDown(view.dispose);
@@ -559,6 +572,7 @@ void main() {
             kind: AccessIssueKind.open,
             openError: OpenErrorView.corrupted,
           ),
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
         await tester.pump();
@@ -988,6 +1002,7 @@ void main() {
                   reason: UnavailableReasonView.networkUnavailable,
                   actions: [],
                 ),
+                autoQuickUnlockReady: false,
               ),
               onIntent: (_) {},
               onCreate: () {},
@@ -1259,6 +1274,7 @@ void main() {
             recent: [targetDropboxA, targetDropboxB],
             actions: [],
             recovery: recovery,
+            autoQuickUnlockReady: false,
           ),
         );
         addTearDown(view.dispose);
@@ -1285,6 +1301,7 @@ void main() {
           recent: [targetDropboxA, targetDropboxB],
           actions: [],
           recovery: recovery,
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
 
@@ -1318,6 +1335,7 @@ void main() {
           recent: [targetDropboxA, targetDropboxB],
           actions: [],
           recovery: recovery,
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
         expect(find.byType(KSpinner), findsNothing);
@@ -1334,6 +1352,7 @@ void main() {
           recent: [targetDropboxA, targetDropboxB],
           actions: [],
           recovery: recovery,
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
         expect(
@@ -1351,6 +1370,7 @@ void main() {
           recent: [targetDropboxA, targetDropboxB],
           actions: [],
           recovery: recovery,
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
         await tester.tap(find.byKey(const Key('retry')));
@@ -1360,6 +1380,7 @@ void main() {
           recent: [targetDropboxA, targetDropboxB],
           actions: [],
           recovery: recovery,
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
         expect(
@@ -1376,6 +1397,7 @@ void main() {
           recent: [targetDropboxA, targetDropboxB],
           actions: [],
           recovery: recovery,
+          autoQuickUnlockReady: false,
         );
         await tester.pump();
         expect(find.byType(KSpinner), findsOneWidget);

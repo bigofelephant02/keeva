@@ -336,6 +336,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UnlockPresentationView dco_decode_box_autoadd_unlock_presentation_view(
+    dynamic raw,
+  );
+
+  @protected
   VaultSummary dco_decode_box_autoadd_vault_summary(dynamic raw);
 
   @protected
@@ -1202,6 +1207,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void dco_decode_unit(dynamic raw);
 
   @protected
+  UnlockPresentationView dco_decode_unlock_presentation_view(dynamic raw);
+
+  @protected
   VaultSourceKindView dco_decode_vault_source_kind_view(dynamic raw);
 
   @protected
@@ -1238,6 +1246,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   WebTotpMatchLevelView dco_decode_web_totp_match_level_view(dynamic raw);
+
+  @protected
+  WindowVisibilityView dco_decode_window_visibility_view(dynamic raw);
 
   @protected
   WorkspaceAttachmentPreviewView dco_decode_workspace_attachment_preview_view(
@@ -1638,6 +1649,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UnavailableReasonView sse_decode_box_autoadd_unavailable_reason_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UnlockPresentationView sse_decode_box_autoadd_unlock_presentation_view(
     SseDeserializer deserializer,
   );
 
@@ -2742,6 +2758,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
+  UnlockPresentationView sse_decode_unlock_presentation_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   VaultSourceKindView sse_decode_vault_source_kind_view(
     SseDeserializer deserializer,
   );
@@ -2792,6 +2813,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   WebTotpMatchLevelView sse_decode_web_totp_match_level_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WindowVisibilityView sse_decode_window_visibility_view(
     SseDeserializer deserializer,
   );
 
@@ -3282,6 +3308,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_unavailable_reason_view(
     UnavailableReasonView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_unlock_presentation_view(
+    UnlockPresentationView self,
     SseSerializer serializer,
   );
 
@@ -4669,6 +4701,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_unit(void self, SseSerializer serializer);
 
   @protected
+  void sse_encode_unlock_presentation_view(
+    UnlockPresentationView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_vault_source_kind_view(
     VaultSourceKindView self,
     SseSerializer serializer,
@@ -4734,6 +4772,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_web_totp_match_level_view(
     WebTotpMatchLevelView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_window_visibility_view(
+    WindowVisibilityView self,
     SseSerializer serializer,
   );
 

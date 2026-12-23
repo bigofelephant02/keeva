@@ -116,6 +116,7 @@ pub(super) struct QuickUnlockOps {
     pub(super) retired_writes: HashMap<Token, String>,
     pub(super) sweep: Option<Token>,
     pub(super) startup_unverified: HashMap<String, String>,
+    pub(super) auto_unlock: auto_quick_unlock::AutoQuickUnlockState,
 }
 
 pub(super) struct PendingUrl {
@@ -221,6 +222,10 @@ impl State {
             && self.access.target.as_ref().is_some_and(|target| {
                 target.source.kind() == crate::remote::VaultSourceKind::Dropbox
             })
+    }
+
+    pub(in crate::session) fn close_coordination_active(&self) -> bool {
+        self.close.termination.is_active() || self.close.pending.is_some()
     }
 
     pub(super) fn token(&mut self) -> Token {

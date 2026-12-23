@@ -22,7 +22,6 @@ import 'access_feedback.dart';
 import 'app_settings.dart';
 import 'app_shell_coordinator.dart';
 import 'app_shell_feedback.dart';
-import 'auto_quick_unlock.dart';
 import 'autofill_pairing.dart';
 import 'create_vault.dart';
 import 'native_menu.dart';
@@ -57,8 +56,6 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   late final AppShellCoordinator _coordinator;
   late final StreamSubscription<void> _updates;
   late final StreamSubscription<EventView> _events;
-  late final AutoQuickUnlockController _autoQuickUnlock;
-  late final StreamSubscription<void> _windowActivations;
   GlobalKey<WorkspaceState> _workspaceKey = GlobalKey<WorkspaceState>();
   (String?, Key)? _workspaceIdentity;
   final _nativeMenu = GlobalKey<NativeMenuHostState>();
@@ -95,7 +92,6 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _updates = widget.host.changes.listen((_) {
       if (!mounted) return;
       final lockedFromUnlocked = _coordinator.refreshAccess();
-      _autoQuickUnlock.syncPhase(_coordinator.access.phase);
       if (_coordinator.isUnlocked) _secondaryClosedOnLock = false;
       if (supportsBrowserAutofill(defaultTargetPlatform)) {
         _pairing.refresh(autofillView().pairing);
@@ -115,16 +111,6 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     FocusManager.instance.addListener(_bind.schedule);
     FocusManager.instance.addListener(_passkey.schedule);
     _coordinator.refreshAccess();
-    _autoQuickUnlock = AutoQuickUnlockController(
-      initialPhase: _coordinator.access.phase,
-    );
-    _windowActivations = widget.host.windowActivations.listen((_) {
-      if (_isUnlockPageUnobstructed()) {
-        _autoQuickUnlock.handleWindowActivated();
-      } else {
-        _autoQuickUnlock.handleUserInput();
-      }
-    });
     if (supportsBrowserAutofill(defaultTargetPlatform)) {
       _pairing.refresh(autofillView().pairing);
     }
@@ -134,9 +120,20 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _autoQuickUnlock.handleLifecycleState(
-      state,
-      pageUnobstructed: _isUnlockPageUnobstructed(),
+    final visibility = switch (state) {
+      AppLifecycleState.resumed => WindowVisibilityView.foreground,
+      AppLifecycleState.inactive => WindowVisibilityView.inactive,
+      AppLifecycleState.hidden ||
+      AppLifecycleState.paused => WindowVisibilityView.hidden,
+      AppLifecycleState.detached => WindowVisibilityView.detached,
+    };
+    unawaited(
+      widget.host.run(
+        reportWindowVisibility(
+          visibility: visibility,
+          pageUnobstructed: _isUnlockPageUnobstructed(),
+        ),
+      ),
     );
   }
 
@@ -333,7 +330,6 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       case EventView_CreateFailed(:final error, :final keyFile):
         _coordinator.handleCreateFailedEvent(error, keyFile);
       case EventView_Locked(:final reason):
-        _autoQuickUnlock.handleLocked(reason);
         KStatusToast.dismiss(context);
         _coordinator.handleLockedEvent();
         _dismissLockedUi();
@@ -459,8 +455,6 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _windowActivations.cancel();
-    _autoQuickUnlock.dispose();
     final settingsRoute = _settingsRoute;
     _settingsRoute = null;
     _settingsPageKey = null;
@@ -515,7 +509,10 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     return UnlockPage(
       key: _coordinator.unlockFormKey,
       view: view,
-      autoQuickUnlock: _autoQuickUnlock,
+      onTryAutoQuickUnlock: (presentation) =>
+          widget.host.run(tryAutoQuickUnlock(presentation: presentation)),
+      onAutoQuickUnlockInput: () =>
+          unawaited(widget.host.run(reportAutoQuickUnlockInput())),
       isAutoQuickUnlockUnobstructed: _isUnlockPageUnobstructed,
       onIntent: widget.host.submitAccessIntent,
       onRemoteSources: _remoteSources,

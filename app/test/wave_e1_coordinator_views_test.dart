@@ -54,6 +54,7 @@ void main() {
           phase: AccessPhase.welcome,
           recent: [],
           actions: [],
+          autoQuickUnlockReady: false,
         ),
         readConnections: () => const <ConnectionSummaryView>[],
       );
@@ -86,6 +87,7 @@ void main() {
             phase: AccessPhase.welcome,
             recent: [],
             actions: [],
+            autoQuickUnlockReady: false,
           ),
           readConnections: () => const <ConnectionSummaryView>[],
         );

@@ -38,8 +38,12 @@ class _WaveE1MenuBindFixture implements RustLibApi {
   }
 
   @override
-  AccessView crateApiAccessAccessView() =>
-      const AccessView(phase: AccessPhase.welcome, recent: [], actions: []);
+  AccessView crateApiAccessAccessView() => const AccessView(
+    phase: AccessPhase.welcome,
+    recent: [],
+    actions: [],
+    autoQuickUnlockReady: false,
+  );
 
   @override
   List<ConnectionSummaryView> crateApiRemoteListConnections() => const [];

@@ -10,6 +10,7 @@ final class SecureStore {
   private let makeContext: () -> BiometricAuthContext
   private let lock = NSLock()
   private var contexts: [ObjectIdentifier: BiometricAuthContext] = [:]
+  private var authGeneration: UInt64 = 0
   private var closing = false
 
   init(
@@ -29,8 +30,13 @@ final class SecureStore {
     )
   }
 
+  func currentAuthGeneration() -> UInt64 {
+    lock.withLock { authGeneration }
+  }
+
   func cancelAuthentication(closingStore: Bool = false) {
     lock.lock()
+    authGeneration &+= 1
     if closingStore { closing = true }
     let pending = Array(contexts.values)
     contexts.removeAll()
@@ -38,11 +44,17 @@ final class SecureStore {
     for context in pending { context.invalidate() }
   }
 
-  private func withContext<T>(_ operation: (BiometricAuthContext) async throws -> T) async throws -> T {
+  private func withContext<T>(
+    expectedGeneration: UInt64? = nil,
+    _ operation: (BiometricAuthContext) async throws -> T
+  ) async throws -> T {
     let context = makeContext()
     let id = ObjectIdentifier(context)
     try lock.withLock {
       guard !closing else { throw Failure.cancelled }
+      if let expectedGeneration, authGeneration != expectedGeneration {
+        throw Failure.cancelled
+      }
       contexts[id] = context
     }
     defer { _ = lock.withLock { contexts.removeValue(forKey: id) } }
@@ -113,7 +125,13 @@ final class SecureStore {
     return authenticatedDomainState
   }
 
-  func put(_ account: String, _ bytes: Data, policy policyName: String, prompt: String = "") async throws {
+  func put(
+    _ account: String,
+    _ bytes: Data,
+    policy policyName: String,
+    prompt: String = "",
+    authGeneration expectedGeneration: UInt64? = nil
+  ) async throws {
     guard !account.isEmpty else { throw Failure.failed }
     guard let policy = Policy(name: policyName) else { throw Failure.unavailable }
     switch policy {
@@ -132,7 +150,7 @@ final class SecureStore {
       guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
         throw Failure(errSecInteractionNotAllowed)
       }
-      try await withContext { context in
+      try await withContext(expectedGeneration: expectedGeneration) { context in
         let domainState = try await authenticateBiometrics(using: context, prompt: prompt)
         guard let envelope = Envelope(
           policy: .biometryCurrentSet,
@@ -148,8 +166,8 @@ final class SecureStore {
     }
   }
 
-  func get(_ account: String, prompt: String) async throws -> Data {
-    try await withContext { context in
+  func get(_ account: String, prompt: String, authGeneration expectedGeneration: UInt64? = nil) async throws -> Data {
+    try await withContext(expectedGeneration: expectedGeneration) { context in
       if biometricStorage.get(service: service, account: account) != nil {
         let authenticatedDomainState = try await authenticateBiometrics(using: context, prompt: prompt)
         guard var raw = biometricStorage.get(service: service, account: account) else {

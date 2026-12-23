@@ -94,6 +94,7 @@ class _Phase1MockApi implements RustLibApi {
     phase: AccessPhase.welcome,
     recent: [],
     actions: [],
+    autoQuickUnlockReady: false,
   );
   List<ConnectionSummaryView> connections = const [];
   RemoteBrowseView? browse;
@@ -138,6 +139,7 @@ class _Phase1MockApi implements RustLibApi {
       phase: AccessPhase.welcome,
       recent: [],
       actions: [],
+      autoQuickUnlockReady: false,
     );
     connections = const [];
     browse = null;
@@ -937,6 +939,7 @@ void main() {
           phase: AccessPhase.unlocked,
           recent: [],
           actions: [],
+          autoQuickUnlockReady: false,
         );
         final coordinator = AppShellCoordinator(
           readAccess: () => access,
@@ -953,6 +956,7 @@ void main() {
           phase: AccessPhase.locked,
           recent: [],
           actions: [],
+          autoQuickUnlockReady: false,
         );
         expect(coordinator.refreshAccess(), isTrue);
         coordinator.handleLockedEvent();
@@ -1138,6 +1142,7 @@ void main() {
                       enabled: true,
                     ),
                   ],
+                  autoQuickUnlockReady: false,
                 ),
                 onIntent: (_) {},
                 onCreate: () {},
@@ -1196,6 +1201,7 @@ void main() {
                       enabled: true,
                     ),
                   ],
+                  autoQuickUnlockReady: false,
                 ),
                 onIntent: (_) {},
                 onCreate: () {},
@@ -1387,6 +1393,7 @@ void main() {
               enabled: true,
             ),
           ],
+          autoQuickUnlockReady: false,
         );
         controller.openWebdavReauth(connB, fromBrowser: false);
         api.onUpdateWebdav = () => const ReplyView(
@@ -1557,6 +1564,7 @@ void main() {
           phase: AccessPhase.unlocked,
           recent: [],
           actions: [],
+          autoQuickUnlockReady: false,
         );
         api.onAutofillQuery = (_) =>
             const SystemAutofillQueryResultView.candidates(
@@ -1614,6 +1622,7 @@ void main() {
           phase: AccessPhase.unlocked,
           recent: [],
           actions: [],
+          autoQuickUnlockReady: false,
         );
         api.onAutofillQuery = (q) => SystemAutofillQueryResultView.candidates(
           targetLabel: 'app.synthetic.invalid',
@@ -1681,6 +1690,7 @@ void main() {
           phase: AccessPhase.unlocked,
           recent: [],
           actions: [],
+          autoQuickUnlockReady: false,
         );
         api.onAutofillQuery = (_) =>
             const SystemAutofillQueryResultView.candidates(
@@ -1747,6 +1757,7 @@ void main() {
           phase: AccessPhase.unlocked,
           recent: [],
           actions: [],
+          autoQuickUnlockReady: false,
         );
         var queryCount = 0;
         api.onAutofillQuery = (_) {

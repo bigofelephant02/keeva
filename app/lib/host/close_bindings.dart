@@ -49,6 +49,7 @@ void attachMainCloseHandler({
         canRequestClose: canRequestClose,
         hasUnsubmittedInput: hasUnsubmittedInput,
         isRequestActive: isRequestActive,
+        onBeforePrompt: platform.activateWindow,
       );
       return runCloseRequest != null ? runCloseRequest(run) : run();
     },

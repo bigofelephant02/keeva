@@ -45,6 +45,7 @@ class _WaveE1AutofillApi implements RustLibApi {
     ),
     recent: const [],
     actions: const [],
+    autoQuickUnlockReady: false,
   );
 
   @override

@@ -33,6 +33,7 @@ void main() {
         phase: AccessPhase.welcome,
         recent: [],
         actions: [],
+        autoQuickUnlockReady: false,
       ),
       onIntent: (_) {},
       onCreate: () {},

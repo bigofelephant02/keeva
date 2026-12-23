@@ -28,8 +28,15 @@ final class SecureStoreChannelHandler: PlatformMethodHandling {
         reply(.failure(.invalidArgument))
         return true
       }
+      let authGeneration = store.currentAuthGeneration()
       runAsync(reply) { [store] in
-        try await store.put(account, bytes, policy: policy, prompt: prompt)
+        try await store.put(
+          account,
+          bytes,
+          policy: policy,
+          prompt: prompt,
+          authGeneration: authGeneration
+        )
         return nil
       }
     case "keychainGet":
@@ -38,8 +45,9 @@ final class SecureStoreChannelHandler: PlatformMethodHandling {
         reply(.failure(.invalidArgument))
         return true
       }
+      let authGeneration = store.currentAuthGeneration()
       runAsync(reply) { [store] in
-        PlatformBytes(try await store.get(account, prompt: prompt))
+        PlatformBytes(try await store.get(account, prompt: prompt, authGeneration: authGeneration))
       }
     case "keychainDelete":
       guard let account = args["account"] as? String else {

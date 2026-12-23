@@ -254,6 +254,7 @@ void main() {
             enabled: quick,
           ),
         ],
+        autoQuickUnlockReady: false,
       );
     }
 
@@ -292,6 +293,7 @@ void main() {
           ),
           AccessAction(kind: AccessIntentKind.openFile, enabled: true),
         ],
+        autoQuickUnlockReady: false,
       );
     }
 

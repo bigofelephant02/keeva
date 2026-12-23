@@ -255,6 +255,10 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (message == WM_DESTROY) {
     return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
   }
+  if (message == WM_CLOSE && !closing_approved() && window_manager_ != nullptr) {
+    window_manager_->BeginMainCloseCoordination("window");
+    return 0;
+  }
   LRESULT result = 0;
   if (controller_ != nullptr && FlutterDesktopViewControllerHandleTopLevelWindowProc(
           controller_.get(), hwnd, message, wparam, lparam, &result) &&

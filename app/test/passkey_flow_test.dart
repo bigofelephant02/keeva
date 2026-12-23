@@ -32,6 +32,7 @@ class _PasskeyTestApi implements RustLibApi {
     ),
     recent: const [],
     actions: const [],
+    autoQuickUnlockReady: false,
   );
 
   @override

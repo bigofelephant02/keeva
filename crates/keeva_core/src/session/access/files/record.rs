@@ -210,6 +210,9 @@ impl Core {
         error: OpenError,
         reply: &mut Reply,
     ) {
+        s.quick
+            .auto_unlock
+            .disarm_with_cooldown(self.clock.monotonic_ms());
         match task {
             Task::Revoked => unreachable!("revoked requests never publish failures"),
             Task::Inspect(Inspect::Restore | Inspect::Retry | Inspect::Reload) => {

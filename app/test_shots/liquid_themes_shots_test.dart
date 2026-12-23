@@ -125,6 +125,7 @@ const _access = AccessView(
       enabled: true,
     ),
   ],
+  autoQuickUnlockReady: false,
 );
 
 Future<GlobalKey> _mountUnlock(WidgetTester tester, ThemeData theme) async {

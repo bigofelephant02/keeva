@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show VoidCallback, debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 
 import '../pages/shared/core_labels.dart';
@@ -60,16 +60,10 @@ Uint8List? outcomeSecretBytes(OutcomeInput? outcome) => switch (outcome) {
 Future<OutcomeInput?> executeEffect(
   PlatformChannel platform,
   EffectView effect,
-  void Function(BigInt atMs) scheduleWake, {
-  VoidCallback? onWindowActivated,
-}) async {
+  void Function(BigInt atMs) scheduleWake,
+) async {
   try {
-    return await _dispatchEffect(
-      platform,
-      effect,
-      scheduleWake,
-      onWindowActivated: onWindowActivated,
-    );
+    return await _dispatchEffect(platform, effect, scheduleWake);
   } on PlatformException catch (error) {
     return effectFailureOutcome(
       effect,
@@ -97,9 +91,8 @@ Future<OutcomeInput?> executeEffect(
 Future<OutcomeInput?> _dispatchEffect(
   PlatformChannel platform,
   EffectView effect,
-  void Function(BigInt atMs) scheduleWake, {
-  VoidCallback? onWindowActivated,
-}) => switch (effect) {
+  void Function(BigInt atMs) scheduleWake,
+) => switch (effect) {
   EffectView_PickOpenFile() ||
   EffectView_PickSaveFile() ||
   EffectView_CreateReference() ||
@@ -124,12 +117,7 @@ Future<OutcomeInput?> _dispatchEffect(
   EffectView_CaptureScreenImage() ||
   EffectView_PickPhotoImage() ||
   EffectView_CaptureCameraImage() => executeImageEffect(platform, effect),
-  _ => _executeWindowOrAuthEffect(
-    platform,
-    effect,
-    scheduleWake,
-    onWindowActivated: onWindowActivated,
-  ),
+  _ => _executeWindowOrAuthEffect(platform, effect, scheduleWake),
 };
 
 Future<OutcomeInput?> _executeKeychainEffect(
@@ -196,9 +184,8 @@ Future<OutcomeInput?> _executeKeychainEffect(
 Future<OutcomeInput?> _executeWindowOrAuthEffect(
   PlatformChannel platform,
   EffectView effect,
-  void Function(BigInt atMs) scheduleWake, {
-  VoidCallback? onWindowActivated,
-}) async {
+  void Function(BigInt atMs) scheduleWake,
+) async {
   switch (effect) {
     case EffectView_OpenUrl(:final token, :final url):
       if (!claimEffect(token: token)) return null;
@@ -223,7 +210,6 @@ Future<OutcomeInput?> _executeWindowOrAuthEffect(
       await platform.setStatusItem(_encodeStatusItem(item));
     case EffectView_ActivateWindow():
       await platform.activateWindow();
-      onWindowActivated?.call();
     case EffectView_HideWindow():
       await platform.hideWindow();
     case EffectView_RequestApplicationTermination():

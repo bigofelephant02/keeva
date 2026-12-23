@@ -182,6 +182,7 @@ class RemoteFixture extends AccessFixture {
       actions: projectedActions ?? view.actions,
       recovery: customRecovery ?? view.recovery,
       issue: view.issue,
+      autoQuickUnlockReady: view.autoQuickUnlockReady,
     );
   }
 

@@ -698,9 +698,13 @@ impl Runtime {
         }
         if has_prompt {
             link.prompt = step.pairing;
+            core.disarm_auto_quick_unlock_from_autofill(r);
         }
         if has_prompt || step.activate_window {
             r.effects.push(Effect::ActivateWindow);
+            if !has_prompt && step.activate_window {
+                core.arm_auto_quick_unlock_from_autofill(r);
+            }
         }
         link.queue.extend(
             step.outbound
