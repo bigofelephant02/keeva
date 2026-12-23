@@ -126,7 +126,7 @@ class _KScrollUnderBarState extends State<KScrollUnderBar> {
 
   void _updateScrolled(ScrollMetrics metrics) {
     if (metrics.axis != Axis.vertical) return;
-    final next = (metrics.extentBefore / KSpace.xl).clamp(0.0, 1.0);
+    final next = (metrics.extentBefore / KSpace.sm).clamp(0.0, 1.0);
     if ((next - _progress).abs() < 0.001) {
       _pendingProgress = null;
       return;

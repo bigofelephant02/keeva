@@ -69,7 +69,7 @@ class KAmbientCanvas extends StatelessWidget {
     final ui = KUi.of(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     return Stack(
-      fit: StackFit.passthrough,
+      fit: StackFit.expand,
       children: [
         Positioned.fill(
           child: RepaintBoundary(

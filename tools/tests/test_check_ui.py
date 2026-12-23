@@ -273,6 +273,38 @@ class CheckUiTest(unittest.TestCase):
         draft_bad = "Widget build() => Text('暂无字段，点击右上角添加');\n"
         self.assertTrue(any('点击右上角' in p for p in self._check_snippet('app/lib/pages/workspace_draft_fields.dart', draft_bad)))
 
+    def test_wave_a_notice_and_offline_banner_rules(self):
+        raw_notice = (
+            "Widget build(KColors c) => Container(\n"
+            "  decoration: BoxDecoration(color: c.orangeC),\n"
+            "  child: Text('警告'),\n"
+            ");\n"
+        )
+        problems = self._check_snippet('app/lib/pages/warn.dart', raw_notice)
+        self.assertTrue(any('KNotice' in p for p in problems), problems)
+
+        raw_err = (
+            "Widget build(KColors c) => DecoratedBox(\n"
+            "  decoration: BoxDecoration(color: c.errorContainer),\n"
+            "  child: Text('错误'),\n"
+            ");\n"
+        )
+        self.assertTrue(any('KNotice' in p for p in self._check_snippet('app/lib/pages/err.dart', raw_err)))
+
+        icon_badge = (
+            "Widget build(KColors c) => DecoratedBox(\n"
+            "  decoration: BoxDecoration(color: c.orangeC),\n"
+            "  child: GlyphIcon(Glyph.star),\n"
+            ");\n"
+        )
+        self.assertEqual(self._check_snippet('app/lib/pages/badge.dart', icon_badge), [])
+
+        clean_notice = "Widget build() => KNotice(tone: KNoticeTone.warning, body: '警告');\n"
+        self.assertEqual(self._check_snippet('app/lib/pages/ok.dart', clean_notice), [])
+
+        dead_banner = "Widget build() => const KOfflineCacheBanner();\n"
+        self.assertTrue(any('KOfflineCacheBanner' in p for p in self._check_snippet('app/lib/pages/old.dart', dead_banner)))
+
     def test_wave0_tokens_and_glyphs_checks(self):
         import json
         with tempfile.TemporaryDirectory() as td:

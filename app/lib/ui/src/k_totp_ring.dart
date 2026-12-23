@@ -13,12 +13,14 @@ class KTotpRing extends StatelessWidget {
     required this.period,
     required this.urgent,
     this.size = KControlShared.totpRing,
+    this.onSelectedSurface = false,
   });
 
   final int remainingSeconds;
   final int period;
   final bool urgent;
   final double size;
+  final bool onSelectedSurface;
 
   @override
   Widget build(BuildContext context) {
@@ -27,8 +29,20 @@ class KTotpRing extends StatelessWidget {
     final safePeriod = period > 0 ? period : 1;
     final clamped = remainingSeconds.clamp(0, safePeriod);
     final progress = clamped / safePeriod;
-    final active = urgent ? colors.error : colors.teal;
-    final track = urgent ? colors.errorContainer : colors.tealC;
+    final active = urgent
+        ? (onSelectedSurface ? colors.onErrorContainer : colors.error)
+        : (onSelectedSurface ? colors.onPrimaryContainer : colors.teal);
+    final track = urgent
+        ? (onSelectedSurface
+              ? colors.onErrorContainer.withValues(
+                  alpha: KStateOpacity.selectionRim,
+                )
+              : colors.error.withValues(alpha: KStateOpacity.selectionRim))
+        : (onSelectedSurface
+              ? colors.onPrimaryContainer.withValues(
+                  alpha: KStateOpacity.selectionRim,
+                )
+              : colors.teal.withValues(alpha: KStateOpacity.selectionRim));
     final label = '剩余 $remainingSeconds 秒';
     return KTooltip(
       message: label,

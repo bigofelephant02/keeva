@@ -5,6 +5,7 @@ import '../../theme/theme.dart';
 import '../glyphs.dart';
 import 'k_action.dart';
 import 'k_context.dart';
+import 'k_empty_state.dart';
 import 'k_remote_status.dart';
 
 export 'k_remote_inputs.dart';
@@ -269,34 +270,18 @@ class KRemoteBrowser extends StatelessWidget {
   }
 
   Widget _buildEmptyState(KUi ui) {
-    return Container(
+    return KEmptyState(
       key: const Key('remote-empty'),
-      padding: const EdgeInsets.all(KSpace.xl),
-      decoration: BoxDecoration(
-        color: ui.colors.container,
-        borderRadius: BorderRadius.circular(KRadius.standardCard),
-        border: Border.all(color: ui.colors.outline, width: KStroke.border),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        spacing: KSpace.md,
-        children: [
-          Text(
-            pickFolderMode ? '此文件夹没有子文件夹' : '此文件夹没有密码库',
-            textAlign: TextAlign.center,
-            style: ui.style(ui.type.control, color: ui.colors.onSurfaceVariant),
-          ),
-          if (!pickFolderMode && onCreateHere != null)
-            KButton(
+      title: pickFolderMode ? '此文件夹没有子文件夹' : '此文件夹没有密码库',
+      action: (!pickFolderMode && onCreateHere != null)
+          ? KButton(
               '在此新建密码库',
               key: const Key('remote-create-here'),
               kind: KButtonKind.primary,
               glyph: Glyph.plus,
               onPressed: loading ? null : onCreateHere,
-            ),
-        ],
-      ),
+            )
+          : null,
     );
   }
 

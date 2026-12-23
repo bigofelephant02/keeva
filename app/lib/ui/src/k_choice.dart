@@ -409,7 +409,7 @@ class KSelectRow<T extends Object> extends StatelessWidget {
           padding: compact ? EdgeInsets.zero : ui.settingsRowPadding,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final triggerStyle = compact
+              final triggerStyle = (compact || useSheet)
                   ? KSelectionTriggerStyle.compactField
                   : KSelectionTriggerStyle.field;
               final enabled = onChanged != null;

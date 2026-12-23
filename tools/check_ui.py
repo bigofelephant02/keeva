@@ -272,6 +272,23 @@ def check(path, *, pages_dir=PAGES, ui_dir=UI, root=ROOT):
             if is_non_null_string and on_cancel_can_be_null:
                 report(m.start(), 'KConfirmation 的 cancel 为非空文案时 onCancel 不得为 null；须同步置空')
 
+        for m in re.finditer(r'\bKOfflineCacheBanner\b', text):
+            report(m.start(), 'KOfflineCacheBanner 已废弃；离线状态统一使用列表页标题旁 offline-pill（KStatusChip）')
+
+        for m in re.finditer(r'\b(?:Container|DecoratedBox)\s*\(', text):
+            open_idx = m.end() - 1
+            if open_idx not in pairs:
+                continue
+            close_idx = pairs[open_idx]
+            body = text[open_idx + 1:close_idx]
+            deco_args = _top_level_named_args(text, open_idx + 1, close_idx, pairs)
+            surface = deco_args.get('color', '') + ' ' + deco_args.get('decoration', '')
+            if re.search(r'\bcolor\s*:\s*[^,\n;)]*\b(?:orangeC|errorContainer|roseC)\b', surface) and re.search(r'\bText\s*\(', body):
+                report(
+                    m.start(),
+                    '页面不得手写状态底色提示框（orangeC/errorContainer/roseC + Text）；改用 KNotice 或 KStatusChip',
+                )
+
     if path.is_relative_to(pages_dir) or path.is_relative_to(ui_dir):
         for m in re.finditer(r'\bStack\s*\(', text):
             open_idx = m.end() - 1

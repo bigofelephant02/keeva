@@ -208,7 +208,9 @@ class KIconAction extends StatelessWidget {
       removing: appearance.removing,
     );
     final opticalBack =
-        glyph == Glyph.back && KPageHeader.isOpticalLeading(ui.context);
+        style == KIconActionStyle.standard &&
+        glyph == Glyph.back &&
+        KPageHeader.isOpticalLeading(ui.context);
     final compensate = (target - iconSize) / 2;
     final paintedGlyph = GlyphIcon(
       glyph,
