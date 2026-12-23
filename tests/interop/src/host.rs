@@ -154,7 +154,7 @@ impl<'a> TempVaultHost<'a> {
                     result: Ok(Some(identity(&path))),
                 }
             }
-            other => return execute_effect(&mut self.platform, other).0,
+            other => return execute_effect(&self.platform, other).0,
         })
     }
 

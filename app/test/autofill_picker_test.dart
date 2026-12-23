@@ -53,7 +53,7 @@ class _AutofillApi extends AccessFixture {
 }
 
 class _Platform extends PlatformChannel {
-@override
+  @override
   Future<WindowInsets?> probeWindowInsets() async => null;
   @override
   Stream<WindowInsets> windowInsetsChanges() => const Stream.empty();

@@ -320,9 +320,8 @@ class CheckArchTest(unittest.TestCase):
                 'app/lib/platform/platform_channel.dart',
                 (
                     "// _methods.invokeMethod('ignoredMethod');\n"
-                    "await _methods.invokeMethod<void>('readFile');\n"
-                    "await _methods.invokeMapMethod<String, Object?>('openURL');\n"
                     "await _methods.invokeMethod<void>('openWindow');\n"
+                    "await _methods.invokeMapMethod<String, Object?>('windowInsets');\n"
                 ),
             )
             _write(
@@ -336,6 +335,7 @@ class CheckArchTest(unittest.TestCase):
                 tmp,
                 'app/lib/platform/platform_channel.dart',
                 (
+                    "await _methods.invokeMethod<void>('readFile');\n"
                     "await _methods.invokeListMethod<String>('extraCap');\n"
                     "await _methods.invokeMethod<void>('leakedLiteral');\n"
                 ),
@@ -346,10 +346,11 @@ class CheckArchTest(unittest.TestCase):
                 "await _channel.invokeMethod<void>('rogueFillMethod');\n",
             )
             inv_problems = check_arch.check_inventory(tmp)
-            self.assertEqual(len(inv_problems), 3, inv_problems)
-            self.assertIn('extraCap', inv_problems[0])
-            self.assertIn('leakedLiteral', inv_problems[1])
-            self.assertIn('rogueFillMethod', inv_problems[2])
+            self.assertEqual(len(inv_problems), 4, inv_problems)
+            self.assertIn('readFile', inv_problems[0])
+            self.assertIn('extraCap', inv_problems[1])
+            self.assertIn('leakedLiteral', inv_problems[2])
+            self.assertIn('rogueFillMethod', inv_problems[3])
 
         self.assertEqual(check_arch.check_inventory(ROOT), [])
 
@@ -443,7 +444,7 @@ class CheckArchTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td).resolve()
             _write(tmp, 'crates/keeva_platform/src/lib.rs', 'pub const CAPABILITIES: &[&str] = &["readFile"];\n')
-            _write(tmp, 'app/lib/platform/platform_channel.dart', "await channel.invokeMethod<void>('readFile');\n")
+            _write(tmp, 'app/lib/platform/platform_channel.dart', "await channel.invokeMethod<void>('openWindow');\n")
             self.assertEqual(check_arch.check_inventory(tmp), [])
             self.assertEqual(check_arch.check_docs(tmp), [])
 

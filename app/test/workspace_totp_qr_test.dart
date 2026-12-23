@@ -42,6 +42,7 @@ class _DropSink {
       controller.add(DroppedFile(event['handle']! as String));
     }
   }
+
   void close() => unawaited(controller.close());
 }
 
@@ -487,7 +488,8 @@ void main() {
       source: TotpSetupSourceView.clipboardImage,
       error: TotpSetupErrorView.multipleQrCodes,
     );
-    api.totpRequest = (_) => CommandResultView(stateSeq: BigInt.zero, 
+    api.totpRequest = (_) => CommandResultView(
+      stateSeq: BigInt.zero,
       changed: false,
       events: [
         EventView.totpSetup(status: failure),
@@ -841,7 +843,8 @@ void main() {
         source: TotpSetupSourceView.clipboardImage,
         error: TotpSetupErrorView.multipleQrCodes,
       );
-      api.totpRequest = (_) => CommandResultView(stateSeq: BigInt.zero, 
+      api.totpRequest = (_) => CommandResultView(
+        stateSeq: BigInt.zero,
         changed: false,
         events: [EventView.totpSetup(status: failure)],
       );

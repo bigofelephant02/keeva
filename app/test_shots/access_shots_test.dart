@@ -143,19 +143,13 @@ void main() {
     api.quick = quick;
     // 模拟系统打开面板：返回一个合成文件。
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keeva/platform'),
-      (call) async => call.method == 'pickOpenFile'
-          ? {
-              'reference': 'ref-picked',
-              'path': '/s/Private.kdbx',
-              'writable': true,
-            }
-          : null,
+      const MethodChannel('keeva/ui'),
+      (call) async => null,
     );
     await tester.runAsync(_loadFonts);
-    // 无原生端：系统事件通道给一个不发事件的流。
+    // 无原生端：UI 事件通道给一个不发事件的流。
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     tester.view.physicalSize = size * 2;

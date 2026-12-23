@@ -14,9 +14,7 @@ import 'workspace_fixture.dart';
 
 CommandResultView attachmentReply({DraftAttachmentStatusView? status}) =>
     commandResult(
-      events: [
-        if (status != null) EventView.attachmentPicker(status: status),
-      ],
+      events: [if (status != null) EventView.attachmentPicker(status: status)],
     );
 
 class WorkspaceDraftFixture extends ReaderMediaFixture {
@@ -93,8 +91,7 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   }) => _beginTotp(TotpSetupSourceView.clipboardImage, session, revision);
 
   @override
-  CommandResultView
-  crateApiWorkspaceDraftWorkspaceBeginDraftTotpScreenCapture({
+  CommandResultView crateApiWorkspaceDraftWorkspaceBeginDraftTotpScreenCapture({
     required String session,
     required String revision,
     int? displayId,

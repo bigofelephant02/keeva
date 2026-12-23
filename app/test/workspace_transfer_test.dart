@@ -265,9 +265,7 @@ void main() {
 
         api.importPhase = const ImportPhaseView.idle();
         expect(tester.element(keyed('transfer-import-pick')).mounted, isTrue);
-        await tester.pumpWidget(
-          const SizedBox.shrink(),
-        );
+        await tester.pumpWidget(const SizedBox.shrink());
         await mountTransfer(tester, onBusyChanged: busyChanges.add);
         await tester.pumpAndSettle();
 
@@ -295,7 +293,8 @@ void main() {
             ),
             targetGroupName: '导入 · 2026-12-10',
           );
-          return CommandResultView(stateSeq: BigInt.zero, 
+          return CommandResultView(
+            stateSeq: BigInt.zero,
             changed: false,
             events: [EventView.importChanged()],
           );
@@ -343,7 +342,8 @@ void main() {
 
         api.importPhase = const ImportPhaseView.idle();
         commitCompleter.complete(
-          CommandResultView(stateSeq: BigInt.zero, 
+          CommandResultView(
+            stateSeq: BigInt.zero,
             changed: true,
             events: [
               EventView.save(
@@ -409,7 +409,8 @@ void main() {
             hasKeyFile: true,
             keyFileName: 'external.keyx',
           );
-          return CommandResultView(stateSeq: BigInt.zero, 
+          return CommandResultView(
+            stateSeq: BigInt.zero,
             changed: false,
             events: [EventView.importChanged()],
           );
@@ -423,7 +424,8 @@ void main() {
                 TransferErrorView.wrongPassword,
               ),
             );
-            return CommandResultView(stateSeq: BigInt.zero, 
+            return CommandResultView(
+              stateSeq: BigInt.zero,
               changed: false,
               events: [EventView.importChanged()],
             );
@@ -440,7 +442,8 @@ void main() {
             ),
             targetGroupName: '导入 KDBX',
           );
-          return CommandResultView(stateSeq: BigInt.zero, 
+          return CommandResultView(
+            stateSeq: BigInt.zero,
             changed: false,
             events: [EventView.importChanged()],
           );
@@ -509,7 +512,8 @@ void main() {
         expect(api.exportCalls.single.hasPassword, isFalse);
         expect(find.text('已导出 KDBX 副本'), findsOneWidget);
 
-        api.onExportVault = (_, _, _) => CommandResultView(stateSeq: BigInt.zero, 
+        api.onExportVault = (_, _, _) => CommandResultView(
+          stateSeq: BigInt.zero,
           changed: false,
           events: [
             EventView.vaultExportFailed(
@@ -604,7 +608,8 @@ void main() {
           if (password != 'synthetic-master') {
             throw TransferApiErrorView.wrongPassword;
           }
-          return CommandResultView(stateSeq: BigInt.zero, 
+          return CommandResultView(
+            stateSeq: BigInt.zero,
             changed: false,
             events: [EventView.vaultExported(format: ExportFormatView.csv)],
           );
@@ -734,7 +739,8 @@ void main() {
           ),
           targetGroupName: '导入',
         );
-        api.onCommitImport = (_) => CommandResultView(stateSeq: BigInt.zero, 
+        api.onCommitImport = (_) => CommandResultView(
+          stateSeq: BigInt.zero,
           changed: false,
           events: [
             EventView.save(
@@ -1002,7 +1008,10 @@ void main() {
         expect(state.canRequestClose, isFalse);
 
         api.importPhase = const ImportPhaseView.idle();
-        await tester.widget<AppSettingsPage>(find.byType(AppSettingsPage)).host.notifyChanged();
+        await tester
+            .widget<AppSettingsPage>(find.byType(AppSettingsPage))
+            .host
+            .notifyChanged();
         await tester.pumpAndSettle();
         expect(state.canRequestClose, isTrue);
       },

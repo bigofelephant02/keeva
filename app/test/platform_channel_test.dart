@@ -18,88 +18,99 @@ void main() {
   });
 
   group('keeva/ui method channel', () {
-    test('invokes all 10 Dart-to-Native methods with expected arguments', () async {
-      final calls = <MethodCall>[];
-      messenger.setMockMethodCallHandler(uiChannel, (call) async {
-        calls.add(call);
-        return switch (call.method) {
-          'openWindow' => 7,
-          'windowInsets' => {
-            'topInset': 28.0,
-            'extendsIntoTitlebar': true,
-            'isMaximized': false,
-            'controlRects': [
-              {'x': 12.0, 'y': 6.0, 'width': 54.0, 'height': 16.0},
-            ],
-          },
-          _ => null,
-        };
-      });
+    test(
+      'invokes all 10 Dart-to-Native methods with expected arguments',
+      () async {
+        final calls = <MethodCall>[];
+        messenger.setMockMethodCallHandler(uiChannel, (call) async {
+          calls.add(call);
+          return switch (call.method) {
+            'openWindow' => 7,
+            'windowInsets' => {
+              'topInset': 28.0,
+              'extendsIntoTitlebar': true,
+              'isMaximized': false,
+              'controlRects': [
+                {'x': 12.0, 'y': 6.0, 'width': 54.0, 'height': 16.0},
+              ],
+            },
+            _ => null,
+          };
+        });
 
-      const main = PlatformChannel();
-      final settings = main.forWindow('settings');
+        const main = PlatformChannel();
+        final settings = main.forWindow('settings');
 
-      expect(
-        await main.openWindow(
-          'settingsMain',
-          'settings',
+        expect(
+          await main.openWindow(
+            'settingsMain',
+            'settings',
+            title: '设置',
+            argument: 'vault-general',
+            initialWidth: 720,
+            initialHeight: 540,
+            minWidth: 640,
+            minHeight: 480,
+            backgroundArgb: 0xFF112233,
+          ),
+          7,
+        );
+        await settings.closeWindow();
+        await main.activateWindow();
+        final insets = await settings.probeWindowInsets();
+        expect(insets?.topInset, 28.0);
+        expect(insets?.extendsIntoTitlebar, isTrue);
+        expect(insets?.controlRects, [const Rect.fromLTWH(12, 6, 54, 16)]);
+        await settings.startWindowDrag();
+        await settings.performTitlebarDoubleClick();
+        await settings.performWindowControl('maximize');
+        await main.setSecureInputActive(true);
+        await main.setMenuItems(
+          {'save': true, 'lock': false},
+          references: {'save': 'ref-save'},
+          visibility: {'lock': false},
+        );
+        await settings.setWindowPresentation(
           title: '设置',
-          argument: 'vault-general',
           initialWidth: 720,
           initialHeight: 540,
           minWidth: 640,
           minHeight: 480,
           backgroundArgb: 0xFF112233,
-        ),
-        7,
-      );
-      await settings.closeWindow();
-      await main.activateWindow();
-      final insets = await settings.probeWindowInsets();
-      expect(insets?.topInset, 28.0);
-      expect(insets?.extendsIntoTitlebar, isTrue);
-      expect(insets?.controlRects, [const Rect.fromLTWH(12, 6, 54, 16)]);
-      await settings.startWindowDrag();
-      await settings.performTitlebarDoubleClick();
-      await settings.performWindowControl('maximize');
-      await main.setSecureInputActive(true);
-      await main.setMenuItems(
-        {'save': true, 'lock': false},
-        references: {'save': 'ref-save'},
-        visibility: {'lock': false},
-      );
-      await settings.setWindowPresentation(
-        title: '设置',
-        initialWidth: 720,
-        initialHeight: 540,
-        minWidth: 640,
-        minHeight: 480,
-        backgroundArgb: 0xFF112233,
-      );
+        );
 
-      expect(calls.map((c) => c.method).toList(), [
-        'openWindow',
-        'closeWindow',
-        'activateWindow',
-        'windowInsets',
-        'startWindowDrag',
-        'performTitlebarDoubleClick',
-        'performWindowControl',
-        'setSecureInputActive',
-        'setMenuItems',
-        'setWindowPresentation',
-      ]);
-      expect(calls[1].arguments, {'windowId': 'settings'});
-      expect(calls[3].arguments, {'windowId': 'settings'});
-      expect(calls[6].arguments, {'windowId': 'settings', 'action': 'maximize'});
-      expect(calls[7].arguments, {'active': true});
-      expect(calls[8].arguments, {
-        'items': [
-          {'id': 'save', 'enabled': true, 'visible': true, 'reference': 'ref-save'},
-          {'id': 'lock', 'enabled': false, 'visible': false},
-        ],
-      });
-    });
+        expect(calls.map((c) => c.method).toList(), [
+          'openWindow',
+          'closeWindow',
+          'activateWindow',
+          'windowInsets',
+          'startWindowDrag',
+          'performTitlebarDoubleClick',
+          'performWindowControl',
+          'setSecureInputActive',
+          'setMenuItems',
+          'setWindowPresentation',
+        ]);
+        expect(calls[1].arguments, {'windowId': 'settings'});
+        expect(calls[3].arguments, {'windowId': 'settings'});
+        expect(calls[6].arguments, {
+          'windowId': 'settings',
+          'action': 'maximize',
+        });
+        expect(calls[7].arguments, {'active': true});
+        expect(calls[8].arguments, {
+          'items': [
+            {
+              'id': 'save',
+              'enabled': true,
+              'visible': true,
+              'reference': 'ref-save',
+            },
+            {'id': 'lock', 'enabled': false, 'visible': false},
+          ],
+        });
+      },
+    );
 
     test('dispatches requestClose and windowWillClose from native', () async {
       final seen = <String>[];
@@ -133,10 +144,7 @@ void main() {
         await send('requestClose', {'id': 'req-2', 'scope': 'process'}),
         isFalse,
       );
-      expect(
-        await send('windowWillClose', {'windowId': 'main'}),
-        isTrue,
-      );
+      expect(await send('windowWillClose', {'windowId': 'main'}), isTrue);
       expect(seen, [
         'request:req-1:window',
         'request:req-2:process',

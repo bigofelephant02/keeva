@@ -22,7 +22,11 @@ import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _WaveE1MenuBindFixture implements RustLibApi {
-  static final _unchanged = CommandResultView(stateSeq: BigInt.zero, changed: false, events: []);
+  static final _unchanged = CommandResultView(
+    stateSeq: BigInt.zero,
+    changed: false,
+    events: [],
+  );
 
   List<BoundMenuItemView> menuItems = const [];
   final Map<String, MenuResultView Function()> menuResults = {};
@@ -66,8 +70,7 @@ class _WaveE1MenuBindFixture implements RustLibApi {
   MenuResultView crateApiMenuMenuExecute({
     required String reference,
     required MenuContextView context,
-  }) =>
-      menuResults[reference]?.call() ?? MenuResultView(result: _unchanged);
+  }) => menuResults[reference]?.call() ?? MenuResultView(result: _unchanged);
 
   @override
   WebPasskeyCreateView? crateApiPasskeyAutofillWebPasskeyCreateView() => null;
@@ -158,11 +161,19 @@ void main() {
         ];
         api.menuResults['R-settings'] = () => MenuResultView(
           command: MenuItemActionView.appSettings,
-          result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+          result: CommandResultView(
+            stateSeq: BigInt.zero,
+            changed: false,
+            events: [],
+          ),
         );
         api.menuResults['R-lock'] = () => MenuResultView(
           command: MenuItemActionView.lock,
-          result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+          result: CommandResultView(
+            stateSeq: BigInt.zero,
+            changed: false,
+            events: [],
+          ),
         );
 
         final host = EffectHost(
@@ -259,7 +270,11 @@ void main() {
         ];
         api.menuResults['R-open-settings'] = () => MenuResultView(
           command: MenuItemActionView.appSettings,
-          result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+          result: CommandResultView(
+            stateSeq: BigInt.zero,
+            changed: false,
+            events: [],
+          ),
         );
 
         final host = EffectHost(

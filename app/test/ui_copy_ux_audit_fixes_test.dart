@@ -196,7 +196,8 @@ class _AuditTestApi extends WorkspaceDraftFixture {
     if (remoteDropboxDisabled) {
       throw const RemoteSubmitErrorView.dropboxDisabled();
     }
-    return CommandResultView(stateSeq: BigInt.zero, 
+    return CommandResultView(
+      stateSeq: BigInt.zero,
       changed: false,
       events: [EventView.dropboxAuthCancelled()],
     );
@@ -209,7 +210,8 @@ class _AuditTestApi extends WorkspaceDraftFixture {
   }) async {
     if (nextBrowseError case final error?) {
       nextBrowseError = null;
-      return CommandResultView(stateSeq: BigInt.zero, 
+      return CommandResultView(
+        stateSeq: BigInt.zero,
         changed: false,
         events: [EventView.remoteBrowseFailed(error: error)],
       );
@@ -225,7 +227,8 @@ class _AuditTestApi extends WorkspaceDraftFixture {
         ),
       ],
     );
-    return CommandResultView(stateSeq: BigInt.zero, 
+    return CommandResultView(
+      stateSeq: BigInt.zero,
       changed: true,
       events: [EventView.remoteBrowseChanged()],
     );
@@ -619,10 +622,7 @@ void main() {
           if (!confirmGate.isCompleted) confirmGate.complete();
         });
         // Use a local EffectHost subclass so passkey confirmation stays in flight until released.
-        final host = _PendingRunHost(
-          const _TestPlatform(),
-          gate: confirmGate,
-        );
+        final host = _PendingRunHost(const _TestPlatform(), gate: confirmGate);
         addTearDown(host.dispose);
         final bridge = _RecordingFillBridge();
         var prepareCalls = 0;

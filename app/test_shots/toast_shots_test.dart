@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,9 +87,13 @@ class _ToastShotFixture extends WorkspaceStructureFixture {
   late EventView copyEvent;
 
   @override
-  ReplyView crateApiWorkspaceWorkspaceCopy({
+  CommandResultView crateApiWorkspaceWorkspaceCopy({
     required String session,
     required String id,
     required String key,
-  }) => ReplyView(changed: false, effects: const [], events: [copyEvent]);
+  }) => CommandResultView(
+    stateSeq: BigInt.zero,
+    changed: false,
+    events: [copyEvent],
+  );
 }

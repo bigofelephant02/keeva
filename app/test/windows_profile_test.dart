@@ -117,10 +117,7 @@ void main() {
 
       await host.run(lock());
       await tester.pumpAndSettle();
-      expect(
-        calls.where((c) => c.method == 'closeSecondaryWindows'),
-        isEmpty,
-      );
+      expect(calls.where((c) => c.method == 'closeSecondaryWindows'), isEmpty);
       expect(find.byType(UnlockPage), findsOneWidget);
     });
   }

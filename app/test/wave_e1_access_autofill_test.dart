@@ -1438,7 +1438,8 @@ void main() {
                     required destination,
                   }) async {
                     calls.add((name: name, generateKeyFile: generateKeyFile));
-                    return CommandResultView(stateSeq: BigInt.zero, 
+                    return CommandResultView(
+                      stateSeq: BigInt.zero,
                       changed: false,
                       events: [],
                     );

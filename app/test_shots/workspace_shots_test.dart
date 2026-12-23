@@ -256,24 +256,11 @@ void main() {
         ),
       ];
       final theme = appearance(brightness, contrast, style);
-      const channel = MethodChannel('keeva/platform');
+      const channel = MethodChannel('keeva/ui');
       final messenger = t.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(
-        channel,
-        (call) async => call.method == 'pickOpenFile'
-            ? {
-                'reference': 'fixture-attachment',
-                'displayName': '合成交接清单_v2.txt',
-              }
-            : null,
-      );
+      messenger.setMockMethodCallHandler(channel, (call) async => null);
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       api.attachmentRequest = () => attachmentReply(
-        effects: [
-          EffectView.pickOpenFile(token: BigInt.from(71), extensions: const []),
-        ],
-      );
-      api.attachmentReceipt = (_) => attachmentReply(
         status: DraftAttachmentStatusView.confirmReplacement(
           token: BigInt.from(72),
           name: '合成交接清单_v2.txt',

@@ -671,7 +671,8 @@ class _StructureTaskMockApi extends Fake implements RustLibApi {
       throw error;
     }
     return nextCommitReply ??
-        CommandResultView(stateSeq: BigInt.zero, 
+        CommandResultView(
+          stateSeq: BigInt.zero,
           changed: true,
           events: [
             EventView.save(

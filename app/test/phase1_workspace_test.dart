@@ -34,7 +34,11 @@ import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Phase1MockApi implements RustLibApi {
-  static final emptyReply = CommandResultView(stateSeq: BigInt.zero, changed: false, events: []);
+  static final emptyReply = CommandResultView(
+    stateSeq: BigInt.zero,
+    changed: false,
+    events: [],
+  );
 
   WorkspaceStartView? startReply;
   BrowsePageView Function(
@@ -279,7 +283,8 @@ class _Phase1MockApi implements RustLibApi {
   Future<CommandResultView> crateApiWorkspaceSaveWorkspaceSaveDraft({
     required String session,
     required String revision,
-  }) async => CommandResultView(stateSeq: BigInt.zero, 
+  }) async => CommandResultView(
+    stateSeq: BigInt.zero,
     changed: false,
     events: [
       EventView.save(

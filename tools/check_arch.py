@@ -27,7 +27,7 @@ ANDROID_FILL_PORTS = frozenset({
 UI_CHANNEL_METHODS = frozenset({
     'openWindow',
     'closeWindow',
-    'stateChanged',
+    'activateWindow',
     'windowInsets',
     'startWindowDrag',
     'performTitlebarDoubleClick',
@@ -35,11 +35,6 @@ UI_CHANNEL_METHODS = frozenset({
     'setSecureInputActive',
     'setMenuItems',
     'setWindowPresentation',
-    'promptWindowClose',
-    'hideSecondaryWindow',
-    'restoreSecondaryWindows',
-    'closeSecondaryWindows',
-    'completeTermination',
 })
 ANDROID_FILL_METHODS = frozenset({
     'getSystemFillStatus',
@@ -529,12 +524,12 @@ def check_inventory(root=ROOT):
         return ['crates/keeva_platform/src/lib.rs:1: 找不到 CAPABILITIES 清单；请在 crates/keeva_platform/src/lib.rs 声明 pub const CAPABILITIES']
     problems = []
     capabilities = re.findall(r'"([^"\n]+)"', declaration[1])
-    registered = set(capabilities) | UI_CHANNEL_METHODS
+    _ = capabilities
     for match in CHANNEL_CALL.finditer(mask(dart, strings=False)):
-        if match[1] not in registered:
+        if match[1] not in UI_CHANNEL_METHODS:
             line = dart.count('\n', 0, match.start()) + 1
             problems.append(
-                f'app/lib/platform/platform_channel.dart:{line}: 通道方法 {match[1]} 未登记；请在 crates/keeva_platform/src/lib.rs 的 CAPABILITIES（或 UI_CHANNEL_METHODS）登记并更新 contract.rs',
+                f'app/lib/platform/platform_channel.dart:{line}: 通道方法 {match[1]} 不属于 keeva/ui 白名单 UI_CHANNEL_METHODS；OS 能力必须走 Rust HostRuntime',
             )
     fill_path = root / 'app/lib/platform/android_fill_bridge.dart'
     if fill_path.is_file():

@@ -42,7 +42,7 @@ class _PasskeyTestApi implements RustLibApi {
 
 class _NoopPlatform extends PlatformChannel {
   const _NoopPlatform();
-@override
+  @override
   Future<WindowInsets?> probeWindowInsets() async => null;
   @override
   Stream<WindowInsets> windowInsetsChanges() => const Stream.empty();
@@ -242,7 +242,8 @@ void main() {
             clock: () => BigInt.from(1000),
             passkeyPrepareCreateFn: (_, _) =>
                 _preview(originVerifiedByBrowser: true, candidates: const []),
-            passkeyConfirmCreateFn: (_, _) => CommandResultView(stateSeq: BigInt.zero, 
+            passkeyConfirmCreateFn: (_, _) => CommandResultView(
+              stateSeq: BigInt.zero,
               changed: false,
               events: [
                 EventView.save(
@@ -291,7 +292,8 @@ void main() {
             clock: () => BigInt.from(1000),
             passkeyPrepareCreateFn: (_, _) =>
                 _preview(originVerifiedByBrowser: true, candidates: const []),
-            passkeyConfirmCreateFn: (_, _) => CommandResultView(stateSeq: BigInt.zero, 
+            passkeyConfirmCreateFn: (_, _) => CommandResultView(
+              stateSeq: BigInt.zero,
               changed: true,
               events: [
                 EventView.save(

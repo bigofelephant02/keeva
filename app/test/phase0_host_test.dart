@@ -33,7 +33,6 @@ import 'package:keeva/theme/theme.dart';
 import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-
 class _PeerPlatform extends PlatformChannel {
   const _PeerPlatform({this.peerChanges, this.onNotifyPeer});
   final Stream<void>? peerChanges;
@@ -86,7 +85,6 @@ class _SpyHost extends EffectHost {
   }
 }
 
-
 class _Phase0MockApi implements RustLibApi {
   final activities = <BigInt>[];
   final activeCloseRequests = <String>{};
@@ -106,7 +104,11 @@ class _Phase0MockApi implements RustLibApi {
   MenuResultView Function(String reference, MenuContextView context)?
   onMenuExecute;
 
-  static final emptyReply = CommandResultView(stateSeq: BigInt.zero, changed: false, events: const []);
+  static final emptyReply = CommandResultView(
+    stateSeq: BigInt.zero,
+    changed: false,
+    events: const [],
+  );
 
   void reset() {
     activities.clear();
@@ -200,7 +202,6 @@ class _Phase0MockApi implements RustLibApi {
       throw UnimplementedError('${invocation.memberName}');
 }
 
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -220,7 +221,6 @@ void main() {
     messenger.setMockStreamHandler(eventChannel, null);
     messenger.setMockMethodCallHandler(fillChannel, null);
   });
-
 
   group('AndroidFillBridge Phase 0 seams', () {
     test('completeFill(null) returns failed instead of done', () async {
@@ -332,7 +332,6 @@ void main() {
     });
   });
 
-
   group('close_flow Phase 0 seams', () {
     testWidgets(
       'subscribes to host.events before requestClose so early CloseSaveSettled is never lost',
@@ -363,7 +362,8 @@ void main() {
             // Simulate save settling immediately before WaitForSave branch even begins awaiting.
             scheduleMicrotask(() {
               host.run(
-                CommandResultView(stateSeq: BigInt.zero, 
+                CommandResultView(
+                  stateSeq: BigInt.zero,
                   changed: false,
                   events: [EventView.closeSaveSettled(requestId: requestId)],
                 ),
@@ -433,7 +433,8 @@ void main() {
 
         // Wrong requestId does not settle.
         await host.run(
-          CommandResultView(stateSeq: BigInt.zero, 
+          CommandResultView(
+            stateSeq: BigInt.zero,
             changed: false,
             events: [EventView.closeSaveSettled(requestId: 'other-req')],
           ),
@@ -445,7 +446,8 @@ void main() {
         // Matching requestId settles WaitForSave and triggers single resume request.
         allow = true;
         await host.run(
-          CommandResultView(stateSeq: BigInt.zero, 
+          CommandResultView(
+            stateSeq: BigInt.zero,
             changed: false,
             events: [EventView.closeSaveSettled(requestId: 'req-match')],
           ),
@@ -500,14 +502,17 @@ void main() {
         await t.pump();
         expect(find.byKey(const Key('close-flow-saving')), findsOneWidget);
 
-        settledOutcome = CloseReplyView.allow(result: _Phase0MockApi.emptyReply,
+        settledOutcome = CloseReplyView.allow(
+          result: _Phase0MockApi.emptyReply,
         );
         // Host A finishes save with changed: true (CloseSaveSettled only on hostA).
         updatesB.add(
           UiUpdateView(
             stateSeq: BigInt.one,
             changed: true,
-            events: const [EventView.closeSaveSettled(requestId: 'sec-cross-ok')],
+            events: const [
+              EventView.closeSaveSettled(requestId: 'sec-cross-ok'),
+            ],
           ),
         );
         await t.pumpAndSettle();
@@ -532,7 +537,9 @@ void main() {
           UiUpdateView(
             stateSeq: BigInt.two,
             changed: true,
-            events: const [EventView.closeSaveSettled(requestId: 'sec-cross-fail')],
+            events: const [
+              EventView.closeSaveSettled(requestId: 'sec-cross-fail'),
+            ],
           ),
         );
         await t.pumpAndSettle();

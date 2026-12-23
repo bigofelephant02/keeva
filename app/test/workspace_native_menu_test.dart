@@ -346,7 +346,10 @@ void main() {
         events: const [],
       ),
     );
-    await t.widget<NativeMenuHost>(find.byType(NativeMenuHost)).host.notifyChanged();
+    await t
+        .widget<NativeMenuHost>(find.byType(NativeMenuHost))
+        .host
+        .notifyChanged();
     await t.idle();
     expect(reports, isNotEmpty);
     expect(api.menuContexts.last.session, isNull);
@@ -421,7 +424,8 @@ void main() {
       return MenuResultView(
         action: 'newVault',
         command: MenuItemActionView.newVault,
-        result: CommandResultView(stateSeq: BigInt.zero, 
+        result: CommandResultView(
+          stateSeq: BigInt.zero,
           changed: true,
           events: [EventView.locked(reason: LockReasonView.switched)],
         ),

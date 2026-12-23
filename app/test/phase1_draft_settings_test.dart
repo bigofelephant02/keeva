@@ -42,7 +42,11 @@ import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Phase1MockApi implements RustLibApi {
-  static final emptyReply = CommandResultView(stateSeq: BigInt.zero, changed: false, events: []);
+  static final emptyReply = CommandResultView(
+    stateSeq: BigInt.zero,
+    changed: false,
+    events: [],
+  );
 
   SettingsProjectionView settings = const SettingsProjectionView(
     colorStyle: ColorStyleView.ocean,
@@ -535,7 +539,8 @@ class _Phase1MockApi implements RustLibApi {
     required String session,
     required BigInt reference,
     required bool confirmed,
-  }) async => CommandResultView(stateSeq: BigInt.zero, 
+  }) async => CommandResultView(
+    stateSeq: BigInt.zero,
     changed: true,
     events: [
       EventView.save(
@@ -568,7 +573,8 @@ class _Phase1MockApi implements RustLibApi {
     credentialChanges.add((session, change));
     return CredentialSaveRequestView(
       reference: BigInt.from(99),
-      result: CommandResultView(stateSeq: BigInt.zero, 
+      result: CommandResultView(
+        stateSeq: BigInt.zero,
         changed: true,
         events: [
           EventView.save(
@@ -835,7 +841,8 @@ void main() {
         expect(find.text('已复制回调地址'), findsOneWidget);
 
         // Copy failure event must show failure feedback, not false success.
-        api.copyRedirectReply = CommandResultView(stateSeq: BigInt.zero, 
+        api.copyRedirectReply = CommandResultView(
+          stateSeq: BigInt.zero,
           changed: false,
           events: [EventView.clipboardCopyFailed()],
         );

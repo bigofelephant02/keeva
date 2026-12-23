@@ -37,8 +37,7 @@ import 'package:keeva/theme/theme.dart';
 import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-class _TestPlatform extends PlatformChannel {
-}
+class _TestPlatform extends PlatformChannel {}
 
 class _FakeWorkspacePort implements WorkspaceMenuPort {
   _FakeWorkspacePort({
@@ -613,7 +612,8 @@ class _Phase1MockApi implements RustLibApi {
     if (master != confirmation) {
       throw CreateValidationErrorView.passwordConfirmationMismatch;
     }
-    return CommandResultView(stateSeq: BigInt.zero, 
+    return CommandResultView(
+      stateSeq: BigInt.zero,
       changed: true,
       events: [EventView.created()],
     );
@@ -837,7 +837,11 @@ class _Phase1MockApi implements RustLibApi {
     required MenuContextView context,
   }) => MenuSnapshotView(
     items: [],
-    result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+    result: CommandResultView(
+      stateSeq: BigInt.zero,
+      changed: false,
+      events: [],
+    ),
   );
 
   @override
@@ -1335,7 +1339,8 @@ void main() {
         );
         // Both connections are already in listConnections; explicit ConnectionAdded(id: 'conn-b') selects conn-b directly without before-ID diff.
         api.connections = [connA, connB];
-        api.onAddWebdav = () => CommandResultView(stateSeq: BigInt.zero, 
+        api.onAddWebdav = () => CommandResultView(
+          stateSeq: BigInt.zero,
           changed: true,
           events: [
             EventView.connectionsChanged(),
@@ -1353,7 +1358,8 @@ void main() {
         expect(controller.page, RemotePage.browser);
 
         // RemoteVaultOpened closes panel without inspecting 6 fields of AccessView.
-        api.onOpenRemoteVault = () => CommandResultView(stateSeq: BigInt.zero, 
+        api.onOpenRemoteVault = () => CommandResultView(
+          stateSeq: BigInt.zero,
           changed: true,
           events: [EventView.remoteVaultOpened(id: 'vault-remote-1')],
         );
@@ -1390,7 +1396,8 @@ void main() {
           autoQuickUnlockReady: false,
         );
         controller.openWebdavReauth(connB, fromBrowser: false);
-        api.onUpdateWebdav = () => CommandResultView(stateSeq: BigInt.zero, 
+        api.onUpdateWebdav = () => CommandResultView(
+          stateSeq: BigInt.zero,
           changed: true,
           events: [
             EventView.connectionsChanged(),
@@ -1432,7 +1439,8 @@ void main() {
               folderPath: path,
               entries: entries,
             );
-            return CommandResultView(stateSeq: BigInt.zero, 
+            return CommandResultView(
+              stateSeq: BigInt.zero,
               changed: true,
               events: [EventView.remoteBrowseChanged()],
             );
@@ -1942,7 +1950,8 @@ void main() {
       final controller = RemoteSourcesController(host: host);
       addTearDown(controller.dispose);
 
-      api.onBeginDropbox = () => CommandResultView(stateSeq: BigInt.zero, 
+      api.onBeginDropbox = () => CommandResultView(
+        stateSeq: BigInt.zero,
         changed: false,
         events: [EventView.dropboxAuthCancelled()],
       );
@@ -1957,7 +1966,8 @@ void main() {
           displayName: 'Busy DAV',
         ),
       ];
-      api.onDeleteConnection = (_) => CommandResultView(stateSeq: BigInt.zero, 
+      api.onDeleteConnection = (_) => CommandResultView(
+        stateSeq: BigInt.zero,
         changed: false,
         events: [EventView.connectionFailed(error: RemoteErrorView.busy)],
       );

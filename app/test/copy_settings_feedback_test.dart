@@ -1,4 +1,3 @@
-
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
@@ -145,8 +144,11 @@ void main() {
         await t.pumpWidget(wrapPanel(host));
         await t.pumpAndSettle();
 
-        api.nextCopyReply = () =>
-            CommandResultView(stateSeq: BigInt.zero, changed: false, events: []);
+        api.nextCopyReply = () => CommandResultView(
+          stateSeq: BigInt.zero,
+          changed: false,
+          events: [],
+        );
         await t.tap(find.byKey(const Key('generator-copy')));
         await t.pumpAndSettle();
         expect(find.text('复制失败，请重试'), findsOneWidget);

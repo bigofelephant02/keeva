@@ -271,7 +271,8 @@ void main() {
 
         // After a manual lock Rust leaves autoQuickUnlockReady=false, so autofill must not auto-prompt.
         await host.run(
-          CommandResultView(stateSeq: BigInt.zero, 
+          CommandResultView(
+            stateSeq: BigInt.zero,
             changed: true,
             events: [EventView.locked(reason: LockReasonView.manual)],
           ),

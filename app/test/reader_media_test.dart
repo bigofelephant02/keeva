@@ -52,7 +52,11 @@ class _ReaderFixture extends WorkspaceStructureFixture {
       versionId: versionId,
       key: key,
     );
-    return CommandResultView(stateSeq: BigInt.zero, changed: false, events: copyEvents);
+    return CommandResultView(
+      stateSeq: BigInt.zero,
+      changed: false,
+      events: copyEvents,
+    );
   }
 
   @override

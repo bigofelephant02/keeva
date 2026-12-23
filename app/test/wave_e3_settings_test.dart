@@ -134,7 +134,9 @@ class _SettingsPageApi extends Fake implements RustLibApi {
     required BigInt nowMs,
   }) =>
       onSetQuickUnlock?.call(id, enabled) ??
-      Future.value(CommandResultView(stateSeq: BigInt.zero, changed: false, events: []));
+      Future.value(
+        CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+      );
 
   @override
   WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) =>
@@ -215,7 +217,8 @@ class _SettingsPageApi extends Fake implements RustLibApi {
     required bool confirmed,
   }) async {
     saveCalls += 1;
-    return CommandResultView(stateSeq: BigInt.zero, 
+    return CommandResultView(
+      stateSeq: BigInt.zero,
       changed: true,
       events: [
         EventView.save(
@@ -246,14 +249,23 @@ class _SettingsPageApi extends Fake implements RustLibApi {
     required MenuContextView context,
   }) => MenuSnapshotView(
     items: [],
-    result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+    result: CommandResultView(
+      stateSeq: BigInt.zero,
+      changed: false,
+      events: [],
+    ),
   );
 
   @override
   MenuResultView crateApiMenuMenuExecute({
     required String reference,
     required MenuContextView context,
-  }) => MenuResultView(result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+  }) => MenuResultView(
+    result: CommandResultView(
+      stateSeq: BigInt.zero,
+      changed: false,
+      events: [],
+    ),
   );
 
   @override
@@ -275,7 +287,12 @@ class _SettingsPageApi extends Fake implements RustLibApi {
     required String requestId,
     required CloseDecisionView decision,
   }) => decision == CloseDecisionView.discard
-      ? CloseReplyView.allow(result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+      ? CloseReplyView.allow(
+          result: CommandResultView(
+            stateSeq: BigInt.zero,
+            changed: false,
+            events: [],
+          ),
         )
       : const CloseReplyView.cancel();
 }
@@ -1696,7 +1713,8 @@ void main() {
           );
           addTearDown(coordinator.dispose);
 
-          pageApi.onSetQuickUnlock = (_, _) async => CommandResultView(stateSeq: BigInt.zero, 
+          pageApi.onSetQuickUnlock = (_, _) async => CommandResultView(
+            stateSeq: BigInt.zero,
             changed: false,
             events: [
               EventView.quickUnlockEnableFailed(
@@ -1708,7 +1726,8 @@ void main() {
           expect(notices, isEmpty);
           expect(coordinator.isUpdatingQuickUnlock, isFalse);
 
-          pageApi.onSetQuickUnlock = (_, _) async => CommandResultView(stateSeq: BigInt.zero, 
+          pageApi.onSetQuickUnlock = (_, _) async => CommandResultView(
+            stateSeq: BigInt.zero,
             changed: false,
             events: [
               EventView.quickUnlockEnableFailed(
@@ -1720,7 +1739,8 @@ void main() {
           expect(notices, ['正在更新快速解锁，请稍候']);
           expect(coordinator.isUpdatingQuickUnlock, isFalse);
 
-          pageApi.onSetQuickUnlock = (_, _) async => CommandResultView(stateSeq: BigInt.zero, 
+          pageApi.onSetQuickUnlock = (_, _) async => CommandResultView(
+            stateSeq: BigInt.zero,
             changed: false,
             events: [
               EventView.quickUnlockEnableFailed(

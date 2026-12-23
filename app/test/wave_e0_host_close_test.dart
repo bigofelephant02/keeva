@@ -6,7 +6,8 @@ import 'package:keeva/host/close_bindings.dart';
 import 'package:keeva/host/close_flow.dart';
 import 'package:keeva/host/effect_host.dart';
 import 'package:keeva/host/window_presentation.dart';
-import 'package:keeva/main.dart' show KeevaApp, bindMainWindow, bindSettingsWindow;
+import 'package:keeva/main.dart'
+    show KeevaApp, bindMainWindow, bindSettingsWindow;
 import 'package:keeva/platform/android_fill_bridge.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/close.dart';
@@ -293,9 +294,7 @@ void main() {
           await send('requestClose', {'id': 'm-window', 'scope': 'window'}),
           isTrue,
         );
-        expect(api.closeRequests, [
-          ('m-window', CloseScopeView.window, false),
-        ]);
+        expect(api.closeRequests, [('m-window', CloseScopeView.window, false)]);
         expect(await send('windowWillClose', {'windowId': 'main'}), isTrue);
         expect(detached, isTrue);
       },

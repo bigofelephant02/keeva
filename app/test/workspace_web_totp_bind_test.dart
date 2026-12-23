@@ -275,7 +275,8 @@ void main() {
   testWidgets('W-09a 草稿保存后同条目详情立即刷新', (t) async {
     await mountWithEntry(t);
     final before = api.totpReads.length;
-    api.saveReply = (_) async => CommandResultView(stateSeq: BigInt.zero, 
+    api.saveReply = (_) async => CommandResultView(
+      stateSeq: BigInt.zero,
       changed: true,
       events: [
         EventView.save(
@@ -319,7 +320,8 @@ void main() {
           filled: true,
         ),
       );
-      return CommandResultView(stateSeq: BigInt.zero, 
+      return CommandResultView(
+        stateSeq: BigInt.zero,
         changed: true,
         events: [
           EventView.save(
@@ -365,7 +367,9 @@ void main() {
       ),
     );
     final host = t.widget<AppShell>(find.byType(AppShell)).host;
-    await host.run(CommandResultView(stateSeq: BigInt.zero, changed: true, events: []));
+    await host.run(
+      CommandResultView(stateSeq: BigInt.zero, changed: true, events: []),
+    );
     await t.pumpAndSettle();
     expect(find.text('已保存并填入验证码'), findsOneWidget);
   });
@@ -466,7 +470,8 @@ void main() {
   });
 
   testWidgets('W-12 保存失败显示错误 Toast，面板保持待确认并保留输入', (t) async {
-    api.webTotpConfirm = (_) => CommandResultView(stateSeq: BigInt.zero, 
+    api.webTotpConfirm = (_) => CommandResultView(
+      stateSeq: BigInt.zero,
       changed: false,
       events: [
         EventView.save(

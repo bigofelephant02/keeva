@@ -57,8 +57,7 @@ class _Settings extends AccessFixture {
   }) => _reply('revoke $id');
 }
 
-class _Platform extends PlatformChannel {
-}
+class _Platform extends PlatformChannel {}
 
 void main() {
   final api = _Settings();

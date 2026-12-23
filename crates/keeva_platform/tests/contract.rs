@@ -416,6 +416,97 @@ fn extract_dart_channel_methods(source: &str) -> BTreeSet<String> {
     methods
 }
 
+fn extract_swift_case_methods(source: &str) -> BTreeSet<String> {
+    let mut methods = BTreeSet::new();
+    for line in source.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("case \"")
+            && let Some((name, after)) = rest.split_once("\":")
+            && after.trim().is_empty()
+            && !name.is_empty()
+        {
+            methods.insert(name.to_owned());
+        }
+    }
+    methods
+}
+
+fn extract_cpp_method_eq(source: &str) -> BTreeSet<String> {
+    let mut methods = BTreeSet::new();
+    for (idx, marker) in source.match_indices("method == \"") {
+        let rest = &source[idx + marker.len()..];
+        if let Some((name, _)) = rest.split_once('"')
+            && !name.is_empty()
+        {
+            methods.insert(name.to_owned());
+        }
+    }
+    methods
+}
+
+#[test]
+fn ui_channel_methods_match_across_desktop_hosts_and_dart() {
+    let dart = include_str!("../../../app/lib/platform/platform_channel.dart");
+    let swift_win = include_str!("../../../app/macos/Runner/WindowChannelHandler.swift");
+    let swift_plat = include_str!("../../../app/macos/Runner/PlatformChannel.swift");
+    let win_cpp = include_str!("../../../app/windows/runner/platform_channel.cpp");
+    let linux_cc = include_str!("../../../app/linux/runner/platform_channel.cc");
+
+    assert!(dart.contains("MethodChannel('keeva/ui')"));
+    assert!(dart.contains("EventChannel('keeva/ui/events')"));
+    assert!(swift_plat.contains("\"keeva/ui\""));
+    assert!(win_cpp.contains("\"keeva/ui\""));
+    assert!(linux_cc.contains("\"keeva/ui\""));
+
+    let expected: BTreeSet<String> = [
+        "openWindow",
+        "closeWindow",
+        "activateWindow",
+        "windowInsets",
+        "startWindowDrag",
+        "performTitlebarDoubleClick",
+        "performWindowControl",
+        "setSecureInputActive",
+        "setMenuItems",
+        "setWindowPresentation",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
+
+    assert_eq!(extract_dart_channel_methods(dart), expected);
+    assert_eq!(extract_swift_case_methods(swift_win), expected);
+    assert_eq!(extract_cpp_method_eq(win_cpp), expected);
+    assert_eq!(extract_cpp_method_eq(linux_cc), expected);
+
+    let android_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../app/android/app/src/main/kotlin");
+    for entry in walk_rs_kotlin_files(&android_dir) {
+        let text = std::fs::read_to_string(&entry).unwrap();
+        assert!(
+            !text.contains("keeva/platform") && !text.contains("keeva/ui"),
+            "Android host file {} must not register keeva/platform or keeva/ui",
+            entry.display()
+        );
+    }
+}
+
+fn walk_rs_kotlin_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return out;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            out.extend(walk_rs_kotlin_files(&path));
+        } else if path.extension().and_then(|e| e.to_str()) == Some("kt") {
+            out.push(path);
+        }
+    }
+    out
+}
+
 #[test]
 fn android_system_fill_channel_methods_match_bidirectionally() {
     let kotlin = include_str!(

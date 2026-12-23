@@ -682,7 +682,8 @@ void main() {
         tags: const [],
       );
       api.current = null;
-      return CommandResultView(stateSeq: BigInt.zero, 
+      return CommandResultView(
+        stateSeq: BigInt.zero,
         changed: false,
         events: [
           EventView.save(
@@ -905,8 +906,11 @@ void main() {
           reference: reference,
         ),
       ];
-      api.menuResults[reference] = () =>
-          MenuResultView(action: action, command: menuAction, result: unchanged);
+      api.menuResults[reference] = () => MenuResultView(
+        action: action,
+        command: menuAction,
+        result: unchanged,
+      );
       events.success({'event': 'menuSelected', 'item': 'menuOpened'});
       await t.pumpAndSettle();
       final items = (reports.last['items'] as List).cast<Map>();
@@ -1464,7 +1468,9 @@ void main() {
         isNull,
       );
     }
-    request.complete(CommandResultView(stateSeq: BigInt.zero, changed: false, events: []));
+    request.complete(
+      CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+    );
     await t.pumpAndSettle();
   });
 
@@ -1494,7 +1500,8 @@ void main() {
     expect(api.saved, ['fixture-revision-1']);
     expect(t.widget<EditableText>(title).readOnly, isTrue);
     request.complete(
-      CommandResultView(stateSeq: BigInt.zero, 
+      CommandResultView(
+        stateSeq: BigInt.zero,
         changed: false,
         events: [
           EventView.save(
@@ -1517,7 +1524,8 @@ void main() {
   });
 
   testWidgets('必填标题在原位显示错误，并把焦点交回标题', (t) async {
-    api.saveReply = (_) async => CommandResultView(stateSeq: BigInt.zero, 
+    api.saveReply = (_) async => CommandResultView(
+      stateSeq: BigInt.zero,
       changed: false,
       events: [
         EventView.save(
@@ -1544,7 +1552,8 @@ void main() {
   });
 
   testWidgets('手机新建保存成功后打开最终分组，清空原查询', (t) async {
-    api.saveReply = (_) async => CommandResultView(stateSeq: BigInt.zero, 
+    api.saveReply = (_) async => CommandResultView(
+      stateSeq: BigInt.zero,
       changed: false,
       events: [
         EventView.save(
@@ -1581,7 +1590,8 @@ void main() {
   });
 
   testWidgets('保存后只读一次完整列表，并将新条目滚入视野', (t) async {
-    api.saveReply = (_) async => CommandResultView(stateSeq: BigInt.zero, 
+    api.saveReply = (_) async => CommandResultView(
+      stateSeq: BigInt.zero,
       changed: false,
       events: [
         EventView.save(

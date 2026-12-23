@@ -48,7 +48,7 @@ Future<GlobalKey> mountSettingsShot(
   AccessPhase phase = AccessPhase.unlocked,
   bool biometricAvailable = true,
 }) async {
-  const platformChannel = MethodChannel('keeva/platform');
+  const platformChannel = MethodChannel('keeva/ui');
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     platformChannel,
     (call) async => null,
@@ -115,11 +115,11 @@ Future<GlobalKey> mountSettingsShot(
     ..startup = phase == AccessPhase.welcome ? null : vault.id
     ..phase = phase;
   tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keeva/platform/events'),
+    const EventChannel('keeva/ui/events'),
     MockStreamHandler.inline(onListen: (_, _) {}),
   );
   const platform = PlatformChannel();
-  final host = EffectHost(platform, observeSystemEvents: false);
+  final host = EffectHost(platform, observeFileDrops: false);
   addTearDown(host.dispose);
   final boundary = GlobalKey();
   await tester.pumpWidget(

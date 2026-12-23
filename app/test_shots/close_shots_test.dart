@@ -9,6 +9,7 @@ import 'package:keeva/host/close_flow.dart';
 import 'package:keeva/pages/app_shell.dart';
 import 'package:keeva/src/rust/api/close.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart' show KDurations;
@@ -32,9 +33,9 @@ void main() {
     matching: find.byType(EditableText),
   );
 
-  ReplyView failedWith(DraftSaveIssueView issue) => ReplyView(
+  CommandResultView failedWith(DraftSaveIssueView issue) => CommandResultView(
+    stateSeq: BigInt.zero,
     changed: false,
-    effects: const [],
     events: [EventView.save(event: SaveEventView.failed(issue: issue))],
   );
 
@@ -77,9 +78,9 @@ void main() {
         await t.pumpAndSettle();
 
         api.saveBlock = SaveBlockKindView.externalModification;
-        api.saveReply = (_) async => ReplyView(
+        api.saveReply = (_) async => CommandResultView(
+          stateSeq: BigInt.zero,
           changed: true,
-          effects: const [],
           events: const [
             EventView.save(
               event: SaveEventView.failed(

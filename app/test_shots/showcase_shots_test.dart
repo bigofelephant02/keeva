@@ -16,6 +16,7 @@ import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/generator.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/totp.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
@@ -331,7 +332,7 @@ class _ShowcaseWorkspaceApi extends CredentialsFixture {
       _remote.crateApiRemoteRemoteBrowse();
 
   @override
-  Future<ReplyView> crateApiRemoteBrowseRemoteFolder({
+  Future<CommandResultView> crateApiRemoteBrowseRemoteFolder({
     required String connectionId,
     required String folderPath,
   }) => _remote.crateApiRemoteBrowseRemoteFolder(
@@ -351,7 +352,7 @@ class _ShowcaseWorkspaceApi extends CredentialsFixture {
   }) => _remote.crateApiRemoteRemoteErrorForUnavailable(reason: reason);
 
   @override
-  Future<ReplyView> crateApiRemoteOpenRemoteVault({
+  Future<CommandResultView> crateApiRemoteOpenRemoteVault({
     required String connectionId,
     required String path,
     String? fileId,
@@ -545,7 +546,7 @@ class _ShowcaseRemoteApi extends RemoteFixture {
   }
 
   @override
-  Future<ReplyView> crateApiRemoteBrowseRemoteFolder({
+  Future<CommandResultView> crateApiRemoteBrowseRemoteFolder({
     required String connectionId,
     required String folderPath,
   }) async {
@@ -633,7 +634,7 @@ void main() {
     await t.runAsync(_loadFonts);
     addTearDown(() {
       t.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keeva/platform/events'),
+        const EventChannel('keeva/ui/events'),
         null,
       );
     });
@@ -755,7 +756,7 @@ void main() {
 
   testWidgets('核心工作流：解锁、远端浏览与密码生成器', (t) async {
     await t.runAsync(_loadFonts);
-    const platformChannel = MethodChannel('keeva/platform');
+    const platformChannel = MethodChannel('keeva/ui');
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       platformChannel,
       (_) async => null,

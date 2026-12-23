@@ -108,7 +108,8 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         _autoQuickRequestInFlight) {
       return;
     }
-    final still = widget.skipSplashHold || MediaQuery.disableAnimationsOf(context);
+    final still =
+        widget.skipSplashHold || MediaQuery.disableAnimationsOf(context);
     final splash = _restoring || (_splashHold && !still);
     final introDone = !splash && _introDone(context);
     if (!introDone) return;
@@ -137,7 +138,8 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       unawaited(precacheImage(kBrandMarkAsset, context));
     }
     _scheduleAutoQuickUnlockCheck();
-    final still = widget.skipSplashHold || MediaQuery.disableAnimationsOf(context);
+    final still =
+        widget.skipSplashHold || MediaQuery.disableAnimationsOf(context);
     if (still) {
       _splashHold = false;
       _hold?.stop();
@@ -336,7 +338,8 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   );
 
   Widget _animatedAccess(BuildContext context) {
-    final still = widget.skipSplashHold || MediaQuery.disableAnimationsOf(context);
+    final still =
+        widget.skipSplashHold || MediaQuery.disableAnimationsOf(context);
     final splash = _restoring || (_splashHold && !still);
     if (!splash && !still && !_introStarted) {
       _introStarted = true;

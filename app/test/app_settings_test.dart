@@ -66,7 +66,8 @@ class _FakeApi implements RustLibApi {
   }) async {
     reauthorizedIds.add(connectionId);
     if (authReply case final pending?) return pending.future;
-    return CommandResultView(stateSeq: BigInt.zero, 
+    return CommandResultView(
+      stateSeq: BigInt.zero,
       changed: true,
       events: [EventView.connectionsChanged()],
     );
@@ -81,7 +82,8 @@ class _FakeApi implements RustLibApi {
       for (final item in connections)
         if (item.id != connectionId) item,
     ];
-    return CommandResultView(stateSeq: BigInt.zero, 
+    return CommandResultView(
+      stateSeq: BigInt.zero,
       changed: true,
       events: [EventView.connectionsChanged()],
     );
@@ -325,7 +327,12 @@ class _FakeApi implements RustLibApi {
       return const CloseReplyView.confirm(canSave: false);
     }
     activeCloseRequests.remove(requestId);
-    return CloseReplyView.allow(result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+    return CloseReplyView.allow(
+      result: CommandResultView(
+        stateSeq: BigInt.zero,
+        changed: false,
+        events: [],
+      ),
     );
   }
 
@@ -336,7 +343,12 @@ class _FakeApi implements RustLibApi {
   }) {
     activeCloseRequests.remove(requestId);
     return decision == CloseDecisionView.discard
-        ? CloseReplyView.allow(result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+        ? CloseReplyView.allow(
+            result: CommandResultView(
+              stateSeq: BigInt.zero,
+              changed: false,
+              events: [],
+            ),
           )
         : const CloseReplyView.cancel();
   }
@@ -351,11 +363,16 @@ class _FakeApi implements RustLibApi {
       this.enabled.add(nowMs);
       final event = enableEvent;
       if (event == null) return Completer<CommandResultView>().future;
-      return CommandResultView(stateSeq: BigInt.zero, changed: true, events: [event]);
+      return CommandResultView(
+        stateSeq: BigInt.zero,
+        changed: true,
+        events: [event],
+      );
     }
     disabled.add(id);
     configured = false;
-    return CommandResultView(stateSeq: BigInt.zero, 
+    return CommandResultView(
+      stateSeq: BigInt.zero,
       changed: true,
       events: [EventView.quickUnlockDisabled()],
     );
@@ -366,14 +383,23 @@ class _FakeApi implements RustLibApi {
     required MenuContextView context,
   }) => MenuSnapshotView(
     items: [],
-    result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+    result: CommandResultView(
+      stateSeq: BigInt.zero,
+      changed: false,
+      events: [],
+    ),
   );
 
   @override
   MenuResultView crateApiMenuMenuExecute({
     required String reference,
     required MenuContextView context,
-  }) => MenuResultView(result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+  }) => MenuResultView(
+    result: CommandResultView(
+      stateSeq: BigInt.zero,
+      changed: false,
+      events: [],
+    ),
   );
 
   @override

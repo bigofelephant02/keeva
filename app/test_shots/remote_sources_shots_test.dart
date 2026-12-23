@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
@@ -473,7 +474,7 @@ void main() {
     // 1. 打开密码库 -> 0 连接点击 Dropbox 等待态
     api.resetRemote();
     api.connections = [];
-    final pickerDropboxPending = Completer<ReplyView>();
+    final pickerDropboxPending = Completer<CommandResultView>();
     api.dropboxReply = () => pickerDropboxPending.future;
     final pickerDropbox = await mountRemoteShell(
       tester,
@@ -498,7 +499,7 @@ void main() {
 
     // 3. WebDAV 表单提交等待态
     api.resetRemote();
-    final webdavPending = Completer<ReplyView>();
+    final webdavPending = Completer<CommandResultView>();
     api.addReply = () => webdavPending.future;
     final webdavSubmit = await mountRemoteShell(
       tester,
@@ -539,7 +540,7 @@ void main() {
 
     // 4. 远端目录浏览读取等待态
     api.resetRemote();
-    final browserPending = Completer<ReplyView>();
+    final browserPending = Completer<CommandResultView>();
     api.browseReplyRemote = (_) => browserPending.future;
     final browserLoading = await mountRemoteShell(
       tester,

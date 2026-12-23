@@ -260,7 +260,8 @@ void main() {
     await t.pumpAndSettle();
     api.menuItems = [item(MenuItemActionView.save)];
     resolve(MenuItemActionView.save);
-    api.saveReply = (_) async => CommandResultView(stateSeq: BigInt.zero, 
+    api.saveReply = (_) async => CommandResultView(
+      stateSeq: BigInt.zero,
       changed: false,
       events: [
         EventView.save(

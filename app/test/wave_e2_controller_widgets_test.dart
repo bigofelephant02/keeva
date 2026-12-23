@@ -121,7 +121,8 @@ class _ControllerMockApi implements RustLibApi {
   Future<CommandResultView> crateApiWorkspaceSaveWorkspaceSaveDraft({
     required String session,
     required String revision,
-  }) async => CommandResultView(stateSeq: BigInt.zero, 
+  }) async => CommandResultView(
+    stateSeq: BigInt.zero,
     changed: false,
     events: [
       EventView.save(
@@ -152,7 +153,8 @@ class _ControllerMockApi implements RustLibApi {
       throw error;
     }
     return nextUndoReply ??
-        CommandResultView(stateSeq: BigInt.zero, 
+        CommandResultView(
+          stateSeq: BigInt.zero,
           changed: true,
           events: [
             EventView.save(

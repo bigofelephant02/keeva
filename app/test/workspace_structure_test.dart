@@ -394,7 +394,11 @@ void main() {
     ];
     api.menuResults['R-structure-undo'] = () => MenuResultView(
       command: MenuItemActionView.undo,
-      result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
+      result: CommandResultView(
+        stateSeq: BigInt.zero,
+        changed: false,
+        events: [],
+      ),
     );
     await mountWorkspace(t, api, inputPlatform: TargetPlatform.windows);
     await rightClick(t, 'entry-synthetic');

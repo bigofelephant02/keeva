@@ -196,7 +196,7 @@ void main() {
 
         addTearDown(() {
           tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-            const EventChannel('keeva/platform/events'),
+            const EventChannel('keeva/ui/events'),
             null,
           );
         });

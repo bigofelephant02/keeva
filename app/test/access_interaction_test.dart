@@ -918,7 +918,8 @@ void main() {
       closeTo(height - keyboard - KSpace.lg, 1),
     );
     await host.run(
-      CommandResultView(stateSeq: BigInt.zero, 
+      CommandResultView(
+        stateSeq: BigInt.zero,
         changed: true,
         events: [EventView.locked(reason: LockReasonView.idle)],
       ),
@@ -1326,7 +1327,11 @@ void main() {
       ..autoQuickUnlockReady = true
       ..onTryAutoQuickUnlock = (_) {
         api.autoQuickUnlockReady = false;
-        return CommandResultView(stateSeq: BigInt.zero, changed: true, events: []);
+        return CommandResultView(
+          stateSeq: BigInt.zero,
+          changed: true,
+          events: [],
+        );
       };
     addTearDown(() {
       api
@@ -1487,7 +1492,8 @@ void main() {
         await tester.pumpAndSettle();
       }
       await host.run(
-        CommandResultView(stateSeq: BigInt.zero, 
+        CommandResultView(
+          stateSeq: BigInt.zero,
           changed: false,
           events: [EventView.locked(reason: LockReasonView.screenLocked)],
         ),
@@ -1513,7 +1519,8 @@ void main() {
     testWidgets('自动锁定提示原因：$reason', (tester) async {
       await pump(tester, [_v('a')]);
       await host.run(
-        CommandResultView(stateSeq: BigInt.zero, 
+        CommandResultView(
+          stateSeq: BigInt.zero,
           changed: true,
           events: [EventView.locked(reason: reason)],
         ),
@@ -1533,7 +1540,8 @@ void main() {
     testWidgets('手动锁定与切库不提示：$reason', (tester) async {
       await pump(tester, [_v('a')]);
       await host.run(
-        CommandResultView(stateSeq: BigInt.zero, 
+        CommandResultView(
+          stateSeq: BigInt.zero,
           changed: true,
           events: [EventView.locked(reason: reason)],
         ),

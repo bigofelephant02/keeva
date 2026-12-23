@@ -120,7 +120,8 @@ class _CredentialsRetryFixture extends CredentialsFixture {
   }
 
   @override
-  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceRetryCredentialsReadback({
+  Future<CommandResultView>
+  crateApiWorkspaceSaveWorkspaceRetryCredentialsReadback({
     required String session,
     required BigInt reference,
   }) async {

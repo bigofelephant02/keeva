@@ -1237,13 +1237,12 @@ void main() {
       (t) async {
         final pickCompleter = Completer<Map<String, Object?>?>();
         final messenger = t.binding.defaultBinaryMessenger;
-        messenger.setMockMethodCallHandler(
-          const MethodChannel('keeva/ui'),
-          (call) {
-            if (call.method == 'pickOpenFile') return pickCompleter.future;
-            return Future<Object?>.value(null);
-          },
-        );
+        messenger.setMockMethodCallHandler(const MethodChannel('keeva/ui'), (
+          call,
+        ) {
+          if (call.method == 'pickOpenFile') return pickCompleter.future;
+          return Future<Object?>.value(null);
+        });
         messenger.setMockStreamHandler(
           const EventChannel('keeva/ui/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),

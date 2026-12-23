@@ -68,10 +68,8 @@ class EffectHost {
       final takeBootstrap = takeUiBootstrapFn ?? _defaultTakeUiBootstrap;
       // Subscribe first so no updates are dropped between attach and bootstrap drain.
       _attached = true;
-      _uiSub = attach(windowId).listen(
-        _onUiUpdate,
-        onError: _streamError('ui'),
-      );
+      _uiSub = attach(windowId)
+          .listen(_onUiUpdate, onError: _streamError('ui'));
       final bootstrap = takeBootstrap(windowId);
       _stateSeq = bootstrap.stateSeq;
       _initialIntent = bootstrap.initialIntent;
