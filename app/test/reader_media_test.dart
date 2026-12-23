@@ -223,7 +223,6 @@ void main() {
     api.largeAttachment = true;
     api.totpReply = (_) => TotpCodeView(
       digits: 6,
-      nextCode: '654321',
       period: 30,
       code: '12345678',
       validUntilMs: DateTime.now().millisecondsSinceEpoch + 60000,

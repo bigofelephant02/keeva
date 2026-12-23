@@ -8438,14 +8438,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TotpCodeView dco_decode_totp_code_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return TotpCodeView(
       code: dco_decode_String(arr[0]),
-      nextCode: dco_decode_String(arr[1]),
-      validUntilMs: dco_decode_i_64(arr[2]),
-      period: dco_decode_u_32(arr[3]),
-      digits: dco_decode_u_8(arr[4]),
+      validUntilMs: dco_decode_i_64(arr[1]),
+      period: dco_decode_u_32(arr[2]),
+      digits: dco_decode_u_8(arr[3]),
     );
   }
 
@@ -12773,13 +12772,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TotpCodeView sse_decode_totp_code_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_code = sse_decode_String(deserializer);
-    var var_nextCode = sse_decode_String(deserializer);
     var var_validUntilMs = sse_decode_i_64(deserializer);
     var var_period = sse_decode_u_32(deserializer);
     var var_digits = sse_decode_u_8(deserializer);
     return TotpCodeView(
       code: var_code,
-      nextCode: var_nextCode,
       validUntilMs: var_validUntilMs,
       period: var_period,
       digits: var_digits,
@@ -16851,7 +16848,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_totp_code_view(TotpCodeView self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.code, serializer);
-    sse_encode_String(self.nextCode, serializer);
     sse_encode_i_64(self.validUntilMs, serializer);
     sse_encode_u_32(self.period, serializer);
     sse_encode_u_8(self.digits, serializer);

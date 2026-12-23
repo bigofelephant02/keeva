@@ -70,21 +70,18 @@ class _TotpSectionFixture extends WorkspaceDraftFixture {
     return switch (id) {
       'gh' => TotpCodeView(
         code: '48291304',
-        nextCode: '77112233',
         validUntilMs: PlatformInt64Util.from(validUntil),
         period: 30,
         digits: 8,
       ),
       'aws' => TotpCodeView(
         code: '205841',
-        nextCode: '913407',
         validUntilMs: PlatformInt64Util.from(validUntil),
         period: 10,
         digits: 6,
       ),
       _ => TotpCodeView(
         code: '751028',
-        nextCode: '642819',
         validUntilMs: PlatformInt64Util.from(validUntil),
         period: 30,
         digits: 6,
@@ -286,7 +283,7 @@ void main() {
     expect(isTotpUrgent(3, 6), isFalse);
   });
 
-  testWidgets('桌面端三栏展示置顶分段、8位与短周期下一组预览、复制不重复弹窗与纯2FA轻提示', (t) async {
+  testWidgets('桌面端三栏展示置顶分段、8位与短周期警示红、复制不重复弹窗与纯2FA轻提示', (t) async {
     await mountWorkspace(t, api, size: const Size(1280, 800));
 
     expect(workspaceKey('workspace-totp'), findsOneWidget);
@@ -297,8 +294,14 @@ void main() {
     expect(workspaceKey('workspace-totp-section-all'), findsOneWidget);
     expect(find.text('4829 1304'), findsOneWidget);
     expect(find.text('205 841'), findsOneWidget);
-    expect(workspaceKey('workspace-totp-next-aws'), findsOneWidget);
-    expect(find.text('下一组 913 407'), findsOneWidget);
+    final awsRing = t.widget<KTotpRing>(
+      find.descendant(
+        of: workspaceKey('entry-aws'),
+        matching: find.byType(KTotpRing),
+      ),
+    );
+    expect(awsRing.urgent, isTrue);
+    expect(find.textContaining('下一组'), findsNothing);
     expect(api.totpBatchReads, isNotEmpty);
 
     await tapWorkspace(t, 'workspace-totp-copy-gh');
@@ -368,7 +371,6 @@ void main() {
         'aws' => '205841',
         _ => '751028',
       },
-      nextCode: '999999',
       validUntilMs: PlatformInt64Util.from(now.millisecondsSinceEpoch + 15_000),
       period: 30,
       digits: id == 'gh' ? 8 : 6,
@@ -476,7 +478,6 @@ void main() {
           id: id,
           code: TotpCodeView(
             code: '123456',
-            nextCode: '654321',
             validUntilMs: PlatformInt64Util.from(
               now.millisecondsSinceEpoch + 20_000,
             ),

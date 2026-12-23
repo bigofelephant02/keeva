@@ -1117,7 +1117,6 @@ void main() {
             TotpRow(
               code: TotpCodeView(
                 digits: 6,
-                nextCode: '654321',
                 period: 30,
                 code: '123456',
                 validUntilMs: now + 2500,
@@ -1514,7 +1513,6 @@ void main() {
 
         api.totpReply = TotpCodeView(
           digits: 6,
-          nextCode: '654321',
           period: 30,
           code: '654321',
           validUntilMs: DateTime.now().millisecondsSinceEpoch + 30000,

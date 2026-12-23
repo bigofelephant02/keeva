@@ -427,20 +427,6 @@ class _TotpDesktopCard extends StatelessWidget {
                                 ),
                           ),
                         ),
-                        if (urgent && codeView != null)
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text(
-                              '下一组 ${formatTotpCode(codeView!.nextCode)}',
-                              key: Key('workspace-totp-next-${entry.id}'),
-                              maxLines: 1,
-                              softWrap: false,
-                              style: ui
-                                  .style(ui.type.caption, color: muted)
-                                  .copyWith(fontFeatures: tabular),
-                            ),
-                          ),
                       ],
                     ),
                   ),
@@ -653,23 +639,6 @@ class _TotpCompactCard extends StatelessWidget {
                             style: ui
                                 .style(ui.type.caption, color: c.onPrimary)
                                 .copyWith(fontWeight: KTypeTokens.medium),
-                          ),
-                        )
-                      else if (urgent && codeView != null)
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Text(
-                            '下一组 ${formatTotpCode(codeView!.nextCode)}',
-                            key: Key('workspace-totp-next-${entry.id}'),
-                            maxLines: 1,
-                            softWrap: false,
-                            style: ui
-                                .style(
-                                  ui.type.caption,
-                                  color: c.onSurfaceVariant,
-                                )
-                                .copyWith(fontFeatures: tabular),
                           ),
                         ),
                     ],

@@ -9152,13 +9152,11 @@ impl SseDecode for crate::api::totp::TotpCodeView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_code = <String>::sse_decode(deserializer);
-        let mut var_nextCode = <String>::sse_decode(deserializer);
         let mut var_validUntilMs = <i64>::sse_decode(deserializer);
         let mut var_period = <u32>::sse_decode(deserializer);
         let mut var_digits = <u8>::sse_decode(deserializer);
         return crate::api::totp::TotpCodeView {
             code: var_code,
-            next_code: var_nextCode,
             valid_until_ms: var_validUntilMs,
             period: var_period,
             digits: var_digits,
@@ -14299,7 +14297,6 @@ impl flutter_rust_bridge::IntoDart for crate::api::totp::TotpCodeView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.code.into_into_dart().into_dart(),
-            self.next_code.into_into_dart().into_dart(),
             self.valid_until_ms.into_into_dart().into_dart(),
             self.period.into_into_dart().into_dart(),
             self.digits.into_into_dart().into_dart(),
@@ -18647,7 +18644,6 @@ impl SseEncode for crate::api::totp::TotpCodeView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.code, serializer);
-        <String>::sse_encode(self.next_code, serializer);
         <i64>::sse_encode(self.valid_until_ms, serializer);
         <u32>::sse_encode(self.period, serializer);
         <u8>::sse_encode(self.digits, serializer);

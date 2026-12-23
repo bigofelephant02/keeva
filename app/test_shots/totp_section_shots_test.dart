@@ -71,28 +71,24 @@ class _TotpShotFixture extends CredentialsFixture {
     return switch (id) {
       'gh' => TotpCodeView(
         code: '48291304',
-        nextCode: '77112233',
         validUntilMs: PlatformInt64Util.from(nowMs + rem),
         period: 30,
         digits: 8,
       ),
       'cf' => TotpCodeView(
         code: '917304',
-        nextCode: '305192',
         validUntilMs: PlatformInt64Util.from(nowMs + rem),
         period: 15,
         digits: 6,
       ),
       'aws' => TotpCodeView(
         code: '205841',
-        nextCode: '619044',
         validUntilMs: PlatformInt64Util.from(nowMs + rem),
         period: 10,
         digits: 6,
       ),
       _ => TotpCodeView(
         code: '751028',
-        nextCode: '842913',
         validUntilMs: PlatformInt64Util.from(nowMs + rem),
         period: 30,
         digits: 6,
@@ -222,7 +218,7 @@ void main() {
     await capture(t, boundary, 'desktop-dark', prefix: 'totp-');
   });
 
-  testWidgets('桌面端二次验证码 临近过期警示红与下一组预览', (t) async {
+  testWidgets('桌面端二次验证码 临近过期警示红', (t) async {
     await t.runAsync(loadFonts);
     api.configure(urgent: true);
     final boundary = await mountWorkspace(

@@ -221,7 +221,6 @@ Future<void> _testTotpRowClockAndLifecycle(WidgetTester t) async {
       TotpRow(
         code: TotpCodeView(
           digits: 6,
-          nextCode: '654321',
           period: 30,
           code: '654321',
           validUntilMs: now.millisecondsSinceEpoch + 2500,

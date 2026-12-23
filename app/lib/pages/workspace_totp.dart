@@ -142,19 +142,6 @@ class _TotpRowState extends State<TotpRow> with WidgetsBindingObserver {
                     ),
                     style: codeStyle,
                   ),
-                  if (urgent)
-                    Text(
-                      '下一组 ${formatTotpCode(widget.code.nextCode)}',
-                      key: const Key('workspace-reader-totp-next'),
-                      maxLines: 1,
-                      softWrap: false,
-                      style: ui
-                          .style(
-                            ui.type.caption,
-                            color: colors.onSurfaceVariant,
-                          )
-                          .copyWith(fontFeatures: tabular),
-                    ),
                 ],
               );
             },

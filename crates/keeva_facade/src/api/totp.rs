@@ -4,7 +4,6 @@ use super::ui::{CommandResultView, dispatch_reply};
 
 pub struct TotpCodeView {
     pub code: String,
-    pub next_code: String,
     pub valid_until_ms: i64,
     pub period: u32,
     pub digits: u8,
@@ -24,7 +23,6 @@ pub fn workspace_read_totp(
         .workspace_read_totp_now(&session, &id)?
         .map(|value| TotpCodeView {
             code: value.code.as_str().to_owned(),
-            next_code: value.next_code.as_str().to_owned(),
             valid_until_ms: value.valid_until_ms,
             period: value.period,
             digits: value.digits,
@@ -43,7 +41,6 @@ pub fn workspace_read_totp_codes(
             id: entry.id,
             code: TotpCodeView {
                 code: entry.code.code.as_str().to_owned(),
-                next_code: entry.code.next_code.as_str().to_owned(),
                 valid_until_ms: entry.code.valid_until_ms,
                 period: entry.code.period,
                 digits: entry.code.digits,

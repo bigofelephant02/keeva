@@ -20,7 +20,6 @@ void main() {
 
   TotpCodeView code(String value, int secondsRemaining) => TotpCodeView(
     digits: 6,
-    nextCode: '654321',
     period: 30,
     code: value,
     validUntilMs:

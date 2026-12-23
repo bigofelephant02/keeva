@@ -235,7 +235,6 @@ void main() {
               TotpRow(
                 code: TotpCodeView(
                   digits: 6,
-                  nextCode: '654321',
                   period: 30,
                   code: '123456',
                   validUntilMs: now.millisecondsSinceEpoch + 30000,

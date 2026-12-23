@@ -606,7 +606,6 @@ void main() {
     api.totpReply = (id) => id == 'synthetic'
         ? TotpCodeView(
             digits: 6,
-            nextCode: '654321',
             period: 30,
             code: '482619',
             validUntilMs: PlatformInt64Util.from(

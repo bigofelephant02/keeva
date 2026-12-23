@@ -61,14 +61,12 @@ class EntryTotpCodeView {
 
 class TotpCodeView {
   final String code;
-  final String nextCode;
   final PlatformInt64 validUntilMs;
   final int period;
   final int digits;
 
   const TotpCodeView({
     required this.code,
-    required this.nextCode,
     required this.validUntilMs,
     required this.period,
     required this.digits,
@@ -76,11 +74,7 @@ class TotpCodeView {
 
   @override
   int get hashCode =>
-      code.hashCode ^
-      nextCode.hashCode ^
-      validUntilMs.hashCode ^
-      period.hashCode ^
-      digits.hashCode;
+      code.hashCode ^ validUntilMs.hashCode ^ period.hashCode ^ digits.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -88,7 +82,6 @@ class TotpCodeView {
       other is TotpCodeView &&
           runtimeType == other.runtimeType &&
           code == other.code &&
-          nextCode == other.nextCode &&
           validUntilMs == other.validUntilMs &&
           period == other.period &&
           digits == other.digits;

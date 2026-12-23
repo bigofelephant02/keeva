@@ -497,7 +497,6 @@ class _ShowcaseWorkspaceApi extends CredentialsFixture {
   }) => id == 'github'
       ? TotpCodeView(
           digits: 6,
-          nextCode: '654321',
           period: 30,
           code: '482619',
           validUntilMs: PlatformInt64Util.from(
