@@ -391,11 +391,13 @@ class CheckArchTest(unittest.TestCase):
                 json.dumps({'routing': {'SessionStart': [{'type': 'command', 'command': 'python3 -B hooks/x.py'}]}}),
             )
             _write(tmp, '.agents/skills/demo/SKILL.md', '# Demo\n')
+            _write(tmp, '.agents/skills/verify-keeva/SKILL.md', '# Verify Keeva\n')
             hygiene = check_arch.check_agent_hygiene(tmp)
             self.assertEqual(len(hygiene), 3, hygiene)
             self.assertTrue(any('AGENTS.md' in p and '字节超过上限' in p for p in hygiene))
             self.assertTrue(any('SessionStart' in p for p in hygiene))
             self.assertTrue(any('.agents/skills/demo/SKILL.md' in p for p in hygiene))
+            self.assertFalse(any('.agents/skills/verify-keeva/SKILL.md' in p for p in hygiene))
 
             inc_out = io.StringIO()
             with contextlib.redirect_stdout(inc_out):

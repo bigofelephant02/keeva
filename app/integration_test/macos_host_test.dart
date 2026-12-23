@@ -12,6 +12,10 @@ import 'support/actions.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
+  setUpAll(() async {
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+  });
+
   testWidgets('macOS 真实宿主边界：FRB 挂载、keeva/ui 内边距与窗口控制', (t) async {
     await initTestRustLib();
     final sub = ui.attachUi(windowId: 'integration-macos').listen((_) {});
@@ -33,9 +37,13 @@ void main() {
     await channel.setMenuItems(const {});
 
     await expectLater(
-      channel.performWindowControl('minimize'),
+      channel.performWindowControl('invalid'),
       throwsA(
-        isA<PlatformException>().having((e) => e.code, 'code', 'unsupported'),
+        isA<PlatformException>().having(
+          (e) => e.code,
+          'code',
+          'invalidArgument',
+        ),
       ),
     );
   }, skip: !Platform.isMacOS);
