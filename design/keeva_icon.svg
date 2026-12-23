@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Keeva K4: Film Noir monochrome sculptural 3-shape K -->
+    <linearGradient id="bg" x1="120" y1="0" x2="904" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#202027"/>
+      <stop offset="46%" stop-color="#0C0C10"/>
+      <stop offset="100%" stop-color="#050507"/>
+    </linearGradient>
+    <radialGradient id="diagLight" cx="300" cy="240" r="680" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="52%" stop-color="#9A9EAD" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="diagRim" cx="760" cy="820" r="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D4D8E4" stop-opacity="0.14"/>
+      <stop offset="60%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pillarSilver" x1="270" y1="260" x2="420" y2="764" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B8BCC8"/>
+      <stop offset="42%" stop-color="#E4E6EE"/>
+      <stop offset="100%" stop-color="#9FA4B2"/>
+    </linearGradient>
+    <linearGradient id="pillarSilverR" x1="420" y1="260" x2="740" y2="764" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9FA4B2"/>
+      <stop offset="58%" stop-color="#E4E6EE"/>
+      <stop offset="100%" stop-color="#B8BCC8"/>
+    </linearGradient>
+    <linearGradient id="diagSweep" x1="300" y1="256" x2="728" y2="768" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#F1F2F6"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <filter id="drop" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="20" stdDeviation="24" flood-color="#000000" flood-opacity="0.68"/>
+    </filter>
+    <filter id="diagShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#000000" flood-opacity="0.52"/>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#diagLight)"/>
+  <rect width="1024" height="1024" fill="url(#diagRim)"/>
+
+  <g filter="url(#drop)">
+    <g transform="translate(8 0)">
+      <!-- Curved satin-silver lower leg -->
+      <path d="M 454,462 C 540,536 632,620 716,708 C 742,734 732,768 698,768 L 634,768 C 610,768 592,756 576,738 C 514,668 456,600 404,544 L 404,462 Z"
+            fill="url(#pillarSilverR)"/>
+      <!-- Left vertical pillar -->
+      <path d="M 290,294 C 290,268 312,256 340,256 L 392,256 C 412,256 424,270 424,290 L 424,734 C 424,754 412,768 392,768 L 340,768 C 312,768 290,756 290,730 Z"
+            fill="url(#pillarSilver)"/>
+      <!-- Long point-symmetric 3-segment Noir S-ribbon -->
+      <path d="M 730,258 C 676,250 618,274 562,326 C 504,380 450,444 398,504 C 362,546 326,584 294,616 C 348,624 406,600 462,548 C 520,494 574,430 626,370 C 662,328 698,290 730,258 Z"
+            fill="url(#diagSweep)" filter="url(#diagShadow)"/>
+    </g>
+  </g>
+</svg>

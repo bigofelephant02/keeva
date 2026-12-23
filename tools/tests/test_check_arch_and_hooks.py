@@ -508,6 +508,13 @@ class CheckArchTest(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn('找不到仓库内待检查文件', out.getvalue())
 
+    def test_main_skips_binary_assets_without_utf8_crash(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = check_arch.main(['app/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_16.png'])
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertEqual(out.getvalue(), '')
+
     def test_dart_test_rejects_add_teardown_on_ensure_semantics_handle(self):
         bad_code = (
             'void main() {\n'
