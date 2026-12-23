@@ -424,10 +424,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     final connection = _controller.connection;
     final hasBrowserEntries = _controller.hasBrowserEntries;
     final keepBrowserHeight =
-        page == RemotePage.browser &&
-        (hasBrowserEntries ||
-            (_controller.busy &&
-                _controller.browseForCurrentConnection != null));
+        page == RemotePage.browser && (hasBrowserEntries || _controller.busy);
     final showPickFooter =
         widget.pickFolderMode &&
         page == RemotePage.browser &&

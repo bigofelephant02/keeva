@@ -146,33 +146,31 @@ class SettingsActionRow extends StatelessWidget {
     if (actions.isEmpty) {
       body = Align(alignment: AlignmentDirectional.centerStart, child: label);
     } else {
+      final stackCompact =
+          compact ?? (MediaQuery.sizeOf(context).width < KBreakpoint.medium);
       final wrappedActions = Wrap(
+        alignment: stackCompact ? WrapAlignment.start : WrapAlignment.end,
         spacing: KSpace.sm,
         runSpacing: KSpace.sm,
         children: actions,
       );
-      body = LayoutBuilder(
-        builder: (context, constraints) {
-          final stackCompact =
-              compact ?? (constraints.maxWidth < KBreakpoint.medium);
-          if (stackCompact) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: KSpace.sm,
-              children: [label, wrappedActions],
-            );
-          }
-          return Row(
-            spacing: KSpace.md,
-            children: [
-              Expanded(child: label),
-              Flexible(child: wrappedActions),
-            ],
-          );
-        },
-      );
+      if (stackCompact) {
+        body = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: KSpace.sm,
+          children: [label, wrappedActions],
+        );
+      } else {
+        body = Row(
+          spacing: KSpace.md,
+          children: [
+            Expanded(child: label),
+            Flexible(flex: 0, child: wrappedActions),
+          ],
+        );
+      }
     }
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
