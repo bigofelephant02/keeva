@@ -480,14 +480,7 @@ impl Platform for JniPlatformAdapter {
         if comp.status != OP_OK {
             return None;
         }
-        match std::str::from_utf8(&comp.payload).ok()? {
-            "touchId" => Some(BiometricMethod::TouchId),
-            "faceId" => Some(BiometricMethod::FaceId),
-            "fingerprint" => Some(BiometricMethod::Fingerprint),
-            "device" => Some(BiometricMethod::Device),
-            "windowsHello" => Some(BiometricMethod::WindowsHello),
-            _ => None,
-        }
+        crate::runtime::parse_biometric_capability(std::str::from_utf8(&comp.payload).ok()?)
     }
 
     fn clipboard_write(&self, text: &str, concealed: bool) -> Option<String> {

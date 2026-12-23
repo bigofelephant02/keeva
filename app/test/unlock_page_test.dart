@@ -1,3 +1,5 @@
+import 'dart:async' show Completer;
+
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -1355,5 +1357,77 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('splash')), findsNothing);
     expect(find.byKey(const Key('unlock-top-actions')), findsOneWidget);
+  });
+
+  testWidgets('点击解锁和快速解锁时立即显示 loading，完成后恢复', (t) async {
+    final pending = <Completer<void>>[];
+    const quick = AccessAction(
+      kind: AccessIntentKind.quickUnlock,
+      id: 'a',
+      enabled: true,
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keevaTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: UnlockPage(
+            skipSplashHold: true,
+            view: const AccessView(
+              phase: AccessPhase.locked,
+              target: target,
+              recent: [target],
+              actions: [password, quick],
+              biometric: BiometricMethod.device,
+              autoQuickUnlockReady: false,
+            ),
+            onIntent: (intent) {
+              if (intent.kind == AccessIntentKind.unlockWithPassword ||
+                  intent.kind == AccessIntentKind.quickUnlock) {
+                final c = Completer<void>();
+                pending.add(c);
+                return c.future;
+              }
+              return null;
+            },
+            onCreate: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+
+    expect(t.widget<KButton>(control('unlock')).busy, isFalse);
+    expect(find.byType(KSpinner), findsNothing);
+
+    await t.enterText(find.byKey(const Key('password')), 'secret');
+    await t.tap(control('unlock'));
+    await t.pump();
+
+    expect(pending.length, 1);
+    expect(t.widget<KButton>(control('unlock')).busy, isTrue);
+    expect(find.byType(KSpinner), findsOneWidget);
+    expect(
+      editor(t).readOnly || !t.widget<KField>(find.byType(KField)).enabled,
+      isTrue,
+    );
+
+    pending.removeAt(0).complete();
+    await t.pump();
+
+    expect(t.widget<KButton>(control('unlock')).busy, isFalse);
+    expect(find.byType(KSpinner), findsNothing);
+
+    await t.tap(control('quick-unlock'));
+    await t.pump();
+
+    expect(pending.length, 1);
+    expect(t.widget<KButton>(control('unlock')).busy, isTrue);
+    expect(find.byType(KSpinner), findsOneWidget);
+
+    pending.removeAt(0).complete();
+    await t.pump();
+
+    expect(t.widget<KButton>(control('unlock')).busy, isFalse);
+    expect(find.byType(KSpinner), findsNothing);
   });
 }
