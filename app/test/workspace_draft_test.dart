@@ -1027,6 +1027,7 @@ void main() {
       color: ui.colors.onSurfaceVariant,
     );
     expect(t.widget<Text>(notes).style, fieldLabel);
+    await tapWorkspace(t, 'draft-field-menu-Notes');
     await tapWorkspace(t, 'draft-remove-Notes');
     final removed = inside(
       workspaceKey('draft-removed-Notes'),
@@ -1398,7 +1399,17 @@ void main() {
       );
       await tapWorkspace(t, trigger);
       expect(find.text(title), findsOneWidget);
-      expect(find.widgetWithText(KButton, '取消').hitTestable(), findsOneWidget);
+      if (trigger == 'workspace-draft-totp') {
+        expect(
+          workspaceKey('workspace-totp-close').hitTestable(),
+          findsOneWidget,
+        );
+      } else {
+        expect(
+          find.widgetWithText(KButton, '取消').hitTestable(),
+          findsOneWidget,
+        );
+      }
       await t.tapAt(const Offset(2, 2));
       await t.pumpAndSettle();
       expect(find.text(title), findsNothing);

@@ -471,7 +471,7 @@ void main() {
     );
   });
 
-  testWidgets('W-12 保存失败显示错误 Toast，面板保持待确认并保留输入', (t) async {
+  testWidgets('W-12 保存失败显示弹窗内 KNotice，面板保持待确认并保留输入', (t) async {
     api.webTotpConfirm = (_) => CommandResultView(
       stateSeq: BigInt.zero,
       changed: false,
@@ -493,10 +493,11 @@ void main() {
     await tapWorkspace(t, 'workspace-web-totp-save');
     await t.pump();
     expect(api.webTotpConfirmations, hasLength(1));
-    expect(find.byType(KStatusToast), findsOneWidget);
+    expect(find.byType(KStatusToast), findsNothing);
+    expect(workspaceKey('workspace-web-totp-inline-error'), findsOneWidget);
     expect(
-      t.widget<KStatusToast>(find.byType(KStatusToast)).tone,
-      KToastTone.error,
+      t.widget<KNotice>(workspaceKey('workspace-web-totp-inline-error')).tone,
+      KNoticeTone.error,
     );
     expect(workspaceKey('workspace-web-totp-bind'), findsOneWidget);
     expect(workspaceKey('workspace-web-totp-save'), findsOneWidget);

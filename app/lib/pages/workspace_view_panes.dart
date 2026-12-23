@@ -86,6 +86,8 @@ Widget buildWorkspaceListPane({
     query: controller.searchController.text,
     undoState: controller.currentUndoState(),
     refreshToken: controller.readerRefresh,
+    offlineCache:
+        controller.start?.writeRestriction == WriteRestrictionView.offlineCache,
   ),
   controls: WorkspaceListControls(
     searchController: controller.searchController,
@@ -114,6 +116,7 @@ Widget buildWorkspaceListPane({
     onSubmitUndo: (reference, direction) =>
         unawaited(controller.submitUndo(reference, direction)),
     onRetry: controller.retry,
+    onReloadLatest: () => unawaited(controller.reloadLatest()),
   ),
 );
 

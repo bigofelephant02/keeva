@@ -312,7 +312,7 @@ void main() {
 
     await tapWorkspace(t, 'entry-npm');
     expect(workspaceKey('workspace-reader-totp-only-hint'), findsOneWidget);
-    expect(find.text('仅包含二次验证码，随时可点『编辑』补充密码和网址。'), findsOneWidget);
+    expect(find.text('仅包含二次验证码，随时可点「编辑」补充密码和网址。'), findsOneWidget);
   });
 
   testWidgets('只读库在二次验证码栏目隐藏添加、编辑、收藏与纯2FA提示', (t) async {

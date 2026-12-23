@@ -37,6 +37,7 @@ class _WorkspaceAttachmentPreviewState
   String? _text;
   engine.Image? _image;
   OpenErrorView? _error;
+  bool _unexpectedError = false;
   bool _loading = true;
   bool _decoding = false;
   bool _decodeFailed = false;
@@ -64,6 +65,7 @@ class _WorkspaceAttachmentPreviewState
     _image = null;
     _text = null;
     _error = null;
+    _unexpectedError = false;
     _loading = true;
     _decoding = false;
     _decodeFailed = false;
@@ -99,6 +101,12 @@ class _WorkspaceAttachmentPreviewState
       setState(() {
         _loading = false;
         _error = error;
+      });
+    } on Object {
+      if (!mounted || !identical(_loadMarker, marker)) return;
+      setState(() {
+        _loading = false;
+        _unexpectedError = true;
       });
     }
   }
@@ -140,12 +148,19 @@ class _WorkspaceAttachmentPreviewState
       return Semantics(
         image: true,
         label: widget.request.attachment.name,
-        child: Padding(
-          padding: const EdgeInsets.all(KSpace.md),
-          child: RawImage(
-            key: const Key('workspace-attachment-image'),
-            image: image,
-            fit: BoxFit.contain,
+        child: ColoredBox(
+          color: KColors.light.surface,
+          child: InteractiveViewer(
+            minScale: 1,
+            maxScale: 4,
+            child: Padding(
+              padding: const EdgeInsets.all(KSpace.md),
+              child: RawImage(
+                key: const Key('workspace-attachment-image'),
+                image: image,
+                fit: BoxFit.contain,
+              ),
+            ),
           ),
         ),
       );
@@ -176,10 +191,15 @@ class _WorkspaceAttachmentPreviewState
       );
     }
     final error = _error;
+    final failed = error != null || _unexpectedError;
     return _status(
       ui,
-      message: error == null ? '此附件格式暂不支持预览，可保存到本机查看' : errorText(error),
-      retry: error == null ? null : () => setState(() => unawaited(_load())),
+      message: error != null
+          ? errorText(error)
+          : _unexpectedError
+          ? '读取附件失败，请重试'
+          : '此附件格式暂不支持预览，可保存到本机查看',
+      retry: failed ? () => setState(() => unawaited(_load())) : null,
     );
   }
 
@@ -269,6 +289,14 @@ class _WorkspaceAttachmentPreviewState
       closeKey: const Key('workspace-media-close'),
       focusClose: true,
       onClose: widget.onClose,
+      trailing: widget.onExport != null && (_image != null || _text != null)
+          ? KIconAction(
+              key: const Key('workspace-attachment-header-export'),
+              label: '保存到本机',
+              glyph: Glyph.download,
+              onPressed: _exporting ? null : () => unawaited(_export()),
+            )
+          : null,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(KRadius.row),
         child: ColoredBox(color: ui.colors.container, child: _content(ui)),

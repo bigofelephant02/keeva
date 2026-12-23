@@ -18,10 +18,10 @@ const kSurfaceMaterialLabels = {
 };
 
 const kIconPackOptions = {
-  IconPackView.solar: (KIconPack.solar, 'Solar'),
-  IconPackView.phosphor: (KIconPack.phosphor, 'Phosphor'),
-  IconPackView.mingcute: (KIconPack.mingcute, 'MingCute'),
-  IconPackView.hugeicons: (KIconPack.hugeicons, 'Hugeicons'),
+  IconPackView.solar: (KIconPack.solar, '日蚀双色'),
+  IconPackView.phosphor: (KIconPack.phosphor, '磷光双色'),
+  IconPackView.mingcute: (KIconPack.mingcute, '明萌实心'),
+  IconPackView.hugeicons: (KIconPack.hugeicons, '简约线性'),
 };
 
 const kUnlockLandingOptions = {
@@ -85,7 +85,7 @@ class AppearanceSettingsSection extends StatelessWidget {
         ),
         gap,
         _segmented<SurfaceMaterialView>(
-          title: '窗口材质',
+          title: '界面材质',
           options: kSurfaceMaterialLabels,
           keyPrefix: 'material',
           selected: projection.surfaceMaterial,
@@ -191,7 +191,7 @@ class AppearanceSettingsSection extends StatelessWidget {
                 compact: compact,
                 colors: keevaColors(
                   brightness: brightness,
-                  highContrast: false,
+                  highContrast: MediaQuery.highContrastOf(context),
                   style: KColorStyle.values.byName(style.name),
                 ),
               ),

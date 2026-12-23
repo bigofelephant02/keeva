@@ -99,11 +99,21 @@ class KGlassSurface extends StatelessWidget {
         blur: KLiquid.sidebarBlur,
         fill: ui.liquid
             ? ui.colors.glassSurface.withValues(
-                alpha: ui.liquidTone.workspaceNav,
+                alpha: drawer
+                    ? KStateOpacity.drawerFill
+                    : ui.liquidTone.workspaceNav,
               )
             : ui.colors.container,
         child: DecoratedBox(
           decoration: BoxDecoration(
+            border: drawer
+                ? BorderDirectional(
+                    end: BorderSide(
+                      color: ui.colors.outline,
+                      width: KStroke.border,
+                    ),
+                  )
+                : null,
             gradient: ui.liquid
                 ? KSurfaceGradient(
                     KLiquid.sidebarSheenAngle,
@@ -218,6 +228,7 @@ class KGlassSurface extends StatelessWidget {
   }) {
     final c = ui.colors;
     final toast = kind == KGlassKind.toast;
+    final menu = kind == KGlassKind.menu;
     final radius =
         borderRadius ??
         BorderRadius.circular(switch (kind) {
@@ -233,6 +244,23 @@ class KGlassSurface extends StatelessWidget {
             ? [
                 KShadow.dialog.resolve(
                   c.shadowNeutral.withValues(alpha: KStateOpacity.dialogShadow),
+                ),
+              ]
+            : menu && !solidContrast
+            ? [
+                KShadow.menuContact.resolve(
+                  c.shadowNeutral.withValues(
+                    alpha: ui.dark
+                        ? KStateOpacity.menuContactDark
+                        : KStateOpacity.menuContactLight,
+                  ),
+                ),
+                KShadow.liquidMenu.resolve(
+                  c.shadowNeutral.withValues(
+                    alpha: ui.dark
+                        ? KStateOpacity.menuAmbientDark
+                        : KStateOpacity.menuAmbientLight,
+                  ),
                 ),
               ]
             : toast && !solidContrast
@@ -278,7 +306,11 @@ class KGlassSurface extends StatelessWidget {
         KLiquid.menuBlur,
         tone.menu,
         KShadow.liquidMenu.resolve(
-          c.shadowNeutral.withValues(alpha: tone.menuShadowAlpha),
+          c.shadowNeutral.withValues(
+            alpha: ui.dark
+                ? KStateOpacity.menuAmbientDark
+                : KStateOpacity.menuAmbientLight,
+          ),
         ),
       ),
       KGlassKind.dialog => (
@@ -356,42 +388,65 @@ class KGlassSurface extends StatelessWidget {
     final scopedChild = kind == KGlassKind.dialog
         ? KModalBlurScope(active: true, child: child)
         : child;
-    final solidContrast =
-        kind == KGlassKind.toast && MediaQuery.highContrastOf(context);
-    if (!ui.liquid || solidContrast) {
+    final highContrast = MediaQuery.highContrastOf(context);
+    final solidContrast = highContrast;
+    final nested = isNestedBlur(context);
+    // B1 v2: nested glass surfaces fall back to opaque c.surface (alpha == 1.0)
+    // to eliminate sharp text bleed-through when blur is disabled.
+    if (!ui.liquid ||
+        solidContrast ||
+        (nested && (kind == KGlassKind.menu || kind == KGlassKind.dialog))) {
       return _buildSolid(ui, solidContrast: solidContrast, child: scopedChild);
     }
     final (corner, blur, opacity, shadow) = _liquidSpec(ui);
     final radius = borderRadius ?? BorderRadius.circular(corner);
-    final nested = isNestedBlur(context);
     final fillBox = _buildFillBox(ui, radius, opacity);
+    final clipped = ClipRRect(
+      borderRadius: radius,
+      child: Stack(
+        alignment: Alignment.topLeft,
+        fit: StackFit.passthrough,
+        children: [
+          Positioned.fill(
+            child: nested
+                ? fillBox
+                : BackdropFilter(
+                    filter: drawing.ImageFilter.blur(
+                      sigmaX: blur,
+                      sigmaY: blur,
+                      tileMode: drawing.TileMode.clamp,
+                    ),
+                    child: fillBox,
+                  ),
+          ),
+          _KGlassBlurScope(active: true, child: scopedChild),
+        ],
+      ),
+    );
+    if (kind == KGlassKind.menu) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            KShadow.menuContact.resolve(
+              ui.colors.shadowNeutral.withValues(
+                alpha: ui.dark
+                    ? KStateOpacity.menuContactDark
+                    : KStateOpacity.menuContactLight,
+              ),
+            ),
+            shadow,
+          ],
+        ),
+        child: clipped,
+      );
+    }
     return CustomPaint(
       painter: _OuterShadowPainter(
         radius.resolve(Directionality.of(context)),
         shadow,
       ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Stack(
-          alignment: Alignment.topLeft,
-          fit: StackFit.passthrough,
-          children: [
-            Positioned.fill(
-              child: nested
-                  ? fillBox
-                  : BackdropFilter(
-                      filter: drawing.ImageFilter.blur(
-                        sigmaX: blur,
-                        sigmaY: blur,
-                        tileMode: drawing.TileMode.clamp,
-                      ),
-                      child: fillBox,
-                    ),
-            ),
-            _KGlassBlurScope(active: true, child: scopedChild),
-          ],
-        ),
-      ),
+      child: clipped,
     );
   }
 }
@@ -484,13 +539,16 @@ class KModalScrim extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final t = progress.clamp(0.0, 1.0);
+    final nested = KGlassSurface.isNestedBlur(context);
     final barrier = ModalBarrier(
       dismissible: dismissible,
       onDismiss: onDismiss,
-      color: Color.lerp(Colors.transparent, ui.colors.scrim, t),
+      color: nested
+          ? Colors.transparent
+          : Color.lerp(Colors.transparent, ui.colors.scrim, t),
       semanticsLabel: semanticsLabel,
     );
-    if (!ui.liquid || KGlassSurface.isNestedBlur(context)) {
+    if (!ui.liquid || nested) {
       return barrier;
     }
     final sigma = KLiquid.backdropBlur * t;

@@ -32,7 +32,6 @@ class _AutofillSettingsState extends State<AutofillSettings> {
   final _enabledFocus = FocusNode();
   final _confirmation = KConfirmationController();
   bool _running = false;
-  String? _feedback;
   late AutofillView _view;
   late final StreamSubscription<void> _changes;
   late final StreamSubscription<EventView> _events;
@@ -61,10 +60,7 @@ class _AutofillSettingsState extends State<AutofillSettings> {
   Future<void> _run(Future<CommandResultView> Function() action) async {
     if (_running || _view.busy) return;
     final onBusyChanged = widget.onBusyChanged;
-    setState(() {
-      _running = true;
-      _feedback = null;
-    });
+    setState(() => _running = true);
     onBusyChanged(true);
     try {
       final reply = await action();
@@ -72,7 +68,7 @@ class _AutofillSettingsState extends State<AutofillSettings> {
       await widget.host.run(reply);
     } on Object {
       if (mounted) {
-        setState(() => _feedback = '更新自动填充设置失败');
+        KStatusToast.show(context, '更新自动填充设置失败', tone: KToastTone.error);
       }
     } finally {
       onBusyChanged(false);
@@ -114,12 +110,12 @@ class _AutofillSettingsState extends State<AutofillSettings> {
         _buildServiceSection(view, busy),
         SizedBox(height: ui.touch ? KSpace.xl : KSpace.lg),
         _buildClientsSection(view, busy),
-        if (_feedback case final message?) _AutofillFeedback(message: message),
       ],
     );
   }
 
   Widget _buildServiceSection(AutofillView view, bool busy) {
+    final ui = KUi.of(context);
     final status = busy
         ? '正在更新…'
         : view.enabled && !view.listening
@@ -141,21 +137,25 @@ class _AutofillSettingsState extends State<AutofillSettings> {
                 : (enabled) => _run(() => autofillSetEnabled(enabled: enabled)),
           ),
           if (view.issue case final issue?)
-            SettingsActionRow(
-              title: _issueText(issue),
-              actions: [
-                KButton(
-                  '重试',
-                  key: const Key('autofill-retry'),
-                  kind: KButtonKind.neutral,
-                  capsule: true,
-                  onPressed: busy
-                      ? null
-                      : () => _run(
-                          () => autofillSetEnabled(enabled: view.enabled),
-                        ),
-                ),
-              ],
+            Padding(
+              padding: ui.settingsRowPadding,
+              child: KNotice(
+                tone: KNoticeTone.error,
+                body: _issueText(issue),
+                actions: [
+                  KButton(
+                    '重试',
+                    key: const Key('autofill-retry'),
+                    kind: KButtonKind.tonal,
+                    layout: KButtonLayout.compact,
+                    onPressed: busy
+                        ? null
+                        : () => _run(
+                            () => autofillSetEnabled(enabled: view.enabled),
+                          ),
+                  ),
+                ],
+              ),
             ),
         ],
       ),
@@ -207,7 +207,6 @@ class _AndroidAutofillSettings extends StatefulWidget {
 class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
   late final AppLifecycleListener _lifecycle;
   AndroidFillStatus? _status;
-  String? _feedback;
   bool _loaded = false;
   bool _opening = false;
   int _generation = 0;
@@ -240,16 +239,12 @@ class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
     setState(() {
       _status = status;
       _loaded = true;
-      if (status?.autofillEnabled == true) _feedback = null;
     });
   }
 
   Future<void> _openSystemSettings() async {
     if (_opening) return;
-    setState(() {
-      _opening = true;
-      _feedback = null;
-    });
+    setState(() => _opening = true);
     var opened = false;
     try {
       opened = await widget.bridge.openSystemFillSettings();
@@ -257,22 +252,17 @@ class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
       opened = false;
     } finally {
       if (mounted) {
-        setState(() {
-          _opening = false;
-          if (!opened) {
-            _feedback = '无法打开，请在系统设置中开启';
-          }
-        });
+        setState(() => _opening = false);
+        if (!opened) {
+          KStatusToast.show(context, '无法打开，请在系统设置中开启', tone: KToastTone.error);
+        }
       }
     }
   }
 
   Future<void> _openChromeSettings() async {
     if (_opening) return;
-    setState(() {
-      _opening = true;
-      _feedback = null;
-    });
+    setState(() => _opening = true);
     var opened = false;
     try {
       opened = await widget.bridge.openSystemFillSettings(
@@ -283,12 +273,14 @@ class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
       opened = false;
     } finally {
       if (mounted) {
-        setState(() {
-          _opening = false;
-          if (!opened) {
-            _feedback = '无法打开 Chrome 设置，请在 Chrome 中开启“使用其他服务自动填充”';
-          }
-        });
+        setState(() => _opening = false);
+        if (!opened) {
+          KStatusToast.show(
+            context,
+            '无法打开 Chrome 设置，请在 Chrome 中开启“使用其他服务自动填充”',
+            tone: KToastTone.error,
+          );
+        }
       }
     }
   }
@@ -361,7 +353,6 @@ class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
             ],
           ),
         ),
-        if (_feedback case final message?) _AutofillFeedback(message: message),
       ],
     );
   }
@@ -410,28 +401,6 @@ class _AuthorizedBrowserRowState extends State<_AuthorizedBrowserRow> {
               : () => onRevoke(id, label, _revokeFocus),
         ),
       ],
-    );
-  }
-}
-
-class _AutofillFeedback extends StatelessWidget {
-  const _AutofillFeedback({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    return Padding(
-      key: const Key('autofill-settings-feedback'),
-      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
-      child: Semantics(
-        liveRegion: true,
-        child: Text(
-          message,
-          style: ui.style(ui.type.body, color: ui.colors.error),
-        ),
-      ),
     );
   }
 }

@@ -6,6 +6,7 @@ import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
+import 'workspace_navigation_items.dart' show kSidebarIndentCap;
 
 class DraftTagPicker extends StatefulWidget {
   const DraftTagPicker({
@@ -258,7 +259,9 @@ class _DraftGroupPickerState extends State<DraftGroupPicker> {
   );
 
   Widget _buildGroupRow(KUi ui, DraftGroupView group) => Padding(
-    padding: EdgeInsetsDirectional.only(start: group.depth * KSpace.md),
+    padding: EdgeInsetsDirectional.only(
+      start: group.depth.clamp(0, kSidebarIndentCap) * KSpace.md,
+    ),
     child: KMenuRow(
       key: Key('draft-group-${group.id}'),
       label: _labelFor(group),

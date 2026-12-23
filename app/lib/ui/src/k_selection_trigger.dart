@@ -1,8 +1,8 @@
 part of 'k_action.dart';
 
-enum KStatusTone { warning, error }
+enum KStatusTone { neutral, warning, error }
 
-/// 状态色块（如「只读」「不可用」）：tone 决定底色与文字色，圆角与内边距来自 token。
+/// 状态色块（如「只读」「不可用」「回收站」）：tone 决定底色与文字色，圆角与内边距来自 token。
 class KStatusChip extends StatelessWidget {
   const KStatusChip({
     super.key,
@@ -22,6 +22,7 @@ class KStatusChip extends StatelessWidget {
     final ui = KUi.of(context);
     final c = ui.colors;
     final (bg, fg) = switch (tone) {
+      KStatusTone.neutral => (c.neutralC, c.onNeutralC),
       KStatusTone.error => (c.roseC, c.onRoseC),
       KStatusTone.warning => (c.orangeC, c.onOrangeC),
     };
@@ -124,6 +125,7 @@ class KSelectionTrigger extends StatelessWidget {
   (Color fill, Color ink) _badgeColors(KUi ui, bool liquidTrigger) {
     final c = ui.colors;
     return switch (leadingTone) {
+      KStatusTone.neutral => (c.neutralC, c.onNeutralC),
       KStatusTone.error => (c.errorContainer, c.onErrorContainer),
       KStatusTone.warning => (c.orangeC, c.onOrangeC),
       null when liquidTrigger => (c.primary, c.onPrimary),
@@ -141,6 +143,7 @@ class KSelectionTrigger extends StatelessWidget {
         ? KIconSize.sm + KSpace.xs + chevronSize
         : chevronSize;
     final dotColor = switch (leadingTone) {
+      KStatusTone.neutral => ui.colors.onSurfaceVariant,
       KStatusTone.warning => ui.colors.orange,
       KStatusTone.error => ui.colors.error,
       null => null,
@@ -377,7 +380,7 @@ class KSelectionTrigger extends StatelessWidget {
         style == KSelectionTriggerStyle.compactField;
     final liquidTrigger = !fieldStyle && !titleStyle && ui.liquid;
     final side = fieldStyle
-        ? BorderSide(color: ui.liquid ? ui.workspaceRim : c.outlineStrong)
+        ? BorderSide(color: ui.liquid ? c.outline : c.outlineStrong)
         : liquidTrigger
         ? BorderSide(
             color: c.outline.withValues(alpha: KStateOpacity.tonalFill),

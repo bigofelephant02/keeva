@@ -171,11 +171,15 @@ void main() {
       final emptyIcon = find.byWidgetPredicate(
         (w) => w is GlyphIcon && w.glyph == Glyph.empty,
       );
+      final emptyBadge = find.ancestor(
+        of: emptyIcon,
+        matching: find.byType(Container),
+      );
       expect(
-        t.getTopLeft(emptyList).dy - t.getBottomLeft(emptyIcon).dy,
+        t.getTopLeft(emptyList).dy - t.getBottomLeft(emptyBadge.first).dy,
         KSpace.md,
       );
-      expect(t.widget<Text>(emptyList).style?.fontSize, ui.type.caption.size);
+      expect(t.widget<Text>(emptyList).style?.fontSize, ui.type.rowTitle.size);
       expect(t.widget<Text>(emptyReader).style?.fontSize, ui.type.caption.size);
       expect(pane(emptyList, listColor), findsWidgets);
       expect(pane(emptyReader, stageColor), findsWidgets);
@@ -607,7 +611,7 @@ void main() {
     expect(workspaceKey('password-mask'), findsOneWidget);
   });
 
-  testWidgets('单栏阅读页滚动视口底部停在系统手势条上方', (t) async {
+  testWidgets('单栏阅读页贴底滚动并通过底部内边距避让系统手势条', (t) async {
     t.view.padding = const FakeViewPadding(top: 32, bottom: 24);
     addTearDown(t.view.resetPadding);
     await mountWorkspace(
@@ -617,10 +621,12 @@ void main() {
       inputPlatform: TargetPlatform.android,
     );
     await tapWorkspace(t, 'entry-synthetic');
-    final listRect = t.getRect(
-      find.byKey(const PageStorageKey('reader-synthetic')),
-    );
-    expect(listRect.bottom, lessThanOrEqualTo(851 - 24));
+    final listFinder = find.byKey(const PageStorageKey('reader-synthetic'));
+    final listRect = t.getRect(listFinder);
+    expect(listRect.bottom, closeTo(851, 0.5));
+    final listPadding =
+        t.widget<ListView>(listFinder).padding! as EdgeInsetsDirectional;
+    expect(listPadding.bottom, greaterThanOrEqualTo(24));
   });
 
   testWidgets('手机抽屉打开库信息呈现底部面板且系统返回关闭面板', (t) async {

@@ -68,9 +68,6 @@ class VaultPickerTrigger extends StatelessWidget {
     final target = current;
     final needsAccess =
         target?.unavailableReason == UnavailableReasonView.permissionDenied;
-    final leadingTone = (target == null || target.unavailableReason == null)
-        ? null
-        : (needsAccess ? KStatusTone.warning : KStatusTone.error);
     final trailingBadge =
         target != null && target.sourceKind != VaultSourceKindView.local
         ? KRemoteInlineMark(
@@ -100,7 +97,6 @@ class VaultPickerTrigger extends StatelessWidget {
           ? KSelectionTriggerStyle.title
           : KSelectionTriggerStyle.picker,
       leadingGlyph: titleMode ? null : IdentityGlyph.vault,
-      leadingTone: leadingTone,
       label: label,
       tooltip: tooltip,
       wrapLabel: needsAccess,

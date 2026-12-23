@@ -194,47 +194,86 @@ class TotpPreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final c = ui.colors;
     final amount = totpRemainingSeconds(remainingMs);
+    final safePeriod = period > 0 ? period : 1;
+    final displaySeconds = amount > safePeriod ? safePeriod : amount;
+    final urgent =
+        displaySeconds > 0 && isTotpUrgent(displaySeconds, safePeriod);
     final display = formatTotpCode(code, remainingMs: remainingMs);
     const tabular = [FontFeature.tabularFigures()];
     Widget metadata(String label, String text) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: ui.style(ui.type.caption, color: ui.colors.onTealC)),
-        Text(text, style: ui.style(ui.type.body, color: ui.colors.onTealC)),
+        Text(
+          label,
+          style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+        ),
+        Text(text, style: ui.style(ui.type.body, color: c.onSurface)),
       ],
     );
     return Container(
       key: Key('$keyPrefix-preview'),
       padding: const EdgeInsets.all(KSpace.md),
       decoration: BoxDecoration(
-        color: ui.colors.tealC,
-        borderRadius: BorderRadius.circular(KRadius.control),
+        color: c.container,
+        borderRadius: BorderRadius.circular(KRadius.notice),
+        border: Border.all(color: c.outline, width: KStroke.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: KSpace.md,
+        spacing: KSpace.sm,
         children: [
           if (issuer case final name? when name.isNotEmpty)
             metadata('发行方', name),
           if (account.isNotEmpty) metadata('用户名', account),
           metadata('配置', '$digits 位 · $period 秒'),
-          Text(
-            display,
-            key: Key('$keyPrefix-code'),
-            style: ui
-                .style(KTypeTokens.totpCode, color: ui.colors.onTealC)
-                .copyWith(
-                  fontFeatures: tabular,
-                  letterSpacing: KTypeTokens.totpCodeSpacing,
-                ),
+          Divider(
+            height: KStroke.border,
+            thickness: KStroke.border,
+            color: c.outline,
           ),
-          Text(
-            amount > 0 ? '剩 $amount 秒' : '等待刷新',
-            key: Key('$keyPrefix-countdown'),
-            style: ui
-                .style(ui.type.caption, color: ui.colors.onTealC)
-                .copyWith(fontFeatures: tabular),
+          Row(
+            spacing: KSpace.sm,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: KSpace.xs,
+                  children: [
+                    Text(
+                      display,
+                      key: Key('$keyPrefix-code'),
+                      style: ui
+                          .style(
+                            KTypeTokens.totpCode,
+                            color: urgent ? c.error : c.onSurface,
+                          )
+                          .copyWith(
+                            fontFeatures: tabular,
+                            letterSpacing: KTypeTokens.totpCodeSpacing,
+                          ),
+                    ),
+                    Text(
+                      amount > 0 ? '剩 $displaySeconds 秒' : '等待刷新',
+                      key: Key('$keyPrefix-countdown'),
+                      style: ui
+                          .style(
+                            ui.type.caption,
+                            color: urgent ? c.error : c.onSurfaceVariant,
+                          )
+                          .copyWith(fontFeatures: tabular),
+                    ),
+                  ],
+                ),
+              ),
+              KTotpRing(
+                remainingSeconds: displaySeconds,
+                period: safePeriod,
+                urgent: urgent,
+                size: KControlShared.totpRingLarge,
+              ),
+            ],
           ),
         ],
       ),

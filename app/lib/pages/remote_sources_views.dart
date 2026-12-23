@@ -282,10 +282,7 @@ class RemotePanelBody extends StatelessWidget {
             controller.error != null &&
                 controller.error != RemoteErrorView.authExpired &&
                 connection != null
-            ? () => onBrowseFolder(
-                connection,
-                controller.browseForCurrentConnection?.folderPath ?? '/',
-              )
+            ? () => onBrowseFolder(connection, controller.retryBrowsePath)
             : null,
         onReauthorize: controller.error == RemoteErrorView.authExpired
             ? onReauthorizeBrowser

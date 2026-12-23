@@ -1860,13 +1860,10 @@ void main() {
           await t.tap(find.byKey(const Key('android-autofill-open-settings')));
           await t.pumpAndSettle();
 
-          final feedback = find.byKey(const Key('autofill-settings-feedback'));
-          expect(feedback, findsOneWidget);
+          final toast = find.byType(KStatusToast);
+          expect(toast, findsOneWidget);
           expect(
-            find.descendant(
-              of: feedback,
-              matching: find.text('无法打开，请在系统设置中开启'),
-            ),
+            find.descendant(of: toast, matching: find.text('无法打开，请在系统设置中开启')),
             findsOneWidget,
           );
           final button = t.widget<KButton>(
@@ -1875,10 +1872,15 @@ void main() {
           expect(button.busy, isFalse);
           expect(button.onPressed, isNotNull);
 
+          // Dismiss the transient toast before retrying.
+          await t.tap(find.byKey(const Key('k-toast-close')));
+          await t.pumpAndSettle();
+          expect(toast, findsNothing);
+
           openResult = true;
           await t.tap(find.byKey(const Key('android-autofill-open-settings')));
           await t.pumpAndSettle();
-          expect(feedback, findsNothing);
+          expect(toast, findsNothing);
         },
         variant: TargetPlatformVariant.only(TargetPlatform.android),
       );

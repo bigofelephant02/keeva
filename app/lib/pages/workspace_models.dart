@@ -29,6 +29,7 @@ class WorkspaceListModel {
     this.query = '',
     this.undoState,
     this.refreshToken,
+    this.offlineCache = false,
     this.clock,
   });
 
@@ -49,6 +50,7 @@ class WorkspaceListModel {
   final String query;
   final StructureUndoStateView? undoState;
   final Object? refreshToken;
+  final bool offlineCache;
   final DateTime Function()? clock;
 }
 
@@ -86,6 +88,7 @@ class WorkspaceListActions {
     required this.onOpenStructure,
     required this.onSubmitUndo,
     required this.onRetry,
+    this.onReloadLatest,
   });
 
   final VoidCallback onOpenDrawer;
@@ -103,6 +106,7 @@ class WorkspaceListActions {
   final void Function(BigInt reference, StructureUndoDirectionView direction)
   onSubmitUndo;
   final VoidCallback onRetry;
+  final VoidCallback? onReloadLatest;
 }
 
 @immutable

@@ -225,7 +225,12 @@ class WorkspaceTransferController extends ChangeNotifier {
         refreshStatus();
         for (final event in events) {
           if (event case EventView_ImportFailed(:final error)) {
-            onToast(transferFailureText(error), KToastTone.error);
+            final shownInline =
+                _status?.importPhase is ImportPhaseView_NeedsCredentials &&
+                resolveCredentialsError().$1 != null;
+            if (!shownInline) {
+              onToast(transferFailureText(error), KToastTone.error);
+            }
             break;
           }
         }
@@ -380,6 +385,8 @@ class WorkspaceTransferController extends ChangeNotifier {
       onFinally: () {
         _exportingFormat = null;
         refreshStatus();
+        notifyListeners();
+        _syncBusy();
       },
     );
   }

@@ -7,6 +7,7 @@ import '../host/effect_host.dart';
 import '../src/rust/api/passkey.dart';
 import '../src/rust/api/ui.dart';
 import '../theme/theme.dart';
+import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'passkey_flow_views.dart';
 
@@ -117,6 +118,7 @@ class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
   late final StreamSubscription<void> _updates;
   bool _busy = false;
   bool _closed = false;
+  String? _inlineError;
 
   bool get _saving => _view.phase is WebPasskeyCreatePhaseView_Saving;
 
@@ -163,22 +165,21 @@ class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
     bool leave = false,
   }) async {
     if (_busy || _closed) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _inlineError = null;
+    });
     try {
       final reply = action();
       if (!leave) _reload();
       await widget.host.run(reply);
     } on PasskeySessionErrorView catch (error) {
       if (mounted) {
-        KStatusToast.show(
-          context,
-          passkeySessionErrorText(error),
-          tone: KToastTone.error,
-        );
+        setState(() => _inlineError = passkeySessionErrorText(error));
       }
     } on Object {
       if (mounted) {
-        KStatusToast.show(context, '操作失败，请重试', tone: KToastTone.error);
+        setState(() => _inlineError = '操作失败，请重试');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -249,30 +250,64 @@ class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
     final panel = active
         ? KDialogShell(
             key: const Key('web-passkey-create-active'),
-            subtitle: Text(_view.originLabel, style: ui.style(ui.type.caption)),
-            showClose: false,
+            title: '创建通行密钥',
+            subtitle: Text(
+              _view.originLabel,
+              style: ui.style(
+                ui.type.caption,
+                color: ui.colors.onSurfaceVariant,
+              ),
+            ),
+            showClose: true,
+            closeKey: const Key('autofill-cancel'),
+            onClose: _saving ? null : _dismiss,
             scrollable: false,
             expandBody: true,
             bodyPadding: EdgeInsets.zero,
             maxWidth: KLayout.editorMax,
-            child: PasskeyCreateFlowView(
-              key: _flowKey,
-              preview: _preview,
-              busy: _busy || _saving,
-              saving: _saving,
-              onCancel: _dismiss,
-              onConfirmExisting: (candidate, overwrite) => _confirm(
-                PasskeyCreateTargetInput.existing(entryId: candidate.entryId),
-                overwrite,
-              ),
-              onConfirmNewLogin: (title, username, url) => _confirm(
-                PasskeyCreateTargetInput.newLogin(
-                  title: title,
-                  username: username,
-                  url: url,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_inlineError case final message?)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      KSpace.lg,
+                      KSpace.sm,
+                      KSpace.lg,
+                      0,
+                    ),
+                    child: KNotice(
+                      key: const Key('web-passkey-inline-error'),
+                      tone: KNoticeTone.error,
+                      body: message,
+                    ),
+                  ),
+                Expanded(
+                  child: PasskeyCreateFlowView(
+                    key: _flowKey,
+                    preview: _preview,
+                    embedded: true,
+                    busy: _busy || _saving,
+                    saving: _saving,
+                    onCancel: _dismiss,
+                    onConfirmExisting: (candidate, overwrite) => _confirm(
+                      PasskeyCreateTargetInput.existing(
+                        entryId: candidate.entryId,
+                      ),
+                      overwrite,
+                    ),
+                    onConfirmNewLogin: (title, username, url) => _confirm(
+                      PasskeyCreateTargetInput.newLogin(
+                        title: title,
+                        username: username,
+                        url: url,
+                      ),
+                      false,
+                    ),
+                  ),
                 ),
-                false,
-              ),
+              ],
             ),
           )
         : KDialogShell(
@@ -281,19 +316,44 @@ class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
                 ? '已保存通行密钥'
                 : '未完成通行密钥注册',
             showClose: false,
+            onClose: _busy ? null : _dismiss,
             footer: KButton(
               _view.phase is WebPasskeyCreatePhaseView_Completed ? '完成' : '关闭',
               key: const Key('web-passkey-create-dismiss'),
+              kind: KButtonKind.primary,
+              capsule: true,
               onPressed: _busy ? null : _dismiss,
             ),
-            child: Text(switch (_view.phase) {
-              WebPasskeyCreatePhaseView_Completed() => '通行密钥已保存到密码库',
-              WebPasskeyCreatePhaseView_ReadbackUncertain() =>
-                '无法确认保存结果，未向网站返回注册结果，请返回密码库检查是否已保存',
-              WebPasskeyCreatePhaseView_Failed(:final error) =>
-                passkeySessionErrorText(error),
-              _ => '',
-            }, style: ui.style(ui.type.rowTitle)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: KSpace.sm,
+              children: [
+                if (_inlineError case final message?)
+                  KNotice(
+                    key: const Key('web-passkey-inline-error'),
+                    tone: KNoticeTone.error,
+                    body: message,
+                  ),
+                switch (_view.phase) {
+                  WebPasskeyCreatePhaseView_Completed() => KNotice(
+                    tone: KNoticeTone.info,
+                    glyph: Glyph.check,
+                    body: '通行密钥已保存到密码库',
+                  ),
+                  WebPasskeyCreatePhaseView_ReadbackUncertain() =>
+                    const KNotice(
+                      tone: KNoticeTone.warning,
+                      body: '无法确认保存结果，未向网站返回注册结果，请返回密码库检查是否已保存',
+                    ),
+                  WebPasskeyCreatePhaseView_Failed(:final error) => KNotice(
+                    tone: KNoticeTone.error,
+                    body: passkeySessionErrorText(error),
+                  ),
+                  _ => const SizedBox.shrink(),
+                },
+              ],
+            ),
           );
     return PopScope<void>(
       canPop: false,

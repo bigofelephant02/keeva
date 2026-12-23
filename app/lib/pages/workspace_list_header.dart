@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/workspace.dart';
@@ -27,31 +29,13 @@ class WorkspaceListHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showDesktopAddTotp =
-        !model.compact &&
-        model.scope.kind == ScopeKindView.totp &&
-        model.canWrite &&
-        actions.onBeginNewTotp != null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildHeadingRow(context),
-        if (showDesktopAddTotp) ...[
-          const SizedBox(height: KSpace.sm),
-          KButton(
-            '添加验证码',
-            key: const Key('workspace-add-totp'),
-            focusNode: controls.newEntryFocus,
-            glyph: Glyph.plus,
-            kind: KButtonKind.tonal,
-            invertOnHover: true,
-            layout: KButtonLayout.form,
-            onPressed: actions.onBeginNewTotp,
-          ),
-        ],
         if (!inRecycle) ...[
-          SizedBox(height: showDesktopAddTotp ? KSpace.sm : KSpace.lg),
+          const SizedBox(height: KSpace.lg),
           _buildSearchSortRow(context),
         ],
       ],
@@ -64,6 +48,57 @@ class WorkspaceListHeader extends StatelessWidget {
     final scope = model.scope;
     final compact = model.compact;
     final empty = page == null || (page.groups.isEmpty && page.entries.isEmpty);
+    final drilled = compact && model.canAscend;
+    final trailingActions = <Widget>[
+      if (drilled)
+        KIconAction(
+          key: const Key('workspace-drawer'),
+          style: KIconActionStyle.liquidToolbar,
+          focusNode: controls.drawerFocus,
+          glyph: Glyph.menu,
+          label: '打开菜单',
+          onPressed: actions.onOpenDrawer,
+        ),
+      ..._buildHistoryActions(compact),
+      ?_buildStructureAction(scope, page),
+      ?_buildPrimaryAction(empty, compact, scope),
+    ];
+    if (drilled) {
+      final trailingReserve =
+          trailingActions.length * ui.actionExtent +
+          math.max(0, trailingActions.length - 1) * KSpace.sm;
+      final sideReserve =
+          math.max(ui.actionExtent, trailingReserve) + KSpace.sm;
+      return ConstrainedBox(
+        key: const Key('workspace-list-heading'),
+        constraints: BoxConstraints(
+          minWidth: double.infinity,
+          minHeight: ui.actionExtent,
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: sideReserve),
+              child: _buildTitleText(ui, centered: true),
+            ),
+            PositionedDirectional(
+              start: 0,
+              child: KPageHeader.opticalLeading(child: _buildLeadingAction()),
+            ),
+            if (trailingActions.isNotEmpty)
+              PositionedDirectional(
+                end: 0,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: KSpace.sm,
+                  children: trailingActions,
+                ),
+              ),
+          ],
+        ),
+      );
+    }
     return ConstrainedBox(
       key: const Key('workspace-list-heading'),
       constraints: BoxConstraints(minHeight: ui.actionExtent),
@@ -72,18 +107,7 @@ class WorkspaceListHeader extends StatelessWidget {
         children: [
           _buildLeadingAction(),
           Expanded(child: _buildTitleText(ui)),
-          if (compact && model.canAscend)
-            KIconAction(
-              key: const Key('workspace-drawer'),
-              style: KIconActionStyle.liquidToolbar,
-              focusNode: controls.drawerFocus,
-              glyph: Glyph.menu,
-              label: '打开菜单',
-              onPressed: actions.onOpenDrawer,
-            ),
-          ..._buildHistoryActions(compact),
-          ?_buildStructureAction(scope, page),
-          ?_buildPrimaryAction(empty, compact, scope),
+          ...trailingActions,
         ],
       ),
     );
@@ -94,7 +118,7 @@ class WorkspaceListHeader extends StatelessWidget {
     if (compact && model.canAscend) {
       return KIconAction(
         key: const Key('workspace-back'),
-        style: KIconActionStyle.liquidToolbar,
+        style: KIconActionStyle.standard,
         glyph: Glyph.back,
         label: '返回',
         onPressed: actions.onBack,
@@ -116,13 +140,58 @@ class WorkspaceListHeader extends StatelessWidget {
     );
   }
 
-  Widget _buildTitleText(KUi ui) {
+  Widget _buildOfflinePill(KUi ui) {
+    final c = ui.colors;
+    return KMenuAnchor(
+      outerWidth: KPopover.infoWidth,
+      menuChildren: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: KSpace.sm,
+            vertical: KSpace.xs,
+          ),
+          child: Text(
+            '离线缓存（只读）\n无法连接远端，暂不可编辑',
+            style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+          ),
+        ),
+        KMenuRow(
+          key: const Key('offline-pill-retry'),
+          label: '重试连接',
+          leading: const GlyphIcon(Glyph.refresh),
+          onPressed: actions.onReloadLatest ?? actions.onRetry,
+        ),
+      ],
+      builder: (_, menu) => Semantics(
+        button: true,
+        label: '离线只读，查看说明或重试连接',
+        child: ExcludeSemantics(
+          child: GestureDetector(
+            key: const Key('offline-pill'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => menu.isOpen ? menu.close() : menu.open(),
+            child: KStatusChip(
+              label: '离线',
+              tone: KStatusTone.warning,
+              glyph: Glyph.wifiOff,
+              pill: true,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTitleText(KUi ui, {bool centered = false}) {
     final c = ui.colors;
     final recycledGroup =
         model.compact && inRecycle && model.scope.kind == ScopeKindView.group;
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
+      mainAxisSize: centered ? MainAxisSize.min : MainAxisSize.max,
+      mainAxisAlignment: centered
+          ? MainAxisAlignment.center
+          : MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       spacing: KSpace.related,
       children: [
         if (recycledGroup)
@@ -145,6 +214,7 @@ class WorkspaceListHeader extends StatelessWidget {
                       .copyWith(fontWeight: KTypeTokens.semibold),
           ),
         ),
+        if (model.offlineCache) _buildOfflinePill(ui),
       ],
     );
   }
@@ -197,8 +267,23 @@ class WorkspaceListHeader extends StatelessWidget {
 
   Widget? _buildPrimaryAction(bool empty, bool compact, BrowseScopeView scope) {
     if (scope.kind == ScopeKindView.totp) {
-      if (!compact || !model.canWrite || actions.onBeginNewTotp == null) {
+      if (!model.canWrite || actions.onBeginNewTotp == null) {
         return null;
+      }
+      if (!compact) {
+        return KTooltip(
+          message: '添加验证码',
+          child: KButton(
+            '添加',
+            key: const Key('workspace-add-totp'),
+            focusNode: controls.newEntryFocus,
+            glyph: Glyph.plus,
+            kind: KButtonKind.tonal,
+            invertOnHover: true,
+            layout: KButtonLayout.compact,
+            onPressed: actions.onBeginNewTotp,
+          ),
+        );
       }
       return KIconAction(
         key: const Key('workspace-add-totp'),

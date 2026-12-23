@@ -1,7 +1,6 @@
 import 'dart:async' show FutureOr, unawaited;
 
 import '../src/rust/api/access.dart';
-import '../src/rust/api/vault.dart' show UnavailableReasonView;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -557,7 +556,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     final unavailableReason = recovery?.reason ?? current?.unavailableReason;
     final unavailable = current != null && unavailableReason != null;
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-    final keyboardOpen = View.of(context).viewInsets.bottom > 0;
+    final keyboardOpen = KAmbientCanvas.viewInsetsBottomOf(context) > 0;
     return KAccessStage(
       reserveKeyboardToast: true,
       reserveTopAction: ui.touch,
@@ -575,26 +574,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           else ...[
             SizedBox(height: compact ? KSpace.md : KSpace.formAction),
             _buildPicker(current),
-            if (unavailable) ...[
-              const SizedBox(height: KSpace.xs),
-              Center(
-                child: KStatusChip(
-                  key: const Key('unavailable-heading'),
-                  label: unavailableCopy(unavailableReason).heading,
-                  tone:
-                      unavailableReason ==
-                          UnavailableReasonView.permissionDenied
-                      ? KStatusTone.warning
-                      : KStatusTone.error,
-                  glyph:
-                      unavailableReason ==
-                          UnavailableReasonView.permissionDenied
-                      ? Glyph.lock
-                      : Glyph.info,
-                  pill: true,
-                ),
-              ),
-            ],
             SizedBox(height: compact && keyboardOpen ? KSpace.md : KSpace.xl),
             if (unavailable)
               AccessRecoveryCard(

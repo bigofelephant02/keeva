@@ -65,6 +65,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   MaterialPageRoute<void>? _settingsRoute;
   GlobalKey<AppSettingsPageState>? _settingsPageKey;
   bool? _isCurrentRoute;
+  bool _introPlayed = false;
 
   @override
   void initState() {
@@ -362,6 +363,10 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
           event,
           remoteTaskOpen: _coordinator.remoteTaskOpen,
           showCopyToast: _coordinator.shouldShowCopyToast(_activeWorkspace),
+          showingRecovery:
+              !_coordinator.isUnlocked &&
+              (_coordinator.access.recovery != null ||
+                  _coordinator.access.target?.unavailableReason != null),
         );
     }
   }
@@ -499,6 +504,9 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
         onCancel: _coordinator.cancelCreate,
       );
     }
+    if (!_introPlayed && _coordinator.isUnlocked) {
+      _introPlayed = true;
+    }
     return UnlockPage(
       key: _coordinator.unlockFormKey,
       view: view,
@@ -512,7 +520,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       onReauthorizeWebdav: (id) => _remoteSources(reauthorizeConnectionId: id),
       onCreate: () => _coordinator.openCreate(),
       topActions: _buildUnlockTopActions(ui),
-      skipSplashHold: widget.host.isReattach,
+      skipSplashHold: widget.host.isReattach || _introPlayed,
     );
   }
 

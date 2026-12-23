@@ -57,7 +57,7 @@ WebTotpBindView _bind(
   period: 30,
   currentCode: '482619',
   validUntilMs: PlatformInt64Util.from(
-    DateTime.now().millisecondsSinceEpoch + 3600000,
+    DateTime.now().millisecondsSinceEpoch + 22000,
   ),
   prefillTitle: 'Beacon',
   prefillUsername: 'demo@beacon.example',
@@ -124,7 +124,11 @@ void main() {
             api,
             size: size,
             theme: theme,
+            settle: state != 'saving',
           );
+          if (state == 'saving') {
+            await t.pump(const Duration(milliseconds: 120));
+          }
           await capture(
             t,
             boundary,
@@ -156,6 +160,7 @@ void main() {
             preview: totpPreview(
               issuer: 'Beacon',
               account: 'demo@beacon.example',
+              validUntilMs: DateTime.now().millisecondsSinceEpoch + 22000,
             ),
           ),
         );
@@ -184,8 +189,11 @@ void main() {
           await tapWorkspace(t, 'workspace-totp-paste');
         } else {
           // The phone layout has no clipboard button. Use manual input.
-          api.totpManualPreview = () =>
-              totpPreview(issuer: 'Beacon', account: 'demo@beacon.example');
+          api.totpManualPreview = () => totpPreview(
+            issuer: 'Beacon',
+            account: 'demo@beacon.example',
+            validUntilMs: DateTime.now().millisecondsSinceEpoch + 22000,
+          );
           await tapWorkspace(t, 'workspace-totp-manual');
           await t.enterText(
             find.descendant(

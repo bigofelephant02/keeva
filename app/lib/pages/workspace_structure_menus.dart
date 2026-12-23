@@ -66,7 +66,7 @@ class StructureMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) => KMenuAnchor(
     outerWidth: KPopover.contextWidth,
-    alignEnd: true,
+    alignEnd: child == null,
     adaptiveSheet: true,
     sheetTitle: '操作',
     menuChildren: items,
@@ -88,6 +88,9 @@ class StructureMenu extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onSecondaryTapUp: (event) => menu.open(position: event.localPosition),
+          onLongPressStart: KUi.of(context).touch
+              ? (event) => menu.open(position: event.localPosition)
+              : null,
           child: row,
         ),
       );

@@ -148,6 +148,7 @@ class WorkspaceBrowseCoordinator {
       _store.onNotify();
     } on OpenErrorView catch (error) {
       _store.error = error;
+      _store.showDetail = false;
       _store.onNotify();
     }
   }

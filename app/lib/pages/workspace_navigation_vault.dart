@@ -27,7 +27,6 @@ class WorkspaceNavigationVaultIdentity extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final c = ui.colors;
     final target = vault;
     final label = target == null
         ? '密码库'
@@ -64,9 +63,13 @@ class WorkspaceNavigationVaultIdentity extends StatelessWidget {
                 style: ui.style(KTypeTokens.workspaceVaultTitle),
               ),
               if (readOnly)
-                Text(
-                  '只读',
-                  style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+                const Padding(
+                  padding: EdgeInsets.only(top: KSpace.xs),
+                  child: KStatusChip(
+                    label: '只读',
+                    tone: KStatusTone.warning,
+                    pill: true,
+                  ),
                 ),
             ],
           ),
@@ -114,7 +117,7 @@ class _VaultBrandMark extends StatelessWidget {
                 excludeFromSemantics: true,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: c.blueC,
+                    color: c.orangeC,
                     borderRadius: BorderRadius.circular(KRadius.chip),
                     border: Border.all(color: c.container),
                   ),
@@ -124,7 +127,7 @@ class _VaultBrandMark extends StatelessWidget {
                       IdentityGlyph.lock,
                       key: const Key('workspace-vault-read-only'),
                       size: KIconSize.sm,
-                      color: c.onBlueC,
+                      color: c.onOrangeC,
                     ),
                   ),
                 ),

@@ -127,7 +127,7 @@ class KUi {
     final alpha = pressed
         ? KStateOpacity.pressed
         : hovered
-        ? KStateOpacity.hover
+        ? (dark ? KStateOpacity.hoverDark : KStateOpacity.hover)
         : 0.0;
     if (alpha == 0) return base;
     return Color.alphaBlend(foreground.withValues(alpha: alpha), base);

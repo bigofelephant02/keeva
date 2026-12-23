@@ -122,7 +122,7 @@ class WebdavFormView extends StatelessWidget {
     );
   }
 
-  List<Widget> _connectionFields() => [
+  List<Widget> _connectionFields(KUi ui) => [
     KField(
       label: '连接名称',
       hint: '例如 我的 WebDAV',
@@ -132,7 +132,7 @@ class WebdavFormView extends StatelessWidget {
       reserveValidationSpace: false,
       error: error == RemoteErrorView.invalidConnection ? '请检查连接名称' : null,
       enabled: !busy,
-      autofocus: true,
+      autofocus: !ui.touch,
       onSubmitted: (_) => urlFocus?.requestFocus(),
     ),
     const SizedBox(height: KSpace.fieldGap),
@@ -154,7 +154,7 @@ class WebdavFormView extends StatelessWidget {
     const SizedBox(height: KSpace.fieldGap),
   ];
 
-  List<Widget> _credentialFields() {
+  List<Widget> _credentialFields(KUi ui) {
     final credentialError = error == RemoteErrorView.authExpired
         ? '请检查用户名和密码'
         : reauthorizing && error == RemoteErrorView.invalidConnection
@@ -168,7 +168,7 @@ class WebdavFormView extends StatelessWidget {
         controller: usernameController,
         reserveValidationSpace: false,
         enabled: !busy,
-        autofocus: reauthorizing,
+        autofocus: !ui.touch && reauthorizing,
         onSubmitted: (_) => passwordFocus?.requestFocus(),
       ),
       const SizedBox(height: KSpace.fieldGap),
@@ -203,12 +203,12 @@ class WebdavFormView extends StatelessWidget {
     _ => false,
   };
 
-  Widget _formFields() => Column(
+  Widget _formFields(KUi ui) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (!reauthorizing) ..._connectionFields(),
-      ..._credentialFields(),
+      if (!reauthorizing) ..._connectionFields(ui),
+      ..._credentialFields(ui),
       if (error != null && !_hasFieldError) ...[
         const SizedBox(height: KSpace.fieldGap),
         KRemoteStatus(message: remoteErrorText(error!)),
@@ -252,7 +252,7 @@ class WebdavFormView extends StatelessWidget {
   Widget build(BuildContext context) {
     if (networkRecovery) return _networkRecoveryView();
     final ui = KUi.of(context);
-    final fields = _formFields();
+    final fields = _formFields(ui);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -282,7 +282,10 @@ class WebdavFormView extends StatelessWidget {
           key: const Key('webdav-submit'),
           kind: KButtonKind.primary,
           layout: KButtonLayout.form,
-          busy: busy,
+          busy:
+              busy &&
+              busyKind != RemoteBusyKind.submitWebdav &&
+              busyKind != RemoteBusyKind.reauthorizeWebdav,
           onPressed: busy ? null : onSubmit,
         ),
         if (!compact || showCompactCancel) ...[

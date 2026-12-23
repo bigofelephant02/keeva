@@ -53,14 +53,11 @@ class KIconAction extends StatelessWidget {
 
   (Color ink, Color fill) _baseColors(KUi ui, {required bool starred}) {
     final c = ui.colors;
-    final generator = glyph == Glyph.passwordGenerate;
     final toolbar = style == KIconActionStyle.liquidToolbar;
     final ink = onPressed == null
         ? ui.disabled
         : starred
         ? c.favorite
-        : generator
-        ? c.teal
         : selected
         ? c.onPrimaryContainer
         : c.onSurfaceVariant;
@@ -210,6 +207,17 @@ class KIconAction extends StatelessWidget {
       highlight: appearance.highlight,
       removing: appearance.removing,
     );
+    final opticalBack =
+        style == KIconActionStyle.standard &&
+        glyph == Glyph.back &&
+        KPageHeader.isOpticalLeading(ui.context);
+    final compensate = (target - iconSize) / 2;
+    final paintedGlyph = GlyphIcon(
+      glyph,
+      size: iconSize,
+      color: appearance.foreground,
+      filled: starred,
+    );
     final face = _surface(
       ui: ui,
       fill: appearance.background,
@@ -226,12 +234,12 @@ class KIconAction extends StatelessWidget {
       child: SizedBox.square(
         dimension: faceSize,
         child: Center(
-          child: GlyphIcon(
-            glyph,
-            size: iconSize,
-            color: appearance.foreground,
-            filled: starred,
-          ),
+          child: opticalBack
+              ? Transform.translate(
+                  offset: Offset(-compensate, 0),
+                  child: paintedGlyph,
+                )
+              : paintedGlyph,
         ),
       ),
     );

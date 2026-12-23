@@ -483,7 +483,7 @@ void main() {
     expect(api.totpConfirmations.single.candidate, candidateA);
   });
 
-  testWidgets('W-02 单次识别失败只显示一个 Toast，不移动来源操作', (t) async {
+  testWidgets('W-02 单次识别失败只显示弹窗内 KNotice，不弹浮层 Toast，保留来源操作可用', (t) async {
     const failure = TotpSetupStatusView.failed(
       source: TotpSetupSourceView.clipboardImage,
       error: TotpSetupErrorView.multipleQrCodes,
@@ -497,19 +497,21 @@ void main() {
       ],
     );
     await openSetup(t);
-    final before = t.getRect(workspaceKey('workspace-totp-dropzone'));
-    final actionBefore = t.getRect(workspaceKey('workspace-totp-screen'));
     await tapWorkspace(t, 'workspace-totp-paste');
-    expect(find.byType(KStatusToast), findsOneWidget);
+    expect(find.byType(KStatusToast), findsNothing);
+    expect(workspaceKey('workspace-totp-inline-error'), findsOneWidget);
     expect(
-      t.widget<KStatusToast>(find.byType(KStatusToast)).tone,
-      KToastTone.error,
+      t.widget<KNotice>(workspaceKey('workspace-totp-inline-error')).tone,
+      KNoticeTone.error,
     );
-    expect(t.getRect(workspaceKey('workspace-totp-dropzone')), before);
-    expect(t.getRect(workspaceKey('workspace-totp-screen')), actionBefore);
+    expect(
+      t.widget<KButton>(workspaceKey('workspace-totp-screen')).onPressed,
+      isNotNull,
+    );
     expect(api.totpConfirmations, isEmpty);
     await tapWorkspace(t, 'workspace-totp-close');
     expect(find.byType(KStatusToast), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('W-02 屏幕权限失败使用橙色卡，保留其他来源操作', (t) async {
@@ -522,7 +524,11 @@ void main() {
     await openSetup(t);
     await tapWorkspace(t, 'workspace-totp-screen');
     final card = workspaceKey('workspace-totp-permission');
-    final decoration = t.widget<Container>(card).decoration! as BoxDecoration;
+    expect(t.widget<KNotice>(card).tone, KNoticeTone.warning);
+    final box = find
+        .descendant(of: card, matching: find.byType(DecoratedBox))
+        .first;
+    final decoration = t.widget<DecoratedBox>(box).decoration as BoxDecoration;
     final colors = KUi.of(t.element(card)).colors;
     expect(decoration.color, colors.orangeC);
     expect(find.byType(KStatusToast), findsNothing);
@@ -874,28 +880,32 @@ void main() {
       );
       await t.pumpAndSettle();
 
-      // Show error toast, then advance revision to trigger didUpdateWidget while toast is visible.
+      // Show inline error notice, then advance revision to trigger didUpdateWidget while visible.
       await tapWorkspace(t, 'workspace-totp-paste');
-      expect(find.byType(KStatusToast), findsOneWidget);
+      expect(find.byType(KStatusToast), findsNothing);
+      expect(workspaceKey('workspace-totp-inline-error'), findsOneWidget);
 
       host.runPhases.clear();
       revision.value = 'fixture-revision-1';
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       expect(find.byType(KStatusToast), findsNothing);
+      expect(workspaceKey('workspace-totp-inline-error'), findsNothing);
       expect(api.totpCancellations, ['fixture-session']);
       expect(host.runPhases, isNotEmpty);
       expect(host.runPhases.last, isNot(SchedulerPhase.persistentCallbacks));
 
-      // Show error toast again, then enter manual mode (_enterManual):
-      // toast must dismiss and Rust cancel must still execute cleanly.
+      // Show inline error again, then enter manual mode (_enterManual):
+      // inline error must clear and Rust cancel must still execute cleanly.
       api.totpCancellations.clear();
       await tapWorkspace(t, 'workspace-totp-paste');
-      expect(find.byType(KStatusToast), findsOneWidget);
+      expect(find.byType(KStatusToast), findsNothing);
+      expect(workspaceKey('workspace-totp-inline-error'), findsOneWidget);
 
       await tapWorkspace(t, 'workspace-totp-manual');
       expect(t.takeException(), isNull);
       expect(find.byType(KStatusToast), findsNothing);
+      expect(workspaceKey('workspace-totp-inline-error'), findsNothing);
       expect(
         find.byKey(const Key('workspace-draft-prompt-input')),
         findsOneWidget,

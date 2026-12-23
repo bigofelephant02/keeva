@@ -5,6 +5,7 @@ import '../../theme/theme.dart';
 import '../glyphs.dart';
 import 'k_action.dart';
 import 'k_context.dart';
+import 'k_notice.dart';
 import 'k_tooltip.dart';
 
 String sourceKindLabel(VaultSourceKindView kind) => switch (kind) {
@@ -147,6 +148,7 @@ class KRemoteStatus extends StatelessWidget {
     super.key,
     required this.message,
     this.error = true,
+    this.tone,
     this.loading = false,
     this.actionLabel,
     this.actionKey,
@@ -154,6 +156,7 @@ class KRemoteStatus extends StatelessWidget {
   });
   final String message;
   final bool error;
+  final KNoticeTone? tone;
   final bool loading;
   final String? actionLabel;
   final Key? actionKey;
@@ -161,92 +164,25 @@ class KRemoteStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    final style = ui.style(
-      ui.type.control,
-      color: error ? ui.colors.onErrorContainer : ui.colors.onSurfaceVariant,
-    );
-    final body = loading
-        ? Row(
-            spacing: KSpace.sm,
-            children: [
-              KSpinner(color: ui.colors.primary),
-              Expanded(child: Text(message, style: style)),
-            ],
-          )
-        : Text(message, style: style);
+    final resolvedTone =
+        tone ?? (error ? KNoticeTone.error : KNoticeTone.neutral);
     final hasAction = actionLabel != null && onAction != null;
-    return Semantics(
+    return KNotice(
+      tone: resolvedTone,
+      body: message,
+      loading: loading,
       liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.all(KSpace.md),
-        decoration: BoxDecoration(
-          color: error ? ui.colors.errorContainer : ui.colors.containerHigh,
-          borderRadius: BorderRadius.circular(KRadius.control),
-        ),
-        child: hasAction
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: KSpace.sm,
-                children: [
-                  body,
-                  KButton(
-                    actionLabel!,
-                    key: actionKey,
-                    kind: KButtonKind.tonal,
-                    layout: KButtonLayout.compact,
-                    onPressed: onAction,
-                  ),
-                ],
-              )
-            : body,
-      ),
-    );
-  }
-}
-
-class KOfflineCacheBanner extends StatelessWidget {
-  const KOfflineCacheBanner({super.key, this.onRetry});
-
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.all(KSpace.md),
-        decoration: BoxDecoration(
-          color: ui.colors.orangeC,
-          borderRadius: BorderRadius.circular(KRadius.control),
-        ),
-        child: Row(
-          spacing: KSpace.sm,
-          children: [
-            GlyphIcon(
-              Glyph.wifiOff,
-              size: ui.metrics.icon,
-              color: ui.colors.onOrangeC,
-            ),
-            Expanded(
-              child: Text(
-                '离线缓存（只读）· 无法连接远端，暂不可编辑',
-                style: ui.style(ui.type.control, color: ui.colors.onOrangeC),
-              ),
-            ),
-            if (onRetry case final retry?)
+      actions: hasAction
+          ? [
               KButton(
-                '重试连接',
-                key: const Key('offline-banner-retry'),
-                kind: KButtonKind.orangeTonal,
+                actionLabel!,
+                key: actionKey,
+                kind: KButtonKind.tonal,
                 layout: KButtonLayout.compact,
-                onPressed: retry,
+                onPressed: onAction,
               ),
-          ],
-        ),
-      ),
+            ]
+          : const [],
     );
   }
 }

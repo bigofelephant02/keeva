@@ -9,6 +9,7 @@ part 'glyphs.g.dart';
 sealed class _Fill {
   const _Fill();
   void drawFill(Canvas canvas, Paint paint, Color color, Rect bounds);
+  void drawOutline(Canvas canvas, Paint paint, Color color);
 }
 
 /// SVG 组的不透明度在所有子路径合成后应用。
@@ -25,6 +26,13 @@ class _FillGroup extends _Fill {
     }
     canvas.restore();
   }
+
+  @override
+  void drawOutline(Canvas canvas, Paint paint, Color color) {
+    for (final child in children) {
+      child.drawOutline(canvas, paint, color);
+    }
+  }
 }
 
 sealed class _Shape extends _Fill {
@@ -35,6 +43,12 @@ sealed class _Shape extends _Fill {
 
   @override
   void drawFill(Canvas canvas, Paint paint, Color color, Rect bounds) {
+    paint.color = color.withValues(alpha: color.a * opacity);
+    canvas.drawPath(path(), paint);
+  }
+
+  @override
+  void drawOutline(Canvas canvas, Paint paint, Color color) {
     paint.color = color.withValues(alpha: color.a * opacity);
     canvas.drawPath(path(), paint);
   }
@@ -105,6 +119,7 @@ class GlyphIcon extends StatelessWidget {
               theme.color ??
               Theme.of(context).colorScheme.onSurfaceVariant,
           filled: filled,
+          outlineWhenUnfilled: glyph == Glyph.star,
         ),
       ),
     );
@@ -146,13 +161,20 @@ String entryMonogram(String title) =>
     _letterOrNumber.firstMatch(title)?.group(0)?.toUpperCase() ?? '';
 
 class _GlyphPainter extends CustomPainter {
-  _GlyphPainter(this.def, this.color, {this.filled = false});
+  _GlyphPainter(
+    this.def,
+    this.color, {
+    this.filled = false,
+    this.outlineWhenUnfilled = false,
+  });
   final _GlyphDef def;
   final Color color;
   final bool filled;
+  final bool outlineWhenUnfilled;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
     canvas.scale(size.width / def.viewBox, size.height / def.viewBox);
     final stroke = Paint()
       ..style = PaintingStyle.stroke
@@ -168,6 +190,18 @@ class _GlyphPainter extends CustomPainter {
           s.width ?? (filled ? KIconSize.fallbackStroke : KIconSize.stroke);
       canvas.drawPath(path, stroke);
     }
+    final drawAsOutline =
+        outlineWhenUnfilled &&
+        !filled &&
+        def.stroke.isEmpty &&
+        def.fill.isNotEmpty;
+    if (drawAsOutline) {
+      stroke.strokeWidth = KIconSize.stroke * (def.viewBox / KIconSize.md);
+      for (final shape in def.fill) {
+        shape.drawOutline(canvas, stroke, color);
+      }
+      return;
+    }
     for (final shape in def.fill) {
       shape.drawFill(canvas, fill, color, bounds);
     }
@@ -175,7 +209,10 @@ class _GlyphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GlyphPainter old) =>
-      old.def != def || old.color != color || old.filled != filled;
+      old.def != def ||
+      old.color != color ||
+      old.filled != filled ||
+      old.outlineWhenUnfilled != outlineWhenUnfilled;
 }
 
 final _token = RegExp(

@@ -196,6 +196,7 @@ class _UnlockKeyFileRow extends StatelessWidget {
                   label: name ?? '密钥文件（可选）',
                   actionLabel: name == null ? '选择密钥文件' : '更换密钥文件 · $name',
                   identityGlyph: IdentityGlyph.keyFile,
+                  subtle: name == null,
                   focusNode: focusNode,
                   onPressed: onChoose,
                 ),

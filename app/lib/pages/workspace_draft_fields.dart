@@ -73,6 +73,7 @@ class DraftTextState extends State<DraftText> {
   BigInt? _group;
   bool _updating = false;
   bool _rejected = false;
+  bool _reportedUnaccepted = false;
   bool _wasSensitive = false;
 
   @override
@@ -105,7 +106,13 @@ class DraftTextState extends State<DraftText> {
     if (!scopeChanged && _accepted == widget.accepted) return;
     _submitted = _accepted = widget.accepted;
     _rejected = false;
-    if (scopeChanged) _group = null;
+    if (scopeChanged) {
+      _group = null;
+      _reportedUnaccepted = false;
+    } else if (_reportedUnaccepted) {
+      widget.unaccepted(widget.identity, false);
+      _reportedUnaccepted = false;
+    }
     if (scopeChanged || _controller.text != _accepted) {
       _updating = true;
       _controller.value = TextEditingValue(
@@ -120,6 +127,7 @@ class DraftTextState extends State<DraftText> {
     if (_updating) return;
     final value = _controller.value;
     if (!value.composing.isCollapsed) {
+      _reportedUnaccepted = true;
       widget.unaccepted(widget.identity, true);
       return;
     }
@@ -132,11 +140,16 @@ class DraftTextState extends State<DraftText> {
       if (!_rejected) _accepted = value.text;
       if (wasRejected != _rejected) setState(() {});
     }
+    _reportedUnaccepted = _rejected;
     widget.unaccepted(widget.identity, _rejected);
   }
 
   @override
   void dispose() {
+    if (_reportedUnaccepted) {
+      widget.unaccepted(widget.identity, false);
+      _reportedUnaccepted = false;
+    }
     _focus.removeListener(_focusChanged);
     if (widget.focus == null) _focus.dispose();
     _controller.removeListener(_changed);
@@ -220,6 +233,7 @@ class DraftFieldRow extends StatelessWidget {
       );
     }
     return DraftText(
+      key: ValueKey((identity, 'name')),
       identity: (identity, true),
       draftId: draftId,
       label: '字段名称',
@@ -273,28 +287,67 @@ class DraftFieldRow extends StatelessWidget {
           ),
         ),
         if (!field.fixedName && !compact) const SizedBox(width: KSpace.sm),
-        KCompactSwitch(
-          key: Key('draft-protect-$name'),
-          value: field.isProtected,
-          label: '保护此字段',
-          semanticLabel: '保护$label（默认隐藏显示）',
-          onChanged: readOnly
-              ? null
-              : (value) => callbacks.onApply(
-                  DraftChangeView(
-                    kind: DraftChangeKindView.setProtection,
-                    field: name,
-                    flag: value,
+        if (field.fixedName && field.role != FieldRoleView.custom)
+          KMenuAnchor(
+            alignEnd: true,
+            adaptiveSheet: true,
+            sheetTitle: label,
+            menuChildren: [
+              KMenuRow(
+                key: Key('draft-protect-$name'),
+                label: field.isProtected ? '取消保护此字段' : '保护此字段',
+                selected: field.isProtected,
+                leading: GlyphIcon(field.isProtected ? Glyph.lock : Glyph.eye),
+                onPressed: readOnly
+                    ? null
+                    : () => callbacks.onApply(
+                        DraftChangeView(
+                          kind: DraftChangeKindView.setProtection,
+                          field: name,
+                          flag: !field.isProtected,
+                        ),
+                      ),
+              ),
+              KMenuRow(
+                key: Key('draft-remove-$name'),
+                label: '移除$label',
+                destructive: true,
+                leading: const GlyphIcon(Glyph.removeItem),
+                onPressed: readOnly ? null : () => callbacks.onRemove(name),
+              ),
+            ],
+            builder: (_, menu) => KIconAction(
+              key: Key('draft-field-menu-$name'),
+              label: '$label更多操作',
+              glyph: Glyph.more,
+              style: KIconActionStyle.round,
+              onPressed: readOnly ? null : menu.open,
+            ),
+          )
+        else ...[
+          KCompactSwitch(
+            key: Key('draft-protect-$name'),
+            value: field.isProtected,
+            label: '保护此字段',
+            semanticLabel: '保护$label（默认隐藏显示）',
+            onChanged: readOnly
+                ? null
+                : (value) => callbacks.onApply(
+                    DraftChangeView(
+                      kind: DraftChangeKindView.setProtection,
+                      field: name,
+                      flag: value,
+                    ),
                   ),
-                ),
-        ),
-        KIconAction(
-          key: Key('draft-remove-$name'),
-          label: '移除$label',
-          glyph: Glyph.removeItem,
-          style: KIconActionStyle.round,
-          onPressed: readOnly ? null : () => callbacks.onRemove(name),
-        ),
+          ),
+          KIconAction(
+            key: Key('draft-remove-$name'),
+            label: '移除$label',
+            glyph: Glyph.removeItem,
+            style: KIconActionStyle.round,
+            onPressed: readOnly ? null : () => callbacks.onRemove(name),
+          ),
+        ],
       ],
     );
   }
@@ -311,7 +364,7 @@ class DraftFieldRow extends StatelessWidget {
             label: '${revealed ? '隐藏' : '显示'}$label',
             style: KIconActionStyle.round,
             glyph: revealed ? Glyph.eyeOff : Glyph.eye,
-            onPressed: () => callbacks.onToggleReveal(name),
+            onPressed: readOnly ? null : () => callbacks.onToggleReveal(name),
           ),
         if (onGenerate != null)
           KIconAction(
@@ -320,7 +373,7 @@ class DraftFieldRow extends StatelessWidget {
             glyph: Glyph.generateAction,
             style: KIconActionStyle.round,
             focusNode: generatorFocus,
-            onPressed: onGenerate,
+            onPressed: readOnly ? null : onGenerate,
           ),
       ],
     );
@@ -506,7 +559,7 @@ class WorkspaceDraftFieldsSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: KSpace.xs),
             child: Text(
-              '暂无字段，点击右上角添加',
+              '暂无字段，点击「添加字段」新增',
               style: ui.style(
                 ui.type.caption,
                 color: ui.colors.onSurfaceVariant,

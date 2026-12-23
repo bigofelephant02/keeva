@@ -8,6 +8,7 @@ import '../../theme/theme.dart';
 import '../glyphs.dart';
 import 'k_context.dart';
 import 'k_focus.dart';
+import 'k_page_header.dart';
 import 'k_surface.dart';
 import 'k_modal_route.dart';
 import 'k_tooltip.dart';
@@ -81,6 +82,8 @@ class _KPressableState extends State<_KPressable> {
       if (_repeatWindow != null) return;
       _repeatWindow = Timer(KDurations.repeatGuard, () => _repeatWindow = null);
     }
+    _focus.requestFocus();
+    FocusManager.instance.applyFocusChangesIfNeeded();
     action();
   }
 
@@ -134,12 +137,7 @@ class _KPressableState extends State<_KPressable> {
           onExit: (_) => setState(() => _hovered = false),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapDown: _enabled
-                ? (_) {
-                    _focus.requestFocus();
-                    _setPressed(true);
-                  }
-                : null,
+            onTapDown: _enabled ? (_) => _setPressed(true) : null,
             onTapUp: _enabled ? (_) => _setPressed(false) : null,
             onTapCancel: _enabled ? () => _setPressed(false) : null,
             onTap: _enabled ? _activate : null,

@@ -281,11 +281,13 @@ class WorkspaceStructureTaskState extends State<WorkspaceStructureTask> {
       maxHeight: KReadMedia.historyHeight,
       maxWidth: widget.compact ? double.infinity : KLayout.dialogMax,
       showClose: false,
+      onClose: _saving || _submitBlocked ? null : cancel,
       trailing: widget.compact ? _cancelButton(autofocus: true) : null,
       footer: widget.compact
           ? select
           : _footerActions([_cancelButton(autofocus: true), select]),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _targetPickerCurrentRow(ui, targets),

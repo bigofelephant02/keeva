@@ -78,16 +78,19 @@ class AutofillUnlockView extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: UnlockPage(
-            view: access,
-            onTryAutoQuickUnlock: onTryAutoQuickUnlock,
-            onAutoQuickUnlockInput: onAutoQuickUnlockInput,
-            isAutoQuickUnlockUnobstructed: isAutoQuickUnlockUnobstructed,
-            onIntent: onIntent,
-            onCreate: () => showToast(
-              context,
-              '请先打开 Keeva 主应用新建密码库',
-              tone: KToastTone.info,
+          child: KWindowChrome.consume(
+            top: true,
+            child: UnlockPage(
+              view: access,
+              onTryAutoQuickUnlock: onTryAutoQuickUnlock,
+              onAutoQuickUnlockInput: onAutoQuickUnlockInput,
+              isAutoQuickUnlockUnobstructed: isAutoQuickUnlockUnobstructed,
+              onIntent: onIntent,
+              onCreate: () => showToast(
+                context,
+                '请先打开 Keeva 主应用新建密码库',
+                tone: KToastTone.info,
+              ),
             ),
           ),
         ),

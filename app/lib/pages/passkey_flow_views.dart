@@ -134,8 +134,6 @@ class PasskeyOriginSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    final c = ui.colors;
     final packageName = appId?.trim() ?? '';
     return SettingsSection(
       title: '请求来源',
@@ -154,11 +152,11 @@ class PasskeyOriginSummaryCard extends StatelessWidget {
             ),
           if (!originVerifiedByBrowser)
             Padding(
-              key: const Key('passkey-origin-unverified-warning'),
               padding: const EdgeInsets.all(KSpace.md),
-              child: Text(
-                '原生应用来源：$originLabel。请核对上方应用包名与网站域名是否可信后再继续',
-                style: ui.style(ui.type.caption, color: c.onOrangeC),
+              child: KNotice(
+                key: const Key('passkey-origin-unverified-warning'),
+                tone: KNoticeTone.warning,
+                body: '原生应用来源：$originLabel。请核对上方应用包名与网站域名是否可信后再继续',
               ),
             ),
         ],
@@ -483,11 +481,13 @@ class PasskeyCreateFlowView extends StatefulWidget {
     required this.onConfirmExisting,
     required this.onConfirmNewLogin,
     this.errorText,
+    this.embedded = false,
   });
 
   final PasskeyCreatePreviewView preview;
   final bool busy;
   final bool saving;
+  final bool embedded;
   final String? errorText;
   final VoidCallback onCancel;
   final void Function(PasskeyCreateCandidateView candidate, bool overwrite)
@@ -539,304 +539,278 @@ class PasskeyCreateFlowViewState extends State<PasskeyCreateFlowView> {
     final preview = widget.preview;
     final chrome = KWindowChrome.directionalPaddingOf(context);
     final overwrite = _pendingOverwrite;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Align(
-          alignment: AlignmentDirectional.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
-            child: KScrollUnderBar(
-              headerPadding: EdgeInsetsDirectional.fromSTEB(
-                KSpace.compactSettingsInset + chrome.start,
-                KWindowChrome.topBarSpacing(context, fallback: KSpace.sm),
-                KSpace.compactSettingsInset + chrome.end,
-                KSpace.sm,
-              ),
-              header: KPageHeader(
-                compact: true,
-                title: '创建通行密钥',
-                titleKey: const Key('passkey-create-title'),
-                leading: KIconAction(
-                  key: const Key('autofill-cancel'),
-                  label: '取消',
-                  glyph: Glyph.close,
-                  style: KIconActionStyle.standard,
-                  onPressed: widget.saving ? null : widget.onCancel,
+    final scrollView = CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: widget.embedded
+              ? const EdgeInsets.all(KSpace.md)
+              : EdgeInsetsDirectional.fromSTEB(
+                  KSpace.compactSettingsInset + chrome.start,
+                  KSpace.sm,
+                  KSpace.compactSettingsInset + chrome.end,
+                  KSpace.xl + chrome.bottom,
+                ),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              SliverToBoxAdapter(
+                child: PasskeyOriginSummaryCard(
+                  rpId: preview.rpId,
+                  originLabel: preview.originLabel,
+                  originVerifiedByBrowser: preview.originVerifiedByBrowser,
+                  appId: preview.appId,
                 ),
               ),
-              body: CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: EdgeInsetsDirectional.fromSTEB(
-                      KSpace.compactSettingsInset + chrome.start,
-                      KSpace.sm,
-                      KSpace.compactSettingsInset + chrome.end,
-                      KSpace.xl + chrome.bottom,
-                    ),
-                    sliver: SliverMainAxisGroup(
-                      slivers: [
-                        SliverToBoxAdapter(
-                          child: PasskeyOriginSummaryCard(
-                            rpId: preview.rpId,
-                            originLabel: preview.originLabel,
-                            originVerifiedByBrowser:
-                                preview.originVerifiedByBrowser,
-                            appId: preview.appId,
-                          ),
-                        ),
-                        if (widget.saving)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: KSpace.lg),
-                              child: SettingsRows(
-                                children: [
-                                  Padding(
-                                    key: const Key('passkey-create-saving'),
-                                    padding: const EdgeInsets.all(KSpace.md),
-                                    child: Semantics(
-                                      liveRegion: true,
-                                      child: Row(
-                                        spacing: KSpace.sm,
-                                        children: [
-                                          KSpinner(color: c.primary),
-                                          Expanded(
-                                            child: Text(
-                                              '正在保存通行密钥…',
-                                              style: ui.style(
-                                                ui.type.caption,
-                                                color: c.onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        if (widget.errorText case final err?)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: KSpace.lg),
-                              child: SettingsRows(
-                                children: [
-                                  Padding(
-                                    key: const Key('passkey-create-error'),
-                                    padding: const EdgeInsets.all(KSpace.md),
-                                    child: Semantics(
-                                      liveRegion: true,
-                                      child: Text(
-                                        err,
-                                        style: ui.style(
-                                          ui.type.caption,
-                                          color: c.error,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        if (!preview.canSave)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: KSpace.lg),
-                              child: SettingsRows(
-                                children: [
-                                  Padding(
-                                    key: const Key('passkey-create-blocked'),
-                                    padding: const EdgeInsets.all(KSpace.md),
-                                    child: Text(
-                                      preview.blockReason != null
-                                          ? passkeyBlockReasonText(
-                                              preview.blockReason!,
-                                            )
-                                          : '当前无法保存通行密钥',
-                                      style: ui.style(
-                                        ui.type.rowTitle,
-                                        color: c.error,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        else ...[
-                          if (preview.candidates.isNotEmpty) ...[
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.only(
-                                  top: KSpace.lg,
-                                  bottom: KSpace.sm,
-                                ),
-                                child: Text(
-                                  '绑定到已有条目',
-                                  style: ui.style(
-                                    KTypeTokens.settingsSection,
-                                    color: c.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            SliverToBoxAdapter(
-                              child: workspaceGlassRows(ui, [
-                                for (final candidate in preview.candidates)
-                                  KNavigationItem(
-                                    key: ValueKey(
-                                      'passkey-bind-${candidate.entryId}',
-                                    ),
-                                    label: candidate.title,
-                                    subtitle: candidate.hasExistingPasskey
-                                        ? (candidate.username.isNotEmpty
-                                              ? '${candidate.username} · 已有通行密钥，点击确认覆盖'
-                                              : '已有通行密钥，点击确认覆盖')
-                                        : candidate.username,
-                                    glyph: IdentityGlyph.key,
-                                    iconFill: candidate.hasExistingPasskey
-                                        ? c.orangeC
-                                        : c.blueC,
-                                    iconInk: candidate.hasExistingPasskey
-                                        ? c.onOrangeC
-                                        : c.onBlueC,
-                                    drillIn: true,
-                                    onPressed: widget.busy
-                                        ? null
-                                        : () {
-                                            if (candidate.hasExistingPasskey) {
-                                              setState(
-                                                () => _pendingOverwrite =
-                                                    candidate,
-                                              );
-                                            } else {
-                                              widget.onConfirmExisting(
-                                                candidate,
-                                                false,
-                                              );
-                                            }
-                                          },
-                                  ),
-                              ]),
-                            ),
-                          ],
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                top: KSpace.lg,
-                                bottom: KSpace.sm,
-                              ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    '新建登录条目',
+              if (widget.saving)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: KSpace.lg),
+                    child: SettingsRows(
+                      children: [
+                        Padding(
+                          key: const Key('passkey-create-saving'),
+                          padding: const EdgeInsets.all(KSpace.md),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Row(
+                              spacing: KSpace.sm,
+                              children: [
+                                KSpinner(color: c.primary),
+                                Expanded(
+                                  child: Text(
+                                    '正在保存通行密钥…',
                                     style: ui.style(
-                                      KTypeTokens.settingsSection,
+                                      ui.type.caption,
                                       color: c.onSurfaceVariant,
                                     ),
                                   ),
-                                  if (preview.candidates.isNotEmpty)
-                                    KButton(
-                                      _creatingNew ? '收起' : '展开',
-                                      key: const Key(
-                                        'passkey-new-login-toggle',
-                                      ),
-                                      kind: KButtonKind.quiet,
-                                      layout: KButtonLayout.compact,
-                                      onPressed: widget.busy
-                                          ? null
-                                          : () => setState(
-                                              () =>
-                                                  _creatingNew = !_creatingNew,
-                                            ),
-                                    ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
-                          if (_creatingNew)
-                            SliverToBoxAdapter(
-                              child: SettingsRows(
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.all(KSpace.md),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      spacing: KSpace.sm,
-                                      children: [
-                                        KField(
-                                          label: '标题',
-                                          fieldKey: const Key(
-                                            'passkey-new-title',
-                                          ),
-                                          controller: _title,
-                                          enabled: !widget.busy,
-                                          reserveValidationSpace: false,
-                                        ),
-                                        KField(
-                                          label: '用户名',
-                                          fieldKey: const Key(
-                                            'passkey-new-username',
-                                          ),
-                                          controller: _username,
-                                          enabled: !widget.busy,
-                                          reserveValidationSpace: false,
-                                        ),
-                                        KField(
-                                          label: '网址',
-                                          fieldKey: const Key(
-                                            'passkey-new-url',
-                                          ),
-                                          controller: _url,
-                                          enabled: !widget.busy,
-                                          reserveValidationSpace: false,
-                                        ),
-                                        ValueListenableBuilder<
-                                          TextEditingValue
-                                        >(
-                                          valueListenable: _title,
-                                          builder: (context, value, _) =>
-                                              KButton(
-                                                '新建并保存通行密钥',
-                                                key: const Key(
-                                                  'passkey-create-new-submit',
-                                                ),
-                                                kind: KButtonKind.primary,
-                                                busy: widget.saving,
-                                                onPressed:
-                                                    widget.busy ||
-                                                        value.text
-                                                            .trim()
-                                                            .isEmpty
-                                                    ? null
-                                                    : () => widget
-                                                          .onConfirmNewLogin(
-                                                            _title.text,
-                                                            _username.text,
-                                                            _url.text,
-                                                          ),
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
+                        ),
                       ],
                     ),
                   ),
+                ),
+              if (widget.errorText case final err?)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: KSpace.lg),
+                    child: SettingsRows(
+                      children: [
+                        Padding(
+                          key: const Key('passkey-create-error'),
+                          padding: const EdgeInsets.all(KSpace.md),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              err,
+                              style: ui.style(ui.type.caption, color: c.error),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (!preview.canSave)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: KSpace.lg),
+                    child: SettingsRows(
+                      children: [
+                        Padding(
+                          key: const Key('passkey-create-blocked'),
+                          padding: const EdgeInsets.all(KSpace.md),
+                          child: Text(
+                            preview.blockReason != null
+                                ? passkeyBlockReasonText(preview.blockReason!)
+                                : '当前无法保存通行密钥',
+                            style: ui.style(ui.type.rowTitle, color: c.error),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else ...[
+                if (preview.candidates.isNotEmpty) ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        top: KSpace.lg,
+                        bottom: KSpace.sm,
+                      ),
+                      child: Text(
+                        '绑定到已有条目',
+                        style: ui.style(
+                          KTypeTokens.settingsSection,
+                          color: c.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: workspaceGlassRows(ui, [
+                      for (final candidate in preview.candidates)
+                        KNavigationItem(
+                          key: ValueKey('passkey-bind-${candidate.entryId}'),
+                          label: candidate.title,
+                          subtitle: candidate.hasExistingPasskey
+                              ? (candidate.username.isNotEmpty
+                                    ? '${candidate.username} · 已有通行密钥，点击确认覆盖'
+                                    : '已有通行密钥，点击确认覆盖')
+                              : candidate.username,
+                          glyph: IdentityGlyph.key,
+                          iconFill: candidate.hasExistingPasskey
+                              ? c.orangeC
+                              : c.blueC,
+                          iconInk: candidate.hasExistingPasskey
+                              ? c.onOrangeC
+                              : c.onBlueC,
+                          drillIn: true,
+                          onPressed: widget.busy
+                              ? null
+                              : () {
+                                  if (candidate.hasExistingPasskey) {
+                                    setState(
+                                      () => _pendingOverwrite = candidate,
+                                    );
+                                  } else {
+                                    widget.onConfirmExisting(candidate, false);
+                                  }
+                                },
+                        ),
+                    ]),
+                  ),
                 ],
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      top: KSpace.lg,
+                      bottom: KSpace.sm,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '新建登录条目',
+                          style: ui.style(
+                            KTypeTokens.settingsSection,
+                            color: c.onSurfaceVariant,
+                          ),
+                        ),
+                        if (preview.candidates.isNotEmpty)
+                          KButton(
+                            _creatingNew ? '收起' : '展开',
+                            key: const Key('passkey-new-login-toggle'),
+                            kind: KButtonKind.quiet,
+                            layout: KButtonLayout.compact,
+                            onPressed: widget.busy
+                                ? null
+                                : () => setState(
+                                    () => _creatingNew = !_creatingNew,
+                                  ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_creatingNew)
+                  SliverToBoxAdapter(
+                    child: SettingsRows(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(KSpace.md),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: KSpace.sm,
+                            children: [
+                              KField(
+                                label: '标题',
+                                fieldKey: const Key('passkey-new-title'),
+                                controller: _title,
+                                enabled: !widget.busy,
+                                reserveValidationSpace: false,
+                              ),
+                              KField(
+                                label: '用户名',
+                                fieldKey: const Key('passkey-new-username'),
+                                controller: _username,
+                                enabled: !widget.busy,
+                                reserveValidationSpace: false,
+                              ),
+                              KField(
+                                label: '网址',
+                                fieldKey: const Key('passkey-new-url'),
+                                controller: _url,
+                                enabled: !widget.busy,
+                                reserveValidationSpace: false,
+                              ),
+                              ValueListenableBuilder<TextEditingValue>(
+                                valueListenable: _title,
+                                builder: (context, value, _) => KButton(
+                                  '新建并保存通行密钥',
+                                  key: const Key('passkey-create-new-submit'),
+                                  kind: KButtonKind.primary,
+                                  busy: widget.saving,
+                                  onPressed:
+                                      widget.busy || value.text.trim().isEmpty
+                                      ? null
+                                      : () => widget.onConfirmNewLogin(
+                                          _title.text,
+                                          _username.text,
+                                          _url.text,
+                                        ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+    final content = widget.embedded
+        ? scrollView
+        : Align(
+            alignment: AlignmentDirectional.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
+              child: KScrollUnderBar(
+                headerPadding: EdgeInsetsDirectional.fromSTEB(
+                  KSpace.compactSettingsInset + chrome.start,
+                  KWindowChrome.topBarSpacing(context, fallback: KSpace.sm),
+                  KSpace.compactSettingsInset + chrome.end,
+                  KSpace.sm,
+                ),
+                header: KPageHeader(
+                  compact: true,
+                  title: '创建通行密钥',
+                  titleKey: const Key('passkey-create-title'),
+                  leading: KIconAction(
+                    key: const Key('autofill-cancel'),
+                    label: '取消',
+                    glyph: Glyph.close,
+                    style: KIconActionStyle.standard,
+                    onPressed: widget.saving ? null : widget.onCancel,
+                  ),
+                ),
+                body: scrollView,
               ),
             ),
-          ),
+          );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeFocus(
+          excluding: overwrite != null,
+          child: ExcludeSemantics(excluding: overwrite != null, child: content),
         ),
         if (overwrite != null) ...[
           KModalScrim(

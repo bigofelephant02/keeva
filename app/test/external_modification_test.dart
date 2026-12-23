@@ -96,9 +96,19 @@ void main() {
           expect(rect.top, KSpace.md);
           expect(rect.left, KSpace.md);
           expect(t.view.physicalSize.width - rect.right, KSpace.md);
+          expect(t.widget<KNotice>(banner).tone, KNoticeTone.warning);
           expect(
-            t.widget<Container>(banner).padding,
-            const EdgeInsets.all(KSpace.md),
+            t
+                .widget<Padding>(
+                  find
+                      .descendant(of: banner, matching: find.byType(Padding))
+                      .first,
+                )
+                .padding,
+            const EdgeInsets.symmetric(
+              horizontal: KSpace.md,
+              vertical: KSpace.sm,
+            ),
           );
         }
       });

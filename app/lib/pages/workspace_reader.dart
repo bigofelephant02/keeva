@@ -124,7 +124,7 @@ class _WorkspaceReaderState extends State<WorkspaceReader> {
       children: [
         KIconAction(
           key: const Key('workspace-back'),
-          style: KIconActionStyle.liquidToolbar,
+          style: KIconActionStyle.standard,
           label: '返回',
           glyph: Glyph.back,
           onPressed: back,
@@ -158,57 +158,39 @@ class _WorkspaceReaderState extends State<WorkspaceReader> {
             child: const KWindowDragArea(),
           ),
         Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(
-              bottom: single ? KWindowChrome.paddingOf(context).bottom : 0,
-            ),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
-                child: ListView(
-                  key: PageStorageKey('reader-${entry.id}'),
-                  padding: workspaceEntryPadding(
-                    context,
-                    ui,
-                    hasToolbar: single,
-                    hasBottomBar: single,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
+              child: ListView(
+                key: PageStorageKey('reader-${entry.id}'),
+                padding: workspaceEntryPadding(context, ui, hasToolbar: single),
+                children: [
+                  _buildIdentity(context, ui, entry, actions, single),
+                  const SizedBox(height: KSpace.fieldGap),
+                  _buildFieldList(entry, detail),
+                  if (detail.passkey case final passkey?)
+                    WorkspacePasskeyCard(passkey: passkey),
+                  if (detail.tags.isNotEmpty) _buildTagList(ui, detail.tags),
+                  WorkspaceReaderMedia(
+                    session: widget.session,
+                    entry: entry,
+                    host: widget.host,
+                    onOpen: widget.onMedia,
+                    clock: widget.clock,
                   ),
-                  children: [
-                    _buildIdentity(context, ui, entry, actions, single),
-                    const SizedBox(height: KSpace.fieldGap),
-                    _buildFieldList(entry, detail),
-                    if (detail.passkey case final passkey?)
-                      WorkspacePasskeyCard(passkey: passkey),
-                    if (detail.tags.isNotEmpty) _buildTagList(ui, detail.tags),
-                    WorkspaceReaderMedia(
-                      session: widget.session,
-                      entry: entry,
-                      host: widget.host,
-                      onOpen: widget.onMedia,
-                      clock: widget.clock,
-                    ),
-                    if (detail.totpOnly && widget.onEdit != null)
-                      Container(
-                        key: const Key('workspace-reader-totp-only-hint'),
-                        margin: const EdgeInsets.only(top: KSpace.sm),
-                        padding: const EdgeInsets.all(KSpace.md),
-                        decoration: BoxDecoration(
-                          color: ui.colors.container,
-                          borderRadius: BorderRadius.circular(KRadius.control),
-                        ),
-                        child: Text(
-                          '仅包含二次验证码，随时可点『编辑』补充密码和网址。',
-                          style: ui.style(
-                            ui.type.caption,
-                            color: ui.colors.onSurfaceVariant,
-                          ),
-                        ),
+                  if (detail.totpOnly && widget.onEdit != null)
+                    const Padding(
+                      padding: EdgeInsets.only(top: KSpace.sm),
+                      child: KNotice(
+                        key: Key('workspace-reader-totp-only-hint'),
+                        tone: KNoticeTone.neutral,
+                        body: '仅包含二次验证码，随时可点「编辑」补充密码和网址。',
                       ),
-                    if (modifiedDate != null)
-                      _buildModifiedDate(ui, modifiedDate),
-                  ],
-                ),
+                    ),
+                  if (modifiedDate != null)
+                    _buildModifiedDate(ui, modifiedDate),
+                ],
               ),
             ),
           ),
@@ -254,22 +236,18 @@ class _WorkspaceReaderState extends State<WorkspaceReader> {
                 if (entry.groupName.isNotEmpty)
                   _WorkspaceReadingLocation(entry.groupName),
                 if (entry.recycled)
-                  Text(
-                    '回收站',
-                    key: const Key('workspace-reader-recycle-badge'),
-                    style: ui.style(
-                      ui.type.caption,
-                      color: ui.colors.onSurfaceVariant,
-                    ),
+                  const KStatusChip(
+                    key: Key('workspace-reader-recycle-badge'),
+                    label: '回收站',
+                    tone: KStatusTone.neutral,
+                    pill: true,
                   )
                 else if (widget.onEdit == null)
-                  Text(
-                    '只读',
-                    key: const Key('workspace-reader-readonly-badge'),
-                    style: ui.style(
-                      ui.type.caption,
-                      color: ui.colors.onSurfaceVariant,
-                    ),
+                  const KStatusChip(
+                    key: Key('workspace-reader-readonly-badge'),
+                    label: '只读',
+                    tone: KStatusTone.warning,
+                    pill: true,
                   ),
               ],
             )

@@ -29,6 +29,7 @@ class _CsvExportConfirmationDialogState
   final _password = TextEditingController();
   final _passwordFocus = FocusNode();
   bool _reveal = false;
+  bool _closing = false;
   String? _error;
 
   @override
@@ -40,12 +41,14 @@ class _CsvExportConfirmationDialogState
   }
 
   void _confirm() {
+    if (_closing) return;
     final reply = widget.onSubmitPassword(_password.text, (message) {
       if (!mounted) return;
       setState(() => _error = message);
       _passwordFocus.requestFocus();
     });
     if (reply != null && mounted) {
+      _closing = true;
       widget.onClose(reply);
     }
   }
@@ -99,17 +102,10 @@ class _CsvExportConfirmationDialogState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: KSpace.fieldGap,
         children: [
-          Container(
-            key: const Key('transfer-export-csv-warning'),
-            padding: const EdgeInsets.all(KSpace.md),
-            decoration: BoxDecoration(
-              color: ui.colors.orangeC,
-              borderRadius: BorderRadius.circular(KRadius.control),
-            ),
-            child: Text(
-              '密码将以明文保存，不含回收站、附件和历史版本',
-              style: ui.style(ui.type.control, color: ui.colors.onOrangeC),
-            ),
+          const KNotice(
+            key: Key('transfer-export-csv-warning'),
+            tone: KNoticeTone.warning,
+            body: '密码将以明文保存，不含回收站、附件和历史版本',
           ),
           KField(
             label: '当前主密码',

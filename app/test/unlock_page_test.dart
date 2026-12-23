@@ -1648,17 +1648,25 @@ void main() {
       await t.pumpAndSettle();
 
       final triggerRect = t.getRect(find.byKey(const Key('vault-trigger')));
-      final chipFinder = find.byKey(const Key('unavailable-heading'));
-      final chipRect = t.getRect(chipFinder);
-      final recoveryRect = t.getRect(find.byType(AccessRecoveryCard));
+      final recoveryFinder = find.byType(AccessRecoveryCard);
+      final recoveryRect = t.getRect(recoveryFinder);
+      final headingFinder = find.byKey(const Key('unavailable-heading'));
+      final reasonFinder = find.byKey(const Key('unavailable-reason'));
 
-      expect(t.widget<KStatusChip>(chipFinder).pill, isTrue);
+      expect(find.byType(KStatusChip), findsNothing);
       expect(
-        t.widget<KStatusChip>(chipFinder).label,
+        find.descendant(of: recoveryFinder, matching: headingFinder),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: recoveryFinder, matching: reasonFinder),
+        findsOneWidget,
+      );
+      expect(
+        t.widget<Text>(headingFinder).data,
         unavailableCopy(reason).heading,
       );
-      expect(triggerRect.bottom, lessThanOrEqualTo(chipRect.top));
-      expect(chipRect.bottom, lessThanOrEqualTo(recoveryRect.top));
+      expect(triggerRect.bottom, lessThanOrEqualTo(recoveryRect.top));
     });
   });
 }
