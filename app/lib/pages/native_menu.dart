@@ -200,8 +200,10 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   }
 
   void _readFocus() {
-    final field = FocusManager.instance.primaryFocus?.context
-        ?.findAncestorStateOfType<EditableTextState>();
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    final field = focusContext != null && focusContext.mounted
+        ? focusContext.findAncestorStateOfType<EditableTextState>()
+        : null;
     if (!identical(_field, field) ||
         !identical(_controller, field?.widget.controller)) {
       _controller?.removeListener(_textChanged);
@@ -435,10 +437,12 @@ class NativeMenuHostState extends State<NativeMenuHost> {
         field.selectAll(cause);
       case 'textDelete':
         final value = field.textEditingValue;
-        field.userUpdateTextEditingValue(
-          value.replaced(value.selection, ''),
-          cause,
-        );
+        if (value.selection.isValid && !value.selection.isCollapsed) {
+          field.userUpdateTextEditingValue(
+            value.replaced(value.selection, ''),
+            cause,
+          );
+        }
     }
   }
 

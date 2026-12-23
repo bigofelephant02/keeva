@@ -104,12 +104,14 @@ class ReaderRevealTracker {
     onChanged();
   }
 
-  /// Clears all revealed secrets immediately when backgrounded/hidden and purges
-  /// expired grants when resumed.
+  /// Clears all revealed secrets immediately when inactive/backgrounded/hidden/detached
+  /// and purges expired grants when resumed.
   void handleLifecycleState(AppLifecycleState state) {
     if (_disposed) return;
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
       if (clear()) onChanged();
     } else if (state == AppLifecycleState.resumed) {
       if (purgeExpired()) onChanged();

@@ -42,6 +42,27 @@ class _KFocusVisibilityState extends State<KFocusVisibility> {
     }
   }
 
+  static final _textInputKeys = <LogicalKeyboardKey>{
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.home,
+    LogicalKeyboardKey.end,
+    LogicalKeyboardKey.pageUp,
+    LogicalKeyboardKey.pageDown,
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.space,
+  };
+
+  bool _isEditingText() {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null || !focusContext.mounted) return false;
+    if (focusContext.widget is EditableText) return true;
+    return focusContext.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
   bool _key(KeyEvent event) {
     if (event is KeyDownEvent && !_keyboard) {
       final hardware = HardwareKeyboard.instance;
@@ -50,6 +71,9 @@ class _KFocusVisibilityState extends State<KFocusVisibility> {
           hardware.isControlPressed ||
           hardware.isAltPressed;
       if (!shortcut && _navigationKeys.contains(event.logicalKey)) {
+        if (_textInputKeys.contains(event.logicalKey) && _isEditingText()) {
+          return false;
+        }
         setState(() => _keyboard = true);
       }
     }

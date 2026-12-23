@@ -67,7 +67,7 @@ class TransferImportSection extends StatelessWidget {
     if (pickingOrReading || unlocking || cancelling || saving) {
       return '正在执行其他操作，请稍候';
     }
-    return '存在未保存的编辑草稿，请先保存或放弃';
+    return '当前无法导入，请稍后再试';
   }
 
   @override

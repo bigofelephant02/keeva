@@ -395,10 +395,16 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
         ),
       ),
     );
-    return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _escape},
-      // Without actions nothing else holds focus. Keep Esc inside this dialog.
-      child: actions.isEmpty ? Focus(autofocus: true, child: panel) : panel,
+    return PopScope<void>(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _escape();
+      },
+      child: CallbackShortcuts(
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _escape},
+        // Without actions nothing else holds focus. Keep Esc inside this dialog.
+        child: actions.isEmpty ? Focus(autofocus: true, child: panel) : panel,
+      ),
     );
   }
 }

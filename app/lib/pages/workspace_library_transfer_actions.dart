@@ -380,6 +380,8 @@ class WorkspaceTransferController extends ChangeNotifier {
       onFinally: () {
         _exportingFormat = null;
         refreshStatus();
+        notifyListeners();
+        _syncBusy();
       },
     );
   }

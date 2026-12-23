@@ -202,16 +202,25 @@ class _EntryBadgeState extends State<EntryBadge> {
       );
     }
     return ExcludeSemantics(
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          initial,
-          maxLines: 1,
-          style: ui.style(
-            widget.large
-                ? KTypeTokens.workspaceEntryHeading
-                : KTypeTokens.workspaceHeading,
-            color: inverted ? solid : ink,
+      child: Padding(
+        padding: const EdgeInsets.all(KSpace.xs),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            initial,
+            maxLines: 1,
+            textHeightBehavior: const TextHeightBehavior(
+              applyHeightToFirstAscent: false,
+              applyHeightToLastDescent: false,
+            ),
+            style: ui
+                .style(
+                  widget.large
+                      ? KTypeTokens.workspaceEntryHeading
+                      : KTypeTokens.workspaceHeading,
+                  color: inverted ? ink : ink,
+                )
+                .copyWith(height: 1),
           ),
         ),
       ),

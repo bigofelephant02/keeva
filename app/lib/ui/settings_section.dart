@@ -59,10 +59,13 @@ class SettingsRows extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final dividerInset = ui.touch ? KSpace.lg : KSpace.md;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: DecoratedBox(
         decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
           color: ui.liquid
               ? c.surface.withValues(alpha: KStateOpacity.settingsFill)
               : c.surface,
@@ -74,7 +77,10 @@ class SettingsRows extends StatelessWidget {
                     ),
                   ),
                 )
-              : null,
+              : Border.all(
+                  color: highContrast ? c.outlineStrong : c.outline,
+                  width: highContrast ? KStroke.progress : KStroke.border,
+                ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -84,8 +90,8 @@ class SettingsRows extends StatelessWidget {
                 Divider(
                   height: KStroke.border,
                   color: c.outline,
-                  indent: KSpace.md,
-                  endIndent: KSpace.md,
+                  indent: dividerInset,
+                  endIndent: dividerInset,
                 ),
               child,
             ],
@@ -115,8 +121,6 @@ class SettingsActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final isCompact =
-        compact ?? MediaQuery.sizeOf(context).width < KBreakpoint.medium;
     final titleText = Text(
       title,
       style: ui.style(ui.settingsRowTitle, color: titleColor),
@@ -147,21 +151,28 @@ class SettingsActionRow extends StatelessWidget {
         runSpacing: KSpace.sm,
         children: actions,
       );
-      body = isCompact
-          ? Column(
+      body = LayoutBuilder(
+        builder: (context, constraints) {
+          final stackCompact =
+              compact ?? (constraints.maxWidth < KBreakpoint.medium);
+          if (stackCompact) {
+            return Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: KSpace.sm,
               children: [label, wrappedActions],
-            )
-          : Row(
-              spacing: KSpace.md,
-              children: [
-                Expanded(child: label),
-                wrappedActions,
-              ],
             );
+          }
+          return Row(
+            spacing: KSpace.md,
+            children: [
+              Expanded(child: label),
+              Flexible(child: wrappedActions),
+            ],
+          );
+        },
+      );
     }
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),

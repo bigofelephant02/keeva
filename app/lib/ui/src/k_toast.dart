@@ -168,11 +168,13 @@ class _KStatusToastState extends State<KStatusToast> {
       KControlShared.toastBadge,
       ui.line(ui.type.control),
     );
+    final hasClose = widget.tone == KToastTone.error && widget.onClose != null;
     // 多行提示沿用单行胶囊的圆角，避免圆弧裁掉首行徽标。
     final rowHeight = math.max(
       firstLine,
-      widget.action == null ? 0.0 : ui.actionExtent,
+      widget.action != null || hasClose ? ui.actionExtent : 0.0,
     );
+    final topPad = (rowHeight - firstLine) / 2;
     return KGlassSurface(
       borderRadius: ui.liquid && !contrast
           ? BorderRadius.circular(KControlShared.toastPadV + rowHeight / 2)
@@ -184,40 +186,43 @@ class _KStatusToastState extends State<KStatusToast> {
           horizontal: KControlShared.toastPadH,
           vertical: KControlShared.toastPadV,
         ),
-        child: OverflowBar(
-          spacing: KControlShared.toastGap,
-          overflowSpacing: KSpace.xs,
-          overflowAlignment: OverflowBarAlignment.start,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  height: firstLine,
-                  child: Center(
-                    child: Container(
-                      key: const Key('k-toast-icon'),
-                      width: KControlShared.toastBadge,
-                      height: KControlShared.toastBadge,
-                      decoration: BoxDecoration(
-                        color: fill,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: GlyphIcon(
-                        glyph,
-                        size: KControlShared.toastGlyph,
-                        color: ink,
-                      ),
+            Padding(
+              padding: EdgeInsets.only(top: topPad),
+              child: SizedBox(
+                height: firstLine,
+                child: Center(
+                  child: Container(
+                    key: const Key('k-toast-icon'),
+                    width: KControlShared.toastBadge,
+                    height: KControlShared.toastBadge,
+                    decoration: BoxDecoration(
+                      color: fill,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: GlyphIcon(
+                      glyph,
+                      size: KControlShared.toastGlyph,
+                      color: ink,
                     ),
                   ),
                 ),
-                const SizedBox(width: KControlShared.toastGap),
-                Flexible(
-                  child: Padding(
+              ),
+            ),
+            const SizedBox(width: KControlShared.toastGap),
+            Flexible(
+              child: Wrap(
+                spacing: KControlShared.toastGap,
+                runSpacing: KSpace.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Padding(
                     padding: EdgeInsets.only(
-                      top: (firstLine - ui.line(ui.type.control)) / 2,
+                      top: topPad + (firstLine - ui.line(ui.type.control)) / 2,
                     ),
                     child: Semantics(
                       liveRegion: true,
@@ -230,53 +235,58 @@ class _KStatusToastState extends State<KStatusToast> {
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            if ((widget.clearAfter ?? Duration.zero) > Duration.zero)
-              ValueListenableBuilder<int>(
-                valueListenable: _seconds,
-                builder: (context, seconds, _) {
-                  if (seconds <= 0) return const SizedBox.shrink();
-                  return DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: c.neutralC,
-                      borderRadius: BorderRadius.circular(KRadius.pill),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KControlShared.chipPadH,
-                        vertical: KControlShared.chipPadV,
-                      ),
-                      child: Text(
-                        '$seconds 秒后清除',
-                        key: const Key('k-toast-countdown'),
-                        style: ui
-                            .style(ui.type.caption, color: c.onSurfaceVariant)
-                            .copyWith(
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
+                  if ((widget.clearAfter ?? Duration.zero) > Duration.zero)
+                    ValueListenableBuilder<int>(
+                      valueListenable: _seconds,
+                      builder: (context, seconds, _) {
+                        if (seconds <= 0) return const SizedBox.shrink();
+                        return DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: c.neutralC,
+                            borderRadius: BorderRadius.circular(KRadius.pill),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: KControlShared.chipPadH,
+                              vertical: KControlShared.chipPadV,
                             ),
-                      ),
+                            child: Text(
+                              '$seconds 秒后清除',
+                              key: const Key('k-toast-countdown'),
+                              style: ui
+                                  .style(
+                                    ui.type.caption,
+                                    color: c.onSurfaceVariant,
+                                  )
+                                  .copyWith(
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
+                  if (widget.action case final button?)
+                    KButton(
+                      button.label,
+                      kind: KButtonKind.tonal,
+                      capsule: true,
+                      onPressed: button.onPressed,
+                    ),
+                ],
               ),
-            if (widget.action case final button?)
-              KButton(
-                button.label,
-                kind: KButtonKind.tonal,
-                capsule: true,
-                onPressed: button.onPressed,
-              ),
-            if (widget.tone == KToastTone.error && widget.onClose != null)
+            ),
+            if (hasClose) ...[
+              const SizedBox(width: KControlShared.toastGap),
               KIconAction(
                 key: const Key('k-toast-close'),
                 glyph: Glyph.close,
                 label: '关闭提示',
                 onPressed: widget.onClose,
               ),
+            ],
           ],
         ),
       ),
@@ -388,6 +398,7 @@ class _ToastOverlayState extends State<_ToastOverlay> {
           _updatePause();
         },
         child: Focus(
+          canRequestFocus: false,
           onFocusChange: (focused) {
             _focused = focused;
             _updatePause();

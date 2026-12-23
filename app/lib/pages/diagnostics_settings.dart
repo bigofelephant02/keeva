@@ -48,6 +48,10 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
 
   @override
   void dispose() {
+    if (_reportedBusy) {
+      _reportedBusy = false;
+      widget.onBusyChanged(false);
+    }
     _clearFocus.dispose();
     _recordingFocus.dispose();
     _confirmation.dispose();

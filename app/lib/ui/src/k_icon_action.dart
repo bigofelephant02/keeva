@@ -210,6 +210,15 @@ class KIconAction extends StatelessWidget {
       highlight: appearance.highlight,
       removing: appearance.removing,
     );
+    final opticalBack =
+        glyph == Glyph.back && KPageHeader.isOpticalLeading(ui.context);
+    final compensate = (target - iconSize) / 2;
+    final paintedGlyph = GlyphIcon(
+      glyph,
+      size: iconSize,
+      color: appearance.foreground,
+      filled: starred,
+    );
     final face = _surface(
       ui: ui,
       fill: appearance.background,
@@ -226,12 +235,12 @@ class KIconAction extends StatelessWidget {
       child: SizedBox.square(
         dimension: faceSize,
         child: Center(
-          child: GlyphIcon(
-            glyph,
-            size: iconSize,
-            color: appearance.foreground,
-            filled: starred,
-          ),
+          child: opticalBack
+              ? Transform.translate(
+                  offset: Offset(-compensate, 0),
+                  child: paintedGlyph,
+                )
+              : paintedGlyph,
         ),
       ),
     );

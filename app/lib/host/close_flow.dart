@@ -192,7 +192,11 @@ class _CloseFlowRunner {
       return const CloseReplyView.cancel();
     }
     if (_activateBeforePrompt() case final activation?) {
-      await activation;
+      try {
+        await activation;
+      } on Object {
+        // Window activation failure must not abort the close confirmation prompt.
+      }
     }
     if (_cancelledByCore || !_isRequestActiveSafe(id)) {
       _cancelledByCore = true;
@@ -226,7 +230,11 @@ class _CloseFlowRunner {
 
   Future<CloseReplyView> _startSave(CommandResultView commandResult) async {
     if (_activateBeforePrompt() case final activation?) {
-      await activation;
+      try {
+        await activation;
+      } on Object {
+        // Window activation failure must not abort the close confirmation prompt.
+      }
     }
     final events = await _withCloseSavingDialog(
       _liveNav(),
@@ -264,7 +272,11 @@ class _CloseFlowRunner {
       return const CloseReplyView.cancel();
     }
     if (_activateBeforePrompt() case final activation?) {
-      await activation;
+      try {
+        await activation;
+      } on Object {
+        // Window activation failure must not abort the close confirmation prompt.
+      }
     }
     if (_cancelledByCore || !_isRequestActiveSafe(id)) {
       _cancelledByCore = true;
@@ -306,24 +318,27 @@ Future<T> _withCloseSavingDialog<T>(
       barrierDismissible: false,
       builder: (context) {
         final ui = KUi.of(context);
-        return KDialogShell(
-          key: const Key('close-flow-saving'),
-          title: '正在保存…',
-          showClose: false,
-          child: Row(
-            spacing: KSpace.sm,
-            children: [
-              const KSpinner(key: Key('close-flow-saving-spinner')),
-              Expanded(
-                child: Text(
-                  '完成前请勿强制退出',
-                  style: ui.style(
-                    ui.type.caption,
-                    color: ui.colors.onSurfaceVariant,
+        return PopScope<void>(
+          canPop: false,
+          child: KDialogShell(
+            key: const Key('close-flow-saving'),
+            title: '正在保存…',
+            showClose: false,
+            child: Row(
+              spacing: KSpace.sm,
+              children: [
+                const KSpinner(key: Key('close-flow-saving-spinner')),
+                Expanded(
+                  child: Text(
+                    '完成前请勿强制退出',
+                    style: ui.style(
+                      ui.type.caption,
+                      color: ui.colors.onSurfaceVariant,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

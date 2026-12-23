@@ -204,7 +204,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
       _master.text.isNotEmpty ||
       _confirm.text.isNotEmpty ||
       _generateKeyFile ||
-      _remoteDestination != null;
+      _remoteDestination != widget.initialDestination;
 
   Future<void> _cancel() async {
     if (_isBusy) return;

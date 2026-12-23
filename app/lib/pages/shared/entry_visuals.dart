@@ -8,11 +8,11 @@ import '../../ui/ui.dart';
 
 export 'entry_badge.dart';
 
-EditableText? get focusedEditField => FocusManager
-    .instance
-    .primaryFocus
-    ?.context
-    ?.findAncestorWidgetOfExactType<EditableText>();
+EditableText? get focusedEditField {
+  final context = FocusManager.instance.primaryFocus?.context;
+  if (context == null || !context.mounted) return null;
+  return context.findAncestorWidgetOfExactType<EditableText>();
+}
 
 String entryFieldLabel(FieldRoleView role, String name) => switch (role) {
   FieldRoleView.title => '标题',
@@ -181,7 +181,9 @@ class WorkspaceEntryIdentity extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: metadata == null && issue == null
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       spacing: KSpace.md,
       children: [
         badge,
@@ -321,24 +323,37 @@ class SaveBlockBanner extends StatelessWidget {
       key: const Key('workspace-save-block'),
       padding: const EdgeInsets.all(KSpace.md),
       decoration: BoxDecoration(
-        color: ui.liquid
-            ? ui.colors.orangeC.withValues(alpha: ui.liquidTone.workspaceList)
-            : ui.colors.container,
+        color: ui.colors.orangeC,
         borderRadius: BorderRadius.circular(KRadius.control),
         border: Border.all(
-          color: ui.liquid ? ui.workspaceRim : ui.colors.outline,
+          color: MediaQuery.highContrastOf(context)
+              ? ui.colors.outlineStrong
+              : ui.colors.orange.withValues(alpha: KStateOpacity.selectionRim),
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: KSpace.sm,
         children: [
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              onDiscard == null ? message : '$message可先复制内容，重新加载将放弃当前草稿。',
-              style: ui.style(ui.type.body),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: KSpace.sm,
+            children: [
+              GlyphIcon(
+                Glyph.error,
+                size: ui.metrics.buttonIcon,
+                color: ui.colors.onOrangeC,
+              ),
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    onDiscard == null ? message : '$message可先复制内容，重新加载将放弃当前草稿。',
+                    style: ui.style(ui.type.body, color: ui.colors.onOrangeC),
+                  ),
+                ),
+              ),
+            ],
           ),
           Wrap(
             spacing: KSpace.sm,

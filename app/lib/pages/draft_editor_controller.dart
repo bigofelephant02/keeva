@@ -40,6 +40,7 @@ class DraftEditorController extends ChangeNotifier {
   bool _saveBlocked = false;
   bool _customField = false;
   bool _customFieldDirty = false;
+  bool _disposed = false;
   DraftAttachmentStatusView_ConfirmReplacement? _attachmentDecision;
 
   DraftView get draft => _draft;
@@ -144,6 +145,7 @@ class DraftEditorController extends ChangeNotifier {
   }
 
   void setLocalInput(Object identity, bool blocked) {
+    if (_disposed) return;
     final changed = blocked
         ? _unaccepted.add(identity)
         : _unaccepted.remove(identity);
@@ -543,6 +545,12 @@ class DraftEditorController extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
 

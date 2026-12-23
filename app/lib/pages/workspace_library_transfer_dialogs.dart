@@ -29,6 +29,7 @@ class _CsvExportConfirmationDialogState
   final _password = TextEditingController();
   final _passwordFocus = FocusNode();
   bool _reveal = false;
+  bool _closing = false;
   String? _error;
 
   @override
@@ -40,12 +41,14 @@ class _CsvExportConfirmationDialogState
   }
 
   void _confirm() {
+    if (_closing) return;
     final reply = widget.onSubmitPassword(_password.text, (message) {
       if (!mounted) return;
       setState(() => _error = message);
       _passwordFocus.requestFocus();
     });
     if (reply != null && mounted) {
+      _closing = true;
       widget.onClose(reply);
     }
   }

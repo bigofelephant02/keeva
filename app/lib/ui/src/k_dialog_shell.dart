@@ -116,20 +116,26 @@ class KDialogShell extends StatelessWidget {
   }
 
   List<Widget> _heading(KUi ui, bool isCompact, bool hasHeader) {
-    if (!isCompact && !hasHeader) return const [];
+    final showHandle = isCompact && onClose != null;
+    if (!showHandle && !hasHeader) return const [];
     final topChrome = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (isCompact)
+        if (showHandle)
           Padding(
-            padding: const EdgeInsets.only(top: KSpace.sm),
+            padding: EdgeInsets.only(
+              top: KSpace.sm,
+              bottom: hasHeader ? 0 : KSpace.sm,
+            ),
             child: Center(
               child: Container(
                 width: KControlShared.sheetHandle,
                 height: KSpace.xs,
                 decoration: BoxDecoration(
-                  color: ui.colors.outline,
+                  color: ui.colors.outlineStrong.withValues(
+                    alpha: KStateOpacity.navigationDivider,
+                  ),
                   borderRadius: BorderRadius.circular(KRadius.pill),
                 ),
               ),
@@ -138,7 +144,7 @@ class KDialogShell extends StatelessWidget {
         if (hasHeader) _header(ui, isCompact),
       ],
     );
-    if (isCompact && onClose != null) {
+    if (showHandle) {
       return [
         GestureDetector(
           behavior: HitTestBehavior.translucent,

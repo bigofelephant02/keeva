@@ -381,13 +381,12 @@ class WorkspaceHistoryPanelState extends State<WorkspaceHistoryPanel> {
       fit: StackFit.expand,
       children: [
         ExcludeSemantics(child: ExcludeFocus(child: panel)),
-        const KModalScrim(dismissible: false),
         FocusScope(
           child: KConfirmation(
             title: '永久删除此历史版本？',
             subject: formatHistoryVersionDate(confirmation),
             detail: '删除后无法恢复',
-            cancel: '取消',
+            cancel: _deleting ? null : '取消',
             action: _deleting ? '正在删除…' : '永久删除',
             danger: true,
             onCancel: _deleting ? null : dismissDelete,

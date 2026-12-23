@@ -2,6 +2,7 @@
 """设计规范静态检查（页面不写尺寸数字、页面只用共享组件、禁止继承交互控件）。
 默认检查入口、主题、页面及共享组件。共享组件可以封装 Material 控件。
 用法：python3 tools/check_ui.py [文件 ...]"""
+import json
 import re
 import sys
 from collections import defaultdict
@@ -221,7 +222,197 @@ def check(path, *, pages_dir=PAGES, ui_dir=UI, root=ROOT):
             else:
                 end = inspect(m.start(), m[1], named.end() if named else start, ALLOWED)
             start = end + 1
+
+    # --- Structural UI & Anti-Regression Gates (Wave 0) ---
+    if path.is_relative_to(pages_dir):
+        if path.name == 'app_settings_appearance.dart':
+            for m in re.finditer(r"""['"]窗口材质['"]""", raw):
+                report(m.start(), "手机可达外观页不得硬编码桌面术语 '窗口材质'；改为平台自适应文案")
+        if path.name.startswith('workspace_draft_'):
+            for m in re.finditer(r'点击右上角', raw):
+                report(m.start(), "编辑页不得使用桌面术语 '点击右上角'；改为双端通用文案")
+
+        for m in re.finditer(r'\bKDialogShell\s*\(', text):
+            open_idx = m.end() - 1
+            if open_idx not in pairs:
+                continue
+            close_idx = pairs[open_idx]
+            body = text[open_idx + 1:close_idx]
+            if re.search(r'\b(?:KScrollUnderBar|KPageHeader)\s*\(', body):
+                report(m.start(), 'KDialogShell 内不得嵌套 KScrollUnderBar 或 KPageHeader；避免双重顶栏')
+            args = _top_level_named_args(text, open_idx + 1, close_idx, pairs)
+            compact_val = args.get('compact', '').strip()
+            if compact_val == 'true' and 'onClose' not in args:
+                report(m.start(), 'KDialogShell(compact: true) 必须传入 onClose；否则会渲染无效抓手条')
+
+        for m in re.finditer(r'\bScaffold\s*\(', text):
+            open_idx = m.end() - 1
+            if open_idx not in pairs:
+                continue
+            close_idx = pairs[open_idx]
+            body = text[open_idx + 1:close_idx]
+            if 'KAmbientCanvas' in body:
+                args = _top_level_named_args(text, open_idx + 1, close_idx, pairs)
+                if args.get('resizeToAvoidBottomInset', '').strip() != 'false':
+                    report(m.start(), 'Scaffold 包裹 KAmbientCanvas 时必须设 resizeToAvoidBottomInset: false，避免双重键盘压缩')
+
+        for m in re.finditer(r'\bKConfirmation\s*\(', text):
+            open_idx = m.end() - 1
+            if open_idx not in pairs:
+                continue
+            close_idx = pairs[open_idx]
+            args = _top_level_named_args(raw, open_idx + 1, close_idx, pairs)
+            cancel_expr = args.get('cancel', '').strip()
+            on_cancel_expr = args.get('onCancel', '').strip()
+            is_non_null_string = bool(re.match(r"""^['"][^'"]+['"]$""", cancel_expr))
+            on_cancel_can_be_null = (
+                on_cancel_expr == 'null'
+                or bool(re.search(r'\?\s*null\b|:\s*null\b', on_cancel_expr))
+            )
+            if is_non_null_string and on_cancel_can_be_null:
+                report(m.start(), 'KConfirmation 的 cancel 为非空文案时 onCancel 不得为 null；须同步置空')
+
+    if path.is_relative_to(pages_dir) or path.is_relative_to(ui_dir):
+        for m in re.finditer(r'\bStack\s*\(', text):
+            open_idx = m.end() - 1
+            if open_idx not in pairs:
+                continue
+            close_idx = pairs[open_idx]
+            args = _top_level_named_args(text, open_idx + 1, close_idx, pairs)
+            children_expr = args.get('children', '').strip()
+            bracket_rel = children_expr.find('[')
+            if bracket_rel == -1:
+                continue
+            # Find matching closing bracket locally inside children_expr
+            items = _split_list_items(children_expr[bracket_rel + 1:])
+            if len(items) >= 2 and re.match(r'^KWindowChrome\s*\.\s*titlebarDragBand\s*\(', items[-1].strip()):
+                report(m.start(), 'KWindowChrome.titlebarDragBand 不得放在 Stack 末尾（顶层会遮挡顶栏点击）')
+
     return [f'{rel}:{line}: {message}' for line, message in sorted(set(out))]
+
+
+def _top_level_named_args(src, start, end, pairs):
+    args = {}
+    i = start
+    while i < end:
+        while i < end and src[i] in ' \t\r\n,':
+            i += 1
+        if i >= end:
+            break
+        item_end = i
+        while item_end < end and src[item_end] != ',':
+            item_end = pairs.get(item_end, item_end) + 1
+        segment = src[i:item_end]
+        nm = re.match(r'^(\w+)\s*:(?!=)', segment)
+        if nm:
+            args[nm[1]] = segment[nm.end():].strip()
+        i = item_end + 1
+    return args
+
+
+def _split_list_items(src):
+    items = []
+    depth = 0
+    start = 0
+    for i, ch in enumerate(src):
+        if ch in '([{':
+            depth += 1
+        elif ch in ')]}':
+            if depth == 0:
+                tail = src[start:i].strip()
+                if tail:
+                    items.append(tail)
+                return items
+            depth -= 1
+        elif ch == ',' and depth == 0:
+            part = src[start:i].strip()
+            if part:
+                items.append(part)
+            start = i + 1
+    tail = src[start:].strip()
+    if tail:
+        items.append(tail)
+    return items
+
+
+def _luminance(hex_color):
+    value = hex_color.removeprefix('#')
+    if len(value) == 3:
+        value = ''.join(c * 2 for c in value)
+    if len(value) == 8 and value[-2:].lower() == 'ff':
+        value = value[:6]
+    rgb = [int(value[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    return sum(c * w for c, w in zip(lin, (0.2126, 0.7152, 0.0722)))
+
+
+def _wcag_contrast(fg, bg):
+    lo, hi = sorted((_luminance(fg), _luminance(bg)))
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def check_tokens_file(path, *, root=ROOT):
+    rel = (path.relative_to(root) if path.is_relative_to(root) else path).as_posix()
+    data = json.loads(path.read_text(encoding='utf-8'))
+    out = []
+    shared = data.get('control', {})
+    seg_face = shared.get('segmentFace')
+    seg_touch = shared.get('segmentTouchFace')
+    seg_inset = shared.get('segmentInset')
+    seg_thumb = shared.get('segmentThumb')
+    if None not in (seg_face, seg_inset, seg_thumb) and seg_thumb > seg_face - 2 * seg_inset:
+        out.append(f'{rel}: segmentThumb ({seg_thumb}) > segmentFace - 2*segmentInset ({seg_face - 2 * seg_inset})')
+    if None not in (seg_touch, seg_inset, seg_thumb) and seg_thumb > seg_touch - 2 * seg_inset:
+        out.append(f'{rel}: segmentThumb ({seg_thumb}) > segmentTouchFace - 2*segmentInset ({seg_touch - 2 * seg_inset})')
+
+    sw_track = shared.get('switchTrackHeight')
+    sw_pad = shared.get('switchPad')
+    sw_thumb = shared.get('switchThumb')
+    if None not in (sw_track, sw_pad, sw_thumb) and (sw_track - 2 * sw_pad) != sw_thumb:
+        out.append(f'{rel}: 标准开关不同心 switchTrackHeight ({sw_track}) - 2*switchPad ({2 * sw_pad}) != switchThumb ({sw_thumb})')
+
+    press = data.get('curves', {}).get('press')
+    if isinstance(press, list) and len(press) == 4 and (press[1] > 1.0 or press[3] > 1.0):
+        out.append(f'{rel}: curves.press y 控制点不得过冲 > 1.0 ({press})')
+
+    col = data.get('colors', {})
+    base_light = col.get('light', {})
+    variants = {'light': base_light}
+    for style, modes in data.get('styles', {}).items():
+        if style.startswith('_'):
+            continue
+        if 'light' in modes:
+            variants[f'{style}Light'] = {**base_light, **modes['light']}
+    for name, palette in variants.items():
+        if 'outline-strong' in palette and 'container-high' in palette:
+            ratio = _wcag_contrast(palette['outline-strong'], palette['container-high'])
+            if ratio < 3.0:
+                out.append(f'{rel}: {name}.outline-strong/{name}.container-high WCAG 对比度 {ratio:.2f} < 3.0')
+
+    hc_light = {**base_light, **col.get('highContrastLight', {})}
+    if 'error' in hc_light:
+        for bg_key in ('surface', 'container'):
+            if bg_key in hc_light:
+                ratio = _wcag_contrast(hc_light['error'], hc_light[bg_key])
+                if ratio < 7.0:
+                    out.append(f'{rel}: highContrastLight.error/{bg_key} WCAG 对比度 {ratio:.2f} < 7.0')
+    return out
+
+
+def check_glyphs_file(path, *, root=ROOT):
+    rel = (path.relative_to(root) if path.is_relative_to(root) else path).as_posix()
+    data = json.loads(path.read_text(encoding='utf-8'))
+    out = []
+    for pack, glyphs in data.get('packs', {}).items():
+        seen = {}
+        for name, entry in glyphs.items():
+            # entry is [minX, minY, w, h, svgBody]
+            key = json.dumps(entry, separators=(',', ':')) if not isinstance(entry, dict) else json.dumps(entry, sort_keys=True, separators=(',', ':'))
+            if key in seen:
+                out.append(f'{rel}: 图标包 {pack} 内 {name} 与 {seen[key]} 的 SVG 完全重复')
+            else:
+                seen[key] = name
+    return out
 
 
 def default_targets():
@@ -236,10 +427,18 @@ def default_targets():
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    full_scan = not args
     targets = [Path(a).resolve() for a in args] or default_targets()
     missing = [str(p) for p in targets if not p.is_file()]
     if missing: sys.exit('找不到待检查的文件：' + ', '.join(missing))
     problems = [p for t in targets for p in check(t)]
+    if full_scan:
+        tokens_path = ROOT / 'design/tokens.json'
+        glyphs_path = ROOT / 'design/glyphs.json'
+        if tokens_path.is_file():
+            problems.extend(check_tokens_file(tokens_path))
+        if glyphs_path.is_file():
+            problems.extend(check_glyphs_file(glyphs_path))
     for p in problems: print(p)
     if problems: sys.exit(f'{len(problems)} 处违反设计规范检查')
     print(f'ui check ok ({len(targets)} 个 Dart 文件)')

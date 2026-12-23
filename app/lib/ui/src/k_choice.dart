@@ -388,7 +388,7 @@ class KSelectRow<T extends Object> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final valueLabel = options[value]!;
+    final valueLabel = options[value] ?? '';
     final view = MediaQuery.of(context);
     final useSheet = view.size.width < KBreakpoint.medium;
     final optionsHeight =

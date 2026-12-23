@@ -239,6 +239,65 @@ class CheckUiTest(unittest.TestCase):
             ],
         )
 
+    def test_wave0_structural_rules(self):
+        nested_dialog = (
+            'Widget build() => KDialogShell(\n'
+            '  compact: true,\n'
+            '  child: KScrollUnderBar(header: SizedBox(), body: SizedBox()),\n'
+            ');\n'
+        )
+        problems = self._check_snippet('app/lib/pages/dlg.dart', nested_dialog)
+        self.assertTrue(any('嵌套 KScrollUnderBar' in p for p in problems), problems)
+        self.assertTrue(any('compact: true' in p for p in problems), problems)
+
+        ok_dialog = 'Widget build() => KDialogShell(compact: true, onClose: () {}, child: SizedBox());\n'
+        self.assertEqual(self._check_snippet('app/lib/pages/dlg.dart', ok_dialog), [])
+
+        scaffold_bad = 'Widget build() => Scaffold(resizeToAvoidBottomInset: true, body: KAmbientCanvas(child: SizedBox()));\n'
+        self.assertTrue(any('resizeToAvoidBottomInset: false' in p for p in self._check_snippet('app/lib/pages/s.dart', scaffold_bad)))
+        scaffold_ok = 'Widget build() => Scaffold(resizeToAvoidBottomInset: false, body: KAmbientCanvas(child: SizedBox()));\n'
+        self.assertEqual(self._check_snippet('app/lib/pages/s.dart', scaffold_ok), [])
+
+        drag_bad = 'Widget build(BuildContext context) => Stack(children: [SizedBox(), KWindowChrome.titlebarDragBand(context)]);\n'
+        self.assertTrue(any('titlebarDragBand' in p for p in self._check_snippet('app/lib/pages/d.dart', drag_bad)))
+        drag_ok = 'Widget build(BuildContext context) => Stack(children: [KWindowChrome.titlebarDragBand(context), SizedBox()]);\n'
+        self.assertEqual(self._check_snippet('app/lib/pages/d.dart', drag_ok), [])
+
+        confirm_bad = "Widget build(bool busy) => KConfirmation(title: 't', action: 'ok', onAction: () {}, cancel: '取消', onCancel: busy ? null : () {});\n"
+        self.assertTrue(any('onCancel 不得为 null' in p for p in self._check_snippet('app/lib/pages/c.dart', confirm_bad)))
+        confirm_ok = "Widget build(bool busy) => KConfirmation(title: 't', action: 'ok', onAction: () {}, cancel: busy ? null : '取消', onCancel: busy ? null : () {});\n"
+        self.assertEqual(self._check_snippet('app/lib/pages/c.dart', confirm_ok), [])
+
+        term_bad = "Widget build() => Text('窗口材质');\n"
+        self.assertTrue(any('窗口材质' in p for p in self._check_snippet('app/lib/pages/app_settings_appearance.dart', term_bad)))
+        draft_bad = "Widget build() => Text('暂无字段，点击右上角添加');\n"
+        self.assertTrue(any('点击右上角' in p for p in self._check_snippet('app/lib/pages/workspace_draft_fields.dart', draft_bad)))
+
+    def test_wave0_tokens_and_glyphs_checks(self):
+        import json
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td).resolve()
+            bad_tokens = {
+                'control': {'segmentFace': 34, 'segmentTouchFace': 36, 'segmentInset': 4, 'segmentThumb': 30, 'switchTrackHeight': 26, 'switchPad': 2, 'switchThumb': 20},
+                'curves': {'press': [0.2, 0.0, 0.0, 1.5]},
+                'colors': {
+                    'light': {'surface': '#ffffff', 'container': '#f3f4f6', 'container-high': '#e8eaf0', 'outline-strong': '#858585', 'error': '#b02a3c'},
+                    'highContrastLight': {'surface': '#ffffff', 'container': '#f3f4f6'},
+                },
+                'styles': {},
+            }
+            tp = _write(tmp, 'design/tokens.json', json.dumps(bad_tokens))
+            probs = check_ui.check_tokens_file(tp, root=tmp)
+            self.assertTrue(any('segmentThumb' in p for p in probs), probs)
+            self.assertTrue(any('标准开关不同心' in p for p in probs), probs)
+            self.assertTrue(any('curves.press' in p for p in probs), probs)
+            self.assertTrue(any('highContrastLight.error' in p for p in probs), probs)
+
+            bad_glyphs = {'packs': {'p': {'key': [0, 0, 24, 24, '<path d="M0 0"/>'], 'key-file': [0, 0, 24, 24, '<path d="M0 0"/>']}}}
+            gp = _write(tmp, 'design/glyphs.json', json.dumps(bad_glyphs))
+            gprobs = check_ui.check_glyphs_file(gp, root=tmp)
+            self.assertEqual(len(gprobs), 1, gprobs)
+
     def test_real_repository_passes_full_ui_scan(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

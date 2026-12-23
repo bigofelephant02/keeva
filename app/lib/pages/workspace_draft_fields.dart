@@ -73,6 +73,7 @@ class DraftTextState extends State<DraftText> {
   BigInt? _group;
   bool _updating = false;
   bool _rejected = false;
+  bool _reportedUnaccepted = false;
   bool _wasSensitive = false;
 
   @override
@@ -105,7 +106,13 @@ class DraftTextState extends State<DraftText> {
     if (!scopeChanged && _accepted == widget.accepted) return;
     _submitted = _accepted = widget.accepted;
     _rejected = false;
-    if (scopeChanged) _group = null;
+    if (scopeChanged) {
+      _group = null;
+      _reportedUnaccepted = false;
+    } else if (_reportedUnaccepted) {
+      widget.unaccepted(widget.identity, false);
+      _reportedUnaccepted = false;
+    }
     if (scopeChanged || _controller.text != _accepted) {
       _updating = true;
       _controller.value = TextEditingValue(
@@ -120,6 +127,7 @@ class DraftTextState extends State<DraftText> {
     if (_updating) return;
     final value = _controller.value;
     if (!value.composing.isCollapsed) {
+      _reportedUnaccepted = true;
       widget.unaccepted(widget.identity, true);
       return;
     }
@@ -132,11 +140,16 @@ class DraftTextState extends State<DraftText> {
       if (!_rejected) _accepted = value.text;
       if (wasRejected != _rejected) setState(() {});
     }
+    _reportedUnaccepted = _rejected;
     widget.unaccepted(widget.identity, _rejected);
   }
 
   @override
   void dispose() {
+    if (_reportedUnaccepted) {
+      widget.unaccepted(widget.identity, false);
+      _reportedUnaccepted = false;
+    }
     _focus.removeListener(_focusChanged);
     if (widget.focus == null) _focus.dispose();
     _controller.removeListener(_changed);
@@ -220,6 +233,7 @@ class DraftFieldRow extends StatelessWidget {
       );
     }
     return DraftText(
+      key: ValueKey((identity, 'name')),
       identity: (identity, true),
       draftId: draftId,
       label: '字段名称',
@@ -311,7 +325,7 @@ class DraftFieldRow extends StatelessWidget {
             label: '${revealed ? '隐藏' : '显示'}$label',
             style: KIconActionStyle.round,
             glyph: revealed ? Glyph.eyeOff : Glyph.eye,
-            onPressed: () => callbacks.onToggleReveal(name),
+            onPressed: readOnly ? null : () => callbacks.onToggleReveal(name),
           ),
         if (onGenerate != null)
           KIconAction(
@@ -320,7 +334,7 @@ class DraftFieldRow extends StatelessWidget {
             glyph: Glyph.generateAction,
             style: KIconActionStyle.round,
             focusNode: generatorFocus,
-            onPressed: onGenerate,
+            onPressed: readOnly ? null : onGenerate,
           ),
       ],
     );
