@@ -5,6 +5,13 @@ use super::ui::{CommandResultView, dispatch_reply};
 pub struct TotpCodeView {
     pub code: String,
     pub valid_until_ms: i64,
+    pub period: u32,
+    pub digits: u8,
+}
+
+pub struct EntryTotpCodeView {
+    pub id: String,
+    pub code: TotpCodeView,
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -17,7 +24,29 @@ pub fn workspace_read_totp(
         .map(|value| TotpCodeView {
             code: value.code.as_str().to_owned(),
             valid_until_ms: value.valid_until_ms,
+            period: value.period,
+            digits: value.digits,
         }))
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_read_totp_codes(
+    session: String,
+    ids: Vec<String>,
+) -> Result<Vec<EntryTotpCodeView>, OpenErrorView> {
+    Ok(core()
+        .workspace_read_totp_codes_now(&session, &ids)?
+        .into_iter()
+        .map(|entry| EntryTotpCodeView {
+            id: entry.id,
+            code: TotpCodeView {
+                code: entry.code.code.as_str().to_owned(),
+                valid_until_ms: entry.code.valid_until_ms,
+                period: entry.code.period,
+                digits: entry.code.digits,
+            },
+        })
+        .collect())
 }
 
 #[flutter_rust_bridge::frb(sync)]

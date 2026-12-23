@@ -68,6 +68,7 @@ impl Fixture {
                 pending_import: None,
                 pending_vault_export: None,
                 browse_index: None,
+                active_scope: crate::workspace::Scope::All,
                 draft_auth: Some(authenticated),
                 source_mode: crate::remote::SourceMode::Online,
                 snapshot: 1,

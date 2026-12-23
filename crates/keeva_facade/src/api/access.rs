@@ -324,7 +324,10 @@ pub fn submit_access_at(
 
 pub enum DropContextView {
     Access,
-    TotpSetup { session: String, revision: String },
+    TotpSetup {
+        session: String,
+        revision: Option<String>,
+    },
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -333,7 +336,12 @@ pub fn file_dropped(handle: String, context: Option<DropContextView>) -> Command
         None | Some(DropContextView::Access) => domain::DropContext::Access,
         Some(DropContextView::TotpSetup { session, revision }) => domain::DropContext::TotpSetup {
             session,
-            revision: domain::draft::Revision::from_reference(&revision),
+            target: match revision {
+                None => domain::DropTotpTarget::NewEntry,
+                Some(reference) => domain::DropTotpTarget::Draft(
+                    domain::draft::Revision::from_reference(&reference),
+                ),
+            },
         },
     };
     dispatch_reply(core().file_dropped_in_context(handle, context))
@@ -608,7 +616,9 @@ mod drop_context_tests {
                 "synthetic-handle".into(),
                 domain::DropContext::TotpSetup {
                     session: "missing-workspace".into(),
-                    revision: domain::draft::Revision::from_reference(&revision),
+                    target: domain::DropTotpTarget::Draft(domain::draft::Revision::from_reference(
+                        &revision,
+                    )),
                 },
             );
             assert!(
@@ -619,7 +629,7 @@ mod drop_context_tests {
                 "synthetic-handle".into(),
                 Some(DropContextView::TotpSetup {
                     session: "missing-workspace".into(),
-                    revision,
+                    revision: Some(revision),
                 }),
             );
             assert!(matches!(reply.events.as_slice(), [EventView::TotpSetup {

@@ -222,6 +222,8 @@ void main() {
   testWidgets('验证码和附件同卡分行，大附件显示体积和保存提示', (t) async {
     api.largeAttachment = true;
     api.totpReply = (_) => TotpCodeView(
+      digits: 6,
+      period: 30,
       code: '12345678',
       validUntilMs: DateTime.now().millisecondsSinceEpoch + 60000,
     );

@@ -13,12 +13,42 @@ const SCREEN_CAPTURE_MAX_EDGE_PX: u32 = 2560;
 const PICK_IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DropTotpTarget {
+    NewEntry,
+    Draft(Option<Revision>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DropContext {
     Access,
     TotpSetup {
         session: String,
-        revision: Option<Revision>,
+        target: DropTotpTarget,
     },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum SetupTarget {
+    Draft(Revision),
+    NewEntry { session: String },
+}
+
+impl SetupTarget {
+    fn from_option(session: &str, revision: Option<&Revision>) -> Self {
+        match revision {
+            Some(revision) => Self::Draft(revision.clone()),
+            None => Self::NewEntry {
+                session: session.to_owned(),
+            },
+        }
+    }
+
+    fn session(&self) -> &str {
+        match self {
+            Self::Draft(revision) => revision.session(),
+            Self::NewEntry { session } => session,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,7 +134,7 @@ pub(in crate::session) struct PendingTotpSetup {
     token: Token,
     epoch: u64,
     snapshot: Token,
-    revision: Revision,
+    target: SetupTarget,
     source: TotpSetupSource,
     phase: Phase,
 }
@@ -178,10 +208,10 @@ fn draft_error(error: Error) -> TotpSetupError {
     }
 }
 
-fn validate_draft_target(
+fn validate_totp_target(
     state: &State,
     session: &str,
-    revision: &Revision,
+    target: &SetupTarget,
     check_busy: bool,
 ) -> Result<bool, TotpSetupError> {
     if state.access.stopped {
@@ -192,7 +222,7 @@ fn validate_draft_target(
         .as_ref()
         .filter(|unlocked| unlocked.workspace == session)
         .ok_or(TotpSetupError::StaleSession)?;
-    if revision.session != session {
+    if target.session() != session {
         return Err(TotpSetupError::StaleSession);
     }
     let auth = unlocked
@@ -203,13 +233,24 @@ fn validate_draft_target(
         return Err(TotpSetupError::SaveBlocked);
     }
     state.ensure_draft_idle(session).map_err(draft_error)?;
-    let form = &unlocked
-        .drafts
-        .current_record(session, auth, revision)
-        .map_err(draft_error)?
-        .payload
-        .form;
-    form.ensure_totp_editable().map_err(draft_error)?;
+    let replaces_existing = match target {
+        SetupTarget::Draft(revision) => {
+            let form = &unlocked
+                .drafts
+                .current_record(session, auth, revision)
+                .map_err(draft_error)?
+                .payload
+                .form;
+            form.ensure_totp_editable().map_err(draft_error)?;
+            form.has_totp()
+        }
+        SetupTarget::NewEntry { .. } => {
+            if unlocked.drafts.has_draft() {
+                return Err(TotpSetupError::Busy);
+            }
+            false
+        }
+    };
     if check_busy
         && unlocked
             .totp_setup
@@ -218,11 +259,11 @@ fn validate_draft_target(
     {
         return Err(TotpSetupError::Busy);
     }
-    Ok(form.has_totp())
+    Ok(replaces_existing)
 }
 
 impl PendingTotpSetup {
-    fn new(state: &mut State, revision: &Revision, source: TotpSetupSource, phase: Phase) -> Self {
+    fn new(state: &mut State, target: SetupTarget, source: TotpSetupSource, phase: Phase) -> Self {
         let id = state.token();
         Self {
             id,
@@ -233,7 +274,7 @@ impl PendingTotpSetup {
                 .as_ref()
                 .expect("validated TOTP workspace")
                 .snapshot,
-            revision: revision.clone(),
+            target,
             source,
             phase,
         }
@@ -243,7 +284,7 @@ impl PendingTotpSetup {
         !state.access.stopped
             && self.epoch == state.epoch
             && state.unlocked.as_ref().is_some_and(|unlocked| {
-                unlocked.workspace == self.revision.session && unlocked.snapshot == self.snapshot
+                unlocked.workspace == self.target.session() && unlocked.snapshot == self.snapshot
             })
     }
 
@@ -342,12 +383,13 @@ impl Core {
     pub fn preview_draft_totp_manual(
         &self,
         session: &str,
-        revision: &Revision,
+        revision: Option<&Revision>,
         input: Zeroizing<String>,
         now_ms: i64,
     ) -> Result<TotpPreview, TotpSetupError> {
         self.with(|state| {
-            let replaces_existing = validate_draft_target(state, session, revision, true)?;
+            let target = SetupTarget::from_option(session, revision);
+            let replaces_existing = validate_totp_target(state, session, &target, true)?;
             let raw = !input.trim().starts_with("otpauth://");
             if input.trim().starts_with("otpauth://hotp/") {
                 return Err(TotpSetupError::UnsupportedHotp);
@@ -362,7 +404,7 @@ impl Core {
                 digits,
                 period,
             };
-            PendingTotpSetup::new(state, revision, TotpSetupSource::Manual, Phase::Decoding)
+            PendingTotpSetup::new(state, target, TotpSetupSource::Manual, Phase::Decoding)
                 .install_preview(state, decoded, now_ms, replaces_existing)
         })
     }
@@ -370,19 +412,104 @@ impl Core {
     pub fn refresh_draft_totp_preview(
         &self,
         session: &str,
-        revision: &Revision,
+        revision: Option<&Revision>,
         candidate: Token,
         now_ms: i64,
     ) -> Result<TotpPreview, TotpSetupError> {
         self.with(|state| {
-            validate_draft_target(state, session, revision, false)?;
-            let pending = state.unlocked.as_ref().and_then(|unlocked| unlocked.totp_setup.as_ref())
-                .filter(|pending| pending.current_identity(state) && &pending.revision == revision)
+            let target = SetupTarget::from_option(session, revision);
+            validate_totp_target(state, session, &target, false)?;
+            let pending = state
+                .unlocked
+                .as_ref()
+                .and_then(|unlocked| unlocked.totp_setup.as_ref())
+                .filter(|pending| pending.current_identity(state) && pending.target == target)
                 .ok_or(TotpSetupError::StaleRevision)?;
             if !matches!(&pending.phase, Phase::Preview { candidate: current, .. } if *current == candidate) {
                 return Err(TotpSetupError::StaleRevision);
             }
             pending.preview(now_ms)
+        })
+    }
+
+    pub fn begin_draft_from_totp_candidate(
+        &self,
+        session: &str,
+        candidate: Token,
+    ) -> Result<View, Error> {
+        self.with(|state| {
+            state.ensure_draft_idle(session)?;
+            if state.active_save_block().is_some() {
+                return Err(Error::Busy);
+            }
+            let epoch = state.epoch;
+            let unlocked = authorized_mut(state.unlocked.as_mut(), session)?;
+            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+            if unlocked.drafts.has_draft() {
+                return Err(Error::AlreadyOpen);
+            }
+            let expected_target = SetupTarget::NewEntry {
+                session: session.to_owned(),
+            };
+            let current = unlocked.totp_setup.as_ref().filter(|pending| {
+                pending.epoch == epoch
+                    && pending.snapshot == unlocked.snapshot
+                    && pending.target == expected_target
+                    && matches!(&pending.phase, Phase::Preview { candidate: current, .. } if *current == candidate)
+            });
+            let (uri, issuer, account) = match current.map(|pending| &pending.phase) {
+                Some(Phase::Preview {
+                    uri,
+                    issuer,
+                    account,
+                    ..
+                }) => (uri.clone(), issuer.clone(), account.clone()),
+                _ => return Err(Error::TotpCandidateExpired),
+            };
+            let group = unlocked.database.root().id().uuid();
+            if !super::editable_group(&unlocked.database, group) {
+                return Err(Error::InvalidGroup);
+            }
+            let blank = super::Form::new(super::Template::Login, group);
+            let mut form = blank.clone();
+            let mut totp_edit = super::TotpEdit::Unchanged;
+            let title = issuer.unwrap_or_default().trim().to_owned();
+            let username = account.trim().to_owned();
+            form.set_value(keepass::db::fields::TITLE, Zeroizing::new(title))?;
+            form.set_value(keepass::db::fields::USERNAME, Zeroizing::new(username))?;
+            form.set_totp_uri(uri, &mut totp_edit)?;
+            let initial_form = blank.fingerprint(
+                &super::TotpEdit::Unchanged,
+                &super::PasskeyEdit::Unchanged,
+            )?;
+            let pair_bytes =
+                super::pair_len(&form, &totp_edit, &super::PasskeyEdit::Unchanged)?;
+            let mut payload = super::Payload {
+                initial_form,
+                form,
+                totp: totp_edit,
+                passkey: super::PasskeyEdit::Unchanged,
+                history: super::History::default(),
+                accepted: None,
+                pair_bytes,
+            };
+            if payload.encoded_len(super::MAX_PAYLOAD_BYTES)? > super::MAX_PAYLOAD_BYTES {
+                return Err(Error::Limit);
+            }
+            let binding = super::Binding {
+                identity: auth.identity.clone(),
+                remote_version: auth.remote_version.clone(),
+                base: auth.base,
+                entry: None,
+                initial_group: group,
+                draft: uuid::Uuid::new_v4(),
+                version: 0,
+                dirty: true,
+            };
+            let view = payload.view(&binding, &unlocked.workspace, false);
+            unlocked.totp_setup = None;
+            unlocked.drafts.record = Some(super::Record { binding, payload });
+            Ok(view)
         })
     }
 
@@ -401,8 +528,9 @@ impl Core {
             let epoch = state.epoch;
             let unlocked = authorized_mut(state.unlocked.as_mut(), session)?;
             let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+            let expected_target = SetupTarget::Draft(revision.clone());
             let current = unlocked.totp_setup.as_ref().filter(|pending| {
-                pending.epoch == epoch && pending.snapshot == unlocked.snapshot && &pending.revision == revision
+                pending.epoch == epoch && pending.snapshot == unlocked.snapshot && pending.target == expected_target
                     && matches!(&pending.phase, Phase::Preview { candidate: current, .. } if *current == candidate)
             });
             let uri = current.and_then(|pending| match &pending.phase {
@@ -445,7 +573,7 @@ struct DecodeJob {
     id: Token,
     epoch: u64,
     snapshot: Token,
-    revision: Revision,
+    target: SetupTarget,
     source: TotpSetupSource,
     bytes: Zeroizing<Vec<u8>>,
 }
@@ -517,7 +645,7 @@ impl PendingTotpSetup {
             id: self.id,
             epoch: self.epoch,
             snapshot: self.snapshot,
-            revision: self.revision.clone(),
+            target: self.target.clone(),
             source: self.source,
             bytes,
         };
@@ -530,13 +658,14 @@ impl Core {
     pub fn begin_draft_totp_pick_image(
         &self,
         session: &str,
-        revision: &Revision,
+        revision: Option<&Revision>,
     ) -> Result<Reply, TotpSetupError> {
         self.with(|state| {
-            validate_draft_target(state, session, revision, true)?;
+            let target = SetupTarget::from_option(session, revision);
+            validate_totp_target(state, session, &target, true)?;
             Ok(PendingTotpSetup::new(
                 state,
-                revision,
+                target,
                 TotpSetupSource::PickImage,
                 Phase::ChoosingFile,
             )
@@ -553,13 +682,14 @@ impl Core {
     pub fn begin_draft_totp_clipboard_image(
         &self,
         session: &str,
-        revision: &Revision,
+        revision: Option<&Revision>,
     ) -> Result<Reply, TotpSetupError> {
         self.with(|state| {
-            validate_draft_target(state, session, revision, true)?;
+            let target = SetupTarget::from_option(session, revision);
+            validate_totp_target(state, session, &target, true)?;
             Ok(PendingTotpSetup::new(
                 state,
-                revision,
+                target,
                 TotpSetupSource::ClipboardImage,
                 Phase::ReadingClipboard,
             )
@@ -576,14 +706,15 @@ impl Core {
     pub fn begin_draft_totp_screen_capture(
         &self,
         session: &str,
-        revision: &Revision,
+        revision: Option<&Revision>,
         display_id: Option<u32>,
     ) -> Result<Reply, TotpSetupError> {
         self.with(|state| {
-            validate_draft_target(state, session, revision, true)?;
+            let target = SetupTarget::from_option(session, revision);
+            validate_totp_target(state, session, &target, true)?;
             Ok(PendingTotpSetup::new(
                 state,
-                revision,
+                target,
                 TotpSetupSource::ScreenCapture,
                 Phase::CapturingScreen,
             )
@@ -602,13 +733,14 @@ impl Core {
     pub fn begin_draft_totp_photo_image(
         &self,
         session: &str,
-        revision: &Revision,
+        revision: Option<&Revision>,
     ) -> Result<Reply, TotpSetupError> {
         self.with(|state| {
-            validate_draft_target(state, session, revision, true)?;
+            let target = SetupTarget::from_option(session, revision);
+            validate_totp_target(state, session, &target, true)?;
             Ok(PendingTotpSetup::new(
                 state,
-                revision,
+                target,
                 TotpSetupSource::PhotoImage,
                 Phase::PickingPhoto,
             )
@@ -623,13 +755,14 @@ impl Core {
     pub fn begin_draft_totp_camera_image(
         &self,
         session: &str,
-        revision: &Revision,
+        revision: Option<&Revision>,
     ) -> Result<Reply, TotpSetupError> {
         self.with(|state| {
-            validate_draft_target(state, session, revision, true)?;
+            let target = SetupTarget::from_option(session, revision);
+            validate_totp_target(state, session, &target, true)?;
             Ok(PendingTotpSetup::new(
                 state,
-                revision,
+                target,
                 TotpSetupSource::CameraImage,
                 Phase::CapturingCamera,
             )
@@ -647,21 +780,26 @@ impl Core {
         &self,
         handle: String,
         session: &str,
-        revision: Option<&Revision>,
+        target: DropTotpTarget,
     ) -> Reply {
         self.with(|state| {
-            let target = revision
-                .ok_or(if state.access.stopped {
+            let setup_target = match target {
+                DropTotpTarget::NewEntry => Ok(SetupTarget::NewEntry {
+                    session: session.to_owned(),
+                }),
+                DropTotpTarget::Draft(Some(revision)) => Ok(SetupTarget::Draft(revision)),
+                DropTotpTarget::Draft(None) => Err(if state.access.stopped {
                     TotpSetupError::StaleSession
                 } else {
                     TotpSetupError::StaleRevision
-                })
-                .and_then(|revision| {
-                    validate_draft_target(state, session, revision, true)?;
-                    Ok(revision)
-                });
-            let revision = match target {
-                Ok(revision) => revision,
+                }),
+            }
+            .and_then(|setup_target| {
+                validate_totp_target(state, session, &setup_target, true)?;
+                Ok(setup_target)
+            });
+            let setup_target = match setup_target {
+                Ok(setup_target) => setup_target,
                 Err(error) => {
                     return Reply {
                         http_tasks: Vec::new(),
@@ -675,7 +813,7 @@ impl Core {
             };
             PendingTotpSetup::new(
                 state,
-                revision,
+                setup_target,
                 TotpSetupSource::DropImage,
                 Phase::ResolvingDrop,
             )
@@ -758,7 +896,7 @@ impl Core {
                 return (reply, None);
             }
             if let Err(error) =
-                validate_draft_target(state, &pending.revision.session, &pending.revision, false)
+                validate_totp_target(state, pending.target.session(), &pending.target, false)
             {
                 let mut reply = pending.failed(self, state, error);
                 self.release_access_refs(state, incoming.into_iter().collect(), &mut reply);
@@ -903,7 +1041,7 @@ impl Core {
             id,
             epoch,
             snapshot,
-            revision,
+            target,
             source,
             bytes,
         } = job;
@@ -920,14 +1058,14 @@ impl Core {
             if epoch != state.epoch
                 || pending.epoch != epoch
                 || pending.snapshot != snapshot
-                || pending.revision != revision
+                || pending.target != target
                 || pending.source != source
                 || !pending.current_identity(state)
             {
                 return pending.finish(self, state, None);
             }
             let replaces_existing =
-                match validate_draft_target(state, &revision.session, &revision, false) {
+                match validate_totp_target(state, target.session(), &target, false) {
                     Ok(replaces) => replaces,
                     Err(_) => return pending.finish(self, state, None),
                 };
@@ -973,7 +1111,7 @@ mod tests {
             )
             .unwrap();
         let begin = core
-            .begin_draft_totp_clipboard_image(&session, &draft.revision)
+            .begin_draft_totp_clipboard_image(&session, Some(&draft.revision))
             .unwrap();
         let token = match begin.effects.as_slice() {
             [Effect::ClipboardReadImage { token, .. }] => *token,
@@ -1021,5 +1159,160 @@ mod tests {
                 .any(|event| matches!(event, Event::TotpSetup(_))),
             "TOTP lock revokes late decoded preview"
         );
+    }
+
+    #[test]
+    fn pre_editor_totp_capture_creates_dirty_login_draft_only_after_confirm() {
+        let core = crate::session::tests::unlocked(0);
+        let session = core.workspace_start(3).unwrap().session;
+
+        let cancelled = core
+            .preview_draft_totp_manual(
+                &session,
+                None,
+                Zeroizing::new("otpauth://totp/Acme:alice@example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Acme".into()),
+                59_999,
+            )
+            .unwrap();
+        assert!(!cancelled.replaces_existing);
+        assert_eq!(cancelled.issuer.as_deref(), Some("Acme"));
+        assert_eq!(cancelled.account, "alice@example.com");
+        assert!(core.resume_draft(&session).unwrap().is_none());
+        let cancel_reply = core.cancel_draft_totp_setup(&session);
+        assert!(
+            cancel_reply
+                .events
+                .iter()
+                .any(|event| matches!(event, Event::TotpSetup(TotpSetupStatus::Cancelled)))
+        );
+        assert!(core.resume_draft(&session).unwrap().is_none());
+        assert_eq!(
+            core.begin_draft_from_totp_candidate(&session, cancelled.candidate)
+                .err(),
+            Some(Error::TotpCandidateExpired)
+        );
+
+        let qr_preview = core
+            .preview_draft_totp_manual(
+                &session,
+                None,
+                Zeroizing::new("otpauth://totp/GitHub:octocat?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=GitHub&period=15&digits=8".into()),
+                14_000,
+            )
+            .unwrap();
+        assert_eq!(qr_preview.period, 15);
+        assert_eq!(qr_preview.digits, 8);
+        let created = core
+            .begin_draft_from_totp_candidate(&session, qr_preview.candidate)
+            .unwrap();
+        assert!(created.dirty);
+        assert!(created.form.has_totp());
+        assert_eq!(created.form.template, Some(super::super::Template::Login));
+        assert_eq!(
+            created
+                .form
+                .fields
+                .iter()
+                .find(|f| f.name.as_str() == keepass::db::fields::TITLE)
+                .map(|f| f.value.as_str()),
+            Some("GitHub")
+        );
+        assert_eq!(
+            created
+                .form
+                .fields
+                .iter()
+                .find(|f| f.name.as_str() == keepass::db::fields::USERNAME)
+                .map(|f| f.value.as_str()),
+            Some("octocat")
+        );
+        core.discard_draft(&session, &created.revision).unwrap();
+
+        let raw_preview = core
+            .preview_draft_totp_manual(
+                &session,
+                None,
+                Zeroizing::new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".into()),
+                59_999,
+            )
+            .unwrap();
+        assert_eq!(raw_preview.issuer, None);
+        let raw_draft = core
+            .begin_draft_from_totp_candidate(&session, raw_preview.candidate)
+            .unwrap();
+        assert!(raw_draft.dirty);
+        assert!(raw_draft.form.has_totp());
+        assert_eq!(
+            raw_draft
+                .form
+                .fields
+                .iter()
+                .find(|f| f.name.as_str() == keepass::db::fields::TITLE)
+                .map(|f| f.value.as_str()),
+            Some("")
+        );
+    }
+
+    #[test]
+    fn lock_revokes_pre_editor_totp_setup() {
+        let core = crate::session::tests::unlocked(0);
+        let session = core.workspace_start(3).unwrap().session;
+        let preview = core
+            .preview_draft_totp_manual(
+                &session,
+                None,
+                Zeroizing::new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".into()),
+                59_999,
+            )
+            .unwrap();
+        let _ = core.lock();
+        assert_eq!(
+            core.begin_draft_from_totp_candidate(&session, preview.candidate)
+                .err(),
+            Some(Error::StaleSession)
+        );
+    }
+
+    #[test]
+    fn pre_editor_totp_rejects_nul_and_clears_on_begin_draft() {
+        let core = crate::session::tests::unlocked(0);
+        let session = core.workspace_start(3).unwrap().session;
+        let nul_preview = core
+            .preview_draft_totp_manual(
+                &session,
+                None,
+                Zeroizing::new(
+                    "otpauth://totp/Acme%00Inc:alice%00ops?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Acme%00Inc"
+                        .into(),
+                ),
+                14_000,
+            )
+            .unwrap();
+        assert_eq!(
+            core.begin_draft_from_totp_candidate(&session, nul_preview.candidate)
+                .err(),
+            Some(Error::InvalidFieldValue)
+        );
+
+        let _ = core
+            .preview_draft_totp_manual(
+                &session,
+                None,
+                Zeroizing::new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".into()),
+                59_999,
+            )
+            .unwrap();
+        let draft = core
+            .begin_draft(
+                &session,
+                super::super::Target::New {
+                    template: super::super::Template::Login,
+                    group: None,
+                },
+            )
+            .unwrap();
+        let cancel = core.cancel_draft_totp_setup(&session);
+        assert!(cancel.events.is_empty());
+        core.discard_draft(&session, &draft.revision).unwrap();
     }
 }

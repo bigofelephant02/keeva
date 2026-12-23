@@ -141,6 +141,7 @@ class _SettingsPageApi extends Fake implements RustLibApi {
   @override
   WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) =>
       WorkspaceStartView(
+        totpEntries: 0,
         session: session,
         groups: const GroupNodeView(
           id: 'root',
@@ -327,6 +328,7 @@ class _SettingsPageApi extends Fake implements RustLibApi {
 
 SettingsProjectionView _projection({bool canToggleQuickUnlock = false}) =>
     SettingsProjectionView(
+      unlockLanding: UnlockLandingView.all,
       colorStyle: ColorStyleView.ocean,
       appearanceMode: AppearanceModeView.system,
       surfaceMaterial: SurfaceMaterialView.liquid,
@@ -723,6 +725,7 @@ void main() {
             _themed(
               SingleChildScrollView(
                 child: AppearanceSettingsSection(
+                  onUnlockLanding: (_) {},
                   projection: _projection(),
                   compact: compact,
                   busy: false,

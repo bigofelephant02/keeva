@@ -313,41 +313,46 @@ pub enum TotpSetupStatusView {
     },
 }
 
-fn totp_revision(reference: &str) -> Result<Revision, TotpSetupErrorView> {
-    Revision::from_reference(reference).ok_or(TotpSetupErrorView::StaleRevision)
+fn totp_revision(reference: Option<&str>) -> Result<Option<Revision>, TotpSetupErrorView> {
+    reference
+        .map(|value| Revision::from_reference(value).ok_or(TotpSetupErrorView::StaleRevision))
+        .transpose()
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_begin_draft_totp_pick_image(
     session: String,
-    revision: String,
+    revision: Option<String>,
 ) -> Result<CommandResultView, TotpSetupErrorView> {
+    let revision = totp_revision(revision.as_deref())?;
     Ok(dispatch_reply(core().begin_draft_totp_pick_image(
         &session,
-        &totp_revision(&revision)?,
+        revision.as_ref(),
     )?))
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_begin_draft_totp_clipboard_image(
     session: String,
-    revision: String,
+    revision: Option<String>,
 ) -> Result<CommandResultView, TotpSetupErrorView> {
+    let revision = totp_revision(revision.as_deref())?;
     Ok(dispatch_reply(core().begin_draft_totp_clipboard_image(
         &session,
-        &totp_revision(&revision)?,
+        revision.as_ref(),
     )?))
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_begin_draft_totp_screen_capture(
     session: String,
-    revision: String,
+    revision: Option<String>,
     display_id: Option<u32>,
 ) -> Result<CommandResultView, TotpSetupErrorView> {
+    let revision = totp_revision(revision.as_deref())?;
     Ok(dispatch_reply(core().begin_draft_totp_screen_capture(
         &session,
-        &totp_revision(&revision)?,
+        revision.as_ref(),
         display_id,
     )?))
 }
@@ -355,47 +360,59 @@ pub fn workspace_begin_draft_totp_screen_capture(
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_begin_draft_totp_photo_image(
     session: String,
-    revision: String,
+    revision: Option<String>,
 ) -> Result<CommandResultView, TotpSetupErrorView> {
+    let revision = totp_revision(revision.as_deref())?;
     Ok(dispatch_reply(core().begin_draft_totp_photo_image(
         &session,
-        &totp_revision(&revision)?,
+        revision.as_ref(),
     )?))
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_begin_draft_totp_camera_image(
     session: String,
-    revision: String,
+    revision: Option<String>,
 ) -> Result<CommandResultView, TotpSetupErrorView> {
+    let revision = totp_revision(revision.as_deref())?;
     Ok(dispatch_reply(core().begin_draft_totp_camera_image(
         &session,
-        &totp_revision(&revision)?,
+        revision.as_ref(),
     )?))
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_preview_draft_totp_manual(
     session: String,
-    revision: String,
+    revision: Option<String>,
     input: String,
 ) -> Result<TotpPreviewView, TotpSetupErrorView> {
     let input = Zeroizing::new(input);
-    let revision = totp_revision(&revision)?;
+    let revision = totp_revision(revision.as_deref())?;
     Ok(core()
-        .preview_draft_totp_manual_now(&session, &revision, input)?
+        .preview_draft_totp_manual_now(&session, revision.as_ref(), input)?
         .into())
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_refresh_draft_totp_preview(
     session: String,
-    revision: String,
+    revision: Option<String>,
     candidate: u64,
 ) -> Result<TotpPreviewView, TotpSetupErrorView> {
-    let revision = totp_revision(&revision)?;
+    let revision = totp_revision(revision.as_deref())?;
     Ok(core()
-        .refresh_draft_totp_preview_now(&session, &revision, candidate)?
+        .refresh_draft_totp_preview_now(&session, revision.as_ref(), candidate)?
+        .into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_begin_draft_from_totp_candidate(
+    session: String,
+    candidate: u64,
+) -> Result<DraftView, DraftIssueView> {
+    Ok(core()
+        .begin_draft_from_totp_candidate(&session, candidate)?
         .into())
 }
 

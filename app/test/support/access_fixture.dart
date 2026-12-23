@@ -264,6 +264,7 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   AppearanceModeView settingsMode = AppearanceModeView.system;
   SurfaceMaterialView settingsMaterial = SurfaceMaterialView.liquid;
   IconPackView settingsPack = IconPackView.mingcute;
+  UnlockLandingView settingsUnlockLanding = UnlockLandingView.all;
   bool dropboxEnabled = false;
   bool hasBuiltinDropboxAppKey = false;
   String customDropboxAppKey = '';
@@ -515,6 +516,7 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
       appearanceMode: settingsMode,
       surfaceMaterial: settingsMaterial,
       iconPack: settingsPack,
+      unlockLanding: settingsUnlockLanding,
       idleTimeout: IdleTimeoutView.fiveMinutes,
       lockOnScreenSleep: true,
       clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
@@ -571,6 +573,14 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   @override
   Future<bool> crateApiVaultSetIconPack({required IconPackView pack}) async {
     settingsPack = pack;
+    return true;
+  }
+
+  @override
+  Future<bool> crateApiVaultSetUnlockLanding({
+    required UnlockLandingView landing,
+  }) async {
+    settingsUnlockLanding = landing;
     return true;
   }
 

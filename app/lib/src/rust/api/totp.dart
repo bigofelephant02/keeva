@@ -25,6 +25,14 @@ TotpCodeView? workspaceReadTotp({
   id: id,
 );
 
+List<EntryTotpCodeView> workspaceReadTotpCodes({
+  required String session,
+  required List<String> ids,
+}) => RustLib.instance.api.crateApiTotpWorkspaceReadTotpCodes(
+  session: session,
+  ids: ids,
+);
+
 CommandResultView workspaceCopyTotp({
   required String session,
   required String id,
@@ -33,14 +41,40 @@ CommandResultView workspaceCopyTotp({
   id: id,
 );
 
+class EntryTotpCodeView {
+  final String id;
+  final TotpCodeView code;
+
+  const EntryTotpCodeView({required this.id, required this.code});
+
+  @override
+  int get hashCode => id.hashCode ^ code.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EntryTotpCodeView &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          code == other.code;
+}
+
 class TotpCodeView {
   final String code;
   final PlatformInt64 validUntilMs;
+  final int period;
+  final int digits;
 
-  const TotpCodeView({required this.code, required this.validUntilMs});
+  const TotpCodeView({
+    required this.code,
+    required this.validUntilMs,
+    required this.period,
+    required this.digits,
+  });
 
   @override
-  int get hashCode => code.hashCode ^ validUntilMs.hashCode;
+  int get hashCode =>
+      code.hashCode ^ validUntilMs.hashCode ^ period.hashCode ^ digits.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -48,5 +82,7 @@ class TotpCodeView {
       other is TotpCodeView &&
           runtimeType == other.runtimeType &&
           code == other.code &&
-          validUntilMs == other.validUntilMs;
+          validUntilMs == other.validUntilMs &&
+          period == other.period &&
+          digits == other.digits;
 }

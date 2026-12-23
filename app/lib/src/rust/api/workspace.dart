@@ -197,6 +197,7 @@ class BrowsePageView {
   final bool inRecycle;
   final int totalEntries;
   final int favoriteEntries;
+  final int totpEntries;
   final bool showSections;
   final RemoveMenuKindView removeMenu;
 
@@ -210,6 +211,7 @@ class BrowsePageView {
     required this.inRecycle,
     required this.totalEntries,
     required this.favoriteEntries,
+    required this.totpEntries,
     required this.showSections,
     required this.removeMenu,
   });
@@ -225,6 +227,7 @@ class BrowsePageView {
       inRecycle.hashCode ^
       totalEntries.hashCode ^
       favoriteEntries.hashCode ^
+      totpEntries.hashCode ^
       showSections.hashCode ^
       removeMenu.hashCode;
 
@@ -242,6 +245,7 @@ class BrowsePageView {
           inRecycle == other.inRecycle &&
           totalEntries == other.totalEntries &&
           favoriteEntries == other.favoriteEntries &&
+          totpEntries == other.totpEntries &&
           showSections == other.showSections &&
           removeMenu == other.removeMenu;
 }
@@ -310,7 +314,7 @@ class RevealedFieldView {
           deadlineMs == other.deadlineMs;
 }
 
-enum ScopeKindView { all, favorites, group, tag, recycle }
+enum ScopeKindView { all, favorites, totp, group, tag, recycle }
 
 class WorkspaceStartView {
   final String session;
@@ -321,6 +325,7 @@ class WorkspaceStartView {
   final WriteRestrictionView? writeRestriction;
   final int totalEntries;
   final int favoriteEntries;
+  final int totpEntries;
 
   const WorkspaceStartView({
     required this.session,
@@ -331,6 +336,7 @@ class WorkspaceStartView {
     this.writeRestriction,
     required this.totalEntries,
     required this.favoriteEntries,
+    required this.totpEntries,
   });
 
   @override
@@ -342,7 +348,8 @@ class WorkspaceStartView {
       scope.hashCode ^
       writeRestriction.hashCode ^
       totalEntries.hashCode ^
-      favoriteEntries.hashCode;
+      favoriteEntries.hashCode ^
+      totpEntries.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -356,7 +363,8 @@ class WorkspaceStartView {
           scope == other.scope &&
           writeRestriction == other.writeRestriction &&
           totalEntries == other.totalEntries &&
-          favoriteEntries == other.favoriteEntries;
+          favoriteEntries == other.favoriteEntries &&
+          totpEntries == other.totpEntries;
 }
 
 enum WriteRestrictionView {

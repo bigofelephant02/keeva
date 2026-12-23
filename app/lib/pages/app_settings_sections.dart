@@ -305,6 +305,8 @@ Widget buildPreferenceSettingsSection({
           unawaited(coordinator.changeSurfaceMaterial(v, onFailure: onFailure)),
       onIconPack: (v) =>
           unawaited(coordinator.changeIconPack(v, onFailure: onFailure)),
+      onUnlockLanding: (v) =>
+          unawaited(coordinator.changeUnlockLanding(v, onFailure: onFailure)),
     ),
     SettingsCategory.security => SecuritySettingsSection(
       projection: projection,

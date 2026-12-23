@@ -68,6 +68,7 @@ class WorkspaceControllerStore {
   Object readerRefresh = Object();
   String? savedEntryId;
   DraftView? draft;
+  bool autofocusDraftTitle = false;
   bool disposed = false;
 
   String? get activeSession => start?.session;
@@ -83,6 +84,7 @@ class WorkspaceControllerStore {
   WorkspacePaneSnapshot toPaneSnapshot({
     required bool tagSheet,
     required bool generatorOpen,
+    required bool totpSetupOpen,
     required Object? readerMedia,
     required Object? structureRequest,
     required StructureUndoStateView? undoState,
@@ -100,6 +102,7 @@ class WorkspaceControllerStore {
     railOverride: railOverride,
     tagSheet: tagSheet,
     generatorOpen: generatorOpen,
+    totpSetupOpen: totpSetupOpen,
     readerMedia: readerMedia,
     structureRequest: structureRequest,
     saveBlock: saveBlock,

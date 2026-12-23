@@ -49,6 +49,7 @@ struct IndexedEntry {
     title_section: char,
     group_idx: usize,
     in_trash: bool,
+    has_valid_totp: bool,
     template: Option<Template>,
     icon_id: Option<u32>,
     custom_icon_id: Option<String>,
@@ -109,8 +110,10 @@ pub(in crate::session) struct BrowseIndex {
     tags: Vec<String>,
     tag_entries: HashMap<String, Vec<usize>>,
     total_entries: u32,
+    totp_entries: u32,
     entries: Vec<IndexedEntry>,
     active_entry_indices: Vec<usize>,
+    totp_entry_indices: Vec<usize>,
     active_by_raw_id: HashMap<String, usize>,
 }
 
@@ -195,6 +198,10 @@ impl BrowseIndex {
             let group_id = e.parent().id();
             let group_idx = group_index[&group_id];
             let in_trash = groups[group_idx].in_trash;
+            let has_valid_totp = !in_trash
+                && e.fields
+                    .get(crate::session::totp::FIELD)
+                    .is_some_and(|v| crate::totp::accepts_configuration(v.get()));
             let raw_id = e.id().uuid().to_string();
             let row_id = format!("{workspace}/{raw_id}");
             let title = plain(e.fields.get(fields::TITLE));
@@ -236,6 +243,7 @@ impl BrowseIndex {
                     title_section,
                     group_idx,
                     in_trash,
+                    has_valid_totp,
                     template,
                     icon_id,
                     custom_icon_id,
@@ -253,6 +261,7 @@ impl BrowseIndex {
 
         let mut entries: Vec<IndexedEntry> = Vec::with_capacity(staged.len());
         let mut active_entry_indices = Vec::new();
+        let mut totp_entry_indices = Vec::new();
         let mut active_by_raw_id = HashMap::new();
         let mut active_tags = BTreeSet::new();
         let mut tag_entries: HashMap<String, Vec<usize>> = HashMap::new();
@@ -270,6 +279,9 @@ impl BrowseIndex {
             groups[entry.group_idx].entry_indices.push(idx);
             if !entry.in_trash {
                 active_entry_indices.push(idx);
+                if entry.has_valid_totp {
+                    totp_entry_indices.push(idx);
+                }
                 active_by_raw_id.insert(entry.raw_id().to_owned(), idx);
                 for tag in entry_tags {
                     active_tags.insert(tag.clone());
@@ -283,6 +295,7 @@ impl BrowseIndex {
         }
 
         let total_entries = active_entry_indices.len() as u32;
+        let totp_entries = totp_entry_indices.len() as u32;
         let tags = active_tags.into_iter().collect();
 
         Self {
@@ -297,8 +310,10 @@ impl BrowseIndex {
             tags,
             tag_entries,
             total_entries,
+            totp_entries,
             entries,
             active_entry_indices,
+            totp_entry_indices,
             active_by_raw_id,
         }
     }
@@ -412,7 +427,7 @@ impl BrowseIndex {
     pub(super) fn start(
         &self,
         prefs: &Library,
-        library: &str,
+        active_scope: &Scope,
         navigation_depth: u8,
         write_restriction: Option<WriteRestriction>,
     ) -> Result<super::Start, OpenError> {
@@ -427,14 +442,14 @@ impl BrowseIndex {
             .and_then(|id| self.group_index.get(&id).copied())
             .map(|idx| self.group_node(idx, navigation_depth, None).children)
             .unwrap_or_default();
-        let scope = match &prefs.scope {
-            Scope::Tag(hash) => self
-                .tags
-                .iter()
-                .find(|tag| tag_id(library, tag) == *hash)
-                .cloned()
-                .map(Scope::Tag)
-                .unwrap_or_default(),
+        let scope = match active_scope {
+            Scope::Tag(tag) => {
+                if self.tags.binary_search(tag).is_ok() {
+                    Scope::Tag(tag.clone())
+                } else {
+                    Scope::All
+                }
+            }
             Scope::Group(id) => match self.group_idx_by_str(id) {
                 Ok(idx) if self.groups[idx].in_trash == prefs.recycled_group => {
                     Scope::Group(id.clone())
@@ -450,6 +465,7 @@ impl BrowseIndex {
             tags: self.tags.clone(),
             total_entries: self.total_entries,
             favorite_entries: self.favorite_count(&prefs.favorites),
+            totp_entries: self.totp_entries,
             scope,
             write_restriction,
         })
@@ -530,6 +546,10 @@ impl BrowseIndex {
                 };
                 (matched, false)
             }
+            Scope::Totp => (
+                self.filter_indices(&self.totp_entry_indices, searching, &search),
+                true,
+            ),
             Scope::Tag(tag) => {
                 let matched = self
                     .tag_entries
@@ -561,7 +581,24 @@ impl BrowseIndex {
             }
         };
 
-        if !already_title_asc || !matches!(q.order, Order::Title) || q.descending {
+        let pin_favorites = matches!(q.scope, Scope::Totp) && !searching;
+        if pin_favorites {
+            matched.sort_unstable_by(|&ia, &ib| {
+                let a = &self.entries[ia];
+                let b = &self.entries[ib];
+                let a_fav = !prefs.favorites.is_empty() && prefs.favorites.contains(a.raw_id());
+                let b_fav = !prefs.favorites.is_empty() && prefs.favorites.contains(b.raw_id());
+                let value = match q.order {
+                    Order::Title => a.title_rank.cmp(&b.title_rank),
+                    Order::Created => a.created_at.cmp(&b.created_at),
+                    Order::Modified => a.modified_at.cmp(&b.modified_at),
+                };
+                b_fav
+                    .cmp(&a_fav)
+                    .then_with(|| if q.descending { value.reverse() } else { value })
+                    .then_with(|| a.row_id.cmp(&b.row_id))
+            });
+        } else if !already_title_asc || !matches!(q.order, Order::Title) || q.descending {
             matched.sort_unstable_by(|&ia, &ib| {
                 let a = &self.entries[ia];
                 let b = &self.entries[ib];
@@ -621,11 +658,12 @@ impl BrowseIndex {
             total,
             total_entries: self.total_entries,
             favorite_entries: self.favorite_count(&prefs.favorites),
+            totp_entries: self.totp_entries,
             selected_matches,
             scope_name,
             parent_scope,
             in_recycle,
-            show_sections: !matches!(q.scope, Scope::Group(_)) && !in_recycle,
+            show_sections: !matches!(q.scope, Scope::Group(_) | Scope::Totp) && !in_recycle,
             remove_menu: RemoveMenuKind::from_state(in_recycle, self.recycle_enabled),
         })
     }

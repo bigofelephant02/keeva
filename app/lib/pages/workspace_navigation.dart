@@ -237,6 +237,7 @@ class _WorkspaceNavigationPaneState extends State<WorkspaceNavigationPane> {
     switch (item) {
       case NavAllItem() ||
           NavFavoritesItem() ||
+          NavTotpItem() ||
           NavTagsItem() ||
           NavGeneratorItem() ||
           NavRecycleItem():
@@ -301,6 +302,19 @@ class _WorkspaceNavigationPaneState extends State<WorkspaceNavigationPane> {
           ink: c.onRoseC,
           iconSolid: c.rose,
           pointerRail: pointerRail,
+          railGap: KSpace.xs,
+        );
+      case NavTotpItem(:final count):
+        return _buildScopeRow(
+          key: const Key('workspace-totp'),
+          scope: const BrowseScopeView(kind: ScopeKindView.totp),
+          label: '二次验证码',
+          icon: const IdentityGlyphIcon(IdentityGlyph.timer),
+          fill: c.tealC,
+          ink: c.onTealC,
+          iconSolid: c.teal,
+          pointerRail: pointerRail,
+          count: count,
           railGap: KSpace.xs,
         );
       case NavTagsItem():
@@ -469,6 +483,7 @@ class _WorkspaceNavigationPaneState extends State<WorkspaceNavigationPane> {
       hasVault: model.hasVault,
       canWrite: model.canWrite,
       totalEntries: model.totalEntries,
+      totpEntries: model.totpEntries,
       rootGroup: model.rootGroup,
       groupCache: _groupCache,
       recycleGroups: model.recycleGroups,

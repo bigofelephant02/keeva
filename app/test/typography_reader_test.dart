@@ -24,6 +24,7 @@ void main() {
 
   testWidgets('列表标题和导航使用分级字重，计数使用等宽数字', (t) async {
     api.browseReply = (_) => BrowsePageView(
+      totpEntries: 0,
       inRecycle: false,
       groups: const [],
       entries: [workspaceRows.first],

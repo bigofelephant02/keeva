@@ -97,8 +97,7 @@ impl Core {
             )
             .vault(vault_id.clone()),
         );
-        let background_restore =
-            v.source.connection_id().is_some() && v.unavailable_reason.is_none();
+        let background_restore = v.source.connection_id().is_some();
         self.select(s, v, reply);
         let mut job = Job::new(
             s.epoch,

@@ -264,6 +264,8 @@ void main() {
 
   Future<void> mountWithEntry(WidgetTester t) async {
     api.totpReply = (_) => TotpCodeView(
+      digits: 6,
+      period: 30,
       code: '123456',
       validUntilMs: DateTime.now().millisecondsSinceEpoch + 30000,
     );

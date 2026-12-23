@@ -211,7 +211,7 @@ fn execute(f: &mut Fixture, effect: Effect) -> Outcome {
 fn drop_context(session: &str, revision: &Revision) -> DropContext {
     DropContext::TotpSetup {
         session: session.to_owned(),
-        revision: Some(revision.clone()),
+        target: keeva_core::DropTotpTarget::Draft(Some(revision.clone())),
     }
 }
 
@@ -224,7 +224,7 @@ fn c_02_manual_preview_does_not_change_draft_until_confirmed() {
     let draft = new_draft(&f, &session);
     let preview = f
         .core
-        .preview_draft_totp_manual(&session, &draft.revision, text(URI), 119_999)
+        .preview_draft_totp_manual(&session, Some(&draft.revision), text(URI), 119_999)
         .unwrap();
     assert!(
         preview.code.as_str() == "94287082",
@@ -259,7 +259,7 @@ fn c_02_all_sources_share_preview_confirmation_and_verified_save() {
             let preview = match source {
                 TotpSetupSource::Manual => f
                     .core
-                    .preview_draft_totp_manual(&session, &draft.revision, text(URI), 119_999)
+                    .preview_draft_totp_manual(&session, Some(&draft.revision), text(URI), 119_999)
                     .unwrap(),
                 TotpSetupSource::PickImage => {
                     let path = if existing_totp {
@@ -272,7 +272,7 @@ fn c_02_all_sources_share_preview_confirmation_and_verified_save() {
                     f.platform.set_next_open(Some(path));
                     let request = f
                         .core
-                        .begin_draft_totp_pick_image(&session, &draft.revision)
+                        .begin_draft_totp_pick_image(&session, Some(&draft.revision))
                         .unwrap();
                     assert!(
                         matches!(request.effects.as_slice(), [Effect::PickOpenFile { extensions, .. }]
@@ -304,7 +304,7 @@ fn c_02_all_sources_share_preview_confirmation_and_verified_save() {
                     f.platform.set_next_clipboard_image(Ok(png(URI)));
                     let request = f
                         .core
-                        .begin_draft_totp_clipboard_image(&session, &draft.revision)
+                        .begin_draft_totp_clipboard_image(&session, Some(&draft.revision))
                         .unwrap();
                     let (events, resources) = drive(&mut f, request, 119_999);
                     assert!(resources.released.is_empty() && resources.discarded.is_empty());
@@ -339,7 +339,12 @@ fn c_02_all_sources_share_preview_confirmation_and_verified_save() {
             assert_unchanged(&f, &session, &draft, &original);
             let refreshed = f
                 .core
-                .refresh_draft_totp_preview(&session, &draft.revision, preview.candidate, 120_000)
+                .refresh_draft_totp_preview(
+                    &session,
+                    Some(&draft.revision),
+                    preview.candidate,
+                    120_000,
+                )
                 .unwrap();
             // RFC 4226 appendix D, counter two, eight-digit truncation.
             assert!(
@@ -516,7 +521,7 @@ fn malformed_drop_revision_discards_handle_in_core() {
             handle.clone(),
             DropContext::TotpSetup {
                 session: session.clone(),
-                revision: None,
+                target: keeva_core::DropTotpTarget::Draft(None),
             },
         );
         assert!(
@@ -564,7 +569,7 @@ fn c_01_drop_gates_readonly_busy_stale_revision_and_nonimage() {
     let draft = existing_draft(&f, &session);
     let choosing = f
         .core
-        .begin_draft_totp_pick_image(&session, &draft.revision)
+        .begin_draft_totp_pick_image(&session, Some(&draft.revision))
         .unwrap();
     assert_rejected_drop(&mut f, &session, &draft.revision, TotpSetupError::Busy);
     let cancel = f.core.cancel_draft_totp_setup(&session);
@@ -659,7 +664,7 @@ fn c_01_save_block_rejects_setup_without_weakening_safe_save() {
     );
     assert!(
         f.core
-            .preview_draft_totp_manual(&session, &draft.revision, text(URI), 0)
+            .preview_draft_totp_manual(&session, Some(&draft.revision), text(URI), 0)
             .err()
             == Some(TotpSetupError::SaveBlocked)
     );
@@ -692,7 +697,7 @@ fn c_03_cancel_choosing_reading_and_preview_preserves_all_draft_input() {
             "choosing" => {
                 let request = f
                     .core
-                    .begin_draft_totp_pick_image(&session, &draft.revision)
+                    .begin_draft_totp_pick_image(&session, Some(&draft.revision))
                     .unwrap();
                 f.platform.set_next_open(Some(IMAGE));
                 late = Some(execute(&mut f, only_effect(request)));
@@ -702,7 +707,7 @@ fn c_03_cancel_choosing_reading_and_preview_preserves_all_draft_input() {
                 f.platform.set_next_open(Some(IMAGE));
                 let request = f
                     .core
-                    .begin_draft_totp_pick_image(&session, &draft.revision)
+                    .begin_draft_totp_pick_image(&session, Some(&draft.revision))
                     .unwrap();
                 let picked = execute(&mut f, only_effect(request));
                 let read = f.core.report(picked, 0);
@@ -712,7 +717,7 @@ fn c_03_cancel_choosing_reading_and_preview_preserves_all_draft_input() {
             "preview" => {
                 let preview = f
                     .core
-                    .preview_draft_totp_manual(&session, &draft.revision, text(URI), 0)
+                    .preview_draft_totp_manual(&session, Some(&draft.revision), text(URI), 0)
                     .unwrap();
                 Some(preview.candidate)
             }
@@ -743,7 +748,7 @@ fn c_03_cancel_choosing_reading_and_preview_preserves_all_draft_input() {
         if let Some(candidate) = candidate {
             assert!(
                 f.core
-                    .refresh_draft_totp_preview(&session, &draft.revision, candidate, 0)
+                    .refresh_draft_totp_preview(&session, Some(&draft.revision), candidate, 0)
                     .is_err(),
                 "C-03 cancelled preview cannot refresh"
             );
@@ -801,7 +806,7 @@ fn c_03_decode_failures_keep_original_totp_fields_revision_and_image_resources()
         f.platform.set_next_open(Some(IMAGE));
         let request = f
             .core
-            .begin_draft_totp_pick_image(&session, &draft.revision)
+            .begin_draft_totp_pick_image(&session, Some(&draft.revision))
             .unwrap();
         let (events, resources) = drive(&mut f, request, 0);
         assert_failed(&events, TotpSetupSource::PickImage, error);
@@ -809,7 +814,7 @@ fn c_03_decode_failures_keep_original_totp_fields_revision_and_image_resources()
         assert_unchanged(&f, &session, &draft, &original);
         let next = f
             .core
-            .preview_draft_totp_manual(&session, &draft.revision, text(URI), 0)
+            .preview_draft_totp_manual(&session, Some(&draft.revision), text(URI), 0)
             .unwrap();
         assert!(
             next.replaces_existing,
@@ -827,7 +832,7 @@ fn c_03_file_read_failure_preserves_draft_and_releases_reference_once() {
     f.platform.set_next_open(Some(IMAGE));
     let request = f
         .core
-        .begin_draft_totp_pick_image(&session, &draft.revision)
+        .begin_draft_totp_pick_image(&session, Some(&draft.revision))
         .unwrap();
     let picked = execute(&mut f, only_effect(request));
     let reading = f.core.report(picked, 0);
@@ -850,7 +855,7 @@ fn c_03_empty_clipboard_and_manual_invalid_configuration_preserve_draft() {
     let original = Zeroizing::new(f.platform.file_bytes(VAULT).unwrap().to_vec());
     let request = f
         .core
-        .begin_draft_totp_clipboard_image(&session, &draft.revision)
+        .begin_draft_totp_clipboard_image(&session, Some(&draft.revision))
         .unwrap();
     let (events, resources) = drive(&mut f, request, 0);
     assert_failed(
@@ -862,7 +867,7 @@ fn c_03_empty_clipboard_and_manual_invalid_configuration_preserve_draft() {
     assert_unchanged(&f, &session, &draft, &original);
     assert!(
         f.core
-            .preview_draft_totp_manual(&session, &draft.revision, text("not a secret"), 0)
+            .preview_draft_totp_manual(&session, Some(&draft.revision), text("not a secret"), 0)
             .is_err()
     );
     assert_unchanged(&f, &session, &draft, &original);
@@ -888,7 +893,7 @@ fn delayed_receipt(
             f.platform.set_next_open(Some(IMAGE));
             let reply = f
                 .core
-                .begin_draft_totp_pick_image(session, revision)
+                .begin_draft_totp_pick_image(session, Some(revision))
                 .unwrap();
             execute(f, only_effect(reply))
         }
@@ -903,7 +908,7 @@ fn delayed_receipt(
             f.platform.set_next_open(Some(IMAGE));
             let reply = f
                 .core
-                .begin_draft_totp_pick_image(session, revision)
+                .begin_draft_totp_pick_image(session, Some(revision))
                 .unwrap();
             let picked = execute(f, only_effect(reply));
             let read = f.core.report(picked, 0);
@@ -913,7 +918,7 @@ fn delayed_receipt(
             f.platform.set_next_clipboard_image(Ok(png(URI)));
             let reply = f
                 .core
-                .begin_draft_totp_clipboard_image(session, revision)
+                .begin_draft_totp_clipboard_image(session, Some(revision))
                 .unwrap();
             execute(f, only_effect(reply))
         }
@@ -1012,7 +1017,7 @@ fn c_04_revision_change_revokes_late_receipt_and_preview_candidate() {
     let draft = existing_draft(&f, &session);
     let preview = f
         .core
-        .preview_draft_totp_manual(&session, &draft.revision, text(URI), 0)
+        .preview_draft_totp_manual(&session, Some(&draft.revision), text(URI), 0)
         .unwrap();
     let updated = f
         .core
@@ -1034,7 +1039,7 @@ fn c_04_revision_change_revokes_late_receipt_and_preview_candidate() {
     );
     assert!(
         f.core
-            .refresh_draft_totp_preview(&session, &updated.revision, preview.candidate, 0)
+            .refresh_draft_totp_preview(&session, Some(&updated.revision), preview.candidate, 0)
             .is_err()
     );
     assert!(f.core.resume_draft(&session).unwrap().as_ref() == Some(&updated));
@@ -1056,7 +1061,7 @@ fn c_05_cancelled_a_receipt_does_not_overwrite_or_cancel_b() {
         f.platform.set_next_clipboard_image(Ok(png(OLD_URI)));
         let b = f
             .core
-            .begin_draft_totp_clipboard_image(&session, &draft.revision)
+            .begin_draft_totp_clipboard_image(&session, Some(&draft.revision))
             .unwrap();
         let receipt_b = execute(&mut f, only_effect(b));
         let late_a = f.core.report(a, 119_999);
@@ -1119,7 +1124,7 @@ fn c_06_screen_maps_seven_outcomes_and_uses_exact_atomic_parameters() {
         f.platform.set_next_screen_image(result);
         let request = f
             .core
-            .begin_draft_totp_screen_capture(&session, &draft.revision, Some(41))
+            .begin_draft_totp_screen_capture(&session, Some(&draft.revision), Some(41))
             .unwrap();
         assert!(
             matches!(
@@ -1218,7 +1223,7 @@ fn c_17_sensitive_configuration_image_and_live_code_never_enter_debug_or_diagnos
     f.platform.set_next_clipboard_image(Ok(png(&uri)));
     let request = f
         .core
-        .begin_draft_totp_clipboard_image(&session, &draft.revision)
+        .begin_draft_totp_clipboard_image(&session, Some(&draft.revision))
         .unwrap();
     let receipt = execute(&mut f, only_effect(request));
     let receipt_debug = [format!("{receipt:?}"), format!("{receipt:#?}")];
@@ -1247,7 +1252,7 @@ fn c_17_sensitive_configuration_image_and_live_code_never_enter_debug_or_diagnos
     f.platform.set_next_screen_image(Ok(png(&uri)));
     let request = f
         .core
-        .begin_draft_totp_screen_capture(&session, &draft.revision, Some(41))
+        .begin_draft_totp_screen_capture(&session, Some(&draft.revision), Some(41))
         .unwrap();
     let receipt = execute(&mut f, only_effect(request));
     for payload in [format!("{receipt:?}"), format!("{receipt:#?}")] {
@@ -1277,7 +1282,7 @@ fn c_17_sensitive_configuration_image_and_live_code_never_enter_debug_or_diagnos
 
     let candidate = f
         .core
-        .preview_draft_totp_manual(&session, &draft.revision, text(&uri), 119_999)
+        .preview_draft_totp_manual(&session, Some(&draft.revision), text(&uri), 119_999)
         .unwrap();
     assert!(
         candidate.source == TotpSetupSource::Manual
@@ -1298,7 +1303,7 @@ fn c_17_sensitive_configuration_image_and_live_code_never_enter_debug_or_diagnos
     let invalid_uri = Zeroizing::new(format!("{}&digits=7", uri.as_str()));
     let error = f
         .core
-        .preview_draft_totp_manual(&session, &draft.revision, text(&invalid_uri), 119_999)
+        .preview_draft_totp_manual(&session, Some(&draft.revision), text(&invalid_uri), 119_999)
         .expect_err("C-17 typed manual configuration error");
     assert!(error == TotpSetupError::InvalidConfig);
     let failed = TotpSetupStatus::Failed {
@@ -1317,7 +1322,7 @@ fn c_17_sensitive_configuration_image_and_live_code_never_enter_debug_or_diagnos
     f.platform.set_next_screen_image(Ok(png(&invalid_uri)));
     let invalid = f
         .core
-        .begin_draft_totp_screen_capture(&session, &draft.revision, Some(41))
+        .begin_draft_totp_screen_capture(&session, Some(&draft.revision), Some(41))
         .unwrap();
     let (events, _) = drive(&mut f, invalid, 119_999);
     assert_failed(
@@ -1338,7 +1343,7 @@ fn c_17_sensitive_configuration_image_and_live_code_never_enter_debug_or_diagnos
     f.platform.set_next_clipboard_image(Ok(png(&invalid_uri)));
     let invalid = f
         .core
-        .begin_draft_totp_clipboard_image(&session, &draft.revision)
+        .begin_draft_totp_clipboard_image(&session, Some(&draft.revision))
         .unwrap();
     let (events, _) = drive(&mut f, invalid, 119_999);
     assert_failed(
@@ -1378,7 +1383,7 @@ fn c_18_concurrent_image_receipt_and_lock_cannot_restore_an_unlocked_candidate()
     f.platform.set_next_clipboard_image(Ok(png(URI)));
     let request = f
         .core
-        .begin_draft_totp_clipboard_image(&session, &draft.revision)
+        .begin_draft_totp_clipboard_image(&session, Some(&draft.revision))
         .unwrap();
     let receipt = execute(&mut f, only_effect(request));
     let token: Token = match &receipt {
@@ -1441,7 +1446,7 @@ fn mobile_photo_and_camera_capture_decode_preview_map_errors_and_revoke_on_lock(
     f.platform.set_next_photo_image(Ok(png(URI)));
     let photo = f
         .core
-        .begin_draft_totp_photo_image(&session, &draft.revision)
+        .begin_draft_totp_photo_image(&session, Some(&draft.revision))
         .unwrap();
     let (events, _) = drive(&mut f, photo, 119_999);
     let picked = preview(events);
@@ -1453,7 +1458,7 @@ fn mobile_photo_and_camera_capture_decode_preview_map_errors_and_revoke_on_lock(
         .set_next_photo_image(Err(ImageReadError::Cancelled));
     let cancelled = f
         .core
-        .begin_draft_totp_photo_image(&session, &draft.revision)
+        .begin_draft_totp_photo_image(&session, Some(&draft.revision))
         .unwrap();
     let (events, _) = drive(&mut f, cancelled, 119_999);
     assert!(
@@ -1480,7 +1485,7 @@ fn mobile_photo_and_camera_capture_decode_preview_map_errors_and_revoke_on_lock(
         f.platform.set_next_camera_image(Err(err));
         let failed = f
             .core
-            .begin_draft_totp_camera_image(&session, &draft.revision)
+            .begin_draft_totp_camera_image(&session, Some(&draft.revision))
             .unwrap();
         let (events, _) = drive(&mut f, failed, 119_999);
         assert_failed(&events, TotpSetupSource::CameraImage, expected);
@@ -1489,7 +1494,7 @@ fn mobile_photo_and_camera_capture_decode_preview_map_errors_and_revoke_on_lock(
     f.platform.set_next_camera_image(Ok(png(URI)));
     let camera = f
         .core
-        .begin_draft_totp_camera_image(&session, &draft.revision)
+        .begin_draft_totp_camera_image(&session, Some(&draft.revision))
         .unwrap();
     let (events, _) = drive(&mut f, camera, 119_999);
     let captured = preview(events);
@@ -1515,7 +1520,7 @@ fn totp_pick_and_drop_with_missing_display_name_decodes_valid_png_and_rejects_no
     f.platform.set_next_open(Some("/syn/opaque-qr.png"));
     let pick_ok = f
         .core
-        .begin_draft_totp_pick_image(&session, &draft.revision)
+        .begin_draft_totp_pick_image(&session, Some(&draft.revision))
         .unwrap();
     let (events, resources) = drive(&mut f, pick_ok, 119_999);
     assert_eq!(resources.released.len(), 1);

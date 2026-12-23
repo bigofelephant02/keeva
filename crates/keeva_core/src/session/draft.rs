@@ -13,7 +13,9 @@ pub use model::{
     Change, Field, Form, RemovedField, StandardField, Template, TemplateFieldKind,
     TemplateFieldSpec,
 };
-pub use totp_setup::{DropContext, TotpPreview, TotpSetupError, TotpSetupSource, TotpSetupStatus};
+pub use totp_setup::{
+    DropContext, DropTotpTarget, TotpPreview, TotpSetupError, TotpSetupSource, TotpSetupStatus,
+};
 
 use std::{
     collections::{HashSet, VecDeque},
@@ -123,14 +125,23 @@ impl SaveOutcome {
     ) -> Self {
         let group_changed =
             !newly_created && initial_group.is_some_and(|prior| prior.to_string() != group);
-        let open_destination = newly_created || group_changed || !entry_visible_in_current;
-        let (target_scope, clear_search, remember_scope) = if open_destination {
-            let next = super::workspace::Scope::Group(group.clone());
-            let changed = *current_scope != next;
-            (next, true, changed)
-        } else {
-            (current_scope.clone(), false, false)
-        };
+        let (target_scope, clear_search, remember_scope) =
+            if matches!(current_scope, super::workspace::Scope::Totp) {
+                (
+                    super::workspace::Scope::Totp,
+                    newly_created && entry_visible_in_current,
+                    false,
+                )
+            } else {
+                let open_destination = newly_created || group_changed || !entry_visible_in_current;
+                if open_destination {
+                    let next = super::workspace::Scope::Group(group.clone());
+                    let changed = *current_scope != next;
+                    (next, true, changed)
+                } else {
+                    (current_scope.clone(), false, false)
+                }
+            };
         Self {
             entry,
             group,
@@ -884,6 +895,7 @@ impl Store {
             dirty: false,
         };
         let view = payload.view(&binding, &unlocked.workspace, false);
+        unlocked.totp_setup = None;
         unlocked.drafts.record = Some(Record { binding, payload });
         Ok(view)
     }

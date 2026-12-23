@@ -47,6 +47,7 @@ class _OrderedFieldsFixture extends WorkspaceDraftFixture {
     final root = customRoot;
     if (root == null) return start;
     return WorkspaceStartView(
+      totpEntries: 0,
       session: start.session,
       groups: root,
       recycleGroups: start.recycleGroups,
@@ -75,6 +76,7 @@ class _OrderedFieldsFixture extends WorkspaceDraftFixture {
     );
     if (!withCustomFields) return detail;
     return EntryDetailView(
+      totpOnly: false,
       id: detail.id,
       fields: [
         ...detail.fields.take(4),
@@ -677,6 +679,7 @@ void main() {
     api.saveReply = (_) async {
       id = 'old-session/${api.current!.draftId}';
       api.savedEntry = EntryDetailView(
+        totpOnly: false,
         id: id!,
         fields: const [],
         tags: const [],
@@ -1614,6 +1617,7 @@ void main() {
     api.browseReply = (call) {
       if (call.scope.value != 'work') return workspacePage();
       return BrowsePageView(
+        totpEntries: 0,
         groups: const [],
         entries: [
           for (var i = 0; i < 85; i++)
@@ -1728,6 +1732,7 @@ void main() {
       removeMenu: RemoveMenuKindView.moveToRecycle,
     );
     api.browseReply = (_) => BrowsePageView(
+      totpEntries: 0,
       inRecycle: false,
       groups: const [],
       entries: const [

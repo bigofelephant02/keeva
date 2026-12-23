@@ -21,6 +21,7 @@ class WorkspacePaneSnapshot {
     this.railOverride,
     required this.tagSheet,
     required this.generatorOpen,
+    required this.totpSetupOpen,
     this.readerMedia,
     this.structureRequest,
     this.saveBlock,
@@ -47,6 +48,7 @@ class WorkspacePaneSnapshot {
   final bool? railOverride;
   final bool tagSheet;
   final bool generatorOpen;
+  final bool totpSetupOpen;
   final Object? readerMedia;
   final Object? structureRequest;
   final SaveBlockKindView? saveBlock;
@@ -64,6 +66,7 @@ class WorkspacePaneSnapshot {
   bool get hasPanel =>
       tagSheet ||
       generatorOpen ||
+      totpSetupOpen ||
       readerMedia != null ||
       structureRequest != null;
   bool get singleStageActive => draft != null || showDetail;
@@ -79,6 +82,8 @@ bool _sameNav(WorkspacePaneSnapshot a, WorkspacePaneSnapshot b) =>
     _same(a.start, b.start) &&
     _same(a.scope, b.scope) &&
     _same(a.results?.totalEntries, b.results?.totalEntries) &&
+    _same(a.results?.totpEntries, b.results?.totpEntries) &&
+    _same(a.start?.totpEntries, b.start?.totpEntries) &&
     _same(a.railOverride, b.railOverride);
 
 bool _sameList(WorkspacePaneSnapshot a, WorkspacePaneSnapshot b) =>
@@ -118,6 +123,7 @@ bool _sameOverlay(WorkspacePaneSnapshot a, WorkspacePaneSnapshot b) {
   final baseSame =
       a.tagSheet == b.tagSheet &&
       a.generatorOpen == b.generatorOpen &&
+      a.totpSetupOpen == b.totpSetupOpen &&
       _same(a.readerMedia, b.readerMedia) &&
       _same(a.structureRequest, b.structureRequest) &&
       a.undoBusy == b.undoBusy &&

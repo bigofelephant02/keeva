@@ -2,12 +2,12 @@ use super::vault::{
     AppearanceModeView, ClipboardTimeoutView, ColorStyleView, DropboxAppKeyBlockReasonView,
     DropboxSupportErrorView, EntryDetailView, EntryGlyphKindView, FieldRoleView, FieldViewDto,
     GroupNodeView, IconPackView, IdleTimeoutView, PasskeySummaryView, RemoveMenuKindView,
-    SettingsProjectionView, SurfaceMaterialView, UnavailableReasonView,
+    SettingsProjectionView, SurfaceMaterialView, UnavailableReasonView, UnlockLandingView,
 };
 use keeva_core::{
     AppearanceMode, ClipboardTimeout, ColorStyle, DropboxAppKeyBlockReason, DropboxSupportError,
     EntryDetail, GroupNode, IconPack, IdleTimeout, PasskeySummary, SettingsProjection,
-    SurfaceMaterial, UnavailableReason,
+    SurfaceMaterial, UnavailableReason, UnlockLanding,
     workspace::{EntryGlyphKind, FieldRole, RemoveMenuKind},
 };
 
@@ -89,6 +89,7 @@ impl From<EntryDetail> for EntryDetailView {
             tags: d.tags,
             notes: d.notes,
             passkey: d.passkey.map(Into::into),
+            totp_only: d.totp_only,
             created_at: d.created_at,
             modified_at: d.modified_at,
         }
@@ -205,6 +206,26 @@ impl From<IconPackView> for IconPack {
     }
 }
 
+impl From<UnlockLanding> for UnlockLandingView {
+    fn from(landing: UnlockLanding) -> Self {
+        match landing {
+            UnlockLanding::All => Self::All,
+            UnlockLanding::Totp => Self::Totp,
+            UnlockLanding::LastSection => Self::LastSection,
+        }
+    }
+}
+
+impl From<UnlockLandingView> for UnlockLanding {
+    fn from(landing: UnlockLandingView) -> Self {
+        match landing {
+            UnlockLandingView::All => Self::All,
+            UnlockLandingView::Totp => Self::Totp,
+            UnlockLandingView::LastSection => Self::LastSection,
+        }
+    }
+}
+
 impl From<IdleTimeout> for IdleTimeoutView {
     fn from(timeout: IdleTimeout) -> Self {
         match timeout {
@@ -263,6 +284,7 @@ impl From<SettingsProjection> for SettingsProjectionView {
             appearance_mode: projection.appearance_mode.into(),
             surface_material: projection.surface_material.into(),
             icon_pack: projection.icon_pack.into(),
+            unlock_landing: projection.unlock_landing.into(),
             idle_timeout: projection.idle_timeout.into(),
             lock_on_screen_sleep: projection.lock_on_screen_sleep,
             clipboard_timeout: projection.clipboard_timeout.into(),

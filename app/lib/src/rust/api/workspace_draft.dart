@@ -88,7 +88,7 @@ CommandResultView workspaceDecideDraftAttachment({
 
 CommandResultView workspaceBeginDraftTotpPickImage({
   required String session,
-  required String revision,
+  String? revision,
 }) =>
     RustLib.instance.api.crateApiWorkspaceDraftWorkspaceBeginDraftTotpPickImage(
       session: session,
@@ -97,7 +97,7 @@ CommandResultView workspaceBeginDraftTotpPickImage({
 
 CommandResultView workspaceBeginDraftTotpClipboardImage({
   required String session,
-  required String revision,
+  String? revision,
 }) => RustLib.instance.api
     .crateApiWorkspaceDraftWorkspaceBeginDraftTotpClipboardImage(
       session: session,
@@ -106,7 +106,7 @@ CommandResultView workspaceBeginDraftTotpClipboardImage({
 
 CommandResultView workspaceBeginDraftTotpScreenCapture({
   required String session,
-  required String revision,
+  String? revision,
   int? displayId,
 }) => RustLib.instance.api
     .crateApiWorkspaceDraftWorkspaceBeginDraftTotpScreenCapture(
@@ -117,7 +117,7 @@ CommandResultView workspaceBeginDraftTotpScreenCapture({
 
 CommandResultView workspaceBeginDraftTotpPhotoImage({
   required String session,
-  required String revision,
+  String? revision,
 }) => RustLib.instance.api
     .crateApiWorkspaceDraftWorkspaceBeginDraftTotpPhotoImage(
       session: session,
@@ -126,7 +126,7 @@ CommandResultView workspaceBeginDraftTotpPhotoImage({
 
 CommandResultView workspaceBeginDraftTotpCameraImage({
   required String session,
-  required String revision,
+  String? revision,
 }) => RustLib.instance.api
     .crateApiWorkspaceDraftWorkspaceBeginDraftTotpCameraImage(
       session: session,
@@ -135,7 +135,7 @@ CommandResultView workspaceBeginDraftTotpCameraImage({
 
 TotpPreviewView workspacePreviewDraftTotpManual({
   required String session,
-  required String revision,
+  String? revision,
   required String input,
 }) =>
     RustLib.instance.api.crateApiWorkspaceDraftWorkspacePreviewDraftTotpManual(
@@ -146,12 +146,21 @@ TotpPreviewView workspacePreviewDraftTotpManual({
 
 TotpPreviewView workspaceRefreshDraftTotpPreview({
   required String session,
-  required String revision,
+  String? revision,
   required BigInt candidate,
 }) =>
     RustLib.instance.api.crateApiWorkspaceDraftWorkspaceRefreshDraftTotpPreview(
       session: session,
       revision: revision,
+      candidate: candidate,
+    );
+
+DraftView workspaceBeginDraftFromTotpCandidate({
+  required String session,
+  required BigInt candidate,
+}) => RustLib.instance.api
+    .crateApiWorkspaceDraftWorkspaceBeginDraftFromTotpCandidate(
+      session: session,
       candidate: candidate,
     );
 

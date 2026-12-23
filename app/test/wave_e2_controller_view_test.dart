@@ -32,6 +32,7 @@ WorkspaceStartView _start({
   String session = 's1',
   WriteRestrictionView? writeRestriction,
 }) => WorkspaceStartView(
+  totpEntries: 0,
   session: session,
   groups: const GroupNodeView(
     id: 'root',
@@ -93,6 +94,7 @@ WorkspacePaneSnapshot _snapshot({
   bool inRecycle = false,
   bool reloading = false,
 }) => WorkspacePaneSnapshot(
+  totpSetupOpen: false,
   start: start,
   results: results,
   selected: selected,
@@ -226,6 +228,7 @@ void _testUnchangedAndEqualSnapshots() {
   final refresh = Object();
   final start = _start();
   final pageA = BrowsePageView(
+    totpEntries: 0,
     groups: const [],
     entries: const [],
     total: 0,
@@ -237,6 +240,7 @@ void _testUnchangedAndEqualSnapshots() {
     removeMenu: RemoveMenuKindView.moveToRecycle,
   );
   final pageB = BrowsePageView(
+    totpEntries: 0,
     groups: pageA.groups,
     entries: pageA.entries,
     total: 0,

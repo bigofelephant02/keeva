@@ -19,16 +19,17 @@ class TotpSetupDialog extends StatefulWidget {
     required this.revision,
     required this.host,
     required this.hasTotp,
-    required this.nextOperation,
+    this.nextOperation,
     required this.onApplied,
     required this.onClose,
     this.now,
   });
 
-  final String session, revision;
+  final String session;
+  final String? revision;
   final EffectHost host;
   final bool hasTotp;
-  final BigInt Function() nextOperation;
+  final BigInt Function()? nextOperation;
   final ValueChanged<DraftView> onApplied;
   final VoidCallback onClose;
   final DateTime Function()? now;
@@ -177,7 +178,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     KStatusToast.show(context, message, tone: KToastTone.error);
   }
 
-  bool _owns(int flight, String revision) =>
+  bool _owns(int flight, String? revision) =>
       mounted && !_closed && flight == _flight && revision == widget.revision;
 
   void _startRead() {
@@ -234,7 +235,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
   Future<void> _consumeRun(
     Future<List<EventView>> task,
     int flight,
-    String revision,
+    String? revision,
     TotpSetupSourceView source,
   ) async {
     try {
@@ -262,7 +263,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
   void _beginSource(
     TotpSetupSourceView source,
     FocusNode focus,
-    CommandResultView Function(String session, String revision) api,
+    CommandResultView Function(String session, String? revision) api,
   ) => _read(() => api(widget.session, widget.revision), source, focus);
 
   void _pickImage() => _beginSource(
@@ -412,12 +413,18 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     final preview = _preview;
     if (_closed || _busy || preview == null) return;
     try {
-      final draft = workspaceConfirmDraftTotpCandidate(
-        session: widget.session,
-        revision: widget.revision,
-        operation: widget.nextOperation(),
-        candidate: preview.candidate,
-      );
+      final revision = widget.revision;
+      final draft = revision == null
+          ? workspaceBeginDraftFromTotpCandidate(
+              session: widget.session,
+              candidate: preview.candidate,
+            )
+          : workspaceConfirmDraftTotpCandidate(
+              session: widget.session,
+              revision: revision,
+              operation: widget.nextOperation!(),
+              candidate: preview.candidate,
+            );
       // Confirmation consumed the candidate. Disposing must not cancel a new run.
       _closed = true;
       _flight += 1;
@@ -427,7 +434,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
       _releaseDrop = null;
       _dismissToast();
       widget.onApplied(draft);
-      widget.onClose();
+      if (revision != null) widget.onClose();
     } on DraftIssueView catch (error) {
       if (error.kind == DraftIssueKindView.stale) {
         _fail(TotpSetupErrorView.staleRevision, preview.source);
