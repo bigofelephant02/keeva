@@ -29,7 +29,12 @@ internal interface SecureStorePort {
         prompt: String = "",
         callback: (Result<Unit>) -> Unit,
     )
-    fun get(account: String, prompt: String, callback: (Result<ByteArray>) -> Unit)
+    fun get(
+        account: String,
+        prompt: String,
+        interactive: Boolean = true,
+        callback: (Result<ByteArray>) -> Unit,
+    )
     fun delete(account: String, callback: (Result<Unit>) -> Unit)
     fun list(callback: (Result<List<String>>) -> Unit)
     fun biometricCapability(callback: (Result<String>) -> Unit)

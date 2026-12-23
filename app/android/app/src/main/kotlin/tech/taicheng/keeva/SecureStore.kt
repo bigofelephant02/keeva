@@ -1,5 +1,6 @@
 package tech.taicheng.keeva
 
+import android.content.Context
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.UserNotAuthenticatedException
 import androidx.fragment.app.FragmentActivity
@@ -27,13 +28,17 @@ internal class AndroidSecureStore internal constructor(
     private val atomicMover: (Path, Path) -> Unit = SecureStoreDefaults.atomicMover(),
 ) : SecureStorePort {
     constructor(
-        activity: FragmentActivity,
+        context: Context,
+        activityProvider: () -> FragmentActivity?,
         supportDirProvider: () -> File,
     ) : this(
         storageRootProvider = supportDirProvider,
         keyBackend = AndroidKeyStoreBackend(),
-        biometricAuthenticator = AndroidBiometricAuthenticator(activity),
-        negativeButtonText = activity.getString(R.string.secure_store_cancel),
+        biometricAuthenticator = AndroidBiometricAuthenticator(
+            context = context.applicationContext,
+            activityProvider = activityProvider,
+        ),
+        negativeButtonText = context.applicationContext.getString(R.string.secure_store_cancel),
         workerExecutor = SecureStoreDefaults.readExecutor(),
         writeExecutor = SecureStoreDefaults.writeExecutor(),
     )
@@ -244,11 +249,12 @@ internal class AndroidSecureStore internal constructor(
     override fun get(
         account: String,
         prompt: String,
+        interactive: Boolean,
         callback: (Result<ByteArray>) -> Unit,
     ) {
         runner.submit(callback = callback) { op ->
             try {
-                getSync(account, prompt, op)
+                getSync(account, prompt, interactive, op)
             } catch (t: SecureStoreException) {
                 op.settle(Result.failure(t))
             } catch (t: Throwable) {
@@ -260,6 +266,7 @@ internal class AndroidSecureStore internal constructor(
     private fun getSync(
         account: String,
         prompt: String,
+        interactive: Boolean,
         op: SecureStoreOperationRunner.PendingOperation<ByteArray>,
     ) {
         if (account.isEmpty()) {
@@ -277,7 +284,13 @@ internal class AndroidSecureStore internal constructor(
             return
         }
         when (envelope.policy) {
-            POLICY_BIOMETRY_CURRENT_SET -> startBiometricGet(account, prompt, file, envelope, op)
+            POLICY_BIOMETRY_CURRENT_SET -> {
+                if (!interactive) {
+                    op.settle(Result.failure(SecureStoreException("unavailable")))
+                } else {
+                    startBiometricGet(account, prompt, file, envelope, op)
+                }
+            }
             POLICY_DEVICE_BOUND -> op.settle(decryptDeviceBound(account, file, envelope))
             else -> op.settle(Result.failure(SecureStoreException("unavailable")))
         }

@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="Keeva"
-        android:name="${applicationName}"
+        android:name=".KeevaApplication"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:icon="@mipmap/ic_launcher"

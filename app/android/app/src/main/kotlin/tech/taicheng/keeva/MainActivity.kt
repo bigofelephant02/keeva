@@ -11,7 +11,7 @@ import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
 
 class MainActivity : FlutterFragmentActivity() {
     private val results = ActivityResultBridge(this, withMedia = true)
-    private val host = AndroidHostWiring(this, results, fullHost = true)
+    private val host = AndroidHostWiring(this)
     private val splashGate = LaunchSplashGate()
     private val uiDisplayListener = object : FlutterUiDisplayListener {
         override fun onFlutterUiDisplayed() {
@@ -33,6 +33,7 @@ class MainActivity : FlutterFragmentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         WindowSecurity.applySecureFlag(this)
+        AndroidPlatformHost.shared?.attachActivity(this, results, hasMedia = true)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -51,28 +52,29 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_VIEW) {
-            host.webAuth?.onNewIntent(intent.dataString)
+            AndroidPlatformHost.shared?.onWebAuthNewIntent(this, intent.dataString)
         }
     }
 
     override fun onPause() {
-        host.webAuth?.onPause()
+        AndroidPlatformHost.shared?.onWebAuthPause(this)
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        host.webAuth?.onResume()
+        AndroidPlatformHost.shared?.onWebAuthResume(this)
         val keyguard = getSystemService(KeyguardManager::class.java)
-        host.systemEventMonitor?.onResume(keyguard?.isDeviceLocked == true)
+        AndroidPlatformHost.shared?.onMainActivityResumed(keyguard?.isDeviceLocked == true)
     }
 
     override fun onStop() {
-        host.systemEventMonitor?.onStop()
+        AndroidPlatformHost.shared?.onMainActivityStopped()
         super.onStop()
     }
 
     override fun onDestroy() {
+        AndroidPlatformHost.shared?.detachActivity(this)
         host.release()
         super.onDestroy()
     }

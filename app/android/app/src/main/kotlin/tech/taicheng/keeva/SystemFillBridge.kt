@@ -11,6 +11,16 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal sealed interface DispatchResult {
+    data class Success(val value: Any?) : DispatchResult
+    data class Error(
+        val code: String,
+        val message: String? = null,
+        val details: Any? = null,
+    ) : DispatchResult
+    data object NotImplemented : DispatchResult
+}
+
 internal enum class ChromeThirdPartyAutofillState(val wire: String) {
     ENABLED("enabled"),
     DISABLED("disabled"),

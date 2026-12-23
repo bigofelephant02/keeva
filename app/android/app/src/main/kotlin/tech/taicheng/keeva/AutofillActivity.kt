@@ -184,8 +184,6 @@ class AutofillActivity : FlutterFragmentActivity() {
     }
     private val host: AndroidHostWiring = AndroidHostWiring(
         activity = this,
-        results = results,
-        fullHost = false,
         sessionPort = object : SystemFillSessionPort {
             override fun pendingRequest(): Map<String, Any?>? =
                 pendingState.pendingRequestResponse(
@@ -246,6 +244,12 @@ class AutofillActivity : FlutterFragmentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         WindowSecurity.applySecureFlag(this)
+        AndroidPlatformHost.shared?.attachActivity(this, results, hasMedia = false)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AndroidPlatformHost.wakeNow()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -570,6 +574,7 @@ class AutofillActivity : FlutterFragmentActivity() {
     override fun onDestroy() {
         val reusable = pendingState.isReusableOnDestroy(isFinishing)
         pendingState.onDetached()
+        AndroidPlatformHost.shared?.detachActivity(this)
         super.onDestroy()
         host.release()
         engineLease?.let { lease ->

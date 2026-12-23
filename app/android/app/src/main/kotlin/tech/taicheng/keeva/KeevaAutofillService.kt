@@ -123,7 +123,10 @@ class KeevaAutofillService : AutofillService() {
         executeFillRequestAsync(
             queryExecutor = SystemAutofillNative.queryExecutor,
             mainPoster = mainPoster,
-            prepareBackend = { SystemAutofillNative.ensureLoaded(applicationContext) },
+            prepareBackend = {
+                SystemAutofillNative.ensureLoaded(applicationContext)
+                AndroidPlatformHost.wakeNow()
+            },
             parseForm = { AssistStructureParser.parse(structure) },
             backend = SystemAutofillNative,
             nowMsProvider = { System.currentTimeMillis() },
