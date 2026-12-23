@@ -16,9 +16,20 @@ import 'shared/core_labels.dart';
 String vaultPickerTriggerLabel(
   VaultSummary? current, {
   required bool needsAccess,
-}) => needsAccess
-    ? fallbackFileName(current?.fileName)
-    : current?.label ?? '选择密码库';
+}) {
+  if (current == null) return '选择密码库';
+  if (needsAccess) return fallbackFileName(current.fileName);
+  final displayName = current.displayName?.trim();
+  if (displayName != null && displayName.isNotEmpty) return displayName;
+  final file = current.fileName?.trim();
+  if (file == null || file.isEmpty) return '未命名密码库';
+  const ext = '.kdbx';
+  if (file.toLowerCase().endsWith(ext)) {
+    final stem = file.substring(0, file.length - ext.length).trim();
+    if (stem.isNotEmpty) return stem;
+  }
+  return file;
+}
 
 double vaultMenuChromeHeight(KUi ui) {
   final header =
@@ -67,14 +78,31 @@ class VaultPickerTrigger extends StatelessWidget {
             kind: target.sourceKind,
           )
         : null;
+    final titleMode = target != null;
+    final label = vaultPickerTriggerLabel(target, needsAccess: needsAccess);
+    final rawFile = target?.fileName?.trim();
+    final hasDisplayName = target?.displayName?.trim().isNotEmpty ?? false;
+    final tooltip =
+        titleMode &&
+            !needsAccess &&
+            !hasDisplayName &&
+            rawFile != null &&
+            rawFile.isNotEmpty &&
+            label != rawFile
+        ? rawFile
+        : null;
     return KSelectionTrigger(
       key: const Key('vault-trigger'),
       labelKey: const Key('selected-vault'),
       focusNode: focusNode,
       open: open,
-      leadingGlyph: IdentityGlyph.vault,
+      style: titleMode
+          ? KSelectionTriggerStyle.title
+          : KSelectionTriggerStyle.picker,
+      leadingGlyph: titleMode ? null : IdentityGlyph.vault,
       leadingTone: leadingTone,
-      label: vaultPickerTriggerLabel(target, needsAccess: needsAccess),
+      label: label,
+      tooltip: tooltip,
       wrapLabel: needsAccess,
       trailingBadge: trailingBadge,
       onPressed: busy ? null : onPressed,

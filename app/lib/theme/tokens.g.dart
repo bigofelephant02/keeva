@@ -1410,6 +1410,7 @@ abstract final class KTypeTokens {
   static const family = 'MiSans10k';
   static const pageTitle = KTypeRole(28.0, 34.0, FontWeight.w600);
   static const dialogTitle = KTypeRole(20.0, 26.0, FontWeight.w600);
+  static const unlockTitle = KTypeRole(21.0, 28.0, FontWeight.w600);
   static const workspaceVaultTitle = KTypeRole(15.0, 20.0, FontWeight.w500);
   static const workspaceHeading = KTypeRole(17.0, 24.0, FontWeight.w600);
   static const workspaceEntryHeading = KTypeRole(25.0, 32.0, FontWeight.w600);

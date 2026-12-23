@@ -1,6 +1,7 @@
 import 'dart:async' show FutureOr, unawaited;
 
 import '../src/rust/api/access.dart';
+import '../src/rust/api/vault.dart' show UnavailableReasonView;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -553,11 +554,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         : null;
     final unavailableReason = recovery?.reason ?? current?.unavailableReason;
     final unavailable = current != null && unavailableReason != null;
-    final title = switch (current) {
-      null => 'Keeva',
-      _ when unavailable => unavailableCopy(unavailableReason).heading,
-      _ => '解锁密码库',
-    };
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
     final keyboardOpen = View.of(context).viewInsets.bottom > 0;
     return KAccessStage(
@@ -568,35 +564,53 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AccessHeading(
-            title: title,
+            title: current == null ? 'Keeva' : null,
             markKey: _formLogo,
             showMark: _introDone(context),
           ),
           if (current == null)
             ..._buildWelcomeChildren()
-          else if (unavailable) ...[
-            const SizedBox(height: KSpace.md),
+          else ...[
+            SizedBox(height: compact ? KSpace.md : KSpace.formAction),
             _buildPicker(current),
+            if (unavailable) ...[
+              const SizedBox(height: KSpace.xs),
+              Center(
+                child: KStatusChip(
+                  key: const Key('unavailable-heading'),
+                  label: unavailableCopy(unavailableReason).heading,
+                  tone:
+                      unavailableReason ==
+                          UnavailableReasonView.permissionDenied
+                      ? KStatusTone.warning
+                      : KStatusTone.error,
+                  glyph:
+                      unavailableReason ==
+                          UnavailableReasonView.permissionDenied
+                      ? Glyph.lock
+                      : Glyph.info,
+                  pill: true,
+                ),
+              ),
+            ],
             SizedBox(height: compact && keyboardOpen ? KSpace.md : KSpace.xl),
-            AccessRecoveryCard(
-              target: current,
-              recovery: recovery,
-              busy: _busy,
-              busyAction: _busyRecoveryAction,
-              onOpenOther: _openSource,
-              onIntent: widget.onIntent,
-              onReauthorizeWebdav: widget.onReauthorizeWebdav,
-              onRecoveryAction: (kind) {
-                if (_busyRecoveryAction != kind) {
-                  setState(() => _busyRecoveryAction = kind);
-                }
-              },
-            ),
-          ] else ...[
-            const SizedBox(height: KSpace.md),
-            _buildPicker(current),
-            SizedBox(height: compact && keyboardOpen ? KSpace.md : KSpace.xl),
-            _buildUnlockForm(current, compact, passwordError, keyFileError),
+            if (unavailable)
+              AccessRecoveryCard(
+                target: current,
+                recovery: recovery,
+                busy: _busy,
+                busyAction: _busyRecoveryAction,
+                onOpenOther: _openSource,
+                onIntent: widget.onIntent,
+                onReauthorizeWebdav: widget.onReauthorizeWebdav,
+                onRecoveryAction: (kind) {
+                  if (_busyRecoveryAction != kind) {
+                    setState(() => _busyRecoveryAction = kind);
+                  }
+                },
+              )
+            else
+              _buildUnlockForm(current, compact, passwordError, keyFileError),
           ],
         ],
       ),
