@@ -36,31 +36,6 @@ void main() {
       }
     });
 
-    test('maps statusTitleLabel including missing vault name fallback', () {
-      expect(statusTitleLabel(StatusTitleKindView.noVault, null), '未选择密码库');
-      expect(statusTitleLabel(StatusTitleKindView.noVault, 'Work'), '未选择密码库');
-      expect(
-        statusTitleLabel(StatusTitleKindView.locked, 'Work'),
-        'Work · 已锁定',
-      );
-      expect(
-        statusTitleLabel(StatusTitleKindView.unlocked, 'Work'),
-        'Work · 已解锁',
-      );
-      expect(
-        statusTitleLabel(StatusTitleKindView.unlockedReadOnly, 'Work'),
-        'Work · 已解锁 · 只读',
-      );
-      expect(
-        statusTitleLabel(StatusTitleKindView.locked, null),
-        '未命名密码库 · 已锁定',
-      );
-      expect(
-        statusTitleLabel(StatusTitleKindView.unlockedReadOnly, '   '),
-        '未命名密码库 · 已解锁 · 只读',
-      );
-    });
-
     test('maps all TemplateFieldKindView values', () {
       expect(templateFieldLabel(TemplateFieldKindView.title), '标题');
       expect(templateFieldLabel(TemplateFieldKindView.username), '用户名');

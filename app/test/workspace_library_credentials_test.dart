@@ -6,7 +6,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/host/effect_host.dart';
 import 'package:keeva/src/rust/api/access.dart';
-import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
@@ -100,7 +100,7 @@ class _CredentialsRetryFixture extends CredentialsFixture {
   }
 
   @override
-  ReplyView crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile({
+  CommandResultView crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile({
     required String session,
     required BigInt reference,
   }) {
@@ -120,7 +120,7 @@ class _CredentialsRetryFixture extends CredentialsFixture {
   }
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceRetryCredentialsReadback({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceRetryCredentialsReadback({
     required String session,
     required BigInt reference,
   }) async {

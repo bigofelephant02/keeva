@@ -7,7 +7,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/pages/workspace_library_settings.dart';
 import 'package:keeva/src/rust/api/access.dart';
-import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
 import 'package:keeva/ui/ui.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
@@ -109,7 +109,7 @@ class _SettingsFixture extends WorkspaceStructureFixture {
   );
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceSaveLibrarySettings({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceSaveLibrarySettings({
     required String session,
     required BigInt reference,
     required bool confirmed,

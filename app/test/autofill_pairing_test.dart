@@ -2,7 +2,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/pages/app_shell.dart';
 import 'package:keeva/src/rust/api/autofill.dart';
-import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,7 +25,7 @@ class _PairingFixture extends WorkspaceStructureFixture {
   );
 
   @override
-  ReplyView crateApiAutofillAutofillDecidePairing({
+  CommandResultView crateApiAutofillAutofillDecidePairing({
     required String id,
     required bool approved,
   }) {
@@ -49,7 +49,7 @@ void main() {
   });
   Future<void> mount(WidgetTester tester) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keeva/platform'),
+      const MethodChannel('keeva/ui'),
       (call) async => null,
     );
     await mountWorkspace(tester, api);

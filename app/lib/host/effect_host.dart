@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, VoidCallback, debugPrint, defaultTargetPlatform;
+    show TargetPlatform, VoidCallback, debugPrint;
 import 'package:flutter/services.dart';
 
 import '../platform/platform_channel.dart';
@@ -10,8 +10,7 @@ import '../src/rust/api/access.dart';
 import '../src/rust/api/remote.dart' as remote;
 import '../src/rust/api/session.dart';
 import '../src/rust/api/session_views.dart';
-import 'effect_executor.dart';
-import 'local_ipc_relay.dart';
+import '../src/rust/api/ui.dart' as ui;
 
 BigInt _now() => BigInt.from(DateTime.now().millisecondsSinceEpoch);
 
@@ -51,27 +50,35 @@ class _DropRegistration {
   final void Function(Future<List<EventView>> task)? onDrop;
 }
 
-typedef _ReadOnlyBatchItem = ({
-  ReplyView? httpReply,
-  OutcomeInput? outcome,
-  (Object, StackTrace)? error,
-});
-
 class EffectHost {
   EffectHost(
     this._platform, {
+    this.windowId = 'main',
     bool observeSystemEvents = true,
+    bool observeFileDrops = true,
     BigInt Function()? clock,
-  }) : _clock = clock ?? _now {
-    _ipcRelay = LocalIpcRelay(clock: _clock, run: run);
-    if (observeSystemEvents) {
-      _ipc = _platform.localIpcEvents().listen((event) {
-        if (!_disposed) _ipcRelay.handleEvent(event);
-      }, onError: _streamError('localIpc'));
-      _system = _platform.systemEvents().listen(
-        _onSystemEvent,
-        onError: _streamError('system'),
+    Stream<ui.UiUpdateView> Function(String windowId)? attachUiFn,
+    ui.UiBootstrapView Function(String windowId)? takeUiBootstrapFn,
+    void Function(String windowId)? detachUiFn,
+  }) : _clock = clock ?? _now,
+       _detachUiFn = detachUiFn ?? _defaultDetachUi {
+    final shouldAttach = attachUiFn != null || observeSystemEvents;
+    if (shouldAttach) {
+      final attach = attachUiFn ?? _defaultAttachUi;
+      final takeBootstrap = takeUiBootstrapFn ?? _defaultTakeUiBootstrap;
+      // Subscribe first so no updates are dropped between attach and bootstrap drain.
+      _attached = true;
+      _uiSub = attach(windowId).listen(
+        _onUiUpdate,
+        onError: _streamError('ui'),
       );
+      final bootstrap = takeBootstrap(windowId);
+      _stateSeq = bootstrap.stateSeq;
+      _initialIntent = bootstrap.initialIntent;
+      _pendingNotices = List<EventView>.of(bootstrap.pendingNotices);
+      _isReattach = bootstrap.isReattach;
+    }
+    if (observeSystemEvents && observeFileDrops) {
       _drops = _platform.fileDrops().listen((file) {
         if (_disposed) return;
         final active = _dropRegistration;
@@ -81,35 +88,65 @@ class EffectHost {
         active?.onDrop?.call(task);
       }, onError: _streamError('fileDrops'));
     }
-    if (usesDesktopWindows(defaultTargetPlatform) ||
-        defaultTargetPlatform == TargetPlatform.android) {
-      _peer = _platform.stateChanges().listen((_) {
-        if (_disposed) return;
-        _changes.add(null);
-      }, onError: (Object _) {});
-    }
   }
 
+  static Stream<ui.UiUpdateView> _defaultAttachUi(String windowId) =>
+      ui.attachUi(windowId: windowId);
+
+  static ui.UiBootstrapView _defaultTakeUiBootstrap(String windowId) =>
+      ui.takeUiBootstrap(windowId: windowId);
+
+  static void _defaultDetachUi(String windowId) =>
+      ui.detachUi(windowId: windowId);
+
+  static const _maxSeenSeqs = 64;
+  static final _activityInterval = BigInt.from(1000);
+
   final PlatformChannel _platform;
+  final String windowId;
   final BigInt Function() _clock;
-  // Deliver the reply's events before the caller starts its next action.
+  final void Function(String windowId) _detachUiFn;
+
+  // Deliver events synchronously before the caller starts its next action.
   final _events = StreamController<EventView>.broadcast(sync: true);
   final _changes = StreamController<void>.broadcast();
+  final _intents = StreamController<ui.UiLaunchIntentView>.broadcast();
   final _accepted = <Future<List<EventView>>>{};
   final _disposers = <VoidCallback>[];
-  late final LocalIpcRelay _ipcRelay;
-  Timer? _wake;
-  StreamSubscription<LocalIpcEvent>? _ipc;
-  StreamSubscription<String>? _system;
+  final _seenSeqs = HashSet<BigInt>();
+  final _seenSeqOrder = Queue<BigInt>();
+
+  StreamSubscription<ui.UiUpdateView>? _uiSub;
   StreamSubscription<DroppedFile>? _drops;
   _DropRegistration? _dropRegistration;
-  StreamSubscription<void>? _peer;
+  bool _attached = false;
   bool _disposed = false;
   BigInt? _lastActivityMs;
-  static final _activityInterval = BigInt.from(1000);
+  BigInt _stateSeq = BigInt.zero;
+  ui.UiLaunchIntentView? _initialIntent;
+  List<EventView> _pendingNotices = const [];
+  bool _isReattach = false;
 
   Stream<EventView> get events => _events.stream;
   Stream<void> get changes => _changes.stream;
+  Stream<ui.UiLaunchIntentView> get intents => _intents.stream;
+  BigInt get stateSeq => _stateSeq;
+  ui.UiLaunchIntentView? get initialIntent => _initialIntent;
+  List<EventView> get pendingNotices => List.unmodifiable(_pendingNotices);
+  bool get isReattach => _isReattach;
+
+  ui.UiLaunchIntentView? takeInitialIntent() {
+    final intent = _initialIntent;
+    _initialIntent = null;
+    return intent;
+  }
+
+  List<EventView> takePendingNotices() {
+    if (_pendingNotices.isEmpty) return const [];
+    final notices = _pendingNotices;
+    _pendingNotices = const [];
+    return notices;
+  }
 
   void addDisposer(VoidCallback disposer) {
     if (_disposed) {
@@ -140,43 +177,57 @@ class EffectHost {
         }
       };
 
-  void _onSystemEvent(String name) {
+  bool _recordSeq(BigInt seq) {
+    if (seq == BigInt.zero) return true;
+    if (seq > _stateSeq) _stateSeq = seq;
+    if (!_seenSeqs.add(seq)) return false;
+    _seenSeqOrder.addLast(seq);
+    while (_seenSeqOrder.length > _maxSeenSeqs) {
+      _seenSeqs.remove(_seenSeqOrder.removeFirst());
+    }
+    return true;
+  }
+
+  void _onUiUpdate(ui.UiUpdateView update) {
     if (_disposed) return;
-    final event = switch (name) {
-      'screenLocked' => SystemEventView.screenLocked,
-      'willSleep' => SystemEventView.willSleep,
-      'didWake' => SystemEventView.didWake,
-      'appActivated' => SystemEventView.appActivated,
-      'appDeactivated' => SystemEventView.appDeactivated,
-      _ => null,
-    };
-    if (event != null) run(reportSystemEvent(event: event));
+    final fresh = _recordSeq(update.stateSeq);
+    if (fresh) {
+      for (final event in update.events) {
+        _events.add(event);
+      }
+      if (!_disposed && update.changed) {
+        _changes.add(null);
+      }
+    }
+    if (!_disposed && update.intent != null) {
+      _intents.add(update.intent!);
+    }
   }
 
   Future<void> notifyChanged() async {
     if (_disposed) return;
     _changes.add(null);
-    if (usesDesktopWindows(defaultTargetPlatform)) {
-      await _notifyPeerStateChanged();
-    } else if (defaultTargetPlatform == TargetPlatform.android) {
-      unawaited(_notifyPeerStateChanged());
-    }
   }
 
-  Future<void> _notifyPeerStateChanged() async {
-    try {
-      await _platform.notifyStateChanged();
-    } on MissingPluginException {
-      // A host without a peer window can still finish this effect chain.
-    } on PlatformException {
-      // Peer notification is independent of executing a pending effect.
-    }
-  }
-
-  Future<List<EventView>> run(FutureOr<ReplyView> response) {
-    final task = _drive(response);
+  Future<List<EventView>> run(FutureOr<ui.CommandResultView> response) {
+    final task = _accept(response);
     _accepted.add(task);
     return task.whenComplete(() => _accepted.remove(task));
+  }
+
+  Future<List<EventView>> _accept(
+    FutureOr<ui.CommandResultView> response,
+  ) async {
+    final result = await response;
+    if (!_disposed && _recordSeq(result.stateSeq)) {
+      for (final event in result.events) {
+        _events.add(event);
+      }
+      if (!_disposed && result.changed) {
+        _changes.add(null);
+      }
+    }
+    return result.events;
   }
 
   Future<List<EventView>> submitAccessIntent(AccessIntent intent) => _disposed
@@ -197,165 +248,6 @@ class EffectHost {
             nowMs: _clock(),
           ),
         );
-
-  Future<List<EventView>> _drive(FutureOr<ReplyView> response) async {
-    final events = <EventView>[];
-    final queue = Queue<EffectView>();
-    (Object, StackTrace)? deferredError;
-
-    Future<void> accept(ReplyView reply) async {
-      queue.addAll(reply.effects);
-      events.addAll(reply.events);
-      if (_disposed) return;
-      for (final event in reply.events) {
-        _events.add(event);
-      }
-      if (!_disposed && reply.changed) await notifyChanged();
-    }
-
-    await accept(await response);
-    while (queue.isNotEmpty) {
-      if (_disposed) {
-        await _driveDisposedStep(queue, accept);
-        continue;
-      }
-      if (isReadOnlyEffect(queue.first)) {
-        deferredError ??= await _driveReadOnlyBatch(queue, accept);
-        continue;
-      }
-      await _driveMutatingStep(queue.removeFirst(), accept);
-    }
-    if (deferredError case final error?) {
-      Error.throwWithStackTrace(error.$1, error.$2);
-    }
-    return events;
-  }
-
-  Future<void> _driveDisposedStep(
-    Queue<EffectView> queue,
-    Future<void> Function(ReplyView) accept,
-  ) async {
-    final effect = queue.removeFirst();
-    if (!isCleanupEffect(effect)) {
-      wipeBytes(effectSecretBytes(effect));
-      return;
-    }
-    final outcome = await executeEffect(_platform, effect, _scheduleWake);
-    if (outcome != null) await _reportOutcome(outcome, accept);
-  }
-
-  Future<(Object, StackTrace)?> _driveReadOnlyBatch(
-    Queue<EffectView> queue,
-    Future<void> Function(ReplyView) accept,
-  ) async {
-    var inFlight = 0;
-    final done = Completer<void>();
-    (Object, StackTrace)? batchError;
-    var reportChain = Future<void>.value();
-
-    void launchReady() {
-      while (!_disposed && queue.isNotEmpty && isReadOnlyEffect(queue.first)) {
-        final effect = queue.removeFirst();
-        inFlight++;
-        unawaited(
-          _runReadOnlyEffect(effect).then((item) {
-            reportChain = reportChain.then((_) async {
-              final outcome = item.outcome;
-              try {
-                if (item.error case final captured?) {
-                  batchError ??= captured;
-                } else if (item.httpReply case final httpReply?) {
-                  await accept(httpReply);
-                } else if (outcome != null) {
-                  await accept(
-                    await reportEffect(outcome: outcome, nowMs: _clock()),
-                  );
-                }
-              } catch (error, stackTrace) {
-                batchError ??= (error, stackTrace);
-              } finally {
-                wipeBytes(outcomeSecretBytes(outcome));
-                inFlight--;
-                launchReady();
-                if (inFlight == 0 && !done.isCompleted) {
-                  done.complete();
-                }
-              }
-            });
-          }),
-        );
-      }
-    }
-
-    launchReady();
-    if (inFlight == 0) return null;
-    await done.future;
-    return batchError;
-  }
-
-  Future<_ReadOnlyBatchItem> _runReadOnlyEffect(EffectView effect) async {
-    try {
-      if (effect case EffectView_RunHttpTask(:final token)) {
-        return (
-          httpReply: await runHttpTask(token: token, nowMs: _clock()),
-          outcome: null,
-          error: null,
-        );
-      }
-      return (
-        httpReply: null,
-        outcome: await executeEffect(_platform, effect, _scheduleWake),
-        error: null,
-      );
-    } catch (error, stackTrace) {
-      return (httpReply: null, outcome: null, error: (error, stackTrace));
-    }
-  }
-
-  Future<void> _driveMutatingStep(
-    EffectView effect,
-    Future<void> Function(ReplyView) accept,
-  ) async {
-    if (effect case EffectView_RunHttpTask(:final token, :final mutating)) {
-      if (mutating && !claimEffect(token: token)) return;
-      await accept(await runHttpTask(token: token, nowMs: _clock()));
-      return;
-    }
-    final outcome = await executeEffect(_platform, effect, _scheduleWake);
-    if (outcome != null) await _reportOutcome(outcome, accept);
-  }
-
-  Future<void> _reportOutcome(
-    OutcomeInput outcome,
-    Future<void> Function(ReplyView) accept,
-  ) async {
-    final bytes = outcomeSecretBytes(outcome);
-    final ReplyView reply;
-    try {
-      reply = await reportEffect(outcome: outcome, nowMs: _clock());
-    } finally {
-      wipeBytes(bytes);
-    }
-    await accept(reply);
-  }
-
-  void _scheduleWake(BigInt atMs) {
-    if (_disposed) return;
-    _wake?.cancel();
-    final delta = atMs - _clock();
-    _wake = Timer(
-      Duration(milliseconds: delta.isNegative ? 0 : delta.toInt()),
-      _reportWake,
-    );
-  }
-
-  void _reportWake() {
-    _wake = null;
-    if (_disposed) return;
-    unawaited(
-      run(reportEffect(outcome: const OutcomeInput.woke(), nowMs: _clock())),
-    );
-  }
 
   /// Reports user activity at most once per second.
   Future<void> activity() async {
@@ -381,13 +273,19 @@ class EffectHost {
     for (final disposer in disposers) {
       disposer();
     }
-    _wake?.cancel();
-    _ipc?.cancel();
-    _system?.cancel();
-    _drops?.cancel();
+    final uiSub = _uiSub;
+    _uiSub = null;
+    if (uiSub != null) unawaited(uiSub.cancel());
+    final drops = _drops;
+    _drops = null;
+    if (drops != null) unawaited(drops.cancel());
     _dropRegistration = null;
-    unawaited(_peer?.cancel().catchError((Object _) {}));
+    if (_attached) {
+      _attached = false;
+      _detachUiFn(windowId);
+    }
     _events.close();
     _changes.close();
+    _intents.close();
   }
 }

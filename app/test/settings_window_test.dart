@@ -11,7 +11,7 @@ import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/close.dart';
 import 'package:keeva/src/rust/api/menu.dart';
-import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 
 import 'support/access_fixture.dart';
@@ -23,7 +23,7 @@ class _SettingsFixture extends AccessFixture {
     required MenuContextView context,
   }) {
     menuContext = context;
-    return const MenuSnapshotView(items: [], reply: unchanged);
+    return MenuSnapshotView(items: const [], result: unchanged);
   }
 
   @override
@@ -34,7 +34,7 @@ class _SettingsFixture extends AccessFixture {
     menuContext = context;
     return MenuResultView(
       action: reference == 'close-ref' ? 'closeWindow' : null,
-      reply: unchanged,
+      result: unchanged,
     );
   }
 
@@ -45,25 +45,25 @@ class _SettingsFixture extends AccessFixture {
     bool? unsubmitted,
   }) => unsubmitted == true
       ? const CloseReplyView.confirm(canSave: false)
-      : const CloseReplyView.allow(reply: unchanged);
+      : CloseReplyView.allow(result: unchanged);
 
   @override
   CloseReplyView crateApiCloseDecideClose({
     required String requestId,
     required CloseDecisionView decision,
   }) => decision == CloseDecisionView.discard
-      ? const CloseReplyView.allow(reply: unchanged)
+      ? CloseReplyView.allow(result: unchanged)
       : const CloseReplyView.cancel();
 
-  late Completer<ReplyView> pending;
+  late Completer<CommandResultView> pending;
 
   @override
-  Future<ReplyView> crateApiAccessSetQuickUnlock({
+  Future<CommandResultView> crateApiAccessSetQuickUnlock({
     required String id,
     required bool enabled,
     required BigInt nowMs,
   }) {
-    pending = Completer<ReplyView>();
+    pending = Completer<CommandResultView>();
     return pending.future;
   }
 }
@@ -76,7 +76,7 @@ void main() {
     const codec = StandardMethodCodec();
     Object? reply;
     await t.binding.defaultBinaryMessenger.handlePlatformMessage(
-      'keeva/platform',
+      'keeva/ui',
       codec.encodeMethodCall(
         MethodCall('requestClose', {'id': 'close-1', 'scope': scope}),
       ),
@@ -91,12 +91,12 @@ void main() {
     WidgetTester t, {
     String? initialArgument,
   }) async {
-    const channel = MethodChannel('keeva/platform');
+    const channel = MethodChannel('keeva/ui');
     const platform = PlatformChannel();
     final calls = <MethodCall>[];
     final messenger = t.binding.defaultBinaryMessenger;
     messenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       MockStreamHandler.inline(
         onListen: (_, sink) {
           events = sink;

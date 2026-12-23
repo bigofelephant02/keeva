@@ -9,6 +9,7 @@ import '../src/rust/api/access.dart';
 import '../src/rust/api/autofill.dart';
 import '../src/rust/api/passkey.dart';
 import '../src/rust/api/session_views.dart';
+import '../src/rust/api/ui.dart';
 import '../src/rust/api/workspace_save.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
@@ -44,7 +45,10 @@ class AutofillFlowPage extends StatefulWidget {
     BigInt nowMs,
   )?
   passkeyPrepareCreateFn;
-  final ReplyView Function(PasskeyCreateConfirmInput confirm, BigInt nowMs)?
+  final CommandResultView Function(
+    PasskeyCreateConfirmInput confirm,
+    BigInt nowMs,
+  )?
   passkeyConfirmCreateFn;
   final void Function(String sessionId)? passkeyCancelCreateFn;
 

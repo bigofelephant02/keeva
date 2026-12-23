@@ -7,6 +7,7 @@ import '../host/effect_host.dart';
 import '../platform/android_fill_bridge.dart';
 import '../src/rust/api/autofill.dart';
 import '../src/rust/api/session_views.dart';
+import '../src/rust/api/ui.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'app_settings_detail_pane.dart' show SettingsNote;
@@ -57,7 +58,7 @@ class _AutofillSettingsState extends State<AutofillSettings> {
     super.dispose();
   }
 
-  Future<void> _run(Future<ReplyView> Function() action) async {
+  Future<void> _run(Future<CommandResultView> Function() action) async {
     if (_running || _view.busy) return;
     final onBusyChanged = widget.onBusyChanged;
     setState(() {

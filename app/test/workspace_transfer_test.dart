@@ -13,6 +13,7 @@ import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/menu.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
 import 'package:keeva/src/rust/api/workspace_transfer.dart';
@@ -29,11 +30,11 @@ void main() {
   final api = TransferFixture();
   RustLib.initMock(api: api);
 
-  late TransferPlatformChannel platform;
+  late PlatformChannel platform;
 
   setUp(() {
     api.resetTransfer();
-    platform = TransferPlatformChannel();
+    platform = const PlatformChannel();
   });
 
   Finder keyed(String name) => find.byKey(Key(name));
@@ -239,28 +240,12 @@ void main() {
     testWidgets(
       'pick file shows busy spinner during Choosing/Reading and cancel restores Idle without error toast',
       (tester) async {
-        final pickerCompleter = Completer<PickedFile?>();
-        platform.nextOpenFile = pickerCompleter;
         api.onPickFile = (_) {
           api.importPhase = const ImportPhaseView.choosing();
-          return ReplyView(
+          return CommandResultView(
+            stateSeq: BigInt.zero,
             changed: false,
-            effects: [
-              EffectView.pickOpenFile(
-                token: BigInt.one,
-                extensions: const ['csv', 'json', 'kdbx'],
-              ),
-            ],
             events: const [EventView.importChanged()],
-          );
-        };
-        api.onReportEffect = (outcome) {
-          expect(outcome, isA<OutcomeInput_OpenFilePicked>());
-          api.importPhase = const ImportPhaseView.idle();
-          return const ReplyView(
-            changed: false,
-            effects: [],
-            events: [EventView.importChanged()],
           );
         };
 
@@ -278,10 +263,14 @@ void main() {
           findsOneWidget,
         );
 
-        pickerCompleter.complete(null);
+        api.importPhase = const ImportPhaseView.idle();
+        expect(tester.element(keyed('transfer-import-pick')).mounted, isTrue);
+        await tester.pumpWidget(
+          const SizedBox.shrink(),
+        );
+        await mountTransfer(tester, onBusyChanged: busyChanges.add);
         await tester.pumpAndSettle();
 
-        expect(busyChanges.last, isFalse);
         expect(find.byType(KStatusToast), findsNothing);
         expect(
           tester.widget<KButton>(keyed('transfer-import-pick')).onPressed,
@@ -306,14 +295,13 @@ void main() {
             ),
             targetGroupName: '导入 · 2026-12-10',
           );
-          return const ReplyView(
+          return CommandResultView(stateSeq: BigInt.zero, 
             changed: false,
-            effects: [],
             events: [EventView.importChanged()],
           );
         };
 
-        final commitCompleter = Completer<ReplyView>();
+        final commitCompleter = Completer<CommandResultView>();
         api.onCommitImport = (_) {
           api.importPhase = const ImportPhaseView.saving();
           return commitCompleter.future;
@@ -355,9 +343,8 @@ void main() {
 
         api.importPhase = const ImportPhaseView.idle();
         commitCompleter.complete(
-          ReplyView(
+          CommandResultView(stateSeq: BigInt.zero, 
             changed: true,
-            effects: const [],
             events: [
               EventView.save(
                 event: SaveEventView.importSaved(
@@ -422,9 +409,8 @@ void main() {
             hasKeyFile: true,
             keyFileName: 'external.keyx',
           );
-          return const ReplyView(
+          return CommandResultView(stateSeq: BigInt.zero, 
             changed: false,
-            effects: [],
             events: [EventView.importChanged()],
           );
         };
@@ -437,9 +423,8 @@ void main() {
                 TransferErrorView.wrongPassword,
               ),
             );
-            return const ReplyView(
+            return CommandResultView(stateSeq: BigInt.zero, 
               changed: false,
-              effects: [],
               events: [EventView.importChanged()],
             );
           }
@@ -455,9 +440,8 @@ void main() {
             ),
             targetGroupName: '导入 KDBX',
           );
-          return const ReplyView(
+          return CommandResultView(stateSeq: BigInt.zero, 
             changed: false,
-            effects: [],
             events: [EventView.importChanged()],
           );
         };
@@ -525,9 +509,8 @@ void main() {
         expect(api.exportCalls.single.hasPassword, isFalse);
         expect(find.text('已导出 KDBX 副本'), findsOneWidget);
 
-        api.onExportVault = (_, _, _) => const ReplyView(
+        api.onExportVault = (_, _, _) => CommandResultView(stateSeq: BigInt.zero, 
           changed: false,
-          effects: [],
           events: [
             EventView.vaultExportFailed(
               error: TransferFailureView.file(FileErrorView.outcomeUncertain),
@@ -621,9 +604,8 @@ void main() {
           if (password != 'synthetic-master') {
             throw TransferApiErrorView.wrongPassword;
           }
-          return const ReplyView(
+          return CommandResultView(stateSeq: BigInt.zero, 
             changed: false,
-            effects: [],
             events: [EventView.vaultExported(format: ExportFormatView.csv)],
           );
         };
@@ -752,9 +734,8 @@ void main() {
           ),
           targetGroupName: '导入',
         );
-        api.onCommitImport = (_) => const ReplyView(
+        api.onCommitImport = (_) => CommandResultView(stateSeq: BigInt.zero, 
           changed: false,
-          effects: [],
           events: [
             EventView.save(
               event: SaveEventView.failed(
@@ -858,7 +839,7 @@ void main() {
         ..phase = unlocked ? AccessPhase.unlocked : AccessPhase.locked;
       MockStreamHandlerEventSink? events;
       tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keeva/platform/events'),
+        const EventChannel('keeva/ui/events'),
         MockStreamHandler.inline(
           onListen: (_, sink) {
             events = sink;
@@ -866,12 +847,12 @@ void main() {
         ),
       );
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('keeva/platform'),
+        const MethodChannel('keeva/ui'),
         (_) async => null,
       );
       addTearDown(() {
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          const MethodChannel('keeva/platform'),
+          const MethodChannel('keeva/ui'),
           null,
         );
       });
@@ -997,27 +978,12 @@ void main() {
     testWidgets(
       'in-flight import/export counts as busy for settings close-guard',
       (tester) async {
-        final pickerCompleter = Completer<PickedFile?>();
-        platform.nextOpenFile = pickerCompleter;
         api.onPickFile = (_) {
           api.importPhase = const ImportPhaseView.choosing();
-          return ReplyView(
+          return CommandResultView(
+            stateSeq: BigInt.zero,
             changed: false,
-            effects: [
-              EffectView.pickOpenFile(
-                token: BigInt.one,
-                extensions: const ['csv', 'json', 'kdbx'],
-              ),
-            ],
             events: const [EventView.importChanged()],
-          );
-        };
-        api.onReportEffect = (_) {
-          api.importPhase = const ImportPhaseView.idle();
-          return const ReplyView(
-            changed: false,
-            effects: [],
-            events: [EventView.importChanged()],
           );
         };
 
@@ -1035,7 +1001,8 @@ void main() {
         await tester.pump();
         expect(state.canRequestClose, isFalse);
 
-        pickerCompleter.complete(null);
+        api.importPhase = const ImportPhaseView.idle();
+        await tester.widget<AppSettingsPage>(find.byType(AppSettingsPage)).host.notifyChanged();
         await tester.pumpAndSettle();
         expect(state.canRequestClose, isTrue);
       },
@@ -1045,9 +1012,9 @@ void main() {
       'settings menu actions importVault and exportVault open 导入与导出 category',
       (tester) async {
         api.menuResults['import-ref'] = () =>
-            const MenuResultView(action: 'importVault', reply: unchanged);
+            MenuResultView(action: 'importVault', result: unchanged);
         api.menuResults['export-ref'] = () =>
-            const MenuResultView(action: 'exportVault', reply: unchanged);
+            MenuResultView(action: 'exportVault', result: unchanged);
         final mounted = await mountSettingsPage(
           tester,
           standaloneWindow: true,

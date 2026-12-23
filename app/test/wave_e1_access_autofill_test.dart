@@ -9,6 +9,7 @@ import 'package:keeva/pages/vault_picker_menu.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/theme/theme.dart';
 import 'package:keeva/ui/ui.dart';
@@ -1437,9 +1438,8 @@ void main() {
                     required destination,
                   }) async {
                     calls.add((name: name, generateKeyFile: generateKeyFile));
-                    return const ReplyView(
+                    return CommandResultView(stateSeq: BigInt.zero, 
                       changed: false,
-                      effects: [],
                       events: [],
                     );
                   },

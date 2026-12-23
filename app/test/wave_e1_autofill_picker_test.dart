@@ -11,7 +11,7 @@ import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/autofill.dart';
 import 'package:keeva/src/rust/api/remote.dart';
-import 'package:keeva/src/rust/api/session_views.dart' show ReplyView;
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
 import 'package:keeva/ui/ui.dart';
@@ -63,12 +63,12 @@ class _WaveE1AutofillApi implements RustLibApi {
   }
 
   @override
-  ReplyView crateApiAutofillAutofillDecidePairing({
+  CommandResultView crateApiAutofillAutofillDecidePairing({
     required String id,
     required bool approved,
   }) {
     pairingDecisions.add((id, approved));
-    return const ReplyView(changed: true, effects: [], events: []);
+    return CommandResultView(stateSeq: BigInt.zero, changed: true, events: []);
   }
 
   @override
@@ -77,12 +77,6 @@ class _WaveE1AutofillApi implements RustLibApi {
 
 class _StubPlatform extends PlatformChannel {
   const _StubPlatform();
-
-  @override
-  Stream<void> stateChanges() => const Stream.empty();
-
-  @override
-  Future<void> notifyStateChanged() async {}
 
   @override
   Future<WindowInsets?> probeWindowInsets() async => null;
@@ -167,7 +161,7 @@ void main() {
       Future<Object?> Function(MethodCall call)? onBridge,
     }) async {
       tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keeva/platform/events'),
+        const EventChannel('keeva/ui/events'),
         MockStreamHandler.inline(onListen: (_, _) {}),
       );
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

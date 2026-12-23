@@ -11,6 +11,7 @@ import 'package:keeva/pages/workspace_totp_setup.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/workspace_draft.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
@@ -28,8 +29,50 @@ class _PhaseRecordingHost extends EffectHost {
   final runPhases = <SchedulerPhase>[];
 
   @override
-  Future<List<EventView>> run(FutureOr<ReplyView> response) {
+  Future<List<EventView>> run(FutureOr<CommandResultView> response) {
     runPhases.add(SchedulerBinding.instance.schedulerPhase);
+    return super.run(response);
+  }
+}
+
+class _DropSink {
+  final controller = StreamController<DroppedFile>.broadcast(sync: true);
+  void success(Map<String, Object?> event) {
+    if (event['event'] == 'fileDropped') {
+      controller.add(DroppedFile(event['handle']! as String));
+    }
+  }
+  void close() => unawaited(controller.close());
+}
+
+class _DropPlatform extends PlatformChannel {
+  const _DropPlatform(this.drops);
+  final Stream<DroppedFile> drops;
+  @override
+  Stream<DroppedFile> fileDrops() => drops;
+}
+
+class _DelayedTotpHost extends EffectHost {
+  _DelayedTotpHost({
+    PlatformChannel platform = const PlatformChannel(),
+    super.observeSystemEvents = false,
+    super.observeFileDrops = false,
+    super.attachUiFn,
+    super.takeUiBootstrapFn,
+    super.detachUiFn,
+  }) : super(platform);
+
+  final pendingReads = <Completer<CommandResultView>>[];
+  bool expectRead = false;
+  var _nextRead = 0;
+
+  @override
+  Future<List<EventView>> run(FutureOr<CommandResultView> response) {
+    if (expectRead && _nextRead < pendingReads.length) {
+      expectRead = false;
+      final completer = pendingReads[_nextRead++];
+      return super.run(completer.future);
+    }
     return super.run(response);
   }
 }
@@ -37,12 +80,15 @@ class _PhaseRecordingHost extends EffectHost {
 void main() {
   final api = WorkspaceDraftFixture();
   RustLib.initMock(api: api);
-  const channel = MethodChannel('keeva/platform');
+  const channel = MethodChannel('keeva/ui');
   final candidateA = BigInt.parse('18446744073709551614');
   final candidateB = BigInt.parse('18446744073709551613');
 
+  _DelayedTotpHost? delayedHost;
+
   setUp(() {
     api.resetDraft();
+    delayedHost = null;
     TestWidgetsFlutterBinding.ensureInitialized()
         .platformDispatcher
         .accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
@@ -63,39 +109,59 @@ void main() {
   EffectHost host(WidgetTester t) =>
       t.widget<AppShell>(find.byType(AppShell)).host;
 
-  Future<MockStreamHandlerEventSink?> openSetup(
+  Future<_DropSink?> openSetup(
     WidgetTester t, {
     Size size = const Size(1280, 1000),
     double textScale = 1,
     TargetPlatform inputPlatform = TargetPlatform.macOS,
     bool nativeDrops = false,
   }) async {
-    MockStreamHandlerEventSink? sink;
+    _DropSink? sink;
+    if (nativeDrops) {
+      sink = _DropSink();
+      addTearDown(sink.close);
+      delayedHost?.dispose();
+      final pending = delayedHost?.pendingReads ?? const [];
+      final prevRequest = api.totpRequest;
+      final prevDrop = api.totpDrop;
+      final dropPlatform = _DropPlatform(sink.controller.stream);
+      final rebuilt = _DelayedTotpHost(
+        platform: dropPlatform,
+        observeSystemEvents: true,
+        observeFileDrops: true,
+        attachUiFn: (_) => const Stream.empty(),
+        takeUiBootstrapFn: (_) => UiBootstrapView(
+          stateSeq: BigInt.zero,
+          pendingNotices: const [],
+          isReattach: false,
+        ),
+        detachUiFn: (_) {},
+      )..pendingReads.addAll(pending);
+      delayedHost = rebuilt;
+      addTearDown(rebuilt.dispose);
+      if (prevRequest != null) {
+        api.totpRequest = (s) {
+          final r = prevRequest(s);
+          rebuilt.expectRead = true;
+          return r;
+        };
+      }
+      if (prevDrop != null) {
+        api.totpDrop = (c) {
+          final r = prevDrop(c);
+          rebuilt.expectRead = true;
+          return r;
+        };
+      }
+    }
     await mountWorkspace(
       t,
       api,
       size: size,
       textScale: textScale,
       inputPlatform: inputPlatform,
-      onNativeEvents: (events) => sink = events,
+      host: delayedHost,
     );
-    if (nativeDrops) {
-      final app = t.widget<MaterialApp>(find.byType(MaterialApp));
-      final observed = EffectHost(const PlatformChannel());
-      addTearDown(observed.dispose);
-      await t.pumpWidget(
-        MaterialApp(
-          theme: app.theme,
-          builder: app.builder,
-          home: AppShell(
-            key: UniqueKey(),
-            host: observed,
-            platform: const PlatformChannel(),
-          ),
-        ),
-      );
-      await t.pumpAndSettle();
-    }
     if (api.current == null) {
       await tapWorkspace(t, 'entry-synthetic');
       await tapWorkspace(t, 'workspace-edit-entry');
@@ -122,39 +188,38 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  ReplyView imageRead(BigInt token) => ReplyView(
+  CommandResultView imageRead(BigInt token) => CommandResultView(
+    stateSeq: BigInt.zero,
     changed: false,
     events: const [],
-    effects: [
-      EffectView.clipboardReadImage(
-        token: token,
-        maxEdgePx: 1024,
-        maxBytes: BigInt.from(262144),
-      ),
-    ],
   );
 
-  void returnImageBytes() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          if (call.method == 'clipboardReadImage') {
-            return Uint8List.fromList([7, 19]);
-          }
-          return null;
-        });
-  }
-
-  void delayedReads(Map<BigInt, Completer<ReplyView>> reports) {
+  void delayedReads(
+    Map<BigInt, Completer<CommandResultView>> reports, {
+    bool nativeDrops = false,
+  }) {
+    final hostInstance = _DelayedTotpHost(
+      observeSystemEvents: nativeDrops,
+      observeFileDrops: nativeDrops,
+      attachUiFn: nativeDrops ? (_) => const Stream.empty() : null,
+      takeUiBootstrapFn: nativeDrops
+          ? (_) => UiBootstrapView(
+              stateSeq: BigInt.zero,
+              pendingNotices: const [],
+              isReattach: false,
+            )
+          : null,
+      detachUiFn: nativeDrops ? (_) {} : null,
+    );
+    hostInstance.pendingReads.addAll(reports.values);
+    delayedHost = hostInstance;
+    addTearDown(hostInstance.dispose);
     final tokens = reports.keys.iterator;
     api.totpRequest = (_) {
       expect(tokens.moveNext(), isTrue);
+      hostInstance.expectRead = true;
       return imageRead(tokens.current);
     };
-    api.totpReceipt = (outcome) => switch (outcome) {
-      OutcomeInput_ClipboardImageRead(:final token) => reports[token]!.future,
-      _ => unchanged,
-    };
-    returnImageBytes();
   }
 
   for (final (key, source) in [
@@ -263,7 +328,7 @@ void main() {
     ),
   ]) {
     testWidgets('读取 $source 显示忙碌反馈并可取消', (t) async {
-      final pending = Completer<ReplyView>();
+      final pending = Completer<CommandResultView>();
       delayedReads({candidateA: pending});
       await openSetup(
         t,
@@ -364,7 +429,7 @@ void main() {
   });
 
   testWidgets('W-02 读取期间不重复提交，取消后归还来源焦点', (t) async {
-    final pending = Completer<ReplyView>();
+    final pending = Completer<CommandResultView>();
     delayedReads({candidateA: pending});
     await openSetup(t);
     await tapWorkspace(t, 'workspace-totp-paste');
@@ -386,8 +451,8 @@ void main() {
   });
 
   testWidgets('W-02 忙碌拖入不替换原读取任务', (t) async {
-    final pending = Completer<ReplyView>();
-    delayedReads({candidateA: pending});
+    final pending = Completer<CommandResultView>();
+    delayedReads({candidateA: pending}, nativeDrops: true);
     api.totpDrop = (_) => totpReply(
       TotpSetupStatusView.preview(
         preview: totpPreview(
@@ -422,9 +487,8 @@ void main() {
       source: TotpSetupSourceView.clipboardImage,
       error: TotpSetupErrorView.multipleQrCodes,
     );
-    api.totpRequest = (_) => const ReplyView(
+    api.totpRequest = (_) => CommandResultView(stateSeq: BigInt.zero, 
       changed: false,
-      effects: [],
       events: [
         EventView.totpSetup(status: failure),
         EventView.totpSetup(status: failure),
@@ -496,8 +560,8 @@ void main() {
     ('关闭后更改草稿修订', true, true),
   ]) {
     testWidgets('W-03 $label 时旧任务不能呈现或提交候选', (t) async {
-      final first = Completer<ReplyView>();
-      final second = Completer<ReplyView>();
+      final first = Completer<CommandResultView>();
+      final second = Completer<CommandResultView>();
       delayedReads({candidateA: first, candidateB: second});
       await openSetup(t);
       await tapWorkspace(t, 'workspace-totp-paste');
@@ -555,20 +619,30 @@ void main() {
     testWidgets('W-03 拖入立即${closeImmediately ? '关闭' : '取消'}时先受理拖入，重开可读取 B', (
       t,
     ) async {
-      final first = Completer<ReplyView>();
-      final second = Completer<ReplyView>();
-      api.totpDrop = (_) => imageRead(candidateA);
-      api.totpRequest = (_) => imageRead(candidateB);
-      api.totpReceipt = (outcome) => switch (outcome) {
-        OutcomeInput_ClipboardImageRead(:final token)
-            when token == candidateA =>
-          first.future,
-        OutcomeInput_ClipboardImageRead(:final token)
-            when token == candidateB =>
-          second.future,
-        _ => unchanged,
+      final first = Completer<CommandResultView>();
+      final second = Completer<CommandResultView>();
+      final hostInstance = _DelayedTotpHost(
+        observeSystemEvents: true,
+        observeFileDrops: true,
+        attachUiFn: (_) => const Stream.empty(),
+        takeUiBootstrapFn: (_) => UiBootstrapView(
+          stateSeq: BigInt.zero,
+          pendingNotices: const [],
+          isReattach: false,
+        ),
+        detachUiFn: (_) {},
+      );
+      hostInstance.pendingReads.addAll([first, second]);
+      delayedHost = hostInstance;
+      addTearDown(hostInstance.dispose);
+      api.totpDrop = (_) {
+        hostInstance.expectRead = true;
+        return imageRead(candidateA);
       };
-      returnImageBytes();
+      api.totpRequest = (_) {
+        hostInstance.expectRead = true;
+        return imageRead(candidateB);
+      };
       final sink = await openSetup(t, nativeDrops: true);
       api.totpOrder.clear();
       sink!.success({'event': 'fileDropped', 'handle': 'ordered-image'});
@@ -767,9 +841,8 @@ void main() {
         source: TotpSetupSourceView.clipboardImage,
         error: TotpSetupErrorView.multipleQrCodes,
       );
-      api.totpRequest = (_) => const ReplyView(
+      api.totpRequest = (_) => CommandResultView(stateSeq: BigInt.zero, 
         changed: false,
-        effects: [],
         events: [EventView.totpSetup(status: failure)],
       );
       final revision = ValueNotifier<String>('fixture-revision-0');

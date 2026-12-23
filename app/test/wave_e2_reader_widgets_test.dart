@@ -10,7 +10,7 @@ import 'package:keeva/pages/workspace_reader_media.dart';
 import 'package:keeva/pages/workspace_text_layout.dart';
 import 'package:keeva/pages/workspace_totp.dart';
 import 'package:keeva/platform/platform_channel.dart';
-import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/totp.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
@@ -280,12 +280,12 @@ Future<void> _testWorkspaceReaderEntrySwitchClearsReveal(WidgetTester t) async {
   RustLib.initMock(api: api);
   addTearDown(RustLib.dispose);
   t.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keeva/platform/events'),
+    const EventChannel('keeva/ui/events'),
     MockStreamHandler.inline(onListen: (_, _) {}),
   );
   addTearDown(
     () => t.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       null,
     ),
   );
@@ -346,12 +346,12 @@ Future<void> _testHistoryDetailVersionSwitchClearsReveal(WidgetTester t) async {
   RustLib.initMock(api: api);
   addTearDown(RustLib.dispose);
   t.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keeva/platform/events'),
+    const EventChannel('keeva/ui/events'),
     MockStreamHandler.inline(onListen: (_, _) {}),
   );
   addTearDown(
     () => t.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       null,
     ),
   );
@@ -457,7 +457,7 @@ class _ReaderRevealMockApi implements RustLibApi {
   );
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceDeleteHistory({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceDeleteHistory({
     required String session,
     required String entryId,
     required String versionId,
@@ -482,12 +482,12 @@ Future<void> _testHistoryDeleteErrorToastTone(WidgetTester t) async {
   RustLib.initMock(api: api);
   addTearDown(RustLib.dispose);
   t.binding.defaultBinaryMessenger.setMockStreamHandler(
-    const EventChannel('keeva/platform/events'),
+    const EventChannel('keeva/ui/events'),
     MockStreamHandler.inline(onListen: (_, _) {}),
   );
   addTearDown(
     () => t.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       null,
     ),
   );

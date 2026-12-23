@@ -22,6 +22,7 @@ import 'package:keeva/src/rust/api/close.dart';
 import 'package:keeva/src/rust/api/diagnostics.dart';
 import 'package:keeva/src/rust/api/menu.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
@@ -50,7 +51,7 @@ class _FakeApi implements RustLibApi {
   final dropboxCalls = <String?>[];
   List<ConnectionSummaryView> connections = [];
   int beginAuthCalls = 0;
-  Completer<ReplyView>? authReply;
+  Completer<CommandResultView>? authReply;
   final reauthorizedIds = <String>[];
   final deletedIds = <String>[];
   final activeCloseRequests = <String>{};
@@ -60,20 +61,19 @@ class _FakeApi implements RustLibApi {
       List.of(connections);
 
   @override
-  Future<ReplyView> crateApiRemoteReauthorizeDropboxConnection({
+  Future<CommandResultView> crateApiRemoteReauthorizeDropboxConnection({
     required String connectionId,
   }) async {
     reauthorizedIds.add(connectionId);
     if (authReply case final pending?) return pending.future;
-    return const ReplyView(
+    return CommandResultView(stateSeq: BigInt.zero, 
       changed: true,
-      effects: [],
       events: [EventView.connectionsChanged()],
     );
   }
 
   @override
-  Future<ReplyView> crateApiRemoteDeleteConnection({
+  Future<CommandResultView> crateApiRemoteDeleteConnection({
     required String connectionId,
   }) async {
     deletedIds.add(connectionId);
@@ -81,9 +81,8 @@ class _FakeApi implements RustLibApi {
       for (final item in connections)
         if (item.id != connectionId) item,
     ];
-    return const ReplyView(
+    return CommandResultView(stateSeq: BigInt.zero, 
       changed: true,
-      effects: [],
       events: [EventView.connectionsChanged()],
     );
   }
@@ -129,7 +128,7 @@ class _FakeApi implements RustLibApi {
       );
 
   @override
-  Future<ReplyView> crateApiVaultSetCustomDropboxAppKey({
+  Future<CommandResultView> crateApiVaultSetCustomDropboxAppKey({
     String? appKey,
   }) async {
     dropboxCalls.add(appKey);
@@ -138,7 +137,7 @@ class _FakeApi implements RustLibApi {
     final trimmed = appKey?.trim() ?? '';
     customDropboxAppKey = trimmed;
     dropboxEnabled = hasBuiltinDropboxAppKey || customDropboxAppKey.isNotEmpty;
-    return const ReplyView(changed: true, effects: [], events: []);
+    return CommandResultView(stateSeq: BigInt.zero, changed: true, events: []);
   }
 
   @override
@@ -326,8 +325,7 @@ class _FakeApi implements RustLibApi {
       return const CloseReplyView.confirm(canSave: false);
     }
     activeCloseRequests.remove(requestId);
-    return const CloseReplyView.allow(
-      reply: ReplyView(changed: false, effects: [], events: []),
+    return CloseReplyView.allow(result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
     );
   }
 
@@ -338,14 +336,13 @@ class _FakeApi implements RustLibApi {
   }) {
     activeCloseRequests.remove(requestId);
     return decision == CloseDecisionView.discard
-        ? const CloseReplyView.allow(
-            reply: ReplyView(changed: false, effects: [], events: []),
+        ? CloseReplyView.allow(result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
           )
         : const CloseReplyView.cancel();
   }
 
   @override
-  Future<ReplyView> crateApiAccessSetQuickUnlock({
+  Future<CommandResultView> crateApiAccessSetQuickUnlock({
     required String id,
     required bool enabled,
     required BigInt nowMs,
@@ -353,14 +350,13 @@ class _FakeApi implements RustLibApi {
     if (enabled) {
       this.enabled.add(nowMs);
       final event = enableEvent;
-      if (event == null) return Completer<ReplyView>().future;
-      return ReplyView(changed: true, effects: const [], events: [event]);
+      if (event == null) return Completer<CommandResultView>().future;
+      return CommandResultView(stateSeq: BigInt.zero, changed: true, events: [event]);
     }
     disabled.add(id);
     configured = false;
-    return const ReplyView(
+    return CommandResultView(stateSeq: BigInt.zero, 
       changed: true,
-      effects: [],
       events: [EventView.quickUnlockDisabled()],
     );
   }
@@ -368,17 +364,16 @@ class _FakeApi implements RustLibApi {
   @override
   MenuSnapshotView crateApiMenuMenuSnapshot({
     required MenuContextView context,
-  }) => const MenuSnapshotView(
+  }) => MenuSnapshotView(
     items: [],
-    reply: ReplyView(changed: false, effects: [], events: []),
+    result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
   );
 
   @override
   MenuResultView crateApiMenuMenuExecute({
     required String reference,
     required MenuContextView context,
-  }) => const MenuResultView(
-    reply: ReplyView(changed: false, effects: [], events: []),
+  }) => MenuResultView(result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
   );
 
   @override
@@ -445,10 +440,13 @@ void main() {
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
-    final host = EffectHost(const PlatformChannel());
+    final host = EffectHost(
+      const PlatformChannel(),
+      observeSystemEvents: false,
+    );
     addTearDown(host.dispose);
     if (onSettingsChanged != null) {
       host.changes.listen((_) => onSettingsChanged());

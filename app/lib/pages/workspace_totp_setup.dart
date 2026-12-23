@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../host/effect_host.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session_views.dart';
+import '../src/rust/api/ui.dart';
 import '../src/rust/api/workspace_draft.dart';
 import '../ui/ui.dart';
 import 'draft_save_feedback.dart';
@@ -189,7 +190,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
   }
 
   Future<void> _read(
-    ReplyView Function() request,
+    CommandResultView Function() request,
     TotpSetupSourceView source,
     FocusNode focus,
   ) async {
@@ -256,7 +257,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
   void _beginSource(
     TotpSetupSourceView source,
     FocusNode focus,
-    ReplyView Function(String session, String revision) api,
+    CommandResultView Function(String session, String revision) api,
   ) => _read(() => api(widget.session, widget.revision), source, focus);
 
   void _pickImage() => _beginSource(

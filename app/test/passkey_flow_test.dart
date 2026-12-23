@@ -10,6 +10,7 @@ import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/passkey.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
@@ -41,12 +42,7 @@ class _PasskeyTestApi implements RustLibApi {
 
 class _NoopPlatform extends PlatformChannel {
   const _NoopPlatform();
-
-  @override
-  Stream<void> stateChanges() => const Stream.empty();
-  @override
-  Future<void> notifyStateChanged() async {}
-  @override
+@override
   Future<WindowInsets?> probeWindowInsets() async => null;
   @override
   Stream<WindowInsets> windowInsetsChanges() => const Stream.empty();
@@ -246,9 +242,8 @@ void main() {
             clock: () => BigInt.from(1000),
             passkeyPrepareCreateFn: (_, _) =>
                 _preview(originVerifiedByBrowser: true, candidates: const []),
-            passkeyConfirmCreateFn: (_, _) => const ReplyView(
+            passkeyConfirmCreateFn: (_, _) => CommandResultView(stateSeq: BigInt.zero, 
               changed: false,
-              effects: [],
               events: [
                 EventView.save(
                   event: SaveEventView.failed(
@@ -296,9 +291,8 @@ void main() {
             clock: () => BigInt.from(1000),
             passkeyPrepareCreateFn: (_, _) =>
                 _preview(originVerifiedByBrowser: true, candidates: const []),
-            passkeyConfirmCreateFn: (_, _) => const ReplyView(
+            passkeyConfirmCreateFn: (_, _) => CommandResultView(stateSeq: BigInt.zero, 
               changed: true,
-              effects: [],
               events: [
                 EventView.save(
                   event: SaveEventView.passkeyCreated(

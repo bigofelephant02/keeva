@@ -8,7 +8,6 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
 
 import 'host/close_bindings.dart';
 import 'host/effect_host.dart';
-import 'host/multi_view_host.dart';
 import 'host/window_presentation.dart';
 import 'pages/app_settings.dart';
 import 'pages/app_shell.dart';
@@ -17,7 +16,6 @@ import 'pages/autofill_picker.dart';
 import 'pages/shared/access_visuals.dart';
 import 'platform/android_fill_bridge.dart';
 import 'platform/platform_channel.dart';
-import 'src/rust/api/access.dart' as access;
 import 'src/rust/api/autofill.dart' as autofill;
 import 'src/rust/api/vault.dart' as vault;
 import 'src/rust/frb_generated.dart';
@@ -30,54 +28,28 @@ ExternalLibrary _rustLibrary() => Platform.isAndroid || Platform.isLinux
     ? ExternalLibrary.open('keeva_facade.dll')
     : ExternalLibrary.process(iKnowHowToUseIt: true);
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
+  if (args.contains('--entrypoint=settingsMain')) {
+    await settingsMain();
+    return;
+  }
   final binding = WidgetsFlutterBinding.ensureInitialized();
   binding.deferFirstFrame();
   registerFontLicenses();
   try {
     const platform = PlatformChannel();
-    final (_, support, _) = await (
+    await (
       RustLib.init(externalLibrary: _rustLibrary()),
-      platform.applicationSupportDirectory(),
       precacheBrandMark(),
     ).wait;
-    final host = EffectHost(platform);
-    final reply = await access.startAccess(supportDir: support);
-    if (Platform.isWindows || Platform.isLinux) {
-      final windows = MultiViewWindowRegistry(
-        host: host,
-        platform: platform,
-        settingsBuilder: (entry) => KeevaApp.settings(
-          key: entry.appKey,
-          host: host,
-          platform: entry.platform,
-          navigatorKey: entry.navigator,
-          settingsPageKey: entry.page,
-          windowArguments: entry.arguments,
-          initialArgument: entry.initialArgument,
-        ),
-      );
-      runWidget(
-        MultiViewAppHost(
-          registry: windows,
-          mainView: binding.platformDispatcher.implicitView!,
-          mainApp: bindMainWindow(host, platform, windows: windows),
-        ),
-      );
-    } else {
-      runApp(bindMainWindow(host, platform));
-    }
-    unawaited(host.run(reply));
+    final host = EffectHost(platform, windowId: 'main');
+    runApp(bindMainWindow(host, platform));
   } finally {
     binding.allowFirstFrame();
   }
 }
 
-KeevaApp bindMainWindow(
-  EffectHost host,
-  PlatformChannel platform, {
-  MultiViewWindowRegistry? windows,
-}) {
+KeevaApp bindMainWindow(EffectHost host, PlatformChannel platform) {
   final navigator = GlobalKey<NavigatorState>();
   final shell = GlobalKey<AppShellState>();
   attachMainCloseHandler(
@@ -88,29 +60,28 @@ KeevaApp bindMainWindow(
     hasUnsubmittedInput: () => shell.currentState?.hasUnsubmittedInput ?? false,
     runCloseRequest: (request) =>
         shell.currentState?.runCloseRequest(request) ?? request(),
-    onSecondaryRequest: windows?.requestClose,
-    onSecondaryWillClose: windows == null
-        ? null
-        : (windowId, viewId) => windows.closeView(windowId, viewId: viewId),
   );
   return KeevaApp(
     host: host,
     platform: platform,
     navigatorKey: navigator,
     shellKey: shell,
-    windows: windows,
   );
 }
 
-/// 应用设置窗口的 Dart 入口（macOS 第二个引擎）。
-/// 与主窗口同进程，共用同一份静态链接的 Rust（同一个 Core 与会话）。
+/// 应用设置窗口的 Dart 入口（桌面独立引擎）。
+/// 与主窗口同进程，共用同一份 Rust `HostRuntime` 与会话。
 @pragma('vm:entry-point')
 Future<void> settingsMain() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
   await RustLib.init(externalLibrary: _rustLibrary());
-  const platform = PlatformChannel();
-  final host = EffectHost(platform, observeSystemEvents: false);
+  const platform = PlatformChannel(windowId: 'settings');
+  final host = EffectHost(
+    platform,
+    windowId: 'settings',
+    observeFileDrops: false,
+  );
   runApp(bindSettingsWindow(host, platform));
 }
 
@@ -149,25 +120,24 @@ Future<void> autofillMain() async {
   binding.deferFirstFrame();
   registerFontLicenses();
   try {
-    const platform = PlatformChannel();
-    final (_, support, _) = await (
+    const platform = PlatformChannel(windowId: 'autofill');
+    await (
       RustLib.init(externalLibrary: _rustLibrary()),
-      platform.applicationSupportDirectory(),
       precacheBrandMark(),
     ).wait;
-    final host = EffectHost(platform, observeSystemEvents: false);
+    final host = EffectHost(
+      platform,
+      windowId: 'autofill',
+      observeFileDrops: false,
+    );
     const bridge = AndroidFillBridge();
     final bound = bindAutofillApp(
       host: host,
       platform: platform,
       bridge: bridge,
     );
-    final (reply, _) = await (
-      access.startAccess(supportDir: support),
-      bound.controller.reloadPendingRequest(),
-    ).wait;
+    await bound.controller.reloadPendingRequest();
     runApp(bound.app);
-    unawaited(host.run(reply));
   } finally {
     binding.allowFirstFrame();
   }
@@ -264,7 +234,6 @@ class KeevaApp extends StatefulWidget {
     required this.platform,
     this.navigatorKey,
     this.shellKey,
-    this.windows,
   }) : settingsWindow = false,
        initialArgument = null,
        windowArguments = null,
@@ -282,7 +251,6 @@ class KeevaApp extends StatefulWidget {
     this.windowArguments,
     this.initialArgument,
   }) : settingsWindow = true,
-       windows = null,
        shellKey = null,
        fillBridge = null,
        fillController = null,
@@ -299,7 +267,6 @@ class KeevaApp extends StatefulWidget {
     this.navigatorObservers = const [],
   }) : settingsWindow = false,
        initialArgument = null,
-       windows = null,
        windowArguments = null,
        settingsPageKey = null,
        shellKey = null;
@@ -310,7 +277,6 @@ class KeevaApp extends StatefulWidget {
   final bool settingsWindow;
   final Stream<String>? windowArguments;
   final String? initialArgument;
-  final MultiViewWindowRegistry? windows;
   final GlobalKey<AppShellState>? shellKey;
   final GlobalKey<NavigatorState>? navigatorKey;
   final AndroidFillBridge? fillBridge;
@@ -424,7 +390,6 @@ class _KeevaAppState extends State<KeevaApp> with WidgetsBindingObserver {
       host: widget.host,
       platform: widget.platform,
       dismissOverlays: _mainRoutes.dismissOverlays,
-      windows: widget.windows,
     );
   }
 

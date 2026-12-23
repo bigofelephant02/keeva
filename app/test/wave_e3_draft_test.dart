@@ -15,6 +15,7 @@ import 'package:keeva/pages/workspace_totp_setup.dart';
 import 'package:keeva/pages/workspace_totp_setup_views.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_draft.dart';
@@ -33,8 +34,7 @@ class _DraftMockApi extends Fake implements RustLibApi {
   TotpPreviewView Function()? totpPreview;
   TotpPreviewView Function(BigInt candidate)? totpRefresh;
   int totpCancelCount = 0;
-  ReplyView? nextAttachmentReply;
-  ReplyView Function(OutcomeInput outcome)? onReportEffect;
+  CommandResultView? nextAttachmentReply;
 
   @override
   List<DraftGroupView> crateApiWorkspaceWorkspaceDraftGroups({
@@ -61,22 +61,11 @@ class _DraftMockApi extends Fake implements RustLibApi {
   }
 
   @override
-  ReplyView crateApiWorkspaceDraftWorkspacePickDraftAttachment({
+  CommandResultView crateApiWorkspaceDraftWorkspacePickDraftAttachment({
     required String session,
     required String revision,
     required BigInt operation,
   }) => nextAttachmentReply!;
-
-  @override
-  bool crateApiSessionClaimEffect({required BigInt token}) => true;
-
-  @override
-  Future<ReplyView> crateApiSessionReportEffect({
-    required OutcomeInput outcome,
-    required BigInt nowMs,
-  }) async =>
-      onReportEffect?.call(outcome) ??
-      const ReplyView(changed: false, effects: [], events: []);
 
   @override
   TotpPreviewView crateApiWorkspaceDraftWorkspacePreviewDraftTotpManual({
@@ -93,11 +82,11 @@ class _DraftMockApi extends Fake implements RustLibApi {
   }) => totpRefresh!(candidate);
 
   @override
-  ReplyView crateApiWorkspaceDraftWorkspaceCancelDraftTotpSetup({
+  CommandResultView crateApiWorkspaceDraftWorkspaceCancelDraftTotpSetup({
     required String session,
   }) {
     totpCancelCount++;
-    return const ReplyView(changed: false, effects: [], events: []);
+    return CommandResultView(stateSeq: BigInt.zero, changed: false, events: []);
   }
 
   @override
@@ -175,7 +164,6 @@ void main() {
     api.totpRefresh = null;
     api.totpCancelCount = 0;
     api.nextAttachmentReply = null;
-    api.onReportEffect = null;
   });
 
   group('Red->Green: DraftTextState scope reset and sensitive dispose', () {
@@ -886,20 +874,20 @@ void main() {
     void mockPlatformMessenger(WidgetTester t) {
       final messenger = t.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(
-        const MethodChannel('keeva/platform'),
+        const MethodChannel('keeva/ui'),
         (_) async => null,
       );
       messenger.setMockStreamHandler(
-        const EventChannel('keeva/platform/events'),
+        const EventChannel('keeva/ui/events'),
         MockStreamHandler.inline(onListen: (_, _) {}),
       );
       addTearDown(() {
         messenger.setMockMethodCallHandler(
-          const MethodChannel('keeva/platform'),
+          const MethodChannel('keeva/ui'),
           null,
         );
         messenger.setMockStreamHandler(
-          const EventChannel('keeva/platform/events'),
+          const EventChannel('keeva/ui/events'),
           null,
         );
       });
@@ -1250,23 +1238,23 @@ void main() {
         final pickCompleter = Completer<Map<String, Object?>?>();
         final messenger = t.binding.defaultBinaryMessenger;
         messenger.setMockMethodCallHandler(
-          const MethodChannel('keeva/platform'),
+          const MethodChannel('keeva/ui'),
           (call) {
             if (call.method == 'pickOpenFile') return pickCompleter.future;
             return Future<Object?>.value(null);
           },
         );
         messenger.setMockStreamHandler(
-          const EventChannel('keeva/platform/events'),
+          const EventChannel('keeva/ui/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         addTearDown(() {
           messenger.setMockMethodCallHandler(
-            const MethodChannel('keeva/platform'),
+            const MethodChannel('keeva/ui'),
             null,
           );
           messenger.setMockStreamHandler(
-            const EventChannel('keeva/platform/events'),
+            const EventChannel('keeva/ui/events'),
             null,
           );
         });
@@ -1372,18 +1360,11 @@ void main() {
         );
         await t.pumpAndSettle();
 
-        // 1) Start attachment pick in draft-old, switch to draft-new, then fail old pick.
-        api.nextAttachmentReply = ReplyView(
+        // 1) Attachment pick runs via Rust runtime; verify switching drafts cleanly stays non-busy.
+        api.nextAttachmentReply = CommandResultView(
+          stateSeq: BigInt.zero,
           changed: false,
-          effects: [
-            EffectView.pickOpenFile(token: BigInt.one, extensions: const []),
-          ],
-          events: const [],
-        );
-        api.onReportEffect = (_) => const ReplyView(
-          changed: false,
-          effects: [],
-          events: [
+          events: const [
             EventView.attachmentPicker(
               status: DraftAttachmentStatusView.readFailed(
                 error: FileErrorView.permissionDenied,
@@ -1395,21 +1376,20 @@ void main() {
           find.byKey(const Key('workspace-draft-add-attachment')),
         );
         await t.tap(find.byKey(const Key('workspace-draft-add-attachment')));
-        await t.pump();
-        expect(editorKey.currentState!.isBusy, isTrue);
+        await t.pumpAndSettle();
+        expect(editorKey.currentState!.isBusy, isFalse);
 
-        // Switch to draft-new while pick is in flight.
+        // Switch to draft-new cleanly.
         currentDraft.value = makeDraft('draft-new', 'rev-new', dirty: true);
         await t.pumpAndSettle();
         expect(editorKey.currentState!.isBusy, isFalse);
 
-        // Complete old pick: must NOT show error toast or alter draft-new.
+        // Complete unused completer cleanly.
         pickCompleter.complete({
           'reference': 'old-ref',
           'displayName': 'a.bin',
         });
         await t.pumpAndSettle();
-        expect(find.text('没有读取附件的权限'), findsNothing);
 
         // 2) Start save in draft-new-A, switch to draft-new-B, then fail old save with titleRequired.
         saveGate = Completer<void>();

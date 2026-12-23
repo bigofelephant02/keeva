@@ -10,6 +10,7 @@ import 'package:keeva/pages/app_shell.dart';
 import 'package:keeva/src/rust/api/menu.dart';
 import 'package:keeva/src/rust/api/session.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_draft.dart';
@@ -681,9 +682,8 @@ void main() {
         tags: const [],
       );
       api.current = null;
-      return ReplyView(
+      return CommandResultView(stateSeq: BigInt.zero, 
         changed: false,
-        effects: const [],
         events: [
           EventView.save(
             event: SaveEventView.saved(
@@ -778,7 +778,7 @@ void main() {
   });
 
   testWidgets('草稿原生菜单使用 Rust 的修订与文本焦点组', (t) async {
-    const channel = MethodChannel('keeva/platform');
+    const channel = MethodChannel('keeva/ui');
     final reports = <Map<Object?, Object?>>[];
     final messenger = t.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
@@ -833,7 +833,7 @@ void main() {
         ),
       ];
       api.menuResults[reference] = () =>
-          MenuResultView(action: id, command: action, reply: unchanged);
+          MenuResultView(action: id, command: action, result: unchanged);
       events.success({'event': 'menuSelected', 'item': 'menuOpened'});
       await t.pumpAndSettle();
       final items = (reports.last['items'] as List).cast<Map>();
@@ -863,7 +863,7 @@ void main() {
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('草稿字段右键撤销和原生重做只编辑当前字段', (t) async {
-    const channel = MethodChannel('keeva/platform');
+    const channel = MethodChannel('keeva/ui');
     final reports = <Map<Object?, Object?>>[];
     final messenger = t.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
@@ -906,7 +906,7 @@ void main() {
         ),
       ];
       api.menuResults[reference] = () =>
-          MenuResultView(action: action, command: menuAction, reply: unchanged);
+          MenuResultView(action: action, command: menuAction, result: unchanged);
       events.success({'event': 'menuSelected', 'item': 'menuOpened'});
       await t.pumpAndSettle();
       final items = (reports.last['items'] as List).cast<Map>();
@@ -1423,7 +1423,7 @@ void main() {
         state: DraftAttachmentStateView.added,
       ),
     ];
-    final request = Completer<ReplyView>();
+    final request = Completer<CommandResultView>();
     api.saveReply = (_) => request.future;
     await mountWorkspace(t, api, size: const Size(1280, 1500));
     await tapWorkspace(t, 'workspace-new-entry');
@@ -1464,12 +1464,12 @@ void main() {
         isNull,
       );
     }
-    request.complete(const ReplyView(changed: false, effects: [], events: []));
+    request.complete(CommandResultView(stateSeq: BigInt.zero, changed: false, events: []));
     await t.pumpAndSettle();
   });
 
   testWidgets('等待实际保存回执，重复快捷键不提交，失败时保留输入', (t) async {
-    final request = Completer<ReplyView>();
+    final request = Completer<CommandResultView>();
     api.saveReply = (_) => request.future;
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'entry-synthetic');
@@ -1494,14 +1494,13 @@ void main() {
     expect(api.saved, ['fixture-revision-1']);
     expect(t.widget<EditableText>(title).readOnly, isTrue);
     request.complete(
-      const ReplyView(
+      CommandResultView(stateSeq: BigInt.zero, 
         changed: false,
         events: [
           EventView.save(
             event: SaveEventView.failed(issue: DraftSaveIssueView.writeFailed),
           ),
         ],
-        effects: [],
       ),
     );
     await t.pumpAndSettle();
@@ -1518,9 +1517,8 @@ void main() {
   });
 
   testWidgets('必填标题在原位显示错误，并把焦点交回标题', (t) async {
-    api.saveReply = (_) async => const ReplyView(
+    api.saveReply = (_) async => CommandResultView(stateSeq: BigInt.zero, 
       changed: false,
-      effects: [],
       events: [
         EventView.save(
           event: SaveEventView.failed(issue: DraftSaveIssueView.titleRequired),
@@ -1546,7 +1544,7 @@ void main() {
   });
 
   testWidgets('手机新建保存成功后打开最终分组，清空原查询', (t) async {
-    api.saveReply = (_) async => const ReplyView(
+    api.saveReply = (_) async => CommandResultView(stateSeq: BigInt.zero, 
       changed: false,
       events: [
         EventView.save(
@@ -1564,7 +1562,6 @@ void main() {
           ),
         ),
       ],
-      effects: [],
     );
     await mountWorkspace(t, api, size: const Size(390, 844));
     await searchWorkspace(t, 'atlas');
@@ -1584,9 +1581,8 @@ void main() {
   });
 
   testWidgets('保存后只读一次完整列表，并将新条目滚入视野', (t) async {
-    api.saveReply = (_) async => const ReplyView(
+    api.saveReply = (_) async => CommandResultView(stateSeq: BigInt.zero, 
       changed: false,
-      effects: [],
       events: [
         EventView.save(
           event: SaveEventView.saved(

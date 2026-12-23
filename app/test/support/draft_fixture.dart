@@ -2,22 +2,22 @@ import 'dart:async';
 
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_draft.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
 
+import 'access_fixture.dart';
 import 'reader_media_fixture.dart';
 import 'workspace_fixture.dart';
 
-ReplyView attachmentReply({
-  List<EffectView> effects = const [],
-  DraftAttachmentStatusView? status,
-}) => ReplyView(
-  changed: false,
-  effects: effects,
-  events: [if (status != null) EventView.attachmentPicker(status: status)],
-);
+CommandResultView attachmentReply({DraftAttachmentStatusView? status}) =>
+    commandResult(
+      events: [
+        if (status != null) EventView.attachmentPicker(status: status),
+      ],
+    );
 
 class WorkspaceDraftFixture extends ReaderMediaFixture {
   final began = <({String session, String? entryId, String? groupId})>[];
@@ -29,12 +29,10 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   final saved = <String>[];
   final attachmentPicks = <(String, BigInt)>[];
   final attachmentDecisions = <(BigInt, bool)>[];
-  final attachmentReceipts = <OutcomeInput>[];
-  ReplyView Function()? attachmentRequest;
-  ReplyView Function(bool)? attachmentDecision;
-  ReplyView Function(OutcomeInput)? attachmentReceipt;
+  CommandResultView Function()? attachmentRequest;
+  CommandResultView Function(bool)? attachmentDecision;
   List<DraftAttachmentView> initialAttachments = const [];
-  Future<ReplyView> Function(String revision)? saveReply;
+  Future<CommandResultView> Function(String revision)? saveReply;
   List<DraftStandardFieldView> initialStandardFields = const [];
   DraftView Function(DraftView, DraftView, DraftChangeView)? projectUpdate;
   bool rejectNext = false;
@@ -59,15 +57,13 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   final totpCancellations = <String>[];
   final totpOrder = <String>[];
   final totpDrops = <({String handle, DropContextView? context})>[];
-  final totpReceipts = <OutcomeInput>[];
-  ReplyView Function(TotpSetupSourceView)? totpRequest;
+  CommandResultView Function(TotpSetupSourceView)? totpRequest;
   TotpPreviewView Function()? totpManualPreview;
   TotpPreviewView Function(BigInt)? totpRefresh;
   DraftView Function(BigInt)? totpConfirmation;
-  FutureOr<ReplyView> Function(OutcomeInput)? totpReceipt;
-  ReplyView Function(DropContextView?)? totpDrop;
+  CommandResultView Function(DropContextView?)? totpDrop;
 
-  ReplyView _beginTotp(
+  CommandResultView _beginTotp(
     TotpSetupSourceView source,
     String session,
     String revision, {
@@ -80,24 +76,25 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
       revision: revision,
       displayId: displayId,
     ));
-    return totpRequest?.call(source) ??
-        const ReplyView(changed: false, effects: [], events: []);
+    return totpRequest?.call(source) ?? unchanged;
   }
 
   @override
-  ReplyView crateApiWorkspaceDraftWorkspaceBeginDraftTotpPickImage({
+  CommandResultView crateApiWorkspaceDraftWorkspaceBeginDraftTotpPickImage({
     required String session,
     required String revision,
   }) => _beginTotp(TotpSetupSourceView.pickImage, session, revision);
 
   @override
-  ReplyView crateApiWorkspaceDraftWorkspaceBeginDraftTotpClipboardImage({
+  CommandResultView
+  crateApiWorkspaceDraftWorkspaceBeginDraftTotpClipboardImage({
     required String session,
     required String revision,
   }) => _beginTotp(TotpSetupSourceView.clipboardImage, session, revision);
 
   @override
-  ReplyView crateApiWorkspaceDraftWorkspaceBeginDraftTotpScreenCapture({
+  CommandResultView
+  crateApiWorkspaceDraftWorkspaceBeginDraftTotpScreenCapture({
     required String session,
     required String revision,
     int? displayId,
@@ -109,13 +106,13 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   );
 
   @override
-  ReplyView crateApiWorkspaceDraftWorkspaceBeginDraftTotpPhotoImage({
+  CommandResultView crateApiWorkspaceDraftWorkspaceBeginDraftTotpPhotoImage({
     required String session,
     required String revision,
   }) => _beginTotp(TotpSetupSourceView.photoImage, session, revision);
 
   @override
-  ReplyView crateApiWorkspaceDraftWorkspaceBeginDraftTotpCameraImage({
+  CommandResultView crateApiWorkspaceDraftWorkspaceBeginDraftTotpCameraImage({
     required String session,
     required String revision,
   }) => _beginTotp(TotpSetupSourceView.cameraImage, session, revision);
@@ -172,16 +169,16 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   }
 
   @override
-  ReplyView crateApiWorkspaceDraftWorkspaceCancelDraftTotpSetup({
+  CommandResultView crateApiWorkspaceDraftWorkspaceCancelDraftTotpSetup({
     required String session,
   }) {
     totpOrder.add('cancel/$session');
     totpCancellations.add(session);
-    return const ReplyView(changed: false, effects: [], events: []);
+    return unchanged;
   }
 
   @override
-  ReplyView crateApiAccessFileDropped({
+  CommandResultView crateApiAccessFileDropped({
     required String handle,
     DropContextView? context,
   }) {
@@ -209,10 +206,8 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
     saved.clear();
     attachmentPicks.clear();
     attachmentDecisions.clear();
-    attachmentReceipts.clear();
     attachmentRequest = null;
     attachmentDecision = null;
-    attachmentReceipt = null;
     initialAttachments = const [];
     saveReply = null;
     saveBlock = null;
@@ -226,12 +221,10 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
     totpCancellations.clear();
     totpOrder.clear();
     totpDrops.clear();
-    totpReceipts.clear();
     totpRequest = null;
     totpManualPreview = null;
     totpRefresh = null;
     totpConfirmation = null;
-    totpReceipt = null;
     totpDrop = null;
     workspaceQueries.clear();
     browseReply = null;
@@ -239,7 +232,7 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   }
 
   @override
-  ReplyView crateApiWorkspaceDraftWorkspacePickDraftAttachment({
+  CommandResultView crateApiWorkspaceDraftWorkspacePickDraftAttachment({
     required String session,
     required String revision,
     required BigInt operation,
@@ -249,30 +242,12 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   }
 
   @override
-  ReplyView crateApiWorkspaceDraftWorkspaceDecideDraftAttachment({
+  CommandResultView crateApiWorkspaceDraftWorkspaceDecideDraftAttachment({
     required BigInt token,
     required bool replace,
   }) {
     attachmentDecisions.add((token, replace));
     return attachmentDecision!(replace);
-  }
-
-  @override
-  Future<ReplyView> crateApiSessionReportEffect({
-    required OutcomeInput outcome,
-    required BigInt nowMs,
-  }) async {
-    final totp = totpReceipt;
-    if (totp != null) {
-      totpReceipts.add(outcome);
-      return await totp(outcome);
-    }
-    final receipt = attachmentReceipt;
-    if (receipt == null) {
-      return super.crateApiSessionReportEffect(outcome: outcome, nowMs: nowMs);
-    }
-    attachmentReceipts.add(outcome);
-    return receipt(outcome);
   }
 
   DraftView attachmentView(DraftAttachmentView file) {
@@ -286,7 +261,7 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   }
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceSaveDraft({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceSaveDraft({
     required String session,
     required String revision,
   }) async {
@@ -682,11 +657,8 @@ TotpPreviewView totpPreview({
   replacesExisting: replacesExisting,
 );
 
-ReplyView totpReply(TotpSetupStatusView status) => ReplyView(
-  changed: false,
-  effects: const [],
-  events: [EventView.totpSetup(status: status)],
-);
+CommandResultView totpReply(TotpSetupStatusView status) =>
+    commandResult(events: [EventView.totpSetup(status: status)]);
 
 DraftFieldView draftField(
   String name,

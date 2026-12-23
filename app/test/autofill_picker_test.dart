@@ -21,7 +21,7 @@ import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/autofill.dart';
 import 'package:keeva/src/rust/api/remote.dart';
-import 'package:keeva/src/rust/api/session_views.dart' show ReplyView;
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
 import 'package:keeva/ui/ui.dart';
@@ -53,11 +53,7 @@ class _AutofillApi extends AccessFixture {
 }
 
 class _Platform extends PlatformChannel {
-  @override
-  Stream<void> stateChanges() => const Stream.empty();
-  @override
-  Future<void> notifyStateChanged() async {}
-  @override
+@override
   Future<WindowInsets?> probeWindowInsets() async => null;
   @override
   Stream<WindowInsets> windowInsetsChanges() => const Stream.empty();
@@ -117,7 +113,7 @@ void main() {
   }) async {
     final bridgeCalls = <MethodCall>[];
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -463,7 +459,7 @@ void main() {
       PendingSystemFillRequest? initialRequest,
     }) async {
       tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keeva/platform/events'),
+        const EventChannel('keeva/ui/events'),
         MockStreamHandler.inline(onListen: (_, _) {}),
       );
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -1391,7 +1387,7 @@ void main() {
             );
 
         tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keeva/platform/events'),
+          const EventChannel('keeva/ui/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         var parked = false;
@@ -1442,7 +1438,7 @@ void main() {
         expect(find.byType(KStatusToast), findsOneWidget);
 
         // Start an in-flight EffectHost task that finishes within 150ms.
-        final pendingHostReply = Completer<ReplyView>();
+        final pendingHostReply = Completer<CommandResultView>();
         final hostTask = host.run(pendingHostReply.future);
 
         parked = true;
@@ -1466,7 +1462,7 @@ void main() {
 
         // Complete EffectHost task < 150ms -> still waits for final frame before acking true.
         pendingHostReply.complete(
-          const ReplyView(changed: false, effects: [], events: []),
+          CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
         );
         await hostTask;
         await tester.idle();
@@ -1488,7 +1484,7 @@ void main() {
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
         tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keeva/platform/events'),
+          const EventChannel('keeva/ui/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -1517,7 +1513,7 @@ void main() {
         await tester.pumpWidget(bound.app);
         await tester.pumpAndSettle();
 
-        final stuckReply = Completer<ReplyView>();
+        final stuckReply = Completer<CommandResultView>();
         final stuckTask = host.run(stuckReply.future);
 
         ByteData? wireReply;
@@ -1541,7 +1537,7 @@ void main() {
 
         // Complete the synthetic in-flight task while still inside FakeAsync.
         stuckReply.complete(
-          const ReplyView(changed: false, effects: [], events: []),
+          CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
         );
         await stuckTask;
       },
@@ -1573,7 +1569,7 @@ void main() {
             );
 
         tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keeva/platform/events'),
+          const EventChannel('keeva/ui/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -1667,7 +1663,7 @@ void main() {
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
         tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keeva/platform/events'),
+          const EventChannel('keeva/ui/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -1746,7 +1742,7 @@ void main() {
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
         tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-          const EventChannel('keeva/platform/events'),
+          const EventChannel('keeva/ui/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

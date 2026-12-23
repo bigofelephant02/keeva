@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
-import '../src/rust/api/session_views.dart';
+import '../src/rust/api/ui.dart';
 import '../src/rust/api/workspace_save.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
@@ -25,7 +25,7 @@ class LibraryCredentialBridge {
   final VoidCallback onRefresh;
   final BuildContext Function() toastContext;
 
-  Future<LibraryKeyFile?> selectKeyFile(ReplyView reply) async {
+  Future<LibraryKeyFile?> selectKeyFile(CommandResultView reply) async {
     final events = await host.run(reply);
     return switch (saveResult(events)) {
       SaveEventView_CredentialKeyFilePicked(:final selection) => (
@@ -54,7 +54,7 @@ class LibraryCredentialBridge {
   }
 
   Future<CredentialSaveResult> finishSave(
-    Future<ReplyView> Function() request, {
+    Future<CommandResultView> Function() request, {
     bool retry = false,
   }) async {
     try {
@@ -107,7 +107,7 @@ class LibraryCredentialBridge {
         session: session,
         change: change,
       );
-      return req.reply;
+      return req.result;
     }),
     verify: () {
       final reference = pendingCredentialsReadback();

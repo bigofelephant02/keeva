@@ -25,6 +25,7 @@ import 'package:keeva/src/rust/api/generator.dart';
 import 'package:keeva/src/rust/api/passkey.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace_media.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
@@ -97,7 +98,7 @@ class _AuditTestApi extends WorkspaceDraftFixture {
   }
 
   @override
-  ReplyView crateApiSessionLock() {
+  CommandResultView crateApiSessionLock() {
     lockCalls++;
     return super.crateApiSessionLock();
   }
@@ -191,27 +192,25 @@ class _AuditTestApi extends WorkspaceDraftFixture {
   RemoteBrowseView? crateApiRemoteRemoteBrowse() => remoteFolder;
 
   @override
-  Future<ReplyView> crateApiRemoteBeginDropboxConnect() async {
+  Future<CommandResultView> crateApiRemoteBeginDropboxConnect() async {
     if (remoteDropboxDisabled) {
       throw const RemoteSubmitErrorView.dropboxDisabled();
     }
-    return const ReplyView(
+    return CommandResultView(stateSeq: BigInt.zero, 
       changed: false,
-      effects: [],
       events: [EventView.dropboxAuthCancelled()],
     );
   }
 
   @override
-  Future<ReplyView> crateApiRemoteBrowseRemoteFolder({
+  Future<CommandResultView> crateApiRemoteBrowseRemoteFolder({
     required String connectionId,
     required String folderPath,
   }) async {
     if (nextBrowseError case final error?) {
       nextBrowseError = null;
-      return ReplyView(
+      return CommandResultView(stateSeq: BigInt.zero, 
         changed: false,
-        effects: const [],
         events: [EventView.remoteBrowseFailed(error: error)],
       );
     }
@@ -226,9 +225,8 @@ class _AuditTestApi extends WorkspaceDraftFixture {
         ),
       ],
     );
-    return const ReplyView(
+    return CommandResultView(stateSeq: BigInt.zero, 
       changed: true,
-      effects: [],
       events: [EventView.remoteBrowseChanged()],
     );
   }
@@ -277,16 +275,21 @@ class _AuditTestApi extends WorkspaceDraftFixture {
   }
 }
 
+class _PendingRunHost extends EffectHost {
+  _PendingRunHost(super.platform, {required this.gate})
+    : super(observeSystemEvents: false);
+
+  final Completer<void> gate;
+
+  @override
+  Future<List<EventView>> run(FutureOr<CommandResultView> response) async {
+    await gate.future;
+    return super.run(response);
+  }
+}
+
 class _TestPlatform extends PlatformChannel {
-  _TestPlatform({this.savePickerCompleter});
-
-  final Completer<SaveGrant?>? savePickerCompleter;
-
-  @override
-  Stream<void> stateChanges() => const Stream.empty();
-
-  @override
-  Future<void> notifyStateChanged() async {}
+  const _TestPlatform();
 
   @override
   Future<WindowInsets?> probeWindowInsets() async => null;
@@ -296,12 +299,6 @@ class _TestPlatform extends PlatformChannel {
 
   @override
   Future<void> reattachEventStream() async {}
-
-  @override
-  Future<SaveGrant?> pickSaveFile(
-    String suggestedName,
-    List<String> allowedExtensions,
-  ) => savePickerCompleter?.future ?? Future.value(null);
 }
 
 class _RecordingFillBridge extends AndroidFillBridge {
@@ -617,13 +614,14 @@ void main() {
       'AutofillFlowPage retry reloads preview and Escape/back cannot dismiss overwrite confirm or saving state',
       (t) async {
         api.phase = AccessPhase.unlocked;
-        final pickerGate = Completer<SaveGrant?>();
+        final confirmGate = Completer<void>();
         addTearDown(() {
-          if (!pickerGate.isCompleted) pickerGate.complete(null);
+          if (!confirmGate.isCompleted) confirmGate.complete();
         });
-        final host = EffectHost(
-          _TestPlatform(savePickerCompleter: pickerGate),
-          observeSystemEvents: false,
+        // Use a local EffectHost subclass so passkey confirmation stays in flight until released.
+        final host = _PendingRunHost(
+          const _TestPlatform(),
+          gate: confirmGate,
         );
         addTearDown(host.dispose);
         final bridge = _RecordingFillBridge();
@@ -657,15 +655,9 @@ void main() {
                 }
                 return _passkeyPreview(candidates: const [existingCandidate]);
               },
-              passkeyConfirmCreateFn: (_, _) => ReplyView(
+              passkeyConfirmCreateFn: (_, _) => CommandResultView(
+                stateSeq: BigInt.zero,
                 changed: false,
-                effects: [
-                  EffectView.pickSaveFile(
-                    token: BigInt.one,
-                    suggestedName: 'synthetic.kdbx',
-                    extensions: const ['kdbx'],
-                  ),
-                ],
                 events: const [],
               ),
               passkeyCancelCreateFn: (_) => cancelCreateCalls++,
@@ -719,7 +711,7 @@ void main() {
         expect(bridge.cancelCalls, 0);
         expect(cancelCreateCalls, 0);
 
-        pickerGate.complete(null);
+        confirmGate.complete();
         await t.pumpAndSettle();
       },
     );

@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
 import '../src/rust/api/passkey.dart';
-import '../src/rust/api/session_views.dart';
+import '../src/rust/api/ui.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'passkey_flow_views.dart';
@@ -158,7 +158,10 @@ class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
     setState(() => _view = next);
   }
 
-  Future<void> _act(ReplyView Function() action, {bool leave = false}) async {
+  Future<void> _act(
+    CommandResultView Function() action, {
+    bool leave = false,
+  }) async {
     if (_busy || _closed) return;
     setState(() => _busy = true);
     try {

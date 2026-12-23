@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../src/rust/api/session_views.dart';
+import '../src/rust/api/ui.dart';
 import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
@@ -12,9 +12,12 @@ class CsvExportConfirmationDialog extends StatefulWidget {
     required this.onClose,
   });
 
-  final ReplyView? Function(String password, ValueChanged<String> onInlineError)
+  final CommandResultView? Function(
+    String password,
+    ValueChanged<String> onInlineError,
+  )
   onSubmitPassword;
-  final ValueChanged<ReplyView?> onClose;
+  final ValueChanged<CommandResultView?> onClose;
 
   @override
   State<CsvExportConfirmationDialog> createState() =>

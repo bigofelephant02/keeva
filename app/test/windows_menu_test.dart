@@ -11,6 +11,7 @@ import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/menu.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/workspace_draft.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
@@ -29,26 +30,9 @@ class WindowsMenuFixture extends WorkspaceStructureFixture {
     final snapshot = super.crateApiMenuMenuSnapshot(context: context);
     return MenuSnapshotView(
       items: snapshot.items,
-      reply: ReplyView(
+      result: CommandResultView(
+        stateSeq: BigInt.zero,
         changed: false,
-        effects: [
-          EffectView.setStatusItem(
-            item: StatusItemView(
-              primaryReference: 'R-primary',
-              header: 'synthetic',
-              actions: [
-                for (final item in snapshot.items)
-                  StatusItemActionView(
-                    separatorBefore: false,
-                    id: item.id,
-                    title: item.id,
-                    enabled: item.enabled,
-                    reference: item.reference,
-                  ),
-              ],
-            ),
-          ),
-        ],
         events: const [],
       ),
     );
@@ -58,7 +42,7 @@ class WindowsMenuFixture extends WorkspaceStructureFixture {
 void main() {
   final api = WindowsMenuFixture();
   RustLib.initMock(api: api);
-  const channel = MethodChannel('keeva/platform');
+  const channel = MethodChannel('keeva/ui');
   late List<MethodCall> calls;
   late MockStreamHandlerEventSink events;
   late List<MenuItemActionView> actions;
@@ -83,7 +67,7 @@ void main() {
 
   void resolve(MenuItemActionView action) {
     api.menuResults['R-${action.name}'] = () =>
-        MenuResultView(command: action, reply: unchanged);
+        MenuResultView(command: action, result: unchanged);
   }
 
   void channels(
@@ -98,7 +82,7 @@ void main() {
       return null;
     });
     messenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       MockStreamHandler.inline(
         onListen: (_, sink) {
           events = sink;
@@ -152,20 +136,10 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('Windows 发布常驻菜单引用但不调用系统菜单栏', (t) async {
+  testWidgets('Windows 不调用系统菜单栏 setMenuItems', (t) async {
     api.menuItems = [item(MenuItemActionView.appSettings)];
     resolve(MenuItemActionView.appSettings);
     await mount(t);
-    final status = calls.where((c) => c.method == 'setStatusItem').last;
-    expect((status.arguments as Map)['actions'], [
-      {
-        'id': 'appSettings',
-        'title': 'appSettings',
-        'enabled': true,
-        'reference': 'R-appSettings',
-        'separatorBefore': false,
-      },
-    ]);
     expect(calls.where((c) => c.method == 'setMenuItems'), isEmpty);
     events.success({'event': 'menuSelected', 'item': 'R-appSettings'});
     await t.pumpAndSettle();
@@ -286,9 +260,8 @@ void main() {
     await t.pumpAndSettle();
     api.menuItems = [item(MenuItemActionView.save)];
     resolve(MenuItemActionView.save);
-    api.saveReply = (_) async => const ReplyView(
+    api.saveReply = (_) async => CommandResultView(stateSeq: BigInt.zero, 
       changed: false,
-      effects: [],
       events: [
         EventView.save(
           event: SaveEventView.failed(issue: DraftSaveIssueView.writeFailed),

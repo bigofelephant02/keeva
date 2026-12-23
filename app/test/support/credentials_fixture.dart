@@ -1,8 +1,10 @@
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64, PlatformInt64Util;
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
 
+import 'access_fixture.dart';
 import 'structure_fixture.dart';
 
 class CredentialsFixture extends WorkspaceStructureFixture {
@@ -47,9 +49,7 @@ class CredentialsFixture extends WorkspaceStructureFixture {
     nextGenerationIssue = null;
   }
 
-  ReplyView _outcome(DraftSaveIssueView? issue) => ReplyView(
-    changed: false,
-    effects: const [],
+  CommandResultView _outcome(DraftSaveIssueView? issue) => commandResult(
     events: [
       EventView.save(
         event: issue == null
@@ -60,14 +60,12 @@ class CredentialsFixture extends WorkspaceStructureFixture {
   );
 
   @override
-  ReplyView crateApiWorkspaceSaveWorkspacePickCredentialKeyFile({
+  CommandResultView crateApiWorkspaceSaveWorkspacePickCredentialKeyFile({
     required String session,
   }) {
     final issue = nextPickerIssue;
     nextPickerIssue = null;
-    return ReplyView(
-      changed: false,
-      effects: const [],
+    return commandResult(
       events: [
         if (issue != null)
           EventView.save(
@@ -84,15 +82,13 @@ class CredentialsFixture extends WorkspaceStructureFixture {
   }
 
   @override
-  ReplyView crateApiWorkspaceSaveWorkspaceGenerateCredentialKeyFile({
+  CommandResultView crateApiWorkspaceSaveWorkspaceGenerateCredentialKeyFile({
     required String session,
   }) {
     generationRequests++;
     final issue = nextGenerationIssue;
     nextGenerationIssue = null;
-    return ReplyView(
-      changed: false,
-      effects: const [],
+    return commandResult(
       events: [
         if (issue != null)
           EventView.save(
@@ -109,12 +105,12 @@ class CredentialsFixture extends WorkspaceStructureFixture {
   }
 
   @override
-  ReplyView crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile({
+  CommandResultView crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile({
     required String session,
     required BigInt reference,
   }) {
     released.add(reference);
-    return const ReplyView(changed: false, effects: [], events: []);
+    return unchanged;
   }
 
   @override
@@ -180,12 +176,13 @@ class CredentialsFixture extends WorkspaceStructureFixture {
     nextSaveIssue = null;
     return CredentialSaveRequestView(
       reference: submission,
-      reply: _outcome(issue),
+      result: _outcome(issue),
     );
   }
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceRetryCredentialsReadback({
+  Future<CommandResultView>
+  crateApiWorkspaceSaveWorkspaceRetryCredentialsReadback({
     required String session,
     required BigInt reference,
   }) async {

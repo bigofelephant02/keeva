@@ -111,7 +111,7 @@ void main() {
           : AppearanceModeView.dark;
 
     t.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     const channel = PlatformChannel();
@@ -174,7 +174,7 @@ void main() {
           ? AppearanceModeView.light
           : AppearanceModeView.dark;
 
-    const methodChannel = MethodChannel('keeva/platform');
+    const methodChannel = MethodChannel('keeva/ui');
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       methodChannel,
       (call) async => switch (call.method) {
@@ -197,7 +197,7 @@ void main() {
       ),
     );
     t.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     const channel = PlatformChannel();
@@ -792,7 +792,7 @@ void main() {
       final calls = <String>[];
       final staleQuery = Completer<Map<Object?, Object?>>();
       var initialQuery = true;
-      const methodChannel = MethodChannel('keeva/platform');
+      const methodChannel = MethodChannel('keeva/ui');
       t.binding.defaultBinaryMessenger.setMockMethodCallHandler(methodChannel, (
         call,
       ) async {
@@ -825,7 +825,7 @@ void main() {
       );
       MockStreamHandlerEventSink? eventSink;
       t.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keeva/platform/events'),
+        const EventChannel('keeva/ui/events'),
         MockStreamHandler.inline(
           onListen: (_, sink) {
             eventSink = sink;
@@ -917,7 +917,7 @@ void main() {
         ..settingsMode = AppearanceModeView.light;
 
       final calls = <String>[];
-      const methodChannel = MethodChannel('keeva/platform');
+      const methodChannel = MethodChannel('keeva/ui');
       t.binding.defaultBinaryMessenger.setMockMethodCallHandler(methodChannel, (
         call,
       ) async {
@@ -945,7 +945,7 @@ void main() {
         ),
       );
       t.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keeva/platform/events'),
+        const EventChannel('keeva/ui/events'),
         MockStreamHandler.inline(onListen: (_, _) {}),
       );
 
@@ -985,7 +985,7 @@ void main() {
       var isMaximized = false;
       final actions = <String>[];
       final drags = <String>[];
-      const methodChannel = MethodChannel('keeva/platform');
+      const methodChannel = MethodChannel('keeva/ui');
       t.binding.defaultBinaryMessenger.setMockMethodCallHandler(methodChannel, (
         call,
       ) async {
@@ -1015,7 +1015,7 @@ void main() {
         ),
       );
       t.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keeva/platform/events'),
+        const EventChannel('keeva/ui/events'),
         MockStreamHandler.inline(onListen: (_, _) {}),
       );
 

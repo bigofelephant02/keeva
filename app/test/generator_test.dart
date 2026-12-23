@@ -4,6 +4,7 @@ import 'package:keeva/pages/app_shell.dart';
 import 'package:keeva/src/rust/api/generator.dart';
 import 'package:keeva/src/rust/api/session.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/ui/ui.dart';
 import 'package:keeva/theme/theme.dart';
@@ -16,7 +17,7 @@ class _CopyFixture extends WorkspaceDraftFixture {
   List<EventView>? copyEvents;
 
   @override
-  ReplyView crateApiGeneratorGeneratorCopy({
+  CommandResultView crateApiGeneratorGeneratorCopy({
     String? session,
     required BigInt id,
   }) {
@@ -24,9 +25,9 @@ class _CopyFixture extends WorkspaceDraftFixture {
       session: session,
       id: id,
     );
-    return ReplyView(
+    return CommandResultView(
+      stateSeq: BigInt.zero,
       changed: reply.changed,
-      effects: reply.effects,
       events: copyEvents ?? reply.events,
     );
   }

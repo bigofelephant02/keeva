@@ -10,6 +10,7 @@ import 'package:keeva/pages/workspace_navigation_rows.dart';
 import 'package:keeva/pages/workspace_structure.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
@@ -634,7 +635,7 @@ class _StructureTaskMockApi extends Fake implements RustLibApi {
   StructurePreviewView? previewReply;
   StructureDestinationPageView? destinationReply;
   Object? nextCommitError;
-  ReplyView? nextCommitReply;
+  CommandResultView? nextCommitReply;
   int commitCalls = 0;
   final cancelledPreviews = <BigInt>[];
 
@@ -659,7 +660,7 @@ class _StructureTaskMockApi extends Fake implements RustLibApi {
   }) => cancelledPreviews.add(reference);
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceCommitStructure({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceCommitStructure({
     required String session,
     required BigInt reference,
     required StructureDecisionView decision,
@@ -670,9 +671,8 @@ class _StructureTaskMockApi extends Fake implements RustLibApi {
       throw error;
     }
     return nextCommitReply ??
-        ReplyView(
+        CommandResultView(stateSeq: BigInt.zero, 
           changed: true,
-          effects: const [],
           events: [
             EventView.save(
               event: SaveEventView.structureSaved(
@@ -704,8 +704,8 @@ class _StructureTaskMockApi extends Fake implements RustLibApi {
 }
 
 EffectHost _makeStructureTestHost(WidgetTester t) {
-  const eventChannel = EventChannel('keeva/platform/events');
-  const methodChannel = MethodChannel('keeva/platform');
+  const eventChannel = EventChannel('keeva/ui/events');
+  const methodChannel = MethodChannel('keeva/ui');
   final messenger = t.binding.defaultBinaryMessenger;
   messenger.setMockStreamHandler(
     eventChannel,

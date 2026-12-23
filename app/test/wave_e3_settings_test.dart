@@ -31,6 +31,7 @@ import 'package:keeva/src/rust/api/diagnostics.dart';
 import 'package:keeva/src/rust/api/menu.dart';
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/api/workspace_save.dart';
@@ -55,7 +56,7 @@ class _SettingsPageApi extends Fake implements RustLibApi {
   bool canToggleQuickUnlock = false;
   BiometricMethod? biometric;
   String session = 'session-1';
-  Future<ReplyView> Function(String id, bool enabled)? onSetQuickUnlock;
+  Future<CommandResultView> Function(String id, bool enabled)? onSetQuickUnlock;
   LibrarySettingsView library = const LibrarySettingsView(
     name: '个人密码库',
     historyEnabled: true,
@@ -127,13 +128,13 @@ class _SettingsPageApi extends Fake implements RustLibApi {
         );
 
   @override
-  Future<ReplyView> crateApiAccessSetQuickUnlock({
+  Future<CommandResultView> crateApiAccessSetQuickUnlock({
     required String id,
     required bool enabled,
     required BigInt nowMs,
   }) =>
       onSetQuickUnlock?.call(id, enabled) ??
-      Future.value(const ReplyView(changed: false, effects: [], events: []));
+      Future.value(CommandResultView(stateSeq: BigInt.zero, changed: false, events: []));
 
   @override
   WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) =>
@@ -208,15 +209,14 @@ class _SettingsPageApi extends Fake implements RustLibApi {
   }
 
   @override
-  Future<ReplyView> crateApiWorkspaceSaveWorkspaceSaveLibrarySettings({
+  Future<CommandResultView> crateApiWorkspaceSaveWorkspaceSaveLibrarySettings({
     required String session,
     required BigInt reference,
     required bool confirmed,
   }) async {
     saveCalls += 1;
-    return ReplyView(
+    return CommandResultView(stateSeq: BigInt.zero, 
       changed: true,
-      effects: const [],
       events: [
         EventView.save(
           event: SaveEventView.librarySettingsSaved(reference: reference),
@@ -226,26 +226,17 @@ class _SettingsPageApi extends Fake implements RustLibApi {
   }
 
   @override
-  ReplyView crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile({
+  CommandResultView crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile({
     required String session,
     required BigInt reference,
   }) {
     clearedKeyFiles.add((session, reference));
-    return const ReplyView(changed: true, effects: [], events: []);
+    return CommandResultView(stateSeq: BigInt.zero, changed: true, events: []);
   }
 
   @override
-  ReplyView crateApiSessionReportActivity({required BigInt nowMs}) =>
-      const ReplyView(changed: false, effects: [], events: []);
-
-  @override
-  bool crateApiSessionClaimEffect({required BigInt token}) => true;
-
-  @override
-  Future<ReplyView> crateApiSessionReportEffect({
-    required OutcomeInput outcome,
-    required BigInt nowMs,
-  }) async => const ReplyView(changed: false, effects: [], events: []);
+  CommandResultView crateApiSessionReportActivity({required BigInt nowMs}) =>
+      CommandResultView(stateSeq: BigInt.zero, changed: false, events: []);
 
   @override
   bool crateApiCloseCloseRequestActive({required String requestId}) => true;
@@ -253,17 +244,16 @@ class _SettingsPageApi extends Fake implements RustLibApi {
   @override
   MenuSnapshotView crateApiMenuMenuSnapshot({
     required MenuContextView context,
-  }) => const MenuSnapshotView(
+  }) => MenuSnapshotView(
     items: [],
-    reply: ReplyView(changed: false, effects: [], events: []),
+    result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
   );
 
   @override
   MenuResultView crateApiMenuMenuExecute({
     required String reference,
     required MenuContextView context,
-  }) => const MenuResultView(
-    reply: ReplyView(changed: false, effects: [], events: []),
+  }) => MenuResultView(result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
   );
 
   @override
@@ -285,8 +275,7 @@ class _SettingsPageApi extends Fake implements RustLibApi {
     required String requestId,
     required CloseDecisionView decision,
   }) => decision == CloseDecisionView.discard
-      ? const CloseReplyView.allow(
-          reply: ReplyView(changed: false, effects: [], events: []),
+      ? CloseReplyView.allow(result: CommandResultView(stateSeq: BigInt.zero, changed: false, events: []),
         )
       : const CloseReplyView.cancel();
 }
@@ -948,20 +937,20 @@ void main() {
       void mockPlatform(WidgetTester t) {
         final messenger = t.binding.defaultBinaryMessenger;
         messenger.setMockMethodCallHandler(
-          const MethodChannel('keeva/platform'),
+          const MethodChannel('keeva/ui'),
           (_) async => null,
         );
         messenger.setMockStreamHandler(
-          const EventChannel('keeva/platform/events'),
+          const EventChannel('keeva/ui/events'),
           MockStreamHandler.inline(onListen: (_, _) {}),
         );
         addTearDown(() {
           messenger.setMockMethodCallHandler(
-            const MethodChannel('keeva/platform'),
+            const MethodChannel('keeva/ui'),
             null,
           );
           messenger.setMockStreamHandler(
-            const EventChannel('keeva/platform/events'),
+            const EventChannel('keeva/ui/events'),
             null,
           );
         });
@@ -1621,7 +1610,7 @@ void main() {
           Future<Object?> sendCloseWindow() async {
             Object? reply;
             await messenger.handlePlatformMessage(
-              'keeva/platform',
+              'keeva/ui',
               codec.encodeMethodCall(
                 const MethodCall('requestClose', {
                   'id': 'win-close-1',
@@ -1707,9 +1696,8 @@ void main() {
           );
           addTearDown(coordinator.dispose);
 
-          pageApi.onSetQuickUnlock = (_, _) async => const ReplyView(
+          pageApi.onSetQuickUnlock = (_, _) async => CommandResultView(stateSeq: BigInt.zero, 
             changed: false,
-            effects: [],
             events: [
               EventView.quickUnlockEnableFailed(
                 error: QuickUnlockErrorView.cancelled,
@@ -1720,9 +1708,8 @@ void main() {
           expect(notices, isEmpty);
           expect(coordinator.isUpdatingQuickUnlock, isFalse);
 
-          pageApi.onSetQuickUnlock = (_, _) async => const ReplyView(
+          pageApi.onSetQuickUnlock = (_, _) async => CommandResultView(stateSeq: BigInt.zero, 
             changed: false,
-            effects: [],
             events: [
               EventView.quickUnlockEnableFailed(
                 error: QuickUnlockErrorView.busy,
@@ -1733,9 +1720,8 @@ void main() {
           expect(notices, ['正在更新快速解锁，请稍候']);
           expect(coordinator.isUpdatingQuickUnlock, isFalse);
 
-          pageApi.onSetQuickUnlock = (_, _) async => const ReplyView(
+          pageApi.onSetQuickUnlock = (_, _) async => CommandResultView(stateSeq: BigInt.zero, 
             changed: false,
-            effects: [],
             events: [
               EventView.quickUnlockEnableFailed(
                 error: QuickUnlockErrorView.invalidated,
@@ -1772,7 +1758,7 @@ void main() {
           )..addListener(() => notifications++);
           addTearDown(coordinator.dispose);
 
-          final pending = Completer<ReplyView>();
+          final pending = Completer<CommandResultView>();
           pageApi.onSetQuickUnlock = (_, _) => pending.future;
           final future = coordinator.toggleQuickUnlock(true);
           expect(coordinator.isUpdatingQuickUnlock, isTrue);

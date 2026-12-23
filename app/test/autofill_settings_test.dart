@@ -6,7 +6,7 @@ import 'package:keeva/pages/app_settings.dart';
 import 'package:keeva/pages/app_settings_detail_pane.dart' show SettingsNote;
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/autofill.dart';
-import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/ui/ui.dart';
 import 'package:keeva/theme/theme.dart';
@@ -39,7 +39,7 @@ class _Settings extends AccessFixture {
     calls.clear();
   }
 
-  Future<ReplyView> _reply(String call) async {
+  Future<CommandResultView> _reply(String call) async {
     calls.add(call);
     view = replyView ?? view;
     return changed;
@@ -48,21 +48,16 @@ class _Settings extends AccessFixture {
   @override
   AutofillView crateApiAutofillAutofillView() => view;
   @override
-  Future<ReplyView> crateApiAutofillAutofillSetEnabled({
+  Future<CommandResultView> crateApiAutofillAutofillSetEnabled({
     required bool enabled,
   }) => _reply('enable $enabled');
   @override
-  Future<ReplyView> crateApiAutofillAutofillRevokeClient({
+  Future<CommandResultView> crateApiAutofillAutofillRevokeClient({
     required String id,
   }) => _reply('revoke $id');
 }
 
 class _Platform extends PlatformChannel {
-  @override
-  Stream<void> stateChanges() => const Stream.empty();
-
-  @override
-  Future<void> notifyStateChanged() async {}
 }
 
 void main() {

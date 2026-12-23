@@ -42,7 +42,7 @@ Future<Object?> dispatchWindowCall(
   const codec = StandardMethodCodec();
   Object? reply;
   await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-    'keeva/platform',
+    'keeva/ui',
     codec.encodeMethodCall(MethodCall(method, arguments)),
     (data) => reply = codec.decodeEnvelope(data!),
   );

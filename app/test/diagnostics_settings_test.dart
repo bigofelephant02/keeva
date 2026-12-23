@@ -1,7 +1,5 @@
 import 'package:keeva/src/rust/api/remote.dart';
 
-import 'dart:async';
-
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeva/host/effect_host.dart';
@@ -10,6 +8,7 @@ import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/diagnostics.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
 import 'package:keeva/ui/ui.dart';
@@ -59,47 +58,22 @@ class _Api extends AccessFixture {
   }
 
   @override
-  ReplyView crateApiDiagnosticsExportDiagnosticLogs() {
+  CommandResultView crateApiDiagnosticsExportDiagnosticLogs() {
     exports++;
     if (exportError case final failure?) throw failure;
-    return ReplyView(
-      changed: false,
-      effects: [
-        EffectView.pickSaveFile(
-          token: BigInt.one,
-          suggestedName: 'synthetic.jsonl',
-          extensions: const ['jsonl'],
-        ),
-      ],
-      events: const [],
-    );
-  }
-
-  @override
-  Future<ReplyView> crateApiSessionReportEffect({
-    required OutcomeInput outcome,
-    required BigInt nowMs,
-  }) async {
-    expect(outcome, isA<OutcomeInput_SaveFilePicked>());
-    exportOutcome ??= const DiagnosticExportOutcomeView.cancelled();
-    return changed;
+    return unchanged;
   }
 }
 
 class _Picker extends PlatformChannel {
-  final result = Completer<SaveGrant?>();
-
-  @override
-  Future<SaveGrant?> pickSaveFile(
-    String suggestedName,
-    List<String> allowedExtensions,
-  ) => result.future;
+  const _Picker();
 }
 
 void main() {
   final api = _Api();
   RustLib.initMock(api: api);
   late _Picker platform;
+  late EffectHost host;
 
   setUp(() {
     api
@@ -130,7 +104,7 @@ void main() {
           );
     api.phase = phase;
     platform = _Picker();
-    final host = EffectHost(platform, observeSystemEvents: false);
+    host = EffectHost(platform, observeSystemEvents: false);
     addTearDown(host.dispose);
     await tester.pumpWidget(
       MaterialApp(
@@ -217,17 +191,11 @@ void main() {
     await tester.ensureVisible(settingsKey('diagnostics-export'));
     await tester.pumpAndSettle();
     await tester.tap(settingsKey('diagnostics-export'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byType(KSpinner), findsOneWidget);
+    await tester.pumpAndSettle();
     expect(api.exports, 1);
-    expectLogActions(tester, enabled: false);
     final settings = tester.state<AppSettingsPageState>(
       find.byType(AppSettingsPage),
     );
-    expect(settings.canRequestClose, isFalse);
-    platform.result.complete(null);
-    await tester.pumpAndSettle();
     expect(settings.canRequestClose, isTrue);
     expectLogActions(tester, enabled: true);
     expect(toggle(tester).value, isFalse);
@@ -274,14 +242,8 @@ void main() {
       await open(tester, AccessPhase.welcome);
       await tester.ensureVisible(settingsKey('diagnostics-export'));
       await tester.pumpAndSettle();
-      await tester.tap(settingsKey('diagnostics-export'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(find.byType(KSpinner), findsOneWidget);
       api.exportOutcome = outcome;
-      platform.result.complete(
-        const SaveGrant('synthetic-grant', 'synthetic.jsonl'),
-      );
+      await tester.tap(settingsKey('diagnostics-export'));
       await tester.pumpAndSettle();
       expect(api.exports, 1);
       expectLogActions(tester, enabled: true);

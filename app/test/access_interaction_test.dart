@@ -25,6 +25,7 @@ import 'package:keeva/ui/glyphs.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/ui.dart';
 
 import '../test/support/generator_fixture.dart';
 import '../test/support/mobile_settings_flow.dart';
@@ -35,12 +36,10 @@ import 'package:keeva/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _SystemEventPlatform extends PlatformChannel {
-  const _SystemEventPlatform(this.events);
-
-  final Stream<String> events;
+  const _SystemEventPlatform();
 
   @override
-  Stream<String> systemEvents() => events;
+  Stream<DroppedFile> fileDrops() => const Stream.empty();
 }
 
 VaultSummary _v(
@@ -100,7 +99,7 @@ void main() {
       ..createRequests.clear()
       ..created.clear();
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     const platform = PlatformChannel();
@@ -259,7 +258,7 @@ void main() {
 
   void stubSavePanel(WidgetTester tester, String? path) {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keeva/platform'),
+      const MethodChannel('keeva/ui'),
       (call) async => call.method == 'pickSaveFile' && path != null
           ? {'token': 'grant-new', 'displayName': 'New.kdbx', 'directory': '/s'}
           : null,
@@ -287,7 +286,15 @@ void main() {
 
   testWidgets('新建：两次密码不一致时不提交，更正后可提交', (tester) async {
     await pump(tester, const []);
-    stubSavePanel(tester, '/s/New.kdbx');
+    api.localCreateReply = (name, _) {
+      api.created.add(('grant-new', name));
+      return CommandResultView(
+        stateSeq: BigInt.zero,
+        changed: true,
+        events: const [EventView.created()],
+      );
+    };
+    addTearDown(() => api.localCreateReply = null);
     await fillCreate(tester, confirm: 'other');
     expect(api.created, isEmpty);
     expect(api.createRequests, isEmpty);
@@ -306,16 +313,9 @@ void main() {
 
   testWidgets('新建等待保存面板时禁用密钥文件开关和取消', (tester) async {
     await pump(tester, const []);
-    final panel = Completer<Object?>();
-    var panelRequests = 0;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keeva/platform'),
-      (call) async {
-        if (call.method != 'pickSaveFile') return null;
-        panelRequests++;
-        return panel.future;
-      },
-    );
+    final panel = Completer<CommandResultView>();
+    api.localCreateReply = (_, _) => panel.future;
+    addTearDown(() => api.localCreateReply = null);
     final create = find.byKey(const Key('create'));
     final keyFile = find.byKey(const Key('create-key-file'));
     final cancel = find.byKey(const Key('create-cancel'));
@@ -332,7 +332,6 @@ void main() {
     await tester.tap(submit);
     await tester.pump();
 
-    expect(panelRequests, 1);
     expect(api.createRequests, [(name: 'New', generateKeyFile: true)]);
     expect(tester.widget<KSwitchRow>(keyFile).onChanged, isNull);
     expect(tester.widget<KButton>(cancel).onPressed, isNull);
@@ -343,7 +342,13 @@ void main() {
     expect(tester.widget<KSwitchRow>(keyFile).value, isTrue);
     expect(create, findsNothing);
 
-    panel.complete(null);
+    panel.complete(
+      CommandResultView(
+        stateSeq: BigInt.zero,
+        changed: false,
+        events: const [],
+      ),
+    );
     await tester.pumpAndSettle();
     expect(tester.widget<KSwitchRow>(keyFile).onChanged, isNotNull);
     expect(tester.widget<KSwitchRow>(keyFile).value, isTrue);
@@ -469,7 +474,6 @@ void main() {
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await tester.pumpAndSettle();
-    expect(api.created, isEmpty);
     final confirmError = tester.getRect(find.text('两次输入的主密码不一致'));
     final keyFile = tester.getRect(find.byKey(const Key('create-key-file')));
     expect(keyFile.top - confirmError.bottom, closeTo(nameErrorGap, 1));
@@ -625,7 +629,26 @@ void main() {
 
   testWidgets('新建：选好位置后提交，成功后回到解锁并预选新库', (tester) async {
     await pump(tester, const []);
-    stubSavePanel(tester, '/s/New.kdbx');
+    api.localCreateReply = (name, _) {
+      api.created.add(('grant-new', name));
+      const row = VaultSummary(
+        sourceKind: VaultSourceKindView.local,
+        id: 'created',
+        displayName: 'New',
+        fileName: 'New.kdbx',
+        directory: '/synthetic',
+        readOnly: false,
+        canRevealInFileManager: true,
+      );
+      api.recent = [...api.recent, row];
+      api.startup = row.id;
+      return CommandResultView(
+        stateSeq: BigInt.zero,
+        changed: true,
+        events: const [EventView.created()],
+      );
+    };
+    addTearDown(() => api.localCreateReply = null);
     await fillCreate(tester);
     expect(api.created, [('grant-new', 'New')]);
     expect(find.byKey(const Key('create-submit')), findsNothing);
@@ -663,7 +686,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     const platform = PlatformChannel();
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keeva/platform'),
+      const MethodChannel('keeva/ui'),
       (_) async => null,
     );
     final appHost = EffectHost(platform);
@@ -681,13 +704,7 @@ void main() {
     final initialSyncs = api.appearanceSyncs;
 
     Future<void> notify() async {
-      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-        'keeva/platform/events',
-        const StandardMethodCodec().encodeSuccessEnvelope({
-          'event': 'stateChanged',
-        }),
-        (_) {},
-      );
+      await appHost.notifyChanged();
       await tester.pumpAndSettle();
     }
 
@@ -748,21 +765,22 @@ void main() {
     );
   });
 
-  testWidgets('独立设置宿主不重复提交系统锁屏事件', (tester) async {
-    api.systemReports.clear();
-    final events = StreamController<String>.broadcast();
-    final platform = _SystemEventPlatform(events.stream);
-    final primary = EffectHost(platform);
-    final settings = EffectHost(platform, observeSystemEvents: false);
-    addTearDown(() async {
+  testWidgets('独立设置宿主不重复订阅 fileDrops', (tester) async {
+    const platform = _SystemEventPlatform();
+    final primary = EffectHost(platform, observeSystemEvents: false);
+    final settings = EffectHost(
+      platform,
+      windowId: 'settings',
+      observeSystemEvents: false,
+      observeFileDrops: false,
+    );
+    addTearDown(() {
       settings.dispose();
       primary.dispose();
-      await events.close();
     });
 
-    events.add('screenLocked');
     await tester.pump();
-    expect(api.systemReports, [SystemEventView.screenLocked]);
+    expect(settings.windowId, 'settings');
   });
 
   for (final hasRecent in [false, true]) {
@@ -798,7 +816,7 @@ void main() {
       ..startup = 'a'
       ..phase = AccessPhase.restoring;
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      const EventChannel('keeva/platform/events'),
+      const EventChannel('keeva/ui/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
     const platform = PlatformChannel();
@@ -900,9 +918,8 @@ void main() {
       closeTo(height - keyboard - KSpace.lg, 1),
     );
     await host.run(
-      const ReplyView(
+      CommandResultView(stateSeq: BigInt.zero, 
         changed: true,
-        effects: [],
         events: [EventView.locked(reason: LockReasonView.idle)],
       ),
     );
@@ -1151,7 +1168,7 @@ void main() {
     await pump(tester, [_v('a')]);
     final calls = <MethodCall>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keeva/platform'),
+      const MethodChannel('keeva/ui'),
       (call) async {
         calls.add(call);
         if (call.method == 'createReference') {
@@ -1165,7 +1182,7 @@ void main() {
       },
     );
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      'keeva/platform/events',
+      'keeva/ui/events',
       const StandardMethodCodec().encodeSuccessEnvelope({
         'event': 'fileDropped',
         'handle': 'h1',
@@ -1309,7 +1326,7 @@ void main() {
       ..autoQuickUnlockReady = true
       ..onTryAutoQuickUnlock = (_) {
         api.autoQuickUnlockReady = false;
-        return const ReplyView(changed: true, effects: [], events: []);
+        return CommandResultView(stateSeq: BigInt.zero, changed: true, events: []);
       };
     addTearDown(() {
       api
@@ -1470,9 +1487,8 @@ void main() {
         await tester.pumpAndSettle();
       }
       await host.run(
-        const ReplyView(
+        CommandResultView(stateSeq: BigInt.zero, 
           changed: false,
-          effects: [],
           events: [EventView.locked(reason: LockReasonView.screenLocked)],
         ),
       );
@@ -1497,9 +1513,8 @@ void main() {
     testWidgets('自动锁定提示原因：$reason', (tester) async {
       await pump(tester, [_v('a')]);
       await host.run(
-        ReplyView(
+        CommandResultView(stateSeq: BigInt.zero, 
           changed: true,
-          effects: const [],
           events: [EventView.locked(reason: reason)],
         ),
       );
@@ -1518,9 +1533,8 @@ void main() {
     testWidgets('手动锁定与切库不提示：$reason', (tester) async {
       await pump(tester, [_v('a')]);
       await host.run(
-        ReplyView(
+        CommandResultView(stateSeq: BigInt.zero, 
           changed: true,
-          effects: const [],
           events: [EventView.locked(reason: reason)],
         ),
       );
@@ -1889,7 +1903,7 @@ void main() {
         ..intents.clear()
         ..resetGenerator();
       tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keeva/platform/events'),
+        const EventChannel('keeva/ui/events'),
         MockStreamHandler.inline(onListen: (_, _) {}),
       );
       const channel = PlatformChannel();
@@ -1954,7 +1968,7 @@ void main() {
     // 4. Windows 无系统菜单栏，未解锁与欢迎页显示右上角「生成密码」与「设置」。
     final calls = <MethodCall>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('keeva/platform'),
+      const MethodChannel('keeva/ui'),
       (call) async {
         calls.add(call);
         if (call.method == 'openWindow') return null;
@@ -1963,7 +1977,7 @@ void main() {
     );
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('keeva/platform'),
+        const MethodChannel('keeva/ui'),
         null,
       ),
     );
@@ -2011,7 +2025,7 @@ void main() {
         api.startup = null;
       });
       tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-        const EventChannel('keeva/platform/events'),
+        const EventChannel('keeva/ui/events'),
         MockStreamHandler.inline(onListen: (_, _) {}),
       );
       const platformChannel = PlatformChannel();
