@@ -14,6 +14,7 @@ import 'pages/app_settings.dart';
 import 'pages/app_shell.dart';
 import 'pages/app_shell_feedback.dart';
 import 'pages/autofill_picker.dart';
+import 'pages/shared/access_visuals.dart';
 import 'platform/android_fill_bridge.dart';
 import 'platform/platform_channel.dart';
 import 'src/rust/api/access.dart' as access;
@@ -30,40 +31,46 @@ ExternalLibrary _rustLibrary() => Platform.isAndroid || Platform.isLinux
     : ExternalLibrary.process(iKnowHowToUseIt: true);
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  binding.deferFirstFrame();
   registerFontLicenses();
-  const platform = PlatformChannel();
-  final (_, support) = await (
-    RustLib.init(externalLibrary: _rustLibrary()),
-    platform.applicationSupportDirectory(),
-  ).wait;
-  final host = EffectHost(platform);
-  final reply = await access.startAccess(supportDir: support);
-  if (Platform.isWindows || Platform.isLinux) {
-    final windows = MultiViewWindowRegistry(
-      host: host,
-      platform: platform,
-      settingsBuilder: (entry) => KeevaApp.settings(
-        key: entry.appKey,
+  try {
+    const platform = PlatformChannel();
+    final (_, support, _) = await (
+      RustLib.init(externalLibrary: _rustLibrary()),
+      platform.applicationSupportDirectory(),
+      precacheBrandMark(),
+    ).wait;
+    final host = EffectHost(platform);
+    final reply = await access.startAccess(supportDir: support);
+    if (Platform.isWindows || Platform.isLinux) {
+      final windows = MultiViewWindowRegistry(
         host: host,
-        platform: entry.platform,
-        navigatorKey: entry.navigator,
-        settingsPageKey: entry.page,
-        windowArguments: entry.arguments,
-        initialArgument: entry.initialArgument,
-      ),
-    );
-    runWidget(
-      MultiViewAppHost(
-        registry: windows,
-        mainView: WidgetsBinding.instance.platformDispatcher.implicitView!,
-        mainApp: bindMainWindow(host, platform, windows: windows),
-      ),
-    );
-  } else {
-    runApp(bindMainWindow(host, platform));
+        platform: platform,
+        settingsBuilder: (entry) => KeevaApp.settings(
+          key: entry.appKey,
+          host: host,
+          platform: entry.platform,
+          navigatorKey: entry.navigator,
+          settingsPageKey: entry.page,
+          windowArguments: entry.arguments,
+          initialArgument: entry.initialArgument,
+        ),
+      );
+      runWidget(
+        MultiViewAppHost(
+          registry: windows,
+          mainView: binding.platformDispatcher.implicitView!,
+          mainApp: bindMainWindow(host, platform, windows: windows),
+        ),
+      );
+    } else {
+      runApp(bindMainWindow(host, platform));
+    }
+    unawaited(host.run(reply));
+  } finally {
+    binding.allowFirstFrame();
   }
-  unawaited(host.run(reply));
 }
 
 KeevaApp bindMainWindow(
@@ -138,22 +145,32 @@ KeevaApp bindSettingsWindow(EffectHost host, PlatformChannel platform) {
 /// 复用同进程已初始化的 `Core` 与会话状态。
 @pragma('vm:entry-point')
 Future<void> autofillMain() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  binding.deferFirstFrame();
   registerFontLicenses();
-  const platform = PlatformChannel();
-  final (_, support) = await (
-    RustLib.init(externalLibrary: _rustLibrary()),
-    platform.applicationSupportDirectory(),
-  ).wait;
-  final host = EffectHost(platform, observeSystemEvents: false);
-  const bridge = AndroidFillBridge();
-  final bound = bindAutofillApp(host: host, platform: platform, bridge: bridge);
-  final (reply, _) = await (
-    access.startAccess(supportDir: support),
-    bound.controller.reloadPendingRequest(),
-  ).wait;
-  runApp(bound.app);
-  unawaited(host.run(reply));
+  try {
+    const platform = PlatformChannel();
+    final (_, support, _) = await (
+      RustLib.init(externalLibrary: _rustLibrary()),
+      platform.applicationSupportDirectory(),
+      precacheBrandMark(),
+    ).wait;
+    final host = EffectHost(platform, observeSystemEvents: false);
+    const bridge = AndroidFillBridge();
+    final bound = bindAutofillApp(
+      host: host,
+      platform: platform,
+      bridge: bridge,
+    );
+    final (reply, _) = await (
+      access.startAccess(supportDir: support),
+      bound.controller.reloadPendingRequest(),
+    ).wait;
+    runApp(bound.app);
+    unawaited(host.run(reply));
+  } finally {
+    binding.allowFirstFrame();
+  }
 }
 
 class _AutofillRouteTracker extends NavigatorObserver {

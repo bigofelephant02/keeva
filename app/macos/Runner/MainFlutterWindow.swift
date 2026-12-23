@@ -4,6 +4,7 @@ import FlutterMacOS
 class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigurable {
   private(set) var platform: PlatformChannel?
   private let presentationController = WindowPresentationController()
+  private var startupReveal: StartupWindowRevealController?
 
   override func awakeFromNib() {
     styleMask.insert(.fullSizeContentView)
@@ -12,7 +13,7 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
     isMovableByWindowBackground = false
 
     let flutterViewController = FlutterViewController()
-    let surface = NSColor.windowBackgroundColor
+    let surface = WindowPresentation.defaultCanvasColor
     self.backgroundColor = surface
     flutterViewController.backgroundColor = surface
     presentationController.configure(
@@ -31,11 +32,35 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
     delegate = self
     registerForDraggedTypes([.fileURL])
 
+    self.alphaValue = 0
+    let reveal = StartupWindowRevealController { [weak self] in
+      CATransaction.flush()
+      self?.alphaValue = 1
+    }
+    startupReveal = reveal
+    reveal.beginWaiting()
+
     super.awakeFromNib()
   }
 
   func applyWindowPresentation(_ presentation: WindowPresentation) -> Bool {
-    presentationController.apply(presentation)
+    let applied = presentationController.apply(presentation)
+    if applied {
+      startupReveal?.markPresentationApplied()
+    }
+    return applied
+  }
+
+  func revealForActivation() {
+    startupReveal?.revealNow()
+    if alphaValue < 1 {
+      alphaValue = 1
+    }
+  }
+
+  func cancelStartupRevealForHide() {
+    startupReveal?.cancel()
+    alphaValue = 1
   }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -45,6 +70,7 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
   }
 
   func windowWillClose(_ notification: Notification) {
+    startupReveal?.cancel()
     platform?.cancelWindowOperations()
   }
 
@@ -211,7 +237,7 @@ enum ChildWindows {
     }
     let project = FlutterDartProject()
     let controller = FlutterViewController(project: project)
-    let surface = presentation.backgroundColor ?? NSColor.windowBackgroundColor
+    let surface = presentation.backgroundColor ?? WindowPresentation.defaultCanvasColor
     controller.backgroundColor = surface
     guard controller.engine.run(withEntrypoint: main) else {
       return result(FlutterError(code: "failed", message: nil, details: nil))

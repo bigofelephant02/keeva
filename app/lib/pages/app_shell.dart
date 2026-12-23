@@ -483,7 +483,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Widget _buildBodyPage(AccessView view) {
+  Widget _buildBodyPage(KUi ui, AccessView view) {
     if (_coordinator.isUnlocked) {
       final identity = (view.target?.id, _coordinator.unlockFormKey);
       if (identity != _workspaceIdentity) {
@@ -521,44 +521,32 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       onRemoteSources: _remoteSources,
       onReauthorizeWebdav: (id) => _remoteSources(reauthorizeConnectionId: id),
       onCreate: () => _coordinator.openCreate(),
+      topActions: _buildUnlockTopActions(ui),
     );
   }
 
-  Widget _buildContent(KUi ui, Widget page) {
+  Widget? _buildUnlockTopActions(KUi ui) {
     final showTopActions =
         ui.touch || !hasSystemMenuBar(Theme.of(context).platform);
-    if (!showTopActions || _coordinator.creating || _coordinator.isUnlocked) {
-      return page;
-    }
-    final chrome = KWindowChrome.directionalPaddingOf(context);
-    return Stack(
-      fit: StackFit.expand,
+    if (!showTopActions) return null;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: KSpace.xs,
       children: [
-        page,
-        PositionedDirectional(
-          top: KSpace.sm + chrome.top,
-          end: ui.metrics.pageInset + chrome.end,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: KSpace.xs,
-            children: [
-              KIconAction(
-                key: const Key('app-generator'),
-                focusNode: _touchGeneratorFocus,
-                label: '生成密码',
-                glyph: Glyph.passwordGenerate,
-                style: KIconActionStyle.standard,
-                onPressed: _coordinator.openGenerator,
-              ),
-              KIconAction(
-                key: const Key('app-settings'),
-                label: '设置',
-                glyph: Glyph.settings,
-                style: KIconActionStyle.standard,
-                onPressed: _settings,
-              ),
-            ],
-          ),
+        KIconAction(
+          key: const Key('app-generator'),
+          focusNode: _touchGeneratorFocus,
+          label: '生成密码',
+          glyph: Glyph.passwordGenerate,
+          style: KIconActionStyle.standard,
+          onPressed: _coordinator.openGenerator,
+        ),
+        KIconAction(
+          key: const Key('app-settings'),
+          label: '设置',
+          glyph: Glyph.settings,
+          style: KIconActionStyle.standard,
+          onPressed: _settings,
         ),
       ],
     );
@@ -569,7 +557,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final ui = KUi.of(context);
     final unlocked = _coordinator.isUnlocked;
     final generatorOpen = _coordinator.generatorOpen;
-    final content = _buildContent(ui, _buildBodyPage(_coordinator.access));
+    final content = _buildBodyPage(ui, _coordinator.access);
     final scaffold = KWindowChrome.systemOverlay(
       brightness: Theme.of(context).brightness,
       child: Scaffold(

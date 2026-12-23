@@ -26,6 +26,7 @@ class UnlockPage extends StatefulWidget {
     this.onReauthorizeWebdav,
     this.autoQuickUnlock,
     this.isAutoQuickUnlockUnobstructed,
+    this.topActions,
   });
 
   final AccessView view;
@@ -35,6 +36,7 @@ class UnlockPage extends StatefulWidget {
   final ValueChanged<String>? onReauthorizeWebdav;
   final AutoQuickUnlockController? autoQuickUnlock;
   final bool Function()? isAutoQuickUnlockUnobstructed;
+  final Widget? topActions;
 
   @override
   State<UnlockPage> createState() => _UnlockPageState();
@@ -115,12 +117,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     super.didChangeDependencies();
     if (!_precachedMark) {
       _precachedMark = true;
-      unawaited(
-        precacheImage(
-          const AssetImage('assets/branding/keeva-mark.png'),
-          context,
-        ),
-      );
+      unawaited(precacheImage(kBrandMarkAsset, context));
     }
     _scheduleAutoQuickUnlockCheck();
     final still = MediaQuery.disableAnimationsOf(context);
@@ -137,6 +134,13 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       }
       return;
     }
+    final androidTakeover =
+        Theme.of(context).platform == TargetPlatform.android;
+    if (androidTakeover) {
+      _splashHold = false;
+      _hold?.stop();
+      return;
+    }
     if (_splashHold && _hold == null) {
       _hold = AnimationController(vsync: this, duration: KDurations.splashHold)
         ..addStatusListener(_onHoldStatusChanged)
@@ -148,6 +152,13 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     if (status == AnimationStatus.completed && mounted) {
       setState(() => _splashHold = false);
       _scheduleAutoQuickUnlockCheck();
+      if (!_restoring && !KUi.of(context).touch && _selected != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_restoring && _selected != null) {
+            _focusCurrentTarget();
+          }
+        });
+      }
     }
   }
 
@@ -323,7 +334,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     return LayoutBuilder(
       builder: (context, box) => AnimatedBuilder(
         animation: _intro ?? const AlwaysStoppedAnimation<double>(1),
-        child: splash ? null : RepaintBoundary(child: _access(context)),
+        child: _restoring ? null : RepaintBoundary(child: _access(context)),
         builder: (context, access) => _buildAnimatedStack(
           context,
           box,
@@ -342,6 +353,8 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     required bool splash,
     required bool still,
   }) {
+    final ui = KUi.of(context);
+    final chrome = KWindowChrome.directionalPaddingOf(context);
     final done = !splash && _introDone(context);
     final t = splash ? 0.0 : (still ? 1.0 : (_intro?.value ?? 0.0));
     final fly = Curves.easeInOutCubic.transform(t);
@@ -356,14 +369,33 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       fit: StackFit.expand,
       children: [
         KWindowChrome.titlebarDragBand(context),
-        if (!splash)
+        if (!_restoring)
           Positioned.fill(
+            child: IgnorePointer(
+              ignoring: splash,
+              child: ExcludeFocus(
+                excluding: splash,
+                child: ExcludeSemantics(
+                  excluding: splash,
+                  child: FadeTransition(
+                    opacity: AlwaysStoppedAnimation(formT),
+                    child: Transform.translate(
+                      offset: Offset(0, riseOffset),
+                      child: access,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (widget.topActions case final topActions?
+            when !_restoring && formT > 0)
+          PositionedDirectional(
+            top: KSpace.sm + chrome.top,
+            end: ui.metrics.pageInset + chrome.end,
             child: FadeTransition(
               opacity: AlwaysStoppedAnimation(formT),
-              child: Transform.translate(
-                offset: Offset(0, riseOffset),
-                child: access,
-              ),
+              child: topActions,
             ),
           ),
         if (!done)
@@ -374,6 +406,8 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             still: still,
             stackKey: _introStack,
             riseOffset: riseOffset,
+            skipSplashFade:
+                Theme.of(context).platform == TargetPlatform.android,
           ),
       ],
     );

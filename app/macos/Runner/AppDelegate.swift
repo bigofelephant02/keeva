@@ -68,6 +68,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   func activateMainWindow() -> Bool {
     guard let window = residentWindow ?? mainFlutterWindow else { return false }
     isMainWindowHiddenInTray = false
+    (window as? MainFlutterWindow)?.revealForActivation()
     window.activate()
     return true
   }
@@ -78,6 +79,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
     }
     main.platform?.cancelWindowOperations()
     isMainWindowHiddenInTray = true
+    main.cancelStartupRevealForHide()
     main.orderOut(nil)
     return true
   }

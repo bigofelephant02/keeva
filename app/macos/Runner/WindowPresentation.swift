@@ -15,6 +15,11 @@ struct WindowPresentation: Equatable {
     backgroundArgb.map(Self.color(fromArgb32:))
   }
 
+  static let defaultCanvasColor = NSColor(name: nil) { appearance in
+    let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    return color(fromArgb32: isDark ? 0xFF0D1320 : 0xFFEEF4FC)
+  }
+
   static func color(fromArgb32 argb: UInt32) -> NSColor {
     let alpha = CGFloat((argb >> 24) & 0xFF) / 255.0
     let red = CGFloat((argb >> 16) & 0xFF) / 255.0
@@ -278,5 +283,78 @@ final class WindowPresentationController: NSObject {
       center.removeObserver(token)
     }
     observers.removeAll()
+  }
+}
+
+final class StartupWindowRevealController {
+  enum State: Equatable {
+    case idle
+    case waiting
+    case flushing
+    case revealed
+    case cancelled
+  }
+
+  private(set) var state: State = .idle
+  private let scheduleFlush: (@escaping () -> Void) -> Void
+  private let scheduleTimeout: (TimeInterval, @escaping () -> Void) -> (() -> Void)
+  private let onReveal: () -> Void
+  private var cancelTimeout: (() -> Void)?
+
+  init(
+    scheduleFlush: @escaping (@escaping () -> Void) -> Void = { block in
+      DispatchQueue.main.async(execute: block)
+    },
+    scheduleTimeout: @escaping (TimeInterval, @escaping () -> Void) -> (() -> Void) = { delay, block in
+      let item = DispatchWorkItem(block: block)
+      DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+      return { item.cancel() }
+    },
+    onReveal: @escaping () -> Void
+  ) {
+    self.scheduleFlush = scheduleFlush
+    self.scheduleTimeout = scheduleTimeout
+    self.onReveal = onReveal
+  }
+
+  deinit {
+    cancelTimeout?()
+  }
+
+  func beginWaiting(timeout: TimeInterval = 1.5) {
+    guard state == .idle else { return }
+    state = .waiting
+    cancelTimeout = scheduleTimeout(timeout) { [weak self] in
+      guard let self, self.state == .waiting else { return }
+      self.revealNow()
+    }
+  }
+
+  func markPresentationApplied() {
+    guard state == .waiting else { return }
+    cancelTimeout?()
+    cancelTimeout = nil
+    state = .flushing
+    scheduleFlush { [weak self] in
+      guard let self, self.state == .flushing else { return }
+      self.state = .revealed
+      self.onReveal()
+    }
+  }
+
+  func revealNow() {
+    cancelTimeout?()
+    cancelTimeout = nil
+    guard state != .revealed else { return }
+    state = .revealed
+    onReveal()
+  }
+
+  func cancel() {
+    cancelTimeout?()
+    cancelTimeout = nil
+    if state != .revealed {
+      state = .cancelled
+    }
   }
 }

@@ -4,14 +4,31 @@ import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
 
 class MainActivity : FlutterFragmentActivity() {
     private val results = ActivityResultBridge(this, withMedia = true)
     private val host = AndroidHostWiring(this, results, fullHost = true)
+    private val splashGate = LaunchSplashGate()
+    private val uiDisplayListener = object : FlutterUiDisplayListener {
+        override fun onFlutterUiDisplayed() {
+            splashGate.onFlutterUiDisplayed()
+        }
+
+        override fun onFlutterUiNoLongerDisplayed() {
+            splashGate.onFlutterUiNoLongerDisplayed()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
+        splashScreen.setKeepOnScreenCondition { splashGate.shouldKeepOnScreen() }
+        splashScreen.setOnExitAnimationListener { splashViewProvider ->
+            splashViewProvider.remove()
+        }
         SystemAutofillNative.preloadAsync(applicationContext)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -20,10 +37,13 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        splashGate.syncInitialDisplayState(flutterEngine.renderer.isDisplayingFlutterUi)
+        flutterEngine.renderer.addIsDisplayingFlutterUiListener(uiDisplayListener)
         host.install(flutterEngine)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        flutterEngine.renderer.removeIsDisplayingFlutterUiListener(uiDisplayListener)
         host.detachChannels()
         super.cleanUpFlutterEngine(flutterEngine)
     }

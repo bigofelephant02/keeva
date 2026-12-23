@@ -1800,6 +1800,92 @@ final class RunnerTests: XCTestCase {
     XCTAssertFalse(keepRestored.shouldCenter)
   }
 
+  func testDefaultCanvasColorMatchesLightAndDarkTokens() throws {
+    let light = try XCTUnwrap(NSAppearance(named: .aqua))
+    let dark = try XCTUnwrap(NSAppearance(named: .darkAqua))
+
+    var lightHex: UInt32 = 0
+    light.performAsCurrentDrawingAppearance {
+      let resolved = WindowPresentation.defaultCanvasColor.usingColorSpace(.sRGB)!
+      let r = UInt32((resolved.redComponent * 255).rounded())
+      let g = UInt32((resolved.greenComponent * 255).rounded())
+      let b = UInt32((resolved.blueComponent * 255).rounded())
+      lightHex = 0xFF000000 | (r << 16) | (g << 8) | b
+    }
+    XCTAssertEqual(lightHex, 0xFFEEF4FC)
+
+    var darkHex: UInt32 = 0
+    dark.performAsCurrentDrawingAppearance {
+      let resolved = WindowPresentation.defaultCanvasColor.usingColorSpace(.sRGB)!
+      let r = UInt32((resolved.redComponent * 255).rounded())
+      let g = UInt32((resolved.greenComponent * 255).rounded())
+      let b = UInt32((resolved.blueComponent * 255).rounded())
+      darkHex = 0xFF000000 | (r << 16) | (g << 8) | b
+    }
+    XCTAssertEqual(darkHex, 0xFF0D1320)
+  }
+
+  func testStartupWindowRevealControllerTransitions() {
+    var pendingFlush: (() -> Void)?
+    var timeoutCancelled = false
+    var reveals = 0
+    let controller = StartupWindowRevealController(
+      scheduleFlush: { pendingFlush = $0 },
+      scheduleTimeout: { _, _ in
+        return { timeoutCancelled = true }
+      },
+      onReveal: { reveals += 1 }
+    )
+    XCTAssertEqual(controller.state, .idle)
+    controller.beginWaiting()
+    XCTAssertEqual(controller.state, .waiting)
+    controller.markPresentationApplied()
+    XCTAssertTrue(timeoutCancelled)
+    XCTAssertEqual(controller.state, .flushing)
+    XCTAssertEqual(reveals, 0)
+    pendingFlush?()
+    XCTAssertEqual(controller.state, .revealed)
+    XCTAssertEqual(reveals, 1)
+    controller.revealNow()
+    XCTAssertEqual(reveals, 1)
+
+    // Timeout fallback reveals when presentation never arrives.
+    var timeoutReveals = 0
+    var fallbackBlock: (() -> Void)?
+    let timedOut = StartupWindowRevealController(
+      scheduleFlush: { $0() },
+      scheduleTimeout: { _, block in
+        fallbackBlock = block
+        return {}
+      },
+      onReveal: { timeoutReveals += 1 }
+    )
+    timedOut.beginWaiting()
+    fallbackBlock?()
+    XCTAssertEqual(timedOut.state, .revealed)
+    XCTAssertEqual(timeoutReveals, 1)
+
+    // Cancel prevents delayed flush or timeout from revealing.
+    var cancelledReveals = 0
+    var cancelledFlush: (() -> Void)?
+    var cancelledTimeoutBlock: (() -> Void)?
+    let cancelled = StartupWindowRevealController(
+      scheduleFlush: { cancelledFlush = $0 },
+      scheduleTimeout: { _, block in
+        cancelledTimeoutBlock = block
+        return {}
+      },
+      onReveal: { cancelledReveals += 1 }
+    )
+    cancelled.beginWaiting()
+    cancelled.markPresentationApplied()
+    cancelled.cancel()
+    cancelledFlush?()
+    cancelledTimeoutBlock?()
+    XCTAssertEqual(cancelled.state, .cancelled)
+    XCTAssertEqual(cancelledReveals, 0)
+  }
+
   @MainActor
   func testHeldSecondaryWindowsOrderedIdsAndHideRestorePreservesOSVisibility() {
     let first = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 150),

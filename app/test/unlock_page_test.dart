@@ -1,7 +1,10 @@
 import 'package:keeva/src/rust/api/remote.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, TextInputAction, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeva/pages/shared/access_visuals.dart';
 import 'package:keeva/pages/unlock_page.dart';
 import 'package:keeva/src/rust/api/access.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
@@ -1157,5 +1160,167 @@ void main() {
       lessThanOrEqualTo(550),
     );
     expect(find.byKey(const Key('unlock')).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('precacheBrandMark 在挂载前填充品牌标志图片缓存', (t) async {
+    final cache = PaintingBinding.instance.imageCache;
+    final config = ImageConfiguration(
+      bundle: rootBundle,
+      devicePixelRatio: 1,
+      platform: defaultTargetPlatform,
+    );
+    final key = await t.runAsync(() => kBrandMarkAsset.obtainKey(config));
+    expect(key, isNotNull);
+    cache.evict(key!);
+    expect(cache.containsKey(key), isFalse);
+
+    await t.runAsync(() => precacheBrandMark(devicePixelRatio: 1));
+    await t.pump();
+
+    expect(cache.containsKey(key), isTrue);
+  });
+
+  testWidgets('桌面端开场停留期间预构建解锁表单，但屏蔽交互与焦点直至展开', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keevaTheme(
+          brightness: Brightness.light,
+          platform: TargetPlatform.macOS,
+        ).copyWith(platform: TargetPlatform.macOS),
+        home: Scaffold(
+          body: UnlockPage(
+            view: const AccessView(
+              phase: AccessPhase.locked,
+              target: target,
+              recent: [target],
+              actions: [password],
+            ),
+            onIntent: (_) {},
+            onCreate: () {},
+            topActions: const SizedBox(
+              key: Key('unlock-top-actions'),
+              width: 40,
+              height: 40,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // 首帧仍在 splashHold 期间：表单已预构建但不可点击、无焦点，顶部操作尚未显示。
+    final passwordFinder = control('password');
+    expect(passwordFinder, findsOneWidget);
+    final initialEditable = t.element(
+      find.descendant(of: passwordFinder, matching: find.byType(EditableText)),
+    );
+    expect(passwordFinder.hitTestable(), findsNothing);
+    expect(editor(t).focusNode.hasFocus, isFalse);
+    expect(find.byKey(const Key('unlock-top-actions')), findsNothing);
+
+    // splashHold 结束但表单尚未开始显现（formT == 0）。
+    await t.pump();
+    await t.pump(KDurations.splashHold + const Duration(milliseconds: 20));
+    await t.pump();
+    expect(editor(t).focusNode.hasFocus, isTrue);
+    expect(find.byKey(const Key('unlock-top-actions')), findsNothing);
+
+    // 进入 formReveal 区间后，顶部操作随表单一起显现，且预构建子树被复用。
+    final revealAdvance = Duration(
+      milliseconds:
+          (KDurations.logoTravel.inMilliseconds *
+                  KBrand.formRevealStartFraction)
+              .ceil() +
+          40,
+    );
+    await t.pump(revealAdvance);
+    final topActions = find.byKey(const Key('unlock-top-actions'));
+    expect(topActions, findsOneWidget);
+    final topFade = t.widget<FadeTransition>(
+      find
+          .ancestor(of: topActions, matching: find.byType(FadeTransition))
+          .first,
+    );
+    expect(topFade.opacity.value, greaterThan(0));
+    expect(topFade.opacity.value, lessThan(1));
+    final currentEditable = t.element(
+      find.descendant(of: passwordFinder, matching: find.byType(EditableText)),
+    );
+    expect(currentEditable, same(initialEditable));
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('Android 方案 A 首帧即全不透明无淡入并立即起飞，restoring 期间保持居中', (t) async {
+    Widget buildPage(AccessPhase phase) => MaterialApp(
+      theme: keevaTheme(
+        brightness: Brightness.light,
+        platform: TargetPlatform.android,
+      ).copyWith(platform: TargetPlatform.android),
+      home: Scaffold(
+        body: UnlockPage(
+          view: AccessView(
+            phase: phase,
+            target: phase == AccessPhase.restoring ? null : target,
+            recent: const [target],
+            actions: phase == AccessPhase.restoring
+                ? const []
+                : const [password],
+          ),
+          onIntent: (_) {},
+          onCreate: () {},
+          topActions: const SizedBox(
+            key: Key('unlock-top-actions'),
+            width: 40,
+            height: 40,
+          ),
+        ),
+      ),
+    );
+
+    final screenCenter = t.view.physicalSize / t.view.devicePixelRatio / 2;
+
+    // restoring 期间：居中标志全不透明显示，不渲染表单或顶部操作。
+    await t.pumpWidget(buildPage(AccessPhase.restoring));
+    expect(find.byKey(const Key('splash')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('splash')),
+        matching: find.byType(TweenAnimationBuilder<double>),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('splash')),
+        matching: find.byType(Opacity),
+      ),
+      findsNothing,
+    );
+    expect(
+      t.getCenter(find.byKey(const Key('splash'))).dx,
+      closeTo(screenCenter.width, 2),
+    );
+    expect(
+      t.getCenter(find.byKey(const Key('splash'))).dy,
+      closeTo(screenCenter.height, 2),
+    );
+    expect(find.byKey(const Key('password')), findsNothing);
+    expect(find.byKey(const Key('unlock-top-actions')), findsNothing);
+
+    // 切到 locked 后：跳过 splashHold，立即进入 logoTravel 并隐藏顶部操作至 formT > 0。
+    await t.pumpWidget(buildPage(AccessPhase.locked));
+    await t.pump(); // post-frame callback calls intro.forward()
+    expect(find.byKey(const Key('splash')), findsOneWidget);
+    expect(find.byKey(const Key('unlock-top-actions')), findsNothing);
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('unlock-top-actions')), findsNothing);
+    expect(
+      t.getCenter(find.byKey(const Key('splash'))).dy,
+      lessThan(screenCenter.height),
+    );
+
+    await t.pump(KDurations.logoTravel);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('splash')), findsNothing);
+    expect(find.byKey(const Key('unlock-top-actions')), findsOneWidget);
   });
 }

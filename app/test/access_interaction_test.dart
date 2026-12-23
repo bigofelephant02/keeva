@@ -1961,4 +1961,85 @@ void main() {
     expect(find.byKey(const Key('app-generator')), findsNothing);
     expect(find.byKey(const Key('app-settings')), findsNothing);
   });
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    testWidgets('$platform 恢复阶段与开场早期隐藏右上角生成器与设置按钮，展开后可见', (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      if (platform == TargetPlatform.android) {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = const Size(390, 844);
+      } else {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = const Size(1120, 760);
+      }
+      addTearDown(tester.view.reset);
+
+      api
+        ..recent = [_v('a')]
+        ..startup = 'a'
+        ..phase = AccessPhase.restoring;
+      addTearDown(() {
+        api.phase = AccessPhase.locked;
+        api.startup = null;
+      });
+      tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+        const EventChannel('keeva/platform/events'),
+        MockStreamHandler.inline(onListen: (_, _) {}),
+      );
+      const platformChannel = PlatformChannel();
+      final appHost = testHost(platformChannel);
+
+      // 1. restoring 阶段隐藏右上角按钮。
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: keevaTheme(
+            brightness: Brightness.light,
+            platform: platform,
+          ).copyWith(platform: platform),
+          builder: (context, child) => KFocusVisibility(child: child!),
+          home: AppShell(host: appHost, platform: platformChannel),
+        ),
+      );
+      expect(find.byKey(const Key('splash')), findsOneWidget);
+      expect(find.byKey(const Key('app-generator')), findsNothing);
+      expect(find.byKey(const Key('app-settings')), findsNothing);
+
+      // 2. 进入 locked 后的 splashHold / 早段飞行期间仍隐藏右上角按钮。
+      api.phase = AccessPhase.locked;
+      await tester.pumpWidget(const SizedBox());
+      final nextHost = testHost(platformChannel);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: keevaTheme(
+            brightness: Brightness.light,
+            platform: platform,
+          ).copyWith(platform: platform),
+          builder: (context, child) => KFocusVisibility(child: child!),
+          home: AppShell(host: nextHost, platform: platformChannel),
+        ),
+      );
+      expect(find.byKey(const Key('app-generator')), findsNothing);
+      expect(find.byKey(const Key('app-settings')), findsNothing);
+      if (platform == TargetPlatform.windows) {
+        await tester.pump(KDurations.splashHold);
+        await tester.pump();
+        expect(find.byKey(const Key('app-generator')), findsNothing);
+        expect(find.byKey(const Key('app-settings')), findsNothing);
+      }
+
+      // 3. 表单展开完成后右上角按钮可见并可点击。
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('app-generator')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('app-settings')).hitTestable(),
+        findsOneWidget,
+      );
+    });
+  }
 }
