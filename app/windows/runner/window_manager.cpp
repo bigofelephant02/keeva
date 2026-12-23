@@ -1,15 +1,13 @@
 #include "window_manager.h"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
 #include "flutter_window.h"
 #include "platform_channel.h"
+#include "rust_host.h"
 #include "secondary_window.h"
-#include "utils.h"
 
 namespace keeva::win {
 
@@ -29,18 +27,16 @@ unsigned int ClampWindowExtent(std::optional<double> value, double fallback) {
 WindowManager::WindowManager() = default;
 
 WindowManager::~WindowManager() {
-  OnMainWindowDestroyed(main_window_);
+  Shutdown();
 }
 
-PlatformChannel* WindowManager::MainChannel() const {
-  return main_window_ != nullptr ? main_window_->channel() : nullptr;
+void WindowManager::Initialize(std::wstring data_dir, HWND host_hwnd, AppHost* app_host) {
+  data_dir_ = std::move(data_dir);
+  host_hwnd_ = host_hwnd;
+  app_host_ = app_host;
 }
 
-void WindowManager::OnMainWindowDestroyed(FlutterWindow* window) {
-  if (main_window_ != window) {
-    return;
-  }
-  main_window_ = nullptr;
+void WindowManager::Shutdown() {
   auto pending = std::move(pending_reopens_);
   pending_reopens_.clear();
   drain_waiters_.clear();
@@ -67,21 +63,30 @@ void WindowManager::OnMainWindowDestroyed(FlutterWindow* window) {
   }
   for (auto& [_, requests] : pending) {
     for (auto& request : requests) {
-      request.reply(std::nullopt, "closing");
+      if (request.reply) {
+        request.reply("closing");
+      }
     }
   }
+  host_hwnd_ = nullptr;
+  app_host_ = nullptr;
+  main_window_ = nullptr;
 }
+
 void WindowManager::SetMainWindow(FlutterWindow* main_window) {
   main_window_ = main_window;
+}
+
+void WindowManager::OnMainWindowDestroyed(FlutterWindow* window) {
+  if (main_window_ == window) {
+    main_window_ = nullptr;
+  }
 }
 
 void WindowManager::OnSecondaryWindowDestroyed(
     const std::string& id, SecondaryFlutterWindow* window) {
   held_.Remove(id);
   close_prompt_in_flight_.erase(id);
-  if (auto* channel = MainChannel()) {
-    channel->CancelSecondaryWindowDrain(id);
-  }
   auto open = open_secondary_.find(id);
   if (open != open_secondary_.end() && open->second.get() == window) {
     retiring_secondary_.push_back(std::move(open->second));
@@ -107,57 +112,6 @@ void WindowManager::OnSecondaryWindowDestroyed(
   }
 }
 
-std::optional<WindowChromeInsets> WindowManager::GetSecondaryChromeInsets(
-    const std::string& id) const {
-  auto found = open_secondary_.find(id);
-  if (found == open_secondary_.end()) {
-    return std::nullopt;
-  }
-  return found->second->ComputeChromeInsets();
-}
-
-void WindowManager::NotifySecondaryInsetsChanged(const std::string& id) {
-  if (const auto insets = GetSecondaryChromeInsets(id)) {
-    if (auto* channel = MainChannel()) {
-      channel->EmitSecondaryWindowInsets(id, *insets);
-    }
-  }
-}
-
-bool WindowManager::StartSecondaryWindowDrag(const std::string& id) {
-  auto found = open_secondary_.find(id);
-  if (found == open_secondary_.end()) {
-    return false;
-  }
-  found->second->StartWindowDrag();
-  return true;
-}
-
-bool WindowManager::PerformSecondaryTitlebarDoubleClick(const std::string& id) {
-  auto found = open_secondary_.find(id);
-  if (found == open_secondary_.end()) {
-    return false;
-  }
-  found->second->PerformTitlebarDoubleClick();
-  return true;
-}
-
-bool WindowManager::PerformSecondaryWindowControl(const std::string& id, std::string_view action) {
-  auto found = open_secondary_.find(id);
-  return found != open_secondary_.end() && found->second->PerformWindowControl(action);
-}
-
-bool WindowManager::ApplySecondaryPresentation(
-    const std::string& id, const std::optional<std::wstring>& title,
-    std::optional<double> min_width, std::optional<double> min_height,
-    std::optional<uint32_t> background_argb) {
-  auto found = open_secondary_.find(id);
-  if (found == open_secondary_.end()) {
-    return false;
-  }
-  found->second->ApplyPresentation(title, min_width, min_height, background_argb);
-  return true;
-}
 void WindowManager::FlushRetiredWindows() {
   retiring_secondary_.erase(
       std::remove_if(
@@ -181,24 +135,16 @@ void WindowManager::FlushDeferredTasks() {
 }
 
 void WindowManager::PostManagerTask(std::function<void()> task) {
-  if (!task || main_window_ == nullptr) {
-    return;
-  }
-  HWND main_hwnd = main_window_->GetHandle();
-  if (main_hwnd == nullptr) {
+  if (!task || host_hwnd_ == nullptr) {
     return;
   }
   deferred_tasks_.push(std::move(task));
-  ::PostMessageW(main_hwnd, kWmManagerWork, 0, 0);
+  ::PostMessageW(host_hwnd_, kWmManagerWork, 0, 0);
 }
 
 void WindowManager::PostRetireFlush() {
-  if (main_window_ == nullptr) {
-    return;
-  }
-  HWND main_hwnd = main_window_->GetHandle();
-  if (main_hwnd != nullptr) {
-    ::PostMessageW(main_hwnd, kWmRetireWindows, 0, 0);
+  if (host_hwnd_ != nullptr) {
+    ::PostMessageW(host_hwnd_, kWmRetireWindows, 0, 0);
   }
 }
 
@@ -227,28 +173,31 @@ std::vector<std::string> WindowManager::OrderedSecondaryIds() const {
   return HeldSecondaryWindows::OrderedIds(open_ids, z_ordered_ids);
 }
 
-void WindowManager::BroadcastStateChanged(PlatformChannel* sender) {
-  if (sender == MainChannel()) {
-    return;
-  }
-  PostManagerTask([this]() {
-    if (auto* channel = MainChannel()) {
-      channel->EmitPeerStateChanged();
+std::vector<HWND> WindowManager::OpenSecondaryHandles() const {
+  std::vector<HWND> handles;
+  handles.reserve(open_secondary_.size());
+  for (const auto& [_, win] : open_secondary_) {
+    if (win) {
+      HWND hwnd = win->GetHandle();
+      if (hwnd != nullptr) {
+        handles.push_back(hwnd);
+      }
     }
-  });
+  }
+  return handles;
 }
+
 void WindowManager::OpenSecondaryWindow(
     OpenWindowSpec spec,
-    std::function<void(std::optional<int64_t>, std::optional<std::string>)> reply) {
-  if (!reply) {
-    return;
-  }
-  if (main_window_ == nullptr || main_window_->GetHandle() == nullptr) {
-    reply(std::nullopt, "failed");
+    std::function<void(std::optional<std::string>)> reply) {
+  if (host_hwnd_ == nullptr) {
+    if (reply) {
+      reply("failed");
+    }
     return;
   }
   auto shared_reply =
-      std::make_shared<std::function<void(std::optional<int64_t>, std::optional<std::string>)>>(std::move(reply));
+      std::make_shared<std::function<void(std::optional<std::string>)>>(std::move(reply));
   PostManagerTask([this, spec = std::move(spec), shared_reply]() mutable {
     OpenSecondaryWindowNow(std::move(spec), *shared_reply);
   });
@@ -256,12 +205,11 @@ void WindowManager::OpenSecondaryWindow(
 
 void WindowManager::OpenSecondaryWindowNow(
     OpenWindowSpec spec,
-    std::function<void(std::optional<int64_t>, std::optional<std::string>)> reply) {
-  if (!reply) {
-    return;
-  }
+    std::function<void(std::optional<std::string>)> reply) {
   if (termination_draining_) {
-    reply(std::nullopt, "closing");
+    if (reply) {
+      reply("closing");
+    }
     return;
   }
   const bool retiring = std::any_of(
@@ -275,20 +223,18 @@ void WindowManager::OpenSecondaryWindowNow(
   if (existing != open_secondary_.end() && existing->second) {
     SecondaryFlutterWindow* win = existing->second.get();
     win->ApplyPresentation(spec.title, spec.min_width, spec.min_height, spec.background_argb);
-    if (spec.argument.has_value() && MainChannel() != nullptr) {
-      MainChannel()->DeliverWindowArgument(spec.id, *spec.argument);
+    if (spec.argument.has_value()) {
+      win->DeliverArgument(*spec.argument);
     }
     win->ActivateWindow();
-    reply(win->view_id(), std::nullopt);
+    if (reply) {
+      reply(std::nullopt);
+    }
     return;
   }
 
-  if (main_window_ == nullptr || main_window_->engine_ref() == nullptr) {
-    reply(std::nullopt, "failed");
-    return;
-  }
   auto window = std::make_unique<SecondaryFlutterWindow>(
-      main_window_->engine_ref(), spec.id, this);
+      data_dir_, spec.id, spec.entrypoint, spec.argument, this, app_host_);
   window->SetQuitOnClose(false);
   window->SetPersistenceKey(spec.id);
 
@@ -303,7 +249,9 @@ void WindowManager::OpenSecondaryWindowNow(
   if (!window->Create(
           window_title, Win32Window::Point(10, 10), Win32Window::Size(width, height),
           preferred_monitor)) {
-    reply(std::nullopt, "failed");
+    if (reply) {
+      reply("failed");
+    }
     return;
   }
 
@@ -311,24 +259,25 @@ void WindowManager::OpenSecondaryWindowNow(
   open_secondary_.emplace(spec.id, std::move(window));
   raw_window->ApplyPresentation(
       spec.title, spec.min_width, spec.min_height, spec.background_argb);
-  if (spec.argument.has_value() && MainChannel() != nullptr) {
-    MainChannel()->DeliverWindowArgument(spec.id, *spec.argument);
+  if (reply) {
+    reply(std::nullopt);
   }
-  NotifySecondaryInsetsChanged(spec.id);
-  raw_window->ShowIfAllowed();
-  reply(raw_window->view_id(), std::nullopt);
 }
 
 void WindowManager::RequestSecondaryClose(const std::string& id) {
   if (termination_draining_ || close_prompt_in_flight_.count(id) != 0) {
     return;
   }
-  auto it = open_secondary_.find(id);
-  if (it == open_secondary_.end() || !it->second || MainChannel() == nullptr) {
+  if (app_host_ != nullptr && app_host_->has_modal_dialog()) {
     return;
   }
-  PlatformChannel* channel = MainChannel();
-  if (channel->has_modal_dialog()) {
+  auto it = open_secondary_.find(id);
+  if (it == open_secondary_.end() || !it->second) {
+    return;
+  }
+  PlatformChannel* channel = it->second->channel();
+  if (channel == nullptr) {
+    DrainAndCloseSecondary(id, nullptr);
     return;
   }
 
@@ -346,7 +295,7 @@ void WindowManager::RequestSecondaryClose(const std::string& id) {
     if (open_secondary_.count(id) != 0) {
       DrainAndCloseSecondary(id, nullptr);
     }
-  }, id);
+  });
 }
 
 void WindowManager::CloseAllSecondaryWindows() {
@@ -359,7 +308,7 @@ void WindowManager::CloseAllSecondaryWindows() {
     for (auto& [_, requests] : pending) {
       for (auto& request : requests) {
         if (request.reply) {
-          request.reply(std::nullopt, "closing");
+          request.reply("closing");
         }
       }
     }
@@ -386,8 +335,7 @@ void WindowManager::DrainAndCloseSecondary(const std::string& id, std::function<
   win->SuppressNextFrameShow();
   win->HideWindow();
 
-  const int64_t view_id = win->view_id();
-  PlatformChannel* channel = MainChannel();
+  PlatformChannel* channel = win->channel();
   if (on_done) {
     drain_waiters_[id].push_back(std::move(on_done));
   }
@@ -415,30 +363,7 @@ void WindowManager::DrainAndCloseSecondary(const std::string& id, std::function<
     finish_drain();
     return;
   }
-  channel->BeginSecondaryWindowDrain(id, view_id, finish_drain);
-}
-
-std::vector<HWND> WindowManager::OpenSecondaryHandles() const {
-  std::vector<HWND> handles;
-  handles.reserve(open_secondary_.size());
-  for (const auto& [_, win] : open_secondary_) {
-    if (win) {
-      HWND hwnd = win->GetHandle();
-      if (hwnd != nullptr) {
-        handles.push_back(hwnd);
-      }
-    }
-  }
-  return handles;
-}
-
-void WindowManager::BeginMainCloseCoordination(const std::string& kind) {
-  if (termination_draining_ || main_window_ == nullptr || main_window_->channel() == nullptr) {
-    return;
-  }
-  const std::vector<std::string> secondary_ids =
-      kind == "termination" ? OrderedSecondaryIds() : std::vector<std::string>{};
-  main_window_->channel()->BeginCloseCoordination(kind, secondary_ids);
+  channel->BeginWindowWillCloseDrain(finish_drain);
 }
 
 void WindowManager::PromptWindowClose(
@@ -469,7 +394,7 @@ void WindowManager::PromptWindowClose(
   }
 
   auto it = open_secondary_.find(window_id);
-  if (it == open_secondary_.end() || !it->second || MainChannel() == nullptr) {
+  if (it == open_secondary_.end() || !it->second || it->second->channel() == nullptr) {
     reply(std::nullopt, "notFound");
     return;
   }
@@ -483,11 +408,11 @@ void WindowManager::PromptWindowClose(
       request_id, window_id, handle_key,
       SecondaryWindowVisibility{win->IsVisible(), win->IsMinimized()});
   win->ActivateWindow();
-  MainChannel()->InvokeRequestClose(
+  win->channel()->InvokeRequestClose(
       request_id, scope, [this, request_id, window_id, reply](bool approved) {
         held_.FinishPrompt(request_id, window_id, approved);
         reply(approved, std::nullopt);
-      }, window_id);
+      });
 }
 
 std::optional<std::string> WindowManager::HideSecondaryWindow(const std::string& window_id) {
@@ -532,8 +457,8 @@ void WindowManager::FinishOneTerminationDrain() {
   if (pending_termination_drains_ != 0) {
     return;
   }
-  if (MainChannel() != nullptr) {
-    MainChannel()->BeginWindowDrain("applicationWillTerminate", [this]() { FinishTermination(); });
+  if (main_window_ != nullptr && main_window_->channel() != nullptr) {
+    main_window_->channel()->BeginWindowWillCloseDrain([this]() { FinishTermination(); });
   } else {
     FinishTermination();
   }
@@ -544,10 +469,8 @@ void WindowManager::FinishTermination() {
     auto reply = std::move(termination_reply_);
     reply(std::nullopt);
   }
-  if (main_window_ != nullptr && main_window_->GetHandle() != nullptr) {
-    ::PostMessageW(main_window_->GetHandle(), kWmApprovedClose, 0, 0);
-  }
 }
+
 void WindowManager::CompleteTermination(
     const std::vector<std::string>& close_window_ids,
     std::function<void(std::optional<std::string> error_code)> reply) {
@@ -560,14 +483,11 @@ void WindowManager::CompleteTermination(
   }
   termination_draining_ = true;
   held_.RemoveAll();
-  if (main_window_ != nullptr) {
-    main_window_->ClearTrayIcon();
-  }
 
   for (auto& pair : pending_reopens_) {
     for (auto& pending : pair.second) {
       if (pending.reply) {
-        pending.reply(std::nullopt, "closing");
+        pending.reply("closing");
       }
     }
   }

@@ -8,10 +8,10 @@
 #include <iostream>
 
 #include "flutter_window.h"
+#include "rust_host.h"
 #include "single_instance.h"
 #include "utils.h"
 #include "web_auth.h"
-#include "window_manager.h"
 
 namespace {
 
@@ -66,20 +66,26 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   const std::wstring data_dir = ExecutableDataDirectory();
+  keeva::win::AppHost app_host(data_dir);
+  if (!app_host.Start()) {
+    ::CoUninitialize();
+    return EXIT_FAILURE;
+  }
+
   flutter::DartProject project(data_dir);
   project.set_dart_entrypoint_arguments(dart_args);
   project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
 
-  keeva::win::WindowManager window_manager;
-  FlutterWindow window(project, data_dir, &window_manager);
+  FlutterWindow window(project, data_dir, &app_host);
   window.SetPersistenceKey("main");
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1120, 760);
   if (!window.Create(L"Keeva", origin, size)) {
+    app_host.Shutdown();
     ::CoUninitialize();
     return EXIT_FAILURE;
   }
-  window.SetQuitOnClose(true);
+  window.SetQuitOnClose(false);
 
   ::MSG msg{};
   while (::GetMessage(&msg, nullptr, 0, 0)) {
@@ -87,6 +93,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
+  app_host.Shutdown();
   ::CoUninitialize();
   return EXIT_SUCCESS;
 }

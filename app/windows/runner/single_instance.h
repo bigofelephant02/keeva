@@ -8,6 +8,7 @@
 
 namespace keeva::win {
 
+inline constexpr wchar_t kHostWindowClassName[] = L"KEEVA_HOST_RUNTIME_WINDOW";
 inline constexpr wchar_t kMainWindowClassName[] = L"KEEVA_MAIN_FLUTTER_WINDOW";
 inline constexpr wchar_t kSecondaryWindowClassName[] = L"KEEVA_SECONDARY_FLUTTER_WINDOW";
 

@@ -1,12 +1,15 @@
 #ifndef RUNNER_WINDOW_MANAGER_H_
 #define RUNNER_WINDOW_MANAGER_H_
 
+#include <windows.h>
+
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <queue>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -18,10 +21,11 @@ class SecondaryFlutterWindow;
 
 namespace keeva::win {
 
-class PlatformChannel;
+class AppHost;
 
 struct OpenWindowSpec {
   std::string id;
+  std::string entrypoint = "settingsMain";
   std::optional<std::wstring> title;
   std::optional<std::string> argument;
   std::optional<double> initial_width;
@@ -39,30 +43,22 @@ class WindowManager {
   WindowManager(const WindowManager&) = delete;
   WindowManager& operator=(const WindowManager&) = delete;
 
+  void Initialize(std::wstring data_dir, HWND host_hwnd, AppHost* app_host);
+  void Shutdown();
+
   void SetMainWindow(FlutterWindow* main_window);
   void OnMainWindowDestroyed(FlutterWindow* window);
   void OnSecondaryWindowDestroyed(const std::string& id, SecondaryFlutterWindow* window);
 
-  std::optional<WindowChromeInsets> GetSecondaryChromeInsets(const std::string& id) const;
-  void NotifySecondaryInsetsChanged(const std::string& id);
-  bool StartSecondaryWindowDrag(const std::string& id);
-  bool PerformSecondaryTitlebarDoubleClick(const std::string& id);
-  bool PerformSecondaryWindowControl(const std::string& id, std::string_view action);
-  bool ApplySecondaryPresentation(
-      const std::string& id, const std::optional<std::wstring>& title,
-      std::optional<double> min_width, std::optional<double> min_height,
-      std::optional<uint32_t> background_argb);
   void FlushRetiredWindows();
   void FlushDeferredTasks();
 
   void OpenSecondaryWindow(
       OpenWindowSpec spec,
-      std::function<void(std::optional<int64_t> view_id, std::optional<std::string> error_code)> reply);
+      std::function<void(std::optional<std::string> error_code)> reply);
   void RequestSecondaryClose(const std::string& id);
   void CloseAllSecondaryWindows();
 
-  void BeginMainCloseCoordination(const std::string& kind);
-  void BroadcastStateChanged(PlatformChannel* sender);
   std::vector<std::string> OrderedSecondaryIds() const;
   std::vector<HWND> OpenSecondaryHandles() const;
 
@@ -80,19 +76,21 @@ class WindowManager {
  private:
   struct PendingOpenRequest {
     OpenWindowSpec spec;
-    std::function<void(std::optional<int64_t> view_id, std::optional<std::string> error_code)> reply;
+    std::function<void(std::optional<std::string> error_code)> reply;
   };
 
   void DrainAndCloseSecondary(const std::string& id, std::function<void()> on_done);
   void OpenSecondaryWindowNow(
       OpenWindowSpec spec,
-      std::function<void(std::optional<int64_t> view_id, std::optional<std::string> error_code)> reply);
+      std::function<void(std::optional<std::string> error_code)> reply);
   void PostManagerTask(std::function<void()> task);
   void PostRetireFlush();
   void FinishOneTerminationDrain();
   void FinishTermination();
-  PlatformChannel* MainChannel() const;
 
+  std::wstring data_dir_;
+  HWND host_hwnd_ = nullptr;
+  AppHost* app_host_ = nullptr;
   FlutterWindow* main_window_ = nullptr;
   std::unordered_map<std::string, std::unique_ptr<SecondaryFlutterWindow>> open_secondary_;
   std::unordered_map<std::string, std::unique_ptr<SecondaryFlutterWindow>> draining_secondary_;
