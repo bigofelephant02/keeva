@@ -11,13 +11,16 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   private var statusItem: NSStatusItem?
   private var statusPresentation: StatusItemPresentation?
   private weak var trackingMenu: NSMenu?
+  private var systemObservers: [(NotificationCenter, NSObjectProtocol)] = []
 
   private final class Selection {
     weak var platform: PlatformChannel?
     let reference: String
-    init(_ platform: PlatformChannel, _ reference: String) {
+    let isStatusItem: Bool
+    init(platform: PlatformChannel?, reference: String, isStatusItem: Bool) {
       self.platform = platform
       self.reference = reference
+      self.isStatusItem = isStatusItem
     }
   }
 
@@ -45,6 +48,71 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
       item.state = MenuWindow.debugScreenCaptureAllowed ? .on : .off
     }
     #endif
+  }
+
+  override func applicationDidFinishLaunching(_ notification: Notification) {
+    super.applicationDidFinishLaunching(notification)
+    KeevaHostBridge.shared.start(appDelegate: self)
+    installSystemEventObservers()
+  }
+
+  override func applicationWillTerminate(_ notification: Notification) {
+    removeSystemEventObservers()
+    KeevaHostBridge.shared.shutdown()
+    super.applicationWillTerminate(notification)
+  }
+
+  private func installSystemEventObservers() {
+    removeSystemEventObservers()
+    observeSystemEvent(
+      DistributedNotificationCenter.default(),
+      Notification.Name("com.apple.screenIsLocked"),
+      .screenLocked
+    )
+    observeSystemEvent(
+      NSWorkspace.shared.notificationCenter,
+      NSWorkspace.willSleepNotification,
+      .willSleep
+    )
+    observeSystemEvent(
+      NSWorkspace.shared.notificationCenter,
+      NSWorkspace.didWakeNotification,
+      .didWake
+    )
+    observeSystemEvent(
+      NotificationCenter.default,
+      NSApplication.didBecomeActiveNotification,
+      .appActivated
+    )
+    observeSystemEvent(
+      NotificationCenter.default,
+      NSApplication.didResignActiveNotification,
+      .appDeactivated
+    )
+  }
+
+  private func observeSystemEvent(
+    _ center: NotificationCenter,
+    _ name: Notification.Name,
+    _ event: KeevaHostSystemEvent
+  ) {
+    let token = center.addObserver(forName: name, object: nil, queue: .main) { _ in
+      KeevaHostBridge.shared.reportSystemEvent(event)
+    }
+    systemObservers.append((center, token))
+  }
+
+  private func removeSystemEventObservers() {
+    for (center, token) in systemObservers {
+      center.removeObserver(token)
+    }
+    systemObservers.removeAll()
+  }
+
+  func activePresentationWindow() -> NSWindow? {
+    if let key = NSApp.keyWindow, key.isVisible { return key }
+    if let main = residentWindow, main.isVisible { return main }
+    return NSApp.windows.first { $0.isVisible && $0 is MenuWindow }
   }
 
   @objc private func windowDidBecomeKey(_ notification: Notification) {
@@ -77,7 +145,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
     guard let main = residentWindow ?? (mainFlutterWindow as? MainFlutterWindow) else {
       return false
     }
-    main.platform?.cancelWindowOperations()
+    KeevaHostBridge.shared.cancelWindowOperations()
     isMainWindowHiddenInTray = true
     main.cancelStartupRevealForHide()
     main.orderOut(nil)
@@ -87,18 +155,18 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     if termination == .ready { return .terminateNow }
     guard termination != .draining, !hasNativeModal else { return .terminateCancel }
-    guard let channel = mainPlatform else { return .terminateNow }
+    guard KeevaHostBridge.shared.isInitialized else { return .terminateNow }
     let secondaryIds = ChildWindows.orderedOpenIds()
     DispatchQueue.main.async {
-      channel.coordinateTermination(kind: "termination", secondaryWindowIds: secondaryIds)
+      KeevaHostBridge.shared.beginCloseCoordination(kind: .termination, secondaryIds: secondaryIds)
     }
     return .terminateCancel
   }
 
   func requestWindowClose(_ window: MainFlutterWindow) {
-    guard termination == .running, !hasNativeModal, let channel = window.platform else { return }
+    guard termination == .running, !hasNativeModal else { return }
     DispatchQueue.main.async {
-      channel.coordinateTermination(kind: "window", secondaryWindowIds: [])
+      KeevaHostBridge.shared.beginCloseCoordination(kind: .window, secondaryIds: [])
     }
   }
 
@@ -111,37 +179,37 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
     requestId: String,
     windowId: String,
     scope: String,
-    reply: @escaping PlatformReply
+    completion: @escaping (Bool) -> Void
   ) {
     guard termination == .running else {
-      reply(.failure(.failed))
+      completion(false)
       return
     }
     if windowId == "main" {
       guard let main = residentWindow, let channel = main.platform else {
-        reply(.failure(.notFound))
+        completion(false)
         return
       }
       channel.requestClose(id: requestId, scope: scope) { outcome in
-        reply(outcome.map { $0 as Any? })
+        completion((try? outcome.get()) == true)
       }
       return
     }
     guard let window = ChildWindows.window(for: windowId), let channel = window.platform else {
-      reply(.failure(.notFound))
+      completion(false)
       return
     }
     ChildWindows.beginPrompt(requestId: requestId, id: windowId, window: window)
     channel.requestClose(id: requestId, scope: scope) { outcome in
       let approved = (try? outcome.get()) == true
       ChildWindows.finishPrompt(requestId: requestId, id: windowId, approved: approved)
-      reply(outcome.map { $0 as Any? })
+      completion(approved)
     }
   }
 
-  func hideSecondaryWindow(_ windowId: String) -> PlatformChannelError? {
-    guard termination == .running else { return .failed }
-    return ChildWindows.hideSecondaryWindow(id: windowId) ? nil : .notFound
+  func hideSecondaryWindow(_ windowId: String) {
+    guard termination == .running else { return }
+    _ = ChildWindows.hideSecondaryWindow(id: windowId)
   }
 
   func restoreSecondaryWindows(_ windowIds: [String]) {
@@ -149,24 +217,19 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
     ChildWindows.restoreSecondaryWindows(ids: windowIds)
   }
 
-  func completeTermination(closeWindowIds: [String], reply: @escaping PlatformReply) {
-    guard termination == .running else {
-      reply(.failure(.failed))
-      return
-    }
+  func completeTermination(closeWindowIds: [String]) {
+    guard termination == .running else { return }
     termination = .draining
     ChildWindows.beginTerminationDraining()
+    mainPlatform?.detachForShutdown()
+    KeevaHostBridge.shared.cancelWindowOperations(closingStore: true)
     let draining = DispatchGroup()
-    if let channel = mainPlatform {
-      draining.enter()
-      channel.prepareToClose(windowOnly: false) { draining.leave() }
-    }
     draining.enter()
     ChildWindows.closeWindows(ids: closeWindowIds) { draining.leave() }
     draining.notify(queue: .main) {
       self.removeStatusItem()
       self.termination = .ready
-      reply(.success(nil))
+      KeevaHostBridge.shared.shutdown()
       DispatchQueue.main.async { NSApp.terminate(nil) }
     }
   }
@@ -216,10 +279,11 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
       }
       if !status { item.isHidden = hiddenIds.contains(id) }
       var selection: Selection?
-      if status, let action = statusPresentation?.action(id), let platform = platform(for: item) {
-        selection = Selection(platform, action.reference)
+      if status, termination == .running, !hasNativeModal,
+         let action = statusPresentation?.action(id), action.enabled, !action.reference.isEmpty {
+        selection = Selection(platform: nil, reference: action.reference, isStatusItem: true)
       } else if !status, !item.isHidden, let platform = platform(for: item), let reference = platform.menuReferences[id] {
-        selection = Selection(platform, reference)
+        selection = Selection(platform: platform, reference: reference, isStatusItem: false)
       }
       item.target = self
       item.action = #selector(selectCommand(_:))
@@ -269,13 +333,26 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
     }
     #endif
     guard item.action == #selector(selectCommand(_:)) else { return true }
-    guard !item.isHidden, let source = (item.representedObject as? Selection)?.platform else { return false }
+    guard !item.isHidden, let selection = item.representedObject as? Selection else { return false }
+    if selection.isStatusItem {
+      guard let id = item.identifier?.rawValue else { return false }
+      return termination == .running && !hasNativeModal && statusPresentation?.isActionEnabled(id) == true
+    }
+    guard let source = selection.platform else { return false }
     return source === platform(for: item)
   }
 
   @objc func selectCommand(_ item: NSMenuItem) {
-    guard let selection = item.representedObject as? Selection, let source = selection.platform,
-          source === platform(for: item) else { return }
+    guard let selection = item.representedObject as? Selection else { return }
+    if selection.isStatusItem {
+      guard let id = item.identifier?.rawValue,
+            termination == .running,
+            !hasNativeModal,
+            statusPresentation?.isActionEnabled(id) == true else { return }
+      KeevaHostBridge.shared.executeStatusAction(selection.reference)
+      return
+    }
+    guard let source = selection.platform, source === platform(for: item) else { return }
     source.menuSelected(selection.reference)
   }
 

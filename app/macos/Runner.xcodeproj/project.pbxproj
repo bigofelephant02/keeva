@@ -22,28 +22,17 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		B1A0C2000000000000000003 /* KeevaHostCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A0C2000000000000000002 /* KeevaHostCodec.swift */; };
+		B1A0C2000000000000000004 /* KeevaHostCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A0C2000000000000000002 /* KeevaHostCodec.swift */; };
+		B1A0C2000000000000000006 /* KeevaHostBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A0C2000000000000000005 /* KeevaHostBridge.swift */; };
 		4A10B2000000000000000002 /* PlatformChannelTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000001 /* PlatformChannelTypes.swift */; };
 		4A10B2000000000000000003 /* PlatformChannelTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000001 /* PlatformChannelTypes.swift */; };
-		4A10B2000000000000000005 /* FileChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000004 /* FileChannelHandler.swift */; };
-		4A10B2000000000000000006 /* FileChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000004 /* FileChannelHandler.swift */; };
-		4A10B2000000000000000008 /* ClipboardChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000007 /* ClipboardChannelHandler.swift */; };
-		4A10B2000000000000000009 /* ClipboardChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000007 /* ClipboardChannelHandler.swift */; };
-		4A10B200000000000000000B /* ImageCaptureChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B200000000000000000A /* ImageCaptureChannelHandler.swift */; };
-		4A10B200000000000000000C /* ImageCaptureChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B200000000000000000A /* ImageCaptureChannelHandler.swift */; };
-		4A10B200000000000000000E /* SecureStoreChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B200000000000000000D /* SecureStoreChannelHandler.swift */; };
-		4A10B200000000000000000F /* SecureStoreChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B200000000000000000D /* SecureStoreChannelHandler.swift */; };
-		4A10B2000000000000000011 /* ExternalAuthChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000010 /* ExternalAuthChannelHandler.swift */; };
-		4A10B2000000000000000012 /* ExternalAuthChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000010 /* ExternalAuthChannelHandler.swift */; };
-		4A10B2000000000000000014 /* LocalIPCChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000013 /* LocalIPCChannelHandler.swift */; };
-		4A10B2000000000000000015 /* LocalIPCChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000013 /* LocalIPCChannelHandler.swift */; };
 		4A10B2000000000000000017 /* WindowChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000016 /* WindowChannelHandler.swift */; };
 		4A10B2000000000000000018 /* WindowChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000016 /* WindowChannelHandler.swift */; };
 		4A10B200000000000000001A /* PlatformChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000019 /* PlatformChannel.swift */; };
 		4A10B200000000000000001C /* PlatformChannelHandlersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B200000000000000001B /* PlatformChannelHandlersTests.swift */; };
 		4A10B2000000000000000021 /* FileOperationError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000020 /* FileOperationError.swift */; };
 		4A10B2000000000000000022 /* FileOperationError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000020 /* FileOperationError.swift */; };
-		4A10B2000000000000000024 /* LocalIPCConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000023 /* LocalIPCConnections.swift */; };
-		4A10B2000000000000000025 /* LocalIPCConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000023 /* LocalIPCConnections.swift */; };
 		4A10B2000000000000000027 /* SecureStoreTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000026 /* SecureStoreTypes.swift */; };
 		4A10B2000000000000000028 /* SecureStoreTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000026 /* SecureStoreTypes.swift */; };
 		4A10B200000000000000002A /* WindowPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000029 /* WindowPresentation.swift */; };
@@ -86,11 +75,6 @@
 		F9E07A114D6742EBBC9E2761 /* SettingsWindowGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8048354DB28F4331A88D38AF /* SettingsWindowGeometry.swift */; };
 		AFE096A8C40A6634F1260A86 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F02305428C799134C7EC00D1 /* Cocoa.framework */; };
 		C5C7869D386928C2862DA652 /* ScopedFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86814F07F40BCBDFE9BB588 /* ScopedFiles.swift */; };
-		28096A7B8DD849E3A044217A /* LocalIPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBF5894B41D94AC7A2A792E0 /* LocalIPC.swift */; };
-		66C9EB2B08504A129782EA71 /* LocalIPCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5C9FE34E5341AFAB34C269 /* LocalIPCTransport.swift */; };
-		6F60437AA7D1496EB85AB21E /* LocalIPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBF5894B41D94AC7A2A792E0 /* LocalIPC.swift */; };
-		4584C3F9B8164C87A6F6A1A1 /* LocalIPCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5C9FE34E5341AFAB34C269 /* LocalIPCTransport.swift */; };
-		01B49DB4591B4EF0B4BBDF0D /* LocalIPCTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EB8B0183A6D4C9DBB07740A /* LocalIPCTests.swift */; };
 		3AC2159CF32E434E9E867BD2 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 330907B6AC354684A40080D6 /* main.swift */; };
 		2740DC5B9E71414CA5497E65 /* LocalIPCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5C9FE34E5341AFAB34C269 /* LocalIPCTransport.swift */; };
 		CB7FAC32797E4A40BD5452B0 /* KeevaNativeMessagingHost in Embed Helper */ = {isa = PBXBuildFile; fileRef = A64C4742EE5D42B09AA94F77 /* KeevaNativeMessagingHost */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
@@ -145,18 +129,14 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B1A0C2000000000000000001 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
+		B1A0C2000000000000000002 /* KeevaHostCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeevaHostCodec.swift; sourceTree = "<group>"; };
+		B1A0C2000000000000000005 /* KeevaHostBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeevaHostBridge.swift; sourceTree = "<group>"; };
 		4A10B2000000000000000001 /* PlatformChannelTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformChannelTypes.swift; sourceTree = "<group>"; };
-		4A10B2000000000000000004 /* FileChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileChannelHandler.swift; sourceTree = "<group>"; };
-		4A10B2000000000000000007 /* ClipboardChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardChannelHandler.swift; sourceTree = "<group>"; };
-		4A10B200000000000000000A /* ImageCaptureChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCaptureChannelHandler.swift; sourceTree = "<group>"; };
-		4A10B200000000000000000D /* SecureStoreChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureStoreChannelHandler.swift; sourceTree = "<group>"; };
-		4A10B2000000000000000010 /* ExternalAuthChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalAuthChannelHandler.swift; sourceTree = "<group>"; };
-		4A10B2000000000000000013 /* LocalIPCChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalIPCChannelHandler.swift; sourceTree = "<group>"; };
 		4A10B2000000000000000016 /* WindowChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowChannelHandler.swift; sourceTree = "<group>"; };
 		4A10B2000000000000000019 /* PlatformChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformChannel.swift; sourceTree = "<group>"; };
 		4A10B200000000000000001B /* PlatformChannelHandlersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformChannelHandlersTests.swift; sourceTree = "<group>"; };
 		4A10B2000000000000000020 /* FileOperationError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileOperationError.swift; sourceTree = "<group>"; };
-		4A10B2000000000000000023 /* LocalIPCConnections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalIPCConnections.swift; sourceTree = "<group>"; };
 		4A10B2000000000000000026 /* SecureStoreTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureStoreTypes.swift; sourceTree = "<group>"; };
 		4A10B2000000000000000029 /* WindowPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowPresentation.swift; sourceTree = "<group>"; };
 		3BDA6A000000000000000003 /* WebAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuth.swift; sourceTree = "<group>"; };
@@ -196,9 +176,7 @@
 		F02305428C799134C7EC00D1 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
 		F86814F07F40BCBDFE9BB588 /* ScopedFiles.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScopedFiles.swift; sourceTree = "<group>"; };
 		A64C4742EE5D42B09AA94F77 /* KeevaNativeMessagingHost */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = KeevaNativeMessagingHost; sourceTree = BUILT_PRODUCTS_DIR; };
-		EBF5894B41D94AC7A2A792E0 /* LocalIPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalIPC.swift; sourceTree = "<group>"; };
 		0D5C9FE34E5341AFAB34C269 /* LocalIPCTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalIPCTransport.swift; sourceTree = "<group>"; };
-		5EB8B0183A6D4C9DBB07740A /* LocalIPCTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalIPCTests.swift; sourceTree = "<group>"; };
 		330907B6AC354684A40080D6 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		7F9CCF4F0A9E4BCAB6C77350 /* Helper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Helper.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -241,7 +219,6 @@
 			children = (
 				4A10B200000000000000001B /* PlatformChannelHandlersTests.swift */,
 				3BDA6A000000000000000001 /* WebAuthTests.swift */,
-				5EB8B0183A6D4C9DBB07740A /* LocalIPCTests.swift */,
 				331C80D7294CF71000263BE5 /* RunnerTests.swift */,
 				F8417B03A6E1426D81819210 /* SecureKeyboardGuardTests.swift */,
 				DC52288257196C55B4BD9992 /* Host */,
@@ -319,13 +296,10 @@
 				3BDA6A000000000000000003 /* WebAuth.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				4A10B2000000000000000019 /* PlatformChannel.swift */,
+				B1A0C2000000000000000001 /* Runner-Bridging-Header.h */,
+				B1A0C2000000000000000002 /* KeevaHostCodec.swift */,
+				B1A0C2000000000000000005 /* KeevaHostBridge.swift */,
 				4A10B2000000000000000001 /* PlatformChannelTypes.swift */,
-				4A10B2000000000000000004 /* FileChannelHandler.swift */,
-				4A10B2000000000000000007 /* ClipboardChannelHandler.swift */,
-				4A10B200000000000000000A /* ImageCaptureChannelHandler.swift */,
-				4A10B200000000000000000D /* SecureStoreChannelHandler.swift */,
-				4A10B2000000000000000010 /* ExternalAuthChannelHandler.swift */,
-				4A10B2000000000000000013 /* LocalIPCChannelHandler.swift */,
 				4A10B2000000000000000016 /* WindowChannelHandler.swift */,
 				8048354DB28F4331A88D38AF /* SettingsWindowGeometry.swift */,
 				4A10B2000000000000000029 /* WindowPresentation.swift */,
@@ -335,8 +309,6 @@
 				33BA886A226E78AF003329D5 /* Configs */,
 				F86814F07F40BCBDFE9BB588 /* ScopedFiles.swift */,
 				4A10B2000000000000000020 /* FileOperationError.swift */,
-				EBF5894B41D94AC7A2A792E0 /* LocalIPC.swift */,
-				4A10B2000000000000000023 /* LocalIPCConnections.swift */,
 				EDB5FDA3457BA1959B337931 /* SecureStore.swift */,
 				4A10B2000000000000000026 /* SecureStoreTypes.swift */,
 			);
@@ -620,20 +592,11 @@
 				933A5E4178504C9AA4B00005 /* ScreenCapture.swift in Sources */,
 				7684323D94F6318DCC3C2B33 /* ScopedFiles.swift in Sources */,
 				4A10B2000000000000000022 /* FileOperationError.swift in Sources */,
-				6F60437AA7D1496EB85AB21E /* LocalIPC.swift in Sources */,
-				4A10B2000000000000000025 /* LocalIPCConnections.swift in Sources */,
-				4584C3F9B8164C87A6F6A1A1 /* LocalIPCTransport.swift in Sources */,
-				01B49DB4591B4EF0B4BBDF0D /* LocalIPCTests.swift in Sources */,
 				993F7F7C90D43D64E087BF8A /* SecureStore.swift in Sources */,
 				4A10B2000000000000000028 /* SecureStoreTypes.swift in Sources */,
 				4A10B2000000000000000003 /* PlatformChannelTypes.swift in Sources */,
-				4A10B2000000000000000006 /* FileChannelHandler.swift in Sources */,
-				4A10B2000000000000000009 /* ClipboardChannelHandler.swift in Sources */,
-				4A10B200000000000000000C /* ImageCaptureChannelHandler.swift in Sources */,
-				4A10B200000000000000000F /* SecureStoreChannelHandler.swift in Sources */,
-				4A10B2000000000000000012 /* ExternalAuthChannelHandler.swift in Sources */,
-				4A10B2000000000000000015 /* LocalIPCChannelHandler.swift in Sources */,
 				4A10B2000000000000000018 /* WindowChannelHandler.swift in Sources */,
+				B1A0C2000000000000000004 /* KeevaHostCodec.swift in Sources */,
 				4A10B200000000000000001C /* PlatformChannelHandlersTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -644,13 +607,9 @@
 			files = (
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				4A10B200000000000000001A /* PlatformChannel.swift in Sources */,
+				B1A0C2000000000000000003 /* KeevaHostCodec.swift in Sources */,
+				B1A0C2000000000000000006 /* KeevaHostBridge.swift in Sources */,
 				4A10B2000000000000000002 /* PlatformChannelTypes.swift in Sources */,
-				4A10B2000000000000000005 /* FileChannelHandler.swift in Sources */,
-				4A10B2000000000000000008 /* ClipboardChannelHandler.swift in Sources */,
-				4A10B200000000000000000B /* ImageCaptureChannelHandler.swift in Sources */,
-				4A10B200000000000000000E /* SecureStoreChannelHandler.swift in Sources */,
-				4A10B2000000000000000011 /* ExternalAuthChannelHandler.swift in Sources */,
-				4A10B2000000000000000014 /* LocalIPCChannelHandler.swift in Sources */,
 				4A10B2000000000000000017 /* WindowChannelHandler.swift in Sources */,
 				7C0B4F80D065477D82A6D7C0 /* SettingsWindowGeometry.swift in Sources */,
 				4A10B200000000000000002A /* WindowPresentation.swift in Sources */,
@@ -664,9 +623,6 @@
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				C5C7869D386928C2862DA652 /* ScopedFiles.swift in Sources */,
 				4A10B2000000000000000021 /* FileOperationError.swift in Sources */,
-				28096A7B8DD849E3A044217A /* LocalIPC.swift in Sources */,
-				4A10B2000000000000000024 /* LocalIPCConnections.swift in Sources */,
-				66C9EB2B08504A129782EA71 /* LocalIPCTransport.swift in Sources */,
 				4F13D57004D2A9B5D498F96F /* SecureStore.swift in Sources */,
 				4A10B2000000000000000027 /* SecureStoreTypes.swift in Sources */,
 			);
@@ -843,6 +799,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 33E5194F232828860026EE4D /* AppInfo.xcconfig */;
 			buildSettings = {
+				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/DebugProfile.entitlements;
@@ -972,6 +929,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 33E5194F232828860026EE4D /* AppInfo.xcconfig */;
 			buildSettings = {
+				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/DebugProfile.entitlements;
@@ -991,6 +949,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 33E5194F232828860026EE4D /* AppInfo.xcconfig */;
 			buildSettings = {
+				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/Release.entitlements;
