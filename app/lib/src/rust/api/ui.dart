@@ -24,6 +24,11 @@ import 'workspace_transfer.dart';
 Stream<UiUpdateView> attachUi({required String windowId}) =>
     RustLib.instance.api.crateApiUiAttachUi(windowId: windowId);
 
+/// Synchronously consumes buffered notices, launch intent, and reattach flag for a window.
+/// Call immediately after `attach_ui` so no events are missed between detach and attach.
+UiBootstrapView takeUiBootstrap({required String windowId}) =>
+    RustLib.instance.api.crateApiUiTakeUiBootstrap(windowId: windowId);
+
 /// Detaches a Flutter engine UI sink synchronously during `windowWillClose`.
 void detachUi({required String windowId}) =>
     RustLib.instance.api.crateApiUiDetachUi(windowId: windowId);

@@ -100,7 +100,21 @@ pub(crate) fn dispatch_reply_wait(reply: Reply) -> CommandResultView {
 
 /// Attaches a Flutter engine UI sink to the persistent in-process `HostRuntime`.
 /// Idempotent across engine destroy/recreate cycles.
-pub fn attach_ui(window_id: String, sink: StreamSink<UiUpdateView>) -> UiBootstrapView {
+pub fn attach_ui(window_id: String, sink: StreamSink<UiUpdateView>) {
+    let Some(rt) = HostRuntime::global() else {
+        let _ = shared_core();
+        return;
+    };
+    rt.attach_ui(
+        window_id,
+        Box::new(move |update| sink.add(update.into()).is_ok()),
+    );
+}
+
+/// Synchronously consumes buffered notices, launch intent, and reattach flag for a window.
+/// Call immediately after `attach_ui` so no events are missed between detach and attach.
+#[flutter_rust_bridge::frb(sync)]
+pub fn take_ui_bootstrap(window_id: String) -> UiBootstrapView {
     let Some(rt) = HostRuntime::global() else {
         let _ = shared_core();
         return UiBootstrapView {
@@ -110,10 +124,7 @@ pub fn attach_ui(window_id: String, sink: StreamSink<UiUpdateView>) -> UiBootstr
             is_reattach: false,
         };
     };
-    let bootstrap = rt.attach_ui(
-        window_id,
-        Box::new(move |update| sink.add(update.into()).is_ok()),
-    );
+    let bootstrap = rt.take_ui_bootstrap(&window_id);
     UiBootstrapView {
         state_seq: bootstrap.state_seq,
         initial_intent: bootstrap.initial_intent.map(Into::into),

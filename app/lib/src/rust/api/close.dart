@@ -39,6 +39,9 @@ CloseReplyView decideClose({
   decision: decision,
 );
 
+bool closeRequestActive({required String requestId}) =>
+    RustLib.instance.api.crateApiCloseCloseRequestActive(requestId: requestId);
+
 enum CloseDecisionView { continueEditing, discard, save }
 
 @freezed

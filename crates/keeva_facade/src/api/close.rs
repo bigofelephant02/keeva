@@ -40,6 +40,11 @@ pub fn decide_close(request_id: String, decision: CloseDecisionView) -> CloseRep
     core().choose_close(&request_id, decision.into()).into()
 }
 
+#[flutter_rust_bridge::frb(sync)]
+pub fn close_request_active(request_id: String) -> bool {
+    core().close_request_active(&request_id)
+}
+
 #[cfg(test)]
 mod tests {
     use keeva_core::{CloseScope, Core, close};
@@ -51,9 +56,11 @@ mod tests {
             local.request_close_with_input("req-1".into(), CloseScope::Window, true),
             close::CloseReply::Confirm { can_save: false }
         ));
+        assert!(local.close_request_active("req-1"));
         assert!(matches!(
             local.choose_close("req-1", close::Decision::Continue),
             close::CloseReply::Cancel
         ));
+        assert!(!local.close_request_active("req-1"));
     }
 }

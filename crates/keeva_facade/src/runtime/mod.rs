@@ -231,8 +231,12 @@ impl HostRuntime {
         }
     }
 
-    pub(crate) fn attach_ui(&self, window_id: String, sink: UiSink) -> UiBootstrap {
-        self.ui_hub.attach(window_id, sink)
+    pub(crate) fn attach_ui(&self, window_id: String, sink: UiSink) {
+        self.ui_hub.attach(window_id, sink);
+    }
+
+    pub(crate) fn take_ui_bootstrap(&self, window_id: &str) -> UiBootstrap {
+        self.ui_hub.take_bootstrap(window_id)
     }
 
     pub(crate) fn detach_ui(&self, window_id: &str) {
@@ -1068,7 +1072,8 @@ mod tests {
         rt.execute_status_action(&gen_ref);
         assert_eq!(host.state.lock().unwrap().activated, 1);
 
-        let b = rt.attach_ui(MAIN_WINDOW_ID.into(), Box::new(|_| true));
+        rt.attach_ui(MAIN_WINDOW_ID.into(), Box::new(|_| true));
+        let b = rt.take_ui_bootstrap(MAIN_WINDOW_ID);
         assert_eq!(b.initial_intent, Some(UiLaunchIntent::OpenGenerator));
         rt.detach_ui(MAIN_WINDOW_ID);
 
@@ -1098,7 +1103,8 @@ mod tests {
         });
         assert_eq!(host.state.lock().unwrap().secondary_closed, 1);
 
-        let b2 = rt.attach_ui(MAIN_WINDOW_ID.into(), Box::new(|_| true));
+        rt.attach_ui(MAIN_WINDOW_ID.into(), Box::new(|_| true));
+        let b2 = rt.take_ui_bootstrap(MAIN_WINDOW_ID);
         assert!(b2.is_reattach);
         assert_eq!(b2.pending_notices.len(), 1);
         assert!(matches!(

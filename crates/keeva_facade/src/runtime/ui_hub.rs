@@ -81,14 +81,18 @@ impl UiSubscriptionHub {
             .contains_key(MAIN_WINDOW_ID)
     }
 
-    pub(crate) fn attach(&self, window_id: String, sink: UiSink) -> UiBootstrap {
+    pub(crate) fn attach(&self, window_id: String, sink: UiSink) {
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        guard.sinks.insert(window_id, sink);
+    }
+
+    pub(crate) fn take_bootstrap(&self, window_id: &str) -> UiBootstrap {
         let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let is_main = window_id == MAIN_WINDOW_ID;
         let is_reattach = is_main && guard.has_ever_attached_main;
         if is_main {
             guard.has_ever_attached_main = true;
         }
-        guard.sinks.insert(window_id, sink);
         let (initial_intent, pending_notices) = if is_main {
             (
                 guard.pending_intent.take(),
@@ -175,13 +179,14 @@ mod tests {
         let hub = UiSubscriptionHub::new();
         let received = Arc::new(Mutex::new(Vec::<UiUpdate>::new()));
         let rec1 = Arc::clone(&received);
-        let b1 = hub.attach(
+        hub.attach(
             MAIN_WINDOW_ID.to_owned(),
             Box::new(move |u| {
                 rec1.lock().unwrap().push(u);
                 true
             }),
         );
+        let b1 = hub.take_bootstrap(MAIN_WINDOW_ID);
         assert!(!b1.is_reattach);
         assert!(b1.initial_intent.is_none());
         assert!(b1.pending_notices.is_empty());
@@ -200,7 +205,8 @@ mod tests {
         );
         hub.set_launch_intent(UiLaunchIntent::OpenGenerator);
 
-        let b2 = hub.attach(MAIN_WINDOW_ID.to_owned(), Box::new(|_| true));
+        hub.attach(MAIN_WINDOW_ID.to_owned(), Box::new(|_| true));
+        let b2 = hub.take_bootstrap(MAIN_WINDOW_ID);
         assert!(b2.is_reattach);
         assert_eq!(b2.initial_intent, Some(UiLaunchIntent::OpenGenerator));
         assert_eq!(b2.pending_notices.len(), 2);
@@ -212,7 +218,8 @@ mod tests {
         ));
         assert!(matches!(b2.pending_notices[1], EventView::ClipboardCleared));
 
-        let b3 = hub.attach("settings".to_owned(), Box::new(|_| false));
+        hub.attach("settings".to_owned(), Box::new(|_| false));
+        let b3 = hub.take_bootstrap("settings");
         assert!(!b3.is_reattach);
         hub.publish(true, vec![]);
         hub.detach("settings");
