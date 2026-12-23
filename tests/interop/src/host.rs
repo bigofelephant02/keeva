@@ -4,7 +4,7 @@ use keeva_platform::{
     CreatedFile, Effect, FileError, FileIdentity, FileRead, FileSelection, Outcome, SaveGrant,
     execute_effect,
 };
-use std::{collections::VecDeque, fs, io::Write, os::unix::fs::MetadataExt, path::Path};
+use std::{collections::VecDeque, fs, io::Write, path::Path};
 use tempfile::{NamedTempFile, TempDir};
 use uuid::Uuid;
 use zeroize::Zeroizing;
@@ -389,8 +389,23 @@ impl<'a> TempVaultHost<'a> {
 
 fn identity(path: &Path) -> FileIdentity {
     let metadata = path.metadata().expect("stat temporary file");
+    #[cfg(unix)]
+    let value = {
+        use std::os::unix::fs::MetadataExt;
+        format!("{}:{}", metadata.dev(), metadata.ino())
+    };
+    #[cfg(not(unix))]
+    let value = {
+        let modified = metadata
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        format!("{}:{}:{}", path.display(), metadata.len(), modified)
+    };
     FileIdentity {
         scope: "interop".into(),
-        value: format!("{}:{}", metadata.dev(), metadata.ino()),
+        value,
     }
 }

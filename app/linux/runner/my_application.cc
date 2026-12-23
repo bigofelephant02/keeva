@@ -24,6 +24,10 @@
 #include "window_chrome.h"
 #include "window_manager.h"
 
+static void activate_main_window_from_host(MyApplication* self);
+static void hide_main_window_from_host(MyApplication* self);
+static void disconnect_main_window_signals(MyApplication* self);
+
 namespace {
 
 using keeva::linux_host::ApplicationSupportDirectory;
@@ -117,10 +121,6 @@ struct AppServices {
 };
 
 enum class MainEngineState { kHeadless, kRunning, kDraining };
-
-static void activate_main_window_from_host(MyApplication* self);
-static void hide_main_window_from_host(MyApplication* self);
-static void disconnect_main_window_signals(MyApplication* self);
 
 class LinuxMainHost final : public PlatformWindowHost {
  public:

@@ -289,6 +289,13 @@ impl Drop for HandleGuard {
 unsafe impl Send for HandleGuard {}
 unsafe impl Sync for HandleGuard {}
 
+#[derive(Clone, Copy)]
+struct SendHandle(Handle);
+
+// SAFETY: Only used for `Listener::stop_event` whose accept thread is always joined
+// by `Listener::stop()` before the underlying `HandleGuard` is dropped.
+unsafe impl Send for SendHandle {}
+
 fn wide_null(s: &str) -> Vec<u16> {
     std::ffi::OsStr::new(s)
         .encode_wide()
@@ -888,7 +895,7 @@ impl LocalIpcServer {
             stopped: AtomicBool::new(false),
             thread: Mutex::new(None),
         });
-        let stop_raw = listener.stop_event.raw();
+        let stop_raw = SendHandle(listener.stop_event.raw());
         let endpoint_owned = endpoint.to_owned();
         let inner_ref = Arc::clone(&self.inner);
         let next_id_ref = Arc::clone(&self.next_id);
@@ -918,7 +925,7 @@ impl LocalIpcServer {
                     if ok == FALSE {
                         let err = unsafe { GetLastError() };
                         if err == ERROR_IO_PENDING {
-                            if wait_overlapped(pipe.raw(), &mut ov, INFINITE, stop_raw).is_err() {
+                            if wait_overlapped(pipe.raw(), &mut ov, INFINITE, stop_raw.0).is_err() {
                                 break;
                             }
                         } else if err != ERROR_PIPE_CONNECTED {

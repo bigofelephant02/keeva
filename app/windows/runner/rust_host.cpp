@@ -10,7 +10,6 @@
 
 #include "clipboard_store.h"
 #include "flutter_window.h"
-#include "flutter_window.h"
 #include "platform_channel.h"
 #include "screen_capture.h"
 #include "single_instance.h"
