@@ -191,9 +191,23 @@ class _RecoveryReasonBanner extends StatelessWidget {
             Expanded(
               child: Semantics(
                 liveRegion: true,
-                child: Text(
-                  copy.description,
-                  style: ui.style(ui.type.body, color: ink),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: KSpace.xs,
+                  children: [
+                    Text(
+                      copy.heading,
+                      key: const Key('unavailable-heading'),
+                      style: ui
+                          .style(ui.type.body, color: ink)
+                          .copyWith(fontWeight: KTypeTokens.semibold),
+                    ),
+                    Text(
+                      copy.description,
+                      style: ui.style(ui.type.caption, color: ink),
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -363,6 +363,10 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
           event,
           remoteTaskOpen: _coordinator.remoteTaskOpen,
           showCopyToast: _coordinator.shouldShowCopyToast(_activeWorkspace),
+          showingRecovery:
+              !_coordinator.isUnlocked &&
+              (_coordinator.access.recovery != null ||
+                  _coordinator.access.target?.unavailableReason != null),
         );
     }
   }

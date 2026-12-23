@@ -4,7 +4,15 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeva/pages/access_feedback.dart';
+import 'package:keeva/pages/access_recovery_card.dart';
+import 'package:keeva/pages/app_shell_feedback.dart';
+import 'package:keeva/pages/unlock_page.dart';
 import 'package:keeva/pages/workspace_reader_reveals.dart';
+import 'package:keeva/src/rust/api/access.dart';
+import 'package:keeva/src/rust/api/remote.dart';
+import 'package:keeva/src/rust/api/session_views.dart';
+import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/theme/theme.dart';
 import 'package:keeva/ui/glyphs.dart';
 import 'package:keeva/ui/ui.dart';
@@ -547,6 +555,111 @@ void main() {
       final a = await _renderWidgetPng(t, outlineKey);
       final b = await _renderWidgetPng(t, filledKey);
       expect(a, isNot(equals(b)), reason: '${pack.name} 图标包未收藏/已收藏星标渲染完全相同');
+    }
+  });
+
+  testWidgets('11. 不可用恢复态单卡展示且抑制重复错误提示与红点', (t) async {
+    const target = VaultSummary(
+      sourceKind: VaultSourceKindView.dropbox,
+      id: 'remote-offline',
+      displayName: 'keepass',
+      fileName: 'keepass.kdbx',
+      directory: '/vaults',
+      kdbxMinor: 1,
+      readOnly: true,
+      unavailableReason: UnavailableReasonView.networkUnavailable,
+      canRevealInFileManager: false,
+    );
+    for (final reason in UnavailableReasonView.values) {
+      expect(
+        accessToastText(
+          AccessIssue(serial: BigInt.one, kind: AccessIssueKind.unavailable),
+          null,
+          unavailableReason: reason,
+        ),
+        isNull,
+        reason: '$reason 已由恢复卡展示，不得重复弹 toast',
+      );
+    }
+
+    late BuildContext captured;
+    await t.pumpWidget(
+      _app(
+        home: KAmbientCanvas.settings(
+          child: Builder(
+            builder: (context) {
+              captured = context;
+              return UnlockPage(
+                view: AccessView(
+                  phase: AccessPhase.locked,
+                  target: target,
+                  recent: const [target],
+                  recovery: const AccessRecoveryView(
+                    reason: UnavailableReasonView.networkUnavailable,
+                    actions: [
+                      RecoveryActionView(
+                        kind: RecoveryActionKindView.retry(),
+                        enabled: true,
+                        isPrimary: true,
+                      ),
+                    ],
+                  ),
+                  actions: const [],
+                  autoQuickUnlockReady: false,
+                ),
+                skipSplashHold: true,
+                onIntent: (_) {},
+                onCreate: () {},
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    expect(find.byType(KStatusChip), findsNothing);
+    final trigger = t.widget<KSelectionTrigger>(
+      find.byKey(const Key('vault-trigger')),
+    );
+    expect(trigger.leadingTone, isNull, reason: '恢复卡已在下方展示，标题旁不得再加红点');
+    final card = find.byType(AccessRecoveryCard);
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.byKey(const Key('unavailable-heading')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.byKey(const Key('unavailable-reason')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('无法连接远端')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('请检查网络连接后重试')),
+      findsOneWidget,
+    );
+
+    for (final error in const [
+      RemoteErrorView.networkUnavailable,
+      RemoteErrorView.authExpired,
+    ]) {
+      showShellEventToast(
+        captured,
+        EventView.connectionFailed(error: error),
+        remoteTaskOpen: false,
+        showCopyToast: false,
+        showingRecovery: true,
+      );
+      await t.pump();
+      expect(find.byType(KStatusToast), findsNothing);
     }
   });
 }

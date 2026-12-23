@@ -123,11 +123,7 @@ String? accessToastText(
   AccessIssueKind.requiresPassword => '验证已通过，但无法打开密码库，请用主密码解锁',
   AccessIssueKind.differentFile => '所选文件与原密码库不一致',
   AccessIssueKind.open => errorText(issue.openError),
-  AccessIssueKind.unavailable => switch (unavailableReason) {
-    UnavailableReasonView.authExpired ||
-    UnavailableReasonView.networkUnavailable => null,
-    _ => kLostText,
-  },
+  AccessIssueKind.unavailable => unavailableReason != null ? null : kLostText,
   AccessIssueKind.saveFailed => '无法更新「最近打开」列表',
   AccessIssueKind.quick => switch (issue.quickError) {
     QuickUnlockErrorView.cancelled => null,
