@@ -129,7 +129,7 @@ fn unlocked_web_totp_fixture() -> (Fixture, String, String) {
         fixture.core.start(fixture.dir.path().into()),
         NOW,
     );
-    fixture.platform.next_open = Some(WEB_TOTP_VAULT.into());
+    fixture.platform.set_next_open(Some(WEB_TOTP_VAULT));
     drive(
         &fixture.core,
         &mut fixture.platform,
@@ -253,7 +253,7 @@ fn confirm_web_totp_create(fixture: &mut Fixture, session: &str, source_entry: &
         "source authentication must not release before publication"
     );
     assert!(
-        fixture.platform.file_bytes(WEB_TOTP_VAULT) == Some(original.as_slice()),
+        fixture.platform.file_bytes(WEB_TOTP_VAULT).as_deref() == Some(original.as_slice()),
         "source authentication must not write the database"
     );
     save.execute(fixture, replace);
@@ -285,7 +285,7 @@ fn confirm_web_totp_create(fixture: &mut Fixture, session: &str, source_entry: &
     let committed = entries(&fixture.core, session, &Scope::All).unwrap();
     assert!(committed.len() == 2 && committed.iter().any(|row| row.id == entry));
     let readback_verified =
-        fixture.platform.file_bytes(WEB_TOTP_VAULT) != Some(original.as_slice());
+        fixture.platform.file_bytes(WEB_TOTP_VAULT).as_deref() != Some(original.as_slice());
     assert!(
         readback_verified,
         "authenticated save must publish the new login"
@@ -478,7 +478,7 @@ fn confirm_web_passkey_create(fixture: &mut Fixture, session: &str) -> Value {
         "no registration before publication"
     );
     assert_eq!(
-        fixture.platform.file_bytes(WEB_TOTP_VAULT),
+        fixture.platform.file_bytes(WEB_TOTP_VAULT).as_deref(),
         Some(original.as_slice())
     );
     save.execute(fixture, replace);
@@ -505,10 +505,13 @@ fn confirm_web_passkey_create(fixture: &mut Fixture, session: &str) -> Value {
         entries(&fixture.core, session, &Scope::All).unwrap().len(),
         2
     );
-    let mut published = fixture.platform.file_bytes(WEB_TOTP_VAULT).unwrap();
+    let published = fixture.platform.file_bytes(WEB_TOTP_VAULT).unwrap();
     assert_ne!(published, original.as_slice());
-    let database =
-        Database::open(&mut published, DatabaseKey::new().with_password(PASSWORD)).unwrap();
+    let database = Database::open(
+        &mut published.as_slice(),
+        DatabaseKey::new().with_password(PASSWORD),
+    )
+    .unwrap();
     let root = database.root();
     assert!(root.entries().any(|entry| {
         keeva_core::passkey::read_summary(&entry)
