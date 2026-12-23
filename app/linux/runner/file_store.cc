@@ -779,17 +779,18 @@ bool OpenHttpOrHttpsUrl(std::string_view url) {
   return ok == TRUE;
 }
 
-std::optional<std::string> FirstDroppedRegularFile(const std::vector<std::string>& paths) {
+std::vector<std::string> DroppedRegularFiles(const std::vector<std::string>& paths) {
+  std::vector<std::string> out;
   for (const auto& path : paths) {
     if (!HasValidPathChars(path)) {
       continue;
     }
     struct stat st{};
     if (::lstat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode)) {
-      return path;
+      out.push_back(path);
     }
   }
-  return std::nullopt;
+  return out;
 }
 
 }  // namespace keeva::linux_host

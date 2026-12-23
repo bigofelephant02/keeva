@@ -3,7 +3,7 @@ project(KeevaNativeMessagingHost LANGUAGES CXX)
 
 add_executable(KeevaNativeMessagingHost
   "main.cc"
-  "../runner/local_ipc_transport.cc"
+  "local_ipc_transport.cc"
   "../runner/utils.cc"
 )
 

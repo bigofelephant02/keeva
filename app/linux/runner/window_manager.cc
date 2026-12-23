@@ -1,8 +1,10 @@
 #include "window_manager.h"
 
 #include <algorithm>
+#include <unordered_set>
 #include <utility>
 
+#include "rust_host.h"
 #include "secondary_window.h"
 
 namespace keeva::linux_host {
@@ -11,6 +13,20 @@ namespace {
 
 constexpr double kDefaultSecondaryWidth = 880.0;
 constexpr double kDefaultSecondaryHeight = 620.0;
+constexpr char kSettingsWindowId[] = "settings";
+
+const char* CloseScopeWire(uint32_t scope_code) {
+  switch (scope_code) {
+    case KEEVA_CLOSE_SCOPE_WINDOW:
+      return "window";
+    case KEEVA_CLOSE_SCOPE_PROCESS:
+      return "process";
+    case KEEVA_CLOSE_SCOPE_SECONDARY_WINDOW:
+      return "secondaryWindow";
+    default:
+      return "window";
+  }
+}
 
 }  // namespace
 
@@ -20,9 +36,11 @@ WindowManager::~WindowManager() {
   OnMainWindowDestroyed();
 }
 
-void WindowManager::SetMainHost(PlatformWindowHost* host, PlatformChannel* channel) {
+void WindowManager::SetMainHost(
+    PlatformWindowHost* host, PlatformChannel* channel, RustHost* rust_host) {
   main_host_ = host;
   main_channel_ = channel;
+  rust_host_ = rust_host;
 }
 
 void WindowManager::OnMainWindowDestroyed() {
@@ -31,7 +49,6 @@ void WindowManager::OnMainWindowDestroyed() {
   drain_waiters_.clear();
   close_prompt_in_flight_.clear();
   held_.RemoveAll();
-  termination_reply_ = nullptr;
 
   auto open = std::move(open_secondary_);
   auto draining = std::move(draining_secondary_);
@@ -39,6 +56,7 @@ void WindowManager::OnMainWindowDestroyed() {
   draining_secondary_.clear();
   main_host_ = nullptr;
   main_channel_ = nullptr;
+  rust_host_ = nullptr;
 
   for (auto& [_, win] : open) {
     win->Destroy();
@@ -57,9 +75,6 @@ void WindowManager::OnSecondaryWindowDestroyed(
     const std::string& id, SecondaryFlutterWindow* window) {
   held_.Remove(id);
   close_prompt_in_flight_.erase(id);
-  if (main_channel_ != nullptr) {
-    main_channel_->CancelSecondaryWindowDrain(id);
-  }
   auto open = open_secondary_.find(id);
   if (open != open_secondary_.end() && open->second.get() == window) {
     open_secondary_.erase(open);
@@ -92,11 +107,11 @@ std::optional<WindowChromeInsets> WindowManager::GetSecondaryChromeInsets(
 }
 
 void WindowManager::NotifySecondaryInsetsChanged(const std::string& id) {
-  if (auto insets = GetSecondaryChromeInsets(id)) {
-    if (main_channel_ != nullptr) {
-      main_channel_->EmitWindowInsetsChanged(id, *insets);
-    }
+  auto found = open_secondary_.find(id);
+  if (found == open_secondary_.end() || found->second->channel() == nullptr) {
+    return;
   }
+  found->second->channel()->EmitWindowInsetsChanged(id, found->second->ComputeChromeInsets());
 }
 
 bool WindowManager::StartSecondaryWindowDrag(const std::string& id) {
@@ -143,7 +158,7 @@ void WindowManager::OpenSecondaryWindow(
   if (!reply) {
     return;
   }
-  if (main_host_ == nullptr || main_host_->GetEngine() == nullptr || termination_draining_) {
+  if (main_host_ == nullptr || termination_draining_) {
     reply(std::nullopt, "failed");
     return;
   }
@@ -154,8 +169,8 @@ void WindowManager::OpenSecondaryWindow(
   auto existing = open_secondary_.find(spec.id);
   if (existing != open_secondary_.end()) {
     existing->second->Activate();
-    if (spec.argument.has_value() && main_channel_ != nullptr) {
-      main_channel_->DeliverWindowArgument(spec.id, *spec.argument);
+    if (spec.argument.has_value() && existing->second->channel() != nullptr) {
+      existing->second->channel()->DeliverWindowArgument(spec.id, *spec.argument);
     }
     reply(existing->second->view_id(), std::nullopt);
     return;
@@ -163,10 +178,29 @@ void WindowManager::OpenSecondaryWindow(
   OpenSecondaryWindowNow(std::move(spec), std::move(reply));
 }
 
+void WindowManager::OpenSettingsWindow(std::optional<std::string> argument) {
+  OpenWindowSpec spec;
+  spec.id = kSettingsWindowId;
+  spec.title = "Keeva";
+  spec.argument = std::move(argument);
+  spec.initial_width = kDefaultSecondaryWidth;
+  spec.initial_height = kDefaultSecondaryHeight;
+  OpenSecondaryWindow(
+      std::move(spec),
+      [](std::optional<int64_t>, std::optional<std::string>) {});
+}
+
 void WindowManager::OpenSecondaryWindowNow(
     OpenWindowSpec spec,
     std::function<void(std::optional<int64_t>, std::optional<std::string>)> reply) {
-  auto win = std::make_unique<SecondaryFlutterWindow>(main_host_->GetEngine(), spec.id, this);
+  RustHost* rust = rust_host_;
+  auto on_ui_attached = [rust](const std::string& win_id, bool attached) {
+    if (rust != nullptr) {
+      rust->SetUiAttached(win_id, attached);
+    }
+  };
+  auto win = std::make_unique<SecondaryFlutterWindow>(
+      spec.id, this, main_host_, std::move(on_ui_attached));
   const double width = spec.initial_width.value_or(kDefaultSecondaryWidth);
   const double height = spec.initial_height.value_or(kDefaultSecondaryHeight);
   if (!win->Create(spec.title, width, height, spec.min_width, spec.min_height, spec.background_argb)) {
@@ -175,32 +209,37 @@ void WindowManager::OpenSecondaryWindowNow(
   }
   const int64_t view_id = win->view_id();
   const std::string id = spec.id;
+  PlatformChannel* channel = win->channel();
   open_secondary_.emplace(id, std::move(win));
-  if (spec.argument.has_value() && main_channel_ != nullptr) {
-    main_channel_->DeliverWindowArgument(id, *spec.argument);
+  if (spec.argument.has_value() && channel != nullptr) {
+    channel->DeliverWindowArgument(id, *spec.argument);
   }
   reply(view_id, std::nullopt);
 }
 
 void WindowManager::RequestSecondaryClose(const std::string& id) {
-  if (main_channel_ == nullptr || open_secondary_.count(id) == 0 ||
-      close_prompt_in_flight_.count(id) != 0) {
+  auto it = open_secondary_.find(id);
+  if (it == open_secondary_.end() || close_prompt_in_flight_.count(id) != 0) {
+    return;
+  }
+  PlatformChannel* channel = it->second->channel();
+  if (channel == nullptr) {
+    DrainAndCloseSecondary(id, nullptr);
     return;
   }
   const std::string req_id = "sec-close-" + std::to_string(++close_request_counter_);
   close_prompt_in_flight_.emplace(id, req_id);
-  main_channel_->InvokeRequestClose(
+  channel->InvokeRequestClose(
       req_id, "secondaryWindow",
       [this, id, req_id](bool approved) {
-        auto it = close_prompt_in_flight_.find(id);
-        if (it != close_prompt_in_flight_.end() && it->second == req_id) {
-          close_prompt_in_flight_.erase(it);
+        auto found = close_prompt_in_flight_.find(id);
+        if (found != close_prompt_in_flight_.end() && found->second == req_id) {
+          close_prompt_in_flight_.erase(found);
         }
         if (approved) {
           DrainAndCloseSecondary(id, nullptr);
         }
-      },
-      id);
+      });
 }
 
 void WindowManager::DrainAndCloseSecondary(const std::string& id, std::function<void()> on_done) {
@@ -223,18 +262,18 @@ void WindowManager::DrainAndCloseSecondary(const std::string& id, std::function<
   }
   auto win = std::move(open->second);
   open_secondary_.erase(open);
-  const int64_t view_id = win->view_id();
+  PlatformChannel* channel = win->channel();
   win->Hide();
   draining_secondary_.emplace(id, std::move(win));
 
-  if (main_channel_ == nullptr) {
+  if (channel == nullptr) {
     auto it = draining_secondary_.find(id);
     if (it != draining_secondary_.end()) {
       it->second->CompleteApprovedClose();
     }
     return;
   }
-  main_channel_->BeginSecondaryWindowDrain(id, view_id, [this, id]() {
+  channel->BeginSecondaryWindowDrain(id, [this, id]() {
     auto it = draining_secondary_.find(id);
     if (it != draining_secondary_.end()) {
       it->second->CompleteApprovedClose();
@@ -273,11 +312,11 @@ void WindowManager::RestoreAllSecondaryWindows() {
   capture_hidden_ids_.clear();
 }
 
-void WindowManager::BeginMainCloseCoordination(const std::string& kind) {
-  if (main_channel_ == nullptr || termination_draining_) {
+void WindowManager::BeginMainCloseCoordination(uint32_t kind) {
+  if (rust_host_ == nullptr || termination_draining_) {
     return;
   }
-  main_channel_->BeginCloseCoordination(kind, OrderedSecondaryIds());
+  rust_host_->BeginCloseCoordination(kind, OrderedSecondaryIds());
 }
 
 std::vector<std::string> WindowManager::OrderedSecondaryIds() const {
@@ -292,21 +331,36 @@ std::vector<std::string> WindowManager::OrderedSecondaryIds() const {
 void WindowManager::PromptWindowClose(
     const std::string& request_id,
     const std::string& window_id,
-    const std::string& scope,
-    std::function<void(std::optional<bool>, std::optional<std::string>)> reply) {
-  if (!reply || main_channel_ == nullptr) {
-    if (reply) reply(std::nullopt, "failed");
-    return;
-  }
+    uint32_t scope_code) {
+  const char* scope = CloseScopeWire(scope_code);
   if (window_id == "main") {
+    if (main_channel_ == nullptr) {
+      if (rust_host_ != nullptr) {
+        rust_host_->ReportWindowCloseResult(request_id, true);
+      }
+      return;
+    }
     main_channel_->InvokeRequestClose(
         request_id, scope,
-        [reply = std::move(reply)](bool approved) { reply(approved, std::nullopt); });
+        [this, request_id](bool approved) {
+          if (rust_host_ != nullptr) {
+            rust_host_->ReportWindowCloseResult(request_id, approved);
+          }
+        });
     return;
   }
   auto it = open_secondary_.find(window_id);
   if (it == open_secondary_.end()) {
-    reply(true, std::nullopt);
+    if (rust_host_ != nullptr) {
+      rust_host_->ReportWindowCloseResult(request_id, true);
+    }
+    return;
+  }
+  PlatformChannel* channel = it->second->channel();
+  if (channel == nullptr) {
+    if (rust_host_ != nullptr) {
+      rust_host_->ReportWindowCloseResult(request_id, true);
+    }
     return;
   }
   const uintptr_t handle_key = reinterpret_cast<uintptr_t>(it->second.get());
@@ -314,26 +368,26 @@ void WindowManager::PromptWindowClose(
       request_id, window_id, handle_key,
       SecondaryWindowVisibility{it->second->is_visible(), it->second->is_minimized()});
   it->second->Activate();
-  main_channel_->InvokeRequestClose(
+  channel->InvokeRequestClose(
       request_id, scope,
-      [this, request_id, window_id, reply = std::move(reply)](bool approved) {
+      [this, request_id, window_id](bool approved) {
         held_.FinishPrompt(request_id, window_id, approved);
-        reply(approved, std::nullopt);
-      },
-      window_id);
+        if (rust_host_ != nullptr) {
+          rust_host_->ReportWindowCloseResult(request_id, approved);
+        }
+      });
 }
 
-std::optional<std::string> WindowManager::HideSecondaryWindow(const std::string& window_id) {
+void WindowManager::HideSecondaryWindow(const std::string& window_id) {
   auto it = open_secondary_.find(window_id);
   if (it == open_secondary_.end()) {
-    return std::nullopt;
+    return;
   }
   const uintptr_t handle_key = reinterpret_cast<uintptr_t>(it->second.get());
   held_.MarkHidden(
       window_id, handle_key,
       SecondaryWindowVisibility{it->second->is_visible(), it->second->is_minimized()});
   it->second->Hide();
-  return std::nullopt;
 }
 
 void WindowManager::RestoreSecondaryWindows(const std::vector<std::string>& window_ids) {
@@ -353,22 +407,29 @@ void WindowManager::RestoreSecondaryWindows(const std::vector<std::string>& wind
   }
 }
 
-void WindowManager::CompleteTermination(
-    const std::vector<std::string>& close_window_ids,
-    std::function<void(std::optional<std::string>)> reply) {
+void WindowManager::CompleteTermination(const std::vector<std::string>& close_window_ids) {
   if (termination_draining_) {
-    if (reply) reply("failed");
     return;
   }
   termination_draining_ = true;
-  termination_reply_ = std::move(reply);
   pending_termination_drains_ = 0;
 
+  std::unordered_set<std::string> seen;
   std::vector<std::string> targets;
-  for (const auto& id : close_window_ids) {
-    if (open_secondary_.count(id) != 0 || draining_secondary_.count(id) != 0) {
+  auto push_if_active = [&](const std::string& id) {
+    if ((open_secondary_.count(id) != 0 || draining_secondary_.count(id) != 0) &&
+        seen.insert(id).second) {
       targets.push_back(id);
     }
+  };
+  for (const auto& id : close_window_ids) {
+    push_if_active(id);
+  }
+  for (const auto& [id, _] : open_secondary_) {
+    push_if_active(id);
+  }
+  for (const auto& [id, _] : draining_secondary_) {
+    push_if_active(id);
   }
   if (targets.empty()) {
     FinishTermination();
@@ -390,21 +451,9 @@ void WindowManager::FinishOneTerminationDrain() {
 }
 
 void WindowManager::FinishTermination() {
-  auto reply = std::move(termination_reply_);
-  termination_reply_ = nullptr;
-  if (main_channel_ == nullptr) {
-    if (reply) reply(std::nullopt);
-    if (main_host_ != nullptr) {
-      main_host_->CompleteApprovedClose();
-    }
-    return;
+  if (main_host_ != nullptr) {
+    main_host_->CompleteApprovedClose();
   }
-  main_channel_->BeginWindowDrain("applicationWillTerminate", [this, reply = std::move(reply)]() {
-    if (reply) reply(std::nullopt);
-    if (main_host_ != nullptr) {
-      main_host_->CompleteApprovedClose();
-    }
-  });
 }
 
 }  // namespace keeva::linux_host

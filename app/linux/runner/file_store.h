@@ -90,7 +90,7 @@ FileResult<std::optional<SaveGrantInfo>> PickSaveFileDialog(
 FileResult<bool> RevealReferenceInFileManager(std::string_view reference);
 bool OpenHttpOrHttpsUrl(std::string_view url);
 
-std::optional<std::string> FirstDroppedRegularFile(const std::vector<std::string>& paths);
+std::vector<std::string> DroppedRegularFiles(const std::vector<std::string>& paths);
 
 }  // namespace keeva::linux_host
 

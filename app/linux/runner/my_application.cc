@@ -4,13 +4,18 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "clipboard_store.h"
 #include "file_store.h"
 #include "flutter/generated_plugin_registrant.h"
 #include "platform_channel.h"
+#include "rust_host.h"
+#include "secure_store.h"
 #include "system_events.h"
 #include "theme_sync.h"
 #include "tray_icon.h"
@@ -21,29 +26,100 @@
 
 namespace {
 
+using keeva::linux_host::ApplicationSupportDirectory;
 using keeva::linux_host::BeginWindowMoveDrag;
 using keeva::linux_host::ComputeGtkWindowChromeInsets;
 using keeva::linux_host::ConfigureFramelessWindow;
+using keeva::linux_host::DroppedFileHandles;
+using keeva::linux_host::DroppedRegularFiles;
 using keeva::linux_host::ExtractCallbackUriFromArgs;
 using keeva::linux_host::FilterOutCallbackUriArgs;
-using keeva::linux_host::FirstDroppedRegularFile;
+using keeva::linux_host::LinuxClipboardStore;
+using keeva::linux_host::LinuxSecureStore;
 using keeva::linux_host::LinuxThemeSync;
 using keeva::linux_host::PlatformChannel;
 using keeva::linux_host::PlatformWindowHost;
 using keeva::linux_host::RegisterChromeWindow;
+using keeva::linux_host::RustHost;
+using keeva::linux_host::RustHostServices;
+using keeva::linux_host::SaveGrantStore;
 using keeva::linux_host::SecureWipe;
 using keeva::linux_host::SystemEventMonitor;
 using keeva::linux_host::TrayIconController;
-using keeva::linux_host::TrayItemPresentation;
 using keeva::linux_host::UnregisterChromeWindow;
 using keeva::linux_host::WebAuthController;
-using keeva::linux_host::WebAuthOutcome;
 using keeva::linux_host::WindowChromeInsets;
 using keeva::linux_host::WindowManager;
 
+std::string NormalizeLocaleTag(std::string_view raw) {
+  std::string out(raw);
+  if (const size_t dot = out.find('.'); dot != std::string::npos) {
+    out.resize(dot);
+  }
+  if (const size_t at = out.find('@'); at != std::string::npos) {
+    out.resize(at);
+  }
+  std::replace(out.begin(), out.end(), '_', '-');
+  if (out.empty() || out == "C" || out == "POSIX") {
+    return "";
+  }
+  return out;
+}
+
+std::string ResolveOsLocale() {
+  for (const char* var : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+    if (const char* val = ::getenv(var)) {
+      auto normalized = NormalizeLocaleTag(val);
+      if (!normalized.empty()) {
+        return normalized;
+      }
+    }
+  }
+  const gchar* const* langs = g_get_language_names();
+  if (langs != nullptr) {
+    for (const gchar* const* it = langs; *it != nullptr; ++it) {
+      auto normalized = NormalizeLocaleTag(*it);
+      if (!normalized.empty()) {
+        return normalized;
+      }
+    }
+  }
+  return "en";
+}
+
+struct AppServices {
+  std::shared_ptr<DroppedFileHandles> drops = std::make_shared<DroppedFileHandles>();
+  std::shared_ptr<SaveGrantStore> grants = std::make_shared<SaveGrantStore>();
+  std::shared_ptr<LinuxSecureStore> secure_store = LinuxSecureStore::CreateDefault();
+  std::unique_ptr<LinuxClipboardStore> clipboard = std::make_unique<LinuxClipboardStore>();
+  TrayIconController tray;
+  WebAuthController web_auth;
+  SystemEventMonitor system_events;
+  WindowManager window_manager;
+  RustHost rust_host;
+  guint web_auth_timer_id = 0;
+
+  void StopWebAuthTimer() {
+    if (web_auth_timer_id != 0) {
+      g_source_remove(web_auth_timer_id);
+      web_auth_timer_id = 0;
+    }
+  }
+
+  static gboolean OnWebAuthTimeout(gpointer user_data) {
+    auto* self = static_cast<AppServices*>(user_data);
+    if (self != nullptr) {
+      self->web_auth_timer_id = 0;
+      self->web_auth.OnTimeout();
+    }
+    return G_SOURCE_REMOVE;
+  }
+};
+
 class LinuxMainHost final : public PlatformWindowHost {
  public:
-  explicit LinuxMainHost(MyApplication* app) : app_(app) {}
+  LinuxMainHost(MyApplication* app, AppServices* services)
+      : app_(app), services_(services) {}
 
   GtkWindow* GetWindow() const override { return window_; }
   FlEngine* GetEngine() const override { return engine_; }
@@ -54,9 +130,6 @@ class LinuxMainHost final : public PlatformWindowHost {
     view_ = view;
   }
 
-  void SetChannel(PlatformChannel* channel) { channel_ = channel; }
-  void SetWindowManager(WindowManager* manager) { manager_ = manager; }
-
   void ActivateMainWindow() override {
     if (window_ != nullptr) {
       gtk_window_deiconify(window_);
@@ -66,7 +139,10 @@ class LinuxMainHost final : public PlatformWindowHost {
   }
 
   void HideMainWindow() override {
-    CancelActiveWebAuth();
+    if (services_ != nullptr) {
+      services_->web_auth.CancelActive();
+      services_->StopWebAuthTimer();
+    }
     if (window_ != nullptr) {
       gtk_widget_hide(GTK_WIDGET(window_));
     }
@@ -79,8 +155,8 @@ class LinuxMainHost final : public PlatformWindowHost {
         gtk_widget_hide(GTK_WIDGET(window_));
       }
     }
-    if (manager_ != nullptr) {
-      manager_->HideAllSecondaryWindows();
+    if (services_ != nullptr) {
+      services_->window_manager.HideAllSecondaryWindows();
     }
     if (GdkDisplay* display = gdk_display_get_default()) {
       gdk_display_flush(display);
@@ -116,8 +192,8 @@ class LinuxMainHost final : public PlatformWindowHost {
       return true;
     }
     if (action == "close") {
-      if (manager_ != nullptr) {
-        manager_->BeginMainCloseCoordination("window");
+      if (services_ != nullptr) {
+        services_->window_manager.BeginMainCloseCoordination(KEEVA_CLOSE_KIND_WINDOW);
       }
       return true;
     }
@@ -130,8 +206,8 @@ class LinuxMainHost final : public PlatformWindowHost {
       gtk_window_present(window_);
     }
     main_was_visible_ = false;
-    if (manager_ != nullptr) {
-      manager_->RestoreAllSecondaryWindows();
+    if (services_ != nullptr) {
+      services_->window_manager.RestoreAllSecondaryWindows();
     }
   }
 
@@ -155,83 +231,20 @@ class LinuxMainHost final : public PlatformWindowHost {
     }
   }
 
-  void CompleteApprovedClose() override {
-    closing_approved_ = true;
-    g_application_quit(G_APPLICATION(app_));
-  }
+  void CompleteApprovedClose() override;
 
-  bool SetStatusItem(std::optional<TrayItemPresentation> presentation) override {
-    return tray_.SetPresentation(std::move(presentation));
+  WindowManager* GetWindowManager() const override {
+    return services_ != nullptr ? &services_->window_manager : nullptr;
   }
-
-  void AttachTrayAndTimers() {
-    tray_.Attach(
-        [this](const std::string& reference) {
-          if (channel_ != nullptr) {
-            channel_->EmitMenuSelected(reference);
-          }
-        },
-        [this]() { return channel_ == nullptr || channel_->IsUiBlockedForTray(); });
-    web_auth_.AttachTimers(
-        [this](uint32_t timeout_ms) {
-          StopWebAuthTimer();
-          web_auth_timer_ = g_timeout_add(timeout_ms, OnWebAuthTimeout, this);
-        },
-        [this]() { StopWebAuthTimer(); });
-  }
-
-  void StartWebAuth(
-      std::string_view auth_url,
-      std::string_view callback_scheme,
-      std::function<void(WebAuthOutcome)> completion) override {
-    web_auth_.Start(auth_url, callback_scheme, std::move(completion));
-  }
-
-  void CancelActiveWebAuth() override {
-    web_auth_.CancelActive();
-    StopWebAuthTimer();
-  }
-
-  bool HandleWebAuthCallback(std::string uri) {
-    return web_auth_.HandleCallbackUri(std::move(uri));
-  }
-
-  WindowManager* GetWindowManager() const override { return manager_; }
 
   bool closing_approved() const { return closing_approved_; }
 
-  void Shutdown() {
-    StopWebAuthTimer();
-    web_auth_.CancelActive();
-    tray_.Remove();
-  }
-
  private:
-  static gboolean OnWebAuthTimeout(gpointer user_data) {
-    auto* self = static_cast<LinuxMainHost*>(user_data);
-    if (self != nullptr) {
-      self->web_auth_timer_ = 0;
-      self->web_auth_.OnTimeout();
-    }
-    return G_SOURCE_REMOVE;
-  }
-
-  void StopWebAuthTimer() {
-    if (web_auth_timer_ != 0) {
-      g_source_remove(web_auth_timer_);
-      web_auth_timer_ = 0;
-    }
-  }
-
   MyApplication* app_ = nullptr;
+  AppServices* services_ = nullptr;
   GtkWindow* window_ = nullptr;
   FlEngine* engine_ = nullptr;
   FlView* view_ = nullptr;
-  PlatformChannel* channel_ = nullptr;
-  WindowManager* manager_ = nullptr;
-  TrayIconController tray_;
-  WebAuthController web_auth_;
-  guint web_auth_timer_ = 0;
   bool main_was_visible_ = false;
   bool closing_approved_ = false;
 };
@@ -241,39 +254,102 @@ class LinuxMainHost final : public PlatformWindowHost {
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  AppServices* services;
   LinuxMainHost* host;
-  WindowManager* window_manager;
   PlatformChannel* platform_channel;
-  SystemEventMonitor* system_events;
   LinuxThemeSync* theme_sync;
   GtkWindow* main_window;
   WindowChromeInsets last_main_insets;
   gboolean has_last_main_insets;
+  gboolean app_held;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+static void release_app_hold(MyApplication* self) {
+  if (self != nullptr && self->app_held) {
+    self->app_held = FALSE;
+    g_application_release(G_APPLICATION(self));
+  }
+}
+
+void LinuxMainHost::CompleteApprovedClose() {
+  closing_approved_ = true;
+  release_app_hold(app_);
+  g_application_quit(G_APPLICATION(app_));
+}
+
+static void ensure_services_started(MyApplication* self) {
+  if (self->services != nullptr) {
+    return;
+  }
+  self->services = new AppServices();
+  self->host = new LinuxMainHost(self, self->services);
+
+  g_application_hold(G_APPLICATION(self));
+  self->app_held = TRUE;
+
+  auto* services = self->services;
+  services->tray.Attach(
+      [services](const std::string& reference) {
+        services->rust_host.ExecuteStatusAction(reference);
+      },
+      [services]() {
+        return services->rust_host.IsUiBlockedForModal() ||
+               services->window_manager.IsTerminationDraining();
+      });
+
+  services->web_auth.AttachTimers(
+      [services](uint32_t timeout_ms) {
+        services->StopWebAuthTimer();
+        services->web_auth_timer_id =
+            g_timeout_add(timeout_ms, AppServices::OnWebAuthTimeout, services);
+      },
+      [services]() { services->StopWebAuthTimer(); });
+
+  services->system_events.Start([services](std::string_view event_name) {
+    services->rust_host.ReportSystemEvent(event_name);
+  });
+
+  RustHostServices host_services;
+  host_services.window_host = self->host;
+  host_services.window_manager = &services->window_manager;
+  host_services.tray = &services->tray;
+  host_services.web_auth = &services->web_auth;
+  host_services.clipboard = services->clipboard.get();
+  host_services.secure_store = services->secure_store;
+  host_services.drops = services->drops;
+  host_services.grants = services->grants;
+
+  auto support_res = ApplicationSupportDirectory();
+  const std::string support_dir = support_res.ok() ? *support_res.value : std::string();
+  const std::string locale = ResolveOsLocale();
+  if (!services->rust_host.LoadAndInit(host_services, support_dir, locale)) {
+    g_warning("Failed to initialize Keeva Rust host runtime.");
+  }
+}
 
 static gboolean on_main_delete_event(GtkWidget*, GdkEvent*, gpointer user_data) {
   auto* self = MY_APPLICATION(user_data);
   if (self->host != nullptr && self->host->closing_approved()) {
     return FALSE;
   }
-  if (self->window_manager != nullptr) {
-    self->window_manager->BeginMainCloseCoordination("window");
+  if (self->services != nullptr) {
+    self->services->window_manager.BeginMainCloseCoordination(KEEVA_CLOSE_KIND_WINDOW);
   }
   return TRUE;
 }
 
 static void on_main_active_changed(GObject* obj, GParamSpec*, gpointer user_data) {
   auto* self = MY_APPLICATION(user_data);
-  if (self->platform_channel == nullptr) {
+  if (self->services == nullptr) {
     return;
   }
   const gboolean active = gtk_window_is_active(GTK_WINDOW(obj));
   if (active && !gtk_widget_get_visible(GTK_WIDGET(obj))) {
     return;
   }
-  self->platform_channel->EmitSystemEvent(active ? "appActivated" : "appDeactivated");
+  self->services->rust_host.ReportSystemEvent(active ? "appActivated" : "appDeactivated");
 }
 
 static void emit_main_insets_if_changed(MyApplication* self) {
@@ -315,7 +391,7 @@ static void on_drag_data_received(
   auto* self = MY_APPLICATION(user_data);
   gchar** uris = gtk_selection_data_get_uris(selection_data);
   bool accepted = false;
-  if (uris != nullptr) {
+  if (uris != nullptr && self->services != nullptr && self->services->drops) {
     std::vector<std::string> paths;
     for (gchar** it = uris; *it != nullptr; ++it) {
       gchar* filename = g_filename_from_uri(*it, nullptr, nullptr);
@@ -325,18 +401,29 @@ static void on_drag_data_received(
       }
     }
     g_strfreev(uris);
-    if (auto dropped = FirstDroppedRegularFile(paths)) {
-      if (self->platform_channel != nullptr) {
-        self->platform_channel->ReceiveFileDrop(std::move(*dropped));
-        accepted = true;
+    const auto dropped_paths = DroppedRegularFiles(paths);
+    for (const auto& path : dropped_paths) {
+      auto handle = self->services->drops->RegisterDrop(path);
+      if (!handle.ok()) {
+        continue;
+      }
+      accepted = true;
+      if (self->platform_channel != nullptr && self->platform_channel->IsEventListening()) {
+        self->platform_channel->EmitFileDropped(*handle.value);
+      } else {
+        self->services->rust_host.FileDropped(*handle.value);
       }
     }
+  } else if (uris != nullptr) {
+    g_strfreev(uris);
   }
   gtk_drag_finish(context, accepted ? TRUE : FALSE, FALSE, time);
 }
 
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+  ensure_services_started(self);
+
   if (self->main_window != nullptr) {
     self->host->ActivateMainWindow();
     return;
@@ -358,21 +445,17 @@ static void my_application_activate(GApplication* application) {
   FlEngine* engine = fl_view_get_engine(view);
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
-  self->host = new LinuxMainHost(self);
-  self->window_manager = new WindowManager();
-  self->platform_channel = new PlatformChannel(fl_engine_get_binary_messenger(engine), self->host);
+  auto* services = self->services;
+  self->platform_channel = new PlatformChannel(
+      fl_engine_get_binary_messenger(engine),
+      self->host,
+      "main",
+      [services](const std::string& window_id, bool attached) {
+        services->rust_host.SetUiAttached(window_id, attached);
+      });
   self->host->SetHandles(window, engine, view);
-  self->host->SetChannel(self->platform_channel);
-  self->host->SetWindowManager(self->window_manager);
-  self->host->AttachTrayAndTimers();
-  self->window_manager->SetMainHost(self->host, self->platform_channel);
-
-  self->system_events = new SystemEventMonitor();
-  self->system_events->Start([self](std::string_view event_name) {
-    if (self->platform_channel != nullptr) {
-      self->platform_channel->EmitSystemEvent(event_name);
-    }
-  });
+  services->window_manager.SetMainHost(
+      self->host, self->platform_channel, &services->rust_host);
 
   GtkTargetEntry drop_targets[] = {{const_cast<gchar*>("text/uri-list"), 0, 0}};
   gtk_drag_dest_set(GTK_WIDGET(window), GTK_DEST_DEFAULT_ALL, drop_targets, 1, GDK_ACTION_COPY);
@@ -419,8 +502,8 @@ static gint my_application_command_line(
   raw_args.clear();
 
   if (self->main_window != nullptr) {
-    if (callback_uri.has_value()) {
-      self->host->HandleWebAuthCallback(std::move(*callback_uri));
+    if (callback_uri.has_value() && self->services != nullptr) {
+      self->services->web_auth.HandleCallbackUri(std::move(*callback_uri));
     }
     self->host->ActivateMainWindow();
     return 0;
@@ -448,24 +531,24 @@ static void my_application_dispose(GObject* object) {
   if (self->main_window != nullptr) {
     UnregisterChromeWindow(self->main_window);
   }
-  if (self->system_events != nullptr) {
-    self->system_events->Stop();
-    delete self->system_events;
-    self->system_events = nullptr;
-  }
-  if (self->host != nullptr) {
-    self->host->Shutdown();
-  }
-  if (self->window_manager != nullptr) {
-    self->window_manager->OnMainWindowDestroyed();
+  if (self->services != nullptr) {
+    self->services->system_events.Stop();
+    self->services->StopWebAuthTimer();
+    self->services->web_auth.CancelActive();
+    self->services->tray.Remove();
+    self->services->window_manager.OnMainWindowDestroyed();
   }
   if (self->platform_channel != nullptr) {
     self->platform_channel->Shutdown();
     delete self->platform_channel;
     self->platform_channel = nullptr;
   }
-  delete self->window_manager;
-  self->window_manager = nullptr;
+  if (self->services != nullptr) {
+    self->services->rust_host.Shutdown();
+    delete self->services;
+    self->services = nullptr;
+  }
+  release_app_hold(self);
   delete self->host;
   self->host = nullptr;
   self->main_window = nullptr;
