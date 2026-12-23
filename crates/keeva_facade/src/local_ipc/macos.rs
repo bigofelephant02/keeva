@@ -32,7 +32,7 @@ const CS_RUNTIME_STATIC: u32 = 0x0001_0000;
 const CS_DEBUGGED: u32 = 0x1000_0000;
 const CS_DYNAMIC_RUNTIME: u32 = 0x0001_0000;
 const K_SEC_CS_SIGNING_INFORMATION: u32 = 1 << 1;
-const K_SEC_CS_DYNAMIC_INFORMATION: u32 = 1 << 2;
+const K_SEC_CS_DYNAMIC_INFORMATION: u32 = 1 << 3;
 const K_CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
 const ERR_SEC_SUCCESS: i32 = 0;
 
@@ -289,6 +289,9 @@ fn cf_entitlements_dict(ptr: *const c_void) -> Option<Vec<(String, bool)>> {
         return None;
     }
     let n = count as usize;
+    if n == 0 {
+        return Some(Vec::new());
+    }
     let mut keys = vec![ptr::null(); n];
     let mut values = vec![ptr::null(); n];
     unsafe { CFDictionaryGetKeysAndValues(ptr, keys.as_mut_ptr(), values.as_mut_ptr()) };
@@ -1332,6 +1335,51 @@ mod tests {
             Some(&debug_helper),
             true
         ));
+    }
+
+    #[test]
+    fn dynamic_signing_information_reports_code_status() {
+        let mut self_code: *const c_void = ptr::null();
+        assert_eq!(
+            unsafe { SecCodeCopySelf(0, &mut self_code) },
+            ERR_SEC_SUCCESS
+        );
+        let self_code = CfRef::from_create(self_code).unwrap();
+
+        let mut info_ptr: *const c_void = ptr::null();
+        assert_eq!(
+            unsafe {
+                SecCodeCopySigningInformation(
+                    self_code.as_ptr(),
+                    K_SEC_CS_DYNAMIC_INFORMATION,
+                    &mut info_ptr,
+                )
+            },
+            ERR_SEC_SUCCESS
+        );
+        let info = CfRef::from_create(info_ptr).unwrap();
+        let status =
+            cf_number_u32(unsafe { CFDictionaryGetValue(info.as_ptr(), kSecCodeInfoStatus) });
+        assert!(
+            matches!(status, Some(code) if code != 0),
+            "expected non-zero kSecCodeInfoStatus, got {status:?}"
+        );
+    }
+
+    #[test]
+    fn empty_entitlements_dict_returns_empty_vec() {
+        let empty = CfRef::from_create(unsafe {
+            CFDictionaryCreate(
+                ptr::null(),
+                ptr::null(),
+                ptr::null(),
+                0,
+                &kCFTypeDictionaryKeyCallBacks,
+                &kCFTypeDictionaryValueCallBacks,
+            )
+        })
+        .unwrap();
+        assert_eq!(cf_entitlements_dict(empty.as_ptr()), Some(Vec::new()));
     }
 
     #[test]
