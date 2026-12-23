@@ -393,14 +393,14 @@ fn menu_projection_does_not_expose_save_block_reload() {
 }
 
 #[test]
-fn approved_main_close_locks_before_hiding_and_reopen_only_activates() {
+fn approved_main_close_keeps_vault_unlocked_and_reopen_only_activates() {
     let core = crate::session::tests::unlocked(0);
     let CloseReply::Allow(reply) = core.request_close("main-close".into(), CloseScope::Window)
     else {
         panic!("expected approval")
     };
     assert!(matches!(reply.effects.last(), Some(Effect::HideWindow)));
-    assert!(core.workspace_start(1).is_err());
+    assert!(core.workspace_start(1).is_ok());
     let context = Context {
         window: "background".into(),
         ..Default::default()
@@ -417,13 +417,12 @@ fn approved_main_close_locks_before_hiding_and_reopen_only_activates() {
 }
 
 #[test]
-fn closing_welcome_clears_the_form_and_quit_waits_for_shutdown() {
-    use crate::{Event, LockReason};
+fn closing_welcome_hides_without_emitting_lock_and_quit_waits_for_shutdown() {
     let core = Core::new();
     let CloseReply::Allow(reply) = core.request_close("welcome".into(), CloseScope::Window) else {
         panic!("welcome close")
     };
-    assert_eq!(reply.events, [Event::Locked(LockReason::Manual)]);
+    assert!(reply.events.is_empty());
     assert!(matches!(reply.effects.last(), Some(Effect::HideWindow)));
     let context = main_window();
     let menu = core.menu_snapshot(context.clone());

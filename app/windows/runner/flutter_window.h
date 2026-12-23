@@ -26,6 +26,7 @@ class FlutterWindow : public Win32Window, public keeva::win::PlatformWindowHost 
   virtual ~FlutterWindow();
 
   keeva::win::PlatformChannel* channel() const { return platform_channel_.get(); }
+  void SuppressNextFrameShow();
   void CompleteApprovedClose() { AllowCloseAndDestroy(); }
 
   HWND GetWindowHandle() const override;

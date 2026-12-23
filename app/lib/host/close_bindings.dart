@@ -38,6 +38,15 @@ void attachMainCloseHandler({
       return runCloseRequest != null ? runCloseRequest(run) : run();
     },
     onWindowWillClose: (_) async {
+      // Unmount synchronously so widgets/controllers release subscriptions before engine shutdown.
+      final binding = WidgetsBinding.instance;
+      final root = binding.rootElement;
+      if (root != null) {
+        binding.attachToBuildOwner(const RootWidget());
+        root.owner!
+          ..buildScope(root)
+          ..finalizeTree();
+      }
       await host.drain();
       host.dispose();
       return true;

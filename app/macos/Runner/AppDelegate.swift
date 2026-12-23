@@ -5,8 +5,9 @@ import FlutterMacOS
 class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   private enum Termination { case running, draining, ready }
   private var termination = Termination.running
-  private var isMainWindowHiddenInTray = false
-  // FlutterAppDelegate exposes a weak nib outlet. Keep the resident engine while its window is hidden.
+  private var engineLifecycle = MainEngineLifecycle()
+  private var mainTeardownGroup: DispatchGroup?
+  // Hold the active main window while attached; cleared during headless Option C teardown.
   private var residentWindow: MainFlutterWindow?
   private var statusItem: NSStatusItem?
   private var statusPresentation: StatusItemPresentation?
@@ -29,6 +30,9 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   override func applicationWillFinishLaunching(_ notification: Notification) {
     super.applicationWillFinishLaunching(notification)
     residentWindow = mainFlutterWindow as? MainFlutterWindow
+    if residentWindow?.engine != nil {
+      _ = engineLifecycle.adoptRunningEngine()
+    }
     NotificationCenter.default.addObserver(
       self,
       selector: #selector(windowDidBecomeKey(_:)),
@@ -134,22 +138,105 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   }
 
   func activateMainWindow() -> Bool {
-    guard let window = residentWindow ?? mainFlutterWindow else { return false }
-    isMainWindowHiddenInTray = false
-    (window as? MainFlutterWindow)?.revealForActivation()
+    guard termination == .running else { return false }
+    switch engineLifecycle.requestStart() {
+    case .start(let generation):
+      return startMainWindow(generation: generation)
+    case .revealExisting:
+      guard let window = residentWindow else { return false }
+      window.revealForActivation()
+      window.activate()
+      return true
+    case .queuedBehindTeardown:
+      return true
+    case .ignoredTerminating:
+      return false
+    }
+  }
+
+  private func startMainWindow(generation: UInt64) -> Bool {
+    guard let window = MainFlutterWindow.makeProgrammatic() else {
+      handleTeardownCompletion(engineLifecycle.abortStart(generation: generation))
+      return false
+    }
+    residentWindow = window
+    _ = engineLifecycle.markRunning(generation: generation)
     window.activate()
+    refreshMenus()
     return true
   }
 
   func hideMainWindow() -> Bool {
-    guard let main = residentWindow ?? (mainFlutterWindow as? MainFlutterWindow) else {
-      return false
+    switch engineLifecycle.requestTeardown() {
+    case .alreadyHeadless, .alreadyDraining:
+      return true
+    case .begin(let generation):
+      guard let main = residentWindow else {
+        handleTeardownCompletion(engineLifecycle.finishTeardown(generation: generation))
+        return true
+      }
+      // Step 1: cancel pending reveal and window-scoped operations while keeping Touch ID memory.
+      main.cancelStartupRevealForHide()
+      KeevaHostBridge.shared.cancelWindowOperations(closingStore: false)
+      // Step 2: persist frame and detach SecureKeyboardGuard before dropping window reference.
+      main.saveFrame(usingName: main.frameAutosaveName)
+      main.setFrameAutosaveName("")
+      SecureKeyboardGuard.shared.detach(main)
+      // Steps 3-4: hide immediately and detach FlutterView to stop CVDisplayLink before engine shutdown.
+      main.orderOut(nil)
+      main.contentViewController = nil
+      main.delegate = nil
+      main.unregisterDraggedTypes()
+      let platform = main.platform
+      let engine = main.takeEngineForTeardown()
+      if residentWindow === main {
+        residentWindow = nil
+      }
+      refreshMenus()
+
+      let group = DispatchGroup()
+      group.enter()
+      mainTeardownGroup = group
+      let finalize: () -> Void = { [weak self] in
+        // Step 6: clear viewController and shut down engine once on the next main run-loop turn.
+        DispatchQueue.main.async {
+          if let engine {
+            engine.viewController = nil
+            engine.shutDownEngine()
+          }
+          guard let self else {
+            group.leave()
+            return
+          }
+          if self.mainTeardownGroup === group {
+            self.mainTeardownGroup = nil
+          }
+          let completion = self.engineLifecycle.finishTeardown(generation: generation)
+          group.leave()
+          self.handleTeardownCompletion(completion)
+        }
+      }
+      if let platform {
+        // Steps 2-3: synchronous Dart unmount + drain, detach security/handlers, setUIAttached(false).
+        platform.prepareToClose(completion: finalize)
+      } else {
+        KeevaHostBridge.shared.setUIAttached(windowId: "main", attached: false)
+        finalize()
+      }
+      return true
     }
-    KeevaHostBridge.shared.cancelWindowOperations()
-    isMainWindowHiddenInTray = true
-    main.cancelStartupRevealForHide()
-    main.orderOut(nil)
-    return true
+  }
+
+  private func handleTeardownCompletion(_ completion: MainEngineLifecycle.TeardownCompletion) {
+    switch completion {
+    case .idle, .ignoredStale:
+      break
+    case .restart(let generation):
+      guard termination == .running else { return }
+      _ = startMainWindow(generation: generation)
+    case .terminate:
+      break
+    }
   }
 
   override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -186,8 +273,12 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
       return
     }
     if windowId == "main" {
+      if engineLifecycle.isHeadless || engineLifecycle.isDraining {
+        completion(true)
+        return
+      }
       guard let main = residentWindow, let channel = main.platform else {
-        completion(false)
+        completion(true)
         return
       }
       channel.requestClose(id: requestId, scope: scope) { outcome in
@@ -220,10 +311,44 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   func completeTermination(closeWindowIds: [String]) {
     guard termination == .running else { return }
     termination = .draining
+    _ = engineLifecycle.requestTermination()
     ChildWindows.beginTerminationDraining()
-    mainPlatform?.detachForShutdown()
     KeevaHostBridge.shared.cancelWindowOperations(closingStore: true)
+
     let draining = DispatchGroup()
+    if let pendingMain = mainTeardownGroup {
+      draining.enter()
+      pendingMain.notify(queue: .main) { draining.leave() }
+    } else if let main = residentWindow {
+      let closingGen: UInt64?
+      if case .begin(let gen) = engineLifecycle.requestTeardown() {
+        closingGen = gen
+      } else {
+        closingGen = nil
+      }
+      main.cancelStartupRevealForHide()
+      main.saveFrame(usingName: main.frameAutosaveName)
+      main.setFrameAutosaveName("")
+      main.platform?.detachForShutdown()
+      main.orderOut(nil)
+      main.contentViewController = nil
+      main.delegate = nil
+      main.unregisterDraggedTypes()
+      let engine = main.takeEngineForTeardown()
+      residentWindow = nil
+      draining.enter()
+      DispatchQueue.main.async {
+        if let engine {
+          engine.viewController = nil
+          engine.shutDownEngine()
+        }
+        if let closingGen {
+          _ = self.engineLifecycle.finishTeardown(generation: closingGen)
+        }
+        draining.leave()
+      }
+    }
+
     draining.enter()
     ChildWindows.closeWindows(ids: closeWindowIds) { draining.leave() }
     draining.notify(queue: .main) {

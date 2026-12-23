@@ -116,6 +116,12 @@ struct AppServices {
   }
 };
 
+enum class MainEngineState { kHeadless, kRunning, kDraining };
+
+static void activate_main_window_from_host(MyApplication* self);
+static void hide_main_window_from_host(MyApplication* self);
+static void disconnect_main_window_signals(MyApplication* self);
+
 class LinuxMainHost final : public PlatformWindowHost {
  public:
   LinuxMainHost(MyApplication* app, AppServices* services)
@@ -123,6 +129,7 @@ class LinuxMainHost final : public PlatformWindowHost {
 
   GtkWindow* GetWindow() const override { return window_; }
   FlEngine* GetEngine() const override { return engine_; }
+  FlView* GetView() const { return view_; }
 
   void SetHandles(GtkWindow* window, FlEngine* engine, FlView* view) {
     window_ = window;
@@ -131,21 +138,11 @@ class LinuxMainHost final : public PlatformWindowHost {
   }
 
   void ActivateMainWindow() override {
-    if (window_ != nullptr) {
-      gtk_window_deiconify(window_);
-      gtk_widget_show(GTK_WIDGET(window_));
-      gtk_window_present(window_);
-    }
+    activate_main_window_from_host(app_);
   }
 
   void HideMainWindow() override {
-    if (services_ != nullptr) {
-      services_->web_auth.CancelActive();
-      services_->StopWebAuthTimer();
-    }
-    if (window_ != nullptr) {
-      gtk_widget_hide(GTK_WIDGET(window_));
-    }
+    hide_main_window_from_host(app_);
   }
 
   void HideAllWindowsForCapture() override {
@@ -259,6 +256,16 @@ struct _MyApplication {
   PlatformChannel* platform_channel;
   LinuxThemeSync* theme_sync;
   GtkWindow* main_window;
+  FlView* main_view;
+  MainEngineState main_engine_state;
+  guint64 main_engine_generation;
+  gboolean pending_main_activate;
+  gboolean termination_draining;
+  gulong main_drag_signal_id;
+  gulong main_delete_signal_id;
+  gulong main_active_signal_id;
+  gulong main_state_signal_id;
+  gulong main_size_allocate_signal_id;
   WindowChromeInsets last_main_insets;
   gboolean has_last_main_insets;
   gboolean app_held;
@@ -273,8 +280,35 @@ static void release_app_hold(MyApplication* self) {
   }
 }
 
+static void disconnect_main_window_signals(MyApplication* self) {
+  if (self == nullptr) {
+    return;
+  }
+  if (self->main_window != nullptr) {
+    for (gulong* id : {
+             &self->main_drag_signal_id,
+             &self->main_delete_signal_id,
+             &self->main_active_signal_id,
+             &self->main_state_signal_id,
+         }) {
+      if (*id != 0) {
+        g_signal_handler_disconnect(self->main_window, *id);
+        *id = 0;
+      }
+    }
+  }
+  if (self->main_view != nullptr && self->main_size_allocate_signal_id != 0) {
+    g_signal_handler_disconnect(self->main_view, self->main_size_allocate_signal_id);
+    self->main_size_allocate_signal_id = 0;
+  }
+}
+
 void LinuxMainHost::CompleteApprovedClose() {
   closing_approved_ = true;
+  if (app_ != nullptr) {
+    app_->termination_draining = TRUE;
+    app_->pending_main_activate = FALSE;
+  }
   release_app_hold(app_);
   g_application_quit(G_APPLICATION(app_));
 }
@@ -420,12 +454,118 @@ static void on_drag_data_received(
   gtk_drag_finish(context, accepted ? TRUE : FALSE, FALSE, time);
 }
 
+static void my_application_activate(GApplication* application);
+
+struct MainTeardownTask {
+  MyApplication* app;
+  guint64 generation;
+};
+
+static gboolean finish_main_window_teardown(gpointer user_data) {
+  std::unique_ptr<MainTeardownTask> task(static_cast<MainTeardownTask*>(user_data));
+  MyApplication* self = task->app;
+  if (self == nullptr ||
+      self->main_engine_state != MainEngineState::kDraining ||
+      self->main_engine_generation != task->generation) {
+    return G_SOURCE_REMOVE;
+  }
+  if (self->theme_sync != nullptr) {
+    self->theme_sync->Stop();
+    delete self->theme_sync;
+    self->theme_sync = nullptr;
+  }
+  GtkWindow* window = self->main_window;
+  if (window != nullptr) {
+    UnregisterChromeWindow(window);
+  }
+  disconnect_main_window_signals(self);
+  if (self->platform_channel != nullptr) {
+    self->platform_channel->Shutdown();
+    delete self->platform_channel;
+    self->platform_channel = nullptr;
+  }
+  if (self->host != nullptr) {
+    self->host->SetHandles(nullptr, nullptr, nullptr);
+  }
+  if (self->services != nullptr) {
+    self->services->window_manager.SetMainHost(
+        self->host, nullptr, &self->services->rust_host);
+  }
+  self->main_window = nullptr;
+  self->main_view = nullptr;
+  self->has_last_main_insets = FALSE;
+  if (window != nullptr) {
+    gtk_widget_destroy(GTK_WIDGET(window));
+  }
+  self->main_engine_state = MainEngineState::kHeadless;
+  if (self->pending_main_activate && !self->termination_draining) {
+    self->pending_main_activate = FALSE;
+    my_application_activate(G_APPLICATION(self));
+  }
+  return G_SOURCE_REMOVE;
+}
+
+static void activate_main_window_from_host(MyApplication* self) {
+  if (self == nullptr || self->termination_draining) {
+    return;
+  }
+  if (self->main_engine_state == MainEngineState::kRunning && self->main_window != nullptr) {
+    gtk_window_deiconify(self->main_window);
+    gtk_widget_show(GTK_WIDGET(self->main_window));
+    gtk_window_present(self->main_window);
+    return;
+  }
+  if (self->main_engine_state == MainEngineState::kDraining) {
+    self->pending_main_activate = TRUE;
+    return;
+  }
+  my_application_activate(G_APPLICATION(self));
+}
+
+static void hide_main_window_from_host(MyApplication* self) {
+  if (self == nullptr ||
+      self->main_engine_state != MainEngineState::kRunning ||
+      self->main_window == nullptr) {
+    if (self != nullptr) {
+      self->pending_main_activate = FALSE;
+    }
+    return;
+  }
+  self->pending_main_activate = FALSE;
+  self->main_engine_state = MainEngineState::kDraining;
+  const guint64 closing_gen = self->main_engine_generation;
+  if (self->services != nullptr) {
+    self->services->web_auth.CancelActive();
+    self->services->StopWebAuthTimer();
+    self->services->rust_host.SetUiAttached("main", false);
+  }
+  gtk_widget_hide(GTK_WIDGET(self->main_window));
+
+  auto schedule_destroy = [self, closing_gen]() {
+    g_idle_add(finish_main_window_teardown, new MainTeardownTask{self, closing_gen});
+  };
+  if (self->platform_channel != nullptr) {
+    self->platform_channel->BeginSecondaryWindowDrain("main", schedule_destroy);
+  } else {
+    schedule_destroy();
+  }
+}
+
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
   ensure_services_started(self);
 
-  if (self->main_window != nullptr) {
-    self->host->ActivateMainWindow();
+  if (self->termination_draining) {
+    return;
+  }
+  if (self->main_engine_state == MainEngineState::kRunning && self->main_window != nullptr) {
+    gtk_window_deiconify(self->main_window);
+    gtk_widget_show(GTK_WIDGET(self->main_window));
+    gtk_window_present(self->main_window);
+    return;
+  }
+  if (self->main_engine_state == MainEngineState::kDraining) {
+    self->pending_main_activate = TRUE;
     return;
   }
 
@@ -459,11 +599,16 @@ static void my_application_activate(GApplication* application) {
 
   GtkTargetEntry drop_targets[] = {{const_cast<gchar*>("text/uri-list"), 0, 0}};
   gtk_drag_dest_set(GTK_WIDGET(window), GTK_DEST_DEFAULT_ALL, drop_targets, 1, GDK_ACTION_COPY);
-  g_signal_connect(window, "drag-data-received", G_CALLBACK(on_drag_data_received), self);
-  g_signal_connect(window, "delete-event", G_CALLBACK(on_main_delete_event), self);
-  g_signal_connect(window, "notify::is-active", G_CALLBACK(on_main_active_changed), self);
-  g_signal_connect(window, "window-state-event", G_CALLBACK(on_main_window_state_event), self);
-  g_signal_connect(GTK_WIDGET(view), "size-allocate", G_CALLBACK(on_main_view_size_allocate), self);
+  self->main_drag_signal_id =
+      g_signal_connect(window, "drag-data-received", G_CALLBACK(on_drag_data_received), self);
+  self->main_delete_signal_id =
+      g_signal_connect(window, "delete-event", G_CALLBACK(on_main_delete_event), self);
+  self->main_active_signal_id =
+      g_signal_connect(window, "notify::is-active", G_CALLBACK(on_main_active_changed), self);
+  self->main_state_signal_id =
+      g_signal_connect(window, "window-state-event", G_CALLBACK(on_main_window_state_event), self);
+  self->main_size_allocate_signal_id =
+      g_signal_connect(GTK_WIDGET(view), "size-allocate", G_CALLBACK(on_main_view_size_allocate), self);
   RegisterChromeWindow(window, GTK_WIDGET(view));
 
   gtk_widget_show(GTK_WIDGET(view));
@@ -477,6 +622,10 @@ static void my_application_activate(GApplication* application) {
   self->theme_sync->Start(fl_engine_get_binary_messenger(engine), view);
 
   self->main_window = window;
+  self->main_view = view;
+  ++self->main_engine_generation;
+  self->main_engine_state = MainEngineState::kRunning;
+  self->pending_main_activate = FALSE;
 }
 
 static gint my_application_command_line(
@@ -501,11 +650,11 @@ static gint my_application_command_line(
   }
   raw_args.clear();
 
-  if (self->main_window != nullptr) {
-    if (callback_uri.has_value() && self->services != nullptr) {
+  if (self->services != nullptr) {
+    if (callback_uri.has_value()) {
       self->services->web_auth.HandleCallbackUri(std::move(*callback_uri));
     }
-    self->host->ActivateMainWindow();
+    activate_main_window_from_host(self);
     return 0;
   }
 
@@ -529,8 +678,13 @@ static void my_application_dispose(GObject* object) {
     self->theme_sync = nullptr;
   }
   if (self->main_window != nullptr) {
+    disconnect_main_window_signals(self);
     UnregisterChromeWindow(self->main_window);
   }
+  self->main_engine_state = MainEngineState::kHeadless;
+  self->pending_main_activate = FALSE;
+  self->termination_draining = TRUE;
+  self->main_view = nullptr;
   if (self->services != nullptr) {
     self->services->system_events.Stop();
     self->services->StopWebAuthTimer();

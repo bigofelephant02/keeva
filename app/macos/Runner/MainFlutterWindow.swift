@@ -3,6 +3,9 @@ import FlutterMacOS
 
 class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigurable {
   private(set) var platform: PlatformChannel?
+  private(set) var engine: FlutterEngine?
+  private(set) var controller: FlutterViewController?
+  private var didShutDownEngine = false
   private let presentationController = WindowPresentationController()
   private var startupReveal: StartupWindowRevealController?
 
@@ -11,24 +14,77 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
     titlebarAppearsTransparent = true
     titleVisibility = .hidden
     isMovableByWindowBackground = false
+    isReleasedWhenClosed = false
 
-    let flutterViewController = FlutterViewController()
+    let project = FlutterDartProject()
+    let engine = FlutterEngine(name: "keeva.main", project: project, allowHeadlessExecution: true)
+    let controller = FlutterViewController(engine: engine, nibName: nil, bundle: nil)
+    configureHost(engine: engine, controller: controller, preserveNibFrame: true)
+    if !engine.run(withEntrypoint: nil) {
+      NSLog("Failed to start initial main FlutterEngine")
+    }
+    super.awakeFromNib()
+  }
+
+  static func makeProgrammatic() -> MainFlutterWindow? {
+    let project = FlutterDartProject()
+    let engine = FlutterEngine(name: "keeva.main", project: project, allowHeadlessExecution: true)
+    let controller = FlutterViewController(engine: engine, nibName: nil, bundle: nil)
+    let window = MainFlutterWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+      backing: .buffered,
+      defer: false
+    )
+    window.title = "Keeva"
+    window.titlebarAppearsTransparent = true
+    window.titleVisibility = .hidden
+    window.isMovableByWindowBackground = false
+    window.isReleasedWhenClosed = false
+    window.allowsToolTipsWhenApplicationIsInactive = false
+    window.autorecalculatesKeyViewLoop = false
+    window.configureHost(engine: engine, controller: controller, preserveNibFrame: false)
+    guard engine.run(withEntrypoint: nil) else {
+      NSLog("Failed to start recreated main FlutterEngine")
+      window.cancelStartupRevealForHide()
+      window.contentViewController = nil
+      window.delegate = nil
+      window.unregisterDraggedTypes()
+      _ = window.takeEngineForTeardown()
+      engine.viewController = nil
+      engine.shutDownEngine()
+      return nil
+    }
+    return window
+  }
+
+  private func configureHost(
+    engine: FlutterEngine,
+    controller: FlutterViewController,
+    preserveNibFrame: Bool
+  ) {
+    self.engine = engine
+    self.controller = controller
+    didShutDownEngine = false
+
     let surface = WindowPresentation.defaultCanvasColor
     self.backgroundColor = surface
-    flutterViewController.backgroundColor = surface
+    controller.backgroundColor = surface
     presentationController.configure(
       window: self,
       autosaveName: "KeevaMainWindow",
-      forceAutosave: false
-    ) { [weak flutterViewController] color in
-      flutterViewController?.backgroundColor = color
+      forceAutosave: !preserveNibFrame
+    ) { [weak controller] color in
+      controller?.backgroundColor = color
     }
     let windowFrame = self.frame
-    self.contentViewController = flutterViewController
-    self.setFrame(windowFrame, display: true)
+    self.contentViewController = controller
+    if preserveNibFrame {
+      self.setFrame(windowFrame, display: true)
+    }
 
-    RegisterGeneratedPlugins(registry: flutterViewController)
-    platform = PlatformChannel(messenger: flutterViewController.engine.binaryMessenger, window: self, windowId: "main")
+    RegisterGeneratedPlugins(registry: controller)
+    platform = PlatformChannel(messenger: engine.binaryMessenger, window: self, windowId: "main")
     delegate = self
     registerForDraggedTypes([.fileURL])
 
@@ -39,8 +95,15 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
     }
     startupReveal = reveal
     reveal.beginWaiting()
+  }
 
-    super.awakeFromNib()
+  func takeEngineForTeardown() -> FlutterEngine? {
+    let taken = didShutDownEngine ? nil : engine
+    didShutDownEngine = true
+    engine = nil
+    controller = nil
+    platform = nil
+    return taken
   }
 
   func applyWindowPresentation(_ presentation: WindowPresentation) -> Bool {
@@ -71,8 +134,9 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
 
   func windowWillClose(_ notification: Notification) {
     startupReveal?.cancel()
+    guard !didShutDownEngine else { return }
     KeevaHostBridge.shared.setUIAttached(windowId: "main", attached: false)
-    KeevaHostBridge.shared.cancelWindowOperations()
+    KeevaHostBridge.shared.cancelWindowOperations(closingStore: false)
   }
 
   @objc func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
@@ -244,12 +308,10 @@ enum ChildWindows {
       return result(nil)
     }
     let project = FlutterDartProject()
-    let controller = FlutterViewController(project: project)
+    let engine = FlutterEngine(name: "keeva.\(id)", project: project, allowHeadlessExecution: true)
+    let controller = FlutterViewController(engine: engine, nibName: nil, bundle: nil)
     let surface = presentation.backgroundColor ?? WindowPresentation.defaultCanvasColor
     controller.backgroundColor = surface
-    guard controller.engine.run(withEntrypoint: main) else {
-      return result(FlutterError(code: "failed", message: nil, details: nil))
-    }
     let visible = NSScreen.main?.visibleFrame
     let initialSize = presentation.initialSize ?? WindowGeometry.fallbackContentSize(visible: visible)
     let window = SettingsWindow(
@@ -272,11 +334,20 @@ enum ChildWindows {
       controller: controller
     )
     RegisterGeneratedPlugins(registry: controller)
-    let channel = PlatformChannel(messenger: controller.engine.binaryMessenger, window: window, windowId: id)
+    let channel = PlatformChannel(messenger: engine.binaryMessenger, window: window, windowId: id)
     if let argument { channel.windowArgument(argument) }
     window.platform = channel
     window.delegate = window
-    observeClose(id: id, window: window, controller: controller, channel: channel)
+    guard engine.run(withEntrypoint: main) else {
+      channel.detachForShutdown()
+      window.contentViewController = nil
+      window.delegate = nil
+      window.platform = nil
+      engine.viewController = nil
+      engine.shutDownEngine()
+      return result(FlutterError(code: "failed", message: nil, details: nil))
+    }
+    observeClose(id: id, window: window, engine: engine, channel: channel)
     open[id] = window
     window.activate()
     result(nil)
@@ -285,7 +356,7 @@ enum ChildWindows {
   private static func observeClose(
     id: String,
     window: SettingsWindow,
-    controller: FlutterViewController,
+    engine: FlutterEngine,
     channel: PlatformChannel
   ) {
     observers[id] = NotificationCenter.default.addObserver(
@@ -296,16 +367,22 @@ enum ChildWindows {
       window.setFrameAutosaveName("")
       open.removeValue(forKey: id)
       held.remove(id: id)
+      window.orderOut(nil)
+      window.contentViewController = nil
+      window.delegate = nil
       KeevaHostBridge.shared.setUIAttached(windowId: id, attached: false)
       let pending = DispatchGroup()
       pending.enter()
       draining[id] = pending
       closing.enter()
       channel.prepareToClose {
-        controller.engine.shutDownEngine()
-        draining.removeValue(forKey: id)
-        pending.leave()
-        closing.leave()
+        DispatchQueue.main.async {
+          engine.viewController = nil
+          engine.shutDownEngine()
+          draining.removeValue(forKey: id)
+          pending.leave()
+          closing.leave()
+        }
       }
     }
   }

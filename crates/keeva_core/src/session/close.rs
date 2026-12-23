@@ -1,7 +1,7 @@
 //! Keep the original system close request pending while a save runs.
 use std::collections::VecDeque;
 
-use super::{CloseScope as Scope, Core, Event, LockReason, Reply, State, Token, workspace};
+use super::{CloseScope as Scope, Core, Event, Reply, State, Token, workspace};
 use crate::diagnostics::{
     DiagnosticEvent, DiagnosticLevel, DiagnosticMeta, DiagnosticOp, DiagnosticOutcome,
     DiagnosticReason, DiagnosticStage,
@@ -320,15 +320,9 @@ impl PendingClose {
         let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
         let mut reply = Reply::default();
         if self.scope == Scope::Window {
-            core.lock_state(state, &mut reply, LockReason::Manual);
-            // Closing the welcome window also discards the UI's unsubmitted creation form.
-            if !reply
-                .events
-                .iter()
-                .any(|event| matches!(event, Event::Locked(_)))
-            {
-                reply.events.push(Event::Locked(LockReason::Manual));
-            }
+            // Closing the main window detaches/destroys only the UI engine; the vault stays
+            // unlocked in background for browser autofill and passkeys while HostRuntime
+            // enforces idle timeout, screen lock, sleep, tray lock, and clipboard clear.
             reply.effects.push(super::Effect::HideWindow);
         }
         core.diagnostics.record(
@@ -832,6 +826,45 @@ mod tests {
             core.resume_draft(&session).unwrap().unwrap().revision,
             new_revision
         );
+    }
+
+    #[test]
+    fn window_close_keeps_vault_unlocked_and_background_security_locks_still_fire() {
+        for trigger in ["screen", "sleep", "idle", "manual"] {
+            let (core, _dir) = opened_core();
+            let CloseReply::Allow(allow) = core.request_close("win-bg".into(), Scope::Window)
+            else {
+                panic!("expected Allow for clean Window close");
+            };
+            assert!(
+                allow
+                    .effects
+                    .iter()
+                    .any(|e| matches!(e, super::super::Effect::HideWindow)),
+                "Window close must emit HideWindow"
+            );
+            assert!(
+                !allow.events.iter().any(|e| matches!(e, Event::Locked(_))),
+                "Window close must not lock the vault"
+            );
+            assert_eq!(core.access_view().phase, crate::AccessPhase::Unlocked);
+
+            let lock_reply = match trigger {
+                "screen" => core.system_event(crate::SystemEvent::ScreenLocked),
+                "sleep" => core.system_event(crate::SystemEvent::WillSleep),
+                "idle" => core.report(crate::Outcome::Woke, u64::MAX / 2),
+                "manual" => core.lock(),
+                _ => unreachable!(),
+            };
+            assert!(
+                lock_reply
+                    .events
+                    .iter()
+                    .any(|e| matches!(e, Event::Locked(_))),
+                "background trigger {trigger} must lock after Window close"
+            );
+            assert_eq!(core.access_view().phase, crate::AccessPhase::Locked);
+        }
     }
 
     #[test]

@@ -1319,11 +1319,23 @@ fn close_waits_for_save_and_revoked_receipt_does_not_publish() {
     let outcome = execute_effect(&f.platform, replace).0.unwrap();
     let readback = f.core.report(outcome, 0);
     f.run(readback);
-    assert!(matches!(
-        f.core.request_close("window".into(), CloseScope::Window),
-        CloseReply::Allow(_)
-    ));
-    assert_eq!(f.core.access_view().phase, AccessPhase::Locked);
+    let CloseReply::Allow(allow_reply) = f.core.request_close("window".into(), CloseScope::Window)
+    else {
+        panic!("expected Allow");
+    };
+    assert!(
+        allow_reply
+            .effects
+            .iter()
+            .any(|e| matches!(e, Effect::HideWindow))
+    );
+    assert!(
+        !allow_reply
+            .events
+            .iter()
+            .any(|e| matches!(e, Event::Locked(_)))
+    );
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
 
     let (mut f, session) = fixture(1);
     let revision = edit(&f.core, &session);

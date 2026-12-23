@@ -11,6 +11,7 @@ import 'package:keeva/main.dart'
 import 'package:keeva/platform/android_fill_bridge.dart';
 import 'package:keeva/platform/platform_channel.dart';
 import 'package:keeva/src/rust/api/close.dart';
+import 'package:keeva/src/rust/api/generator.dart';
 import 'package:keeva/src/rust/api/session_views.dart';
 import 'package:keeva/src/rust/api/ui.dart';
 import 'package:keeva/src/rust/api/vault.dart';
@@ -66,6 +67,66 @@ class _WaveE0Fixture extends AccessFixture {
   @override
   bool crateApiCloseCloseRequestActive({required String requestId}) =>
       defaultRequestActive;
+
+  @override
+  GeneratorLimitsView crateApiGeneratorGeneratorLimits() =>
+      const GeneratorLimitsView(
+        minLength: 8,
+        maxLength: 128,
+        defaultLength: 24,
+        minWords: 6,
+        maxWords: 12,
+        defaultWords: 6,
+        maxExcludedChars: 96,
+        defaultClasses: 15,
+        defaultExcludeSimilar: true,
+        defaultSeparator: GeneratorSeparatorView.hyphen,
+      );
+
+  @override
+  CharacterClassesView crateApiGeneratorGeneratorCharacterClassesFromBits({
+    required int bits,
+  }) => const CharacterClassesView(
+    uppercase: true,
+    lowercase: true,
+    digits: true,
+    symbols: true,
+  );
+
+  @override
+  CharacterClassesView crateApiGeneratorGeneratorCharacterClassesValidate({
+    required CharacterClassesView classes,
+  }) => classes;
+
+  @override
+  int crateApiGeneratorGeneratorCharacterClassesBits({
+    required CharacterClassesView classes,
+  }) => 15;
+
+  @override
+  bool crateApiGeneratorGeneratorCharacterClassesContains({
+    required CharacterClassesView classes,
+    required CharacterClassView class_,
+  }) => true;
+
+  @override
+  void crateApiGeneratorGeneratorDiscard({
+    String? session,
+    required BigInt id,
+  }) {}
+
+  @override
+  GeneratorCandidateView crateApiGeneratorGeneratorGenerateRandom({
+    String? session,
+    required int length,
+    required int classes,
+    required bool excludeSimilar,
+    required String excluded,
+  }) => GeneratorCandidateView(
+    id: BigInt.one,
+    value: 'Keeva·合成示例',
+    entropyBits: 24,
+  );
 }
 
 class _FakePlatform extends PlatformChannel {
@@ -111,6 +172,46 @@ class _ThrowingHost extends EffectHost {
   @override
   Future<List<EventView>> run(FutureOr<CommandResultView> response) =>
       Future<List<EventView>>.error(StateError('unexpected dart error'));
+}
+
+class _DrainTrackingHost extends EffectHost {
+  _DrainTrackingHost(
+    super.platform, {
+    required this.onDrain,
+    required this.onDispose,
+  }) : super(observeSystemEvents: false);
+
+  final Future<void> Function() onDrain;
+  final VoidCallback onDispose;
+
+  @override
+  Future<void> drain() => onDrain();
+
+  @override
+  void dispose() {
+    onDispose();
+    super.dispose();
+  }
+}
+
+class _DisposeRecorder extends StatefulWidget {
+  const _DisposeRecorder({required this.onDispose});
+
+  final VoidCallback onDispose;
+
+  @override
+  State<_DisposeRecorder> createState() => _DisposeRecorderState();
+}
+
+class _DisposeRecorderState extends State<_DisposeRecorder> {
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(body: Text('mounted'));
 }
 
 void main() {
@@ -297,6 +398,97 @@ void main() {
         expect(api.closeRequests, [('m-window', CloseScopeView.window, false)]);
         expect(await send('windowWillClose', {'windowId': 'main'}), isTrue);
         expect(detached, isTrue);
+      },
+    );
+
+    testWidgets(
+      'attachMainCloseHandler unmounts widget tree synchronously before drain completes',
+      (t) async {
+        final platform = _FakePlatform();
+        final events = <String>[];
+        final drainGate = Completer<void>();
+        final host = _DrainTrackingHost(
+          platform,
+          onDrain: () {
+            events.add('drain:start');
+            return drainGate.future.then((_) => events.add('drain:done'));
+          },
+          onDispose: () => events.add('dispose'),
+        );
+        final navigator = GlobalKey<NavigatorState>();
+
+        await t.pumpWidget(
+          MaterialApp(
+            navigatorKey: navigator,
+            theme: keevaTheme(brightness: Brightness.light),
+            home: _DisposeRecorder(onDispose: () => events.add('unmount')),
+          ),
+        );
+        attachMainCloseHandler(
+          host: host,
+          platform: platform,
+          navigator: navigator,
+          canRequestClose: () => true,
+          hasUnsubmittedInput: () => false,
+        );
+
+        const codec = StandardMethodCodec();
+        Object? reply;
+        final closing = messenger.handlePlatformMessage(
+          uiChannel.name,
+          codec.encodeMethodCall(
+            const MethodCall('windowWillClose', {'windowId': 'main'}),
+          ),
+          (data) => reply = codec.decodeEnvelope(data!),
+        );
+
+        // Widget tree unmount and drain start must run before drainGate finishes.
+        expect(events, ['unmount', 'drain:start']);
+        drainGate.complete();
+        await closing;
+        expect(reply, isTrue);
+        expect(events, ['unmount', 'drain:start', 'drain:done', 'dispose']);
+      },
+    );
+
+    testWidgets(
+      'recreated KeevaApp with isReattach skips cold splash hold and consumes bootstrap notices',
+      (t) async {
+        t.view
+          ..devicePixelRatio = 1
+          ..physicalSize = const Size(1280, 800);
+        addTearDown(t.view.reset);
+        messenger.setMockStreamHandler(
+          const EventChannel('keeva/ui/events'),
+          MockStreamHandler.inline(onListen: (_, _) {}),
+        );
+        messenger.setMockMethodCallHandler(uiChannel, (_) async => null);
+
+        final platform = _FakePlatform();
+        final updates = StreamController<UiUpdateView>.broadcast();
+        addTearDown(updates.close);
+        final host = EffectHost(
+          platform,
+          attachUiFn: (_) => updates.stream,
+          takeUiBootstrapFn: (_) => UiBootstrapView(
+            stateSeq: BigInt.from(3),
+            initialIntent: UiLaunchIntentView.openGenerator,
+            pendingNotices: const [EventView.clipboardCleared()],
+            isReattach: true,
+          ),
+          detachUiFn: (_) {},
+          observeFileDrops: false,
+        );
+        addTearDown(host.dispose);
+
+        await t.pumpWidget(KeevaApp(host: host, platform: platform));
+        await t.pump();
+        await t.pump();
+
+        expect(host.isReattach, isTrue);
+        expect(host.takeInitialIntent(), isNull);
+        expect(host.takePendingNotices(), isEmpty);
+        expect(find.text('生成密码'), findsOneWidget);
       },
     );
 

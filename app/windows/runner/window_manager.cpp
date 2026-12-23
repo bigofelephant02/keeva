@@ -380,7 +380,7 @@ void WindowManager::PromptWindowClose(
   }
   if (window_id == "main") {
     if (main_window_ == nullptr || main_window_->channel() == nullptr) {
-      reply(std::nullopt, "notFound");
+      reply(true, std::nullopt);
       return;
     }
     if (scope != "window" && scope != "process") {

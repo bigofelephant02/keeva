@@ -10,6 +10,7 @@
 
 #include "clipboard_store.h"
 #include "flutter_window.h"
+#include "flutter_window.h"
 #include "platform_channel.h"
 #include "screen_capture.h"
 #include "single_instance.h"
@@ -890,11 +891,19 @@ void AppHost::Shutdown() {
     return;
   }
   shutdown_done_ = true;
+  pending_main_activate_ = false;
   web_auth_.CancelActive();
   if (secure_store_) {
     secure_store_->CancelPendingAuth();
   }
   tray_icon_.Remove();
+  if (owned_main_window_) {
+    owned_main_window_->CompleteApprovedClose();
+    owned_main_window_.reset();
+    main_window_ = nullptr;
+    main_hwnd_.store(nullptr);
+  }
+  main_engine_state_ = MainEngineState::kHeadless;
   if (rust_initialized_) {
     rust_.Shutdown();
     rust_initialized_ = false;
@@ -1063,15 +1072,80 @@ void AppHost::CompleteOpOkString(uint64_t op_id, std::string_view text) {
                    text.size(), nullptr, 0);
 }
 
-void AppHost::ActivateMainWindow() {
-  if (main_window_ != nullptr) {
-    main_window_->ActivateWindow();
+void AppHost::SetMainDartArguments(std::vector<std::string> dart_args) {
+  main_dart_args_ = std::move(dart_args);
+}
+
+bool AppHost::ActivateMainWindow() {
+  if (termination_draining_ || shutdown_done_) {
+    return false;
   }
+  if (main_engine_state_ == MainEngineState::kRunning && main_window_ != nullptr) {
+    main_window_->ActivateWindow();
+    return true;
+  }
+  if (main_engine_state_ == MainEngineState::kDraining) {
+    pending_main_activate_ = true;
+    return true;
+  }
+
+  flutter::DartProject project(data_dir_);
+  project.set_dart_entrypoint_arguments(main_dart_args_);
+  project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
+
+  auto window = std::make_unique<FlutterWindow>(project, data_dir_, this);
+  window->SetPersistenceKey("main");
+  Win32Window::Point origin(10, 10);
+  Win32Window::Size size(1120, 760);
+  if (!window->Create(L"Keeva", origin, size)) {
+    return false;
+  }
+  window->SetQuitOnClose(false);
+  owned_main_window_ = std::move(window);
+  ++main_engine_generation_;
+  main_engine_state_ = MainEngineState::kRunning;
+  pending_main_activate_ = false;
+  return true;
 }
 
 void AppHost::HideMainWindow() {
-  if (main_window_ != nullptr) {
-    main_window_->HideWindow();
+  if (main_engine_state_ != MainEngineState::kRunning || !owned_main_window_) {
+    pending_main_activate_ = false;
+    return;
+  }
+  pending_main_activate_ = false;
+  main_engine_state_ = MainEngineState::kDraining;
+  const uint64_t closing_gen = main_engine_generation_;
+  FlutterWindow* closing_win = owned_main_window_.get();
+  closing_win->SuppressNextFrameShow();
+  closing_win->HideWindow();
+  window_manager_.SetMainWindow(nullptr);
+  SetUiAttached("main", false);
+
+  auto finish_drain = [this, closing_gen]() {
+    PostToHostThread([this, closing_gen]() {
+      if (main_engine_state_ != MainEngineState::kDraining ||
+          main_engine_generation_ != closing_gen) {
+        return;
+      }
+      if (owned_main_window_) {
+        owned_main_window_->CompleteApprovedClose();
+        owned_main_window_.reset();
+      }
+      main_window_ = nullptr;
+      main_hwnd_.store(nullptr);
+      window_manager_.OnMainWindowDestroyed(nullptr);
+      main_engine_state_ = MainEngineState::kHeadless;
+      if (pending_main_activate_ && !termination_draining_ && !shutdown_done_) {
+        pending_main_activate_ = false;
+        ActivateMainWindow();
+      }
+    });
+  };
+  if (closing_win->channel() != nullptr) {
+    closing_win->channel()->BeginWindowWillCloseDrain(finish_drain);
+  } else {
+    finish_drain();
   }
 }
 
@@ -1112,9 +1186,14 @@ void AppHost::FinishProcessExit() {
 }
 
 void AppHost::CompleteShutdownAndQuit() {
-  if (main_window_ != nullptr) {
+  pending_main_activate_ = false;
+  if (owned_main_window_) {
+    owned_main_window_->CompleteApprovedClose();
+    owned_main_window_.reset();
+  } else if (main_window_ != nullptr) {
     main_window_->CompleteApprovedClose();
   }
+  main_engine_state_ = MainEngineState::kHeadless;
   Shutdown();
   ::PostQuitMessage(0);
 }

@@ -893,7 +893,7 @@ fn close_save_late_receipts_and_fault_resilience_never_block_main_flows() {
         .unwrap()
         .revision;
 
-    // Request close while dirty -> Confirm, Continue -> Cancel, then Discard -> Allow (and Lock).
+    // Request close while dirty -> Confirm, Continue -> Cancel, then Discard -> Allow (keep unlocked + HideWindow).
     assert!(matches!(
         f.core.request_close("c1".into(), CloseScope::Window),
         close::CloseReply::Confirm { can_save: true }
@@ -906,10 +906,18 @@ fn close_save_late_receipts_and_fault_resilience_never_block_main_flows() {
         f.core.request_close("c2".into(), CloseScope::Window),
         close::CloseReply::Confirm { can_save: true }
     ));
-    assert!(matches!(
-        f.core.choose_close("c2", close::Decision::Discard),
-        close::CloseReply::Allow(_)
-    ));
+    let close::CloseReply::Allow(allow_reply) = f.core.choose_close("c2", close::Decision::Discard)
+    else {
+        panic!("expected Allow after Discard");
+    };
+    assert!(
+        allow_reply
+            .effects
+            .iter()
+            .any(|e| matches!(e, Effect::HideWindow))
+    );
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
+    f.run(f.core.lock());
     assert_eq!(f.core.access_view().phase, AccessPhase::Locked);
 
     // Re-unlock, enroll quick unlock, test quick unlock cancel & success & late receipt,

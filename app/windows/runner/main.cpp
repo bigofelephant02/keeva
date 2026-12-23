@@ -67,25 +67,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   const std::wstring data_dir = ExecutableDataDirectory();
   keeva::win::AppHost app_host(data_dir);
+  app_host.SetMainDartArguments(dart_args);
   if (!app_host.Start()) {
     ::CoUninitialize();
     return EXIT_FAILURE;
   }
 
-  flutter::DartProject project(data_dir);
-  project.set_dart_entrypoint_arguments(dart_args);
-  project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
-
-  FlutterWindow window(project, data_dir, &app_host);
-  window.SetPersistenceKey("main");
-  Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1120, 760);
-  if (!window.Create(L"Keeva", origin, size)) {
+  if (!app_host.ActivateMainWindow()) {
     app_host.Shutdown();
     ::CoUninitialize();
     return EXIT_FAILURE;
   }
-  window.SetQuitOnClose(false);
 
   ::MSG msg{};
   while (::GetMessage(&msg, nullptr, 0, 0)) {

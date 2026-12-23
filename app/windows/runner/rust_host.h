@@ -111,6 +111,8 @@ class AppHost {
 
   bool Start();
   void Shutdown();
+  void SetMainDartArguments(std::vector<std::string> dart_args);
+  bool ActivateMainWindow();
 
   HWND host_hwnd() const { return host_hwnd_; }
   const std::wstring& data_dir() const { return data_dir_; }
@@ -148,7 +150,6 @@ class AppHost {
   bool CreateHostWindow();
   void DestroyHostWindow();
   void DrainHostWork();
-  void ActivateMainWindow();
   void HideMainWindow();
   HWND DialogOwnerHwnd() const;
   HWND AuthOwnerHwnd() const;
@@ -231,6 +232,13 @@ class AppHost {
   TrayIconController tray_icon_;
   WebAuthController web_auth_;
   WindowManager window_manager_;
+  enum class MainEngineState { kHeadless, kRunning, kDraining };
+
+  MainEngineState main_engine_state_ = MainEngineState::kHeadless;
+  uint64_t main_engine_generation_ = 0;
+  bool pending_main_activate_ = false;
+  std::vector<std::string> main_dart_args_;
+  std::unique_ptr<FlutterWindow> owned_main_window_;
   FlutterWindow* main_window_ = nullptr;
   std::atomic<HWND> main_hwnd_{nullptr};
 

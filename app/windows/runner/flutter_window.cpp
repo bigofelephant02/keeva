@@ -142,6 +142,10 @@ void FlutterWindow::OnDestroy() {
   Win32Window::OnDestroy();
 }
 
+void FlutterWindow::SuppressNextFrameShow() {
+  frame_show_state_->alive = false;
+}
+
 HWND FlutterWindow::GetWindowHandle() const {
   return GetHandle();
 }

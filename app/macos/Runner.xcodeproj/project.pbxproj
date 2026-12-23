@@ -25,6 +25,9 @@
 		B1A0C2000000000000000003 /* KeevaHostCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A0C2000000000000000002 /* KeevaHostCodec.swift */; };
 		B1A0C2000000000000000004 /* KeevaHostCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A0C2000000000000000002 /* KeevaHostCodec.swift */; };
 		B1A0C2000000000000000006 /* KeevaHostBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A0C2000000000000000005 /* KeevaHostBridge.swift */; };
+		C2B0D3000000000000000002 /* MainEngineLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B0D3000000000000000001 /* MainEngineLifecycle.swift */; };
+		C2B0D3000000000000000003 /* MainEngineLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B0D3000000000000000001 /* MainEngineLifecycle.swift */; };
+		C2B0D3000000000000000005 /* MainEngineLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B0D3000000000000000004 /* MainEngineLifecycleTests.swift */; };
 		4A10B2000000000000000002 /* PlatformChannelTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000001 /* PlatformChannelTypes.swift */; };
 		4A10B2000000000000000003 /* PlatformChannelTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000001 /* PlatformChannelTypes.swift */; };
 		4A10B2000000000000000017 /* WindowChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A10B2000000000000000016 /* WindowChannelHandler.swift */; };
@@ -132,6 +135,8 @@
 		B1A0C2000000000000000001 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		B1A0C2000000000000000002 /* KeevaHostCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeevaHostCodec.swift; sourceTree = "<group>"; };
 		B1A0C2000000000000000005 /* KeevaHostBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeevaHostBridge.swift; sourceTree = "<group>"; };
+		C2B0D3000000000000000001 /* MainEngineLifecycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainEngineLifecycle.swift; sourceTree = "<group>"; };
+		C2B0D3000000000000000004 /* MainEngineLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainEngineLifecycleTests.swift; sourceTree = "<group>"; };
 		4A10B2000000000000000001 /* PlatformChannelTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformChannelTypes.swift; sourceTree = "<group>"; };
 		4A10B2000000000000000016 /* WindowChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowChannelHandler.swift; sourceTree = "<group>"; };
 		4A10B2000000000000000019 /* PlatformChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformChannel.swift; sourceTree = "<group>"; };
@@ -218,6 +223,7 @@
 			isa = PBXGroup;
 			children = (
 				4A10B200000000000000001B /* PlatformChannelHandlersTests.swift */,
+				C2B0D3000000000000000004 /* MainEngineLifecycleTests.swift */,
 				3BDA6A000000000000000001 /* WebAuthTests.swift */,
 				331C80D7294CF71000263BE5 /* RunnerTests.swift */,
 				F8417B03A6E1426D81819210 /* SecureKeyboardGuardTests.swift */,
@@ -295,6 +301,7 @@
 				933A5E4178504C9AA4B00004 /* ScreenCapture.swift */,
 				3BDA6A000000000000000003 /* WebAuth.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
+				C2B0D3000000000000000001 /* MainEngineLifecycle.swift */,
 				4A10B2000000000000000019 /* PlatformChannel.swift */,
 				B1A0C2000000000000000001 /* Runner-Bridging-Header.h */,
 				B1A0C2000000000000000002 /* KeevaHostCodec.swift */,
@@ -597,7 +604,9 @@
 				4A10B2000000000000000003 /* PlatformChannelTypes.swift in Sources */,
 				4A10B2000000000000000018 /* WindowChannelHandler.swift in Sources */,
 				B1A0C2000000000000000004 /* KeevaHostCodec.swift in Sources */,
+				C2B0D3000000000000000003 /* MainEngineLifecycle.swift in Sources */,
 				4A10B200000000000000001C /* PlatformChannelHandlersTests.swift in Sources */,
+				C2B0D3000000000000000005 /* MainEngineLifecycleTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -606,6 +615,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
+				C2B0D3000000000000000002 /* MainEngineLifecycle.swift in Sources */,
 				4A10B200000000000000001A /* PlatformChannel.swift in Sources */,
 				B1A0C2000000000000000003 /* KeevaHostCodec.swift in Sources */,
 				B1A0C2000000000000000006 /* KeevaHostBridge.swift in Sources */,
