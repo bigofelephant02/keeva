@@ -20,8 +20,14 @@ impl Core {
         let initialized = self.local_data.get().is_some();
         self.with(|state| {
             let dropbox_enabled = state.connections.dropbox_app_key.is_some();
-            let can_change_dropbox_app_key =
-                initialized && !state.access.stopped && !state.has_unlocked_dropbox_vault();
+            let dropbox_app_key_block_reason = if !initialized || state.access.stopped {
+                Some(DropboxAppKeyBlockReason::Unavailable)
+            } else if state.has_unlocked_dropbox_vault() {
+                Some(DropboxAppKeyBlockReason::ActiveDropboxVault)
+            } else {
+                None
+            };
+            let can_change_dropbox_app_key = dropbox_app_key_block_reason.is_none();
             let can_reset_dropbox_app_key =
                 can_change_dropbox_app_key && custom_dropbox_app_key.is_some();
             let target = state.access.target.as_ref();
@@ -48,6 +54,7 @@ impl Core {
                 has_builtin_dropbox_app_key,
                 custom_dropbox_app_key,
                 can_change_dropbox_app_key,
+                dropbox_app_key_block_reason,
                 can_reset_dropbox_app_key,
                 quick_unlock_configured,
                 can_toggle_quick_unlock,
@@ -116,6 +123,9 @@ impl Core {
         state: &mut State,
     ) -> Result<(), crate::settings::DropboxSupportError> {
         use crate::settings::DropboxSupportError;
+        if state.access.stopped {
+            return Err(DropboxSupportError::Storage);
+        }
         if app_key.is_some_and(|raw| raw.chars().any(char::is_control) || raw.trim().len() > 256) {
             return Err(DropboxSupportError::InvalidAppKey);
         }

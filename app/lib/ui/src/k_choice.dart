@@ -15,12 +15,13 @@ class KChoice extends StatelessWidget {
   final Widget? preview;
   final bool trailingCheck;
   final bool selected;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
+    final enabled = onPressed != null;
     final preview = this.preview;
     final hasPreview = preview != null;
     final glass = ui.liquid && hasPreview;
@@ -37,7 +38,11 @@ class KChoice extends StatelessWidget {
         : hasPreview
         ? c.container
         : c.surface;
-    final ink = selected ? c.onPrimaryContainer : c.onSurface;
+    final ink = !enabled
+        ? ui.disabled
+        : selected
+        ? c.onPrimaryContainer
+        : c.onSurface;
     final text = Text(
       label,
       style: ui.style(
@@ -103,10 +108,10 @@ class KChoice extends StatelessWidget {
           sheen: glass,
           cornerRadius: hasPreview ? KRadius.row : KRadius.control,
           side: selected
-              ? BorderSide(color: c.primary)
+              ? BorderSide(color: enabled ? c.primary : ui.disabled)
               : hasPreview
               ? BorderSide.none
-              : BorderSide(color: c.outline),
+              : BorderSide(color: enabled ? c.outline : ui.disabled),
           child: ExcludeSemantics(
             child: hasPreview
                 ? Stack(
@@ -352,9 +357,11 @@ class KSelectRow<T extends Object> extends StatelessWidget {
   final String title;
   final T value;
   final Map<T, String> options;
-  final ValueChanged<T> onChanged;
+  final ValueChanged<T>? onChanged;
 
   Future<void> _openSheet(BuildContext context) async {
+    final onChanged = this.onChanged;
+    if (onChanged == null) return;
     await showKBottomSheet<void>(
       context,
       title: title,
@@ -405,12 +412,14 @@ class KSelectRow<T extends Object> extends StatelessWidget {
               final triggerStyle = compact
                   ? KSelectionTriggerStyle.compactField
                   : KSelectionTriggerStyle.field;
+              final enabled = onChanged != null;
               final control = useSheet
                   ? KSelectionTrigger(
                       style: triggerStyle,
                       label: valueLabel,
                       semanticLabel: '$title，$valueLabel',
-                      onPressed: () => _openSheet(context),
+                      muted: !enabled,
+                      onPressed: enabled ? () => _openSheet(context) : null,
                     )
                   : KOptionMenu<T>(
                       width: constraints.maxWidth.clamp(
@@ -421,8 +430,8 @@ class KSelectRow<T extends Object> extends StatelessWidget {
                       alignEnd: true,
                       value: value,
                       options: options,
-                      onChanged: onChanged,
-                      openOnArrow: true,
+                      onChanged: onChanged ?? (_) {},
+                      openOnArrow: enabled,
                       builder: (context, controller, focus) =>
                           KSelectionTrigger(
                             style: triggerStyle,
@@ -430,16 +439,25 @@ class KSelectRow<T extends Object> extends StatelessWidget {
                             open: controller.isOpen,
                             label: valueLabel,
                             semanticLabel: '$title，$valueLabel',
-                            onPressed: () {
-                              if (controller.isOpen) {
-                                controller.close();
-                              } else {
-                                controller.open();
-                              }
-                            },
+                            muted: !enabled,
+                            onPressed: enabled
+                                ? () {
+                                    if (controller.isOpen) {
+                                      controller.close();
+                                    } else {
+                                      controller.open();
+                                    }
+                                  }
+                                : null,
                           ),
                     );
-              final label = Text(title, style: ui.style(ui.settingsRowTitle));
+              final label = Text(
+                title,
+                style: ui.style(
+                  ui.settingsRowTitle,
+                  color: enabled ? ui.colors.onSurface : ui.disabled,
+                ),
+              );
               if (!useSheet &&
                   constraints.maxWidth < ui.metrics.menuWidth + KSpace.xxl) {
                 return Column(

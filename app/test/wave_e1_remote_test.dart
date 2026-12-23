@@ -757,7 +757,8 @@ void main() {
       api.dropboxEnabled = false;
       final disabledOutcome = await controller.connectDropbox();
       expect(api.beginDropboxConnectCalls, 1);
-      expect(disabledOutcome.toastMessage, '请先在设置中配置 Dropbox App Key');
+      expect(disabledOutcome.dropboxDisabled, isTrue);
+      expect(disabledOutcome.toastMessage, isNull);
       expect(disabledOutcome.toastIsError, isTrue);
       expect(disabledOutcome.clearCredentials, isFalse);
       expect(controller.error, isNull);
@@ -1076,17 +1077,15 @@ void main() {
     );
 
     testWidgets(
-      'connectDropbox shows error toast without error banner when DropboxDisabled is thrown',
+      'connectDropbox shows inline error banner with configure action when DropboxDisabled is thrown',
       (tester) async {
         api.dropboxEnabled = false;
         await mountPanel(tester, onPickLocalFile: () {});
         await tapRemote(tester, 'add-dropbox');
         expect(find.text('请先在设置中配置 Dropbox App Key'), findsOneWidget);
-        expect(
-          tester.widget<KStatusToast>(find.byType(KStatusToast)).tone,
-          KToastTone.error,
-        );
-        expect(find.byType(KRemoteStatus), findsNothing);
+        expect(find.byType(KStatusToast), findsNothing);
+        expect(remoteKey('remote-dropbox-disabled'), findsOneWidget);
+        expect(remoteKey('remote-configure-dropbox'), findsOneWidget);
       },
     );
 

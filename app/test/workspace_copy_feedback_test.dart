@@ -150,54 +150,57 @@ void main() {
   });
 
   group('Workspace copy and accessibility label cleanup', () {
-    testWidgets('TotpSetupPanel manual input uses 粘贴密钥或配置链接 hint', (t) async {
-      final countdown = TotpCountdownController(onExpired: () {});
-      addTearDown(countdown.dispose);
-      final input = TextEditingController();
-      addTearDown(input.dispose);
-      final inputFocus = FocusNode();
-      final confirmFocus = FocusNode();
-      addTearDown(() {
-        inputFocus.dispose();
-        confirmFocus.dispose();
-      });
+    testWidgets(
+      'TotpSetupPanel manual input uses 粘贴 Base32 密钥或 otpauth:// 链接 hint',
+      (t) async {
+        final countdown = TotpCountdownController(onExpired: () {});
+        addTearDown(countdown.dispose);
+        final input = TextEditingController();
+        addTearDown(input.dispose);
+        final inputFocus = FocusNode();
+        final confirmFocus = FocusNode();
+        addTearDown(() {
+          inputFocus.dispose();
+          confirmFocus.dispose();
+        });
 
-      await t.pumpWidget(
-        _harness(
-          TotpSetupPanel(
-            hasTotp: false,
-            desktop: true,
-            busy: false,
-            manual: true,
-            canRead: true,
-            preview: null,
-            countdown: countdown,
-            persistentError: null,
-            lastSource: null,
-            inputError: null,
-            inputController: input,
-            inputFocus: inputFocus,
-            confirmFocus: confirmFocus,
-            sources: const SizedBox.shrink(),
-            onClose: () {},
-            onPasteShortcut: () {},
-            onReselect: () {},
-            onConfirm: () {},
-            onPreviewManual: () {},
-            onManualInputChanged: () {},
-            onCancelRead: () {},
+        await t.pumpWidget(
+          _harness(
+            TotpSetupPanel(
+              hasTotp: false,
+              desktop: true,
+              busy: false,
+              manual: true,
+              canRead: true,
+              preview: null,
+              countdown: countdown,
+              persistentError: null,
+              lastSource: null,
+              inputError: null,
+              inputController: input,
+              inputFocus: inputFocus,
+              confirmFocus: confirmFocus,
+              sources: const SizedBox.shrink(),
+              onClose: () {},
+              onPasteShortcut: () {},
+              onReselect: () {},
+              onConfirm: () {},
+              onPreviewManual: () {},
+              onManualInputChanged: () {},
+              onCancelRead: () {},
+            ),
           ),
-        ),
-      );
+        );
 
-      final field = t.widget<KField>(
-        find.ancestor(
-          of: find.byKey(const Key('workspace-draft-prompt-input')),
-          matching: find.byType(KField),
-        ),
-      );
-      expect(field.hint, '粘贴密钥或配置链接');
-    });
+        final field = t.widget<KField>(
+          find.ancestor(
+            of: find.byKey(const Key('workspace-draft-prompt-input')),
+            matching: find.byType(KField),
+          ),
+        );
+        expect(field.hint, '粘贴 Base32 密钥或 otpauth:// 链接');
+      },
+    );
 
     testWidgets('DraftDetailsPanel and TotpRow use 验证码 and 移除验证码', (t) async {
       final tagFocus = FocusNode();

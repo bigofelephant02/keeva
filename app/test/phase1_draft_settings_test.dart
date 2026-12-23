@@ -56,6 +56,7 @@ class _Phase1MockApi implements RustLibApi {
     hasBuiltinDropboxAppKey: false,
     customDropboxAppKey: null,
     canChangeDropboxAppKey: true,
+    dropboxAppKeyBlockReason: null,
     canResetDropboxAppKey: false,
     quickUnlockConfigured: false,
     canToggleQuickUnlock: false,
@@ -176,6 +177,7 @@ class _Phase1MockApi implements RustLibApi {
       hasBuiltinDropboxAppKey: false,
       customDropboxAppKey: null,
       canChangeDropboxAppKey: true,
+      dropboxAppKeyBlockReason: null,
       canResetDropboxAppKey: false,
       quickUnlockConfigured: false,
       canToggleQuickUnlock: false,
@@ -665,6 +667,7 @@ class _Phase1MockApi implements RustLibApi {
     hasBuiltinDropboxAppKey: settings.hasBuiltinDropboxAppKey,
     customDropboxAppKey: settings.customDropboxAppKey,
     canChangeDropboxAppKey: settings.canChangeDropboxAppKey,
+    dropboxAppKeyBlockReason: settings.dropboxAppKeyBlockReason,
     canResetDropboxAppKey: settings.canResetDropboxAppKey,
     quickUnlockConfigured: settings.quickUnlockConfigured,
     canToggleQuickUnlock: settings.canToggleQuickUnlock,
@@ -814,6 +817,7 @@ void main() {
           hasBuiltinDropboxAppKey: false,
           customDropboxAppKey: 'synthetic-key-1234',
           canChangeDropboxAppKey: true,
+          dropboxAppKeyBlockReason: null,
           canResetDropboxAppKey: false,
           quickUnlockConfigured: false,
           canToggleQuickUnlock: false,
@@ -959,7 +963,7 @@ void main() {
         toggleCompleter.complete(false);
         await t.pumpAndSettle();
         expect(busyHistory, [true, false]);
-        expect(find.text('保存诊断日志设置失败'), findsOneWidget);
+        expect(find.text('无法更新记录日志开关，请稍后重试'), findsOneWidget);
 
         // Unmount during awaited clearDiagnosticLogs must not throw.
         final clearCompleter = Completer<void>();
@@ -1167,7 +1171,7 @@ void main() {
           t
               .widget<Text>(find.byKey(const Key('workspace-totp-countdown')))
               .data,
-          '剩 0 秒',
+          '等待刷新',
         );
 
         // Confirm button must NOT be blocked by _remainingMs <= 0; Core owns token validity.
@@ -1368,8 +1372,8 @@ void main() {
 
         // Attachment slowSaveWarning obeys Core boolean, not UI byte threshold.
         expect(find.text('128 B · 较大附件，保存可能较慢'), findsOneWidget);
-        expect(find.text('20.0 MiB'), findsOneWidget);
-        expect(find.text('20.0 MiB · 较大附件，保存可能较慢'), findsNothing);
+        expect(find.text('20.0 MB'), findsOneWidget);
+        expect(find.text('20.0 MB · 较大附件，保存可能较慢'), findsNothing);
 
         // Root group empty name falls back to '根目录' via workspaceDraftGroups without workspaceBrowse.
         expect(
@@ -1410,7 +1414,7 @@ void main() {
         );
         await t.tap(find.text('深层子组'));
         await t.pumpAndSettle();
-        await t.tap(find.text('选定此分组'));
+        await t.tap(find.text('选择分组'));
         await t.pumpAndSettle();
         expect(state.hasModalPrompt, isFalse);
         expect(
@@ -1516,7 +1520,10 @@ void main() {
         expect(api.parseCountCalls, everyElement('invalid-count'));
         expect(api.previewedEdits, isEmpty);
         expect(detailKey.currentState!.hasUnsubmittedInput, isTrue);
-        expect(find.text('请输入有效的历史上限'), findsOneWidget);
+        expect(
+          find.text('请输入有效的历史版本上限（保留个数为正整数，大小上限为正数，留空表示不限）'),
+          findsOneWidget,
+        );
 
         api.parseCountCalls.clear();
         await t.enterText(countInput, '25');
@@ -1607,7 +1614,7 @@ void main() {
         await t.pumpAndSettle();
         expect(api.credentialValidations, hasLength(1));
         expect(find.byType(KConfirmation), findsNothing);
-        expect(reportedIssue, '两次输入的新主密码不一致');
+        expect(reportedIssue, '两次输入的新主密码不一致，请重新输入');
 
         // When preflight passes, confirmation dialog appears and submits to Core.
         nextPreflightError = null;
@@ -1700,7 +1707,7 @@ void main() {
         expect(api.credentialValidations.single.$1, 's-cred');
         expect(api.credentialChanges, isEmpty);
         expect(find.byType(KConfirmation), findsNothing);
-        expect(find.text('两次输入的新主密码不一致'), findsOneWidget);
+        expect(find.text('两次输入的新主密码不一致，请重新输入'), findsOneWidget);
       },
     );
   });
@@ -1885,6 +1892,7 @@ void main() {
             hasBuiltinDropboxAppKey: false,
             customDropboxAppKey: null,
             canChangeDropboxAppKey: true,
+            dropboxAppKeyBlockReason: null,
             canResetDropboxAppKey: false,
             quickUnlockConfigured: true,
             canToggleQuickUnlock: false,

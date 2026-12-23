@@ -119,7 +119,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     if (mounted) showToast(context, text, tone: tone);
   }
 
-  void _preferenceFailed() => _toast('保存设置失败');
+  void _preferenceFailed() => _toast('无法保存此设置，已恢复原值，请稍后重试');
 
   void _applicationBusyChanged(bool value) {
     if (mounted) setState(() => _applicationBusy = value);
@@ -149,6 +149,8 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     _coordinator.refresh();
     if (_coordinator.snapshot.library != null) {
       _openCategory(category);
+    } else {
+      _toast('请先打开并解锁密码库');
     }
   }
 
@@ -218,10 +220,10 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       try {
         await widget.platform.closeWindow();
       } on MissingPluginException {
-        _toast('当前系统暂不支持关闭设置窗口');
+        _toast('当前系统暂不支持关闭设置窗口，请使用窗口标题栏的关闭按钮');
         return false;
       } on PlatformException {
-        _toast('无法关闭设置窗口');
+        _toast('无法关闭设置窗口，请使用窗口标题栏的关闭按钮');
         return false;
       }
       return false;

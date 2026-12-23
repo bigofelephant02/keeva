@@ -104,12 +104,12 @@ class _CsvExportConfirmationDialogState
               borderRadius: BorderRadius.circular(KRadius.control),
             ),
             child: Text(
-              '密码将以明文保存，不含回收站、附件和历史',
+              '密码将以明文保存，不含回收站、附件和历史版本',
               style: ui.style(ui.type.control, color: ui.colors.onOrangeC),
             ),
           ),
           KField(
-            label: '主密码',
+            label: '当前主密码',
             fieldKey: const Key('transfer-export-csv-password'),
             controller: _password,
             focusNode: _passwordFocus,
@@ -121,7 +121,7 @@ class _CsvExportConfirmationDialogState
             trailing: KIconAction(
               key: const Key('transfer-export-csv-password-toggle'),
               glyph: _reveal ? Glyph.eyeOff : Glyph.eye,
-              label: _reveal ? '隐藏主密码' : '显示主密码',
+              label: _reveal ? '隐藏当前主密码' : '显示当前主密码',
               onPressed: () => setState(() => _reveal = !_reveal),
             ),
             onChanged: (_) {

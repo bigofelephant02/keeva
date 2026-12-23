@@ -359,7 +359,7 @@ void main() {
         );
         await tester.pump();
 
-        const wrongText = '请检查主密码和密钥文件，或确认文件未被修改';
+        const wrongText = '主密码或密钥文件不正确，请确认后重试；如均无误，请检查文件是否被修改';
         expect(find.text(wrongText), findsOneWidget);
 
         // Editing hides the current issue.
@@ -620,14 +620,14 @@ void main() {
           OpenErrorView.io,
           const CreatedKeyFileStateView.saved(displayName: null),
         ),
-        '读取失败\n密钥文件「未命名文件」已保存，不会自动删除',
+        '读取密码库失败，请检查文件状态后重试\n密钥文件「未命名文件」已保存，不会自动删除',
       );
       expect(
         createFailureText(
           OpenErrorView.io,
           const CreatedKeyFileStateView.uncertain(displayName: '  '),
         ),
-        '读取失败\n密钥文件「未命名文件」可能已创建，请检查目标目录',
+        '读取密码库失败，请检查文件状态后重试\n密钥文件「未命名文件」可能已创建，请检查目标位置',
       );
       expect(
         createFailureText(

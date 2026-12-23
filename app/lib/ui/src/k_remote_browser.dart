@@ -117,7 +117,7 @@ class KRemoteBrowser extends StatelessWidget {
     return Semantics(
       key: Key('remote-entry-${entry.path}'),
       enabled: false,
-      label: entry.displayName,
+      label: '${entry.displayName}，仅可选择文件夹',
       child: Padding(
         padding: const EdgeInsets.all(KSpace.sm),
         child: Row(
@@ -125,13 +125,23 @@ class KRemoteBrowser extends StatelessWidget {
           children: [
             const KRemoteMark.vault(),
             Expanded(
-              child: Text(
-                entry.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ui
-                    .style(ui.type.control, color: ui.disabled)
-                    .copyWith(fontWeight: KTypeTokens.medium),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ui
+                        .style(ui.type.control, color: ui.disabled)
+                        .copyWith(fontWeight: KTypeTokens.medium),
+                  ),
+                  Text(
+                    '仅可选择文件夹',
+                    style: ui.style(ui.type.caption, color: ui.disabled),
+                  ),
+                ],
               ),
             ),
           ],
@@ -231,22 +241,27 @@ class KRemoteBrowser extends StatelessWidget {
     if (error == null) return const [];
     return [
       KRemoteStatus(message: error!),
-      if (onReauthorize != null) ...[
+      if (onReauthorize != null || onRetry != null) ...[
         const SizedBox(height: KSpace.sm),
-        KButton(
-          '重新授权',
-          key: const Key('reauthorize'),
-          kind: KButtonKind.tonal,
-          onPressed: loading ? null : onReauthorize,
-        ),
-      ],
-      if (onRetry != null) ...[
-        const SizedBox(height: KSpace.sm),
-        KButton(
-          '重试',
-          key: const Key('remote-retry'),
-          kind: KButtonKind.tonal,
-          onPressed: loading ? null : onRetry,
+        Wrap(
+          spacing: KSpace.sm,
+          runSpacing: KSpace.sm,
+          children: [
+            if (onReauthorize != null)
+              KButton(
+                '重新授权',
+                key: const Key('reauthorize'),
+                kind: KButtonKind.primary,
+                onPressed: loading ? null : onReauthorize,
+              ),
+            if (onRetry != null)
+              KButton(
+                '重试',
+                key: const Key('remote-retry'),
+                kind: KButtonKind.tonal,
+                onPressed: loading ? null : onRetry,
+              ),
+          ],
         ),
       ],
       const SizedBox(height: KSpace.md),
@@ -268,7 +283,7 @@ class KRemoteBrowser extends StatelessWidget {
         spacing: KSpace.md,
         children: [
           Text(
-            pickFolderMode ? '此目录没有子文件夹' : '此目录没有密码库',
+            pickFolderMode ? '此文件夹没有子文件夹' : '此文件夹没有密码库',
             textAlign: TextAlign.center,
             style: ui.style(ui.type.control, color: ui.colors.onSurfaceVariant),
           ),

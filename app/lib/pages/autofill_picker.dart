@@ -282,7 +282,7 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
       final appName = widget.request.appId?.trim();
       final detail = appName != null && appName.isNotEmpty
           ? '应用 $appName 请求使用 ${item.rpId} 的通行密钥登录'
-          : '确认向 ${item.rpId} 提供通行密钥登录签名';
+          : '确认使用通行密钥登录 ${item.rpId}？';
       final accepted = await _confirmation.ask(
         context,
         title: '确认使用通行密钥？',
@@ -326,8 +326,7 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
           context,
           title: '确认使用通行密钥？',
           subject: completion.entryTitle ?? title ?? '',
-          detail:
-              '确认向 ${completion.targetLabel ?? _displayTarget()} 提供通行密钥登录签名',
+          detail: '确认使用通行密钥登录 ${completion.targetLabel ?? _displayTarget()}？',
           action: '确认登录',
         );
         if (!_isActiveGeneration(generation)) return;
@@ -352,13 +351,13 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
       case SystemFillStatus.expired:
       case SystemFillStatus.invalidToken:
         setState(() => _busy = false);
-        showToast(context, '通行密钥会话已过期，已重新加载', tone: KToastTone.info);
+        showToast(context, '通行密钥请求已过期，已重新加载', tone: KToastTone.info);
         _queryPasskeyAssert(generation);
       case SystemFillStatus.unavailable:
       case SystemFillStatus.failed:
         setState(() {
           _busy = false;
-          _passkeyError = '无法完成通行密钥验证';
+          _passkeyError = '无法完成通行密钥验证，请重试';
         });
     }
   }
@@ -380,6 +379,12 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
       setState(() {
         _passkeyCreate = null;
         _passkeyError = passkeySessionErrorText(error);
+      });
+    } on Object {
+      if (!_isActiveGeneration(generation)) return;
+      setState(() {
+        _passkeyCreate = null;
+        _passkeyError = '无法准备通行密钥请求，请重试';
       });
     }
   }
@@ -438,7 +443,7 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
         setState(() {
           _busy = false;
           _saving = false;
-          _passkeyError = '无法向调用方返回通行密钥注册结果';
+          _passkeyError = '通行密钥已保存到密码库，但无法返回给原应用或网站，请返回检查是否已生效';
         });
         return;
       }
@@ -452,6 +457,13 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
         _busy = false;
         _saving = false;
         _passkeyError = passkeySessionErrorText(error);
+      });
+    } on Object {
+      if (!_isActiveGeneration(generation)) return;
+      setState(() {
+        _busy = false;
+        _saving = false;
+        _passkeyError = '保存通行密钥失败，请重试';
       });
     }
   }
@@ -607,10 +619,14 @@ class _AutofillFlowPageState extends State<AutofillFlowPage>
         _runQuery(generation);
       case SystemFillStatus.unavailable:
         setState(() => _busy = false);
-        showToast(context, '此条目缺少当前表单所需字段', tone: KToastTone.error);
+        showToast(
+          context,
+          '此条目缺少当前表单所需字段，请先在 Keeva 中补全',
+          tone: KToastTone.error,
+        );
       case SystemFillStatus.failed:
         setState(() => _busy = false);
-        showToast(context, '无法完成填充', tone: KToastTone.error);
+        showToast(context, '无法完成填充，请重试', tone: KToastTone.error);
     }
   }
 

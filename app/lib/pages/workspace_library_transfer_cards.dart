@@ -176,7 +176,14 @@ class TransferReadyCard extends StatelessWidget {
         _SummaryRow(label: '条目', value: '${preview.entryCount}'),
         _SummaryRow(label: '分组', value: '${preview.groupCount}'),
         _SummaryRow(label: '附件', value: '${preview.attachmentCount}'),
-        _SummaryRow(label: '已跳过', value: '${preview.skippedRows}'),
+        if (preview.skippedRows > BigInt.zero)
+          _SummaryRow(
+            label: '已跳过（缺少必填项或无法解析）',
+            value: '${preview.skippedRows}',
+            expandValue: false,
+          )
+        else
+          _SummaryRow(label: '已跳过', value: '${preview.skippedRows}'),
         OverflowBar(
           alignment: MainAxisAlignment.end,
           spacing: KSpace.sm,
@@ -238,30 +245,34 @@ class _FileHeaderRow extends StatelessWidget {
 }
 
 class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({required this.label, required this.value});
+  const _SummaryRow({
+    required this.label,
+    required this.value,
+    this.expandValue = true,
+  });
 
   final String label;
   final String value;
+  final bool expandValue;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final labelWidget = Text(
+      label,
+      style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
+    );
+    final valueWidget = Text(
+      value,
+      textAlign: TextAlign.end,
+      style: ui.style(ui.type.caption),
+    );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: KSpace.md,
-      children: [
-        Text(
-          label,
-          style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: ui.style(ui.type.caption),
-          ),
-        ),
-      ],
+      children: expandValue
+          ? [labelWidget, Expanded(child: valueWidget)]
+          : [Expanded(child: labelWidget), valueWidget],
     );
   }
 }

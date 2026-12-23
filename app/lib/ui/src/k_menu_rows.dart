@@ -205,29 +205,129 @@ class KMenuRow extends StatelessWidget {
       settingsRow ? ui.metrics.settingsRow : ui.metrics.menuRow,
       minHeight ?? 0.0,
     );
-    return _KPressable(
-      focusNode: focusNode,
-      onPressed: onPressed == null
-          ? null
-          : () {
-              if (closeOnPressed) {
-                if (menu != null) {
-                  menu.close();
-                } else {
-                  sheetClose?.call();
-                }
+    final hasTrailingActions = trailingActions.isNotEmpty;
+    final pressHandler = onPressed == null
+        ? null
+        : () {
+            if (closeOnPressed) {
+              if (menu != null) {
+                menu.close();
+              } else {
+                sheetClose?.call();
               }
-              onPressed!();
-            },
-      builder: (context, hovered, pressed, ring) => _surface(
-        ui: ui,
-        fill: destructive && (hovered || pressed) ? c.errorContainer : fill,
-        foreground: ink,
-        hovered: hovered && !destructive,
-        pressed: pressed,
-        focusRing: ring,
-        cornerRadius: settingsRow ? KRadius.row : KRadius.tag,
-        child: _buildRowContent(ui, ink, extent),
+            }
+            onPressed!();
+          };
+    if (!hasTrailingActions) {
+      return _KPressable(
+        focusNode: focusNode,
+        selected: selected,
+        onPressed: pressHandler,
+        builder: (context, hovered, pressed, ring) => _surface(
+          ui: ui,
+          fill: destructive && (hovered || pressed) ? c.errorContainer : fill,
+          foreground: ink,
+          hovered: hovered && !destructive,
+          pressed: pressed,
+          focusRing: ring,
+          cornerRadius: settingsRow ? KRadius.row : KRadius.tag,
+          child: _buildRowContent(ui, ink, extent),
+        ),
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(
+          settingsRow ? KRadius.row : KRadius.tag,
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _KPressable(
+              focusNode: focusNode,
+              selected: selected,
+              onPressed: pressHandler,
+              builder: (context, hovered, pressed, ring) => _surface(
+                ui: ui,
+                fill: destructive && (hovered || pressed)
+                    ? c.errorContainer
+                    : Colors.transparent,
+                foreground: ink,
+                hovered: hovered && !destructive,
+                pressed: pressed,
+                focusRing: ring,
+                cornerRadius: settingsRow ? KRadius.row : KRadius.tag,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: extent),
+                  child: Padding(
+                    padding: settingsRow
+                        ? const EdgeInsetsDirectional.only(
+                            start: KSpace.lg,
+                            end: KSpace.xs,
+                          )
+                        : const EdgeInsetsDirectional.only(
+                            start: KControlShared.menuPadH,
+                          ),
+                    child: Row(
+                      children: [
+                        ..._buildLeading(ui, ink),
+                        Expanded(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ui
+                                .style(
+                                  settingsRow
+                                      ? ui.settingsRowTitle
+                                      : ui.type.control,
+                                  color: ink,
+                                )
+                                .copyWith(
+                                  fontWeight: selected && !showSelectedCheck
+                                      ? KTypeTokens.medium
+                                      : null,
+                                ),
+                          ),
+                        ),
+                        if (status != null) ...[
+                          const SizedBox(width: KSpace.sm),
+                          DefaultTextStyle.merge(
+                            style: ui.style(
+                              ui.type.caption,
+                              color: selected
+                                  ? c.onPrimaryContainer
+                                  : c.onSurfaceVariant,
+                            ),
+                            child: status!,
+                          ),
+                        ],
+                        if (selected && !leadingCheck && showSelectedCheck) ...[
+                          const SizedBox(width: KSpace.sm),
+                          GlyphIcon(
+                            Glyph.check,
+                            size: ui.metrics.buttonIcon,
+                            color: c.onPrimaryContainer,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: KSpace.sm),
+          _KCompactExtent(
+            extent: extent,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: trailingActions,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -46,6 +46,9 @@ enum Glyph {
   chevronRight,
   providerDropbox,
   providerWebdav,
+  error,
+  wifiOff,
+  refresh,
   key,
   card,
   wifi,
@@ -297,6 +300,32 @@ const Map<Glyph, _GlyphDef> _fixedGlyphs = {
         opacity: 1,
       ),
       _P('M9.5 13h5M12 10.5v5', opacity: 1),
+    ],
+    fill: [],
+  ),
+  Glyph.error: (
+    viewBox: 24,
+    stroke: [
+      _C(12, 12, 10, width: 1.5, opacity: 1),
+      _P('M12 8v5m0 3.25h.01', width: 1.5, opacity: 1),
+    ],
+    fill: [],
+  ),
+  Glyph.wifiOff: (
+    viewBox: 24,
+    stroke: [
+      _P(
+        'M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M2 8.82a15 15 0 0 1 4.17-2.65M10.66 5c4.01-.36 8.14.9 11.34 3.76M16.85 11.25a10 10 0 0 1 2.22 1.68M5 12.859a10 10 0 0 1 5.17-2.69M12 20h.01',
+        width: 1.5,
+        opacity: 1,
+      ),
+    ],
+    fill: [],
+  ),
+  Glyph.refresh: (
+    viewBox: 24,
+    stroke: [
+      _P('M21 12a9 9 0 1 1-2.636-6.364L21 8m0-5v5h-5', width: 1.5, opacity: 1),
     ],
     fill: [],
   ),

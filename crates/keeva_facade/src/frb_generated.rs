@@ -6599,6 +6599,21 @@ impl SseDecode for crate::api::access::DropContextView {
     }
 }
 
+impl SseDecode for crate::api::vault::DropboxAppKeyBlockReasonView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::vault::DropboxAppKeyBlockReasonView::ActiveDropboxVault,
+            1 => crate::api::vault::DropboxAppKeyBlockReasonView::Unavailable,
+            _ => unreachable!(
+                "Invalid variant for DropboxAppKeyBlockReasonView: {}",
+                inner
+            ),
+        };
+    }
+}
+
 impl SseDecode for crate::api::vault::DropboxSupportErrorView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -7237,9 +7252,11 @@ impl SseDecode for crate::api::generator::GeneratorErrorView {
         let mut inner = <i32>::sse_decode(deserializer);
         return match inner {
             0 => crate::api::generator::GeneratorErrorView::InvalidOptions,
-            1 => crate::api::generator::GeneratorErrorView::StaleSession,
-            2 => crate::api::generator::GeneratorErrorView::CandidateExpired,
-            3 => crate::api::generator::GeneratorErrorView::RandomUnavailable,
+            1 => crate::api::generator::GeneratorErrorView::InvalidExcludedChars,
+            2 => crate::api::generator::GeneratorErrorView::EmptyCharacterClass,
+            3 => crate::api::generator::GeneratorErrorView::StaleSession,
+            4 => crate::api::generator::GeneratorErrorView::CandidateExpired,
+            5 => crate::api::generator::GeneratorErrorView::RandomUnavailable,
             _ => unreachable!("Invalid variant for GeneratorErrorView: {}", inner),
         };
     }
@@ -8213,6 +8230,19 @@ impl SseDecode for Option<crate::api::access::DropContextView> {
             return Some(<crate::api::access::DropContextView>::sse_decode(
                 deserializer,
             ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::vault::DropboxAppKeyBlockReasonView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(
+                <crate::api::vault::DropboxAppKeyBlockReasonView>::sse_decode(deserializer),
+            );
         } else {
             return None;
         }
@@ -9586,7 +9616,8 @@ impl SseDecode for crate::api::workspace_save::SaveBlockKindView {
         let mut inner = <i32>::sse_decode(deserializer);
         return match inner {
             0 => crate::api::workspace_save::SaveBlockKindView::ExternalModification,
-            1 => crate::api::workspace_save::SaveBlockKindView::OutcomeUncertain,
+            1 => crate::api::workspace_save::SaveBlockKindView::Conflict,
+            2 => crate::api::workspace_save::SaveBlockKindView::OutcomeUncertain,
             _ => unreachable!("Invalid variant for SaveBlockKindView: {}", inner),
         };
     }
@@ -9766,6 +9797,8 @@ impl SseDecode for crate::api::vault::SettingsProjectionView {
         let mut var_hasBuiltinDropboxAppKey = <bool>::sse_decode(deserializer);
         let mut var_customDropboxAppKey = <Option<String>>::sse_decode(deserializer);
         let mut var_canChangeDropboxAppKey = <bool>::sse_decode(deserializer);
+        let mut var_dropboxAppKeyBlockReason =
+            <Option<crate::api::vault::DropboxAppKeyBlockReasonView>>::sse_decode(deserializer);
         let mut var_canResetDropboxAppKey = <bool>::sse_decode(deserializer);
         let mut var_quickUnlockConfigured = <bool>::sse_decode(deserializer);
         let mut var_canToggleQuickUnlock = <bool>::sse_decode(deserializer);
@@ -9782,6 +9815,7 @@ impl SseDecode for crate::api::vault::SettingsProjectionView {
             has_builtin_dropbox_app_key: var_hasBuiltinDropboxAppKey,
             custom_dropbox_app_key: var_customDropboxAppKey,
             can_change_dropbox_app_key: var_canChangeDropboxAppKey,
+            dropbox_app_key_block_reason: var_dropboxAppKeyBlockReason,
             can_reset_dropbox_app_key: var_canResetDropboxAppKey,
             quick_unlock_configured: var_quickUnlockConfigured,
             can_toggle_quick_unlock: var_canToggleQuickUnlock,
@@ -13160,6 +13194,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::access::DropContextView>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::vault::DropboxAppKeyBlockReasonView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::ActiveDropboxVault => 0.into_dart(),
+            Self::Unavailable => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::vault::DropboxAppKeyBlockReasonView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::DropboxAppKeyBlockReasonView>
+    for crate::api::vault::DropboxAppKeyBlockReasonView
+{
+    fn into_into_dart(self) -> crate::api::vault::DropboxAppKeyBlockReasonView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::vault::DropboxSupportErrorView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -13818,9 +13873,11 @@ impl flutter_rust_bridge::IntoDart for crate::api::generator::GeneratorErrorView
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
             Self::InvalidOptions => 0.into_dart(),
-            Self::StaleSession => 1.into_dart(),
-            Self::CandidateExpired => 2.into_dart(),
-            Self::RandomUnavailable => 3.into_dart(),
+            Self::InvalidExcludedChars => 1.into_dart(),
+            Self::EmptyCharacterClass => 2.into_dart(),
+            Self::StaleSession => 3.into_dart(),
+            Self::CandidateExpired => 4.into_dart(),
+            Self::RandomUnavailable => 5.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -15374,7 +15431,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::SaveBlockKind
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
             Self::ExternalModification => 0.into_dart(),
-            Self::OutcomeUncertain => 1.into_dart(),
+            Self::Conflict => 1.into_dart(),
+            Self::OutcomeUncertain => 2.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -15572,6 +15630,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::vault::SettingsProjectionView
                 .into_dart(),
             self.custom_dropbox_app_key.into_into_dart().into_dart(),
             self.can_change_dropbox_app_key.into_into_dart().into_dart(),
+            self.dropbox_app_key_block_reason
+                .into_into_dart()
+                .into_dart(),
             self.can_reset_dropbox_app_key.into_into_dart().into_dart(),
             self.quick_unlock_configured.into_into_dart().into_dart(),
             self.can_toggle_quick_unlock.into_into_dart().into_dart(),
@@ -18270,6 +18331,22 @@ impl SseEncode for crate::api::access::DropContextView {
     }
 }
 
+impl SseEncode for crate::api::vault::DropboxAppKeyBlockReasonView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::vault::DropboxAppKeyBlockReasonView::ActiveDropboxVault => 0,
+                crate::api::vault::DropboxAppKeyBlockReasonView::Unavailable => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::vault::DropboxSupportErrorView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -18839,9 +18916,11 @@ impl SseEncode for crate::api::generator::GeneratorErrorView {
         <i32>::sse_encode(
             match self {
                 crate::api::generator::GeneratorErrorView::InvalidOptions => 0,
-                crate::api::generator::GeneratorErrorView::StaleSession => 1,
-                crate::api::generator::GeneratorErrorView::CandidateExpired => 2,
-                crate::api::generator::GeneratorErrorView::RandomUnavailable => 3,
+                crate::api::generator::GeneratorErrorView::InvalidExcludedChars => 1,
+                crate::api::generator::GeneratorErrorView::EmptyCharacterClass => 2,
+                crate::api::generator::GeneratorErrorView::StaleSession => 3,
+                crate::api::generator::GeneratorErrorView::CandidateExpired => 4,
+                crate::api::generator::GeneratorErrorView::RandomUnavailable => 5,
                 _ => {
                     unimplemented!("");
                 }
@@ -19663,6 +19742,16 @@ impl SseEncode for Option<crate::api::access::DropContextView> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::access::DropContextView>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::vault::DropboxAppKeyBlockReasonView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::vault::DropboxAppKeyBlockReasonView>::sse_encode(value, serializer);
         }
     }
 }
@@ -20875,7 +20964,8 @@ impl SseEncode for crate::api::workspace_save::SaveBlockKindView {
         <i32>::sse_encode(
             match self {
                 crate::api::workspace_save::SaveBlockKindView::ExternalModification => 0,
-                crate::api::workspace_save::SaveBlockKindView::OutcomeUncertain => 1,
+                crate::api::workspace_save::SaveBlockKindView::Conflict => 1,
+                crate::api::workspace_save::SaveBlockKindView::OutcomeUncertain => 2,
                 _ => {
                     unimplemented!("");
                 }
@@ -21042,6 +21132,10 @@ impl SseEncode for crate::api::vault::SettingsProjectionView {
         <bool>::sse_encode(self.has_builtin_dropbox_app_key, serializer);
         <Option<String>>::sse_encode(self.custom_dropbox_app_key, serializer);
         <bool>::sse_encode(self.can_change_dropbox_app_key, serializer);
+        <Option<crate::api::vault::DropboxAppKeyBlockReasonView>>::sse_encode(
+            self.dropbox_app_key_block_reason,
+            serializer,
+        );
         <bool>::sse_encode(self.can_reset_dropbox_app_key, serializer);
         <bool>::sse_encode(self.quick_unlock_configured, serializer);
         <bool>::sse_encode(self.can_toggle_quick_unlock, serializer);

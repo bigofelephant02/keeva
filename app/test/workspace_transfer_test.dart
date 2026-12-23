@@ -100,7 +100,7 @@ void main() {
           expect(entry.value, isNotEmpty, reason: entry.key.name);
           expect(
             entry.value.length,
-            lessThanOrEqualTo(25),
+            lessThanOrEqualTo(40),
             reason: entry.key.name,
           );
         }
@@ -111,7 +111,7 @@ void main() {
         expect(mapped[TransferErrorView.wrongPassword], contains('主密码'));
         expect(mapped[TransferErrorView.invalidKeyFile], contains('密钥文件'));
         expect(mapped[TransferErrorView.unsupportedVersion], contains('KDBX'));
-        expect(mapped[TransferErrorView.notUtf8], contains('UTF-8'));
+        expect(mapped[TransferErrorView.notUtf8], contains('编码'));
       },
     );
 
@@ -334,6 +334,7 @@ void main() {
         expect(find.text('12'), findsOneWidget);
         expect(find.text('3'), findsOneWidget);
         expect(find.text('2'), findsOneWidget);
+        expect(find.text('已跳过（缺少必填项或无法解析）'), findsOneWidget);
         expect(find.text('1'), findsOneWidget);
 
         await tester.tap(keyed('transfer-import-confirm'));
@@ -633,7 +634,7 @@ void main() {
 
         expect(keyed('transfer-export-csv-dialog'), findsOneWidget);
         expect(keyed('transfer-export-csv-warning'), findsOneWidget);
-        expect(find.text('密码将以明文保存，不含回收站、附件和历史'), findsOneWidget);
+        expect(find.text('密码将以明文保存，不含回收站、附件和历史版本'), findsOneWidget);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(keyed('transfer-export-csv-dialog'), findsNothing);
@@ -765,7 +766,7 @@ void main() {
         await mountTransfer(tester);
         await tester.tap(keyed('transfer-import-confirm'));
         await tester.pumpAndSettle();
-        expect(find.text('写入失败，修改未保存'), findsOneWidget);
+        expect(find.text('写入失败，修改未保存，请检查磁盘空间或连接后重试'), findsOneWidget);
       },
     );
 
@@ -804,7 +805,7 @@ void main() {
         expect(find.text('本地文件'), findsOneWidget);
         expect(find.text('CSV、Bitwarden JSON、KDBX'), findsOneWidget);
         expect(find.text('加密 KDBX 副本'), findsOneWidget);
-        expect(find.text('加密，含全部数据'), findsOneWidget);
+        expect(find.text('含回收站、附件和历史版本'), findsOneWidget);
         expect(find.text('明文 CSV'), findsOneWidget);
         expect(find.text('不加密，仅含条目'), findsOneWidget);
 

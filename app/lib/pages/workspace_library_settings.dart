@@ -225,7 +225,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
     }
   }
 
-  void _submitField(_Field field) {
+  void _submitField(_Field field, {bool refocus = false}) {
     if (!_editable || _reloadingConfirm) return;
     final controller = _inputs[field]!;
     final text = controller.text.trim();
@@ -256,6 +256,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
       _review(edit, origin: _focus[field]);
     } on DraftSaveIssueView catch (issue) {
       setState(() => _issue = issue);
+      if (refocus) _focus[field]?.requestFocus();
     }
   }
 
@@ -412,10 +413,10 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
     try {
       return await _confirmation.ask(
         context,
-        title: '放弃修改并重载？',
+        title: '放弃修改并重新加载？',
         detail: '未保存的修改将丢失',
         cancel: '继续编辑',
-        action: '放弃并重载',
+        action: '放弃并重新加载',
         danger: true,
       );
     } finally {
@@ -474,7 +475,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
     nameFocusNode: _focus[_Field.name]!,
     editable: _editable,
     recycleEnabled: widget.settings.recycleEnabled,
-    onNameSubmitted: () => _submitField(_Field.name),
+    onNameSubmitted: () => _submitField(_Field.name, refocus: true),
     onNameChanged: _onInputChanged,
     onRecycleChanged: (v) =>
         _review(LibrarySettingsEditView(recycleEnabled: v)),
@@ -492,8 +493,8 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
       LibrarySettingsEditView(historyEnabled: v),
       origin: _historySwitch,
     ),
-    onCountSubmitted: () => _submitField(_Field.count),
-    onSizeSubmitted: () => _submitField(_Field.size),
+    onCountSubmitted: () => _submitField(_Field.count, refocus: true),
+    onSizeSubmitted: () => _submitField(_Field.size, refocus: true),
     onInputChanged: _onInputChanged,
   );
 

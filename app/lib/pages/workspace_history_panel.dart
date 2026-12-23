@@ -89,15 +89,11 @@ class WorkspaceHistoryPanelState extends State<WorkspaceHistoryPanel> {
     });
   }
 
-  void reloadAfterSettingsChange() {
-    if (_deleting) return;
-    setState(() {
-      _confirmDelete = null;
-      _reloadVersions();
-    });
-  }
-
-  void _reloadVersions() {
+  void _reloadVersions({String? preserveVersionId}) {
+    final previousId =
+        preserveVersionId ??
+        (_selected < _versions.length ? _versions[_selected].id : null);
+    final wasShowingVersion = _showVersion;
     try {
       _versions = workspaceHistory(
         session: widget.session,
@@ -108,8 +104,33 @@ class WorkspaceHistoryPanelState extends State<WorkspaceHistoryPanel> {
       _versions = const [];
       _reloadIssue = error;
     }
+    if (previousId != null && _versions.isNotEmpty) {
+      final preservedIndex = _versions.indexWhere((v) => v.id == previousId);
+      if (preservedIndex >= 0) {
+        _selected = preservedIndex;
+        _showVersion = wasShowingVersion;
+        return;
+      }
+      if (preserveVersionId != null && mounted) {
+        showToast(context, '之前查看的历史版本已被清理');
+      }
+    }
     _selected = 0;
     _showVersion = false;
+  }
+
+  void reloadAfterSettingsChange() {
+    if (_deleting) return;
+    final previousId = _selected < _versions.length
+        ? _versions[_selected].id
+        : null;
+    setState(() {
+      _reloadVersions(preserveVersionId: previousId);
+      if (_confirmDelete != null &&
+          !_versions.any((v) => v.id == _confirmDelete!.id)) {
+        _confirmDelete = null;
+      }
+    });
   }
 
   Future<void> _delete() async {
@@ -145,7 +166,14 @@ class WorkspaceHistoryPanelState extends State<WorkspaceHistoryPanel> {
         setState(() => _confirmDelete = null);
         if (!draftSaveIssueBlocksSave(issue: error)) {
           showToast(context, draftSaveIssueText(error), tone: KToastTone.error);
+        } else {
+          showToast(context, '存在未解决的保存冲突，请先重新加载密码库', tone: KToastTone.error);
         }
+      }
+    } on Object {
+      if (mounted) {
+        setState(() => _confirmDelete = null);
+        showToast(context, '删除历史版本失败，请稍后重试', tone: KToastTone.error);
       }
     } finally {
       if (mounted) setState(() => _deleting = false);

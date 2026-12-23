@@ -80,14 +80,14 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
       persisted = await setDiagnosticLoggingEnabled(enabled: enabled);
       if (!mounted) return;
       setState(() {
-        _feedback = persisted ? null : '保存诊断日志设置失败';
+        _feedback = persisted ? null : '无法更新记录日志开关，请稍后重试';
         _feedbackError = !persisted;
         _status = diagnosticStatus();
       });
     } on Object {
       if (!mounted) return;
       setState(() {
-        _feedback = '保存诊断日志设置失败';
+        _feedback = '无法更新记录日志开关，请稍后重试';
         _feedbackError = true;
         _status = diagnosticStatus();
       });
@@ -104,11 +104,12 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
   String _exportError(DiagnosticExportErrorView error) => switch (error) {
     DiagnosticExportErrorView_NoLogs() => '没有可导出的日志',
     DiagnosticExportErrorView_Busy() => '正在处理日志，请稍后重试',
+    DiagnosticExportErrorView_Unavailable() => '诊断日志服务暂不可用，请重启应用后重试',
     DiagnosticExportErrorView_File(field0: FileErrorView.alreadyExists) =>
       '文件已存在，请更换文件名',
     DiagnosticExportErrorView_File(field0: FileErrorView.permissionDenied) =>
-      '没有权限导出日志',
-    _ => '导出诊断日志失败',
+      '没有读写权限，请检查日志文件夹或目标位置的权限后重试',
+    _ => '导出诊断日志失败，请稍后重试',
   };
 
   Future<void> _export() async {
@@ -149,7 +150,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
       if (!mounted) return;
       setState(() {
         _status = diagnosticStatus();
-        _feedback = '导出诊断日志失败';
+        _feedback = '导出诊断日志失败，请稍后重试';
         _feedbackError = true;
       });
     } finally {
@@ -167,7 +168,9 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
     final confirmed = await _confirmation.ask(
       context,
       title: '清除诊断日志？',
-      detail: '删除全部本机日志，不可撤销',
+      detail: _status.enabled
+          ? '删除全部本机日志，不可撤销；当前仍在记录中，清除后会产生新日志'
+          : '删除全部本机日志，不可撤销',
       action: '清除日志',
       danger: true,
     );
@@ -184,7 +187,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
       await clearDiagnosticLogs();
       if (!mounted) return;
       setState(() {
-        _feedback = null;
+        _feedback = '已清除诊断日志';
         _feedbackError = false;
         _status = diagnosticStatus();
       });
@@ -193,14 +196,14 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
       setState(() {
         _feedback = error == DiagnosticClearErrorView.busy
             ? '正在处理日志，请稍后重试'
-            : '无法清除全部诊断日志';
+            : '未能清除全部诊断日志，部分文件可能已删除，请稍后重试';
         _feedbackError = true;
         _status = diagnosticStatus();
       });
     } on Object {
       if (!mounted) return;
       setState(() {
-        _feedback = '无法清除全部诊断日志';
+        _feedback = '未能清除全部诊断日志，部分文件可能已删除，请稍后重试';
         _feedbackError = true;
         _status = diagnosticStatus();
       });
@@ -225,8 +228,9 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
         : switch (_status.hasLogs) {
             true => '已有日志',
             false => '暂无日志',
-            null => '读取失败',
+            null => '无法读取日志状态',
           };
+    final externalBusy = _status.exportInProgress || _status.clearing;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -241,11 +245,25 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
                 title: '记录日志',
                 subtitle: '仅存本机，不含密码与路径',
                 value: _status.enabled,
-                onChanged: _busy ? null : _toggle,
+                onChanged: _busy || externalBusy ? null : _toggle,
               ),
               SettingsActionRow(
                 title: retainedTitle,
+                subtitle:
+                    !_status.clearing && !_clearing && _status.hasLogs == null
+                    ? '请检查本机存储状态后重试'
+                    : null,
                 actions: [
+                  if (!_status.clearing &&
+                      !_clearing &&
+                      _status.hasLogs == null)
+                    KButton(
+                      '重试',
+                      key: const Key('diagnostics-retry'),
+                      kind: KButtonKind.tonal,
+                      capsule: true,
+                      onPressed: _busy ? null : _refresh,
+                    ),
                   KButton(
                     '导出…',
                     key: const Key('diagnostics-export'),

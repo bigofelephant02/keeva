@@ -11,30 +11,32 @@ import 'draft_save_feedback.dart';
 const kTransferGenericErrorText = '操作失败，请稍后重试';
 
 String transferErrorText(TransferErrorView error) => switch (error) {
-  TransferErrorView.unrecognizedFormat => '无法识别此文件格式',
-  TransferErrorView.emptySource => '所选文件没有可导入的内容',
-  TransferErrorView.encryptedJsonUnsupported => '不支持加密的 Bitwarden JSON',
-  TransferErrorView.tooLarge => '所选文件超过大小限制',
-  TransferErrorView.tooManyItems => '条目或分组数量超过上限',
-  TransferErrorView.corrupted => '文件内容已损坏，无法读取',
-  TransferErrorView.notUtf8 => '文件编码不是 UTF-8',
-  TransferErrorView.wrongPassword => '主密码或密钥文件不正确',
+  TransferErrorView.unrecognizedFormat =>
+    '无法识别此文件格式，请选择受支持的 CSV、JSON 或 KDBX 文件',
+  TransferErrorView.emptySource => '所选文件没有可导入的内容，请确认文件是否正确',
+  TransferErrorView.encryptedJsonUnsupported =>
+    '不支持加密的 Bitwarden JSON，请导出未加密文件后重试',
+  TransferErrorView.tooLarge => '所选文件超过大小限制，请拆分或精简后重试',
+  TransferErrorView.tooManyItems => '条目或分组数量超过上限，请分批导入',
+  TransferErrorView.corrupted => '文件内容已损坏，无法读取，请尝试使用备份文件',
+  TransferErrorView.notUtf8 => '文件文本编码不受支持，请另存为通用文本编码后重试',
+  TransferErrorView.wrongPassword => '主密码或密钥文件不正确，请确认后重试',
   TransferErrorView.invalidKeyFile => '密钥文件格式无效，请重新选择',
   TransferErrorView.unsupportedVersion => '只支持 KDBX 4.0 和 4.1',
-  TransferErrorView.resourceLimit => '文件过大或加密参数过高',
-  TransferErrorView.encodeFailed => '生成导出文件失败',
+  TransferErrorView.resourceLimit => '文件过大或加密强度超出支持范围，请调整后重试',
+  TransferErrorView.encodeFailed => '生成导出文件失败，请稍后重试',
 };
 
 String transferFileErrorText(FileErrorView error) => switch (error) {
   FileErrorView.invalidReference => '文件权限已失效，请重新选择',
-  FileErrorView.notFound => '找不到所选文件',
-  FileErrorView.permissionDenied => '没有访问所选文件的权限',
+  FileErrorView.notFound => '找不到所选文件，请确认文件位置后重新选择',
+  FileErrorView.permissionDenied => '没有访问所选文件的权限，请检查权限后重试',
   FileErrorView.tooLarge => '所选文件超过大小限制',
   FileErrorView.alreadyExists => '文件已存在，请更换文件名',
   FileErrorView.outcomeUncertain => '无法确认是否写入，请检查目标位置',
   FileErrorView.unsupported => '当前位置不支持保存',
-  FileErrorView.io => '读写文件失败',
-  FileErrorView.unexpected => '文件操作失败',
+  FileErrorView.io => '读写文件失败，请检查文件状态后重试',
+  FileErrorView.unexpected => '文件操作失败，请稍后重试',
 };
 
 String transferFailureText(TransferFailureView failure) => switch (failure) {
@@ -45,11 +47,11 @@ String transferFailureText(TransferFailureView failure) => switch (failure) {
 String transferApiErrorText(TransferApiErrorView error) => switch (error) {
   TransferApiErrorView.stale => '密码库已锁定，请重新解锁',
   TransferApiErrorView.busy => '正在执行其他操作，请稍候',
-  TransferApiErrorView.readOnly => '只读库无法导入',
-  TransferApiErrorView.saveBlocked => '请先解决保存冲突',
+  TransferApiErrorView.readOnly => '只读密码库无法导入',
+  TransferApiErrorView.saveBlocked => '存在未解决的保存冲突，请先重新加载密码库',
   TransferApiErrorView.notReady => '导入尚未就绪，请重新选择文件',
-  TransferApiErrorView.wrongPassword => '主密码不正确',
-  TransferApiErrorView.unsupported => '此位置不支持当前操作',
+  TransferApiErrorView.wrongPassword => '主密码不正确，请重新输入',
+  TransferApiErrorView.unsupported => '当前位置不支持此操作',
 };
 
 String importFormatSourceLabel(ImportPreviewView preview) {

@@ -126,7 +126,7 @@ class KSegmentedChoice<T extends Object> extends StatelessWidget {
 
   final Map<T, String> options;
   final T selected;
-  final ValueChanged<T> onSelected;
+  final ValueChanged<T>? onSelected;
   final Map<T, Key> optionKeys;
   final bool settingsStyle;
 
@@ -186,21 +186,28 @@ class KSegmentedChoice<T extends Object> extends StatelessWidget {
     final checked = option.key == selected;
     final emphasized = settingsStyle && checked;
     final glass = ui.liquid && !settingsStyle;
-    final ink = emphasized
+    final enabled = onSelected != null;
+    final ink = !enabled
+        ? ui.disabled
+        : emphasized
         ? c.primary
         : glass && checked
         ? c.onPrimaryContainer
         : c.onSurface;
     final style = ui.style(
       ui.type.control,
-      color: checked ? ink : c.onSurfaceVariant,
+      color: !enabled
+          ? ui.disabled
+          : checked
+          ? ink
+          : c.onSurfaceVariant,
     );
     return Semantics(
       key: optionKeys[option.key],
       checked: checked,
       inMutuallyExclusiveGroup: true,
       child: _KPressable(
-        onPressed: () => onSelected(option.key),
+        onPressed: onSelected == null ? null : () => onSelected!(option.key),
         builder: (_, hovered, pressed, ring) => Padding(
           padding: EdgeInsets.symmetric(
             horizontal: KStroke.border,

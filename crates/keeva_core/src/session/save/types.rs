@@ -23,6 +23,7 @@ impl FileVersion {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SaveBlockKind {
     ExternalModification,
+    Conflict,
     OutcomeUncertain,
 }
 
@@ -144,7 +145,9 @@ impl Event {
                 | Self::LibrarySettingsSaved { .. }
                 | Self::CredentialsSaved { .. }
                 | Self::ImportSaved { .. }
-                | Self::Failed(Error::ExternalModification | Error::OutcomeUncertain)
+                | Self::Failed(
+                    Error::ExternalModification | Error::Conflict | Error::OutcomeUncertain,
+                )
         )
     }
 }

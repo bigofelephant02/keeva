@@ -82,10 +82,10 @@ pub use session::workspace::DraftGroup;
 pub use session::{
     AUTO_QUICK_POST_BUSY_COOLDOWN_MS, ClipboardCopyInfo, ClipboardField, ClipboardSource, Core,
     CreateDestination, CreateValidationError, CreatedKeyFileState, DEFAULT_CLIPBOARD_MS,
-    DROPBOX_WEB_AUTH_TIMEOUT_MS, Event, HttpTaskSpec, LockReason, OpenError, QuickUnlockError,
-    RemoteSubmitError, RemoteSubmitKind, RemoteSubmitNavigation, RemoteSubmitOutcome, Reply,
-    SettingsProjection, UnlockPresentation, WindowVisibility, remote_error_for_unavailable,
-    validate_create_vault_input,
+    DROPBOX_WEB_AUTH_TIMEOUT_MS, DropboxAppKeyBlockReason, Event, HttpTaskSpec, LockReason,
+    OpenError, QuickUnlockError, RemoteSubmitError, RemoteSubmitKind, RemoteSubmitNavigation,
+    RemoteSubmitOutcome, Reply, SettingsProjection, UnlockPresentation, WindowVisibility,
+    remote_error_for_unavailable, validate_create_vault_input,
 };
 pub use session::{close, draft, generator, menu, save, structure, workspace, workspace_media};
 pub use settings::{

@@ -107,10 +107,12 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
   }
 
   String _errorText(GeneratorErrorView error) => switch (error) {
-    GeneratorErrorView.invalidOptions =>
-      '请至少保留一类字符，排除项最多 ${_limits.maxExcludedChars} 个',
+    GeneratorErrorView.invalidExcludedChars =>
+      '排除字符仅限半角 ASCII，且最多 ${_limits.maxExcludedChars} 个',
+    GeneratorErrorView.emptyCharacterClass => '排除规则排空了某类已选字符，请减少排除字符或取消该类',
+    GeneratorErrorView.invalidOptions => '请至少保留一类字符，并保持有效长度',
     GeneratorErrorView.staleSession =>
-      widget.session == null ? '生成器已关闭' : '密码库已锁定',
+      widget.session == null ? '生成器会话已失效，请重新打开' : '密码库已锁定，请重新解锁',
     GeneratorErrorView.candidateExpired => '候选密码已失效，请重新生成',
     GeneratorErrorView.randomUnavailable => '生成失败，请重试',
   };
@@ -169,7 +171,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
       } else {
         setState(() {
           _invalid = true;
-          _status = '复制失败';
+          _status = '复制失败，请重试';
         });
       }
     } on GeneratorErrorView catch (error) {
@@ -183,7 +185,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
     } on Object {
       if (mounted && identical(_candidate, candidate)) {
         setState(() {
-          _status = '复制失败';
+          _status = '复制失败，请重试';
           _invalid = true;
         });
       }

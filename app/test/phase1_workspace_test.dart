@@ -467,12 +467,12 @@ void main() {
       // Active remember fails with io -> must toast.
       secondRemember.completeError(OpenErrorView.io);
       await Future<void>.delayed(Duration.zero);
-      expect(toasts, ['保存浏览位置失败']);
+      expect(toasts, ['保存浏览位置失败，不影响查看条目']);
 
       // Active remember fails with staleSession -> Core locked, must NOT toast.
       controller.navigate(const BrowseScopeView(kind: ScopeKindView.all));
       await Future<void>.delayed(Duration.zero);
-      expect(toasts, ['保存浏览位置失败']);
+      expect(toasts, ['保存浏览位置失败，不影响查看条目']);
     });
 
     test('awaits workspaceFavorite before updating state and prevents stale selection clobber', () async {
@@ -881,8 +881,8 @@ void main() {
           buttons: kSecondaryMouseButton,
         );
         await t.pumpAndSettle();
-        expect(find.text('永久删除'), findsOneWidget);
-        await t.tap(find.text('永久删除'));
+        expect(find.text('永久删除…'), findsOneWidget);
+        await t.tap(find.text('永久删除…'));
         await t.pumpAndSettle();
         expect(
           openedRequests.single.intent.kind,
@@ -1186,8 +1186,8 @@ void main() {
 
       await t.tap(find.byKey(const Key('workspace-entry-actions')));
       await t.pumpAndSettle();
-      expect(find.text('移入回收站'), findsOneWidget);
-      await t.tap(find.text('移入回收站'));
+      expect(find.text('移入回收站…'), findsOneWidget);
+      await t.tap(find.text('移入回收站…'));
       await t.pumpAndSettle();
       expect(openedStructure?.intent.kind, StructureIntentKindView.remove);
 

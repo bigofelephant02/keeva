@@ -36,10 +36,11 @@ KConfirmation buildAttachmentReplaceDialog(
   required VoidCallback onCancel,
   required VoidCallback onReplace,
 }) => KConfirmation(
-  title: '替换同名附件？',
-  detail: '${decision.name}\n保存后替换原附件',
+  title: '覆盖同名附件？',
+  detail: '${decision.name}\n保存后将覆盖原附件',
   cancel: '取消',
-  action: '替换',
+  action: '覆盖',
+  danger: true,
   onCancel: onCancel,
   onAction: onReplace,
 );
@@ -51,10 +52,10 @@ KConfirmation buildTemplateConfirmDialog({
   required VoidCallback onCancel,
   required VoidCallback onConfirm,
 }) => KConfirmation(
-  title: '更换模板？',
+  title: '更换条目类型？',
   detail:
       '更换为「$templateLabel」会移除已填字段：'
-      '${names.map((n) => orderedDraftFieldLabel(draft, n)).join('、')}。',
+      '${names.map((n) => orderedDraftFieldLabel(draft, n)).join('、')}',
   cancel: '取消',
   action: '更换',
   danger: true,
@@ -69,7 +70,36 @@ KConfirmation buildRemovePasskeyDialog({
 }) => KConfirmation(
   key: const Key('workspace-draft-remove-passkey-dialog'),
   title: '移除通行密钥？',
-  detail: '保存后将从当前条目移除 $rpId 的通行密钥（旧版本仍可在历史记录中查看）。',
+  detail: '保存后将从当前条目移除 $rpId 的通行密钥（旧版本仍可在历史版本中查看）',
+  cancel: '取消',
+  action: '移除',
+  danger: true,
+  onCancel: onCancel,
+  onAction: onRemove,
+);
+
+KConfirmation buildRemoveTotpDialog({
+  required VoidCallback onCancel,
+  required VoidCallback onRemove,
+}) => KConfirmation(
+  key: const Key('workspace-draft-remove-totp-dialog'),
+  title: '移除验证码？',
+  detail: '保存后将从当前条目移除验证码配置',
+  cancel: '取消',
+  action: '移除',
+  danger: true,
+  onCancel: onCancel,
+  onAction: onRemove,
+);
+
+KConfirmation buildRemoveAttachmentDialog({
+  required String name,
+  required VoidCallback onCancel,
+  required VoidCallback onRemove,
+}) => KConfirmation(
+  key: const Key('workspace-draft-remove-attachment-dialog'),
+  title: '移除附件？',
+  detail: '保存后将从当前条目移除「$name」',
   cancel: '取消',
   action: '移除',
   danger: true,
@@ -133,7 +163,7 @@ class DraftRemovedFieldRow extends StatelessWidget {
             ),
           ),
           KButton(
-            '撤销',
+            '恢复',
             key: Key('draft-restore-${field.name}'),
             kind: KButtonKind.quiet,
             focusNode: restoreFocus,
@@ -262,7 +292,7 @@ class DraftDetailsPanel extends StatelessWidget {
       fill: c.container,
       ink: c.onSurfaceVariant,
       detail: file.state == DraftAttachmentStateView.replacement
-          ? '$sizeText · 待替换'
+          ? '$sizeText · 待覆盖'
           : sizeText,
       trailing: [
         KIconAction(
@@ -350,10 +380,12 @@ class DraftCustomField extends StatefulWidget {
     super.key,
     required this.onCancel,
     required this.onSubmit,
+    this.onDirtyChanged,
   });
 
   final VoidCallback onCancel;
   final String? Function(String, bool) onSubmit;
+  final ValueChanged<bool>? onDirtyChanged;
 
   @override
   State<DraftCustomField> createState() => _DraftCustomFieldState();
@@ -410,7 +442,10 @@ class _DraftCustomFieldState extends State<DraftCustomField> {
             controller: _name,
             focusNode: _focus,
             error: _issue,
-            onChanged: (_) => setState(() => _issue = null),
+            onChanged: (value) {
+              setState(() => _issue = null);
+              widget.onDirtyChanged?.call(value.trim().isNotEmpty);
+            },
             onSubmitted: (_) => _submit(),
           ),
           Align(

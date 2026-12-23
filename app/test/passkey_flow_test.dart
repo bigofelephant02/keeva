@@ -210,7 +210,7 @@ void main() {
           find.byKey(const Key('passkey-overwrite-confirm')),
           findsOneWidget,
         );
-        expect(find.textContaining('历史记录'), findsOneWidget);
+        expect(find.textContaining('历史版本'), findsOneWidget);
 
         await tester.tap(find.text('确认覆盖'));
         await tester.pump();

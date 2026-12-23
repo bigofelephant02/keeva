@@ -16,6 +16,7 @@ class UnlockFormCard extends StatelessWidget {
     required this.revealPassword,
     required this.onToggleReveal,
     required this.busy,
+    this.checking = false,
     required this.compact,
     required this.canUnlock,
     required this.onPasswordChanged,
@@ -36,6 +37,7 @@ class UnlockFormCard extends StatelessWidget {
   final bool revealPassword;
   final VoidCallback onToggleReveal;
   final bool busy;
+  final bool checking;
   final bool compact;
   final bool canUnlock;
   final String? passwordError;
@@ -75,10 +77,26 @@ class UnlockFormCard extends StatelessWidget {
             error: keyFileError,
           ),
           SizedBox(height: ui.touch ? KSpace.lg : KSpace.formAction),
-        ] else
+        ] else ...[
+          if (keyFileError case final message?) ...[
+            const SizedBox(height: KSpace.xs),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                message,
+                key: const Key('key-file-error'),
+                style: ui.style(ui.type.caption, color: ui.colors.error),
+              ),
+            ),
+          ],
           const SizedBox(height: KSpace.md),
+        ],
         KButton(
-          busy ? '正在解锁…' : '解锁',
+          checking
+              ? '正在检查…'
+              : busy
+              ? '正在解锁…'
+              : '解锁',
           key: const Key('unlock'),
           kind: KButtonKind.primary,
           layout: KButtonLayout.form,
@@ -175,7 +193,7 @@ class _UnlockKeyFileRow extends StatelessWidget {
                 constraints: BoxConstraints(minHeight: ui.metrics.target),
                 child: KFileButton(
                   key: const Key('choose-key-file'),
-                  label: name ?? '密钥文件',
+                  label: name ?? '密钥文件（可选）',
                   actionLabel: name == null ? '选择密钥文件' : '更换密钥文件 · $name',
                   identityGlyph: IdentityGlyph.keyFile,
                   focusNode: focusNode,
@@ -204,10 +222,13 @@ class _UnlockKeyFileRow extends StatelessWidget {
         ),
         if (error case final message?) ...[
           const SizedBox(height: KSpace.xs),
-          Text(
-            message,
-            key: const Key('key-file-error'),
-            style: ui.style(ui.type.caption, color: ui.colors.error),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              message,
+              key: const Key('key-file-error'),
+              style: ui.style(ui.type.caption, color: ui.colors.error),
+            ),
           ),
         ],
       ],

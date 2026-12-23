@@ -76,6 +76,8 @@ pub enum Request {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Error {
     InvalidOptions,
+    InvalidExcludedChars,
+    EmptyCharacterClass,
     RandomUnavailable,
 }
 
@@ -152,13 +154,16 @@ fn random(
     if !(LIMITS.min_length..=LIMITS.max_length).contains(&length)
         || classes == 0
         || classes & !ALL_CLASSES != 0
-        || excluded.len() > usize::from(LIMITS.max_excluded_chars)
+    {
+        return Err(Error::InvalidOptions);
+    }
+    if excluded.len() > usize::from(LIMITS.max_excluded_chars)
         || !excluded
             .as_bytes()
             .iter()
             .all(|b| (0x20..=0x7e).contains(b))
     {
-        return Err(Error::InvalidOptions);
+        return Err(Error::InvalidExcludedChars);
     }
     let sets: Vec<Vec<u8>> = ALPHABETS
         .iter()
@@ -174,7 +179,7 @@ fn random(
         })
         .collect();
     if sets.iter().any(Vec::is_empty) {
-        return Err(Error::InvalidOptions);
+        return Err(Error::EmptyCharacterClass);
     }
 
     let mut entropy = Entropy::new();

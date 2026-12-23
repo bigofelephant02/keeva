@@ -51,10 +51,13 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
   final _appKey = TextEditingController();
   final _appKeyFocus = FocusNode();
   bool _saving = false;
+  bool _resetting = false;
   bool _copying = false;
   String? _appKeyError;
   String? _feedback;
   bool _feedbackError = false;
+
+  bool get _busy => _saving || _resetting;
 
   @override
   void initState() {
@@ -97,13 +100,13 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
       if (!mounted) return;
       final copied = events.any((event) => event is EventView_ClipboardCopied);
       setState(() {
-        _feedback = copied ? '已复制回调地址' : '复制回调地址失败';
+        _feedback = copied ? '已复制回调地址' : '复制回调地址失败，请手动选中复制';
         _feedbackError = !copied;
       });
     } on Object {
       if (!mounted) return;
       setState(() {
-        _feedback = '复制回调地址失败';
+        _feedback = '复制回调地址失败，请手动选中复制';
         _feedbackError = true;
       });
     } finally {
@@ -115,7 +118,7 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
     final allowed = resetToDefault
         ? _settings.canResetDropboxAppKey
         : _settings.canChangeDropboxAppKey;
-    if (_saving || !allowed) return;
+    if (_busy || !allowed) return;
     final trimmed = _appKey.text.trim();
     if (!resetToDefault && trimmed.isEmpty) {
       setState(() => _appKeyError = '请输入 App Key');
@@ -123,7 +126,11 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
       return;
     }
     setState(() {
-      _saving = true;
+      if (resetToDefault) {
+        _resetting = true;
+      } else {
+        _saving = true;
+      }
       _appKeyError = null;
       _feedback = null;
       _feedbackError = false;
@@ -138,6 +145,15 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
       await widget.host.notifyChanged();
       if (!mounted) return;
       final next = settingsProjection();
+      KStatusToast.show(
+        context,
+        resetToDefault
+            ? (_settings.hasBuiltinDropboxAppKey
+                  ? '已恢复默认 App Key'
+                  : '已清除自定义 App Key')
+            : '已保存 Dropbox App Key',
+        tone: KToastTone.success,
+      );
       widget.onClose(next.dropboxEnabled);
     } on DropboxSupportErrorView catch (error) {
       if (!mounted) return;
@@ -145,29 +161,34 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
     } on Object {
       if (!mounted) return;
       setState(() {
-        _feedback = '保存失败';
+        _feedback = '保存失败，请稍后重试';
         _feedbackError = true;
       });
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _resetting = false;
+        });
+      }
     }
   }
 
   void _handleSaveError(DropboxSupportErrorView error) {
     switch (error) {
       case DropboxSupportErrorView.invalidAppKey:
-        setState(() => _appKeyError = 'App Key 格式无效');
+        setState(() => _appKeyError = 'App Key 格式无效，请勿包含空格');
         _appKeyFocus.requestFocus();
       case DropboxSupportErrorView.activeDropboxVault:
         final next = settingsProjection();
         setState(() {
           _settings = next;
-          _feedback = '请先锁定当前密码库';
+          _feedback = '请先锁定当前 Dropbox 密码库';
           _feedbackError = false;
         });
       case DropboxSupportErrorView.storage:
         setState(() {
-          _feedback = '保存失败';
+          _feedback = '保存失败，请稍后重试';
           _feedbackError = true;
         });
     }
@@ -180,7 +201,7 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
     if (_settings.hasBuiltinDropboxAppKey) {
       return '当前：内置';
     }
-    return '当前：未配置';
+    return '当前：未配置（Dropbox 暂不可用）';
   }
 
   Widget _buildFooter({required bool canEdit, required bool canReset}) {
@@ -191,10 +212,11 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
       children: [
         if (hasCustom || _settings.canResetDropboxAppKey)
           KButton(
-            '恢复默认',
+            _settings.hasBuiltinDropboxAppKey ? '恢复默认' : '清除自定义',
             key: const Key('dropbox-app-key-reset'),
             kind: KButtonKind.neutral,
             capsule: true,
+            busy: _resetting,
             onPressed: canReset ? () => _save(resetToDefault: true) : null,
           ),
         KButton(
@@ -224,6 +246,10 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
         copyLabel: '复制回调地址',
         onCopy: _copyRedirect,
       ),
+      Text(
+        '在 Dropbox 开发者控制台将此地址添加为 OAuth 回调',
+        style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
+      ),
     ],
   );
 
@@ -238,9 +264,15 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
         style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
       ),
       if (!_settings.canChangeDropboxAppKey)
-        const KRemoteStatus(
-          key: Key('dropbox-app-key-locked-notice'),
-          message: '锁定当前密码库后可修改',
+        KRemoteStatus(
+          key: const Key('dropbox-app-key-locked-notice'),
+          message: switch (_settings.dropboxAppKeyBlockReason) {
+            DropboxAppKeyBlockReasonView.activeDropboxVault =>
+              '请先锁定当前 Dropbox 密码库后再修改',
+            DropboxAppKeyBlockReasonView.unavailable =>
+              '当前无法修改 Dropbox App Key，请稍后重试',
+            null => '当前暂不可修改 Dropbox App Key',
+          },
           error: false,
         ),
       KField(
@@ -270,10 +302,10 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-    final canEdit = !_saving && _settings.canChangeDropboxAppKey;
-    final canReset = !_saving && _settings.canResetDropboxAppKey;
+    final canEdit = !_busy && _settings.canChangeDropboxAppKey;
+    final canReset = !_busy && _settings.canResetDropboxAppKey;
     return PopScope<bool>(
-      canPop: !_saving,
+      canPop: !_busy,
       child: KDialogShell(
         key: const Key('dropbox-app-key-dialog'),
         title: 'Dropbox App Key',
@@ -282,7 +314,7 @@ class _DropboxAppKeyDialogState extends State<DropboxAppKeyDialog> {
         leading: const KRemoteMark.provider(ConnectionKindView.dropbox),
         closeKey: const Key('dropbox-app-key-close'),
         closeLabel: '关闭 Dropbox App Key 设置',
-        onClose: _saving ? null : () => widget.onClose(false),
+        onClose: _busy ? null : () => widget.onClose(false),
         footer: _buildFooter(canEdit: canEdit, canReset: canReset),
         child: _buildBody(ui, canEdit: canEdit),
       ),

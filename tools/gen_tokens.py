@@ -175,7 +175,7 @@ def shared_glyphs(glyph_data):
                'back', 'empty', 'undo', 'redo', 'password-generate', 'check', 'close', 'chevron',
                'info', 'identity', 'globe', 'note', 'timer', 'paperclip', 'versions', 'download',
                'settings', 'fingerprint', 'remove-item', 'generate-action',
-               'chevron-right', 'provider-dropbox', 'provider-webdav')
+               'chevron-right', 'provider-dropbox', 'provider-webdav', 'error', 'wifi-off', 'refresh')
     identity = ('vault', 'star', 'tag', 'password-generate', 'folder', 'trash', 'lock',
                 'identity', 'globe', 'note', 'paperclip', 'key', 'card', 'wifi', 'terminal', 'palette', 'clipboard',
                 'key-file', 'timer')

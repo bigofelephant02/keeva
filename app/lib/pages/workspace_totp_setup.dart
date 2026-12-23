@@ -426,7 +426,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
       if (error.kind == DraftIssueKindView.stale) {
         _fail(TotpSetupErrorView.staleRevision, preview.source);
       } else if (error.kind == DraftIssueKindView.busy) {
-        _fail(TotpSetupErrorView.saveBlocked, preview.source);
+        _fail(TotpSetupErrorView.busy, preview.source);
       } else {
         _countdown.stop();
         setState(() {

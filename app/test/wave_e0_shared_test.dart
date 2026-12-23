@@ -27,7 +27,7 @@ void main() {
       expect(menuItemLabel(MenuItemActionView.undo), '撤销');
       expect(menuItemLabel(MenuItemActionView.redo), '重做');
       expect(menuItemLabel(MenuItemActionView.cut), '剪切');
-      expect(menuItemLabel(MenuItemActionView.copy), '拷贝');
+      expect(menuItemLabel(MenuItemActionView.copy), '复制');
       expect(menuItemLabel(MenuItemActionView.paste), '粘贴');
       expect(menuItemLabel(MenuItemActionView.delete), '删除');
       expect(menuItemLabel(MenuItemActionView.selectAll), '全选');
@@ -84,7 +84,7 @@ void main() {
 
     test('handles vault, file, prompt, and save name fallbacks', () {
       expect(kInteractiveKeychainPrompt, '验证身份以解锁密码库');
-      expect(kEnableBiometricKeychainPrompt, '验证身份以启用快速解锁');
+      expect(kEnableBiometricKeychainPrompt, '验证身份以开启快速解锁');
       expect(fallbackVaultName('工作库', 'work.kdbx'), '工作库');
       expect(fallbackVaultName('  ', 'work.kdbx'), 'work.kdbx');
       expect(fallbackVaultName(null, '  '), '未命名密码库');
@@ -96,8 +96,8 @@ void main() {
 
       expect(fallbackSaveName(const ['log']), 'keeva-diagnostics.log');
       expect(fallbackSaveName(const ['LOG']), 'keeva-diagnostics.log');
-      expect(fallbackSaveName(const []), '附件');
-      expect(fallbackSaveName(const ['txt']), '附件');
+      expect(fallbackSaveName(const []), '未命名文件');
+      expect(fallbackSaveName(const ['txt']), '未命名文件');
     });
   });
 

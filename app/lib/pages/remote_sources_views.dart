@@ -98,6 +98,7 @@ class RemoteBrowserActionsMenu extends StatelessWidget {
     super.key,
     required this.busy,
     required this.canCreateHere,
+    required this.onRefresh,
     required this.onCreateHere,
     required this.onReauthorize,
     required this.onManageConnections,
@@ -105,6 +106,7 @@ class RemoteBrowserActionsMenu extends StatelessWidget {
 
   final bool busy;
   final bool canCreateHere;
+  final VoidCallback onRefresh;
   final VoidCallback onCreateHere;
   final VoidCallback onReauthorize;
   final VoidCallback onManageConnections;
@@ -116,6 +118,12 @@ class RemoteBrowserActionsMenu extends StatelessWidget {
     sheetTitle: '连接操作',
     outerWidth: KPopover.contextWidth,
     menuChildren: [
+      KMenuRow(
+        key: const Key('browser-refresh'),
+        leading: const GlyphIcon(Glyph.refresh),
+        label: '刷新',
+        onPressed: busy ? null : onRefresh,
+      ),
       if (canCreateHere)
         KMenuRow(
           key: const Key('browser-create-here'),
@@ -132,7 +140,7 @@ class RemoteBrowserActionsMenu extends StatelessWidget {
       KMenuRow(
         key: const Key('browser-manage'),
         leading: const GlyphIcon(Glyph.settings),
-        label: '管理远端连接',
+        label: '切换连接',
         onPressed: busy ? null : onManageConnections,
       ),
     ],
@@ -178,6 +186,7 @@ class RemotePanelBody extends StatelessWidget {
     required this.onCreateHere,
     required this.onReauthorizeBrowser,
     required this.onOpenVault,
+    this.onConfigureDropbox,
     this.onPickLocalFile,
   });
 
@@ -210,6 +219,7 @@ class RemotePanelBody extends StatelessWidget {
   final VoidCallback onCreateHere;
   final VoidCallback onReauthorizeBrowser;
   final ValueChanged<RemoteEntryView> onOpenVault;
+  final VoidCallback? onConfigureDropbox;
   final VoidCallback? onPickLocalFile;
 
   @override
@@ -223,6 +233,9 @@ class RemotePanelBody extends StatelessWidget {
         busyKind: controller.busyKind,
         busyConnectionId: controller.busyConnectionId,
         error: controller.error,
+        dropboxDisabled: controller.dropboxDisabled,
+        pickFolderMode: pickFolderMode,
+        onConfigureDropbox: onConfigureDropbox,
         onPickLocalFile: onPickLocalFile,
         onBrowseConnection: (conn) => onBrowseFolder(conn, '/'),
         onReauthorizeConnection: onReauthorizeConnection,
@@ -265,10 +278,13 @@ class RemotePanelBody extends StatelessWidget {
         persistentError: controller.persistentBrowserError
             ? controller.error
             : null,
-        onRetry: controller.error == RemoteErrorView.networkUnavailable
+        onRetry:
+            controller.error != null &&
+                controller.error != RemoteErrorView.authExpired &&
+                connection != null
             ? () => onBrowseFolder(
-                connection!,
-                controller.browse?.folderPath ?? '/',
+                connection,
+                controller.browseForCurrentConnection?.folderPath ?? '/',
               )
             : null,
         onReauthorize: controller.error == RemoteErrorView.authExpired
@@ -339,7 +355,7 @@ class _RemoteDeleteConfirmationDialogState
       onCancel: () {
         if (!_busy) widget.onClose(false);
       },
-      onAction: _busy || _error == RemoteErrorView.busy ? null : _confirm,
+      onAction: _busy ? null : _confirm,
     ),
   );
 }

@@ -167,7 +167,9 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
       }
     } on Exception {
       if (mounted && widget.session == session) {
-        setState(() => _issue = generate ? generationUncertain : '无法读取密钥文件');
+        setState(
+          () => _issue = generate ? generationUncertain : '无法读取密钥文件，请重新选择',
+        );
       }
     } finally {
       if (mounted && widget.session == session) {
@@ -190,6 +192,7 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
         );
         if (issue != null) {
           _change(() => _issue = issue);
+          _focusForIssue(issue);
           return;
         }
       }
@@ -198,11 +201,16 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
         _confirming = true;
       });
       final bool confirmed;
+      final confirmCopy = libraryCredentialConfirmCopy(
+        changingPassword: _new.text.isNotEmpty,
+        keyFilePolicy: _policy,
+        hasExistingKeyFile: widget.existingKeyFileName != null,
+      );
       try {
         confirmed = await _confirmationDialog.ask(
           context,
-          title: '更新密码与密钥？',
-          detail: '下次解锁需使用新密码或密钥',
+          title: confirmCopy.title,
+          detail: confirmCopy.detail,
           action: '确认更新',
         );
       } finally {
@@ -222,6 +230,24 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
       }
     }
     await _submit();
+  }
+
+  void _focusForIssue(String issue) {
+    if (issue ==
+        draftSaveIssueText(DraftSaveIssueView.currentCredentialRejected)) {
+      _focusAfterLayout(_currentFocus);
+    } else if (issue ==
+            draftSaveIssueText(DraftSaveIssueView.emptyCredential) ||
+        issue == draftSaveIssueText(DraftSaveIssueView.credentialTooLong)) {
+      _focusAfterLayout(_newFocus);
+    } else if (issue ==
+        draftSaveIssueText(DraftSaveIssueView.credentialConfirmationMismatch)) {
+      _focusAfterLayout(_confirmationFocus);
+    } else if (issue ==
+            draftSaveIssueText(DraftSaveIssueView.credentialKeyFileFailed) ||
+        issue == draftSaveIssueText(DraftSaveIssueView.credentialSameFile)) {
+      _focusAfterLayout(_keyFileFocus);
+    }
   }
 
   Future<void> _submit() async {

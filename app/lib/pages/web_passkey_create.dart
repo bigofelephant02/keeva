@@ -112,6 +112,7 @@ class WebPasskeyCreateDialog extends StatefulWidget {
 
 class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
     with WidgetsBindingObserver {
+  final _flowKey = GlobalKey<PasskeyCreateFlowViewState>();
   late WebPasskeyCreateView _view;
   late final StreamSubscription<void> _updates;
   bool _busy = false;
@@ -164,6 +165,18 @@ class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
       final reply = action();
       if (!leave) _reload();
       await widget.host.run(reply);
+    } on PasskeySessionErrorView catch (error) {
+      if (mounted) {
+        KStatusToast.show(
+          context,
+          passkeySessionErrorText(error),
+          tone: KToastTone.error,
+        );
+      }
+    } on Object {
+      if (mounted) {
+        KStatusToast.show(context, '操作失败，请重试', tone: KToastTone.error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -173,6 +186,12 @@ class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
     } else {
       _reload();
     }
+  }
+
+  void _escape() {
+    if (_saving) return;
+    if (_flowKey.currentState?.dismissPendingOverlay() == true) return;
+    _dismiss();
   }
 
   void _dismiss() {
@@ -227,7 +246,6 @@ class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
     final panel = active
         ? KDialogShell(
             key: const Key('web-passkey-create-active'),
-            title: _saving ? '正在保存并验证密码库' : null,
             subtitle: Text(_view.originLabel, style: ui.style(ui.type.caption)),
             showClose: false,
             scrollable: false,
@@ -235,6 +253,7 @@ class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
             bodyPadding: EdgeInsets.zero,
             maxWidth: KLayout.editorMax,
             child: PasskeyCreateFlowView(
+              key: _flowKey,
               preview: _preview,
               busy: _busy || _saving,
               saving: _saving,
@@ -260,24 +279,28 @@ class _WebPasskeyCreateDialogState extends State<WebPasskeyCreateDialog>
                 : '未完成通行密钥注册',
             showClose: false,
             footer: KButton(
-              '关闭',
+              _view.phase is WebPasskeyCreatePhaseView_Completed ? '完成' : '关闭',
               key: const Key('web-passkey-create-dismiss'),
               onPressed: _busy ? null : _dismiss,
             ),
             child: Text(switch (_view.phase) {
-              WebPasskeyCreatePhaseView_Completed() => '通行密钥已保存到密码库。',
+              WebPasskeyCreatePhaseView_Completed() => '通行密钥已保存到密码库',
               WebPasskeyCreatePhaseView_ReadbackUncertain() =>
-                passkeySessionErrorText(
-                  PasskeySessionErrorView.readbackUncertain,
-                ),
+                '无法确认保存结果，未向网站返回注册结果，请返回密码库检查是否已保存',
               WebPasskeyCreatePhaseView_Failed(:final error) =>
                 passkeySessionErrorText(error),
               _ => '',
             }, style: ui.style(ui.type.rowTitle)),
           );
-    return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _dismiss},
-      child: Focus(autofocus: true, child: panel),
+    return PopScope<void>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _escape();
+      },
+      child: CallbackShortcuts(
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _escape},
+        child: Focus(autofocus: true, child: panel),
+      ),
     );
   }
 }

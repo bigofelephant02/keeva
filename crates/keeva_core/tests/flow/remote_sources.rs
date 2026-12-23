@@ -6312,6 +6312,7 @@ fn settings_projection_blocks_dropbox_app_key_changes_while_dropbox_vault_unlock
     let id = fixture.core.access_view().target.unwrap().id;
     let locked = fixture.core.settings_projection();
     assert!(locked.can_change_dropbox_app_key);
+    assert_eq!(locked.dropbox_app_key_block_reason, None);
     assert!(locked.can_reset_dropbox_app_key);
 
     let unlock = fixture.core.submit_access_at(
@@ -6324,11 +6325,16 @@ fn settings_projection_blocks_dropbox_app_key_changes_while_dropbox_vault_unlock
     http.drive(&fixture.core, &mut fixture.platform, unlock, 101);
     let unlocked = fixture.core.settings_projection();
     assert!(!unlocked.can_change_dropbox_app_key);
+    assert_eq!(
+        unlocked.dropbox_app_key_block_reason,
+        Some(keeva_core::DropboxAppKeyBlockReason::ActiveDropboxVault)
+    );
     assert!(!unlocked.can_reset_dropbox_app_key);
 
     fixture.run(fixture.core.lock());
     let relocked = fixture.core.settings_projection();
     assert!(relocked.can_change_dropbox_app_key);
+    assert_eq!(relocked.dropbox_app_key_block_reason, None);
     assert!(relocked.can_reset_dropbox_app_key);
 }
 

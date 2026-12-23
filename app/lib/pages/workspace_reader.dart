@@ -225,9 +225,38 @@ class _WorkspaceReaderState extends State<WorkspaceReader> {
           forceStrutHeight: true,
         ),
       ),
-      metadata: entry.groupName.isEmpty
-          ? null
-          : _WorkspaceReadingLocation(entry.groupName),
+      metadata:
+          (entry.groupName.isNotEmpty ||
+              widget.onEdit == null ||
+              entry.recycled)
+          ? Wrap(
+              spacing: KSpace.sm,
+              runSpacing: KSpace.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (entry.groupName.isNotEmpty)
+                  _WorkspaceReadingLocation(entry.groupName),
+                if (entry.recycled)
+                  Text(
+                    '回收站',
+                    key: const Key('workspace-reader-recycle-badge'),
+                    style: ui.style(
+                      ui.type.caption,
+                      color: ui.colors.onSurfaceVariant,
+                    ),
+                  )
+                else if (widget.onEdit == null)
+                  Text(
+                    '只读',
+                    key: const Key('workspace-reader-readonly-badge'),
+                    style: ui.style(
+                      ui.type.caption,
+                      color: ui.colors.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            )
+          : null,
       actions: single
           ? null
           : Row(
@@ -299,7 +328,10 @@ class _WorkspaceReaderState extends State<WorkspaceReader> {
     final actions = _buildActions(widget.entry);
     final toolbar = _buildToolbar(detail, actions);
     final body = detail == null
-        ? WorkspaceMessage(errorText(_error), retry: () => setState(_read))
+        ? WorkspaceMessage(
+            '无法读取条目：${errorText(_error)}',
+            retry: () => setState(_read),
+          )
         : _buildDetailBody(context, ui, detail, actions, single);
     if (toolbar != null) {
       return KScrollUnderBar(header: toolbar, body: body);

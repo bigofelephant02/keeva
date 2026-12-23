@@ -1,12 +1,13 @@
 use super::vault::{
-    AppearanceModeView, ClipboardTimeoutView, ColorStyleView, DropboxSupportErrorView,
-    EntryDetailView, EntryGlyphKindView, FieldRoleView, FieldViewDto, GroupNodeView, IconPackView,
-    IdleTimeoutView, PasskeySummaryView, RemoveMenuKindView, SettingsProjectionView,
-    SurfaceMaterialView, UnavailableReasonView,
+    AppearanceModeView, ClipboardTimeoutView, ColorStyleView, DropboxAppKeyBlockReasonView,
+    DropboxSupportErrorView, EntryDetailView, EntryGlyphKindView, FieldRoleView, FieldViewDto,
+    GroupNodeView, IconPackView, IdleTimeoutView, PasskeySummaryView, RemoveMenuKindView,
+    SettingsProjectionView, SurfaceMaterialView, UnavailableReasonView,
 };
 use keeva_core::{
-    AppearanceMode, ClipboardTimeout, ColorStyle, DropboxSupportError, EntryDetail, GroupNode,
-    IconPack, IdleTimeout, PasskeySummary, SettingsProjection, SurfaceMaterial, UnavailableReason,
+    AppearanceMode, ClipboardTimeout, ColorStyle, DropboxAppKeyBlockReason, DropboxSupportError,
+    EntryDetail, GroupNode, IconPack, IdleTimeout, PasskeySummary, SettingsProjection,
+    SurfaceMaterial, UnavailableReason,
     workspace::{EntryGlyphKind, FieldRole, RemoveMenuKind},
 };
 
@@ -246,6 +247,15 @@ impl From<ClipboardTimeoutView> for ClipboardTimeout {
     }
 }
 
+impl From<DropboxAppKeyBlockReason> for DropboxAppKeyBlockReasonView {
+    fn from(reason: DropboxAppKeyBlockReason) -> Self {
+        match reason {
+            DropboxAppKeyBlockReason::ActiveDropboxVault => Self::ActiveDropboxVault,
+            DropboxAppKeyBlockReason::Unavailable => Self::Unavailable,
+        }
+    }
+}
+
 impl From<SettingsProjection> for SettingsProjectionView {
     fn from(projection: SettingsProjection) -> Self {
         Self {
@@ -261,6 +271,7 @@ impl From<SettingsProjection> for SettingsProjectionView {
             has_builtin_dropbox_app_key: projection.has_builtin_dropbox_app_key,
             custom_dropbox_app_key: projection.custom_dropbox_app_key,
             can_change_dropbox_app_key: projection.can_change_dropbox_app_key,
+            dropbox_app_key_block_reason: projection.dropbox_app_key_block_reason.map(Into::into),
             can_reset_dropbox_app_key: projection.can_reset_dropbox_app_key,
             quick_unlock_configured: projection.quick_unlock_configured,
             can_toggle_quick_unlock: projection.can_toggle_quick_unlock,

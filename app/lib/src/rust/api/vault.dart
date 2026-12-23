@@ -16,7 +16,7 @@ import 'workspace_save.dart';
 import 'workspace_structure.dart';
 import 'workspace_transfer.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// 评估新主密码强度（新建库强度条）。不保存密码。
 StrengthView passwordStrength({required String password}) =>
@@ -65,6 +65,8 @@ enum AppearanceModeView { system, light, dark }
 enum ClipboardTimeoutView { fifteenSeconds, thirtySeconds, oneMinute }
 
 enum ColorStyleView { ocean, violet, emerald, terracotta, amber, berry }
+
+enum DropboxAppKeyBlockReasonView { activeDropboxVault, unavailable }
 
 enum DropboxSupportErrorView { invalidAppKey, activeDropboxVault, storage }
 
@@ -229,6 +231,7 @@ class SettingsProjectionView {
   final bool hasBuiltinDropboxAppKey;
   final String? customDropboxAppKey;
   final bool canChangeDropboxAppKey;
+  final DropboxAppKeyBlockReasonView? dropboxAppKeyBlockReason;
   final bool canResetDropboxAppKey;
   final bool quickUnlockConfigured;
   final bool canToggleQuickUnlock;
@@ -246,6 +249,7 @@ class SettingsProjectionView {
     required this.hasBuiltinDropboxAppKey,
     this.customDropboxAppKey,
     required this.canChangeDropboxAppKey,
+    this.dropboxAppKeyBlockReason,
     required this.canResetDropboxAppKey,
     required this.quickUnlockConfigured,
     required this.canToggleQuickUnlock,
@@ -265,6 +269,7 @@ class SettingsProjectionView {
       hasBuiltinDropboxAppKey.hashCode ^
       customDropboxAppKey.hashCode ^
       canChangeDropboxAppKey.hashCode ^
+      dropboxAppKeyBlockReason.hashCode ^
       canResetDropboxAppKey.hashCode ^
       quickUnlockConfigured.hashCode ^
       canToggleQuickUnlock.hashCode;
@@ -286,6 +291,7 @@ class SettingsProjectionView {
           hasBuiltinDropboxAppKey == other.hasBuiltinDropboxAppKey &&
           customDropboxAppKey == other.customDropboxAppKey &&
           canChangeDropboxAppKey == other.canChangeDropboxAppKey &&
+          dropboxAppKeyBlockReason == other.dropboxAppKeyBlockReason &&
           canResetDropboxAppKey == other.canResetDropboxAppKey &&
           quickUnlockConfigured == other.quickUnlockConfigured &&
           canToggleQuickUnlock == other.canToggleQuickUnlock;

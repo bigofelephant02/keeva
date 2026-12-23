@@ -57,7 +57,7 @@ void main() {
 
   testWidgets('新浏览器请求连接时默认聚焦拒绝', (t) async {
     await mount(t);
-    expect(find.text('允许新的浏览器扩展连接？'), findsOneWidget);
+    expect(find.text('允许新的 Chrome 扩展连接？'), findsOneWidget);
     expect(find.text('仅在你刚点击 Chrome 扩展时允许，允许后可在解锁时自动填充'), findsOneWidget);
     expect(find.byType(KConfirmation), findsOneWidget);
     final focus = find.descendant(

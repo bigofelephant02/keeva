@@ -56,11 +56,15 @@ class PairingConfirmationPresenter {
     if (pending == null || !_canPresent()) return;
     final context = _contextGetter();
     if (context == null || !context.mounted) return;
+    final shortId = pending.id.length <= 8
+        ? pending.id
+        : pending.id.substring(0, 8);
     final dialog = confirmationRoute<bool>(
       context,
       cancelled: false,
       builder: (close) => KConfirmation(
-        title: '允许新的浏览器扩展连接？',
+        title: '允许新的 Chrome 扩展连接？',
+        subject: '扩展标识：$shortId',
         detail: '仅在你刚点击 Chrome 扩展时允许，允许后可在解锁时自动填充',
         cancel: '拒绝',
         onCancel: () => close(false),
@@ -82,7 +86,11 @@ class PairingConfirmationPresenter {
         } on Object {
           final ctx = _contextGetter();
           if (!_disposed && ctx != null && ctx.mounted) {
-            KStatusToast.show(ctx, '处理浏览器授权失败', tone: KToastTone.error);
+            KStatusToast.show(
+              ctx,
+              '处理 Chrome 扩展授权失败，请重试',
+              tone: KToastTone.error,
+            );
           }
         }
       }

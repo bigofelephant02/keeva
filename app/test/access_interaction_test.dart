@@ -351,6 +351,9 @@ void main() {
     await tester.ensureVisible(cancel);
     await tester.tap(cancel);
     await tester.pumpAndSettle();
+    expect(find.text('放弃新建密码库？'), findsOneWidget);
+    await tester.tap(find.widgetWithText(KButton, '放弃'));
+    await tester.pumpAndSettle();
     expect(create.hitTestable(), findsOneWidget);
   });
 
@@ -559,6 +562,8 @@ void main() {
     await tester.ensureVisible(cancel);
     await tester.tap(cancel);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃'));
+    await tester.pumpAndSettle();
     await tester.tap(create);
     await tester.pumpAndSettle();
     expect(tester.widget<KSwitchRow>(keyFile).value, isFalse);
@@ -597,6 +602,8 @@ void main() {
       } else {
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       }
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('放弃'));
       await tester.pumpAndSettle();
       expect(create.hitTestable(), findsOneWidget);
       expect(api.created, isEmpty);
@@ -731,7 +738,7 @@ void main() {
       ..fail(AccessIssueKind.requiresPassword);
     await notify();
     expect(find.byType(KStatusToast), findsOneWidget);
-    await tester.pump(KDurations.toast);
+    await tester.pump(KDurations.errorToast);
     await tester.pumpAndSettle();
     await notify();
     expect(find.byType(KStatusToast), findsNothing);
@@ -1137,7 +1144,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('vault-info-panel')), findsOneWidget);
     expect(find.byKey(const Key('vault-info-reveal')), findsNothing);
-    expect(find.text('所在目录'), findsNothing);
+    expect(find.text('所在文件夹'), findsNothing);
   });
 
   testWidgets('拖入文件：签发引用后把检查意图交给 Rust', (tester) async {
@@ -1598,14 +1605,22 @@ void main() {
   });
 
   Color? recentRowColor(WidgetTester tester, String id) {
+    final row = find.byKey(Key('recent-$id'));
     final surface = find
         .descendant(
-          of: find.byKey(Key('recent-$id')),
+          of: row,
           matching: find.byKey(const Key('k-action-surface')),
         )
         .first;
-    final decoration = tester.widget<DecoratedBox>(surface).decoration;
-    return (decoration as BoxDecoration).color;
+    final surfaceColor =
+        (tester.widget<DecoratedBox>(surface).decoration as BoxDecoration)
+            .color;
+    if (surfaceColor != null && surfaceColor.a > 0) return surfaceColor;
+    final outer = find
+        .descendant(of: row, matching: find.byType(DecoratedBox))
+        .first;
+    final outerDec = tester.widget<DecoratedBox>(outer).decoration;
+    return outerDec is BoxDecoration ? outerDec.color : surfaceColor;
   }
 
   testWidgets('最近库仅徽标使用身份色，当前行保留选中色', (tester) async {

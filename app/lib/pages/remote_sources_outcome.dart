@@ -24,12 +24,14 @@ class RemoteActionOutcome {
   const RemoteActionOutcome({
     this.closed = false,
     this.clearCredentials = false,
+    this.dropboxDisabled = false,
     this.toastMessage,
     this.toastIsError = true,
   });
 
   final bool closed;
   final bool clearCredentials;
+  final bool dropboxDisabled;
   final String? toastMessage;
   final bool toastIsError;
 }
@@ -39,7 +41,12 @@ typedef RemoteBrowseRefresh = ({
   String folderPath,
 });
 
-({RemoteErrorView? error, String? toastMessage, bool toastIsError})
+({
+  RemoteErrorView? error,
+  bool dropboxDisabled,
+  String? toastMessage,
+  bool toastIsError,
+})
 mapRemoteSubmitError(
   RemoteSubmitErrorView submitError, {
   required AccessView access,
@@ -57,12 +64,14 @@ mapRemoteSubmitError(
     case RemoteSubmitErrorView_DropboxDisabled():
       return (
         error: null,
-        toastMessage: '请先在设置中配置 Dropbox App Key',
+        dropboxDisabled: true,
+        toastMessage: null,
         toastIsError: true,
       );
     case RemoteSubmitErrorView_Remote(:final error):
       return (
         error: error,
+        dropboxDisabled: false,
         toastMessage: transientToast(error),
         toastIsError: true,
       );
@@ -76,16 +85,27 @@ mapRemoteSubmitError(
         unavailableReason: unavailableReason,
       );
       if (text != null) {
-        return (error: null, toastMessage: text, toastIsError: true);
+        return (
+          error: null,
+          dropboxDisabled: false,
+          toastMessage: text,
+          toastIsError: true,
+        );
       }
       if (unavailableReason != null) {
         final mapped = remoteErrorForUnavailable(reason: unavailableReason);
         return (
           error: mapped,
+          dropboxDisabled: false,
           toastMessage: transientToast(mapped),
           toastIsError: true,
         );
       }
-      return (error: null, toastMessage: null, toastIsError: true);
+      return (
+        error: null,
+        dropboxDisabled: false,
+        toastMessage: null,
+        toastIsError: true,
+      );
   }
 }

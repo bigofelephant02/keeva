@@ -257,7 +257,9 @@ class AppSettingsCoordinator extends ChangeNotifier {
       );
     } on Object {
       if (!_disposed) {
-        onQuickUnlockNotice?.call('更新快速解锁失败');
+        onQuickUnlockNotice?.call(
+          enabled ? '开启快速解锁失败，请稍后重试' : '关闭快速解锁失败，请稍后重试',
+        );
       }
     } finally {
       if (!_disposed) {

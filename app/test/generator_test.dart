@@ -102,7 +102,7 @@ void main() {
     await tapWorkspace(t, 'workspace-generator');
     api.copyEvents = const [EventView.clipboardCopyFailed()];
     await tapWorkspace(t, 'generator-copy');
-    expect(panelText('复制失败'), findsOneWidget);
+    expect(panelText('复制失败，请重试'), findsOneWidget);
     expect(panelText('已复制'), findsNothing);
     api.copyEvents = [];
     await tapWorkspace(t, 'generator-copy');
@@ -203,7 +203,7 @@ void main() {
     await t.pumpAndSettle();
     expect(feedback.hitTestable(at: const Alignment(0, -.8)), findsOneWidget);
     expect(feedback.hitTestable(at: const Alignment(0, .8)), findsOneWidget);
-    expect(workspaceKey('generator-close'), findsNothing);
+    expect(workspaceKey('generator-close'), findsOneWidget);
     expect(workspaceKey('generator-regenerate').hitTestable(), findsOneWidget);
 
     api.refuseOptions = false;
@@ -265,7 +265,7 @@ void main() {
     await t.tap(find.text('圆点 .'));
     await t.pumpAndSettle();
     expect(api.phrases.last.separator, GeneratorSeparatorView.dot);
-    expect(workspaceKey('generator-close'), findsNothing);
+    expect(workspaceKey('generator-close'), findsOneWidget);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(workspaceKey('password-generator'), findsNothing);

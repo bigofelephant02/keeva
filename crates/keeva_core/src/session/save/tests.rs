@@ -423,3 +423,67 @@ fn draft_save_event_resolves_post_save_navigation_via_save_outcome() {
         remember_scope: true,
     })));
 }
+
+#[test]
+fn conflict_save_failure_sets_save_block_blocks_further_saves_and_clears_on_reload() {
+    let (_dir, core, session, _bytes) = setup_local();
+    let draft = core
+        .begin_draft(
+            &session,
+            Target::New {
+                template: crate::template::Template::Login,
+                group: None,
+            },
+        )
+        .unwrap();
+    let edited = core
+        .update_draft(
+            &session,
+            &draft.revision,
+            1,
+            Change::SetValue {
+                field: fields::TITLE.into(),
+                value: Zeroizing::new("Conflict Test".into()),
+                edit_group: None,
+            },
+        )
+        .unwrap();
+
+    // Stale epoch Conflict must not set a save block or emit Failed(Conflict).
+    core.request_draft_save(&session, &edited.revision).unwrap();
+    let mut stale_reply = Reply::default();
+    core.with(|state| {
+        let mut pending = state.save.pending.take().unwrap();
+        pending.epoch = state.epoch.wrapping_add(1);
+        pending.finish(state, &mut stale_reply, Some(Error::Conflict));
+    });
+    assert!(stale_reply.events.is_empty());
+    assert_eq!(core.save_block_kind(), None);
+
+    // Current epoch Conflict sets SaveBlockKind::Conflict, changes visible state,
+    // blocks further saves, and clears on reload.
+    core.request_draft_save(&session, &edited.revision).unwrap();
+    let mut conflict_reply = Reply::default();
+    core.with(|state| {
+        let pending = state.save.pending.take().unwrap();
+        pending.finish(state, &mut conflict_reply, Some(Error::Conflict));
+    });
+    assert_eq!(
+        conflict_reply.events,
+        vec![SessionEvent::Save(Event::Failed(Error::Conflict))]
+    );
+    assert!(conflict_reply.changed());
+    assert_eq!(core.save_block_kind(), Some(SaveBlockKind::Conflict));
+    assert_eq!(
+        core.request_draft_save(&session, &edited.revision).err(),
+        Some(Error::Conflict)
+    );
+
+    let reload = core.reload_after_save_block(&session).unwrap();
+    assert!(
+        reload
+            .events
+            .contains(&SessionEvent::Locked(crate::LockReason::Manual))
+    );
+    assert_eq!(core.save_block_kind(), None);
+}

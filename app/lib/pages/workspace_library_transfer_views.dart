@@ -62,9 +62,12 @@ class TransferImportSection extends StatelessWidget {
   final VoidCallback onConfirmImport;
 
   String _disabledMessage() {
-    if (!writable) return '只读库无法导入';
-    if (hasSaveBlock) return '请先解决保存冲突';
-    return '请先完成当前编辑';
+    if (!writable) return '只读密码库无法导入';
+    if (hasSaveBlock) return '存在未解决的保存冲突，请先重新加载密码库';
+    if (pickingOrReading || unlocking || cancelling || saving) {
+      return '正在执行其他操作，请稍候';
+    }
+    return '存在未保存的编辑草稿，请先保存或放弃';
   }
 
   @override
@@ -209,7 +212,7 @@ class TransferExportSection extends StatelessWidget {
           SettingsActionRow(
             compact: compact,
             title: '加密 KDBX 副本',
-            subtitle: '加密，含全部数据',
+            subtitle: '含回收站、附件和历史版本',
             actions: [
               KButton(
                 '导出…',

@@ -6003,6 +6003,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DropboxAppKeyBlockReasonView
+  dco_decode_box_autoadd_dropbox_app_key_block_reason_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_dropbox_app_key_block_reason_view(raw);
+  }
+
+  @protected
   FileErrorView dco_decode_box_autoadd_file_error_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_file_error_view(raw);
@@ -7000,6 +7007,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DropboxAppKeyBlockReasonView dco_decode_dropbox_app_key_block_reason_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return DropboxAppKeyBlockReasonView.values[raw as int];
+  }
+
+  @protected
   DropboxSupportErrorView dco_decode_dropbox_support_error_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return DropboxSupportErrorView.values[raw as int];
@@ -7968,6 +7983,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DropboxAppKeyBlockReasonView?
+  dco_decode_opt_box_autoadd_dropbox_app_key_block_reason_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_dropbox_app_key_block_reason_view(raw);
+  }
+
+  @protected
   FileErrorView? dco_decode_opt_box_autoadd_file_error_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_file_error_view(raw);
@@ -8909,8 +8933,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SettingsProjectionView dco_decode_settings_projection_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 15)
-      throw Exception('unexpected arr length: expect 15 but see ${arr.length}');
+    if (arr.length != 16)
+      throw Exception('unexpected arr length: expect 16 but see ${arr.length}');
     return SettingsProjectionView(
       colorStyle: dco_decode_color_style_view(arr[0]),
       appearanceMode: dco_decode_appearance_mode_view(arr[1]),
@@ -8924,9 +8948,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       hasBuiltinDropboxAppKey: dco_decode_bool(arr[9]),
       customDropboxAppKey: dco_decode_opt_String(arr[10]),
       canChangeDropboxAppKey: dco_decode_bool(arr[11]),
-      canResetDropboxAppKey: dco_decode_bool(arr[12]),
-      quickUnlockConfigured: dco_decode_bool(arr[13]),
-      canToggleQuickUnlock: dco_decode_bool(arr[14]),
+      dropboxAppKeyBlockReason:
+          dco_decode_opt_box_autoadd_dropbox_app_key_block_reason_view(arr[12]),
+      canResetDropboxAppKey: dco_decode_bool(arr[13]),
+      quickUnlockConfigured: dco_decode_bool(arr[14]),
+      canToggleQuickUnlock: dco_decode_bool(arr[15]),
     );
   }
 
@@ -10084,6 +10110,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_drop_context_view(deserializer));
+  }
+
+  @protected
+  DropboxAppKeyBlockReasonView
+  sse_decode_box_autoadd_dropbox_app_key_block_reason_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_dropbox_app_key_block_reason_view(deserializer));
   }
 
   @protected
@@ -11293,6 +11328,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       default:
         throw UnimplementedError('');
     }
+  }
+
+  @protected
+  DropboxAppKeyBlockReasonView sse_decode_dropbox_app_key_block_reason_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return DropboxAppKeyBlockReasonView.values[inner];
   }
 
   @protected
@@ -12657,6 +12701,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_drop_context_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  DropboxAppKeyBlockReasonView?
+  sse_decode_opt_box_autoadd_dropbox_app_key_block_reason_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_dropbox_app_key_block_reason_view(
+        deserializer,
+      ));
     } else {
       return null;
     }
@@ -14091,6 +14151,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_hasBuiltinDropboxAppKey = sse_decode_bool(deserializer);
     var var_customDropboxAppKey = sse_decode_opt_String(deserializer);
     var var_canChangeDropboxAppKey = sse_decode_bool(deserializer);
+    var var_dropboxAppKeyBlockReason =
+        sse_decode_opt_box_autoadd_dropbox_app_key_block_reason_view(
+          deserializer,
+        );
     var var_canResetDropboxAppKey = sse_decode_bool(deserializer);
     var var_quickUnlockConfigured = sse_decode_bool(deserializer);
     var var_canToggleQuickUnlock = sse_decode_bool(deserializer);
@@ -14107,6 +14171,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       hasBuiltinDropboxAppKey: var_hasBuiltinDropboxAppKey,
       customDropboxAppKey: var_customDropboxAppKey,
       canChangeDropboxAppKey: var_canChangeDropboxAppKey,
+      dropboxAppKeyBlockReason: var_dropboxAppKeyBlockReason,
       canResetDropboxAppKey: var_canResetDropboxAppKey,
       quickUnlockConfigured: var_quickUnlockConfigured,
       canToggleQuickUnlock: var_canToggleQuickUnlock,
@@ -15455,6 +15520,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_dropbox_app_key_block_reason_view(
+    DropboxAppKeyBlockReasonView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_dropbox_app_key_block_reason_view(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_file_error_view(
     FileErrorView self,
     SseSerializer serializer,
@@ -16574,6 +16648,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(session, serializer);
         sse_encode_String(revision, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_dropbox_app_key_block_reason_view(
+    DropboxAppKeyBlockReasonView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
@@ -17804,6 +17887,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_drop_context_view(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_dropbox_app_key_block_reason_view(
+    DropboxAppKeyBlockReasonView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_dropbox_app_key_block_reason_view(
+        self,
+        serializer,
+      );
     }
   }
 
@@ -19057,6 +19156,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.hasBuiltinDropboxAppKey, serializer);
     sse_encode_opt_String(self.customDropboxAppKey, serializer);
     sse_encode_bool(self.canChangeDropboxAppKey, serializer);
+    sse_encode_opt_box_autoadd_dropbox_app_key_block_reason_view(
+      self.dropboxAppKeyBlockReason,
+      serializer,
+    );
     sse_encode_bool(self.canResetDropboxAppKey, serializer);
     sse_encode_bool(self.quickUnlockConfigured, serializer);
     sse_encode_bool(self.canToggleQuickUnlock, serializer);

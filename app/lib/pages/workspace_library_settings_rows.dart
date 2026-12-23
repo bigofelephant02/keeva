@@ -84,12 +84,18 @@ class LibrarySettingsFeedbackPanel extends StatelessWidget {
             ],
           ),
         ),
+      if (!writable && saveBlock == null)
+        librarySaveFeedback(ui, '当前密码库为只读模式，无法修改设置或密码'),
       if (saveBlock case final block?)
         ..._recovery(
           ui,
-          block == SaveBlockKindView.externalModification
-              ? '密码库已被其他应用修改'
-              : '无法确认上次是否保存成功',
+          switch (block) {
+            SaveBlockKindView.externalModification =>
+              '密码库已被其他应用修改，当前无法保存；请重新加载最新内容',
+            SaveBlockKindView.conflict => '密码库版本冲突，当前无法保存；请重新加载最新内容',
+            SaveBlockKindView.outcomeUncertain =>
+              '无法确认上次保存是否成功，当前无法保存；请重新加载核对内容',
+          },
           btn: '重新加载',
           key: 'library-settings-reload',
           busy: reloading,
@@ -98,8 +104,8 @@ class LibrarySettingsFeedbackPanel extends StatelessWidget {
       if (!showCredentials && pendingCredentialsReadback != null)
         ..._recovery(
           ui,
-          '上次修改的密码与密钥尚未确认结果',
-          btn: onOpenCredentials != null ? '前往确认' : null,
+          '上次修改的主密码与密钥文件尚未确认结果',
+          btn: onOpenCredentials != null ? '前往检查' : null,
           key: 'library-settings-open-credentials-readback',
           onPressed: busy ? null : onOpenCredentials,
         ),
@@ -108,9 +114,11 @@ class LibrarySettingsFeedbackPanel extends StatelessWidget {
           ui,
           pending != null
               ? draftSaveIssueText(DraftSaveIssueView.readbackUnavailable)
+              : issue == DraftSaveIssueView.invalidHistoryLimit
+              ? '请输入有效的历史版本上限（保留个数为正整数，大小上限为正数，留空表示不限）'
               : draftSaveIssueText(issue!),
           btn: pending != null
-              ? '重新确认'
+              ? '检查保存结果'
               : (hasRetryEdit && editable ? '重试保存' : null),
           key: pending != null
               ? 'library-settings-retry'

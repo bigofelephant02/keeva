@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import '../host/effect_host.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/menu.dart';
+import '../theme/theme.dart';
 import '../ui/ui.dart';
 
 String? menuCommandActionId(MenuItemActionView command) => switch (command) {
@@ -163,6 +164,8 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   Map<String, String>? _publishedReferences;
   Map<String, bool>? _publishedVisibility;
   bool? _isCurrentRoute;
+  DateTime? _lastMenuFailureToast;
+  int _publishGeneration = 0;
   bool get _desktop => usesDesktopWindows(defaultTargetPlatform);
   bool get _hasMenuBar => hasSystemMenuBar(defaultTargetPlatform);
 
@@ -277,14 +280,19 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   void _reportMenuFailure(Type errorType) {
     debugPrint('NativeMenuHost menu failure: $errorType');
     if (!mounted) return;
+    final now = DateTime.now();
+    final last = _lastMenuFailureToast;
+    if (last != null && now.difference(last) < KDurations.errorToast) return;
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay != null && overlay.mounted) {
+      _lastMenuFailureToast = now;
       KStatusToast.showIn(overlay, '无法更新应用菜单', tone: KToastTone.error);
     }
   }
 
   Future<void> _publish() async {
     if (!mounted || !_desktop) return;
+    final generation = ++_publishGeneration;
     final snapshot = menuSnapshot(context: _context());
     final enabled = {for (final item in snapshot.items) item.id: item.enabled};
     final references = {
@@ -309,6 +317,7 @@ class NativeMenuHostState extends State<NativeMenuHost> {
           );
     try {
       await Future.wait([publish, widget.host.run(snapshot.reply)]);
+      if (generation == _publishGeneration) _lastMenuFailureToast = null;
     } on MissingPluginException {
       // A widget test may have no native menu host.
     } on PlatformException catch (error) {

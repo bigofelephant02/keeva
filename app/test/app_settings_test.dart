@@ -118,6 +118,9 @@ class _FakeApi implements RustLibApi {
             ? null
             : customDropboxAppKey,
         canChangeDropboxAppKey: canChangeDropboxAppKey,
+        dropboxAppKeyBlockReason: canChangeDropboxAppKey
+            ? null
+            : DropboxAppKeyBlockReasonView.activeDropboxVault,
         canResetDropboxAppKey:
             canChangeDropboxAppKey && customDropboxAppKey.trim().isNotEmpty,
         quickUnlockConfigured: configured,
@@ -641,7 +644,7 @@ void main() {
       tester.getSemantics(dark).flagsCollection.isChecked,
       CheckedState.isFalse,
     );
-    expect(find.text('保存设置失败'), findsOneWidget);
+    expect(find.text('无法保存此设置，已恢复原值，请稍后重试'), findsOneWidget);
     expect(notified, 0);
   });
 
@@ -1459,7 +1462,7 @@ void main() {
         .host;
     await host.notifyChanged();
     await tester.pumpAndSettle();
-    expect(find.text('日志已开启 · 自定义 Dropbox'), findsOneWidget);
+    expect(find.text('日志已开启 · 自定义 Dropbox App Key'), findsOneWidget);
 
     api.diagnosticsStatus = const DiagnosticStatusView(
       enabled: true,
@@ -1471,7 +1474,7 @@ void main() {
     );
     await host.notifyChanged();
     await tester.pumpAndSettle();
-    expect(find.text('日志已开启 · 有记录 · 自定义 Dropbox'), findsOneWidget);
+    expect(find.text('日志已开启 · 已有日志 · 自定义 Dropbox App Key'), findsOneWidget);
 
     await select(tester, 'advanced');
     expect(keyed('settings-detail-advanced'), findsOneWidget);

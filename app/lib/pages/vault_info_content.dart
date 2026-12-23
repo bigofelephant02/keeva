@@ -63,7 +63,7 @@ class VaultInfoBody extends StatelessWidget {
       children: [
         if (showFileName) _textRow('文件名', fileName, muted, valueStyle),
         if (vault.directory.trim().isNotEmpty)
-          _stackedRow('所在目录', vault.directory, muted, valueStyle),
+          _stackedRow('所在文件夹', vault.directory, muted, valueStyle),
         if (sourceWidget != null) _widgetRow('来源', sourceWidget, muted),
         if (writeRestriction == WriteRestrictionView.offlineCache)
           _textRow('模式', '离线缓存 · 只读', muted, valueStyle),

@@ -225,7 +225,7 @@ class _ReaderFieldListState extends State<ReaderFieldList>
           KIconAction(
             style: KIconActionStyle.round,
             key: const Key('workspace-open-website'),
-            label: '打开网址',
+            label: f.protected && !visible ? '请先显示网址' : '打开网址',
             glyph: Glyph.openWebsite,
             preventRepeat: true,
             onPressed: f.protected && !visible ? null : widget.onWebsite,

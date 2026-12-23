@@ -64,7 +64,7 @@ class KDialogShell extends StatelessWidget {
           ),
         ),
         ?trailing,
-        if (showClose && !isCompact)
+        if (showClose)
           KIconAction(
             key: closeKey,
             label: closeLabel,
@@ -163,7 +163,7 @@ class KDialogShell extends StatelessWidget {
         subtitle != null ||
         leading != null ||
         trailing != null ||
-        (showClose && !isCompact);
+        showClose;
     final body = Padding(
       padding: bodyPadding ?? const EdgeInsets.all(KSpace.lg),
       child: child,

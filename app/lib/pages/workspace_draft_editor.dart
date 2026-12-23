@@ -354,7 +354,9 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
         _prompt != null) {
       return false;
     }
-    if (controller.customField) _closeCustomField();
+    if (controller.customField && !controller.customFieldDirty) {
+      _closeCustomField();
+    }
     if (!controller.hasDirtyOrUnaccepted) return _discard(restoreFocus: false);
     final previousFocus = FocusManager.instance.primaryFocus;
     final confirmed =
@@ -393,7 +395,7 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     _openPrompt(
       (close) => KConfirmation(
         title: '重新加载密码库？',
-        detail: '未保存的修改将丢失，并重新加载密码库',
+        detail: '重新加载密码库将丢失未保存的修改',
         cancel: '继续编辑',
         action: '重新加载',
         danger: true,
@@ -426,7 +428,10 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     } on Object catch (error) {
       if (!mounted || !identical(_controller, controller)) return;
       if (error is! DraftSaveIssueView && error is! DraftIssueView) rethrow;
-      final outcome = controller.handleSaveFailure(error);
+      final outcome = controller.handleSaveFailure(
+        error,
+        hasSaveBlockBanner: widget.saveBlock != null,
+      );
       if (outcome.focusTitle) {
         _focus.title.requestFocus();
       } else {
@@ -517,6 +522,39 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     );
   }
 
+  void _removeTotp() {
+    if (!_controller.draft.hasTotp) return;
+    _openPrompt(
+      origin: _focus.totp,
+      (close) => buildRemoveTotpDialog(
+        onCancel: close,
+        onRemove: () {
+          close();
+          _apply(const DraftChangeView(kind: DraftChangeKindView.removeTotp));
+        },
+      ),
+    );
+  }
+
+  void _removeAttachment(String name) {
+    _openPrompt(
+      origin: _focus.attachment,
+      (close) => buildRemoveAttachmentDialog(
+        name: name,
+        onCancel: close,
+        onRemove: () {
+          close();
+          _apply(
+            DraftChangeView(
+              kind: DraftChangeKindView.removeAttachment,
+              text: name,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _removeField(String name) {
     if (_controller.markRemovedField(name)) _focusAfterFrame(_focus.restore);
   }
@@ -539,6 +577,7 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     nextEditGroup: () => _controller.nextEditGroup(),
     onToggleReveal: (name) => _controller.toggleReveal(name),
     onRemove: _removeField,
+    renameErrorFor: _controller.renameIssueFor,
     onGeneratePassword: () {
       _controller.hideRevealed();
       widget.onOpenGenerator(_focus.generator);
@@ -570,13 +609,16 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     ),
     onOpenCustomField: _controller.openCustomField,
     onCloseCustomField: _closeCustomField,
+    onCustomFieldDirtyChanged: _controller.setCustomFieldDirty,
     onSubmitCustomField: _submitCustomField,
     onAddStandardField: (f) =>
         _controller.addStandardField(f, onAdded: _focusField),
     onRestoreField: (n) => _controller.restoreField(n, onRestored: _focusField),
     onPickTags: _pickTags,
     onSetupTotp: _setTotp,
+    onRemoveTotp: _removeTotp,
     onRemovePasskey: _removePasskey,
     onPickAttachment: _pickAttachment,
+    onRemoveAttachment: _removeAttachment,
   );
 }

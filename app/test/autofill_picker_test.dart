@@ -428,7 +428,7 @@ void main() {
 
     expect(mounted.bridgeCalls.single.method, 'completeFill');
     expect((mounted.bridgeCalls.single.arguments as Map)['confirmed'], isFalse);
-    expect(find.text('无法完成填充'), findsOneWidget);
+    expect(find.text('无法完成填充，请重试'), findsOneWidget);
   });
 
   group('Autofill engine park acknowledgment', () {

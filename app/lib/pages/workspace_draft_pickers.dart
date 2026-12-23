@@ -5,6 +5,7 @@ import '../src/rust/api/workspace.dart';
 import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
+import 'access_feedback.dart';
 
 class DraftTagPicker extends StatefulWidget {
   const DraftTagPicker({
@@ -19,7 +20,7 @@ class DraftTagPicker extends StatefulWidget {
   final List<String> initial, available;
   final bool compact;
   final VoidCallback onClose;
-  final List<String>? Function(List<String>) onSelect;
+  final ({List<String>? tags, String? error}) Function(List<String>) onSelect;
 
   @override
   State<DraftTagPicker> createState() => _DraftTagPickerState();
@@ -31,24 +32,41 @@ class _DraftTagPickerState extends State<DraftTagPicker> {
   final _createFocus = FocusNode();
   final _inputFocus = FocusNode();
   bool _creating = false;
-  bool _error = false;
+  String? _error;
 
   void _select(List<String> tags) {
-    final accepted = widget.onSelect(tags);
+    final result = widget.onSelect(tags);
     setState(() {
-      _error = accepted == null;
-      if (accepted != null) _selected = accepted;
+      _error = result.error;
+      if (result.tags case final accepted?) _selected = accepted;
     });
   }
 
   void _add() {
     if (_tag.text.trim().isEmpty) return;
     _select([..._selected, _tag.text]);
-    if (!_error) {
+    if (_error == null) {
       _tag.clear();
       setState(() => _creating = false);
       _createFocus.requestFocus();
     }
+  }
+
+  void _cancelCreate() {
+    _tag.clear();
+    setState(() {
+      _creating = false;
+      _error = null;
+    });
+    _createFocus.requestFocus();
+  }
+
+  void _done() {
+    if (_creating && _tag.text.trim().isNotEmpty) {
+      _add();
+      if (_error != null) return;
+    }
+    widget.onClose();
   }
 
   @override
@@ -65,20 +83,32 @@ class _DraftTagPickerState extends State<DraftTagPicker> {
         label: '新建标签',
         controller: _tag,
         focusNode: _inputFocus,
-        error: _error ? '标签名称无效' : null,
+        error: _error,
         reserveValidationSpace: false,
         onSubmitted: (_) => _add(),
         onChanged: (_) {
-          if (_error) setState(() => _error = false);
+          if (_error != null) setState(() => _error = null);
         },
-        besideInput: ValueListenableBuilder<TextEditingValue>(
-          valueListenable: _tag,
-          builder: (context, value, _) => KButton(
-            '添加',
-            capsule: true,
-            kind: KButtonKind.tonal,
-            onPressed: value.text.trim().isEmpty ? null : _add,
-          ),
+        besideInput: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: KSpace.xs,
+          children: [
+            KButton(
+              '取消',
+              capsule: true,
+              kind: KButtonKind.quiet,
+              onPressed: _cancelCreate,
+            ),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _tag,
+              builder: (context, value, _) => KButton(
+                '添加',
+                capsule: true,
+                kind: KButtonKind.tonal,
+                onPressed: value.text.trim().isEmpty ? null : _add,
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -132,7 +162,7 @@ class _DraftTagPickerState extends State<DraftTagPicker> {
         capsule: true,
         autofocus: true,
         kind: KButtonKind.tonal,
-        onPressed: widget.onClose,
+        onPressed: _done,
       ),
       child: CustomScrollView(
         primary: false,
@@ -142,7 +172,19 @@ class _DraftTagPickerState extends State<DraftTagPicker> {
           if (options.isNotEmpty) ...[
             const SliverToBoxAdapter(child: SizedBox(height: KSpace.sm)),
             _buildOptionSliver(options),
-          ],
+          ] else
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: KSpace.md),
+                child: Text(
+                  '暂无标签，可点击上方「新建标签」添加',
+                  style: KUi.of(context).style(
+                    KUi.of(context).type.caption,
+                    color: KUi.of(context).colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -171,6 +213,7 @@ class DraftGroupPicker extends StatefulWidget {
 
 class _DraftGroupPickerState extends State<DraftGroupPicker> {
   List<DraftGroupView>? _groups;
+  OpenErrorView? _error;
   late String _selectedId = widget.groupId;
 
   @override
@@ -182,15 +225,17 @@ class _DraftGroupPickerState extends State<DraftGroupPicker> {
   void _load() {
     try {
       _groups = workspaceDraftGroups(session: widget.session);
-    } on OpenErrorView {
+      _error = null;
+    } on OpenErrorView catch (error) {
       _groups = null;
+      _error = error;
     }
   }
 
   String _labelFor(DraftGroupView group) {
     final trimmed = group.name.trim();
     if (trimmed.isNotEmpty) return trimmed;
-    return group.isRoot ? '密码库根目录' : '';
+    return group.isRoot ? '密码库根目录' : '未命名分组';
   }
 
   DraftGroupView? get _selectedGroup {
@@ -235,7 +280,7 @@ class _DraftGroupPickerState extends State<DraftGroupPicker> {
     final groups = _groups;
     final selected = _selectedGroup;
     final select = KButton(
-      '选定此分组',
+      '选择分组',
       capsule: true,
       kind: KButtonKind.primary,
       onPressed: selected == null
@@ -256,9 +301,12 @@ class _DraftGroupPickerState extends State<DraftGroupPicker> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: KSpace.xs,
               children: [
-                Text(
-                  '无法读取分组列表',
-                  style: ui.style(ui.type.caption, color: ui.colors.error),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error == null ? '无法读取分组列表，请重试' : errorText(_error!),
+                    style: ui.style(ui.type.caption, color: ui.colors.error),
+                  ),
                 ),
                 KButton('重试', onPressed: () => setState(_load)),
               ],

@@ -389,7 +389,7 @@ class LibrarySettingsView {
           pendingCredentialsReadback == other.pendingCredentialsReadback;
 }
 
-enum SaveBlockKindView { externalModification, outcomeUncertain }
+enum SaveBlockKindView { externalModification, conflict, outcomeUncertain }
 
 @freezed
 sealed class SaveEventView with _$SaveEventView {

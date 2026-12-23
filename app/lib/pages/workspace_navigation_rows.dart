@@ -102,7 +102,7 @@ class NavigationRow extends StatelessWidget {
         child: row,
       );
     }
-    return rail || tonalCommand || tooltipMessage != null
+    return rail || tooltipMessage != null
         ? KTooltip(
             message: tooltipMessage ?? label,
             excludeFromSemantics: true,
@@ -293,7 +293,7 @@ Map<BrowseScopeView, String> tagFilterOptions(
   BrowseScopeView scope,
 ) => {
   if (scope.kind == ScopeKindView.tag)
-    const BrowseScopeView(kind: ScopeKindView.all): '取消筛选',
+    const BrowseScopeView(kind: ScopeKindView.all): '清除标签筛选',
   for (final tag in tags)
     BrowseScopeView(kind: ScopeKindView.tag, value: tag): tag,
 };

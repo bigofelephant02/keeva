@@ -164,23 +164,25 @@ class SettingsNavigationPane extends StatelessWidget {
         if (library == null) return null;
         final hist = library!.historyEnabled
             ? (library!.historyMaxItems != null
-                  ? '历史 ${library!.historyMaxItems} 个版本'
-                  : '保留历史')
-            : '不保留历史';
+                  ? '保留 ${library!.historyMaxItems} 个历史版本'
+                  : '保留历史版本')
+            : '不保留历史版本';
         return hist;
       case SettingsCategory.credentials:
         return accessTarget?.keyFileName != null ? '主密码 · 密钥文件' : '主密码';
       case SettingsCategory.transfer:
         return 'CSV · JSON · KDBX';
       case SettingsCategory.advanced:
-        final diag = !diagnostics.enabled
-            ? '日志未开启'
-            : diagnostics.hasLogs == true
-            ? '日志已开启 · 有记录'
-            : '日志已开启';
+        final switchPart = diagnostics.enabled ? '日志已开启' : '日志未开启';
+        final logPart = switch (diagnostics.hasLogs) {
+          true => '已有日志',
+          null => '日志状态读取失败',
+          false => null,
+        };
+        final diag = logPart == null ? switchPart : '$switchPart · $logPart';
         final hasCustomDropbox =
             (projection.customDropboxAppKey ?? '').isNotEmpty;
-        return hasCustomDropbox ? '$diag · 自定义 Dropbox' : diag;
+        return hasCustomDropbox ? '$diag · 自定义 Dropbox App Key' : diag;
       default:
         return null;
     }

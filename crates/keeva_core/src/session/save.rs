@@ -342,6 +342,7 @@ impl Core {
         if let Some(block) = state.active_save_block() {
             return Err(match block.kind {
                 SaveBlockKind::ExternalModification => Error::ExternalModification,
+                SaveBlockKind::Conflict => Error::Conflict,
                 SaveBlockKind::OutcomeUncertain => Error::OutcomeUncertain,
             });
         }

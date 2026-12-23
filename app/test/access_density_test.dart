@@ -88,7 +88,7 @@ void main() {
     expect(find.byKey(const Key('vault-info-close')), findsNothing);
     expect(find.text('文件名'), findsOneWidget);
     expect(find.text('fixture.kdbx'), findsOneWidget);
-    final label = t.getRect(find.text('所在目录'));
+    final label = t.getRect(find.text('所在文件夹'));
     final value = t.getRect(find.text('/synthetic'));
     expect(value.left, label.left);
     expect(value.top, greaterThanOrEqualTo(label.bottom));
@@ -114,7 +114,7 @@ void main() {
     );
     expect(find.text('文件名'), findsNothing);
     expect(find.text('same.kdbx'), findsNothing);
-    expect(find.text('所在目录'), findsOneWidget);
+    expect(find.text('所在文件夹'), findsOneWidget);
   });
 
   testWidgets('窄屏库信息的长库名可换行显示', (t) async {
@@ -130,7 +130,7 @@ void main() {
       size: const Size(390, 844),
     );
     final title = t.getRect(find.text(name));
-    expect(find.byKey(const Key('vault-info-close')), findsNothing);
+    expect(find.byKey(const Key('vault-info-close')), findsOneWidget);
     expect(title.height, greaterThan(40));
     expect(title.right, lessThan(390));
   });

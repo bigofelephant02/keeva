@@ -305,6 +305,7 @@ SettingsProjectionView _projection({bool canToggleQuickUnlock = false}) =>
       hasBuiltinDropboxAppKey: false,
       customDropboxAppKey: null,
       canChangeDropboxAppKey: true,
+      dropboxAppKeyBlockReason: null,
       canResetDropboxAppKey: false,
       quickUnlockConfigured: false,
       canToggleQuickUnlock: canToggleQuickUnlock,
@@ -989,7 +990,7 @@ void main() {
           );
           await t.pump();
 
-          expect(find.text('读取失败'), findsOneWidget);
+          expect(find.text('无法读取日志状态'), findsOneWidget);
           final exportBtn = t.widget<KButton>(
             find.byKey(const Key('diagnostics-export')),
           );
@@ -1199,7 +1200,10 @@ void main() {
           await t.pump();
           FocusManager.instance.primaryFocus?.nextFocus();
           await t.pumpAndSettle();
-          expect(find.text('请输入有效的历史上限'), findsOneWidget);
+          expect(
+            find.text('请输入有效的历史版本上限（保留个数为正整数，大小上限为正数，留空表示不限）'),
+            findsOneWidget,
+          );
 
           await t.tap(find.byKey(const Key('settings-category-appearance')));
           await t.pumpAndSettle();
@@ -1207,7 +1211,10 @@ void main() {
             find.byKey(const Key('settings-detail-general')),
             findsOneWidget,
           );
-          expect(find.text('请输入有效的历史上限'), findsOneWidget);
+          expect(
+            find.text('请输入有效的历史版本上限（保留个数为正整数，大小上限为正数，留空表示不限）'),
+            findsOneWidget,
+          );
 
           // Compact phone: enter invalid count '0' in general detail, blur, tap settings-back -> blocked.
           debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -1230,6 +1237,9 @@ void main() {
           await t.pumpAndSettle();
           await t.tap(find.byKey(const Key('settings-category-general')));
           await t.pumpAndSettle();
+          await t.ensureVisible(
+            find.byKey(const Key('library-settings-history-count')),
+          );
           await t.enterText(
             find.byKey(const Key('library-settings-history-count')),
             '0',
@@ -1240,7 +1250,10 @@ void main() {
           await t.tap(find.byKey(const Key('settings-back')));
           await t.pumpAndSettle();
           expect(find.byKey(const Key('settings-back')), findsOneWidget);
-          expect(find.text('请输入有效的历史上限'), findsOneWidget);
+          expect(
+            find.text('请输入有效的历史版本上限（保留个数为正整数，大小上限为正数，留空表示不限）'),
+            findsOneWidget,
+          );
         },
       );
 
@@ -1304,7 +1317,7 @@ void main() {
             ),
           );
           await t.pumpAndSettle();
-          await t.tap(find.text('更换'));
+          await t.tap(find.text('选择已有文件'));
           await t.pumpAndSettle();
           expect(detailKey.currentState!.hasUnsubmittedInput, isTrue);
 
@@ -1357,7 +1370,7 @@ void main() {
             ),
           );
           await t.pumpAndSettle();
-          await t.tap(find.text('更换'));
+          await t.tap(find.text('选择已有文件'));
           await t.pumpAndSettle();
           await t.tap(find.byKey(const Key('library-credentials-key-file')));
           await t.pumpAndSettle();
@@ -1766,7 +1779,7 @@ void main() {
 
           pending.completeError(StateError('unexpected toggle failure'));
           await future;
-          expect(notices, ['更新快速解锁失败']);
+          expect(notices, ['开启快速解锁失败，请稍后重试']);
           expect(coordinator.isUpdatingQuickUnlock, isFalse);
           expect(notifications, greaterThanOrEqualTo(2));
         },

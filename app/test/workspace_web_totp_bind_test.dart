@@ -102,9 +102,16 @@ void main() {
     WebTotpBindView view, {
     Size size = const Size(1280, 800),
     double textScale = 1,
+    bool settle = true,
   }) async {
     api.webTotpBind = view;
-    await mountWorkspace(t, api, size: size, textScale: textScale);
+    await mountWorkspace(
+      t,
+      api,
+      size: size,
+      textScale: textScale,
+      settle: settle,
+    );
   }
 
   testWidgets('W-03 pendingConfirm 显示面板，保存在选定目标前不可用', (t) async {
@@ -180,11 +187,15 @@ void main() {
   });
 
   testWidgets('W-06 saving 阶段没有保存和取消操作，Escape 不取消', (t) async {
-    await open(t, bind(phase: const WebTotpBindPhaseView.saving()));
+    await open(
+      t,
+      bind(phase: const WebTotpBindPhaseView.saving()),
+      settle: false,
+    );
     expect(workspaceKey('workspace-web-totp-save'), findsNothing);
     expect(workspaceKey('workspace-web-totp-cancel'), findsNothing);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
-    await t.pumpAndSettle();
+    await t.pump();
     expect(api.webTotpCancels, isEmpty);
     expect(api.webTotpDismisses, isEmpty);
   });
@@ -392,9 +403,13 @@ void main() {
   });
 
   testWidgets('W-06b saving 阶段 Escape 后面板仍保留', (t) async {
-    await open(t, bind(phase: const WebTotpBindPhaseView.saving()));
+    await open(
+      t,
+      bind(phase: const WebTotpBindPhaseView.saving()),
+      settle: false,
+    );
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
-    await t.pumpAndSettle();
+    await t.pump();
     expect(workspaceKey('workspace-web-totp-bind'), findsOneWidget);
     expect(api.webTotpCancels, isEmpty);
     expect(api.webTotpDismisses, isEmpty);

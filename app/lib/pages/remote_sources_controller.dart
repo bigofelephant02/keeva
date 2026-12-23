@@ -47,6 +47,7 @@ class RemoteSourcesController extends ChangeNotifier {
   RemoteBrowseView? _browse;
   RemotePage _page = RemotePage.connections;
   RemoteErrorView? _error;
+  bool _dropboxDisabled = false;
   RemoteBusyKind? _busyKind;
   String? _busyConnectionId;
   AccessIntentKind? _busyRecoveryAction;
@@ -65,6 +66,7 @@ class RemoteSourcesController extends ChangeNotifier {
       : null;
   RemotePage get page => _page;
   RemoteErrorView? get error => _error;
+  bool get dropboxDisabled => _dropboxDisabled;
   RemoteBusyKind? get busyKind => _busyKind;
   String? get busyConnectionId => _busyConnectionId;
   AccessIntentKind? get busyRecoveryAction => _busyRecoveryAction;
@@ -76,8 +78,7 @@ class RemoteSourcesController extends ChangeNotifier {
   bool get persistentBrowserError => _isPersistentBrowserError(_error);
 
   static bool _isPersistentBrowserError(RemoteErrorView? error) =>
-      error == RemoteErrorView.authExpired ||
-      error == RemoteErrorView.networkUnavailable;
+      error != null;
 
   bool get isNetworkRecovery =>
       _reauthorizing &&
@@ -136,7 +137,14 @@ class RemoteSourcesController extends ChangeNotifier {
     _reauthorizingBrowser = false;
     _reauthorizeId = null;
     _error = null;
+    _dropboxDisabled = false;
     _page = RemotePage.connections;
+    _notify();
+  }
+
+  void clearDropboxDisabled() {
+    if (!_dropboxDisabled) return;
+    _dropboxDisabled = false;
     _notify();
   }
 
@@ -192,8 +200,10 @@ class RemoteSourcesController extends ChangeNotifier {
       isPersistentBrowserError: _isPersistentBrowserError,
     );
     if (mapped.error != null) _error = mapped.error;
+    _dropboxDisabled = mapped.dropboxDisabled;
     return RemoteActionOutcome(
       clearCredentials: false,
+      dropboxDisabled: mapped.dropboxDisabled,
       toastMessage: mapped.toastMessage,
       toastIsError: mapped.toastIsError,
     );
@@ -305,7 +315,10 @@ class RemoteSourcesController extends ChangeNotifier {
       RemoteSubmitKindView_RecoverAccess(:final action) => action,
       _ => null,
     };
-    if (!preserveErrorWhileBusy) _error = null;
+    if (!preserveErrorWhileBusy) {
+      _error = null;
+      _dropboxDisabled = false;
+    }
     _notify();
     ({RemoteActionOutcome outcome, RemoteBrowseRefresh? refreshBrowse})?
     pending;

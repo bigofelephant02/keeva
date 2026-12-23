@@ -136,7 +136,7 @@ void main() {
       api.replyView = _view(enabled: true, listening: true);
       await tapSettings(t, 'autofill-retry');
       expect(api.calls, ['enable true']);
-      expect(find.text('暂无'), findsOneWidget);
+      expect(find.text('暂无已授权扩展'), findsOneWidget);
       expect(settingsKey('autofill-retry'), findsNothing);
     },
     variant: TargetPlatformVariant({
@@ -153,7 +153,7 @@ void main() {
       const other = 'client02-synthetic';
       api.view = _view(enabled: true, listening: true);
       final host = await open(t);
-      expect(find.text('暂无'), findsOneWidget);
+      expect(find.text('暂无已授权扩展'), findsOneWidget);
       api.view = _view(enabled: true, listening: true, clients: [first, other]);
       await host.notifyChanged();
       await t.pumpAndSettle();
@@ -302,11 +302,11 @@ void main() {
     expect(find.byType(SettingsActionRow), findsOneWidget);
     expect(settingsKey('android-autofill-status'), findsOneWidget);
     expect(find.text('未开启'), findsOneWidget);
-    expect(find.text('仅用于填充'), findsOneWidget);
+    expect(find.text('仅响应系统自动填充请求'), findsOneWidget);
     final openBtn = tester.widget<KButton>(
       settingsKey('android-autofill-open-settings'),
     );
-    expect(openBtn.label, '打开系统设置…');
+    expect(openBtn.label, '打开系统设置');
     expect(openBtn.kind, KButtonKind.neutral);
     expect(openBtn.capsule, isTrue);
 
@@ -354,7 +354,7 @@ void main() {
     await mount(tester);
     await tapSettings(tester, 'settings-category-autofill');
     expect(settingsKey('android-chrome-autofill-status'), findsOneWidget);
-    expect(find.text('Chrome 第三方填充未开启'), findsOneWidget);
+    expect(find.text('Chrome 第三方自动填充未开启'), findsOneWidget);
     expect(
       settingsKey('android-chrome-autofill-open-settings'),
       findsOneWidget,
@@ -371,7 +371,7 @@ void main() {
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(find.text('Chrome 第三方填充已开启'), findsOneWidget);
+    expect(find.text('Chrome 第三方自动填充已开启'), findsOneWidget);
     expect(settingsKey('android-chrome-autofill-open-settings'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 

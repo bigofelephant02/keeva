@@ -116,7 +116,7 @@ class WebdavFormView extends StatelessWidget {
           key: const Key('webdav-cancel'),
           kind: KButtonKind.neutral,
           layout: KButtonLayout.form,
-          onPressed: busy ? null : onClose,
+          onPressed: busy ? null : onCancel,
         ),
       ],
     );
@@ -125,6 +125,7 @@ class WebdavFormView extends StatelessWidget {
   List<Widget> _connectionFields() => [
     KField(
       label: '连接名称',
+      hint: '例如 我的 WebDAV',
       fieldKey: const Key('webdav-name'),
       focusNode: nameFocus,
       controller: nameController,
@@ -137,6 +138,7 @@ class WebdavFormView extends StatelessWidget {
     const SizedBox(height: KSpace.fieldGap),
     KField(
       label: 'HTTPS 地址',
+      hint: 'https://example.com/dav（存放密码库的文件夹地址）',
       fieldKey: const Key('webdav-url'),
       focusNode: urlFocus,
       controller: urlController,
@@ -154,13 +156,13 @@ class WebdavFormView extends StatelessWidget {
 
   List<Widget> _credentialFields() {
     final credentialError = error == RemoteErrorView.authExpired
-        ? '请检查账号和密码'
+        ? '请检查用户名和密码'
         : reauthorizing && error == RemoteErrorView.invalidConnection
-        ? remoteErrorText(error!)
+        ? '请检查用户名和密码格式'
         : null;
     return [
       KField(
-        label: '账号',
+        label: '用户名',
         fieldKey: const Key('webdav-username'),
         focusNode: usernameFocus,
         controller: usernameController,

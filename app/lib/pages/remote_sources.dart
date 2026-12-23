@@ -8,6 +8,7 @@ import '../src/rust/api/remote.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
+import 'remote_settings.dart';
 import 'remote_sources_controller.dart';
 import 'remote_sources_views.dart';
 
@@ -27,7 +28,7 @@ Future<RemoteFolderPick?> showRemoteSources(
       context,
       cancelled: null,
       barrierDismissible: true,
-      barrierLabel: '关闭打开密码库',
+      barrierLabel: pickFolderMode ? '关闭选择存储位置' : '关闭打开密码库',
       sheetTransition: MediaQuery.sizeOf(context).width < KBreakpoint.medium,
       builder: (close) => RemoteSourcesPanel(
         host: host,
@@ -150,6 +151,12 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     _revealPassword = false;
   }
 
+  void _clearWebdavForm() {
+    _name.clear();
+    _url.clear();
+    _clearCredentials();
+  }
+
   void _showOutcomeToast(RemoteActionOutcome outcome) {
     if (!mounted) return;
     if (outcome.toastMessage case final message?) {
@@ -162,7 +169,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
   }
 
   void _back() {
-    _clearCredentials();
+    _clearWebdavForm();
     _controller.backToConnections();
   }
 
@@ -237,6 +244,12 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     if (outcome.closed) widget.onClose();
   }
 
+  Future<void> _configureDropbox() async {
+    final saved = await showDropboxAppKeyDialog(context, host: widget.host);
+    if (!mounted) return;
+    if (saved) _controller.clearDropboxDisabled();
+  }
+
   Future<void> _dropbox() async {
     final outcome = await _controller.connectDropbox();
     if (!mounted) return;
@@ -255,7 +268,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
       widget.onCreateVaultHere?.call(
         RemoteFolderPick(
           connection: conn,
-          folderPath: _controller.browse?.folderPath ?? '/',
+          folderPath: _controller.browseForCurrentConnection?.folderPath ?? '/',
         ),
       );
     }
@@ -341,19 +354,22 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
 
   Widget? _buildFooter(bool showPickFooter, ConnectionSummaryView? connection) {
     if (!showPickFooter || connection == null) return null;
+    final current = _controller.browseForCurrentConnection;
+    final canPick =
+        !_controller.busy && current != null && _controller.error == null;
     return KButton(
-      '使用此目录',
+      '使用此文件夹',
       key: const Key('remote-use-folder'),
       kind: KButtonKind.primary,
       layout: KButtonLayout.form,
-      onPressed: _controller.busy
-          ? null
-          : () => widget.onSelectFolder?.call(
+      onPressed: canPick
+          ? () => widget.onSelectFolder?.call(
               RemoteFolderPick(
                 connection: connection,
-                folderPath: _controller.browse?.folderPath ?? '/',
+                folderPath: current.folderPath,
               ),
-            ),
+            )
+          : null,
     );
   }
 
@@ -388,6 +404,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         onCreateHere: _createHere,
         onReauthorizeBrowser: _reauthorizeBrowser,
         onOpenVault: _open,
+        onConfigureDropbox: _configureDropbox,
         onPickLocalFile: widget.onPickLocalFile == null
             ? null
             : () {
@@ -435,13 +452,19 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         maxWidth: KLayout.dialogMax,
         onClose: _controller.busy ? null : widget.onClose,
         closeKey: const Key('remote-close'),
-        closeLabel: '关闭远端连接',
+        closeLabel: widget.pickFolderMode ? '关闭选择存储位置' : '关闭打开密码库',
         focusClose: page == RemotePage.connections,
         leading: _buildLeading(page, connection),
         trailing: page == RemotePage.browser && connection != null
             ? RemoteBrowserActionsMenu(
                 busy: _controller.busy,
                 canCreateHere: canCreateHere,
+                onRefresh: () => unawaited(
+                  _folder(
+                    connection,
+                    _controller.browseForCurrentConnection?.folderPath ?? '/',
+                  ),
+                ),
                 onCreateHere: _createHere,
                 onReauthorize: _reauthorizeBrowser,
                 onManageConnections: _back,

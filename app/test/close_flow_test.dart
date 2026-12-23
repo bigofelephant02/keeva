@@ -82,7 +82,7 @@ void main() {
     expect(api.unsubmittedInputs, [true]);
     expect(find.text('保存并关闭'), findsNothing);
     expect(find.text('放弃并关闭'), findsOneWidget);
-    expect(find.text('未保存的修改将丢失'), findsOneWidget);
+    expect(find.text('当前无法保存，未保存的修改将丢失'), findsOneWidget);
     await t.tap(find.text('继续编辑'));
     await t.pumpAndSettle();
     expect(await pending, isFalse);
@@ -96,7 +96,7 @@ void main() {
     expect(await request(scope: CloseScopeView.process), isFalse);
     expect(find.byKey(const Key('close-confirmation')), findsOneWidget);
     expect(api.requests, ['close-id']);
-    expect(find.text('未保存的修改将丢失'), findsOneWidget);
+    expect(find.text('可先保存修改，或直接放弃未保存的更改'), findsOneWidget);
     await t.tap(find.text('继续编辑'));
     await t.pumpAndSettle();
     expect(await pending, isFalse);
@@ -114,16 +114,19 @@ void main() {
         ],
       ),
     );
+    api.afterSave = const CloseReplyView.confirm(canSave: true);
     await buildApp(t);
     final pending = request();
     await t.pumpAndSettle();
     await t.tap(find.text('保存并关闭'));
     await t.pumpAndSettle();
+    expect(find.byKey(const Key('close-confirmation')), findsOneWidget);
+    expect(find.byKey(const Key('k-toast')), findsNothing);
+    expect(api.decisions, [('close-id', CloseDecisionView.save)]);
+    await t.tap(find.text('继续编辑'));
+    await t.pumpAndSettle();
     expect(await pending, isFalse);
     expect(find.text('原窗口'), findsOneWidget);
-    expect(find.byKey(const Key('k-toast')), findsOneWidget);
-    expect(api.decisions, [('close-id', CloseDecisionView.save)]);
-    await t.pump(const Duration(seconds: 4));
   });
 
   testWidgets('系统超时只撤销同一个关闭请求', (t) async {

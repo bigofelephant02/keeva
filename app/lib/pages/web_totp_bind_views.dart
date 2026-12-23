@@ -13,15 +13,15 @@ String webTotpErrorText(WebTotpBindErrorView error) => switch (error) {
   WebTotpBindErrorView.cancelled => '已取消绑定',
   WebTotpBindErrorView.timeout => '请求已超时，请重新发起绑定',
   WebTotpBindErrorView.readOnly => '密码库为只读，无法保存',
-  WebTotpBindErrorView.draftActive => '有未保存的编辑草稿，请先处理',
-  WebTotpBindErrorView.saveBlocked => '上次保存尚未恢复，请先处理',
+  WebTotpBindErrorView.draftActive => '存在未保存的编辑草稿，请先保存或放弃',
+  WebTotpBindErrorView.saveBlocked => '存在未解决的保存冲突，请先重新加载密码库',
   WebTotpBindErrorView.invalidUpload ||
   WebTotpBindErrorView.invalidImage ||
   WebTotpBindErrorView.unsupportedFormat => '无法读取此二维码图片',
   WebTotpBindErrorView.tooLarge => '图片过大，请缩小后重试',
   WebTotpBindErrorView.noQrFound => '未识别到二维码',
   WebTotpBindErrorView.notOtpAuth => '不是验证码二维码',
-  WebTotpBindErrorView.unsupportedHotp => '不支持 HOTP 验证码',
+  WebTotpBindErrorView.unsupportedHotp => '暂不支持一次性计数器验证码（HOTP）',
   WebTotpBindErrorView.multipleQrCodes => '不支持多个二维码',
   WebTotpBindErrorView.invalidConfig => '验证码配置无效',
   WebTotpBindErrorView.saveFailed => '保存失败，修改未保存',
@@ -133,10 +133,12 @@ class WebTotpTargetSelector extends StatelessWidget {
     required this.targetId,
     required this.onSelectExisting,
     required this.onSelectNew,
+    this.busy = false,
   });
 
   final List<WebTotpBindEntryView> entries;
   final bool createNew;
+  final bool busy;
   final String? targetId;
   final ValueChanged<String> onSelectExisting;
   final VoidCallback onSelectNew;
@@ -159,7 +161,7 @@ class WebTotpTargetSelector extends StatelessWidget {
               label:
                   '${entry.title}\n${entry.username} · ${webTotpMatchText(entry.matchLevel)}',
               selected: !createNew && targetId == entry.entryId,
-              onPressed: () => onSelectExisting(entry.entryId),
+              onPressed: busy ? null : () => onSelectExisting(entry.entryId),
             )
         else
           ConstrainedBox(
@@ -177,7 +179,9 @@ class WebTotpTargetSelector extends StatelessWidget {
                   label:
                       '${entry.title}\n${entry.username} · ${webTotpMatchText(entry.matchLevel)}',
                   selected: !createNew && targetId == entry.entryId,
-                  onPressed: () => onSelectExisting(entry.entryId),
+                  onPressed: busy
+                      ? null
+                      : () => onSelectExisting(entry.entryId),
                 );
               },
             ),
@@ -186,7 +190,7 @@ class WebTotpTargetSelector extends StatelessWidget {
           key: const Key('workspace-web-totp-target-new'),
           label: '新建条目',
           selected: createNew,
-          onPressed: onSelectNew,
+          onPressed: busy ? null : onSelectNew,
         ),
       ],
     );
@@ -261,7 +265,7 @@ class WebTotpTargetDetails extends StatelessWidget {
           const WebTotpNoteBox(text: '此条目已有验证码，保存将覆盖', error: false),
           KCheckChoice(
             key: const Key('workspace-web-totp-overwrite-confirm'),
-            label: '确认替换已有验证码',
+            label: '确认覆盖已有验证码',
             value: overwrite,
             onChanged: busy ? null : onOverwriteChanged,
           ),
@@ -270,12 +274,12 @@ class WebTotpTargetDetails extends StatelessWidget {
           WebTotpNoteBox(
             text: view.crossSiteIframe
                 ? '二维码来自嵌入页面，请确认来源可信'
-                : '条目与当前站点不匹配，请确认目标',
+                : '条目与当前站点不匹配，请确认目标条目',
             error: false,
           ),
           KCheckChoice(
             key: const Key('workspace-web-totp-cross-site-confirm'),
-            label: '确认来源可信',
+            label: view.crossSiteIframe ? '确认来源可信' : '确认绑定到此条目',
             value: crossSite,
             onChanged: busy ? null : onCrossSiteChanged,
           ),

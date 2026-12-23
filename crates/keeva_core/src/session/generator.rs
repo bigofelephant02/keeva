@@ -107,6 +107,8 @@ impl CharacterClasses {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
     InvalidOptions,
+    InvalidExcludedChars,
+    EmptyCharacterClass,
     StaleSession,
     CandidateExpired,
     RandomUnavailable,
@@ -116,6 +118,8 @@ impl From<credential_generator::Error> for Error {
     fn from(error: credential_generator::Error) -> Self {
         match error {
             credential_generator::Error::InvalidOptions => Self::InvalidOptions,
+            credential_generator::Error::InvalidExcludedChars => Self::InvalidExcludedChars,
+            credential_generator::Error::EmptyCharacterClass => Self::EmptyCharacterClass,
             credential_generator::Error::RandomUnavailable => Self::RandomUnavailable,
         }
     }
@@ -336,13 +340,15 @@ mod tests {
             .generator_generate(Some(&session), default_random())
             .unwrap()
             .id;
-        for (length, classes, excluded) in [
-            (8, 0, ""),
-            (7, 15, ""),
-            (129, 15, ""),
-            (8, 16, ""),
-            (8, 4, "0123456789"),
-            (8, 15, "密码"),
+        let over_max = "a".repeat(usize::from(super::LIMITS.max_excluded_chars) + 1);
+        for (length, classes, excluded, expected) in [
+            (8, 0, "", Error::InvalidOptions),
+            (7, 15, "", Error::InvalidOptions),
+            (129, 15, "", Error::InvalidOptions),
+            (8, 16, "", Error::InvalidOptions),
+            (8, 4, "0123456789", Error::EmptyCharacterClass),
+            (8, 15, "密码", Error::InvalidExcludedChars),
+            (8, 15, over_max.as_str(), Error::InvalidExcludedChars),
         ] {
             let request = Request::Random {
                 length,
@@ -352,7 +358,7 @@ mod tests {
             };
             assert_eq!(
                 core.generator_generate(Some(&session), request).err(),
-                Some(Error::InvalidOptions)
+                Some(expected)
             );
         }
         assert_eq!(

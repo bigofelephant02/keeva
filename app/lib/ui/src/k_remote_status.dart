@@ -148,10 +148,16 @@ class KRemoteStatus extends StatelessWidget {
     required this.message,
     this.error = true,
     this.loading = false,
+    this.actionLabel,
+    this.actionKey,
+    this.onAction,
   });
   final String message;
   final bool error;
   final bool loading;
+  final String? actionLabel;
+  final Key? actionKey;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -160,6 +166,16 @@ class KRemoteStatus extends StatelessWidget {
       ui.type.control,
       color: error ? ui.colors.onErrorContainer : ui.colors.onSurfaceVariant,
     );
+    final body = loading
+        ? Row(
+            spacing: KSpace.sm,
+            children: [
+              KSpinner(color: ui.colors.primary),
+              Expanded(child: Text(message, style: style)),
+            ],
+          )
+        : Text(message, style: style);
+    final hasAction = actionLabel != null && onAction != null;
     return Semantics(
       liveRegion: true,
       child: Container(
@@ -168,22 +184,32 @@ class KRemoteStatus extends StatelessWidget {
           color: error ? ui.colors.errorContainer : ui.colors.containerHigh,
           borderRadius: BorderRadius.circular(KRadius.control),
         ),
-        child: loading
-            ? Row(
+        child: hasAction
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: KSpace.sm,
                 children: [
-                  KSpinner(color: ui.colors.primary),
-                  Expanded(child: Text(message, style: style)),
+                  body,
+                  KButton(
+                    actionLabel!,
+                    key: actionKey,
+                    kind: KButtonKind.tonal,
+                    layout: KButtonLayout.compact,
+                    onPressed: onAction,
+                  ),
                 ],
               )
-            : Text(message, style: style),
+            : body,
       ),
     );
   }
 }
 
 class KOfflineCacheBanner extends StatelessWidget {
-  const KOfflineCacheBanner({super.key});
+  const KOfflineCacheBanner({super.key, this.onRetry});
+
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -200,16 +226,24 @@ class KOfflineCacheBanner extends StatelessWidget {
           spacing: KSpace.sm,
           children: [
             GlyphIcon(
-              Glyph.wifi,
+              Glyph.wifiOff,
               size: ui.metrics.icon,
               color: ui.colors.onOrangeC,
             ),
             Expanded(
               child: Text(
-                '离线缓存（只读）',
+                '离线缓存（只读）· 无法连接远端，暂不可编辑',
                 style: ui.style(ui.type.control, color: ui.colors.onOrangeC),
               ),
             ),
+            if (onRetry case final retry?)
+              KButton(
+                '重试连接',
+                key: const Key('offline-banner-retry'),
+                kind: KButtonKind.orangeTonal,
+                layout: KButtonLayout.compact,
+                onPressed: retry,
+              ),
           ],
         ),
       ),

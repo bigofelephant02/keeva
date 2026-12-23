@@ -89,7 +89,7 @@ void main() {
       id: id,
       serial: serial,
     );
-    final feedback = find.text('请检查主密码和密钥文件，或确认文件未被修改');
+    final feedback = find.text('主密码或密钥文件不正确，请确认后重试；如均无误，请检查文件是否被修改');
     await showAccess(
       t,
       locked(target, issue: wrong('a', BigInt.one)),
@@ -543,7 +543,7 @@ void main() {
       t.widget<KButton>(find.byKey(const Key('quick-unlock'))).onPressed,
       isNull,
     );
-    await t.pump(const Duration(seconds: 5));
+    await t.pump(KDurations.errorToast);
     await t.pumpAndSettle();
     expect(find.byType(KStatusToast), findsNothing);
     expect(t.getRect(field), rect);
@@ -839,10 +839,10 @@ void main() {
       expect(icon.hitTestable(), findsOneWidget, reason: '图标应在文件选择入口内');
       final iconRect = t.getRect(icon);
       final pickOrigin = t.getTopLeft(pick);
-      final textOrigin = t.getTopLeft(find.text('密钥文件'));
+      final textOrigin = t.getTopLeft(find.text('密钥文件（可选）'));
       // 点文字本身即可选择。用户取消后，同一处仍能操作。
       expect(clear, findsNothing);
-      await t.tap(find.text('密钥文件'));
+      await t.tap(find.text('密钥文件（可选）'));
       expect(intents.single.kind, AccessIntentKind.chooseKeyFile);
       await showFile(null);
       expect(positions(), initial);
@@ -892,7 +892,7 @@ void main() {
       await showFile(null);
       expect(positions(), initial);
       expect(t.getRect(icon), iconRect);
-      expect(t.getTopLeft(find.text('密钥文件')), textOrigin);
+      expect(t.getTopLeft(find.text('密钥文件（可选）')), textOrigin);
       // 移除以后，回车直接打开文件选择器。
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
       await t.pump();

@@ -218,7 +218,7 @@ class DropboxAppKeySettingsSection extends StatelessWidget {
         ? '自定义'
         : projection.hasBuiltinDropboxAppKey
         ? '内置'
-        : '未配置';
+        : '未配置，暂无法授权 Dropbox';
     return SettingsSection(
       title: '远端连接',
       child: SettingsRows(

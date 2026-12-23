@@ -159,7 +159,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
       expect(expired, 1);
       expect(find.text('—'), findsOneWidget);
-      expect(find.text('剩 0 秒'), findsOneWidget);
+      expect(find.text('等待刷新'), findsOneWidget);
     });
   });
 

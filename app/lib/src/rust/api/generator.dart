@@ -152,6 +152,8 @@ class GeneratorCandidateView {
 
 enum GeneratorErrorView {
   invalidOptions,
+  invalidExcludedChars,
+  emptyCharacterClass,
   staleSession,
   candidateExpired,
   randomUnavailable,

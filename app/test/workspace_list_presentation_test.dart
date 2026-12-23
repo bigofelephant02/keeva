@@ -467,7 +467,7 @@ void main() {
           (w) => w is KIconAction && w.glyph == Glyph.close,
         ),
       ),
-      findsNothing,
+      findsOneWidget,
     );
     await tapWorkspace(t, 'workspace-tag-团队');
     expect(api.workspaceQueries.last.query, 'atlas');
@@ -643,7 +643,7 @@ void main() {
     expect(rect.bottom, closeTo(size.height, 1));
     expect(
       find.descendant(of: shell, matching: workspaceKey('vault-info-close')),
-      findsNothing,
+      findsOneWidget,
     );
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();

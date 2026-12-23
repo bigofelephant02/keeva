@@ -203,7 +203,7 @@ void main() {
       ]);
       expect(api.totpConfirmations, isEmpty);
       expect(api.updates, isEmpty);
-      expect(workspaceKey('workspace-totp-close'), findsNothing);
+      expect(workspaceKey('workspace-totp-close'), findsOneWidget);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
     });

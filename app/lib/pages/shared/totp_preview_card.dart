@@ -208,7 +208,7 @@ class TotpPreviewCard extends StatelessWidget {
         children: [
           if (issuer case final name? when name.isNotEmpty)
             metadata('发行方', name),
-          if (account.isNotEmpty) metadata('账户', account),
+          if (account.isNotEmpty) metadata('用户名', account),
           metadata('配置', '$digits 位 · $period 秒'),
           Text(
             display,
@@ -221,7 +221,7 @@ class TotpPreviewCard extends StatelessWidget {
                 ),
           ),
           Text(
-            '剩 $amount 秒',
+            amount > 0 ? '剩 $amount 秒' : '等待刷新',
             key: Key('$keyPrefix-countdown'),
             style: ui
                 .style(ui.type.caption, color: ui.colors.onTealC)

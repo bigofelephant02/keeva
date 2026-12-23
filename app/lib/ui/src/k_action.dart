@@ -237,6 +237,8 @@ Widget _surface({
         border: Border.all(
           color: fill == ui.colors.primary
               ? ui.colors.onPrimary
+              : fill == ui.colors.error
+              ? ui.colors.onError
               : ui.colors.primary,
           width: KStroke.focus,
         ),

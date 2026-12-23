@@ -43,7 +43,7 @@ class WorkspaceNavigationVaultIdentity extends StatelessWidget {
             writeRestriction: writeRestriction,
             status: switch (writeRestriction) {
               WriteRestrictionView.offlineCache => '离线缓存 · 只读',
-              WriteRestrictionView.safePublicationUnavailable => '当前位置不支持写入',
+              WriteRestrictionView.safePublicationUnavailable => '当前位置不支持保存',
               WriteRestrictionView.filePermission => '此文件只允许读取',
               null => null,
             },

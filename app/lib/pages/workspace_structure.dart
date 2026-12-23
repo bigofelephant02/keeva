@@ -27,18 +27,19 @@ extension on StructureDestinationChoiceView {
 
 String _structureIssueText(StructureIssueView error) => switch (error.kind) {
   StructureIssueKindView.access => errorText(error.access),
-  StructureIssueKindView.writeRestricted => '当前密码库无法编辑',
-  StructureIssueKindView.invalidName => '请输入有效的分组名称',
+  StructureIssueKindView.writeRestricted => '当前密码库为只读，无法编辑',
+  StructureIssueKindView.invalidName => '请输入有效的分组名称（不能为空或超出长度限制）',
   StructureIssueKindView.empty => '回收站为空',
-  StructureIssueKindView.limit => '操作超出容量限制',
+  StructureIssueKindView.limit => '操作超出密码库容量限制，请精简后重试',
   StructureIssueKindView.noChanges => '没有修改',
   StructureIssueKindView.illegalDestination ||
   StructureIssueKindView.chooseDestination => '请选择可用的目标分组',
-  _ => '此操作已失效',
+  _ => '操作已失效',
 };
 
 String structureConfirmationDetail(StructurePreviewView preview) {
   final permanent = preview.action != StructureActionView.trash;
+  final empty = preview.action == StructureActionView.emptyRecycle;
   final groups = preview.impact?.groups ?? BigInt.zero;
   final entries = preview.impact?.entries ?? BigInt.zero;
   final hasGroups = groups > BigInt.zero;
@@ -50,8 +51,13 @@ String structureConfirmationDetail(StructurePreviewView preview) {
     (false, false) => null,
   };
   if (permanent) {
+    if (empty) {
+      return target == null
+          ? '将永久清空回收站中的全部内容，不可撤销'
+          : '将永久清空回收站中的 $target（含历史版本和附件），不可撤销';
+    }
     if (target == null) {
-      return '将永久删除此项及历史版本和附件，不可撤销';
+      return '将永久删除此项，不可撤销';
     }
     if (hasEntries) {
       return '将永久删除 $target（含历史版本和附件），不可撤销';
@@ -251,15 +257,23 @@ class WorkspaceStructureTaskState extends State<WorkspaceStructureTask> {
     final current = targets.current;
     final ui = KUi.of(context);
     final select = KButton(
-      restore ? '恢复到这里' : '移到这里',
+      _canRetrySave
+          ? '重试'
+          : restore
+          ? '恢复到这里'
+          : '移到这里',
       key: const Key('workspace-structure-select'),
       kind: KButtonKind.primary,
       capsule: true,
       busy: _saving,
-      onPressed: current.canSelect && !_submitBlocked
-          ? () => _submit(destination: current.id)
+      onPressed: (_canRetrySave || (current.canSelect && !_submitBlocked))
+          ? () => _submit(
+              destination: _canRetrySave ? _submittedDestination : current.id,
+            )
           : null,
     );
+    final blockedReason =
+        _issue ?? (!current.canSelect ? '当前分组不可作为目标位置' : null);
     return KDialogShell(
       title: title,
       compact: widget.compact,
@@ -271,40 +285,49 @@ class WorkspaceStructureTaskState extends State<WorkspaceStructureTask> {
       footer: widget.compact
           ? select
           : _footerActions([_cancelButton(autofocus: true), select]),
-      child: CustomScrollView(
-        primary: false,
-        shrinkWrap: targets.children.length <= 12,
-        slivers: [
-          SliverToBoxAdapter(child: _targetPickerCurrentRow(ui, targets)),
-          if (targets.children.isNotEmpty) ...[
-            const SliverToBoxAdapter(child: SizedBox(height: KSpace.xs)),
-            SliverList.builder(
-              itemCount: targets.children.length * 2 - 1,
-              itemBuilder: (context, index) {
-                if (index.isOdd) return const SizedBox(height: KSpace.xs);
-                final group = targets.children[index ~/ 2];
-                return _WorkspaceGroupPickerRow(
-                  key: Key('workspace-structure-target-${group.id}'),
-                  name: group.name,
-                  minHeight: KControlShared.moveGroupRow,
-                  showChevron: group.hasChildren,
-                  onPressed: _saving || _submitBlocked
-                      ? null
-                      : () => _loadTargets(group.id),
-                );
-              },
-            ),
-          ],
-          if (_issue case final message?)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(top: KSpace.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _targetPickerCurrentRow(ui, targets),
+          if (blockedReason case final message?)
+            Padding(
+              padding: const EdgeInsets.only(top: KSpace.xs),
+              child: Semantics(
+                liveRegion: true,
                 child: Text(
                   message,
-                  style: ui.style(ui.type.caption, color: ui.colors.error),
+                  style: ui.style(
+                    ui.type.caption,
+                    color: _issue != null
+                        ? ui.colors.error
+                        : ui.colors.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
+          if (targets.children.isNotEmpty) ...[
+            const SizedBox(height: KSpace.xs),
+            Flexible(
+              child: ListView.separated(
+                primary: false,
+                shrinkWrap: targets.children.length <= 12,
+                itemCount: targets.children.length,
+                separatorBuilder: (_, _) => const SizedBox(height: KSpace.xs),
+                itemBuilder: (context, index) {
+                  final group = targets.children[index];
+                  return _WorkspaceGroupPickerRow(
+                    key: Key('workspace-structure-target-${group.id}'),
+                    name: group.name,
+                    minHeight: KControlShared.moveGroupRow,
+                    showChevron: group.hasChildren,
+                    onPressed: _saving || _submitBlocked
+                        ? null
+                        : () => _loadTargets(group.id),
+                  );
+                },
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -407,11 +430,24 @@ class WorkspaceStructureTaskState extends State<WorkspaceStructureTask> {
         preview.destination != StructureDestinationKindView.choose;
     final showRetry =
         _issue != null && preview != null && (!isSavePhase || _canRetrySave);
+    final busyTitle = switch (preview?.action) {
+      StructureActionView.deletePermanently => '正在删除…',
+      StructureActionView.emptyRecycle => '正在清空回收站…',
+      StructureActionView.trash => '正在移入回收站…',
+      StructureActionView.restore => '正在恢复…',
+      StructureActionView.move => '正在移动…',
+      _ => '正在保存…',
+    };
+    final idleTitle = preview == null
+        ? '正在准备…'
+        : preview.destination == StructureDestinationKindView.choose
+        ? '正在读取分组…'
+        : '正在准备…';
     return KDialogShell(
       title: _saving
-          ? '正在保存…'
+          ? busyTitle
           : _issue == null
-          ? '分组与条目'
+          ? idleTitle
           : isSavePhase
           ? '保存失败'
           : '操作失败',

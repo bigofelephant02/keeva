@@ -11,7 +11,7 @@ String passkeyBlockReasonText(PasskeyBlockReasonView reason) =>
     switch (reason) {
       PasskeyBlockReasonView.readOnly => '当前密码库为只读，无法创建通行密钥',
       PasskeyBlockReasonView.offlineCache => '当前为离线只读缓存，无法创建通行密钥',
-      PasskeyBlockReasonView.draftActive => '存在未保存的编辑草稿，请先保存或放弃后再创建通行密钥',
+      PasskeyBlockReasonView.draftActive => '存在未保存的编辑草稿，请先保存或放弃',
       PasskeyBlockReasonView.saveBlocked => '存在未解决的保存冲突，请先重新加载密码库',
       PasskeyBlockReasonView.excludedCredential => '此网站已存在匹配的通行密钥，无需重复创建',
     };
@@ -21,16 +21,16 @@ String passkeySessionErrorText(PasskeySessionErrorView error) =>
       PasskeySessionErrorView.locked => '密码库已锁定，请重新解锁',
       PasskeySessionErrorView.invalidRequest => '通行密钥请求无效',
       PasskeySessionErrorView.unsupportedAlgorithm => '不支持此通行密钥算法（仅支持 ES256）',
-      PasskeySessionErrorView.invalidOrigin => '无法验证调用方来源',
-      PasskeySessionErrorView.rpIdMismatch => '请求域名与调用方来源不匹配',
+      PasskeySessionErrorView.invalidOrigin => '无法验证原应用或网站来源',
+      PasskeySessionErrorView.rpIdMismatch => '请求域名与原应用或网站来源不匹配',
       PasskeySessionErrorView.excludedCredential => '此网站已存在匹配的通行密钥',
       PasskeySessionErrorView.noMatchingCredential => '未找到匹配的通行密钥',
-      PasskeySessionErrorView.invalidToken => '通行密钥会话无效，请重试',
-      PasskeySessionErrorView.expired => '请求已过期，请返回原应用重试',
+      PasskeySessionErrorView.invalidToken => '通行密钥请求无效，请重试',
+      PasskeySessionErrorView.expired => '请求已过期，请返回原应用或网站重试',
       PasskeySessionErrorView.overwriteConfirmationRequired => '请先确认覆盖现有通行密钥',
       PasskeySessionErrorView.readOnly => '当前密码库为只读，无法创建通行密钥',
       PasskeySessionErrorView.offlineCache => '当前为离线只读缓存，无法创建通行密钥',
-      PasskeySessionErrorView.draftActive => '存在未保存的编辑草稿，请先处理草稿',
+      PasskeySessionErrorView.draftActive => '存在未保存的编辑草稿，请先保存或放弃',
       PasskeySessionErrorView.saveBlocked => '存在未解决的保存冲突，请先重新加载密码库',
       PasskeySessionErrorView.busy => '正在处理保存请求，请稍候',
       PasskeySessionErrorView.saveFailed => '保存通行密钥失败，未向网站返回注册结果',
@@ -143,13 +143,13 @@ class PasskeyOriginSummaryCard extends StatelessWidget {
         children: [
           SettingsActionRow(
             key: const Key('passkey-origin-rpid'),
-            title: '网站域名 (rpId)',
+            title: '网站域名',
             subtitle: rpId,
           ),
           if (packageName.isNotEmpty)
             SettingsActionRow(
               key: const Key('passkey-origin-appid'),
-              title: '调用应用包名',
+              title: '应用包名',
               subtitle: packageName,
             ),
           if (!originVerifiedByBrowser)
@@ -157,7 +157,7 @@ class PasskeyOriginSummaryCard extends StatelessWidget {
               key: const Key('passkey-origin-unverified-warning'),
               padding: const EdgeInsets.all(KSpace.md),
               child: Text(
-                '原生应用来源：$originLabel。请核对上方包名与网站域名是否可信后再继续。',
+                '原生应用来源：$originLabel。请核对上方应用包名与网站域名是否可信后再继续',
                 style: ui.style(ui.type.caption, color: c.onOrangeC),
               ),
             ),
@@ -247,19 +247,22 @@ class PasskeyAssertFlowView extends StatelessWidget {
                               Padding(
                                 key: const Key('passkey-assert-error'),
                                 padding: const EdgeInsets.all(KSpace.md),
-                                child: Text(
-                                  message,
-                                  style: ui.style(
-                                    ui.type.caption,
-                                    color: c.error,
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    message,
+                                    style: ui.style(
+                                      ui.type.caption,
+                                      color: c.error,
+                                    ),
                                   ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      )
-                    else ...[
+                      ),
+                    if (items.isNotEmpty || errorText == null) ...[
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.only(
@@ -281,7 +284,7 @@ class PasskeyAssertFlowView extends StatelessWidget {
                             children: [
                               SettingsActionRow(
                                 key: Key('passkey-assert-empty'),
-                                title: '没有匹配的通行密钥',
+                                title: '没有匹配的通行密钥，可在原应用改用其他登录方式',
                               ),
                             ],
                           ),
@@ -322,6 +325,154 @@ class PasskeyAssertFlowView extends StatelessWidget {
   }
 }
 
+class PasskeyCreatePendingView extends StatelessWidget {
+  const PasskeyCreatePendingView({
+    super.key,
+    required this.rpId,
+    required this.originLabel,
+    required this.originVerifiedByBrowser,
+    required this.onCancel,
+    required this.onRetry,
+    this.appId,
+    this.errorText,
+  });
+
+  final String rpId;
+  final String originLabel;
+  final bool originVerifiedByBrowser;
+  final String? appId;
+  final String? errorText;
+  final VoidCallback onCancel;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final chrome = KWindowChrome.directionalPaddingOf(context);
+    return Align(
+      alignment: AlignmentDirectional.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
+        child: KScrollUnderBar(
+          headerPadding: EdgeInsetsDirectional.fromSTEB(
+            KSpace.compactSettingsInset + chrome.start,
+            KWindowChrome.topBarSpacing(context, fallback: KSpace.sm),
+            KSpace.compactSettingsInset + chrome.end,
+            KSpace.sm,
+          ),
+          header: KPageHeader(
+            compact: true,
+            title: '创建通行密钥',
+            titleKey: const Key('passkey-create-title'),
+            leading: KIconAction(
+              key: const Key('autofill-cancel'),
+              label: '取消',
+              glyph: Glyph.close,
+              style: KIconActionStyle.standard,
+              onPressed: onCancel,
+            ),
+          ),
+          body: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  KSpace.compactSettingsInset + chrome.start,
+                  KSpace.sm,
+                  KSpace.compactSettingsInset + chrome.end,
+                  KSpace.xl + chrome.bottom,
+                ),
+                sliver: SliverMainAxisGroup(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: PasskeyOriginSummaryCard(
+                        rpId: rpId,
+                        originLabel: originLabel,
+                        originVerifiedByBrowser: originVerifiedByBrowser,
+                        appId: appId,
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: KSpace.lg),
+                        child: SettingsRows(
+                          children: [
+                            if (errorText case final message?)
+                              Padding(
+                                key: const Key('passkey-create-error'),
+                                padding: const EdgeInsets.all(KSpace.md),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  spacing: KSpace.md,
+                                  children: [
+                                    Semantics(
+                                      liveRegion: true,
+                                      child: Text(
+                                        message,
+                                        style: ui.style(
+                                          ui.type.caption,
+                                          color: c.error,
+                                        ),
+                                      ),
+                                    ),
+                                    Wrap(
+                                      spacing: KSpace.sm,
+                                      runSpacing: KSpace.sm,
+                                      children: [
+                                        KButton(
+                                          '重试',
+                                          key: const Key(
+                                            'passkey-create-retry',
+                                          ),
+                                          kind: KButtonKind.primary,
+                                          onPressed: onRetry,
+                                        ),
+                                        KButton(
+                                          '取消',
+                                          kind: KButtonKind.neutral,
+                                          onPressed: onCancel,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              Padding(
+                                key: const Key('passkey-create-loading'),
+                                padding: const EdgeInsets.all(KSpace.md),
+                                child: Row(
+                                  spacing: KSpace.sm,
+                                  children: [
+                                    KSpinner(color: c.primary),
+                                    Expanded(
+                                      child: Text(
+                                        '正在准备通行密钥请求…',
+                                        style: ui.style(
+                                          ui.type.caption,
+                                          color: c.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class PasskeyCreateFlowView extends StatefulWidget {
   const PasskeyCreateFlowView({
     super.key,
@@ -345,10 +496,10 @@ class PasskeyCreateFlowView extends StatefulWidget {
   onConfirmNewLogin;
 
   @override
-  State<PasskeyCreateFlowView> createState() => _PasskeyCreateFlowViewState();
+  State<PasskeyCreateFlowView> createState() => PasskeyCreateFlowViewState();
 }
 
-class _PasskeyCreateFlowViewState extends State<PasskeyCreateFlowView> {
+class PasskeyCreateFlowViewState extends State<PasskeyCreateFlowView> {
   late final TextEditingController _title = TextEditingController(
     text: widget.preview.prefillTitle,
   );
@@ -360,6 +511,12 @@ class _PasskeyCreateFlowViewState extends State<PasskeyCreateFlowView> {
   );
   PasskeyCreateCandidateView? _pendingOverwrite;
   bool _creatingNew = false;
+
+  bool dismissPendingOverlay() {
+    if (_pendingOverwrite == null) return false;
+    setState(() => _pendingOverwrite = null);
+    return true;
+  }
 
   @override
   void initState() {
@@ -428,6 +585,38 @@ class _PasskeyCreateFlowViewState extends State<PasskeyCreateFlowView> {
                             appId: preview.appId,
                           ),
                         ),
+                        if (widget.saving)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: KSpace.lg),
+                              child: SettingsRows(
+                                children: [
+                                  Padding(
+                                    key: const Key('passkey-create-saving'),
+                                    padding: const EdgeInsets.all(KSpace.md),
+                                    child: Semantics(
+                                      liveRegion: true,
+                                      child: Row(
+                                        spacing: KSpace.sm,
+                                        children: [
+                                          KSpinner(color: c.primary),
+                                          Expanded(
+                                            child: Text(
+                                              '正在保存通行密钥…',
+                                              style: ui.style(
+                                                ui.type.caption,
+                                                color: c.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         if (widget.errorText case final err?)
                           SliverToBoxAdapter(
                             child: Padding(
@@ -437,11 +626,14 @@ class _PasskeyCreateFlowViewState extends State<PasskeyCreateFlowView> {
                                   Padding(
                                     key: const Key('passkey-create-error'),
                                     padding: const EdgeInsets.all(KSpace.md),
-                                    child: Text(
-                                      err,
-                                      style: ui.style(
-                                        ui.type.caption,
-                                        color: c.error,
+                                    child: Semantics(
+                                      liveRegion: true,
+                                      child: Text(
+                                        err,
+                                        style: ui.style(
+                                          ui.type.caption,
+                                          color: c.error,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -500,7 +692,9 @@ class _PasskeyCreateFlowViewState extends State<PasskeyCreateFlowView> {
                                     ),
                                     label: candidate.title,
                                     subtitle: candidate.hasExistingPasskey
-                                        ? '${candidate.username} · 已有通行密钥，点击后将二次确认覆盖'
+                                        ? (candidate.username.isNotEmpty
+                                              ? '${candidate.username} · 已有通行密钥，点击确认覆盖'
+                                              : '已有通行密钥，点击确认覆盖')
                                         : candidate.username,
                                     glyph: IdentityGlyph.key,
                                     iconFill: candidate.hasExistingPasskey
@@ -546,10 +740,9 @@ class _PasskeyCreateFlowViewState extends State<PasskeyCreateFlowView> {
                                       color: c.onSurfaceVariant,
                                     ),
                                   ),
-                                  if (preview.candidates.isNotEmpty &&
-                                      !_creatingNew)
+                                  if (preview.candidates.isNotEmpty)
                                     KButton(
-                                      '展开',
+                                      _creatingNew ? '收起' : '展开',
                                       key: const Key(
                                         'passkey-new-login-toggle',
                                       ),
@@ -558,7 +751,8 @@ class _PasskeyCreateFlowViewState extends State<PasskeyCreateFlowView> {
                                       onPressed: widget.busy
                                           ? null
                                           : () => setState(
-                                              () => _creatingNew = true,
+                                              () =>
+                                                  _creatingNew = !_creatingNew,
                                             ),
                                     ),
                                 ],
@@ -582,6 +776,7 @@ class _PasskeyCreateFlowViewState extends State<PasskeyCreateFlowView> {
                                             'passkey-new-title',
                                           ),
                                           controller: _title,
+                                          enabled: !widget.busy,
                                           reserveValidationSpace: false,
                                         ),
                                         KField(
@@ -590,6 +785,7 @@ class _PasskeyCreateFlowViewState extends State<PasskeyCreateFlowView> {
                                             'passkey-new-username',
                                           ),
                                           controller: _username,
+                                          enabled: !widget.busy,
                                           reserveValidationSpace: false,
                                         ),
                                         KField(
@@ -598,22 +794,34 @@ class _PasskeyCreateFlowViewState extends State<PasskeyCreateFlowView> {
                                             'passkey-new-url',
                                           ),
                                           controller: _url,
+                                          enabled: !widget.busy,
                                           reserveValidationSpace: false,
                                         ),
-                                        KButton(
-                                          widget.saving ? '正在保存…' : '新建并保存通行密钥',
-                                          key: const Key(
-                                            'passkey-create-new-submit',
-                                          ),
-                                          kind: KButtonKind.primary,
-                                          busy: widget.saving,
-                                          onPressed: widget.busy
-                                              ? null
-                                              : () => widget.onConfirmNewLogin(
-                                                  _title.text,
-                                                  _username.text,
-                                                  _url.text,
+                                        ValueListenableBuilder<
+                                          TextEditingValue
+                                        >(
+                                          valueListenable: _title,
+                                          builder: (context, value, _) =>
+                                              KButton(
+                                                '新建并保存通行密钥',
+                                                key: const Key(
+                                                  'passkey-create-new-submit',
                                                 ),
+                                                kind: KButtonKind.primary,
+                                                busy: widget.saving,
+                                                onPressed:
+                                                    widget.busy ||
+                                                        value.text
+                                                            .trim()
+                                                            .isEmpty
+                                                    ? null
+                                                    : () => widget
+                                                          .onConfirmNewLogin(
+                                                            _title.text,
+                                                            _username.text,
+                                                            _url.text,
+                                                          ),
+                                              ),
                                         ),
                                       ],
                                     ),
@@ -641,7 +849,7 @@ class _PasskeyCreateFlowViewState extends State<PasskeyCreateFlowView> {
               title: '覆盖已有通行密钥？',
               subject: overwrite.title,
               detail:
-                  '该条目已绑定 ${overwrite.existingPasskeyRpId ?? widget.preview.rpId}。继续后旧密钥会移入 KDBX 条目历史记录，并写入新通行密钥。',
+                  '该条目已绑定 ${overwrite.existingPasskeyRpId ?? widget.preview.rpId}，继续后旧密钥会保存到历史版本，并写入新通行密钥',
               cancel: '取消',
               action: '确认覆盖',
               danger: true,

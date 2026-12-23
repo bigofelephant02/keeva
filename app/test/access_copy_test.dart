@@ -24,20 +24,23 @@ void main() {
         error,
         const CreatedKeyFileStateView.uncertain(displayName: name),
       ),
-      '${errorText(error)}\n密钥文件「Synthetic.keyx」可能已创建，请检查目标目录',
+      '${errorText(error)}\n密钥文件「Synthetic.keyx」可能已创建，请检查目标位置',
     );
   });
   test('打开失败的浮动提示与 H5 一致', () {
-    expect(errorText(OpenErrorView.permissionDenied), '没有权限读取所选密码库');
+    expect(errorText(OpenErrorView.permissionDenied), '没有权限读取所选密码库，请检查文件权限后重试');
     expect(errorText(OpenErrorView.notKdbx), '所选文件不是可读取的密码库');
-    expect(errorText(OpenErrorView.corrupted), '密码库文件结构损坏');
+    expect(errorText(OpenErrorView.corrupted), '密码库文件已损坏，无法读取，请尝试打开备份');
     expect(errorText(OpenErrorView.tooLarge), '密码库超出大小限制');
-    expect(errorText(OpenErrorView.resourceLimit), '文件过大或加密参数过高');
-    expect(errorText(OpenErrorView.notFound), '找不到密码库文件');
+    expect(errorText(OpenErrorView.resourceLimit), '文件过大或加密强度超出支持范围，请调整后重试');
+    expect(errorText(OpenErrorView.notFound), '找不到密码库文件，请确认文件位置后重试');
   });
 
   test('解锁字段错误与 H5 一致', () {
-    expect(errorText(OpenErrorView.wrongPassword), '请检查主密码和密钥文件，或确认文件未被修改');
+    expect(
+      errorText(OpenErrorView.wrongPassword),
+      '主密码或密钥文件不正确，请确认后重试；如均无误，请检查文件是否被修改',
+    );
     expect(errorText(OpenErrorView.emptyPassword), '请输入主密码');
   });
 
@@ -67,7 +70,7 @@ void main() {
       errorText(OpenErrorView.notKdbx),
     );
     expect(toast(AccessIssueKind.unavailable), kLostText);
-    expect(toast(AccessIssueKind.saveFailed), '保存最近记录失败');
+    expect(toast(AccessIssueKind.saveFailed), '无法更新「最近打开」列表');
     expect(toast(AccessIssueKind.password), isNull);
     expect(toast(AccessIssueKind.keyFile), isNull);
     expect(

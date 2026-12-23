@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../platform/platform_channel.dart';
 import '../../theme/theme.dart';
+import 'k_tooltip.dart';
 
 class _KWindowChromeScope extends InheritedWidget {
   const _KWindowChromeScope({
@@ -307,7 +308,7 @@ abstract final class KWindowChrome {
 
 enum _WindowCaptionKind { minimize, maximize, close }
 
-class _WindowCaptionOverlay extends StatelessWidget {
+class _WindowCaptionOverlay extends StatefulWidget {
   const _WindowCaptionOverlay({
     required this.insets,
     required this.onWindowControl,
@@ -318,16 +319,48 @@ class _WindowCaptionOverlay extends StatelessWidget {
   final void Function(String action) onWindowControl;
   final Widget child;
 
+  @override
+  State<_WindowCaptionOverlay> createState() => _WindowCaptionOverlayState();
+}
+
+class _WindowCaptionOverlayState extends State<_WindowCaptionOverlay> {
+  late final OverlayEntry _entry;
+
+  @override
+  void initState() {
+    super.initState();
+    _entry = OverlayEntry(builder: _buildControls);
+  }
+
+  @override
+  void didUpdateWidget(covariant _WindowCaptionOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.insets != widget.insets ||
+        oldWidget.onWindowControl != widget.onWindowControl) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _entry.markNeedsBuild();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _entry
+      ..remove()
+      ..dispose();
+    super.dispose();
+  }
+
   Rect _controlsBounds() {
-    var bounds = insets.controlRects.first;
-    for (final rect in insets.controlRects.skip(1)) {
+    var bounds = widget.insets.controlRects.first;
+    for (final rect in widget.insets.controlRects.skip(1)) {
       bounds = bounds.expandToInclude(rect);
     }
     return bounds;
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildControls(BuildContext context) {
+    final insets = widget.insets;
     final bounds = _controlsBounds();
     final isLinux = Theme.of(context).platform == TargetPlatform.linux;
     final row = Row(
@@ -339,7 +372,7 @@ class _WindowCaptionOverlay extends StatelessWidget {
             kind: _WindowCaptionKind.minimize,
             label: '最小化',
             isMaximized: insets.isMaximized,
-            onPressed: () => onWindowControl('minimize'),
+            onPressed: () => widget.onWindowControl('minimize'),
           ),
         ),
         Expanded(
@@ -348,7 +381,7 @@ class _WindowCaptionOverlay extends StatelessWidget {
             kind: _WindowCaptionKind.maximize,
             label: insets.isMaximized ? '还原' : '最大化',
             isMaximized: insets.isMaximized,
-            onPressed: () => onWindowControl('maximize'),
+            onPressed: () => widget.onWindowControl('maximize'),
           ),
         ),
         Expanded(
@@ -357,15 +390,13 @@ class _WindowCaptionOverlay extends StatelessWidget {
             kind: _WindowCaptionKind.close,
             label: '关闭',
             isMaximized: insets.isMaximized,
-            onPressed: () => onWindowControl('close'),
+            onPressed: () => widget.onWindowControl('close'),
           ),
         ),
       ],
     );
     return Stack(
-      fit: StackFit.expand,
       children: [
-        child,
         Positioned.fromRect(
           rect: bounds,
           child: ExcludeFocus(
@@ -380,6 +411,17 @@ class _WindowCaptionOverlay extends StatelessWidget {
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        Positioned.fill(child: Overlay(initialEntries: [_entry])),
       ],
     );
   }
@@ -450,35 +492,39 @@ class _WindowCaptionButtonState extends State<_WindowCaptionButton> {
         color: foreground,
       ),
     );
-    return Semantics(
-      button: true,
-      label: widget.label,
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() {
-          _hovered = false;
-          _pressed = false;
-        }),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapUp: (_) => setState(() => _pressed = false),
-          onTapCancel: () => setState(() => _pressed = false),
-          onTap: widget.onPressed,
-          child: isLinux
-              ? Center(
-                  child: SizedBox.square(
-                    dimension: KControlShared.protectionFace,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: background,
-                        shape: BoxShape.circle,
+    return KTooltip(
+      message: widget.label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: widget.label,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() {
+            _hovered = false;
+            _pressed = false;
+          }),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapUp: (_) => setState(() => _pressed = false),
+            onTapCancel: () => setState(() => _pressed = false),
+            onTap: widget.onPressed,
+            child: isLinux
+                ? Center(
+                    child: SizedBox.square(
+                      dimension: KControlShared.protectionFace,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: background,
+                          shape: BoxShape.circle,
+                        ),
+                        child: glyph,
                       ),
-                      child: glyph,
                     ),
-                  ),
-                )
-              : ColoredBox(color: background, child: glyph),
+                  )
+                : ColoredBox(color: background, child: glyph),
+          ),
         ),
       ),
     );

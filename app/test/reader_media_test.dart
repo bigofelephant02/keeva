@@ -20,7 +20,10 @@ import 'support/workspace_harness.dart';
 
 Future<void> _openImagePreview(WidgetTester t, Finder ready) async {
   await t.runAsync(() async {
-    await tapWorkspace(t, 'workspace-attachment-preview');
+    final trigger = workspaceKey('workspace-attachment-preview');
+    await t.ensureVisible(trigger);
+    await t.tap(trigger);
+    await t.pump();
     // The engine decodes outside the test clock.
     final deadline = DateTime.now().add(const Duration(seconds: 2));
     while (ready.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
@@ -228,8 +231,8 @@ void main() {
     );
     expect(inside(find.byType(Divider)), findsNWidgets(3));
     expect(inside(find.text('148 B')), findsOneWidget);
-    expect(inside(find.text('9.6 KiB')), findsOneWidget);
-    expect(inside(find.text('10.0 MiB · 较大附件，保存可能较慢')), findsOneWidget);
+    expect(inside(find.text('9.6 KB')), findsOneWidget);
+    expect(inside(find.text('10.0 MB · 较大附件，保存可能较慢')), findsOneWidget);
   });
 
   testWidgets('删除末个历史版本后收缩对话框并显示空态', (t) async {
@@ -372,7 +375,7 @@ void main() {
     expect(workspaceKey('workspace-history-detail'), findsNothing);
     await tapWorkspace(t, 'history-version-0');
     expect(find.text('交接时使用的标题'), findsOneWidget);
-    expect(workspaceKey('workspace-media-close'), findsNothing);
+    expect(workspaceKey('workspace-media-close'), findsOneWidget);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     await tapWorkspace(t, 'workspace-attachment-preview');
@@ -445,7 +448,7 @@ void main() {
     await tapWorkspace(t, 'entry-synthetic');
     final error = workspaceKey('workspace-attachment-decode-error');
     await _openImagePreview(t, error);
-    expect(find.text('无法显示此图片'), findsOneWidget);
+    expect(find.text('无法显示此图片，文件可能已损坏或格式不受支持'), findsOneWidget);
     expect(workspaceKey('workspace-attachment-image'), findsNothing);
     expect(api.imagePreviewBytes, everyElement(0));
     expect(t.takeException(), isNull);
@@ -487,7 +490,7 @@ void main() {
     await t.ensureVisible(current);
     await t.tap(current);
     await t.pumpAndSettle();
-    expect(find.text('附件保存失败'), findsOneWidget);
+    expect(find.text('附件保存失败，请重试'), findsOneWidget);
   });
 
   testWidgets('0 个历史版本时不显示条目历史行，且不打开历史面板', (t) async {

@@ -200,7 +200,7 @@ void main() {
           ),
           (
             KToastTone.error,
-            Glyph.info,
+            Glyph.error,
             c.errorContainer,
             contrast ? c.onErrorContainer : c.error,
           ),

@@ -188,7 +188,7 @@ void main() {
       );
       if (error == RemoteErrorView.authExpired) {
         expect(fields.single.fieldKey, const Key('webdav-password'));
-        expect(fields.single.error, '请检查账号和密码');
+        expect(fields.single.error, '请检查用户名和密码');
       }
       expect(find.byType(KStatusToast), findsNothing);
     });
@@ -343,7 +343,7 @@ void main() {
         tester
             .widget<KButton>(remoteKey('delete-connection-confirm'))
             .onPressed,
-        isNull,
+        isNotNull,
       );
       await tapRemote(tester, 'delete-connection-cancel');
       expect(
@@ -707,7 +707,7 @@ void main() {
       await tapRemote(tester, 'remote-breadcrumb-/团队');
       expect(api.folderRequests.last.folderPath, '/团队');
       expect(tester.takeException(), isNull);
-      expect(remoteKey('remote-close'), findsNothing);
+      expect(remoteKey('remote-close'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(api.opens, isEmpty);
@@ -1186,8 +1186,8 @@ void main() {
       tester.widget<KRemoteBrowser>(find.byType(KRemoteBrowser)).pickFolderMode,
       isTrue,
     );
-    expect(find.text('此目录没有子文件夹'), findsOneWidget);
-    expect(find.text('此目录没有密码库'), findsNothing);
+    expect(find.text('此文件夹没有子文件夹'), findsOneWidget);
+    expect(find.text('此文件夹没有密码库'), findsNothing);
   });
 
   testWidgets('connection changes notify the host so Settings stays in sync', (
@@ -1367,7 +1367,7 @@ void main() {
       await mountRemoteShell(tester, api);
       await tapRemote(tester, 'open');
       await tapRemote(tester, 'connection-dav-synthetic');
-      expect(find.text('此目录没有密码库'), findsOneWidget);
+      expect(find.text('此文件夹没有密码库'), findsOneWidget);
       expect(remoteKey('remote-create-here'), findsOneWidget);
       await tapRemote(tester, 'remote-create-here');
       expect(
@@ -1633,12 +1633,12 @@ void main() {
       await tester.pumpAndSettle();
       await tapRemote(tester, 'app-settings');
       await tapRemote(tester, 'settings-category-advanced');
-      expect(find.text('未配置'), findsOneWidget);
+      expect(find.text('未配置，暂无法授权 Dropbox'), findsOneWidget);
       await tapRemote(tester, 'settings-dropbox-app-key-open');
       expect(remoteKey('dropbox-app-key-dialog'), findsOneWidget);
       expect(
         tester.widget<Text>(remoteKey('dropbox-app-key-status')).data,
-        '当前：未配置',
+        '当前：未配置（Dropbox 暂不可用）',
       );
       expect(remoteKey('dropbox-app-key-locked-notice'), findsNothing);
       expect(find.text('keeva://auth/dropbox'), findsOneWidget);

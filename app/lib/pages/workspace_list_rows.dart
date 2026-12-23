@@ -21,7 +21,7 @@ String browseEntrySection(BrowseEntryView entry, BrowseOrderView order) {
   final time = order == BrowseOrderView.created
       ? entry.createdAt
       : entry.modifiedAt;
-  if (time == null) return '日期未知';
+  if (time == null) return '时间未知';
   final date = DateTime.fromMillisecondsSinceEpoch(
     time.toInt() * Duration.millisecondsPerSecond,
   );

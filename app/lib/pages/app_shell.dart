@@ -425,11 +425,15 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       await widget.platform.closeSecondaryWindows();
     } on MissingPluginException {
       if (mounted) {
-        KStatusToast.show(context, '当前系统暂不支持关闭设置窗口', tone: KToastTone.error);
+        KStatusToast.show(
+          context,
+          '当前系统暂不支持自动关闭设置窗口，请手动关闭',
+          tone: KToastTone.error,
+        );
       }
     } on PlatformException {
       if (mounted) {
-        KStatusToast.show(context, '无法关闭设置窗口', tone: KToastTone.error);
+        KStatusToast.show(context, '无法自动关闭设置窗口，请手动关闭', tone: KToastTone.error);
       }
     }
   }

@@ -7,6 +7,45 @@ import '../ui/ui.dart';
 import 'shared/core_labels.dart';
 import 'shared/settings_feedback.dart';
 
+({String title, String detail}) libraryCredentialConfirmCopy({
+  required bool changingPassword,
+  required LibraryKeyFilePolicy keyFilePolicy,
+  required bool hasExistingKeyFile,
+}) {
+  final willHaveKeyFile = switch (keyFilePolicy) {
+    LibraryKeyFilePolicy.keep => hasExistingKeyFile,
+    LibraryKeyFilePolicy.replace || LibraryKeyFilePolicy.generate => true,
+    LibraryKeyFilePolicy.remove => false,
+  };
+  final backupNote =
+      keyFilePolicy == LibraryKeyFilePolicy.replace ||
+          keyFilePolicy == LibraryKeyFilePolicy.generate
+      ? '。请务必另行备份新密钥文件'
+      : '';
+  if (willHaveKeyFile) {
+    final title = switch ((changingPassword, keyFilePolicy)) {
+      (true, LibraryKeyFilePolicy.replace || LibraryKeyFilePolicy.generate) =>
+        '更新主密码与密钥文件？',
+      (true, _) => '更新主密码？',
+      (false, LibraryKeyFilePolicy.replace || LibraryKeyFilePolicy.generate) =>
+        hasExistingKeyFile ? '更换密钥文件？' : '添加密钥文件？',
+      (false, _) => '更新密钥文件？',
+    };
+    final base = changingPassword
+        ? '保存后，下次解锁需同时使用更新后的主密码和密钥文件，旧凭据将失效'
+        : '保存后，下次解锁需同时使用当前主密码和新密钥文件，旧凭据将失效';
+    return (title: title, detail: '$base$backupNote');
+  }
+  if (keyFilePolicy == LibraryKeyFilePolicy.remove) {
+    final title = changingPassword ? '更新主密码并移除密钥文件？' : '移除密钥文件？';
+    final detail = changingPassword
+        ? '保存后，下次解锁仅需使用新主密码，不再需要密钥文件，旧凭据将失效'
+        : '保存后，下次解锁仅需使用当前主密码，不再需要密钥文件，旧凭据将失效';
+    return (title: title, detail: detail);
+  }
+  return (title: '更新主密码？', detail: '保存后，下次解锁需使用新主密码，旧主密码将失效');
+}
+
 CredentialChangeView buildCredentialChange({
   required String currentPassword,
   required String newPassword,
@@ -209,7 +248,7 @@ class LibraryCredentialKeyPolicyField extends StatelessWidget {
     final ui = KUi.of(context);
     final options = {
       LibraryKeyFilePolicy.keep: '保持不变',
-      LibraryKeyFilePolicy.replace: '更换',
+      LibraryKeyFilePolicy.replace: hasExistingKeyFile ? '更换' : '选择已有文件',
       LibraryKeyFilePolicy.generate: '生成新文件',
       if (hasExistingKeyFile) LibraryKeyFilePolicy.remove: '移除',
     };
@@ -313,7 +352,9 @@ class LibraryCredentialKeyFileField extends StatelessWidget {
                 borderRadius: BorderRadius.circular(KRadius.notice),
               ),
               child: Text(
-                picked == null ? '请与密码库分开保管' : '取消不会删除此文件，请与密码库分开保管',
+                picked == null
+                    ? '请与密码库分开保管；此前生成的文件不会自动删除'
+                    : '取消不会删除此文件，请与密码库分开保管；此前生成的文件不会自动删除',
                 style: ui.style(ui.type.caption, color: ui.colors.onTealC),
               ),
             ),
@@ -358,7 +399,7 @@ class LibraryCredentialSubmitButton extends StatelessWidget {
       child: SizedBox(
         width: compact ? double.infinity : null,
         child: KButton(
-          verifying ? '重新确认' : '保存更改',
+          verifying ? '检查保存结果' : '保存更改',
           key: const Key('library-credentials-save'),
           kind: KButtonKind.primary,
           busy: saving,

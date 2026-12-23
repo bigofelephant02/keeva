@@ -580,6 +580,7 @@ class _Phase1MockApi implements RustLibApi {
         hasBuiltinDropboxAppKey: true,
         customDropboxAppKey: null,
         canChangeDropboxAppKey: true,
+        dropboxAppKeyBlockReason: null,
         canResetDropboxAppKey: false,
         quickUnlockConfigured: false,
         canToggleQuickUnlock: false,
@@ -1051,7 +1052,7 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(find.text('允许'));
         await t.pumpAndSettle();
-        expect(find.text('处理浏览器授权失败'), findsOneWidget);
+        expect(find.text('处理 Chrome 扩展授权失败，请重试'), findsOneWidget);
         expect(api.pairingDecisions, isEmpty);
       },
     );
@@ -1611,7 +1612,7 @@ void main() {
         final args = calls.single.arguments as Map<Object?, Object?>;
         expect(args['confirmed'], isFalse);
         expect(args.containsKey('password'), isFalse);
-        expect(find.text('此条目缺少当前表单所需字段'), findsOneWidget);
+        expect(find.text('此条目缺少当前表单所需字段，请先在 Keeva 中补全'), findsOneWidget);
       },
     );
 

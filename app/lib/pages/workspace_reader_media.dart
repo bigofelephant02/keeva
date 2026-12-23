@@ -185,7 +185,7 @@ class _WorkspaceReaderMediaState extends State<WorkspaceReaderMedia> {
             const SizedBox(height: KSpace.sm),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: KButton('重试读取附件和历史', onPressed: () => setState(_load)),
+              child: KButton('重试', onPressed: () => setState(_load)),
             ),
           ] else if (_versions.isNotEmpty)
             _buildHistoryTrigger(ui, count),

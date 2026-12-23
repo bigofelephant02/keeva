@@ -123,7 +123,7 @@ void main() {
             QuickUnlockErrorView.failed,
             BiometricMethod.touchId,
           ),
-          '开启快速解锁失败',
+          '开启快速解锁失败，请稍后重试',
         );
         expect(
           quickUnlockEnableNotice(
@@ -168,7 +168,7 @@ void main() {
             const ReplyView(changed: false, effects: [], events: []);
         await t.tap(find.byKey(const Key('generator-copy')));
         await t.pumpAndSettle();
-        expect(find.text('复制失败'), findsOneWidget);
+        expect(find.text('复制失败，请重试'), findsOneWidget);
         expect(find.text('已复制'), findsNothing);
         expect(
           t
@@ -181,7 +181,7 @@ void main() {
             throw StateError('unexpected clipboard failure');
         await t.tap(find.byKey(const Key('generator-copy')));
         await t.pumpAndSettle();
-        expect(find.text('复制失败'), findsOneWidget);
+        expect(find.text('复制失败，请重试'), findsOneWidget);
         expect(find.text('已复制'), findsNothing);
         expect(
           t

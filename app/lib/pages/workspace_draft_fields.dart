@@ -17,6 +17,7 @@ class DraftFieldCallbacks {
     required this.nextEditGroup,
     required this.onToggleReveal,
     required this.onRemove,
+    this.renameErrorFor,
     this.onGeneratePassword,
   });
 
@@ -25,6 +26,7 @@ class DraftFieldCallbacks {
   final BigInt Function() nextEditGroup;
   final ValueChanged<String> onToggleReveal;
   final ValueChanged<String> onRemove;
+  final String? Function(String name)? renameErrorFor;
   final VoidCallback? onGeneratePassword;
 }
 
@@ -224,6 +226,7 @@ class DraftFieldRow extends StatelessWidget {
       showHint: true,
       accepted: name,
       readOnly: readOnly,
+      invalid: callbacks.renameErrorFor?.call(name) != null,
       unaccepted: callbacks.onLocalInput,
       nextEditGroup: callbacks.nextEditGroup,
       onInput: (value, group) => callbacks.onApply(
@@ -273,8 +276,8 @@ class DraftFieldRow extends StatelessWidget {
         KCompactSwitch(
           key: Key('draft-protect-$name'),
           value: field.isProtected,
-          label: '保护',
-          semanticLabel: '保护$label',
+          label: '保护此字段',
+          semanticLabel: '保护$label（默认隐藏显示）',
           onChanged: readOnly
               ? null
               : (value) => callbacks.onApply(
@@ -370,6 +373,14 @@ class DraftFieldRow extends StatelessWidget {
         children: [
           _buildHeader(ui, label, compact, compactCustom, fieldName),
           if (compactCustom) fieldName,
+          if (callbacks.renameErrorFor?.call(field.name) case final error?)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                style: ui.style(ui.type.caption, color: ui.colors.error),
+              ),
+            ),
           _buildInput(label, secret, onGenerate),
         ],
       ),
@@ -401,6 +412,7 @@ class WorkspaceDraftFieldsSection extends StatelessWidget {
     required this.fieldCallbacks,
     required this.onOpenCustomField,
     required this.onCloseCustomField,
+    this.onCustomFieldDirtyChanged,
     required this.onSubmitCustomField,
     required this.onAddStandardField,
     required this.onRestoreField,
@@ -410,6 +422,7 @@ class WorkspaceDraftFieldsSection extends StatelessWidget {
   final FocusNode addFieldFocus, restoreFocus, generatorFocus;
   final DraftFieldCallbacks fieldCallbacks;
   final VoidCallback onOpenCustomField, onCloseCustomField;
+  final ValueChanged<bool>? onCustomFieldDirtyChanged;
   final String? Function(String name, bool protect) onSubmitCustomField;
   final ValueChanged<DraftStandardFieldView> onAddStandardField;
   final ValueChanged<String> onRestoreField;
@@ -477,6 +490,7 @@ class WorkspaceDraftFieldsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ui = KUi.of(context);
     final rows = [
       for (final field in controller.draft.orderedFields)
         if (field.role != FieldRoleView.title) _buildRow(field),
@@ -486,12 +500,25 @@ class WorkspaceDraftFieldsSection extends StatelessWidget {
       spacing: KSpace.sm,
       children: [
         WorkspaceFieldsHeading(trailing: _addFieldButton()),
-        if (rows.isNotEmpty) WorkspaceFieldCard(rows: rows),
+        if (rows.isNotEmpty)
+          WorkspaceFieldCard(rows: rows)
+        else if (!controller.customField)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: KSpace.xs),
+            child: Text(
+              '暂无字段，点击右上角添加',
+              style: ui.style(
+                ui.type.caption,
+                color: ui.colors.onSurfaceVariant,
+              ),
+            ),
+          ),
         if (controller.customField)
           DraftCustomField(
             key: const Key('workspace-draft-custom-field'),
             onCancel: onCloseCustomField,
             onSubmit: onSubmitCustomField,
+            onDirtyChanged: onCustomFieldDirtyChanged,
           ),
       ],
     );

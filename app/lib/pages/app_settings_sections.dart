@@ -160,7 +160,7 @@ class QuickUnlockSettingRow extends StatelessWidget {
     final configured = projection.quickUnlockConfigured;
     if (target == null) {
       final note = loading
-          ? '正在检查…'
+          ? '正在检查快速解锁状态…'
           : method == null
           ? '当前设备不支持快速解锁'
           : '请先打开并解锁密码库';
@@ -168,7 +168,7 @@ class QuickUnlockSettingRow extends StatelessWidget {
     }
     if (!configured && (loading || method == null)) {
       return SettingsNote(
-        loading ? '正在检查…' : '当前设备不支持快速解锁',
+        loading ? '正在检查快速解锁状态…' : '当前设备不支持快速解锁',
         key: const Key('quick-unlock-unavailable'),
       );
     }
@@ -178,6 +178,8 @@ class QuickUnlockSettingRow extends StatelessWidget {
         ? '正在更新…'
         : !configured && !unlocked
         ? '请先用主密码解锁「$name」'
+        : !projection.canToggleQuickUnlock
+        ? '$name · 当前暂不可修改快速解锁'
         : name;
     return KSwitchRow(
       key: const Key('quick-unlock-switch'),
@@ -209,9 +211,7 @@ class IdleTimeoutSettingRow extends StatelessWidget {
     title: '闲置锁定',
     value: value,
     options: kIdleOptions,
-    onChanged: (selected) {
-      if (!busy) onChanged(selected);
-    },
+    onChanged: busy ? null : onChanged,
   );
 }
 
@@ -253,16 +253,35 @@ class ClipboardTimeoutSettingRow extends StatelessWidget {
   final ValueChanged<ClipboardTimeoutView> onChanged;
 
   @override
-  Widget build(BuildContext context) => KSelectRow(
-    key: const Key('settings-clipboard-time'),
-    fill: Colors.transparent,
-    title: '清除已复制内容',
-    value: value,
-    options: kClipboardOptions,
-    onChanged: (selected) {
-      if (!busy) onChanged(selected);
-    },
-  );
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        KSelectRow(
+          key: const Key('settings-clipboard-time'),
+          fill: Colors.transparent,
+          title: '自动清除剪贴板',
+          value: value,
+          options: kClipboardOptions,
+          onChanged: busy ? null : onChanged,
+        ),
+        Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            ui.settingsRowPadding.resolve(Directionality.of(context)).left,
+            0,
+            ui.settingsRowPadding.resolve(Directionality.of(context)).right,
+            KSpace.sm,
+          ),
+          child: Text(
+            '延长时长仅对新复制内容生效',
+            style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 Widget buildPreferenceSettingsSection({

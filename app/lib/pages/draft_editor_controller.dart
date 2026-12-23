@@ -32,11 +32,14 @@ class DraftEditorController extends ChangeNotifier {
   String? _lastRemovedField;
   String? _issue;
   String? _titleIssue;
+  String? _renameIssueField;
+  String? _renameIssue;
   bool _saving = false;
   bool _addingAttachment = false;
   bool _retrySave = false;
   bool _saveBlocked = false;
   bool _customField = false;
+  bool _customFieldDirty = false;
   DraftAttachmentStatusView_ConfirmReplacement? _attachmentDecision;
 
   DraftView get draft => _draft;
@@ -44,17 +47,21 @@ class DraftEditorController extends ChangeNotifier {
   String? get lastRemovedField => _lastRemovedField;
   String? get issue => _issue;
   String? get titleIssue => _titleIssue;
+  String? renameIssueFor(String field) =>
+      _renameIssueField == field ? _renameIssue : null;
   bool get isSaving => _saving;
   bool get isAddingAttachment => _addingAttachment;
   bool get isBusy => _saving || _addingAttachment;
   bool get retrySave => _retrySave;
   bool get saveBlocked => _saveBlocked;
   bool get customField => _customField;
+  bool get customFieldDirty => _customField && _customFieldDirty;
   DraftAttachmentStatusView_ConfirmReplacement? get attachmentDecision =>
       _attachmentDecision;
 
-  bool get hasUnsubmittedInput => _unaccepted.isNotEmpty;
-  bool get hasDirtyOrUnaccepted => _draft.dirty || _unaccepted.isNotEmpty;
+  bool get hasUnsubmittedInput => _unaccepted.isNotEmpty || customFieldDirty;
+  bool get hasDirtyOrUnaccepted =>
+      _draft.dirty || _unaccepted.isNotEmpty || customFieldDirty;
 
   bool canSave(SaveBlockKindView? externalSaveBlock) =>
       !isBusy &&
@@ -140,6 +147,12 @@ class DraftEditorController extends ChangeNotifier {
     final changed = blocked
         ? _unaccepted.add(identity)
         : _unaccepted.remove(identity);
+    if (!blocked && _renameIssueField != null && _unaccepted.isEmpty) {
+      _renameIssueField = null;
+      _renameIssue = null;
+      notifyListeners();
+      return;
+    }
     if (changed) notifyListeners();
   }
 
@@ -157,12 +170,20 @@ class DraftEditorController extends ChangeNotifier {
   void openCustomField() {
     if (_customField) return;
     _customField = true;
+    _customFieldDirty = false;
+    notifyListeners();
+  }
+
+  void setCustomFieldDirty(bool dirty) {
+    if (_customFieldDirty == dirty) return;
+    _customFieldDirty = dirty;
     notifyListeners();
   }
 
   void closeCustomField() {
-    if (!_customField) return;
+    if (!_customField && !_customFieldDirty) return;
     _customField = false;
+    _customFieldDirty = false;
     notifyListeners();
   }
 
@@ -191,6 +212,8 @@ class DraftEditorController extends ChangeNotifier {
       return true;
     });
     _issue = null;
+    _renameIssueField = null;
+    _renameIssue = null;
   }
 
   bool applyChange(
@@ -249,7 +272,15 @@ class DraftEditorController extends ChangeNotifier {
       } else if (onIssue != null) {
         onIssue(draftIssueText(error.kind));
       } else {
-        _issue = draftIssueText(error.kind);
+        final message = draftIssueText(error.kind);
+        if (change.kind == DraftChangeKindView.renameField &&
+            change.field != null) {
+          _renameIssueField = change.field;
+          _renameIssue = message;
+          _issue = null;
+        } else {
+          _issue = message;
+        }
         notifyListeners();
       }
       return false;
@@ -321,6 +352,7 @@ class DraftEditorController extends ChangeNotifier {
       return failure ?? '无法添加字段';
     }
     _customField = false;
+    _customFieldDirty = false;
     notifyListeners();
     if (_draft.lastAddedField case final added?) {
       onAdded?.call(added);
@@ -442,7 +474,10 @@ class DraftEditorController extends ChangeNotifier {
     return (decision: null, draft: draft, error: error);
   }
 
-  ({bool focusTitle, String? toast}) handleSaveFailure(Object error) {
+  ({bool focusTitle, String? toast}) handleSaveFailure(
+    Object error, {
+    bool hasSaveBlockBanner = false,
+  }) {
     if (error is DraftSaveIssueView) {
       final external = draftSaveIssueBlocksSave(issue: error);
       handleSaveIssue(error);
@@ -451,7 +486,9 @@ class DraftEditorController extends ChangeNotifier {
       }
       return (
         focusTitle: false,
-        toast: external ? null : draftSaveIssueText(error),
+        toast: external && hasSaveBlockBanner
+            ? null
+            : draftSaveIssueText(error),
       );
     }
     if (error is DraftIssueView) {
@@ -512,7 +549,7 @@ class DraftEditorController extends ChangeNotifier {
 String _displayGroupName(DraftGroupView group) {
   final trimmed = _nonEmpty(group.name);
   if (trimmed != null) return trimmed;
-  return group.isRoot ? '密码库根目录' : '';
+  return group.isRoot ? '密码库根目录' : '未命名分组';
 }
 
 String? _nonEmpty(String? value) {

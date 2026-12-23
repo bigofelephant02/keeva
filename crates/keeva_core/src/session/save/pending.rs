@@ -287,6 +287,11 @@ impl Pending {
                 state.note_save_block(&self.library, super::SaveBlockKind::ExternalModification);
                 Some(Error::ExternalModification)
             }
+            Some(Error::Conflict) if self.epoch != state.epoch => None,
+            Some(Error::Conflict) => {
+                state.note_save_block(&self.library, super::SaveBlockKind::Conflict);
+                Some(Error::Conflict)
+            }
             Some(Error::OutcomeUncertain) if self.epoch != state.epoch => None,
             Some(Error::OutcomeUncertain) => {
                 state.note_save_block(&self.library, super::SaveBlockKind::OutcomeUncertain);

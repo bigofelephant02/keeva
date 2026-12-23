@@ -23,14 +23,17 @@ class KStatusToast extends StatefulWidget {
     this.tone = KToastTone.info,
     this.clearAfter,
     this.action,
+    this.onClose,
   });
 
   final String message;
   final KToastTone tone;
   final Duration? clearAfter;
   final KToastAction? action;
+  final VoidCallback? onClose;
 
   static final _visible = Expando<OverlayEntry>();
+  static final _visibleTone = Expando<KToastTone>();
 
   static double bottomClearance(BuildContext context) {
     final ui = KUi.of(context);
@@ -44,6 +47,7 @@ class KStatusToast extends StatefulWidget {
     final entry = _visible[overlay];
     if (entry == null) return;
     _visible[overlay] = null;
+    _visibleTone[overlay] = null;
     entry.remove();
     entry.dispose();
   }
@@ -69,6 +73,12 @@ class KStatusToast extends StatefulWidget {
     Duration? clearAfter,
     KToastAction? action,
   }) {
+    if (_visible[overlay] != null &&
+        _visibleTone[overlay] == KToastTone.error &&
+        tone != KToastTone.error &&
+        action == null) {
+      return;
+    }
     _dismiss(overlay);
     late final OverlayEntry entry;
     entry = OverlayEntry(
@@ -84,6 +94,7 @@ class KStatusToast extends StatefulWidget {
       ),
     );
     _visible[overlay] = entry;
+    _visibleTone[overlay] = tone;
     overlay.insert(entry);
   }
 
@@ -148,7 +159,7 @@ class _KStatusToastState extends State<KStatusToast> {
         contrast ? c.onTealC : c.teal,
       ),
       KToastTone.error => (
-        Glyph.info,
+        Glyph.error,
         c.errorContainer,
         contrast ? c.onErrorContainer : c.error,
       ),
@@ -259,6 +270,13 @@ class _KStatusToastState extends State<KStatusToast> {
                 capsule: true,
                 onPressed: button.onPressed,
               ),
+            if (widget.tone == KToastTone.error && widget.onClose != null)
+              KIconAction(
+                key: const Key('k-toast-close'),
+                glyph: Glyph.close,
+                label: '关闭提示',
+                onPressed: widget.onClose,
+              ),
           ],
         ),
       ),
@@ -286,33 +304,100 @@ class _ToastOverlay extends StatefulWidget {
 }
 
 class _ToastOverlayState extends State<_ToastOverlay> {
-  late final Timer _timeout;
+  Timer? _timeout;
+  Stopwatch? _elapsed;
+  late Duration _remaining;
+  bool _hovered = false;
+  bool _focused = false;
 
   @override
   void initState() {
     super.initState();
-    _timeout = Timer(
-      widget.action == null ? KDurations.toast : KDurations.actionToast,
-      widget.onDismiss,
-    );
+    _remaining = widget.action != null
+        ? KDurations.actionToast
+        : widget.tone == KToastTone.error
+        ? KDurations.errorToast
+        : KDurations.toast;
+    _scheduleTimer();
+  }
+
+  void _scheduleTimer() {
+    _timeout?.cancel();
+    if (_hovered || _focused) return;
+    _elapsed = Stopwatch()..start();
+    _timeout = Timer(_remaining, widget.onDismiss);
+  }
+
+  void _pauseTimer() {
+    if (_elapsed case final watch?) {
+      watch.stop();
+      final next = _remaining - watch.elapsed;
+      _remaining = next.isNegative ? Duration.zero : next;
+      _elapsed = null;
+    }
+    _timeout?.cancel();
+    _timeout = null;
+  }
+
+  void _updatePause() {
+    if (_hovered || _focused) {
+      _pauseTimer();
+    } else if (_timeout == null) {
+      _scheduleTimer();
+    }
   }
 
   @override
   void dispose() {
-    _timeout.cancel();
+    _timeout?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final action = widget.action;
+    final interactive = action != null || widget.tone == KToastTone.error;
     final padding = MediaQuery.paddingOf(context);
     final bottomInset = math.max(
       padding.bottom,
       MediaQuery.viewInsetsOf(context).bottom,
     );
+    Widget toast = KStatusToast(
+      message: widget.message,
+      tone: widget.tone,
+      clearAfter: widget.clearAfter,
+      onClose: widget.tone == KToastTone.error ? widget.onDismiss : null,
+      action: action == null
+          ? null
+          : (
+              label: action.label,
+              onPressed: () {
+                widget.onDismiss();
+                action.onPressed();
+              },
+            ),
+    );
+    if (interactive) {
+      toast = MouseRegion(
+        onEnter: (_) {
+          _hovered = true;
+          _updatePause();
+        },
+        onExit: (_) {
+          _hovered = false;
+          _updatePause();
+        },
+        child: Focus(
+          onFocusChange: (focused) {
+            _focused = focused;
+            _updatePause();
+          },
+          child: toast,
+        ),
+      );
+    }
     return IgnorePointer(
-      ignoring: action == null,
+      ignoring: !interactive,
       child: Align(
         alignment: Alignment.bottomCenter,
         child: Padding(
@@ -324,23 +409,7 @@ class _ToastOverlayState extends State<_ToastOverlay> {
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: KLayout.toastMax),
-            child: Material(
-              type: MaterialType.transparency,
-              child: KStatusToast(
-                message: widget.message,
-                tone: widget.tone,
-                clearAfter: widget.clearAfter,
-                action: action == null
-                    ? null
-                    : (
-                        label: action.label,
-                        onPressed: () {
-                          widget.onDismiss();
-                          action.onPressed();
-                        },
-                      ),
-              ),
-            ),
+            child: Material(type: MaterialType.transparency, child: toast),
           ),
         ),
       ),

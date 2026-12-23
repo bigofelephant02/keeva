@@ -220,6 +220,7 @@ class LibraryGeneralSection extends StatelessWidget {
               key: const Key('library-settings-recycle'),
               fill: Colors.transparent,
               title: '回收站',
+              subtitle: '关闭后，删除条目将无法恢复',
               value: recycleEnabled,
               onChanged: editable ? onRecycleChanged : null,
             ),

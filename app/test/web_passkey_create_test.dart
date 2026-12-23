@@ -298,7 +298,7 @@ void main() {
       await _tap(tester, 'passkey-bind-synthetic-entry');
       expect(_key('passkey-overwrite-confirm'), findsOneWidget);
       expect(api.confirmations, isEmpty);
-      expect(find.textContaining('历史记录'), findsOneWidget);
+      expect(find.textContaining('历史版本'), findsOneWidget);
       await tester.tap(find.text('确认覆盖'));
       await tester.pumpAndSettle();
       expect(api.confirmations, const [
@@ -340,7 +340,7 @@ void main() {
       tester,
       _create(phase: const WebPasskeyCreatePhaseView.saving()),
     );
-    expect(find.text('正在保存并验证密码库'), findsOneWidget);
+    expect(find.text('正在保存通行密钥…'), findsOneWidget);
     final submit = _key('passkey-create-new-submit');
     expect(tester.widget<KButton>(submit).onPressed, isNull);
     await tester.ensureVisible(submit);
@@ -366,12 +366,12 @@ void main() {
         entryId: 'synthetic-entry',
         groupId: 'root-group',
       ),
-      '通行密钥已保存到密码库。',
+      '通行密钥已保存到密码库',
     ),
     (
       'readback uncertain',
       WebPasskeyCreatePhaseView.readbackUncertain(),
-      '写入结果尚未确认，未向网站返回注册结果，请先检查密码库',
+      '无法确认保存结果，未向网站返回注册结果，请返回密码库检查是否已保存',
     ),
     (
       'failed',

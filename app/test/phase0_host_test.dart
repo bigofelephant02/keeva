@@ -1717,7 +1717,7 @@ void main() {
           BigInt.from(12 * 1024 * 1024),
           slowSaveWarning: false,
         ),
-        '12.0 MiB',
+        '12.0 MB',
       );
     });
 

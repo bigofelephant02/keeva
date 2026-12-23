@@ -1264,6 +1264,7 @@ abstract final class KDurations {
   static const searchDebounce = Duration(milliseconds: 250);
   static const copied = Duration(milliseconds: 2000);
   static const toast = Duration(milliseconds: 3600);
+  static const errorToast = Duration(milliseconds: 6000);
   static const actionToast = Duration(milliseconds: 8000);
   static const fieldCopied = Duration(milliseconds: 1200);
   static const press = Duration(milliseconds: 140);

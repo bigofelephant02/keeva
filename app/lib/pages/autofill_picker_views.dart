@@ -65,7 +65,7 @@ class AutofillUnlockView extends StatelessWidget {
           ),
           child: KPageHeader(
             compact: true,
-            title: '解锁自动填充',
+            title: '解锁 Keeva',
             leading: KIconAction(
               key: const Key('autofill-cancel'),
               label: '取消',
@@ -82,8 +82,11 @@ class AutofillUnlockView extends StatelessWidget {
             onAutoQuickUnlockInput: onAutoQuickUnlockInput,
             isAutoQuickUnlockUnobstructed: isAutoQuickUnlockUnobstructed,
             onIntent: onIntent,
-            onCreate: () =>
-                showToast(context, '请先在 Keeva 中新建密码库', tone: KToastTone.info),
+            onCreate: () => showToast(
+              context,
+              '请先打开 Keeva 主应用新建密码库',
+              tone: KToastTone.info,
+            ),
           ),
         ),
       ],
@@ -167,7 +170,7 @@ class AutofillCandidatePickerView extends StatelessWidget {
             slivers: [
               SliverToBoxAdapter(
                 child: SettingsSection(
-                  title: '目标来源',
+                  title: '请求来源',
                   child: SettingsRows(
                     children: [SettingsActionRow(title: target)],
                   ),
@@ -188,12 +191,20 @@ class AutofillCandidatePickerView extends StatelessWidget {
                   ),
                   child: Semantics(
                     header: true,
-                    child: Text(
-                      searchController.text.trim().isEmpty ? '匹配条目' : '搜索结果',
-                      style: ui.style(
-                        KTypeTokens.settingsSection,
-                        color: c.onSurfaceVariant,
-                      ),
+                    child: Row(
+                      spacing: KSpace.sm,
+                      children: [
+                        Text(
+                          searchController.text.trim().isEmpty
+                              ? '匹配条目'
+                              : '搜索结果',
+                          style: ui.style(
+                            KTypeTokens.settingsSection,
+                            color: c.onSurfaceVariant,
+                          ),
+                        ),
+                        if (busy) const KSpinner(),
+                      ],
                     ),
                   ),
                 ),
@@ -232,13 +243,16 @@ class AutofillCandidatePickerView extends StatelessWidget {
 
   Widget _buildCandidateList() {
     if (candidates.isEmpty) {
-      return const SliverToBoxAdapter(
+      final keyword = searchController.text.trim();
+      final message = !showAppSearch
+          ? '无匹配条目'
+          : keyword.isNotEmpty
+          ? '未找到与「$keyword」匹配的条目'
+          : '无匹配条目，可输入关键词搜索';
+      return SliverToBoxAdapter(
         child: SettingsRows(
           children: [
-            SettingsActionRow(
-              key: Key('autofill-empty'),
-              title: '无匹配条目，可输入关键词搜索',
-            ),
+            SettingsActionRow(key: const Key('autofill-empty'), title: message),
           ],
         ),
       );

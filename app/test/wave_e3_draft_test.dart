@@ -1645,9 +1645,9 @@ void main() {
         final icon = t.widget<GlyphIcon>(
           find.descendant(of: badge, matching: find.byType(GlyphIcon)),
         );
-        expect((icon.glyph, icon.color), (Glyph.info, colors.error));
+        expect((icon.glyph, icon.color), (Glyph.error, colors.error));
 
-        await t.pump(KDurations.toast);
+        await t.pump(KDurations.errorToast);
         await t.pumpAndSettle();
       },
     );

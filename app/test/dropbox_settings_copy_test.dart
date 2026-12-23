@@ -36,12 +36,19 @@ void main() {
             matching: find.byType(SettingsActionRow),
           ),
         );
-        expect(row.subtitle, configuration.summary);
+        expect(
+          row.subtitle,
+          configuration.builtin || configuration.custom.isNotEmpty
+              ? configuration.summary
+              : '未配置，暂无法授权 Dropbox',
+        );
 
         await tapRemote(tester, 'settings-dropbox-app-key-open');
         expect(
           tester.widget<Text>(remoteKey('dropbox-app-key-status')).data,
-          '当前：${configuration.summary}',
+          configuration.builtin || configuration.custom.isNotEmpty
+              ? '当前：${configuration.summary}'
+              : '当前：未配置（Dropbox 暂不可用）',
         );
         expect(remoteKey('dropbox-app-key-locked-notice'), findsNothing);
         expect(tester.widget<KField>(find.byType(KField)).enabled, isTrue);
@@ -96,7 +103,7 @@ void main() {
         tester
             .widget<KRemoteStatus>(remoteKey('dropbox-app-key-locked-notice'))
             .message,
-        '锁定当前密码库后可修改',
+        '请先锁定当前 Dropbox 密码库后再修改',
       );
       expect(tester.widget<KField>(find.byType(KField)).enabled, isFalse);
       expect(

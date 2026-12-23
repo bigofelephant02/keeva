@@ -392,7 +392,7 @@ void main() {
             'allowedExtensions': ['log'],
           },
           {
-            'suggestedName': '附件',
+            'suggestedName': '未命名文件',
             'allowedExtensions': ['png'],
           },
           {

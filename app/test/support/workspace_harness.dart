@@ -20,6 +20,7 @@ Future<GlobalKey> mountWorkspace(
   double textScale = 1,
   bool readOnly = false,
   bool canRevealInFileManager = true,
+  bool settle = true,
   ValueChanged<MockStreamHandlerEventSink>? onNativeEvents,
 }) async {
   tester.view
@@ -75,7 +76,12 @@ Future<GlobalKey> mountWorkspace(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump();
+  }
   return boundary;
 }
 

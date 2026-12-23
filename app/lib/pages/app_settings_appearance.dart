@@ -123,9 +123,7 @@ class AppearanceSettingsSection extends StatelessWidget {
       },
       selected: selected,
       settingsStyle: true,
-      onSelected: (value) {
-        if (!busy) onSelected(value);
-      },
+      onSelected: busy ? null : onSelected,
     ),
   );
 
@@ -138,9 +136,7 @@ class AppearanceSettingsSection extends StatelessWidget {
               key: Key('settings-palette-${style.name}'),
               label: colorStyleLabel(style),
               selected: projection.colorStyle == style,
-              onPressed: () {
-                if (!busy) onColorStyle(style);
-              },
+              onPressed: busy ? null : () => onColorStyle(style),
               preview: PaletteChoicePreview(
                 compact: compact,
                 colors: keevaColors(
@@ -193,9 +189,7 @@ class AppearanceSettingsSection extends StatelessWidget {
                 _iconBadge(style, IdentityGlyph.star, c.orangeC, c.onOrangeC),
               ],
             ),
-            onPressed: () {
-              if (!busy) onIconPack(pack);
-            },
+            onPressed: busy ? null : () => onIconPack(pack),
           ),
       ]),
     );

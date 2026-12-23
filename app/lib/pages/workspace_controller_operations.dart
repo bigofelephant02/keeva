@@ -173,7 +173,7 @@ Future<void> rememberWorkspaceScope({
     await workspaceRemember(session: session, scope: scope);
   } on OpenErrorView catch (error) {
     if (!isActive() || error == OpenErrorView.staleSession) return;
-    onError('保存浏览位置失败');
+    onError('保存浏览位置失败，不影响查看条目');
   }
 }
 

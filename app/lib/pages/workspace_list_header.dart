@@ -177,15 +177,18 @@ class WorkspaceListHeader extends StatelessWidget {
 
   Widget? _buildPrimaryAction(bool empty, bool compact, BrowseScopeView scope) {
     if (model.canWrite && !inRecycle && !compact) {
-      return KButton(
-        '新建',
-        key: const Key('workspace-new-entry'),
-        focusNode: controls.newEntryFocus,
-        glyph: Glyph.plus,
-        kind: KButtonKind.tonal,
-        invertOnHover: true,
-        layout: KButtonLayout.compact,
-        onPressed: actions.onBeginNewEntry,
+      return KTooltip(
+        message: '新建条目',
+        child: KButton(
+          '新建',
+          key: const Key('workspace-new-entry'),
+          focusNode: controls.newEntryFocus,
+          glyph: Glyph.plus,
+          kind: KButtonKind.tonal,
+          invertOnHover: true,
+          layout: KButtonLayout.compact,
+          onPressed: actions.onBeginNewEntry,
+        ),
       );
     }
     if (model.canWrite && !empty && scope.kind == ScopeKindView.recycle) {

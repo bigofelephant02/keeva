@@ -12,6 +12,7 @@ import 'password_generator.dart';
 import 'shared/entry_visuals.dart';
 import 'workspace_controller.dart';
 import 'workspace_draft_editor.dart';
+import 'workspace_media_requests.dart';
 import 'workspace_navigation.dart';
 import 'workspace_reader_media.dart';
 import 'workspace_structure.dart';
@@ -182,6 +183,13 @@ List<Widget> _buildReaderMediaLayers({
       request: request,
       session: controller.activeSession!,
       onClose: onCloseReaderMedia,
+      onExport: (ctx) => exportWorkspaceAttachment(
+        ctx,
+        host: host,
+        session: controller.activeSession!,
+        entryId: request.entryId,
+        attachmentId: request.attachment.id,
+      ),
     ),
   },
 ];

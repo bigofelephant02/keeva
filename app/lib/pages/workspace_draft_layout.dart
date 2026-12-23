@@ -48,13 +48,16 @@ class WorkspaceDraftShell extends StatelessWidget {
     required this.onSelectTemplate,
     required this.onOpenCustomField,
     required this.onCloseCustomField,
+    this.onCustomFieldDirtyChanged,
     required this.onSubmitCustomField,
     required this.onAddStandardField,
     required this.onRestoreField,
     required this.onPickTags,
     required this.onSetupTotp,
+    this.onRemoveTotp,
     this.onRemovePasskey,
     required this.onPickAttachment,
+    this.onRemoveAttachment,
   });
 
   final String session;
@@ -69,8 +72,10 @@ class WorkspaceDraftShell extends StatelessWidget {
   final DraftFieldCallbacks fieldCallbacks;
   final VoidCallback onClosePrompt, onCancel, onSave, onDiscard, onReloadLatest;
   final VoidCallback onPickGroup, onOpenCustomField, onCloseCustomField;
+  final ValueChanged<bool>? onCustomFieldDirtyChanged;
   final VoidCallback onPickTags, onSetupTotp, onPickAttachment;
-  final VoidCallback? onRemovePasskey;
+  final VoidCallback? onRemoveTotp, onRemovePasskey;
+  final ValueChanged<String>? onRemoveAttachment;
   final bool Function(DraftChangeView change) onApply;
   final ValueChanged<DraftTemplateView> onSelectTemplate;
   final String? Function(String name, bool protect) onSubmitCustomField;
@@ -110,6 +115,7 @@ class WorkspaceDraftShell extends StatelessWidget {
     fieldCallbacks: fieldCallbacks,
     onOpenCustomField: onOpenCustomField,
     onCloseCustomField: onCloseCustomField,
+    onCustomFieldDirtyChanged: onCustomFieldDirtyChanged,
     onSubmitCustomField: onSubmitCustomField,
     onAddStandardField: onAddStandardField,
     onRestoreField: onRestoreField,
@@ -126,13 +132,21 @@ class WorkspaceDraftShell extends StatelessWidget {
     attachmentFocus: focus.attachment,
     onPickTags: onPickTags,
     onSetupTotp: onSetupTotp,
-    onRemoveTotp: () =>
-        onApply(const DraftChangeView(kind: DraftChangeKindView.removeTotp)),
+    onRemoveTotp:
+        onRemoveTotp ??
+        () => onApply(
+          const DraftChangeView(kind: DraftChangeKindView.removeTotp),
+        ),
     onRemovePasskey: onRemovePasskey,
     onPickAttachment: onPickAttachment,
-    onRemoveAttachment: (name) => onApply(
-      DraftChangeView(kind: DraftChangeKindView.removeAttachment, text: name),
-    ),
+    onRemoveAttachment:
+        onRemoveAttachment ??
+        (name) => onApply(
+          DraftChangeView(
+            kind: DraftChangeKindView.removeAttachment,
+            text: name,
+          ),
+        ),
   );
 
   Widget _buildScrollBody(BuildContext context, bool singleCompact) {
@@ -200,8 +214,19 @@ class WorkspaceDraftShell extends StatelessWidget {
     ],
   );
 
+  String? _saveDisabledHint() {
+    if (saveBlock != null || controller.isBusy || !controller.draft.dirty) {
+      return null;
+    }
+    if (controller.customFieldDirty) return '请先添加或取消自定义字段';
+    if (controller.customField) return '请先关闭自定义字段面板';
+    if (controller.hasUnsubmittedInput) return '有未确认的输入，请先修正后再保存';
+    return null;
+  }
+
   Widget _buildDesktopFooter(BuildContext context, KUi ui) {
     final c = ui.colors;
+    final hint = _saveDisabledHint();
     return Container(
       decoration: BoxDecoration(
         color: ui.liquid
@@ -226,6 +251,19 @@ class WorkspaceDraftShell extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               spacing: KSpace.sm,
               children: [
+                if (hint != null)
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        hint,
+                        style: ui.style(
+                          ui.type.caption,
+                          color: c.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
                 KButton(
                   '取消',
                   key: const Key('workspace-draft-cancel'),
@@ -379,18 +417,23 @@ Widget Function(VoidCallback) draftTagPickerPrompt({
   required List<String> available,
   required bool compact,
   required bool Function(DraftEditorController) isCurrent,
-  required bool Function(DraftChangeView) onApply,
+  required bool Function(DraftChangeView, {ValueChanged<String>? onIssue})
+  onApply,
 }) =>
     (close) => DraftTagPicker(
       initial: controller.draft.tags,
       available: available,
       compact: compact,
       onClose: close,
-      onSelect: (tags) =>
-          isCurrent(controller) &&
-              onApply(
-                DraftChangeView(kind: DraftChangeKindView.setTags, tags: tags),
-              )
-          ? controller.draft.tags
-          : null,
+      onSelect: (tags) {
+        if (!isCurrent(controller)) return (tags: null, error: null);
+        String? error;
+        final accepted = onApply(
+          DraftChangeView(kind: DraftChangeKindView.setTags, tags: tags),
+          onIssue: (message) => error = message,
+        );
+        return accepted
+            ? (tags: controller.draft.tags, error: null)
+            : (tags: null, error: error ?? '标签名称无效，请检查后重试');
+      },
     );

@@ -471,8 +471,8 @@ Future<void> _testEntryStructureMenu(WidgetTester t) async {
   final moveRow = t.widget<KMenuRow>(
     find.byKey(const Key('workspace-entry-move')),
   );
-  expect(moveRow.label, '移动');
-  expect(find.text('移入回收站'), findsOneWidget);
+  expect(moveRow.label, '移动…');
+  expect(find.text('移入回收站…'), findsOneWidget);
 
   await t.tap(find.byKey(const Key('workspace-entry-remove')));
   await t.pumpAndSettle();
@@ -498,7 +498,7 @@ Future<void> _testEntryStructureMenu(WidgetTester t) async {
   );
   await t.pumpAndSettle();
   expect(find.byKey(const Key('workspace-entry-move')), findsNothing);
-  expect(find.text('永久删除'), findsOneWidget);
+  expect(find.text('永久删除…'), findsOneWidget);
   final restoreRow = t.widget<KMenuRow>(find.widgetWithText(KMenuRow, '恢复'));
   expect(restoreRow.leading, isA<GlyphIcon>());
   expect((restoreRow.leading! as GlyphIcon).glyph, Glyph.undo);
@@ -524,21 +524,21 @@ Future<void> _testGroupStructureMenu(WidgetTester t) async {
   );
   await t.tap(find.byKey(const Key('workspace-group-actions')));
   await t.pumpAndSettle();
-  for (final label in const ['新建子分组', '重命名', '移动', '移入回收站']) {
+  for (final label in const ['新建子分组…', '重命名…', '移动…', '移入回收站…']) {
     expect(find.text(label), findsOneWidget);
   }
   expect(find.byKey(const Key('workspace-structure-undo')), findsNothing);
   expect(find.byKey(const Key('workspace-structure-redo')), findsNothing);
   expect(find.byType(Divider), findsNothing);
 
-  final renameRow = t.widget<KMenuRow>(find.widgetWithText(KMenuRow, '重命名'));
+  final renameRow = t.widget<KMenuRow>(find.widgetWithText(KMenuRow, '重命名…'));
   expect(renameRow.reserveLeading, isTrue);
   expect(
-    t.getTopLeft(find.text('重命名')).dx,
-    t.getTopLeft(find.text('新建子分组')).dx,
+    t.getTopLeft(find.text('重命名…')).dx,
+    t.getTopLeft(find.text('新建子分组…')).dx,
   );
 
-  await t.tap(find.text('重命名'));
+  await t.tap(find.text('重命名…'));
   await t.pumpAndSettle();
   expect(requests.single.intent.kind, StructureIntentKindView.renameGroup);
   expect(requests.single.intent.group, 'g-work');
@@ -564,7 +564,7 @@ Future<void> _testGroupStructureMenu(WidgetTester t) async {
   final groupRestore = t.widget<KMenuRow>(find.widgetWithText(KMenuRow, '恢复'));
   expect(groupRestore.leading, isA<GlyphIcon>());
   expect((groupRestore.leading! as GlyphIcon).glyph, Glyph.undo);
-  expect(find.text('永久删除'), findsOneWidget);
+  expect(find.text('永久删除…'), findsOneWidget);
   await t.tap(find.text('恢复'));
   await t.pumpAndSettle();
   expect(requests.single.intent.kind, StructureIntentKindView.restore);
@@ -589,7 +589,7 @@ Future<void> _testWorkspaceTagSheet(WidgetTester t) async {
     picked.single,
     const BrowseScopeView(kind: ScopeKindView.tag, value: 'Bank'),
   );
-  await t.tap(find.text('取消筛选'));
+  await t.tap(find.text('清除标签筛选'));
   expect(picked.last, const BrowseScopeView(kind: ScopeKindView.all));
 }
 

@@ -121,7 +121,7 @@ class _WorkspaceAttachmentRowState extends State<WorkspaceAttachmentRow> {
                 : KIconAction(
                     key: const Key('workspace-attachment-export'),
                     style: KIconActionStyle.round,
-                    label: '保存到本机 ${file.name}',
+                    label: '保存「${file.name}」到本机',
                     glyph: Glyph.download,
                     preventRepeat: true,
                     onPressed: _export,
@@ -155,7 +155,7 @@ Future<void> exportWorkspaceAttachment(
     }
   } on Object {
     if (context.mounted) {
-      showToast(context, '附件保存失败', tone: KToastTone.error);
+      showToast(context, '附件保存失败，请重试', tone: KToastTone.error);
     }
   }
 }

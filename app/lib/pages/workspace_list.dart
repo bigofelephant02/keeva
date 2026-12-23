@@ -4,6 +4,7 @@ import '../src/rust/api/workspace.dart';
 import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
+import 'access_feedback.dart';
 import 'shared/entry_visuals.dart';
 import 'workspace_list_header.dart';
 import 'workspace_list_rows.dart';
@@ -48,8 +49,8 @@ class _WorkspaceEntryListState extends State<WorkspaceEntryList> {
   };
 
   String _emptyMessage(String query) {
-    if (model.error != null) return '条目列表读取失败';
-    if (query.isNotEmpty) return '没有匹配的条目';
+    if (model.error != null) return '条目列表读取失败：${errorText(model.error)}';
+    if (query.isNotEmpty) return '在「$_scopeTitle」中未找到匹配「$query」的条目';
     return switch (model.scope.kind) {
       ScopeKindView.favorites => '暂无收藏',
       ScopeKindView.recycle => '回收站为空',
@@ -120,10 +121,26 @@ class _WorkspaceEntryListState extends State<WorkspaceEntryList> {
         children: [
           Expanded(
             child: empty
-                ? WorkspaceMessage(
-                    _emptyMessage(query),
-                    retry: model.error != null ? actions.onRetry : null,
-                  )
+                ? (model.error == null && query.isNotEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: KSpace.md,
+                            children: [
+                              WorkspaceMessage(_emptyMessage(query)),
+                              KButton(
+                                '清除搜索',
+                                key: const Key('workspace-empty-clear-search'),
+                                kind: KButtonKind.tonal,
+                                onPressed: actions.onClearQuery,
+                              ),
+                            ],
+                          ),
+                        )
+                      : WorkspaceMessage(
+                          _emptyMessage(query),
+                          retry: model.error != null ? actions.onRetry : null,
+                        ))
                 : _buildListView(
                     context,
                     page,
@@ -270,15 +287,19 @@ class _WorkspaceEntryListState extends State<WorkspaceEntryList> {
       PositionedDirectional(
         end: KSpace.fabEdgeMargin + chrome.end,
         bottom: KSpace.fabEdgeMargin + chrome.bottom,
-        child: KButton(
-          '新建',
-          key: const Key('workspace-new-entry'),
-          focusNode: controls.newEntryFocus,
-          glyph: Glyph.plus,
-          kind: KButtonKind.primary,
-          capsule: true,
-          layout: KButtonLayout.fab,
-          onPressed: actions.onBeginNewEntry,
+        child: Semantics(
+          button: true,
+          label: '新建条目',
+          child: KButton(
+            '新建',
+            key: const Key('workspace-new-entry'),
+            focusNode: controls.newEntryFocus,
+            glyph: Glyph.plus,
+            kind: KButtonKind.primary,
+            capsule: true,
+            layout: KButtonLayout.fab,
+            onPressed: actions.onBeginNewEntry,
+          ),
         ),
       );
 }

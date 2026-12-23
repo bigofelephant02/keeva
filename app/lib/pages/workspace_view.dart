@@ -45,6 +45,7 @@ class WorkspaceState extends State<Workspace> implements WorkspaceMenuPort {
   final _historyPanelKey = GlobalKey<WorkspaceHistoryPanelState>();
   final _structureKey = GlobalKey<WorkspaceStructureTaskState>();
   final _editorKey = GlobalKey<WorkspaceDraftEditorState>();
+  final _lockConfirm = KConfirmationController();
   late final WorkspaceController _controller;
   bool _editMenuQueued = false;
 
@@ -212,8 +213,27 @@ class WorkspaceState extends State<Workspace> implements WorkspaceMenuPort {
 
   void _cancelDraft() => unawaited(_editorKey.currentState?.cancel());
 
+  Future<void> _requestManualLock() async {
+    final editor = _editorKey.currentState;
+    if (editor != null && editor.isBusy) return;
+    if (editor == null || !editor.hasDirtyOrUnaccepted) {
+      widget.onLock();
+      return;
+    }
+    final confirmed = await _lockConfirm.ask(
+      context,
+      title: '锁定密码库？',
+      detail: '尚有未保存的修改，锁定后将丢弃',
+      cancel: '继续编辑',
+      action: '丢弃并锁定',
+      danger: true,
+    );
+    if (confirmed && mounted) widget.onLock();
+  }
+
   @override
   void dispose() {
+    _lockConfirm.dispose();
     _controller.removeListener(_notifyEditMenuChanged);
     _controller.dispose();
     super.dispose();
@@ -233,7 +253,7 @@ class WorkspaceState extends State<Workspace> implements WorkspaceMenuPort {
         controller: _controller,
         host: widget.host,
         target: widget.target,
-        onLock: widget.onLock,
+        onLock: () => unawaited(_requestManualLock()),
         onSettings: widget.onSettings,
         onEditMenuChanged: widget.onEditMenuChanged,
         ui: ui,

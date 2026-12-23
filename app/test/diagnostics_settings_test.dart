@@ -177,7 +177,7 @@ void main() {
   ) async {
     api.hasLogs = null;
     await open(tester, AccessPhase.locked);
-    expect(find.text('读取失败'), findsOneWidget);
+    expect(find.text('无法读取日志状态'), findsOneWidget);
     expectLogActions(tester, enabled: true);
     api.exportError = const DiagnosticExportErrorView.file(
       FileErrorView.permissionDenied,
@@ -201,7 +201,7 @@ void main() {
     expect(api.toggles, [true]);
     expect(toggle(tester).value, isFalse);
     expect(toggle(tester).onChanged, isNotNull);
-    expect(find.text('保存诊断日志设置失败'), findsOneWidget);
+    expect(find.text('无法更新记录日志开关，请稍后重试'), findsOneWidget);
   });
 
   testWidgets('turn off recording, export, and cancel without losing logs', (
@@ -354,7 +354,10 @@ void main() {
         expect(api.clears, 1);
         expectLogActions(tester, enabled: failure);
         expect(toggle(tester).value, isTrue);
-        expect(find.text(failure ? '无法清除全部诊断日志' : '暂无日志'), findsOneWidget);
+        expect(
+          find.text(failure ? '未能清除全部诊断日志，部分文件可能已删除，请稍后重试' : '暂无日志'),
+          findsOneWidget,
+        );
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
         if (failure) {
@@ -386,7 +389,7 @@ void main() {
 
     api.persist = false;
     await tapSettings(tester, 'diagnostics-enabled');
-    final toggleError = find.text('保存诊断日志设置失败');
+    final toggleError = find.text('无法更新记录日志开关，请稍后重试');
     expect(toggleError, findsOneWidget);
     expect(
       tester.widget<Text>(toggleError).style?.color,
@@ -402,7 +405,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final clearError = find.text('无法清除全部诊断日志');
+    final clearError = find.text('未能清除全部诊断日志，部分文件可能已删除，请稍后重试');
     expect(clearError, findsOneWidget);
     expect(
       tester.widget<Text>(clearError).style?.color,

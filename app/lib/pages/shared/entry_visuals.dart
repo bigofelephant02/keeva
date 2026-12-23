@@ -310,10 +310,12 @@ class SaveBlockBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final message = switch ((kind, onDiscard != null)) {
-      (SaveBlockKindView.externalModification, true) => '密码库已被其他应用修改，当前内容未覆盖',
-      (SaveBlockKindView.outcomeUncertain, true) => '无法确认是否保存成功，草稿已保留',
-      (SaveBlockKindView.externalModification, false) => '密码库已被其他应用修改',
-      (SaveBlockKindView.outcomeUncertain, false) => '无法确认上次是否保存成功',
+      (SaveBlockKindView.externalModification, true) => '密码库已被其他应用修改，当前内容未被覆盖。',
+      (SaveBlockKindView.conflict, true) => '密码库版本冲突，当前内容未被覆盖。',
+      (SaveBlockKindView.outcomeUncertain, true) => '无法确认上次保存是否成功，草稿已保留。',
+      (SaveBlockKindView.externalModification, false) => '密码库已被其他应用修改。',
+      (SaveBlockKindView.conflict, false) => '密码库版本冲突。',
+      (SaveBlockKindView.outcomeUncertain, false) => '无法确认上次保存是否成功。',
     };
     return Container(
       key: const Key('workspace-save-block'),
@@ -334,7 +336,7 @@ class SaveBlockBanner extends StatelessWidget {
           Semantics(
             liveRegion: true,
             child: Text(
-              onDiscard == null ? message : '$message，可先复制内容，重新加载将放弃草稿',
+              onDiscard == null ? message : '$message可先复制内容，重新加载将放弃当前草稿。',
               style: ui.style(ui.type.body),
             ),
           ),
@@ -343,8 +345,9 @@ class SaveBlockBanner extends StatelessWidget {
             runSpacing: KSpace.sm,
             children: [
               KButton(
-                '重新加载',
+                onDiscard == null ? '重新加载' : '加载最新版',
                 kind: KButtonKind.tonal,
+                busy: busy,
                 onPressed: busy ? null : onReload,
               ),
               if (onDiscard != null)

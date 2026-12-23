@@ -329,7 +329,7 @@ void main() {
     await t.enterText(field('workspace-draft-title'), '合成修改');
     await t.pump();
     for (final (trigger, panelAction) in [
-      ('workspace-draft-group', '选定此分组'),
+      ('workspace-draft-group', '选择分组'),
       ('workspace-draft-tags', '完成'),
     ]) {
       await tapWorkspace(t, trigger);
@@ -601,7 +601,7 @@ void main() {
     expect(t.widget<KMenuRow>(work).focusNode?.hasPrimaryFocus, isTrue);
     expect(t.getSemantics(work).flagsCollection.isSelected, Tristate.isTrue);
     await press(t, LogicalKeyboardKey.home);
-    final cancel = find.widgetWithText(KMenuRow, '取消筛选');
+    final cancel = find.widgetWithText(KMenuRow, '清除标签筛选');
     expect(t.widget<KMenuRow>(cancel).focusNode?.hasPrimaryFocus, isTrue);
     await press(t, LogicalKeyboardKey.end);
     expect(t.widget<KMenuRow>(work).focusNode?.hasPrimaryFocus, isTrue);
@@ -1040,7 +1040,7 @@ void main() {
     await t.enterText(custom, '合成扩展字段');
     api.rejectNext = true;
     await tapWorkspace(t, 'draft-custom-apply');
-    expect(find.text('字段内容无效'), findsOneWidget);
+    expect(find.text('字段内容无效，请检查后重试'), findsOneWidget);
     expect(t.widget<EditableText>(custom).controller.text, '合成扩展字段');
     await tapWorkspace(t, 'draft-custom-apply');
     expect(api.updates.last.change.kind, DraftChangeKindView.addField);
@@ -1187,7 +1187,7 @@ void main() {
     expect(api.updates.single.change.field, '项目别名');
     final protection = inside(
       workspaceKey('draft-protect-新字段名称'),
-      find.text('保护'),
+      find.text('保护此字段'),
     );
     final colors = KUi.of(t.element(protection)).colors;
     expect(t.widget<Text>(protection).style?.color, colors.onSurfaceVariant);
@@ -1218,7 +1218,7 @@ void main() {
     await t.ensureVisible(leaf);
     await t.tap(leaf);
     await t.pumpAndSettle();
-    await t.tap(inside(panel, find.text('选定此分组')));
+    await t.tap(inside(panel, find.text('选择分组')));
     await t.pumpAndSettle();
     expect(api.updates.single.change.kind, DraftChangeKindView.setGroup);
     expect(api.updates.single.change.text, 'home');
@@ -1512,7 +1512,7 @@ void main() {
     expect(t.getRect(button), saveBounds);
     expect(t.getRect(cancel), cancelBounds);
     expect(workspaceKey('k-toast'), findsOneWidget);
-    await t.pump(const Duration(seconds: 4));
+    await t.pump(KDurations.errorToast);
     expect(workspaceKey('k-toast'), findsNothing);
     expect(t.widget<KButton>(button).onPressed, isNotNull);
   });

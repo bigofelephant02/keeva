@@ -60,6 +60,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
   final _nameFocus = FocusNode();
   final _masterFocus = FocusNode();
   final _confirmFocus = FocusNode();
+  final _cancelConfirm = KConfirmationController();
   int _score = 0;
   bool _revealMaster = false;
   bool _revealConfirm = false;
@@ -196,8 +197,26 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
     _confirm.clear();
   }
 
-  void _cancel() {
+  bool get _hasDraftInput =>
+      _name.text.isNotEmpty ||
+      _master.text.isNotEmpty ||
+      _confirm.text.isNotEmpty ||
+      _generateKeyFile ||
+      _remoteDestination != null;
+
+  Future<void> _cancel() async {
     if (_isBusy) return;
+    if (_hasDraftInput) {
+      final confirmed = await _cancelConfirm.ask(
+        context,
+        title: '放弃新建密码库？',
+        detail: '已填写的内容将丢失',
+        cancel: '继续填写',
+        action: '放弃',
+        danger: true,
+      );
+      if (!mounted || !confirmed) return;
+    }
     _clearPasswords();
     setState(() {
       _generateKeyFile = false;
@@ -342,6 +361,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
 
   @override
   void dispose() {
+    _cancelConfirm.dispose();
     _clearPasswords();
     _nameFocus.dispose();
     _masterFocus.dispose();

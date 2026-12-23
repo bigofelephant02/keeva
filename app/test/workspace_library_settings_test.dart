@@ -304,7 +304,10 @@ void main() {
     ]) {
       await submit(t, name, invalid);
       expect(t.widget<EditableText>(field(name)).controller.text, invalid);
-      expect(find.text('请输入有效的历史上限'), findsOneWidget);
+      expect(
+        find.text('请输入有效的历史版本上限（保留个数为正整数，大小上限为正数，留空表示不限）'),
+        findsOneWidget,
+      );
     }
     expect(api.settingsEdits, isEmpty);
     expect(api.settingsCommits, isEmpty);
@@ -403,7 +406,7 @@ void main() {
     );
     final feedback = find
         .ancestor(
-          of: find.text('密码库已被其他应用修改'),
+          of: find.textContaining('密码库已被其他应用修改'),
           matching: find.byType(DecoratedBox),
         )
         .first;

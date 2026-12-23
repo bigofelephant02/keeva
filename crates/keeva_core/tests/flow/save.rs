@@ -834,6 +834,9 @@ fn reload_after_save_block_accepts_external_replacement_without_weakening_normal
                 let readback = f.core.report(receipt, 0);
                 fail(&f.run(readback).0, save::Error::OutcomeUncertain);
             }
+            save::SaveBlockKind::Conflict => {
+                unreachable!("conflict block is covered by session::save::tests")
+            }
         }
         assert_eq!(f.core.save_block_kind(), Some(block));
         let context = keeva_core::menu::Context {

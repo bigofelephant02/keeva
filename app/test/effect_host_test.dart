@@ -2350,7 +2350,7 @@ void main() {
 
     expect(calls, hasLength(2));
     expect(calls[0].method, 'keychainPut');
-    expect((calls[0].arguments as Map)['prompt'], '验证身份以启用快速解锁');
+    expect((calls[0].arguments as Map)['prompt'], '验证身份以开启快速解锁');
     expect(calls[1].method, 'keychainPut');
     expect((calls[1].arguments as Map)['prompt'], '');
   });

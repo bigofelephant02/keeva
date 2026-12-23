@@ -109,7 +109,7 @@ class AccessRecoveryCard extends StatelessWidget {
         ),
       ),
       RecoveryActionKindView_ChooseAnother() => (
-        '重新选择…',
+        '选择其他密码库…',
         const Key('reselect'),
         Glyph.folder,
         onOpenOther,

@@ -3,7 +3,7 @@ import '../../src/rust/api/workspace_draft.dart';
 
 const kInteractiveKeychainPrompt = '验证身份以解锁密码库';
 
-const kEnableBiometricKeychainPrompt = '验证身份以启用快速解锁';
+const kEnableBiometricKeychainPrompt = '验证身份以开启快速解锁';
 
 String menuItemLabel(MenuItemActionView action) => switch (action) {
   MenuItemActionView.openMain => '打开主窗口',
@@ -26,7 +26,7 @@ String menuItemLabel(MenuItemActionView action) => switch (action) {
   MenuItemActionView.undo => '撤销',
   MenuItemActionView.redo => '重做',
   MenuItemActionView.cut => '剪切',
-  MenuItemActionView.copy => '拷贝',
+  MenuItemActionView.copy => '复制',
   MenuItemActionView.paste => '粘贴',
   MenuItemActionView.delete => '删除',
   MenuItemActionView.selectAll => '全选',
@@ -79,5 +79,5 @@ String fallbackFileName(String? name, {String fallback = '未命名文件'}) {
 
 String fallbackSaveName(List<String> extensions) {
   final isLog = extensions.any((ext) => ext.trim().toLowerCase() == 'log');
-  return isLog ? 'keeva-diagnostics.log' : '附件';
+  return isLog ? 'keeva-diagnostics.log' : '未命名文件';
 }

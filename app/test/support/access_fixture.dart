@@ -483,6 +483,9 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
       hasBuiltinDropboxAppKey: hasBuiltinDropboxAppKey,
       customDropboxAppKey: custom.isEmpty ? null : custom,
       canChangeDropboxAppKey: canChangeDropboxAppKey,
+      dropboxAppKeyBlockReason: canChangeDropboxAppKey
+          ? null
+          : DropboxAppKeyBlockReasonView.activeDropboxVault,
       canResetDropboxAppKey: canChangeDropboxAppKey && custom.isNotEmpty,
       quickUnlockConfigured: quick,
       canToggleQuickUnlock:

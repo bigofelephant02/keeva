@@ -15,6 +15,9 @@ class RemoteConnectionsView extends StatelessWidget {
     required this.busyKind,
     required this.busyConnectionId,
     required this.error,
+    this.dropboxDisabled = false,
+    this.pickFolderMode = false,
+    this.onConfigureDropbox,
     required this.onBrowseConnection,
     required this.onReauthorizeConnection,
     required this.onDeleteConnection,
@@ -29,6 +32,9 @@ class RemoteConnectionsView extends StatelessWidget {
   final RemoteBusyKind? busyKind;
   final String? busyConnectionId;
   final RemoteErrorView? error;
+  final bool dropboxDisabled;
+  final bool pickFolderMode;
+  final VoidCallback? onConfigureDropbox;
   final ValueChanged<ConnectionSummaryView> onBrowseConnection;
   final ValueChanged<ConnectionSummaryView> onReauthorizeConnection;
   final ValueChanged<ConnectionSummaryView> onDeleteConnection;
@@ -153,13 +159,13 @@ class RemoteConnectionsView extends StatelessWidget {
   Widget _connectionMenu(ConnectionSummaryView connection) => KMenuAnchor(
     alignEnd: true,
     adaptiveSheet: true,
-    sheetTitle: '更多操作',
+    sheetTitle: '连接操作',
     outerWidth: KPopover.contextWidth,
     menuChildren: [
       KMenuRow(
         key: Key('browse-${connection.id}'),
         leading: const GlyphIcon(Glyph.folder),
-        label: '浏览密码库',
+        label: pickFolderMode ? '浏览文件夹' : '浏览密码库',
         onPressed: busy ? null : () => onBrowseConnection(connection),
       ),
       KMenuRow(
@@ -183,7 +189,7 @@ class RemoteConnectionsView extends StatelessWidget {
     builder: (context, controller) => KIconAction(
       key: Key('more-${connection.id}'),
       focusNode: moreFocusFor(connection.id),
-      label: '更多操作 · ${connection.displayName}',
+      label: '连接操作 · ${connection.displayName}',
       glyph: Glyph.more,
       onPressed: busy
           ? null
@@ -288,6 +294,16 @@ class RemoteConnectionsView extends StatelessWidget {
     ],
   );
 
+  Widget _sectionHeading(KUi ui, String text) => Padding(
+    padding: const EdgeInsets.only(bottom: KSpace.xs),
+    child: Text(
+      text,
+      style: ui
+          .style(ui.type.caption, color: ui.colors.onSurfaceVariant)
+          .copyWith(fontWeight: KTypeTokens.medium),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
@@ -303,6 +319,7 @@ class RemoteConnectionsView extends StatelessWidget {
           const SizedBox(height: KSpace.md),
         ],
         if (connections.isNotEmpty) ...[
+          _sectionHeading(ui, '已有连接'),
           KRemoteGroup(
             children: [
               for (final connection in connections)
@@ -311,6 +328,7 @@ class RemoteConnectionsView extends StatelessWidget {
           ),
           const SizedBox(height: KSpace.md),
         ],
+        _sectionHeading(ui, '添加连接'),
         _providerGroup(ui),
         if (dropboxBusy) ...[
           const SizedBox(height: KSpace.md),
@@ -321,6 +339,16 @@ class RemoteConnectionsView extends StatelessWidget {
                 : '正在连接 Dropbox…',
             error: false,
             loading: true,
+          ),
+        ],
+        if (dropboxDisabled) ...[
+          const SizedBox(height: KSpace.md),
+          KRemoteStatus(
+            key: const Key('remote-dropbox-disabled'),
+            message: '请先在设置中配置 Dropbox App Key',
+            actionLabel: onConfigureDropbox == null ? null : '去配置',
+            actionKey: const Key('remote-configure-dropbox'),
+            onAction: onConfigureDropbox,
           ),
         ],
         if (error != null) ...[

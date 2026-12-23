@@ -912,6 +912,10 @@ fn kept_claimed_connection_store_and_sweep_survive_lock() {
 fn settings_projection_aggregates_settings_and_quick_unlock_enablement() {
     let unstarted: SettingsProjection = Core::new().settings_projection();
     assert!(!unstarted.can_change_dropbox_app_key);
+    assert_eq!(
+        unstarted.dropbox_app_key_block_reason,
+        Some(DropboxAppKeyBlockReason::Unavailable)
+    );
     assert!(!unstarted.can_reset_dropbox_app_key);
     assert!(!unstarted.quick_unlock_configured);
     assert!(!unstarted.can_toggle_quick_unlock);
@@ -942,6 +946,7 @@ fn settings_projection_aggregates_settings_and_quick_unlock_enablement() {
     assert!(initial.has_builtin_dropbox_app_key);
     assert!(initial.custom_dropbox_app_key.is_none());
     assert!(initial.can_change_dropbox_app_key);
+    assert_eq!(initial.dropbox_app_key_block_reason, None);
     assert!(!initial.can_reset_dropbox_app_key);
 
     core.set_custom_dropbox_app_key(Some("  synthetic-custom-key  "))
@@ -978,6 +983,7 @@ fn settings_projection_aggregates_settings_and_quick_unlock_enablement() {
     assert!(customized.diagnostic_logging_enabled);
     assert!(customized.custom_dropbox_app_key.as_deref() == Some("synthetic-custom-key"));
     assert!(customized.can_change_dropbox_app_key);
+    assert_eq!(customized.dropbox_app_key_block_reason, None);
     assert!(customized.can_reset_dropbox_app_key);
     assert!(!customized.quick_unlock_configured);
     assert!(!customized.can_toggle_quick_unlock);
@@ -1129,8 +1135,16 @@ fn settings_projection_aggregates_settings_and_quick_unlock_enablement() {
     core.shutdown();
     let stopped = core.settings_projection();
     assert!(!stopped.can_change_dropbox_app_key);
+    assert_eq!(
+        stopped.dropbox_app_key_block_reason,
+        Some(DropboxAppKeyBlockReason::Unavailable)
+    );
     assert!(!stopped.can_reset_dropbox_app_key);
     assert!(!stopped.can_toggle_quick_unlock);
+    assert_eq!(
+        core.set_custom_dropbox_app_key(Some("after-stop")),
+        Err(crate::settings::DropboxSupportError::Storage)
+    );
 }
 
 #[test]

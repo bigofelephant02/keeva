@@ -50,6 +50,7 @@ pub fn draft_save_issue_blocks_save(issue: DraftSaveIssueView) -> bool {
 
 pub enum SaveBlockKindView {
     ExternalModification,
+    Conflict,
     OutcomeUncertain,
 }
 
@@ -57,6 +58,7 @@ pub enum SaveBlockKindView {
 pub fn save_block_kind() -> Option<SaveBlockKindView> {
     core().save_block_kind().map(|kind| match kind {
         save::SaveBlockKind::ExternalModification => SaveBlockKindView::ExternalModification,
+        save::SaveBlockKind::Conflict => SaveBlockKindView::Conflict,
         save::SaveBlockKind::OutcomeUncertain => SaveBlockKindView::OutcomeUncertain,
     })
 }

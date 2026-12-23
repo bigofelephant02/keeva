@@ -4,6 +4,7 @@ import '../../theme/theme.dart';
 import '../glyphs.dart';
 import 'k_action.dart';
 import 'k_context.dart';
+import 'k_tooltip.dart';
 
 class KRemoteCopyBar extends StatelessWidget {
   const KRemoteCopyBar({
@@ -43,13 +44,16 @@ class KRemoteCopyBar extends StatelessWidget {
             spacing: KSpace.sm,
             children: [
               Expanded(
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ui
-                      .monospace(ui.type.caption)
-                      .copyWith(color: ui.colors.onSurface),
+                child: KTooltip(
+                  message: value,
+                  excludeFromSemantics: true,
+                  child: SelectableText(
+                    value,
+                    maxLines: 1,
+                    style: ui
+                        .monospace(ui.type.caption)
+                        .copyWith(color: ui.colors.onSurface),
+                  ),
                 ),
               ),
               KIconAction(

@@ -138,6 +138,12 @@ pub enum ClipboardTimeoutView {
     OneMinute,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DropboxAppKeyBlockReasonView {
+    ActiveDropboxVault,
+    Unavailable,
+}
+
 #[derive(Clone, PartialEq, Eq)]
 pub struct SettingsProjectionView {
     pub color_style: ColorStyleView,
@@ -152,6 +158,7 @@ pub struct SettingsProjectionView {
     pub has_builtin_dropbox_app_key: bool,
     pub custom_dropbox_app_key: Option<String>,
     pub can_change_dropbox_app_key: bool,
+    pub dropbox_app_key_block_reason: Option<DropboxAppKeyBlockReasonView>,
     pub can_reset_dropbox_app_key: bool,
     pub quick_unlock_configured: bool,
     pub can_toggle_quick_unlock: bool,
@@ -183,6 +190,10 @@ impl std::fmt::Debug for SettingsProjectionView {
             .field(
                 "can_change_dropbox_app_key",
                 &self.can_change_dropbox_app_key,
+            )
+            .field(
+                "dropbox_app_key_block_reason",
+                &self.dropbox_app_key_block_reason,
             )
             .field("can_reset_dropbox_app_key", &self.can_reset_dropbox_app_key)
             .field("quick_unlock_configured", &self.quick_unlock_configured)
@@ -261,8 +272,8 @@ pub fn reschedule_settings_timers() -> ReplyView {
 mod remote_projection_tests {
     use super::*;
     use keeva_core::{
-        AppearanceMode, ClipboardTimeout, ColorStyle, EntryDetail, GroupNode, IconPack,
-        IdleTimeout, SettingsProjection, SurfaceMaterial, UnavailableReason,
+        AppearanceMode, ClipboardTimeout, ColorStyle, DropboxAppKeyBlockReason, EntryDetail,
+        GroupNode, IconPack, IdleTimeout, SettingsProjection, SurfaceMaterial, UnavailableReason,
         workspace::{EntryGlyphKind, FieldRole, RemoveMenuKind},
     };
 
@@ -270,8 +281,9 @@ mod remote_projection_tests {
         dropbox_enabled: bool,
         has_builtin_dropbox_app_key: bool,
         custom_dropbox_app_key: Option<String>,
-        can_change_dropbox_app_key: bool,
+        dropbox_app_key_block_reason: Option<DropboxAppKeyBlockReason>,
     ) -> SettingsProjection {
+        let can_change_dropbox_app_key = dropbox_app_key_block_reason.is_none();
         SettingsProjection {
             color_style: ColorStyle::Ocean,
             appearance_mode: AppearanceMode::System,
@@ -287,6 +299,7 @@ mod remote_projection_tests {
                 && custom_dropbox_app_key.is_some(),
             custom_dropbox_app_key,
             can_change_dropbox_app_key,
+            dropbox_app_key_block_reason,
             quick_unlock_configured: false,
             can_toggle_quick_unlock: false,
         }
@@ -294,28 +307,35 @@ mod remote_projection_tests {
 
     #[test]
     fn dropbox_settings_projection_preserves_builtin_custom_and_domain_availability() {
-        let unconfigured_core = sample_projection(false, false, None, true);
+        let unconfigured_core = sample_projection(false, false, None, None);
         let unconfigured_view = SettingsProjectionView::from(unconfigured_core);
         assert!(
             !unconfigured_view.dropbox_enabled
                 && !unconfigured_view.has_builtin_dropbox_app_key
                 && unconfigured_view.can_change_dropbox_app_key
+                && unconfigured_view.dropbox_app_key_block_reason.is_none()
                 && !unconfigured_view.can_reset_dropbox_app_key
                 && unconfigured_view.custom_dropbox_app_key.is_none(),
             "unconfigured projection must report no built-in key and no custom override"
         );
 
-        let builtin_core = sample_projection(true, true, None, true);
+        let builtin_core = sample_projection(true, true, None, None);
         let builtin_only = SettingsProjectionView::from(builtin_core);
         assert!(
             builtin_only.dropbox_enabled
                 && builtin_only.has_builtin_dropbox_app_key
                 && builtin_only.custom_dropbox_app_key.is_none()
-                && builtin_only.can_change_dropbox_app_key,
+                && builtin_only.can_change_dropbox_app_key
+                && builtin_only.dropbox_app_key_block_reason.is_none(),
             "built-in Dropbox key must enable Dropbox while keeping custom override empty"
         );
 
-        let custom_core = sample_projection(true, true, Some("synthetic-custom-key".into()), false);
+        let custom_core = sample_projection(
+            true,
+            true,
+            Some("synthetic-custom-key".into()),
+            Some(DropboxAppKeyBlockReason::ActiveDropboxVault),
+        );
         let custom_view = SettingsProjectionView::from(custom_core);
         let custom_debug = format!("{custom_view:?}");
         let custom_alt_debug = format!("{custom_view:#?}");
@@ -326,9 +346,23 @@ mod remote_projection_tests {
             custom_view.dropbox_enabled
                 && custom_view.has_builtin_dropbox_app_key
                 && !custom_view.can_change_dropbox_app_key
+                && custom_view.dropbox_app_key_block_reason
+                    == Some(DropboxAppKeyBlockReasonView::ActiveDropboxVault)
                 && custom_view.custom_dropbox_app_key.as_deref() == Some("synthetic-custom-key")
                 && !custom_view.can_reset_dropbox_app_key,
             "the facade must project custom override and unlocked-vault lock state"
+        );
+
+        let unavailable_view = SettingsProjectionView::from(sample_projection(
+            false,
+            false,
+            None,
+            Some(DropboxAppKeyBlockReason::Unavailable),
+        ));
+        assert!(!unavailable_view.can_change_dropbox_app_key);
+        assert_eq!(
+            unavailable_view.dropbox_app_key_block_reason,
+            Some(DropboxAppKeyBlockReasonView::Unavailable)
         );
     }
 

@@ -253,7 +253,7 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
       case WebTotpBindPhaseView_PendingConfirm():
         return _pendingLayout();
       case WebTotpBindPhaseView_Saving():
-        return ('绑定网页验证码', const [WebTotpStatusText('正在保存…')], const []);
+        return ('绑定网页验证码', const [WebTotpSavingStatus()], const []);
       case WebTotpBindPhaseView_ReadbackUncertain():
         return _readbackUncertainLayout();
       case WebTotpBindPhaseView_Completed(:final filled):
@@ -334,13 +334,13 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
     ],
     [
       KButton(
-        '取消',
+        '稍后检查',
         key: const Key('workspace-web-totp-dismiss'),
         capsule: true,
         onPressed: _busy ? null : _dismiss,
       ),
       KButton(
-        '重新确认',
+        '检查保存结果',
         key: const Key('workspace-web-totp-retry-readback'),
         kind: KButtonKind.primary,
         capsule: true,
@@ -355,8 +355,7 @@ class _WebTotpBindDialogState extends State<WebTotpBindDialog>
     filled == true ? '已保存并填入验证码' : '已保存到密码库',
     [
       if (filled == false) ...const [
-        WebTotpStatusText('未自动填入'),
-        WebTotpStatusText('可在条目详情中查看'),
+        WebTotpStatusText('未自动填入，请在条目详情中查看或复制'),
       ] else if (filled == null)
         const WebTotpStatusText('可在条目详情中查看'),
     ],

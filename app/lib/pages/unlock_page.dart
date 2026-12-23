@@ -1,7 +1,6 @@
 import 'dart:async' show unawaited;
 
 import '../src/rust/api/access.dart';
-import '../src/rust/api/session_views.dart' show OpenErrorView;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -259,8 +258,13 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                   (issue.id == null || issue.id == _selected) &&
                   (issue.kind == AccessIssueKind.requiresPassword ||
                       issue.kind == AccessIssueKind.quick ||
-                      issue.kind == AccessIssueKind.password)))) {
-        _focusCurrentTarget();
+                      issue.kind == AccessIssueKind.password ||
+                      issue.kind == AccessIssueKind.keyFile)))) {
+        if (nextIssue && issue?.kind == AccessIssueKind.keyFile) {
+          _keyFileFocus.requestFocus();
+        } else {
+          _focusCurrentTarget();
+        }
       }
     });
   }
@@ -453,7 +457,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     ],
     SizedBox(height: _recent.isEmpty ? KSpace.welcomeActionGap : KSpace.xl),
     KButton(
-      '打开密码库',
+      '打开密码库…',
       key: const Key('open'),
       kind: KButtonKind.primary,
       glyph: Glyph.folder,
@@ -487,9 +491,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         : null;
     final keyFileError =
         !_busy && issueForTarget && issue.kind == AccessIssueKind.keyFile
-        ? (issue.openError == OpenErrorView.invalidKeyFile
-              ? errorText(issue.openError)
-              : '无法读取密钥文件，请重新选择')
+        ? keyFileOpenErrorText(issue.openError)
         : null;
     final unavailableReason = recovery?.reason ?? current?.unavailableReason;
     final unavailable = current != null && unavailableReason != null;
@@ -556,6 +558,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     revealPassword: _revealPassword,
     onToggleReveal: () => setState(() => _revealPassword = !_revealPassword),
     busy: _busy,
+    checking: widget.view.phase == AccessPhase.checking,
     compact: compact,
     canUnlock: _enabled(AccessIntentKind.unlockWithPassword, current.id),
     passwordError: passwordError,

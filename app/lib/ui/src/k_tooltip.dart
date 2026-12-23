@@ -13,9 +13,12 @@ class KTooltip extends StatelessWidget {
   final bool excludeFromSemantics;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: message,
-    excludeFromSemantics: excludeFromSemantics,
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    if (Overlay.maybeOf(context) == null) return child;
+    return Tooltip(
+      message: message,
+      excludeFromSemantics: excludeFromSemantics,
+      child: child,
+    );
+  }
 }

@@ -410,7 +410,7 @@ class _KInputSurfaceState extends State<KInputSurface> {
                         ? TextAlignVertical.top
                         : TextAlignVertical.center,
                     autocorrect: false,
-                    enableSuggestions: !widget.obscure,
+                    enableSuggestions: !widget.obscure && !widget.sensitive,
                     enableIMEPersonalizedLearning: false,
                     contextMenuBuilder:
                         widget.contextMenuBuilder ?? _defaultContextMenu,
@@ -557,11 +557,13 @@ class KField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (label.isNotEmpty) ...[
-          Text(
-            label,
-            style: ui.style(
-              ui.type.fieldLabel,
-              color: ui.colors.onSurfaceVariant,
+          ExcludeSemantics(
+            child: Text(
+              label,
+              style: ui.style(
+                ui.type.fieldLabel,
+                color: ui.colors.onSurfaceVariant,
+              ),
             ),
           ),
           SizedBox(height: labelGap),
@@ -582,7 +584,13 @@ class KField extends StatelessWidget {
             constraints: BoxConstraints(minHeight: ui.line(caption)),
             child: error == null
                 ? null
-                : Text(error!, style: ui.style(caption, color: c.error)),
+                : Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      error!,
+                      style: ui.style(caption, color: c.error),
+                    ),
+                  ),
           ),
         ],
       ],

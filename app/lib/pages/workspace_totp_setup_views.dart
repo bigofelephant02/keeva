@@ -19,7 +19,13 @@ String totpSetupErrorText(
   TotpSetupErrorView.notOtpAuth => '不是验证码二维码',
   TotpSetupErrorView.unsupportedHotp => '不支持 HOTP 验证码',
   TotpSetupErrorView.fileReadFailed ||
-  TotpSetupErrorView.invalidImage => '无法读取此图片',
+  TotpSetupErrorView.invalidImage => switch (source) {
+    TotpSetupSourceView.clipboardImage => '无法读取剪贴板中的图片，请重新复制后重试',
+    TotpSetupSourceView.screenCapture => '无法读取截取的屏幕图像，请重试',
+    TotpSetupSourceView.cameraImage => '无法读取拍摄的图片，请重试',
+    TotpSetupSourceView.photoImage => '无法读取所选相册图片，请更换图片重试',
+    _ => '无法读取此图片，请确认文件完整后重试',
+  },
   TotpSetupErrorView.unsupportedFormat => '仅支持 PNG 或 JPEG',
   TotpSetupErrorView.tooLarge => '图片过大，请缩小后重试',
   TotpSetupErrorView.clipboardEmpty => '剪贴板中没有图片',
@@ -32,13 +38,13 @@ String totpSetupErrorText(
     source == TotpSetupSourceView.cameraImage
         ? '未获得相机权限，请在系统设置中开启'
         : (platform ?? defaultTargetPlatform) == TargetPlatform.windows
-        ? '无法截取当前屏幕，请确认窗口保护与显示环境后重试'
+        ? '无法截取当前屏幕，请确认窗口未被防截屏保护后重试'
         : (platform ?? defaultTargetPlatform) == TargetPlatform.linux
-        ? '无法截取当前屏幕，请确认桌面截屏权限或显示环境后重试'
+        ? '无法截取当前屏幕，请确认已允许截屏后重试'
         : '未获得屏幕录制权限，请在系统设置中开启',
   TotpSetupErrorView.readOnly => '密码库只读，无法设置验证码',
-  TotpSetupErrorView.saveBlocked => '请先解决保存冲突',
-  TotpSetupErrorView.busy => '正在处理验证码，请稍后重试',
+  TotpSetupErrorView.saveBlocked => '存在未解决的保存冲突，请先重新加载密码库',
+  TotpSetupErrorView.busy => '正在保存草稿，请稍后再试',
   TotpSetupErrorView.staleSession ||
   TotpSetupErrorView.staleRevision ||
   TotpSetupErrorView.noDraft => '草稿已失效，请关闭后重试',
@@ -401,12 +407,17 @@ class TotpSetupPanel extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: KSpace.md,
     children: [
-      if (preview case final active?)
-        _buildPreview(active)
-      else if (manual)
+      if (preview case final active?) ...[
+        _buildPreview(active),
+        if (active.replacesExisting)
+          Text(
+            '确认后将覆盖当前验证码，保存条目后生效',
+            style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
+          ),
+      ] else if (manual)
         KField(
           label: '密钥或配置链接',
-          hint: '粘贴密钥或配置链接',
+          hint: '粘贴 Base32 密钥或 otpauth:// 链接',
           fieldKey: const Key('workspace-draft-prompt-input'),
           controller: inputController,
           focusNode: inputFocus,
@@ -468,7 +479,9 @@ class TotpSetupPanel extends StatelessWidget {
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): onClose,
+        const SingleActivator(LogicalKeyboardKey.escape): busy
+            ? onCancelRead
+            : onClose,
         if (desktop && !manual) ...{
           const SingleActivator(LogicalKeyboardKey.keyV, meta: true):
               onPasteShortcut,

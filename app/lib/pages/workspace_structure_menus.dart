@@ -103,8 +103,8 @@ KMenuRow _removeMenuRow({
   minHeight: KPopover.contextRow,
   key: key,
   label: switch (removeMenu) {
-    RemoveMenuKindView.moveToRecycle => '移入回收站',
-    RemoveMenuKindView.deletePermanently => '永久删除',
+    RemoveMenuKindView.moveToRecycle => '移入回收站…',
+    RemoveMenuKindView.deletePermanently => '永久删除…',
   },
   destructive: removeMenu == RemoveMenuKindView.deletePermanently,
   leading: const GlyphIcon(Glyph.trash),
@@ -143,7 +143,7 @@ class EntryStructureMenu extends StatelessWidget {
           KMenuRow(
             minHeight: KPopover.contextRow,
             key: const Key('workspace-entry-move'),
-            label: '移动',
+            label: '移动…',
             leading: const GlyphIcon(Glyph.move),
             onPressed: () => open(StructureIntentKindView.move),
           ),
@@ -194,7 +194,7 @@ class GroupStructureMenu extends StatelessWidget {
         else ...[
           KMenuRow(
             minHeight: KPopover.contextRow,
-            label: '新建子分组',
+            label: '新建子分组…',
             leading: const GlyphIcon(Glyph.folderAdd),
             onPressed: () => onOpen(
               StructureRequest(
@@ -208,7 +208,7 @@ class GroupStructureMenu extends StatelessWidget {
           ),
           KMenuRow(
             minHeight: KPopover.contextRow,
-            label: '重命名',
+            label: '重命名…',
             reserveLeading: true,
             onPressed: () => onOpen(
               StructureRequest(
@@ -223,7 +223,7 @@ class GroupStructureMenu extends StatelessWidget {
           ),
           KMenuRow(
             minHeight: KPopover.contextRow,
-            label: '移动',
+            label: '移动…',
             leading: const GlyphIcon(Glyph.move),
             onPressed: () => open(StructureIntentKindView.move),
           ),

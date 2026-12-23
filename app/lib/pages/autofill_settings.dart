@@ -132,7 +132,7 @@ class _AutofillSettingsState extends State<AutofillSettings> {
             key: const Key('autofill-enabled'),
             focusNode: _enabledFocus,
             fill: Colors.transparent,
-            title: '启用',
+            title: '开启',
             subtitle: status,
             value: view.enabled,
             onChanged: busy
@@ -167,11 +167,15 @@ class _AutofillSettingsState extends State<AutofillSettings> {
       children: [
         if (view.clientIds.isEmpty)
           SettingsNote(
-            !view.listening
-                ? '启用后显示'
-                : view.issue == AutofillIssueView.secureStore || view.busy
-                ? '暂不可用'
-                : '暂无',
+            !view.enabled
+                ? '开启后显示'
+                : view.issue == AutofillIssueView.secureStore
+                ? '无法访问系统安全存储'
+                : !view.listening
+                ? '服务未启动，请重试'
+                : view.busy
+                ? '正在刷新…'
+                : '暂无已授权扩展',
           ),
         for (final id in view.clientIds)
           _AuthorizedBrowserRow(
@@ -294,7 +298,7 @@ class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
     final statusLabel = !_loaded
         ? '正在检查…'
         : status == null
-        ? '读取失败'
+        ? '无法读取状态'
         : status.autofillEnabled
         ? '已开启'
         : '未开启';
@@ -311,10 +315,18 @@ class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
               SettingsActionRow(
                 key: const Key('android-autofill-status'),
                 title: statusLabel,
-                subtitle: '仅用于填充',
+                subtitle: '仅响应系统自动填充请求',
                 actions: [
+                  if (_loaded && status == null)
+                    KButton(
+                      '重试',
+                      key: const Key('android-autofill-retry'),
+                      kind: KButtonKind.tonal,
+                      capsule: true,
+                      onPressed: () => unawaited(_refresh()),
+                    ),
                   KButton(
-                    '打开系统设置…',
+                    '打开系统设置',
                     key: const Key('android-autofill-open-settings'),
                     kind: KButtonKind.neutral,
                     capsule: true,
@@ -327,16 +339,16 @@ class _AndroidAutofillSettingsState extends State<_AndroidAutofillSettings> {
                 SettingsActionRow(
                   key: const Key('android-chrome-autofill-status'),
                   title: chromeStatus == ChromeThirdPartyAutofillStatus.enabled
-                      ? 'Chrome 第三方填充已开启'
-                      : 'Chrome 第三方填充未开启',
+                      ? 'Chrome 第三方自动填充已开启'
+                      : 'Chrome 第三方自动填充未开启',
                   subtitle:
                       chromeStatus == ChromeThirdPartyAutofillStatus.enabled
-                      ? 'Chrome 已启用原生第三方自动填充'
+                      ? 'Chrome 已开启原生第三方自动填充'
                       : '请在 Chrome 设置开启“使用其他服务自动填充”并重启 Chrome',
                   actions: [
                     if (chromeStatus == ChromeThirdPartyAutofillStatus.disabled)
                       KButton(
-                        '打开 Chrome 设置…',
+                        '打开 Chrome 设置',
                         key: const Key('android-chrome-autofill-open-settings'),
                         kind: KButtonKind.neutral,
                         capsule: true,

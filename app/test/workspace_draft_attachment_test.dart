@@ -141,7 +141,7 @@ void main() {
               (w) => w is KIconAction && w.glyph == Glyph.close,
             ),
           ),
-          findsNothing,
+          findsOneWidget,
         );
         final cancel = inside(find.widgetWithText(KButton, '取消'));
         expect(cancel, findsOneWidget);
@@ -225,6 +225,9 @@ void main() {
     expect(find.text('148 B'), findsOneWidget);
     await t.tap(remove);
     await t.pumpAndSettle();
+    expect(find.text('移除附件？'), findsOneWidget);
+    await t.tap(find.widgetWithText(KButton, '移除'));
+    await t.pumpAndSettle();
     expect(api.updates.last.change.kind, DraftChangeKindView.removeAttachment);
     expect(api.updates.last.change.text, '合成交接清单_v2.txt');
   });
@@ -261,7 +264,7 @@ void main() {
     await edit(t, phone: true);
     await scrollTo(t, button);
     await tapWorkspace(t, 'workspace-draft-add-attachment');
-    expect(find.text('替换同名附件？'), findsOneWidget);
+    expect(find.text('覆盖同名附件？'), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
     expect(api.attachmentDecisions.single, (BigInt.from(89), false));
@@ -269,10 +272,10 @@ void main() {
     expect(api.current!.attachments.single.size, BigInt.from(148));
     await scrollTo(t, button);
     await tapWorkspace(t, 'workspace-draft-add-attachment');
-    await t.tap(find.text('替换'));
+    await t.tap(find.text('覆盖'));
     await t.pumpAndSettle();
     expect(api.attachmentDecisions.last, (BigInt.from(89), true));
-    expect(find.text('168 B · 待替换'), findsOneWidget);
+    expect(find.text('168 B · 待覆盖'), findsOneWidget);
     expect(t.widget<KButton>(button).onPressed, isNotNull);
   });
 

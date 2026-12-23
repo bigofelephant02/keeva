@@ -47,6 +47,8 @@ impl From<Separator> for GeneratorSeparatorView {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GeneratorErrorView {
     InvalidOptions,
+    InvalidExcludedChars,
+    EmptyCharacterClass,
     StaleSession,
     CandidateExpired,
     RandomUnavailable,
@@ -56,6 +58,8 @@ impl From<Error> for GeneratorErrorView {
     fn from(error: Error) -> Self {
         match error {
             Error::InvalidOptions => Self::InvalidOptions,
+            Error::InvalidExcludedChars => Self::InvalidExcludedChars,
+            Error::EmptyCharacterClass => Self::EmptyCharacterClass,
             Error::StaleSession => Self::StaleSession,
             Error::CandidateExpired => Self::CandidateExpired,
             Error::RandomUnavailable => Self::RandomUnavailable,
@@ -270,6 +274,18 @@ mod tests {
                 symbols: false,
             }),
             Err(GeneratorErrorView::InvalidOptions)
+        );
+    }
+
+    #[test]
+    fn generator_error_view_preserves_excluded_and_empty_class_errors() {
+        assert_eq!(
+            GeneratorErrorView::from(Error::InvalidExcludedChars),
+            GeneratorErrorView::InvalidExcludedChars
+        );
+        assert_eq!(
+            GeneratorErrorView::from(Error::EmptyCharacterClass),
+            GeneratorErrorView::EmptyCharacterClass
         );
     }
 }

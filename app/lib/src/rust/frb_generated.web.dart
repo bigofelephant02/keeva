@@ -177,6 +177,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DropContextView dco_decode_box_autoadd_drop_context_view(dynamic raw);
 
   @protected
+  DropboxAppKeyBlockReasonView
+  dco_decode_box_autoadd_dropbox_app_key_block_reason_view(dynamic raw);
+
+  @protected
   FileErrorView dco_decode_box_autoadd_file_error_view(dynamic raw);
 
   @protected
@@ -528,6 +532,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DropContextView dco_decode_drop_context_view(dynamic raw);
 
   @protected
+  DropboxAppKeyBlockReasonView dco_decode_dropbox_app_key_block_reason_view(
+    dynamic raw,
+  );
+
+  @protected
   DropboxSupportErrorView dco_decode_dropbox_support_error_view(dynamic raw);
 
   @protected
@@ -802,6 +811,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DropContextView? dco_decode_opt_box_autoadd_drop_context_view(dynamic raw);
+
+  @protected
+  DropboxAppKeyBlockReasonView?
+  dco_decode_opt_box_autoadd_dropbox_app_key_block_reason_view(dynamic raw);
 
   @protected
   FileErrorView? dco_decode_opt_box_autoadd_file_error_view(dynamic raw);
@@ -1444,6 +1457,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DropboxAppKeyBlockReasonView
+  sse_decode_box_autoadd_dropbox_app_key_block_reason_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   FileErrorView sse_decode_box_autoadd_file_error_view(
     SseDeserializer deserializer,
   );
@@ -1899,6 +1918,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DropContextView sse_decode_drop_context_view(SseDeserializer deserializer);
 
   @protected
+  DropboxAppKeyBlockReasonView sse_decode_dropbox_app_key_block_reason_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DropboxSupportErrorView sse_decode_dropbox_support_error_view(
     SseDeserializer deserializer,
   );
@@ -2239,6 +2263,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DropContextView? sse_decode_opt_box_autoadd_drop_context_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DropboxAppKeyBlockReasonView?
+  sse_decode_opt_box_autoadd_dropbox_app_key_block_reason_view(
     SseDeserializer deserializer,
   );
 
@@ -3060,6 +3090,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_dropbox_app_key_block_reason_view(
+    DropboxAppKeyBlockReasonView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_file_error_view(
     FileErrorView self,
     SseSerializer serializer,
@@ -3636,6 +3672,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_dropbox_app_key_block_reason_view(
+    DropboxAppKeyBlockReasonView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_dropbox_support_error_view(
     DropboxSupportErrorView self,
     SseSerializer serializer,
@@ -4070,6 +4112,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_drop_context_view(
     DropContextView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_dropbox_app_key_block_reason_view(
+    DropboxAppKeyBlockReasonView? self,
     SseSerializer serializer,
   );
 

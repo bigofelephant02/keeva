@@ -8,9 +8,9 @@ import '../platform/platform_channel.dart';
 import '../src/rust/api/session_views.dart';
 import '../src/rust/api/workspace_media.dart';
 import '../theme/theme.dart';
+import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
-import 'shared/entry_visuals.dart';
 import 'workspace_media_requests.dart';
 
 class WorkspaceAttachmentPreview extends StatefulWidget {
@@ -19,11 +19,13 @@ class WorkspaceAttachmentPreview extends StatefulWidget {
     required this.request,
     required this.session,
     required this.onClose,
+    this.onExport,
   });
 
   final ReadAttachmentRequest request;
   final String session;
   final VoidCallback onClose;
+  final Future<void> Function(BuildContext context)? onExport;
 
   @override
   State<WorkspaceAttachmentPreview> createState() =>
@@ -38,6 +40,7 @@ class _WorkspaceAttachmentPreviewState
   bool _loading = true;
   bool _decoding = false;
   bool _decodeFailed = false;
+  bool _exporting = false;
   Object? _loadMarker;
 
   @override
@@ -158,24 +161,100 @@ class _WorkspaceAttachmentPreviewState
       );
     }
     if (_loading) {
-      return const KeyedSubtree(
-        key: Key('workspace-attachment-loading'),
-        child: WorkspaceMessage('正在加载预览'),
+      return KeyedSubtree(
+        key: const Key('workspace-attachment-loading'),
+        child: _status(ui, loading: true, message: '正在读取附件…'),
       );
     }
-    if (_decoding) return const WorkspaceMessage('正在加载图片');
+    if (_decoding) {
+      return _status(ui, loading: true, message: '正在加载图片…');
+    }
     if (_decodeFailed) {
-      return const KeyedSubtree(
-        key: Key('workspace-attachment-decode-error'),
-        child: WorkspaceMessage('无法显示此图片'),
+      return KeyedSubtree(
+        key: const Key('workspace-attachment-decode-error'),
+        child: _status(ui, message: '无法显示此图片，文件可能已损坏或格式不受支持'),
       );
     }
     final error = _error;
-    return WorkspaceMessage(
-      error == null ? '此附件无法预览' : errorText(error),
+    return _status(
+      ui,
+      message: error == null ? '此附件格式暂不支持预览，可保存到本机查看' : errorText(error),
       retry: error == null ? null : () => setState(() => unawaited(_load())),
     );
   }
+
+  Future<void> _export() async {
+    final onExport = widget.onExport;
+    if (onExport == null || _exporting) return;
+    setState(() => _exporting = true);
+    try {
+      await onExport(context);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Widget _status(
+    KUi ui, {
+    bool loading = false,
+    required String message,
+    VoidCallback? retry,
+  }) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(KSpace.lg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: KSpace.md,
+        children: [
+          if (loading)
+            const KSpinner()
+          else
+            GlyphIcon(
+              Glyph.empty,
+              color: ui.colors.onSurfaceVariant,
+              size: KIconSize.lg,
+            ),
+          Semantics(
+            liveRegion: !loading,
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: ui.style(
+                ui.type.caption,
+                color: ui.colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          if (!loading && (retry != null || widget.onExport != null))
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: KSpace.sm,
+              runSpacing: KSpace.sm,
+              children: [
+                if (retry != null)
+                  KButton(
+                    '重试',
+                    kind: KButtonKind.tonal,
+                    capsule: true,
+                    onPressed: retry,
+                  ),
+                if (widget.onExport != null)
+                  KButton(
+                    '保存到本机',
+                    key: const Key('workspace-attachment-preview-export'),
+                    kind: retry == null
+                        ? KButtonKind.tonal
+                        : KButtonKind.neutral,
+                    capsule: true,
+                    busy: _exporting,
+                    onPressed: _exporting ? null : () => unawaited(_export()),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -186,18 +265,10 @@ class _WorkspaceAttachmentPreviewState
       maxHeight: KReadMedia.historyHeight,
       scrollable: false,
       expandBody: true,
-      showClose: false,
-      footer: Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: KButton(
-          '关闭',
-          key: const Key('workspace-media-close'),
-          kind: KButtonKind.neutral,
-          capsule: true,
-          autofocus: true,
-          onPressed: widget.onClose,
-        ),
-      ),
+      showClose: true,
+      closeKey: const Key('workspace-media-close'),
+      focusClose: true,
+      onClose: widget.onClose,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(KRadius.row),
         child: ColoredBox(color: ui.colors.container, child: _content(ui)),

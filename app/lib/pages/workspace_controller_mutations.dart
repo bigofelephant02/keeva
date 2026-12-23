@@ -223,9 +223,18 @@ class WorkspaceMutationCoordinator {
   void structureSaved(StructureActionView action, String? restoredTo) {
     closeStructure();
     _browse.refreshSnapshot();
-    final undo = action == StructureActionView.trash
-        ? currentUndoState()
-        : null;
+    final undoable = switch (action) {
+      StructureActionView.createGroup ||
+      StructureActionView.renameGroup ||
+      StructureActionView.move ||
+      StructureActionView.trash ||
+      StructureActionView.restore => true,
+      StructureActionView.deletePermanently ||
+      StructureActionView.emptyRecycle ||
+      StructureActionView.undo ||
+      StructureActionView.redo => false,
+    };
+    final undo = undoable ? currentUndoState() : null;
     final message = restoredTo == null
         ? structureSuccessText(action)
         : '已恢复到「$restoredTo」';

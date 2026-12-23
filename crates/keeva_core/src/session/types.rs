@@ -200,6 +200,12 @@ impl Reply {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DropboxAppKeyBlockReason {
+    ActiveDropboxVault,
+    Unavailable,
+}
+
 #[derive(Clone, PartialEq, Eq)]
 pub struct SettingsProjection {
     pub color_style: crate::ColorStyle,
@@ -214,6 +220,7 @@ pub struct SettingsProjection {
     pub has_builtin_dropbox_app_key: bool,
     pub custom_dropbox_app_key: Option<String>,
     pub can_change_dropbox_app_key: bool,
+    pub dropbox_app_key_block_reason: Option<DropboxAppKeyBlockReason>,
     pub can_reset_dropbox_app_key: bool,
     pub quick_unlock_configured: bool,
     pub can_toggle_quick_unlock: bool,
@@ -245,6 +252,10 @@ impl std::fmt::Debug for SettingsProjection {
             .field(
                 "can_change_dropbox_app_key",
                 &self.can_change_dropbox_app_key,
+            )
+            .field(
+                "dropbox_app_key_block_reason",
+                &self.dropbox_app_key_block_reason,
             )
             .field("can_reset_dropbox_app_key", &self.can_reset_dropbox_app_key)
             .field("quick_unlock_configured", &self.quick_unlock_configured)
