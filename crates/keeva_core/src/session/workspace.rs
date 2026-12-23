@@ -247,14 +247,18 @@ pub(super) fn write_restriction(state: &State, vault: &Unlocked) -> Option<Write
     if vault.source_mode == crate::remote::SourceMode::OfflineCache {
         return Some(WriteRestriction::OfflineCache);
     }
-    if state
-        .access
-        .target
-        .as_ref()
-        .is_some_and(|target| target.read_only)
+    if let Some(target) = state.access.target.as_ref()
+        && target.read_only
     {
-        Some(WriteRestriction::FilePermission)
-    } else if vault.draft_auth.is_none() {
+        return Some(
+            if target.source.kind() == crate::remote::VaultSourceKind::WebDav {
+                WriteRestriction::SafePublicationUnavailable
+            } else {
+                WriteRestriction::FilePermission
+            },
+        );
+    }
+    if vault.draft_auth.is_none() {
         Some(WriteRestriction::SafePublicationUnavailable)
     } else {
         None

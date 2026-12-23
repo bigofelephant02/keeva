@@ -1905,7 +1905,7 @@ fn webdav_core_online_password_unlock_caches_only_authenticated_ciphertext() {
 #[test]
 fn webdav_core_missing_or_weak_etag_unlocks_read_only() {
     use keeva_core::AccessIntent;
-    for etag in [None, Some("W/\"v1\"")] {
+    for etag in [None, Some("W/\"v1\""), Some("w/v1")] {
         let (mut fixture, http, connection) = online_fixture();
         let bytes = super::support::synthetic_vault();
         http.push(Ok(http_response(200, etag, &bytes)));
@@ -1925,16 +1925,142 @@ fn webdav_core_missing_or_weak_etag_unlocks_read_only() {
         let events = http.drive(&fixture.core, &mut fixture.platform, reply, 101);
         assert!(events.contains(&Event::Unlocked));
         assert_eq!(http.count(keeva_core::HttpMethod::Get), 1);
-        assert!(
-            fixture
-                .core
-                .workspace_start(101)
-                .unwrap()
-                .write_restriction
-                .is_some(),
-            "missing or weak ETag must not authorize a safe save"
+        assert_eq!(
+            fixture.core.workspace_start(101).unwrap().write_restriction,
+            Some(keeva_core::workspace::WriteRestriction::SafePublicationUnavailable),
+            "missing or weak ETag must report SafePublicationUnavailable"
         );
     }
+}
+
+#[test]
+fn webdav_unquoted_strong_etag_supports_conditional_get_and_safe_save() {
+    use keeva_core::{AccessIntent, HttpMethod, save};
+
+    let v1 = "vFB2XpS-Rb6gyRaG-w9Fjw";
+    let v2 = "hvGFJEyj-7WVtkaOACdLiw";
+    let (mut fixture, http, connection) = online_fixture();
+    let original = super::support::synthetic_vault();
+    http.push(Ok(http_response(200, Some(v1), &original)));
+    let reply = fixture
+        .core
+        .open_remote_vault(remote_selection(&connection), 100)
+        .unwrap();
+    http.drive(&fixture.core, &mut fixture.platform, reply, 100);
+    let id = fixture.core.access_view().target.unwrap().id;
+    let reply = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        101,
+    );
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 101);
+    assert!(events.contains(&Event::Unlocked));
+    assert!(
+        fixture
+            .core
+            .workspace_start(101)
+            .unwrap()
+            .write_restriction
+            .is_none()
+    );
+
+    // Restart and confirm conditional GET echoes verbatim unquoted ETag.
+    fixture.run(fixture.core.shutdown());
+    fixture.core = Core::with_config(fixture.config.clone());
+    http.push(Ok(http_response(304, Some(v1), b"")));
+    let started = fixture.core.start(fixture.dir.path().to_owned());
+    http.drive(&fixture.core, &mut fixture.platform, started, 110);
+    let req = http.last_request().unwrap();
+    assert_eq!(req.method, HttpMethod::Get);
+    assert_eq!(req.header("If-None-Match"), Some(v1));
+    let unlock = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id,
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        111,
+    );
+    let events = http.drive(&fixture.core, &mut fixture.platform, unlock, 111);
+    assert!(events.contains(&Event::Unlocked));
+    let start = fixture.core.workspace_start(111).unwrap();
+    assert!(start.write_restriction.is_none());
+
+    // Edit and save: PUT must echo verbatim unquoted If-Match, never quoted.
+    let revision = remote_edit(&fixture.core, &start.session);
+    http.push(Ok(http_response(200, Some(v1), &original)));
+    let save_reply = fixture
+        .core
+        .request_draft_save(&start.session, &revision)
+        .unwrap();
+    let get = next_http(&mut fixture, save_reply);
+    let after_get = http.run_task(&fixture.core, get, 112).unwrap();
+    let put = next_http(&mut fixture, after_get);
+    assert!(put.mutating);
+    http.push(Ok(http_response(204, None, b"")));
+    let after_put = http.run_task(&fixture.core, put, 113).unwrap();
+    let put_req = http.last_request().unwrap();
+    assert_eq!(put_req.method, HttpMethod::Put);
+    assert_eq!(put_req.header("If-Match"), Some(v1));
+    let candidate = put_req.body;
+    http.push(Ok(http_response(200, Some(v2), &candidate)));
+    let events = http.drive(&fixture.core, &mut fixture.platform, after_put, 114);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::Save(save::Event::Saved { .. })))
+    );
+    assert!(
+        fixture
+            .core
+            .workspace_start(114)
+            .unwrap()
+            .write_restriction
+            .is_none()
+    );
+
+    // Stale unquoted If-Match returning 412 surfaces conflict cleanly.
+    let revision2 = {
+        use keeva_core::{draft, workspace::Scope};
+        let row = super::support::entries(&fixture.core, &start.session, &Scope::All)
+            .unwrap()
+            .remove(0);
+        let draft = fixture
+            .core
+            .begin_draft(&start.session, draft::Target::Existing(row.id))
+            .unwrap();
+        fixture
+            .core
+            .update_draft(
+                &start.session,
+                &draft.revision,
+                1,
+                draft::Change::SetValue {
+                    field: keepass::db::fields::TITLE.into(),
+                    value: Zeroizing::new("Synthetic conflict title".into()),
+                    edit_group: None,
+                },
+            )
+            .unwrap()
+            .revision
+    };
+    http.push(Ok(http_response(200, Some(v2), &candidate)));
+    let save2 = fixture
+        .core
+        .request_draft_save(&start.session, &revision2)
+        .unwrap();
+    let get2 = next_http(&mut fixture, save2);
+    let after_get2 = http.run_task(&fixture.core, get2, 115).unwrap();
+    let put2 = next_http(&mut fixture, after_get2);
+    http.push(Ok(http_response(412, None, b"")));
+    let after_put2 = http.run_task(&fixture.core, put2, 116).unwrap();
+    let put2_req = http.last_request().unwrap();
+    assert_eq!(put2_req.header("If-Match"), Some(v2));
+    assert!(after_put2.events.iter().any(|event| matches!(
+        event,
+        Event::Save(save::Event::Failed(save::Error::ExternalModification))
+    )));
 }
 
 fn next_http(fixture: &mut Fixture, mut reply: keeva_core::Reply) -> keeva_core::HttpTaskSpec {

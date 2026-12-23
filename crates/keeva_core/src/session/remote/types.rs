@@ -46,6 +46,10 @@ pub(super) enum RemoteKind {
         owner: ReadOwner,
         condition: ReadCondition,
     },
+    CreateCheck {
+        owner_token: Token,
+        path: String,
+    },
     CreateWrite {
         owner_token: Token,
         path: String,

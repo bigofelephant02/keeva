@@ -145,6 +145,9 @@ impl Core {
         }
         match &pending.kind {
             RemoteKind::Browse { .. } | RemoteKind::Read { .. } => unreachable!("handled above"),
+            RemoteKind::CreateCheck { owner_token, .. } => {
+                self.complete_create_check_http(*owner_token, result, now_ms)
+            }
             RemoteKind::CreateWrite {
                 owner_token, path, ..
             } => self.complete_create_write_http(&pending, *owner_token, path, result, now_ms),
@@ -391,6 +394,18 @@ impl Core {
         }
     }
 
+    fn complete_create_check_http(
+        &self,
+        owner_token: Token,
+        result: Result<HttpResponse, HttpError>,
+        now_ms: u64,
+    ) -> Reply {
+        let mapped = result.map_err(transport_error).and_then(|response| {
+            webdav::classify_exists_response(&response).map_err(protocol_error)
+        });
+        self.report_remote_create_check(owner_token, mapped, now_ms)
+    }
+
     fn complete_create_write_http(
         &self,
         pending: &PendingRemote,
@@ -530,6 +545,9 @@ impl Core {
                     self.report_remote_create_read(owner_token, source, Err(error), now_ms)
                 }
             },
+            RemoteKind::CreateCheck { owner_token, .. } => {
+                self.report_remote_create_check(owner_token, Err(error), now_ms)
+            }
             RemoteKind::CreateWrite { owner_token, .. } => self.report_remote_create_write(
                 owner_token,
                 Err(RemoteWriteError::Failed(error)),

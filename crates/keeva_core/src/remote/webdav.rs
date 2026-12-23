@@ -75,6 +75,7 @@ const MAX_METADATA_BYTES: usize = 4 * 1024 * 1024;
 const MAX_XML_DEPTH: usize = 64;
 const MAX_PATH_BYTES: usize = 16 * 1024;
 const PROPFIND_BODY: &[u8] = br#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/></d:prop></d:propfind>"#;
+const PROPFIND_EXISTS_BODY: &[u8] = br#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>"#;
 
 fn decode_segment(segment: &str) -> Result<String, WebDavError> {
     let mut decoded = Vec::with_capacity(segment.len());
@@ -294,19 +295,95 @@ pub fn build_propfind_request(
     Ok(result)
 }
 
-fn strong_version(value: &str) -> Option<RemoteVersion> {
+pub fn build_exists_request(
+    connection: &ConnectionRecord,
+    secret: &WebDavSecret,
+    remote_path: &str,
+) -> Result<HttpRequest, WebDavError> {
+    let normalized = normalize_path(connection, remote_path)?;
+    if normalized.ends_with('/') {
+        return Err(WebDavError::InvalidPath);
+    }
+    let mut result = request(
+        connection,
+        secret,
+        &normalized,
+        HttpMethod::Propfind,
+        Zeroizing::new(PROPFIND_EXISTS_BODY.to_vec()),
+        MAX_METADATA_BYTES,
+        false,
+    )?;
+    result.headers.push(HttpHeader {
+        name: "Depth".into(),
+        value: Zeroizing::new("0".into()),
+    });
+    result.headers.push(HttpHeader {
+        name: "Content-Type".into(),
+        value: Zeroizing::new("application/xml; charset=utf-8".into()),
+    });
+    Ok(result)
+}
+
+pub fn classify_exists_response(response: &HttpResponse) -> Result<bool, WebDavError> {
+    if response.body.len() > MAX_METADATA_BYTES {
+        return Err(WebDavError::TooLarge);
+    }
+    match response.status {
+        404 => Ok(false),
+        200 | 207 => Ok(true),
+        401 | 403 => Err(WebDavError::AuthExpired),
+        500..=599 => Err(WebDavError::NetworkUnavailable),
+        _ => Err(WebDavError::InvalidResponse),
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ParsedEtag<'a> {
+    /// RFC 9110 §8.8.3 quoted strong entity-tag (`"..."`).
+    Quoted(&'a str),
+    /// Non-standard unquoted strong ETag token emitted by some WebDAV servers.
+    /// Echoed verbatim in `If-Match` / `If-None-Match`; never wrapped in quotes.
+    Unquoted(&'a str),
+}
+
+impl<'a> ParsedEtag<'a> {
+    fn as_str(self) -> &'a str {
+        match self {
+            Self::Quoted(value) | Self::Unquoted(value) => value,
+        }
+    }
+}
+
+fn parse_strong_etag(value: &str) -> Option<ParsedEtag<'_>> {
     let bytes = value.as_bytes();
-    if bytes.len() <= 2
-        || bytes.len() > 8 * 1024
-        || bytes.first() != Some(&b'"')
-        || bytes.last() != Some(&b'"')
-        || !bytes[1..bytes.len() - 1]
+    if bytes.is_empty() || bytes.len() > 8 * 1024 {
+        return None;
+    }
+    if bytes.first() == Some(&b'"') || bytes.last() == Some(&b'"') {
+        if bytes.len() <= 2
+            || bytes.first() != Some(&b'"')
+            || bytes.last() != Some(&b'"')
+            || !bytes[1..bytes.len() - 1]
+                .iter()
+                .all(|byte| *byte == 0x21 || (0x23..=0x7e).contains(byte) || *byte >= 0x80)
+        {
+            return None;
+        }
+        return Some(ParsedEtag::Quoted(value));
+    }
+    if value == "*"
+        || (bytes.len() >= 2 && matches!(bytes[0], b'W' | b'w') && bytes[1] == b'/')
+        || !bytes
             .iter()
-            .all(|byte| *byte == 0x21 || (0x23..=0x7e).contains(byte) || *byte >= 0x80)
+            .all(|byte| *byte == 0x21 || ((0x23..=0x7e).contains(byte) && *byte != b','))
     {
         return None;
     }
-    Some(RemoteVersion(value.to_owned()))
+    Some(ParsedEtag::Unquoted(value))
+}
+
+fn strong_version(value: &str) -> Option<RemoteVersion> {
+    parse_strong_etag(value).map(|tag| RemoteVersion(tag.as_str().to_owned()))
 }
 
 pub fn is_strong_version(version: &RemoteVersion) -> bool {
