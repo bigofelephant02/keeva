@@ -563,6 +563,7 @@ class _Phase1MockApi implements RustLibApi {
   @override
   SettingsProjectionView crateApiVaultSettingsProjection() =>
       SettingsProjectionView(
+        unlockLanding: UnlockLandingView.all,
         colorStyle: ColorStyleView.ocean,
         appearanceMode: AppearanceModeView.system,
         surfaceMaterial: SurfaceMaterialView.liquid,

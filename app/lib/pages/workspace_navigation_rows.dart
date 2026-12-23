@@ -165,6 +165,7 @@ class NavigationRow extends StatelessWidget {
     );
     if (!showDisclosureSlot || depth <= kSidebarIndentCap) return content;
     return Stack(
+      alignment: AlignmentDirectional.centerStart,
       children: [
         content,
         PositionedDirectional(

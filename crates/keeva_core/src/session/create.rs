@@ -184,6 +184,10 @@ enum Phase {
         digest: Factors,
         key: Option<BoundKey>,
     },
+    CheckRemoteVault {
+        vault: EncodedVault,
+        key: Option<BoundKey>,
+    },
     WriteRemoteVault {
         claimed: bool,
         digest: Factors,
@@ -229,6 +233,7 @@ impl Phase {
         match self {
             Self::ReadKey { file, .. } => file.reference == reference,
             Self::WriteVault { key, .. }
+            | Self::CheckRemoteVault { key, .. }
             | Self::WriteRemoteVault { key, .. }
             | Self::ReadRemoteVault { key, .. } => key
                 .as_ref()
@@ -264,7 +269,9 @@ impl Phase {
                 return key.into_iter().map(|key| key.file.reference).collect();
             }
             Self::ReadVault { file, key, .. } => return references(&file, key.as_ref()),
-            Self::WriteRemoteVault { key, .. } | Self::ReadRemoteVault { key, .. } => {
+            Self::CheckRemoteVault { key, .. }
+            | Self::WriteRemoteVault { key, .. }
+            | Self::ReadRemoteVault { key, .. } => {
                 return key.into_iter().map(|key| key.file.reference).collect();
             }
             // The verifier still owns the references and releases them on return.
@@ -314,7 +321,8 @@ impl State {
                     false
                 }
             }
-            Phase::WriteRemoteVault { .. }
+            Phase::CheckRemoteVault { .. }
+            | Phase::WriteRemoteVault { .. }
             | Phase::ReadRemoteVault { .. }
             | Phase::VerifyVault { .. } => false,
         };
@@ -775,7 +783,8 @@ impl Core {
             phase @ (Phase::WriteVault { .. } | Phase::ReadVault { .. }) => {
                 self.advance_creation_vault_io(state, op_id, phase, outcome, system_error, reply)
             }
-            Phase::WriteRemoteVault { .. }
+            Phase::CheckRemoteVault { .. }
+            | Phase::WriteRemoteVault { .. }
             | Phase::ReadRemoteVault { .. }
             | Phase::VerifyVault { .. } => {
                 unreachable!("creation receipt checked before advancing")

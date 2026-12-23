@@ -12,14 +12,7 @@ import 'package:keeva/src/rust/api/workspace_save.dart';
 import 'package:keeva/ui/ui.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:material_ui/material_ui.dart'
-    show
-        DecoratedBox,
-        EditableText,
-        FontWeight,
-        Size,
-        SizedBox,
-        Text,
-        TextAlign;
+    show EditableText, FontWeight, Size, SizedBox, Text, TextAlign;
 
 import 'support/library_settings_harness.dart';
 import 'support/structure_fixture.dart';
@@ -407,15 +400,15 @@ void main() {
     final feedback = find
         .ancestor(
           of: find.textContaining('密码库已被其他应用修改'),
-          matching: find.byType(DecoratedBox),
+          matching: find.byType(KNotice),
         )
         .first;
+    final reloadRect = t.getRect(settingsKey('library-settings-reload'));
+    final feedbackRect = t.getRect(feedback);
+    expect(reloadRect.top, greaterThanOrEqualTo(feedbackRect.top));
+    expect(reloadRect.bottom, lessThanOrEqualTo(feedbackRect.bottom));
     expect(
-      t.getRect(settingsKey('library-settings-reload')).top,
-      greaterThan(t.getRect(feedback).bottom),
-    );
-    expect(
-      t.getRect(feedback).top,
+      feedbackRect.top,
       greaterThan(t.getRect(settingsKey('library-settings-recycle')).bottom),
     );
     await tapSettings(t, 'library-settings-reload');

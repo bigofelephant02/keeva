@@ -80,7 +80,6 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('选择已有文件'));
     await t.pumpAndSettle();
-    await tapSettings(t, 'library-credentials-key-file');
     expect(
       t.widget<KFileButton>(settingsKey('library-credentials-key-file')).label,
       'synthetic.keyx',

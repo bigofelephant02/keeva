@@ -312,6 +312,7 @@ BrowsePageView workspacePage({
   bool inRecycle = false,
   int totalEntries = 5,
   int favoriteEntries = 2,
+  int totpEntries = 0,
   bool? showSections,
   RemoveMenuKindView? removeMenu,
 }) => BrowsePageView(
@@ -324,6 +325,7 @@ BrowsePageView workspacePage({
   selectedMatches: selectedMatches,
   totalEntries: totalEntries,
   favoriteEntries: favoriteEntries,
+  totpEntries: totpEntries,
   showSections: showSections ?? (scopeName == null && !inRecycle),
   removeMenu:
       removeMenu ??
@@ -375,6 +377,8 @@ mixin WorkspaceFixtureResponses {
   final totpReads = <(String, String)>[];
   final totpCopies = <(String, String)>[];
   TotpCodeView? Function(String id)? totpReply;
+  List<EntryTotpCodeView> Function(List<String> ids)? totpBatchReply;
+  final totpBatchReads = <(String, List<String>)>[];
   final websiteRequests = <(String, String)>[];
   OpenErrorView? websiteError;
 
@@ -397,6 +401,7 @@ mixin WorkspaceFixtureResponses {
         writeRestriction: workspaceWriteRestriction,
         totalEntries: 5,
         favoriteEntries: 2,
+        totpEntries: 0,
       );
 
   List<DraftGroupView> crateApiWorkspaceWorkspaceDraftGroups({
@@ -469,6 +474,7 @@ mixin WorkspaceFixtureResponses {
       ],
       notes: '发布前核对交接清单。\n核对当班人员。\n更新本周维护时间。\n安排下次演练。',
       tags: const ['团队'],
+      totpOnly: false,
     );
   }
 
@@ -499,6 +505,22 @@ mixin WorkspaceFixtureResponses {
   }) {
     totpReads.add((session, id));
     return totpReply?.call(id);
+  }
+
+  List<EntryTotpCodeView> crateApiTotpWorkspaceReadTotpCodes({
+    required String session,
+    required List<String> ids,
+  }) {
+    totpBatchReads.add((session, List.of(ids)));
+    if (totpBatchReply case final reply?) return reply(ids);
+    final result = <EntryTotpCodeView>[];
+    for (final id in ids) {
+      final code = totpReply?.call(id);
+      if (code != null) {
+        result.add(EntryTotpCodeView(id: id, code: code));
+      }
+    }
+    return result;
   }
 
   CommandResultView crateApiTotpWorkspaceCopyTotp({

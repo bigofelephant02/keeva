@@ -143,12 +143,15 @@ class SettingsDetailPane extends StatelessWidget {
           ? ui.colors.surface.withValues(
               alpha: KStateOpacity.settingsDetailSurface,
             )
-          : Colors.transparent,
+          : ui.colors.container,
       child: Stack(
         fit: StackFit.expand,
         children: [
+          KWindowChrome.titlebarDragBand(context),
           Align(
-            alignment: AlignmentDirectional.topStart,
+            alignment: compact
+                ? AlignmentDirectional.topStart
+                : AlignmentDirectional.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
               child: KScrollUnderBar(
@@ -193,7 +196,6 @@ class SettingsDetailPane extends StatelessWidget {
               ),
             ),
           ),
-          KWindowChrome.titlebarDragBand(context),
         ],
       ),
     );

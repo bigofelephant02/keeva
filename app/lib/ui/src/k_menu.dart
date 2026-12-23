@@ -86,13 +86,25 @@ class _KMenuAnchorState extends State<KMenuAnchor> {
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-    if (widget.adaptiveSheet && compact && widget.controller == null) {
+    final nestedModal = KGlassSurface.isNestedBlur(context);
+    if (widget.adaptiveSheet &&
+        compact &&
+        !nestedModal &&
+        widget.controller == null) {
       return widget.builder(context, _sheetController);
     }
     final ui = KUi.of(context);
     const inset = KControlShared.menuInset;
     final menuWidth =
         widget.outerWidth ?? (widget.width ?? ui.metrics.menuWidth) + 2 * inset;
+    final innerRows = Padding(
+      padding: const EdgeInsets.all(inset),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: widget.menuChildren,
+      ),
+    );
     return MenuAnchor(
       controller: widget.controller,
       clipBehavior: Clip.none,
@@ -114,23 +126,21 @@ class _KMenuAnchorState extends State<KMenuAnchor> {
         side: const WidgetStatePropertyAll(BorderSide.none),
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
         visualDensity: VisualDensity.standard,
-        maximumSize: widget.maxHeight == null
-            ? null
-            : WidgetStatePropertyAll(Size(double.infinity, widget.maxHeight!)),
       ),
       menuChildren: [
         SizedBox(
           width: menuWidth,
           child: KGlassSurface(
             kind: KGlassKind.menu,
-            child: Padding(
-              padding: const EdgeInsets.all(inset),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: widget.menuChildren,
-              ),
-            ),
+            child: widget.maxHeight == null
+                ? innerRows
+                : ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: widget.maxHeight!),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      child: innerRows,
+                    ),
+                  ),
           ),
         ),
       ],
@@ -365,7 +375,8 @@ class _KOptionMenuState<T extends Object> extends State<KOptionMenu<T>> {
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.sizeOf(context).width < KBreakpoint.medium) {
+    if (MediaQuery.sizeOf(context).width < KBreakpoint.medium &&
+        !KGlassSurface.isNestedBlur(context)) {
       return _buildCompactTrigger(context);
     }
     final keys = widget.options.keys.toList();

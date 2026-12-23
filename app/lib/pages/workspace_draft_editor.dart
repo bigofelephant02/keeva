@@ -32,6 +32,7 @@ class WorkspaceDraftEditor extends StatefulWidget {
     this.saveBlock,
     required this.onHistoryChanged,
     this.entry,
+    this.autofocusTitleWhenEmpty = false,
   });
 
   final String session;
@@ -40,6 +41,7 @@ class WorkspaceDraftEditor extends StatefulWidget {
   final List<String> tags;
   final BrowseEntryView? entry;
   final bool compact, single;
+  final bool autofocusTitleWhenEmpty;
   final void Function(DraftView, {bool restoreFocus}) onClose;
   final ValueChanged<FocusNode> onOpenGenerator;
   final Future<void> Function(DraftView) onSave;
@@ -94,6 +96,15 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
     WidgetsBinding.instance.addObserver(this);
     _controller.addListener(_onControllerChanged);
     _notifyHistoryChanged();
+    _maybeAutofocusTitle();
+  }
+
+  void _maybeAutofocusTitle() {
+    if (!widget.autofocusTitleWhenEmpty) return;
+    final title = _controller.titleField?.value?.trim() ?? '';
+    if (title.isEmpty) {
+      _focusAfterFrame(_focus.title);
+    }
   }
 
   @override
@@ -113,6 +124,7 @@ class WorkspaceDraftEditorState extends State<WorkspaceDraftEditor>
       _promptDismissible = false;
       _lastHistoryKey = null;
       _notifyHistoryChanged();
+      _maybeAutofocusTitle();
     } else if (oldWidget.draft != widget.draft ||
         oldWidget.saveBlock != widget.saveBlock ||
         (oldWidget.onHistoryChanged == null) !=

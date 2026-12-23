@@ -699,7 +699,7 @@ void main() {
       expectEdgeToEdge(t, find.byType(KAmbientCanvas), mobileSize, '软键盘解锁页背景');
       final settingsRect = t.getRect(workspaceKey('app-settings'));
       final generatorRect = t.getRect(workspaceKey('app-generator'));
-      final headingRect = t.getRect(find.text('解锁密码库'));
+      final headingRect = t.getRect(find.byKey(const Key('vault-trigger')));
       final passwordRect = t.getRect(find.byKey(const Key('password')));
       final unlockRect = t.getRect(find.byKey(const Key('unlock')));
       expect(settingsRect.top, greaterThanOrEqualTo(mobilePadding.top));

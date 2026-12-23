@@ -141,6 +141,7 @@ class _SettingsPageApi extends Fake implements RustLibApi {
   @override
   WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) =>
       WorkspaceStartView(
+        totpEntries: 0,
         session: session,
         groups: const GroupNodeView(
           id: 'root',
@@ -229,6 +230,34 @@ class _SettingsPageApi extends Fake implements RustLibApi {
   }
 
   @override
+  void crateApiWorkspaceSaveWorkspaceValidateCredentials({
+    required String session,
+    required CredentialChangeView change,
+  }) {
+    if (change.newPassword != change.confirmation) {
+      throw DraftSaveIssueView.credentialConfirmationMismatch;
+    }
+    if (change.newPassword.isEmpty &&
+        change.keyFile == CredentialKeyFileChangeView.keep) {
+      throw DraftSaveIssueView.emptyCredential;
+    }
+    if (change.keyFile == CredentialKeyFileChangeView.replace &&
+        change.pickedReference == null) {
+      throw DraftSaveIssueView.credentialKeyFileFailed;
+    }
+    if (change.currentPassword.isEmpty) {
+      throw DraftSaveIssueView.currentCredentialRequired;
+    }
+  }
+
+  @override
+  Future<CommandResultView>
+  crateApiWorkspaceSaveWorkspacePickCredentialKeyFile({
+    required String session,
+  }) async =>
+      CommandResultView(stateSeq: BigInt.zero, changed: false, events: []);
+
+  @override
   CommandResultView crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile({
     required String session,
     required BigInt reference,
@@ -299,6 +328,7 @@ class _SettingsPageApi extends Fake implements RustLibApi {
 
 SettingsProjectionView _projection({bool canToggleQuickUnlock = false}) =>
     SettingsProjectionView(
+      unlockLanding: UnlockLandingView.all,
       colorStyle: ColorStyleView.ocean,
       appearanceMode: AppearanceModeView.system,
       surfaceMaterial: SurfaceMaterialView.liquid,
@@ -695,6 +725,7 @@ void main() {
             _themed(
               SingleChildScrollView(
                 child: AppearanceSettingsSection(
+                  onUnlockLanding: (_) {},
                   projection: _projection(),
                   compact: compact,
                   busy: false,
@@ -860,8 +891,6 @@ void main() {
         await t.tap(find.text('更换'));
         await t.pumpAndSettle();
 
-        await t.tap(find.byKey(const Key('library-credentials-key-file')));
-        await t.pumpAndSettle();
         final button = t.widget<KFileButton>(
           find.byKey(const Key('library-credentials-key-file')),
         );
@@ -1378,8 +1407,6 @@ void main() {
           await t.pumpAndSettle();
           await t.tap(find.text('选择已有文件'));
           await t.pumpAndSettle();
-          await t.tap(find.byKey(const Key('library-credentials-key-file')));
-          await t.pumpAndSettle();
           expect(credKey.currentState!.hasUnsubmittedInput, isTrue);
           expect(find.text('picked.keyx'), findsOneWidget);
 
@@ -1833,13 +1860,10 @@ void main() {
           await t.tap(find.byKey(const Key('android-autofill-open-settings')));
           await t.pumpAndSettle();
 
-          final feedback = find.byKey(const Key('autofill-settings-feedback'));
-          expect(feedback, findsOneWidget);
+          final toast = find.byType(KStatusToast);
+          expect(toast, findsOneWidget);
           expect(
-            find.descendant(
-              of: feedback,
-              matching: find.text('无法打开，请在系统设置中开启'),
-            ),
+            find.descendant(of: toast, matching: find.text('无法打开，请在系统设置中开启')),
             findsOneWidget,
           );
           final button = t.widget<KButton>(
@@ -1848,10 +1872,15 @@ void main() {
           expect(button.busy, isFalse);
           expect(button.onPressed, isNotNull);
 
+          // Dismiss the transient toast before retrying.
+          await t.tap(find.byKey(const Key('k-toast-close')));
+          await t.pumpAndSettle();
+          expect(toast, findsNothing);
+
           openResult = true;
           await t.tap(find.byKey(const Key('android-autofill-open-settings')));
           await t.pumpAndSettle();
-          expect(feedback, findsNothing);
+          expect(toast, findsNothing);
         },
         variant: TargetPlatformVariant.only(TargetPlatform.android),
       );

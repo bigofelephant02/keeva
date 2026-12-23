@@ -144,6 +144,32 @@ impl Core {
         })
     }
 
+    pub(in crate::session) fn queue_remote_create_check(
+        &self,
+        state: &mut State,
+        owner_token: Token,
+        target: &create::RemoteCreateDestination,
+    ) -> Result<Reply, RemoteError> {
+        let connection = self
+            .local_data
+            .get()
+            .ok_or(RemoteError::NotStarted)?
+            .connections
+            .get(&target.connection_id)
+            .ok_or(RemoteError::NotFound)?;
+        if connection.kind != ConnectionKind::WebDav || connection.kind != target.kind {
+            return Err(RemoteError::InvalidConnection);
+        }
+        self.queue_remote(
+            state,
+            connection,
+            RemoteKind::CreateCheck {
+                owner_token,
+                path: target.path.clone(),
+            },
+        )
+    }
+
     pub(in crate::session) fn queue_remote_create_write(
         &self,
         state: &mut State,
@@ -341,6 +367,7 @@ impl Core {
             if !state.access.started || state.access.stopped {
                 return Err(RemoteError::NotStarted);
             }
+            state.revoke_background_restore(Some(connection_id));
             if connection.kind == ConnectionKind::WebDav
                 && state.connections.remote.connection_is_active(connection_id)
             {

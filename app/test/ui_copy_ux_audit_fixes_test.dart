@@ -148,6 +148,7 @@ class _AuditTestApi extends WorkspaceDraftFixture {
     final base = super.crateApiVaultSettingsProjection();
     if (!useBlockReasonOverride) return base;
     return SettingsProjectionView(
+      unlockLanding: UnlockLandingView.all,
       colorStyle: base.colorStyle,
       appearanceMode: base.appearanceMode,
       surfaceMaterial: base.surfaceMaterial,
@@ -492,9 +493,6 @@ void main() {
         );
         await t.pumpAndSettle();
         await t.tap(find.text('更换'));
-        await t.pumpAndSettle();
-
-        await t.tap(find.byKey(const Key('library-credentials-key-file')));
         await t.pumpAndSettle();
 
         await t.tap(find.byKey(const Key('library-credentials-save')));

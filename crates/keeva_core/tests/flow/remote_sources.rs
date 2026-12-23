@@ -416,37 +416,39 @@ fn offline_cache_rejects_vault_mutations_and_old_write_claims() {
     assert!(
         fixture.core.preview_draft_totp_manual(
             session,
-            &revision,
+            Some(&revision),
             Zeroizing::new("JBSWY3DPEHPK3PXP".into()),
             0
         ) == Err(draft::TotpSetupError::ReadOnly)
     );
     assert!(
-        fixture.core.begin_draft_totp_pick_image(session, &revision)
+        fixture
+            .core
+            .begin_draft_totp_pick_image(session, Some(&revision))
             == Err(draft::TotpSetupError::ReadOnly)
     );
     assert!(
         fixture
             .core
-            .begin_draft_totp_clipboard_image(session, &revision)
+            .begin_draft_totp_clipboard_image(session, Some(&revision))
             == Err(draft::TotpSetupError::ReadOnly)
     );
     assert!(
         fixture
             .core
-            .begin_draft_totp_screen_capture(session, &revision, None)
+            .begin_draft_totp_screen_capture(session, Some(&revision), None)
             == Err(draft::TotpSetupError::ReadOnly)
     );
     assert!(
         fixture
             .core
-            .begin_draft_totp_photo_image(session, &revision)
+            .begin_draft_totp_photo_image(session, Some(&revision))
             == Err(draft::TotpSetupError::ReadOnly)
     );
     assert!(
         fixture
             .core
-            .begin_draft_totp_camera_image(session, &revision)
+            .begin_draft_totp_camera_image(session, Some(&revision))
             == Err(draft::TotpSetupError::ReadOnly)
     );
     assert!(fixture.core.request_draft_save(session, &revision) == Err(save::Error::Unavailable));
@@ -1905,7 +1907,7 @@ fn webdav_core_online_password_unlock_caches_only_authenticated_ciphertext() {
 #[test]
 fn webdav_core_missing_or_weak_etag_unlocks_read_only() {
     use keeva_core::AccessIntent;
-    for etag in [None, Some("W/\"v1\"")] {
+    for etag in [None, Some("W/\"v1\""), Some("w/v1")] {
         let (mut fixture, http, connection) = online_fixture();
         let bytes = super::support::synthetic_vault();
         http.push(Ok(http_response(200, etag, &bytes)));
@@ -1925,16 +1927,142 @@ fn webdav_core_missing_or_weak_etag_unlocks_read_only() {
         let events = http.drive(&fixture.core, &mut fixture.platform, reply, 101);
         assert!(events.contains(&Event::Unlocked));
         assert_eq!(http.count(keeva_core::HttpMethod::Get), 1);
-        assert!(
-            fixture
-                .core
-                .workspace_start(101)
-                .unwrap()
-                .write_restriction
-                .is_some(),
-            "missing or weak ETag must not authorize a safe save"
+        assert_eq!(
+            fixture.core.workspace_start(101).unwrap().write_restriction,
+            Some(keeva_core::workspace::WriteRestriction::SafePublicationUnavailable),
+            "missing or weak ETag must report SafePublicationUnavailable"
         );
     }
+}
+
+#[test]
+fn webdav_unquoted_strong_etag_supports_conditional_get_and_safe_save() {
+    use keeva_core::{AccessIntent, HttpMethod, save};
+
+    let v1 = "vFB2XpS-Rb6gyRaG-w9Fjw";
+    let v2 = "hvGFJEyj-7WVtkaOACdLiw";
+    let (mut fixture, http, connection) = online_fixture();
+    let original = super::support::synthetic_vault();
+    http.push(Ok(http_response(200, Some(v1), &original)));
+    let reply = fixture
+        .core
+        .open_remote_vault(remote_selection(&connection), 100)
+        .unwrap();
+    http.drive(&fixture.core, &mut fixture.platform, reply, 100);
+    let id = fixture.core.access_view().target.unwrap().id;
+    let reply = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        101,
+    );
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 101);
+    assert!(events.contains(&Event::Unlocked));
+    assert!(
+        fixture
+            .core
+            .workspace_start(101)
+            .unwrap()
+            .write_restriction
+            .is_none()
+    );
+
+    // Restart and confirm conditional GET echoes verbatim unquoted ETag.
+    fixture.run(fixture.core.shutdown());
+    fixture.core = Core::with_config(fixture.config.clone());
+    http.push(Ok(http_response(304, Some(v1), b"")));
+    let started = fixture.core.start(fixture.dir.path().to_owned());
+    http.drive(&fixture.core, &mut fixture.platform, started, 110);
+    let req = http.last_request().unwrap();
+    assert_eq!(req.method, HttpMethod::Get);
+    assert_eq!(req.header("If-None-Match"), Some(v1));
+    let unlock = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id,
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        111,
+    );
+    let events = http.drive(&fixture.core, &mut fixture.platform, unlock, 111);
+    assert!(events.contains(&Event::Unlocked));
+    let start = fixture.core.workspace_start(111).unwrap();
+    assert!(start.write_restriction.is_none());
+
+    // Edit and save: PUT must echo verbatim unquoted If-Match, never quoted.
+    let revision = remote_edit(&fixture.core, &start.session);
+    http.push(Ok(http_response(200, Some(v1), &original)));
+    let save_reply = fixture
+        .core
+        .request_draft_save(&start.session, &revision)
+        .unwrap();
+    let get = next_http(&mut fixture, save_reply);
+    let after_get = http.run_task(&fixture.core, get, 112).unwrap();
+    let put = next_http(&mut fixture, after_get);
+    assert!(put.mutating);
+    http.push(Ok(http_response(204, None, b"")));
+    let after_put = http.run_task(&fixture.core, put, 113).unwrap();
+    let put_req = http.last_request().unwrap();
+    assert_eq!(put_req.method, HttpMethod::Put);
+    assert_eq!(put_req.header("If-Match"), Some(v1));
+    let candidate = put_req.body;
+    http.push(Ok(http_response(200, Some(v2), &candidate)));
+    let events = http.drive(&fixture.core, &mut fixture.platform, after_put, 114);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::Save(save::Event::Saved { .. })))
+    );
+    assert!(
+        fixture
+            .core
+            .workspace_start(114)
+            .unwrap()
+            .write_restriction
+            .is_none()
+    );
+
+    // Stale unquoted If-Match returning 412 surfaces conflict cleanly.
+    let revision2 = {
+        use keeva_core::{draft, workspace::Scope};
+        let row = super::support::entries(&fixture.core, &start.session, &Scope::All)
+            .unwrap()
+            .remove(0);
+        let draft = fixture
+            .core
+            .begin_draft(&start.session, draft::Target::Existing(row.id))
+            .unwrap();
+        fixture
+            .core
+            .update_draft(
+                &start.session,
+                &draft.revision,
+                1,
+                draft::Change::SetValue {
+                    field: keepass::db::fields::TITLE.into(),
+                    value: Zeroizing::new("Synthetic conflict title".into()),
+                    edit_group: None,
+                },
+            )
+            .unwrap()
+            .revision
+    };
+    http.push(Ok(http_response(200, Some(v2), &candidate)));
+    let save2 = fixture
+        .core
+        .request_draft_save(&start.session, &revision2)
+        .unwrap();
+    let get2 = next_http(&mut fixture, save2);
+    let after_get2 = http.run_task(&fixture.core, get2, 115).unwrap();
+    let put2 = next_http(&mut fixture, after_get2);
+    http.push(Ok(http_response(412, None, b"")));
+    let after_put2 = http.run_task(&fixture.core, put2, 116).unwrap();
+    let put2_req = http.last_request().unwrap();
+    assert_eq!(put2_req.header("If-Match"), Some(v2));
+    assert!(after_put2.events.iter().any(|event| matches!(
+        event,
+        Event::Save(save::Event::Failed(save::Error::ExternalModification))
+    )));
 }
 
 fn next_http(fixture: &mut Fixture, mut reply: keeva_core::Reply) -> keeva_core::HttpTaskSpec {
@@ -6953,4 +7081,301 @@ fn quick_unlock_on_remote_vault_prefetches_in_parallel_and_coalesces() {
         assert!(events.contains(&Event::Unlocked));
         assert_eq!(http.count(HttpMethod::Get), 2); // 1 from initial open + 1 coalesced GET
     }
+}
+
+#[test]
+fn unavailable_remote_startup_restore_is_non_blocking_and_allows_recovery_actions() {
+    use keeva_core::remote::cache::{CacheMetadata, RemoteCacheStore};
+    use keeva_core::{AccessActionKind, AccessPhase, HttpMethod, UnavailableReason, VaultSource};
+
+    fn drain_effects_collecting_http(
+        fixture: &mut Fixture,
+        reply: keeva_core::Reply,
+        now_ms: u64,
+    ) -> Vec<keeva_core::HttpTaskSpec> {
+        let mut effects = std::collections::VecDeque::from(reply.effects);
+        let mut http_tasks = reply.http_tasks;
+        while let Some(effect) = effects.pop_front() {
+            if let (Some(outcome), _) =
+                super::support::run_effect(&fixture.core, &mut fixture.platform, effect)
+            {
+                let next = fixture.core.report(outcome, now_ms);
+                effects.extend(next.effects);
+                http_tasks.extend(next.http_tasks);
+            }
+        }
+        http_tasks
+    }
+
+    fn restart_unavailable_webdav(
+        reason: &str,
+        with_cache: bool,
+    ) -> (Fixture, super::support::FakeHttp, String, String, Vec<u8>) {
+        let (mut fixture, http, connection) = online_fixture();
+        let bytes = super::support::synthetic_vault();
+        http.push(Ok(http_response(200, Some("\"v1\""), &bytes)));
+        let opened = fixture
+            .core
+            .open_remote_vault(remote_selection(&connection), 100)
+            .unwrap();
+        let events = http.drive(&fixture.core, &mut fixture.platform, opened, 100);
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, Event::RemoteVaultOpened { .. }))
+        );
+        let vault_id = fixture.core.access_view().target.unwrap().id;
+        let path = fixture.dir.path().join("access-v2.json");
+        let mut catalog: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        catalog["vaults"][0]["unavailable_reason"] = serde_json::json!(reason);
+        std::fs::write(&path, serde_json::to_vec(&catalog).unwrap()).unwrap();
+        if with_cache {
+            let cache = RemoteCacheStore::load(fixture.dir.path().to_owned());
+            cache
+                .put(
+                    &CacheMetadata {
+                        vault_id: vault_id.clone(),
+                        source: VaultSource::WebDav {
+                            connection_id: connection.clone(),
+                            remote_path: "/dav/synthetic.kdbx".into(),
+                        },
+                        remote_version: None,
+                        updated_at_ms: 101,
+                    },
+                    &bytes,
+                )
+                .unwrap();
+        }
+        fixture.core = Core::with_config(fixture.config.clone());
+        (
+            fixture,
+            super::support::FakeHttp::default(),
+            connection,
+            vault_id,
+            bytes,
+        )
+    }
+
+    // 1. NetworkUnavailable vault starts in Locked with recovery and offline cache enabled.
+    {
+        let (mut fixture, http, _connection, vault_id, _bytes) =
+            restart_unavailable_webdav("network_unavailable", true);
+        let start = fixture.core.start(fixture.dir.path().into());
+        let view = fixture.core.access_view();
+        assert_eq!(view.phase, AccessPhase::Locked);
+        assert_eq!(
+            view.recovery.as_ref().map(|r| r.reason),
+            Some(UnavailableReason::NetworkUnavailable)
+        );
+        assert!(view.actions.iter().any(|a| {
+            a.kind == AccessActionKind::OpenOfflineCache
+                && a.enabled
+                && a.id.as_deref() == Some(vault_id.as_str())
+        }));
+
+        // Silent background restore failing with the same reason does not emit a duplicate issue.
+        let pending_http = drain_effects_collecting_http(&mut fixture, start, 200);
+        assert_eq!(pending_http.len(), 1);
+        http.push(Err(keeva_core::http::HttpWireFailure::BeforeSend {
+            kind: keeva_core::http::HttpError::Timeout,
+            detail: None,
+        }));
+        let next = http
+            .run_task(&fixture.core, pending_http.into_iter().next().unwrap(), 201)
+            .unwrap();
+        let _ = http.drive(&fixture.core, &mut fixture.platform, next, 201);
+        let after = fixture.core.access_view();
+        assert_eq!(after.phase, AccessPhase::Locked);
+        assert_eq!(
+            after.target.unwrap().unavailable_reason,
+            Some(UnavailableReason::NetworkUnavailable)
+        );
+        assert_eq!(after.issue, None);
+    }
+
+    // 2. browse_remote_folder succeeds while startup restore is pending and revokes it.
+    {
+        let (mut fixture, http, connection, _vault_id, _bytes) =
+            restart_unavailable_webdav("network_unavailable", false);
+        let start = fixture.core.start(fixture.dir.path().into());
+        let pending_http = drain_effects_collecting_http(&mut fixture, start, 300);
+        assert_eq!(pending_http.len(), 1);
+
+        let browse = fixture
+            .core
+            .browse_remote_folder(&connection, "/")
+            .expect("browse must not fail with Busy during background startup restore");
+        assert!(!browse.effects.is_empty());
+
+        let stale = http
+            .run_task(&fixture.core, pending_http.into_iter().next().unwrap(), 301)
+            .unwrap();
+        assert!(
+            stale.effects.is_empty() && stale.events.is_empty() && stale.http_tasks.is_empty(),
+            "revoked background restore must not emit follow-up work"
+        );
+        assert_eq!(
+            http.count(HttpMethod::Get),
+            0,
+            "revoked background restore must not send HTTP"
+        );
+        assert_eq!(fixture.core.access_view().phase, AccessPhase::Locked);
+    }
+
+    // 3. update_webdav_credentials succeeds while AuthExpired startup restore is pending.
+    {
+        let (mut fixture, http, connection, _vault_id, _bytes) =
+            restart_unavailable_webdav("auth_expired", false);
+        let start = fixture.core.start(fixture.dir.path().into());
+        let pending_http = drain_effects_collecting_http(&mut fixture, start, 400);
+        assert_eq!(pending_http.len(), 1);
+
+        let update = fixture
+            .core
+            .update_webdav_credentials(
+                &connection,
+                Zeroizing::new("synthetic-updated-user".into()),
+                Zeroizing::new("synthetic-updated-password".into()),
+            )
+            .expect("credential update must not fail with Busy during background restore");
+        assert!(!update.effects.is_empty());
+
+        let stale = http
+            .run_task(&fixture.core, pending_http.into_iter().next().unwrap(), 401)
+            .unwrap();
+        assert!(
+            stale.effects.is_empty() && stale.events.is_empty() && stale.http_tasks.is_empty(),
+            "revoked background restore must not emit follow-up work"
+        );
+        assert_eq!(
+            http.count(HttpMethod::Get),
+            0,
+            "revoked background restore must not send HTTP"
+        );
+    }
+
+    // 4. open_offline_cache succeeds while startup restore is pending; late failure does not clobber it.
+    {
+        let (mut fixture, http, _connection, vault_id, _bytes) =
+            restart_unavailable_webdav("network_unavailable", true);
+        let start = fixture.core.start(fixture.dir.path().into());
+        let pending_http = drain_effects_collecting_http(&mut fixture, start, 500);
+        assert_eq!(pending_http.len(), 1);
+
+        let offline = fixture
+            .core
+            .open_offline_cache(&vault_id, 501)
+            .expect("offline cache must open during pending background restore");
+        let _ = http.drive(&fixture.core, &mut fixture.platform, offline, 501);
+        assert_eq!(fixture.core.access_view().phase, AccessPhase::Locked);
+        assert_eq!(
+            fixture
+                .core
+                .access_view()
+                .target
+                .unwrap()
+                .unavailable_reason,
+            None
+        );
+
+        http.push(Err(keeva_core::http::HttpWireFailure::BeforeSend {
+            kind: keeva_core::http::HttpError::Network,
+            detail: None,
+        }));
+        let late = http
+            .run_task(&fixture.core, pending_http.into_iter().next().unwrap(), 502)
+            .unwrap();
+        let _ = http.drive(&fixture.core, &mut fixture.platform, late, 502);
+        let after = fixture.core.access_view();
+        assert_eq!(after.target.unwrap().unavailable_reason, None);
+        assert_eq!(after.issue, None);
+    }
+
+    // 5. Background restore succeeding after recovery clears unavailable_reason and enables unlock.
+    {
+        let (mut fixture, http, _connection, vault_id, bytes) =
+            restart_unavailable_webdav("network_unavailable", false);
+        let start = fixture.core.start(fixture.dir.path().into());
+        let pending_http = drain_effects_collecting_http(&mut fixture, start, 600);
+        assert_eq!(pending_http.len(), 1);
+
+        http.push(Ok(http_response(200, Some("\"v2\""), &bytes)));
+        let next = http
+            .run_task(&fixture.core, pending_http.into_iter().next().unwrap(), 601)
+            .unwrap();
+        let _ = http.drive(&fixture.core, &mut fixture.platform, next, 601);
+        let after = fixture.core.access_view();
+        assert_eq!(after.phase, AccessPhase::Locked);
+        assert_eq!(after.target.unwrap().unavailable_reason, None);
+        assert!(after.actions.iter().any(|a| {
+            a.kind == AccessActionKind::UnlockWithPassword
+                && a.enabled
+                && a.id.as_deref() == Some(vault_id.as_str())
+        }));
+    }
+}
+
+#[test]
+fn cancelled_quick_unlock_revokes_remote_prefetch_without_running_http() {
+    use keeva_core::{AccessIntent, AccessPhase};
+    use keeva_platform::{KeychainError, Outcome};
+
+    let (mut fixture, http, connection) = online_fixture();
+    let bytes = super::support::synthetic_vault();
+    http.push(Ok(http_response(200, Some("\"v1\""), &bytes)));
+    let opened = fixture
+        .core
+        .open_remote_vault(remote_selection(&connection), 100)
+        .unwrap();
+    let _ = http.drive(&fixture.core, &mut fixture.platform, opened, 100);
+    let vault_id = fixture.core.access_view().target.unwrap().id;
+    let (events, _) = fixture.unlock(&vault_id, super::support::PASSWORD);
+    assert!(events.contains(&Event::Unlocked));
+    fixture.run(fixture.core.set_quick_unlock(&vault_id, true, 101));
+    fixture.run(fixture.core.lock());
+
+    let quick = fixture
+        .core
+        .submit_access_at(AccessIntent::QuickUnlock(vault_id), 200);
+    assert_eq!(fixture.core.access_view().phase, AccessPhase::Unlocking);
+    let mut effects = quick.effects.into_iter();
+    let bio_effect = effects.next().unwrap();
+    let remote_cred_effect = effects.next().unwrap();
+    let Effect::KeychainGet {
+        token: bio_token,
+        interactive: true,
+        ..
+    } = bio_effect
+    else {
+        panic!("expected interactive biometric KeychainGet");
+    };
+    assert!(matches!(
+        remote_cred_effect,
+        Effect::KeychainGet {
+            interactive: false,
+            ..
+        }
+    ));
+
+    // User cancels biometric prompt before remote credential read completes.
+    let cancel_reply = fixture.core.report(
+        Outcome::KeychainRead {
+            token: bio_token,
+            result: Err(KeychainError::Cancelled),
+        },
+        201,
+    );
+    assert!(cancel_reply.http_tasks.is_empty());
+    assert_eq!(fixture.core.access_view().phase, AccessPhase::Locked);
+
+    // Executing the already-queued silent KeychainGet must not emit any HTTP task.
+    let (cred_outcome, _) =
+        super::support::run_effect(&fixture.core, &mut fixture.platform, remote_cred_effect);
+    let cred_reply = fixture.core.report(cred_outcome.unwrap(), 202);
+    assert!(
+        cred_reply.http_tasks.is_empty(),
+        "cancelled quick unlock must revoke its remote prefetch before HTTP runs"
+    );
+    assert_eq!(fixture.core.access_view().phase, AccessPhase::Locked);
 }

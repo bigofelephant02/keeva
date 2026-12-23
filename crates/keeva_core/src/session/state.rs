@@ -176,6 +176,7 @@ pub(in crate::session) struct Unlocked {
     pub(super) pending_import: Option<transfer::PendingImport>,
     pub(super) pending_vault_export: Option<transfer::PendingVaultExport>,
     pub(super) browse_index: Option<workspace::BrowseIndex>,
+    pub(super) active_scope: workspace::Scope,
     /// Identifies this immutable read model. If writes are added, they must advance
     /// the token under the state lock before replacing the visible KDBX snapshot.
     pub(super) snapshot: Token,

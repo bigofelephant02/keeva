@@ -388,7 +388,7 @@ class KSelectRow<T extends Object> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final valueLabel = options[value]!;
+    final valueLabel = options[value] ?? '';
     final view = MediaQuery.of(context);
     final useSheet = view.size.width < KBreakpoint.medium;
     final optionsHeight =
@@ -409,7 +409,7 @@ class KSelectRow<T extends Object> extends StatelessWidget {
           padding: compact ? EdgeInsets.zero : ui.settingsRowPadding,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final triggerStyle = compact
+              final triggerStyle = (compact || useSheet)
                   ? KSelectionTriggerStyle.compactField
                   : KSelectionTriggerStyle.field;
               final enabled = onChanged != null;

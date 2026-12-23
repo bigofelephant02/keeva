@@ -86,6 +86,7 @@ class _StructureFixture extends WorkspaceStructureFixture {
       removeMenu: RemoveMenuKindView.deletePermanently,
     );
     return BrowsePageView(
+      totpEntries: 0,
       groups: [for (final group in page.groups) withPermGroup(group)],
       entries: [
         for (final entry in page.entries)

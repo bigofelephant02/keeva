@@ -88,6 +88,26 @@ impl Core {
         key: Option<BoundKey>,
         reply: &mut Reply,
     ) -> Option<Phase> {
+        if target.kind == ConnectionKind::WebDav {
+            return match self.queue_remote_create_check(state, token, target) {
+                Ok(remote_reply) => {
+                    reply.append(remote_reply);
+                    Some(Phase::CheckRemoteVault { vault, key })
+                }
+                Err(error) => {
+                    reply.events.push(failure(
+                        super::super::remote::open_error(error),
+                        key.as_ref().map(BoundKey::saved),
+                    ));
+                    self.release_access_refs(
+                        state,
+                        key.into_iter().map(|key| key.file.reference).collect(),
+                        reply,
+                    );
+                    None
+                }
+            };
+        }
         let ciphertext_hash = Sha256::digest(&vault.bytes).into();
         match self.queue_remote_create_write(state, token, target, vault.bytes) {
             Ok(remote_reply) => {
@@ -112,6 +132,84 @@ impl Core {
                 None
             }
         }
+    }
+
+    pub(in crate::session) fn report_remote_create_check(
+        &self,
+        token: Token,
+        result: Result<bool, RemoteError>,
+        _now_ms: u64,
+    ) -> Reply {
+        self.with(|state| {
+            let mut reply = Reply::default();
+            let Some(mut create) = state.creation.take_if(|create| {
+                create.token == token
+                    && create.epoch == state.epoch
+                    && matches!(create.phase, Phase::CheckRemoteVault { .. })
+            }) else {
+                return reply;
+            };
+            state.tokens.remove(token);
+            let Phase::CheckRemoteVault { vault, key } = create.phase else {
+                unreachable!()
+            };
+            let target = create
+                .remote
+                .as_ref()
+                .filter(|remote| remote.kind == ConnectionKind::WebDav);
+            match (target, result) {
+                (Some(target), Ok(false)) => {
+                    let ciphertext_hash = Sha256::digest(&vault.bytes).into();
+                    let next_token = state.tokens.issue(TokenOwner::Create);
+                    match self.queue_remote_create_write(state, next_token, target, vault.bytes) {
+                        Ok(remote_reply) => {
+                            reply.append(remote_reply);
+                            create.token = next_token;
+                            create.phase = Phase::WriteRemoteVault {
+                                claimed: false,
+                                digest: vault.digest,
+                                ciphertext_hash,
+                                key,
+                            };
+                            state.creation = Some(create);
+                            return reply;
+                        }
+                        Err(error) => {
+                            state.tokens.remove(next_token);
+                            reply.events.push(failure(
+                                super::super::remote::open_error(error),
+                                key.as_ref().map(BoundKey::saved),
+                            ));
+                        }
+                    }
+                }
+                (Some(_), Ok(true)) => {
+                    reply.events.push(failure(
+                        OpenError::AlreadyExists,
+                        key.as_ref().map(BoundKey::saved),
+                    ));
+                }
+                (Some(_), Err(error)) => {
+                    reply.events.push(failure(
+                        super::super::remote::open_error(error),
+                        key.as_ref().map(BoundKey::saved),
+                    ));
+                }
+                (None, _) => {
+                    reply.events.push(failure(
+                        OpenError::Unsupported,
+                        key.as_ref().map(BoundKey::saved),
+                    ));
+                }
+            }
+            state.connections.remote.finish_create_connection();
+            self.release_access_refs(
+                state,
+                key.into_iter().map(|key| key.file.reference).collect(),
+                &mut reply,
+            );
+            reply
+        })
     }
 
     pub(in crate::session) fn report_remote_create_write(

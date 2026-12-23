@@ -4,7 +4,6 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
-import '../src/rust/api/workspace.dart';
 import '../src/rust/api/workspace_structure.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
@@ -16,6 +15,7 @@ import 'workspace_media_requests.dart';
 import 'workspace_navigation.dart';
 import 'workspace_reader_media.dart';
 import 'workspace_structure.dart';
+import 'workspace_totp_setup.dart';
 
 Widget buildWorkspaceShortcutsAndPopScope({
   required WorkspaceController controller,
@@ -41,6 +41,8 @@ Widget buildWorkspaceShortcutsAndPopScope({
           LogicalKeyboardKey.escape,
         ): controller.generatorOpen
             ? () => controller.closeGenerator(compact: compact)
+            : controller.totpSetupOpen
+            ? () => controller.closeTotpSetup()
             : readerMedia != null
             ? onCloseReaderMedia
             : controller.tagSheet
@@ -62,6 +64,8 @@ Widget buildWorkspaceShortcutsAndPopScope({
         if (popped) return;
         if (controller.generatorOpen) {
           controller.closeGenerator(compact: compact);
+        } else if (controller.totpSetupOpen) {
+          controller.closeTotpSetup();
         } else if (readerMedia != null) {
           if (historyPanelKey.currentState?.backToVersions() != true) {
             onCloseReaderMedia();
@@ -88,11 +92,9 @@ Widget buildWorkspaceBannerColumn({
   required WorkspaceController controller,
   required Widget workspaceStack,
 }) {
-  final offlineCache =
-      controller.start?.writeRestriction == WriteRestrictionView.offlineCache;
   final block = controller.saveBlock;
   final showSaveBlock = block != null && controller.draft == null;
-  final hasBanner = showSaveBlock || offlineCache;
+  final hasBanner = showSaveBlock;
   final chrome = KWindowChrome.directionalPaddingOf(context);
   return LayoutBuilder(
     builder: (context, viewport) => Column(
@@ -106,45 +108,28 @@ Widget buildWorkspaceBannerColumn({
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (offlineCache)
-                    Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                        KSpace.md + chrome.start,
-                        KWindowChrome.topBarSpacing(
-                          context,
-                          fallback: KSpace.md,
-                        ),
-                        KSpace.md + chrome.end,
-                        0,
-                      ),
-                      child: const KOfflineCacheBanner(
-                        key: Key('offline-banner'),
-                      ),
+                  if (chrome.top > 0)
+                    SizedBox(
+                      height: chrome.top,
+                      child: const KWindowDragArea(),
                     ),
-                  if (showSaveBlock) ...[
-                    if (chrome.top > 0)
-                      SizedBox(
-                        height: chrome.top,
-                        child: const KWindowDragArea(),
-                      ),
-                    Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                        KSpace.md + chrome.start,
-                        KWindowChrome.topBarSpacing(
-                              context,
-                              fallback: KSpace.md,
-                            ) -
-                            chrome.top,
-                        KSpace.md + chrome.end,
-                        0,
-                      ),
-                      child: SaveBlockBanner(
-                        kind: block,
-                        onReload: () => unawaited(controller.reloadLatest()),
-                        busy: controller.reloading,
-                      ),
+                  Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      KSpace.md + chrome.start,
+                      KWindowChrome.topBarSpacing(
+                            context,
+                            fallback: KSpace.md,
+                          ) -
+                          chrome.top,
+                      KSpace.md + chrome.end,
+                      0,
                     ),
-                  ],
+                    child: SaveBlockBanner(
+                      kind: block,
+                      onReload: () => unawaited(controller.reloadLatest()),
+                      busy: controller.reloading,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -305,6 +290,20 @@ Widget buildWorkspaceOverlayStack({
           compact: compact,
           editorKey: editorKey,
         ),
+      if (controller.totpSetupOpen && controller.activeSession != null) ...[
+        KModalScrim(
+          semanticsLabel: '关闭添加验证码',
+          onDismiss: () => controller.closeTotpSetup(),
+        ),
+        TotpSetupDialog(
+          session: controller.activeSession!,
+          revision: null,
+          host: host,
+          hasTotp: false,
+          onApplied: controller.openDraftFromTotp,
+          onClose: () => controller.closeTotpSetup(),
+        ),
+      ],
       if (controller.tagSheet) ...[
         KModalScrim(
           semanticsLabel: '关闭标签筛选',

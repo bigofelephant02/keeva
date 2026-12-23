@@ -19,16 +19,17 @@ class TotpSetupDialog extends StatefulWidget {
     required this.revision,
     required this.host,
     required this.hasTotp,
-    required this.nextOperation,
+    this.nextOperation,
     required this.onApplied,
     required this.onClose,
     this.now,
   });
 
-  final String session, revision;
+  final String session;
+  final String? revision;
   final EffectHost host;
   final bool hasTotp;
-  final BigInt Function() nextOperation;
+  final BigInt Function()? nextOperation;
   final ValueChanged<DraftView> onApplied;
   final VoidCallback onClose;
   final DateTime Function()? now;
@@ -49,10 +50,15 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
   TotpSetupErrorView? _persistentError;
   TotpSetupSourceView? _lastSource;
   String? _inputError;
+  String? _inlineError;
   VoidCallback? _releaseDrop;
   FocusNode? _sourceFocus;
   int _flight = 0;
-  bool _busy = false, _manual = false, _closed = false, _disposed = false;
+  bool _busy = false,
+      _manual = false,
+      _revealManual = false,
+      _closed = false,
+      _disposed = false;
 
   bool get _desktop => usesDesktopWindows(Theme.of(context).platform);
   bool get _canRead =>
@@ -122,6 +128,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     _busy = false;
     _persistentError = null;
     _inputError = null;
+    _inlineError = null;
     _input.clear();
     if (manual != null) _manual = manual;
   }
@@ -168,12 +175,12 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     KStatusToast.dismiss(context);
   }
 
-  void _showErrorToast(String message) {
+  void _showInlineError(String message) {
     if (!mounted || _closed) return;
-    KStatusToast.show(context, message, tone: KToastTone.error);
+    setState(() => _inlineError = message);
   }
 
-  bool _owns(int flight, String revision) =>
+  bool _owns(int flight, String? revision) =>
       mounted && !_closed && flight == _flight && revision == widget.revision;
 
   void _startRead() {
@@ -182,9 +189,11 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     setState(() {
       _busy = true;
       _manual = false;
+      _revealManual = false;
       _preview = null;
       _persistentError = null;
       _inputError = null;
+      _inlineError = null;
       _input.clear();
     });
   }
@@ -229,7 +238,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
   Future<void> _consumeRun(
     Future<List<EventView>> task,
     int flight,
-    String revision,
+    String? revision,
     TotpSetupSourceView source,
   ) async {
     try {
@@ -257,7 +266,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
   void _beginSource(
     TotpSetupSourceView source,
     FocusNode focus,
-    CommandResultView Function(String session, String revision) api,
+    CommandResultView Function(String session, String? revision) api,
   ) => _read(() => api(widget.session, widget.revision), source, focus);
 
   void _pickImage() => _beginSource(
@@ -349,6 +358,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
       _preview = preview;
       _persistentError = null;
       _inputError = null;
+      _inlineError = null;
     });
     _countdown.restart(preview.validUntilMs.toInt());
     if (focusConfirm) {
@@ -370,12 +380,14 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
       _preview = null;
       _persistentError = persistent ? error : null;
       _inputError = manualInvalid ? totpSetupErrorText(error, source) : null;
+      _inlineError = (!persistent && !manualInvalid)
+          ? totpSetupErrorText(error, source)
+          : null;
       _manual = manualInvalid;
     });
     if (manualInvalid) {
       _focus.input.requestFocus();
     } else if (!persistent) {
-      _showErrorToast(totpSetupErrorText(error, source));
       _restoreSourceFocus();
     }
   }
@@ -407,12 +419,18 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     final preview = _preview;
     if (_closed || _busy || preview == null) return;
     try {
-      final draft = workspaceConfirmDraftTotpCandidate(
-        session: widget.session,
-        revision: widget.revision,
-        operation: widget.nextOperation(),
-        candidate: preview.candidate,
-      );
+      final revision = widget.revision;
+      final draft = revision == null
+          ? workspaceBeginDraftFromTotpCandidate(
+              session: widget.session,
+              candidate: preview.candidate,
+            )
+          : workspaceConfirmDraftTotpCandidate(
+              session: widget.session,
+              revision: revision,
+              operation: widget.nextOperation!(),
+              candidate: preview.candidate,
+            );
       // Confirmation consumed the candidate. Disposing must not cancel a new run.
       _closed = true;
       _flight += 1;
@@ -422,7 +440,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
       _releaseDrop = null;
       _dismissToast();
       widget.onApplied(draft);
-      widget.onClose();
+      if (revision != null) widget.onClose();
     } on DraftIssueView catch (error) {
       if (error.kind == DraftIssueKindView.stale) {
         _fail(TotpSetupErrorView.staleRevision, preview.source);
@@ -434,7 +452,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
           _preview = null;
           _busy = false;
         });
-        _showErrorToast(draftIssueText(error.kind));
+        _showInlineError(draftIssueText(error.kind));
       }
     } on TotpSetupErrorView catch (error) {
       _fail(error, preview.source);
@@ -447,12 +465,14 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     desktop: _desktop,
     busy: _busy,
     manual: _manual,
+    revealManual: _revealManual,
     canRead: _canRead,
     preview: _preview,
     countdown: _countdown,
     persistentError: _persistentError,
     lastSource: _lastSource,
     inputError: _inputError,
+    inlineError: _inlineError,
     inputController: _input,
     inputFocus: _focus.input,
     confirmFocus: _focus.confirm,
@@ -478,6 +498,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     onConfirm: _confirm,
     onPreviewManual: _previewManual,
     onManualInputChanged: () => setState(() => _inputError = null),
+    onToggleRevealManual: () => setState(() => _revealManual = !_revealManual),
     onCancelRead: _cancelRead,
   );
 }

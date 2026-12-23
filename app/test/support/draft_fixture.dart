@@ -40,31 +40,33 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
         ({
           TotpSetupSourceView source,
           String session,
-          String revision,
+          String? revision,
           int? displayId,
         })
       >[];
   final totpManualRequests =
-      <({String session, String revision, String input})>[];
+      <({String session, String? revision, String input})>[];
   final totpConfirmations =
       <
         ({String session, String revision, BigInt operation, BigInt candidate})
       >[];
   final totpRefreshes =
-      <({String session, String revision, BigInt candidate})>[];
+      <({String session, String? revision, BigInt candidate})>[];
   final totpCancellations = <String>[];
+  final totpNewDraftConfirmations = <({String session, BigInt candidate})>[];
   final totpOrder = <String>[];
   final totpDrops = <({String handle, DropContextView? context})>[];
   CommandResultView Function(TotpSetupSourceView)? totpRequest;
   TotpPreviewView Function()? totpManualPreview;
   TotpPreviewView Function(BigInt)? totpRefresh;
   DraftView Function(BigInt)? totpConfirmation;
+  DraftView Function(BigInt)? totpNewDraftConfirmation;
   CommandResultView Function(DropContextView?)? totpDrop;
 
   CommandResultView _beginTotp(
     TotpSetupSourceView source,
     String session,
-    String revision, {
+    String? revision, {
     int? displayId,
   }) {
     totpOrder.add('begin/${source.name}');
@@ -80,20 +82,20 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   @override
   CommandResultView crateApiWorkspaceDraftWorkspaceBeginDraftTotpPickImage({
     required String session,
-    required String revision,
+    String? revision,
   }) => _beginTotp(TotpSetupSourceView.pickImage, session, revision);
 
   @override
   CommandResultView
   crateApiWorkspaceDraftWorkspaceBeginDraftTotpClipboardImage({
     required String session,
-    required String revision,
+    String? revision,
   }) => _beginTotp(TotpSetupSourceView.clipboardImage, session, revision);
 
   @override
   CommandResultView crateApiWorkspaceDraftWorkspaceBeginDraftTotpScreenCapture({
     required String session,
-    required String revision,
+    String? revision,
     int? displayId,
   }) => _beginTotp(
     TotpSetupSourceView.screenCapture,
@@ -105,19 +107,19 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   @override
   CommandResultView crateApiWorkspaceDraftWorkspaceBeginDraftTotpPhotoImage({
     required String session,
-    required String revision,
+    String? revision,
   }) => _beginTotp(TotpSetupSourceView.photoImage, session, revision);
 
   @override
   CommandResultView crateApiWorkspaceDraftWorkspaceBeginDraftTotpCameraImage({
     required String session,
-    required String revision,
+    String? revision,
   }) => _beginTotp(TotpSetupSourceView.cameraImage, session, revision);
 
   @override
   TotpPreviewView crateApiWorkspaceDraftWorkspacePreviewDraftTotpManual({
     required String session,
-    required String revision,
+    String? revision,
     required String input,
   }) {
     totpManualRequests.add((
@@ -131,7 +133,7 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   @override
   TotpPreviewView crateApiWorkspaceDraftWorkspaceRefreshDraftTotpPreview({
     required String session,
-    required String revision,
+    String? revision,
     required BigInt candidate,
   }) {
     totpRefreshes.add((
@@ -140,6 +142,18 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
       candidate: candidate,
     ));
     return totpRefresh?.call(candidate) ?? totpPreview(candidate: candidate);
+  }
+
+  @override
+  DraftView crateApiWorkspaceDraftWorkspaceBeginDraftFromTotpCandidate({
+    required String session,
+    required BigInt candidate,
+  }) {
+    totpNewDraftConfirmations.add((session: session, candidate: candidate));
+    final draft = totpNewDraftConfirmation?.call(candidate);
+    if (draft == null) throw StateError('No totpNewDraftConfirmation stub');
+    current = draft;
+    return draft;
   }
 
   @override

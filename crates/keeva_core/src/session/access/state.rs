@@ -341,6 +341,41 @@ impl State {
         }
     }
 
+    pub(in crate::session) fn revoke_background_restore(&mut self, connection_id: Option<&str>) {
+        let mut revoked_owner_tokens = std::collections::HashSet::new();
+        self.access.inflight.retain(|token, job| {
+            let matches = job.is_background_restore()
+                && connection_id.is_none_or(|id| {
+                    job.file
+                        .as_ref()
+                        .and_then(|file| file.source.connection_id())
+                        == Some(id)
+                });
+            if matches {
+                self.tokens.remove(*token);
+                revoked_owner_tokens.insert(*token);
+            }
+            !matches
+        });
+        self.access.reading.retain(|token, read| {
+            let matches = read.background_restore
+                && connection_id.is_none_or(|id| read.source.connection_id() == Some(id));
+            if matches {
+                revoked_owner_tokens.insert(*token);
+            }
+            !matches
+        });
+        if !revoked_owner_tokens.is_empty() {
+            let removed_http = self
+                .connections
+                .remote
+                .cancel_access_reads(&revoked_owner_tokens, &mut self.tokens);
+            for http_token in removed_http {
+                self.connections.active_http_tasks.remove(&http_token);
+            }
+        }
+    }
+
     pub(in crate::session) fn revoke_access(&mut self) {
         self.access.inflight.retain(|token, job| {
             let keep = job

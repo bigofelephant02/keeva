@@ -67,6 +67,7 @@ void showShellEventToast(
   EventView event, {
   required bool remoteTaskOpen,
   required bool showCopyToast,
+  bool showingRecovery = false,
 }) {
   switch (event) {
     case EventView_ClipboardCopied(
@@ -112,7 +113,11 @@ void showShellEventToast(
         tone: KToastTone.error,
       );
     case EventView_ConnectionFailed(:final error):
-      if (!remoteTaskOpen) {
+      final redundantWithRecovery =
+          showingRecovery &&
+          (error == RemoteErrorView.networkUnavailable ||
+              error == RemoteErrorView.authExpired);
+      if (!remoteTaskOpen && !redundantWithRecovery) {
         showToast(context, remoteErrorText(error), tone: KToastTone.error);
       }
     case EventView_RemoteBrowseFailed(:final error):

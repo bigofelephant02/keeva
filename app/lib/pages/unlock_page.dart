@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show FutureOr, unawaited;
 
 import '../src/rust/api/access.dart';
 
@@ -30,7 +30,7 @@ class UnlockPage extends StatefulWidget {
   });
 
   final AccessView view;
-  final ValueChanged<AccessIntent> onIntent;
+  final FutureOr<void> Function(AccessIntent) onIntent;
   final VoidCallback onCreate;
   final VoidCallback? onRemoteSources;
   final ValueChanged<String>? onReauthorizeWebdav;
@@ -59,16 +59,45 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   RecoveryActionKindView? _busyRecoveryAction;
   bool _autoQuickCheckScheduled = false;
   bool _autoQuickRequestInFlight = false;
+  bool _submittingUnlock = false;
+  int _unlockSubmitGen = 0;
 
   String? get _selected => widget.view.target?.id;
   List<VaultSummary> get _recent => widget.view.recent;
   bool get _restoring => widget.view.phase == AccessPhase.restoring;
   bool get _busy =>
+      _submittingUnlock ||
       widget.view.phase == AccessPhase.unlocking ||
       widget.view.phase == AccessPhase.checking;
 
   void _send(AccessIntentKind kind, {String? id, String? secret}) =>
-      widget.onIntent(AccessIntent(kind: kind, id: id, secret: secret));
+      _dispatchIntent(AccessIntent(kind: kind, id: id, secret: secret));
+
+  void _dispatchIntent(AccessIntent intent) {
+    final isUnlock =
+        intent.kind == AccessIntentKind.unlockWithPassword ||
+        intent.kind == AccessIntentKind.quickUnlock;
+    if (!isUnlock) {
+      widget.onIntent(intent);
+      return;
+    }
+    final gen = ++_unlockSubmitGen;
+    final pending = widget.onIntent(intent);
+    if (pending is Future) {
+      if (!_submittingUnlock && mounted) {
+        setState(() => _submittingUnlock = true);
+      } else {
+        _submittingUnlock = true;
+      }
+      unawaited(
+        pending.whenComplete(() {
+          if (mounted && _unlockSubmitGen == gen && _submittingUnlock) {
+            setState(() => _submittingUnlock = false);
+          }
+        }),
+      );
+    }
+  }
 
   AccessAction? _action(AccessIntentKind kind, String? id) {
     for (final action in widget.view.actions) {
@@ -193,7 +222,16 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     super.didUpdateWidget(oldWidget);
     _scheduleAutoQuickUnlockCheck();
     final changedTarget = oldWidget.view.target?.id != _selected;
+    final finished =
+        oldWidget.view.phase == AccessPhase.unlocking &&
+        widget.view.phase == AccessPhase.locked;
     final issue = widget.view.issue;
+    if (changedTarget ||
+        widget.view.phase == AccessPhase.unlocked ||
+        finished) {
+      _submittingUnlock = false;
+      _unlockSubmitGen++;
+    }
     if (changedTarget) {
       _password.clear();
       _revealPassword = false;
@@ -208,9 +246,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     }
     final nextIssue =
         issue != null && oldWidget.view.issue?.serial != issue.serial;
-    final finished =
-        oldWidget.view.phase == AccessPhase.unlocking &&
-        widget.view.phase == AccessPhase.locked;
     final changedAccess =
         oldWidget.view.target?.unavailableReason !=
         widget.view.target?.unavailableReason;
@@ -296,17 +331,34 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   }
 
   void _unlock() {
-    if (_action(AccessIntentKind.unlockWithPassword, _selected)?.enabled !=
-        true) {
+    if (_busy ||
+        _action(AccessIntentKind.unlockWithPassword, _selected)?.enabled !=
+            true) {
       return;
     }
     final text = _password.text;
     _password.clear();
-    setState(() {
-      _revealPassword = false;
-      _editedSinceIssue = null;
-    });
-    _send(AccessIntentKind.unlockWithPassword, id: _selected, secret: text);
+    _revealPassword = false;
+    _editedSinceIssue = null;
+    final intent = AccessIntent(
+      kind: AccessIntentKind.unlockWithPassword,
+      id: _selected,
+      secret: text,
+    );
+    final gen = ++_unlockSubmitGen;
+    final pending = widget.onIntent(intent);
+    if (pending is Future) {
+      setState(() => _submittingUnlock = true);
+      unawaited(
+        pending.whenComplete(() {
+          if (mounted && _unlockSubmitGen == gen && _submittingUnlock) {
+            setState(() => _submittingUnlock = false);
+          }
+        }),
+      );
+    } else {
+      setState(() {});
+    }
   }
 
   final _introStack = GlobalKey();
@@ -352,24 +404,16 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         }
       });
     }
-    return LayoutBuilder(
-      builder: (context, box) => AnimatedBuilder(
-        animation: _intro ?? const AlwaysStoppedAnimation<double>(1),
-        child: _restoring ? null : RepaintBoundary(child: _access(context)),
-        builder: (context, access) => _buildAnimatedStack(
-          context,
-          box,
-          access,
-          splash: splash,
-          still: still,
-        ),
-      ),
+    return AnimatedBuilder(
+      animation: _intro ?? const AlwaysStoppedAnimation<double>(1),
+      child: _restoring ? null : RepaintBoundary(child: _access(context)),
+      builder: (context, access) =>
+          _buildAnimatedStack(context, access, splash: splash, still: still),
     );
   }
 
   Widget _buildAnimatedStack(
     BuildContext context,
-    BoxConstraints box,
     Widget? access, {
     required bool splash,
     required bool still,
@@ -420,15 +464,26 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             ),
           ),
         if (!done)
-          UnlockSplashMark(
-            box: box,
-            formLogoKey: _formLogo,
-            fly: fly,
-            still: still,
-            stackKey: _introStack,
-            riseOffset: riseOffset,
-            skipSplashFade:
-                Theme.of(context).platform == TargetPlatform.android,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: LayoutBuilder(
+                builder: (context, box) => Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    UnlockSplashMark(
+                      box: box,
+                      formLogoKey: _formLogo,
+                      fly: fly,
+                      still: still,
+                      stackKey: _introStack,
+                      riseOffset: riseOffset,
+                      skipSplashFade:
+                          Theme.of(context).platform == TargetPlatform.android,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
       ],
     );
@@ -500,13 +555,8 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         : null;
     final unavailableReason = recovery?.reason ?? current?.unavailableReason;
     final unavailable = current != null && unavailableReason != null;
-    final title = switch (current) {
-      null => 'Keeva',
-      _ when unavailable => unavailableCopy(unavailableReason).heading,
-      _ => '解锁密码库',
-    };
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-    final keyboardOpen = View.of(context).viewInsets.bottom > 0;
+    final keyboardOpen = KAmbientCanvas.viewInsetsBottomOf(context) > 0;
     return KAccessStage(
       reserveKeyboardToast: true,
       reserveTopAction: ui.touch,
@@ -515,35 +565,33 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AccessHeading(
-            title: title,
+            title: current == null ? 'Keeva' : null,
             markKey: _formLogo,
             showMark: _introDone(context),
           ),
           if (current == null)
             ..._buildWelcomeChildren()
-          else if (unavailable) ...[
-            const SizedBox(height: KSpace.md),
+          else ...[
+            SizedBox(height: compact ? KSpace.md : KSpace.formAction),
             _buildPicker(current),
             SizedBox(height: compact && keyboardOpen ? KSpace.md : KSpace.xl),
-            AccessRecoveryCard(
-              target: current,
-              recovery: recovery,
-              busy: _busy,
-              busyAction: _busyRecoveryAction,
-              onOpenOther: _openSource,
-              onIntent: widget.onIntent,
-              onReauthorizeWebdav: widget.onReauthorizeWebdav,
-              onRecoveryAction: (kind) {
-                if (_busyRecoveryAction != kind) {
-                  setState(() => _busyRecoveryAction = kind);
-                }
-              },
-            ),
-          ] else ...[
-            const SizedBox(height: KSpace.md),
-            _buildPicker(current),
-            SizedBox(height: compact && keyboardOpen ? KSpace.md : KSpace.xl),
-            _buildUnlockForm(current, compact, passwordError, keyFileError),
+            if (unavailable)
+              AccessRecoveryCard(
+                target: current,
+                recovery: recovery,
+                busy: _busy,
+                busyAction: _busyRecoveryAction,
+                onOpenOther: _openSource,
+                onIntent: widget.onIntent,
+                onReauthorizeWebdav: widget.onReauthorizeWebdav,
+                onRecoveryAction: (kind) {
+                  if (_busyRecoveryAction != kind) {
+                    setState(() => _busyRecoveryAction = kind);
+                  }
+                },
+              )
+            else
+              _buildUnlockForm(current, compact, passwordError, keyFileError),
           ],
         ],
       ),
@@ -579,7 +627,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     keyFileError: keyFileError,
     quickUnlockAction: _action(AccessIntentKind.quickUnlock, current.id),
     biometric: widget.view.biometric,
-    onIntent: widget.onIntent,
+    onIntent: _dispatchIntent,
   );
 
   @override

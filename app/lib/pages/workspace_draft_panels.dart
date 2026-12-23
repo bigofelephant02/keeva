@@ -515,7 +515,7 @@ class DraftRelatedRow extends StatelessWidget {
                             maxWidth: constraints.maxWidth / 2,
                           ),
                           child: Text(
-                            detail!,
+                            detail ?? '',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: ui.style(

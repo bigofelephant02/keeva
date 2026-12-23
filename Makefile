@@ -44,7 +44,7 @@ endif
 DESKTOP := app
 MACOS_TARGET ?= 15.0
 
-.PHONY: quick check check-arch check-rust check-rust-android check-desktop check-tokens check-ui test test-rust test-interop test-desktop test-swift test-windows test-linux sync-macos-signing build-rust build-rust-windows build-rust-linux build-macos build-macos-release build-windows build-windows-release build-linux build-linux-release build-rust-android build-android build-android-release test-android test-ui test-ui-windows test-ui-linux shots showcase tokens frb
+.PHONY: quick check check-arch check-rust check-rust-android check-desktop check-tokens check-ui test test-rust test-interop test-desktop test-swift test-windows test-linux sync-macos-signing build-rust build-rust-windows build-rust-linux build-macos build-macos-release build-windows build-windows-release build-linux build-linux-release build-rust-android build-android build-android-release test-android test-ui test-ui-windows test-ui-linux shots showcase tokens icons frb
 
 # 迭代：与 check 相同，范围很小，全量检查即可。
 quick: check
@@ -131,6 +131,10 @@ test-extension: build-extension
 # 由设计稿重新生成 Flutter 颜色 token。
 tokens:
 	$(PYTHON) -B tools/gen_tokens.py
+
+# 由 design/keeva_icon.svg 重新生成各平台应用图标与品牌标志。
+icons:
+	$(PYTHON) -B tools/generate_app_icons.py
 
 # 改了 facade 的 api 后重新生成 FRB 绑定，并按 rustfmt / dart format 规范化。
 frb:

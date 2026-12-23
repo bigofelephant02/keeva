@@ -69,10 +69,11 @@ mapRemoteSubmitError(
         toastIsError: true,
       );
     case RemoteSubmitErrorView_Remote(:final error):
+      final toast = transientToast(error);
       return (
-        error: error,
+        error: toast == null ? error : null,
         dropboxDisabled: false,
-        toastMessage: transientToast(error),
+        toastMessage: toast,
         toastIsError: true,
       );
     case RemoteSubmitErrorView_AccessIssue(
@@ -94,10 +95,11 @@ mapRemoteSubmitError(
       }
       if (unavailableReason != null) {
         final mapped = remoteErrorForUnavailable(reason: unavailableReason);
+        final toast = transientToast(mapped);
         return (
-          error: mapped,
+          error: toast == null ? mapped : null,
           dropboxDisabled: false,
-          toastMessage: transientToast(mapped),
+          toastMessage: toast,
           toastIsError: true,
         );
       }

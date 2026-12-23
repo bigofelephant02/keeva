@@ -13,13 +13,13 @@ import 'package:keeva/pages/app_settings_coordinator.dart';
 import 'package:keeva/pages/autofill_settings.dart';
 import 'package:keeva/pages/diagnostics_settings.dart';
 import 'package:keeva/pages/draft_editor_controller.dart';
-import 'package:keeva/pages/draft_save_feedback.dart';
 import 'package:keeva/pages/remote_settings.dart';
 import 'package:keeva/pages/shared/entry_visuals.dart';
 import 'package:keeva/pages/shared/settings_feedback.dart';
 import 'package:keeva/pages/shared/totp_preview_card.dart';
 import 'package:keeva/pages/workspace_draft_editor.dart';
 import 'package:keeva/pages/workspace_draft_fields.dart';
+import 'package:keeva/pages/workspace_library_credential_bridge.dart';
 import 'package:keeva/pages/workspace_library_credentials.dart';
 import 'package:keeva/pages/workspace_library_settings.dart';
 import 'package:keeva/pages/workspace_totp_setup.dart';
@@ -49,6 +49,7 @@ class _Phase1MockApi implements RustLibApi {
   );
 
   SettingsProjectionView settings = const SettingsProjectionView(
+    unlockLanding: UnlockLandingView.all,
     colorStyle: ColorStyleView.ocean,
     appearanceMode: AppearanceModeView.system,
     surfaceMaterial: SurfaceMaterialView.liquid,
@@ -170,6 +171,7 @@ class _Phase1MockApi implements RustLibApi {
 
   void reset() {
     settings = const SettingsProjectionView(
+      unlockLanding: UnlockLandingView.all,
       colorStyle: ColorStyleView.ocean,
       appearanceMode: AppearanceModeView.system,
       surfaceMaterial: SurfaceMaterialView.liquid,
@@ -388,14 +390,14 @@ class _Phase1MockApi implements RustLibApi {
   @override
   TotpPreviewView crateApiWorkspaceDraftWorkspacePreviewDraftTotpManual({
     required String session,
-    required String revision,
+    String? revision,
     required String input,
   }) => totpManualPreview!;
 
   @override
   TotpPreviewView crateApiWorkspaceDraftWorkspaceRefreshDraftTotpPreview({
     required String session,
-    required String revision,
+    String? revision,
     required BigInt candidate,
   }) => totpManualPreview!;
 
@@ -591,6 +593,7 @@ class _Phase1MockApi implements RustLibApi {
   @override
   WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) =>
       const WorkspaceStartView(
+        totpEntries: 0,
         session: 's-1',
         groups: GroupNodeView(
           id: 'root',
@@ -636,6 +639,7 @@ class _Phase1MockApi implements RustLibApi {
     bool? lockOnScreenSleep,
     ClipboardTimeoutView? clipboardTimeout,
   }) => SettingsProjectionView(
+    unlockLanding: UnlockLandingView.all,
     colorStyle: colorStyle ?? settings.colorStyle,
     appearanceMode: appearanceMode ?? settings.appearanceMode,
     surfaceMaterial: surfaceMaterial ?? settings.surfaceMaterial,
@@ -786,6 +790,7 @@ void main() {
         );
 
         api.settings = const SettingsProjectionView(
+          unlockLanding: UnlockLandingView.all,
           colorStyle: ColorStyleView.ocean,
           appearanceMode: AppearanceModeView.system,
           surfaceMaterial: SurfaceMaterialView.liquid,
@@ -1045,10 +1050,8 @@ void main() {
         await t.pumpAndSettle();
         expect(api.autofillRevokeCalls, ['client-a-1234']);
         expect(busyHistory.last, isFalse);
-        expect(
-          find.byKey(const Key('autofill-settings-feedback')),
-          findsOneWidget,
-        );
+        expect(find.byType(KStatusToast), findsOneWidget);
+        expect(find.text('更新自动填充设置失败'), findsOneWidget);
 
         // Unmount while autofillSetEnabled is pending does not throw.
         final unmountCompleter = Completer<CommandResultView>();
@@ -1509,9 +1512,8 @@ void main() {
         expect(api.parseCountCalls, contains('25'));
         expect(api.previewedEdits.last.historyMaxItems, 25);
 
-        // Standalone LibraryCredentialsForm uses shared LibraryKeyFilePolicy & preflight validation.
+        // Standalone LibraryCredentialsForm uses shared LibraryKeyFilePolicy & live preflight validation.
         final credKey = GlobalKey<LibraryCredentialsFormState>();
-        String? reportedIssue;
         DraftSaveIssueView? nextPreflightError =
             DraftSaveIssueView.credentialConfirmationMismatch;
         await t.pumpWidget(
@@ -1525,10 +1527,10 @@ void main() {
                   enabled: true,
                   verifying: false,
                   existingKeyFileName: null,
-                  onStateChanged:
-                      ({required bool busy, required String? issue}) {
-                        reportedIssue = issue;
-                      },
+                  onStateChanged: ({
+                    required bool busy,
+                    required String? issue,
+                  }) {},
                   onPickKeyFile: () async => null,
                   onGenerateKeyFile: () async => null,
                   onReleaseKeyFile: (_) async {},
@@ -1550,10 +1552,7 @@ void main() {
                             pickedReference: pickedReference,
                           ),
                         ));
-                        if (nextPreflightError case final err?) {
-                          return draftSaveIssueText(err);
-                        }
-                        return null;
+                        return nextPreflightError;
                       },
                   onSubmit: ({
                     required String currentPassword,
@@ -1571,12 +1570,12 @@ void main() {
         );
         await t.pumpAndSettle();
 
-        // Save button is NOT blocked by UI empty/mismatch checks when policy=keep.
+        // Save button is disabled whenever preflight validation fails.
         final saveButton = find.byKey(const Key('library-credentials-save'));
-        expect(t.widget<KButton>(saveButton).onPressed, isNotNull);
+        expect(t.widget<KButton>(saveButton).onPressed, isNull);
         expect(credKey.currentState!.hasUnsubmittedInput, isFalse);
 
-        // Preflight rejection shows Core issue directly WITHOUT opening confirmation dialog.
+        // Typing mismatched confirmation displays Core issue inline without tapping save.
         await t.enterText(
           find.descendant(
             of: find.byKey(const Key('library-new-password')),
@@ -1584,19 +1583,23 @@ void main() {
           ),
           'synthetic-new',
         );
+        await t.enterText(
+          find.descendant(
+            of: find.byKey(const Key('library-confirm-password')),
+            matching: find.byType(EditableText),
+          ),
+          'synthetic-mismatch',
+        );
         await t.pumpAndSettle();
         expect(credKey.currentState!.hasUnsubmittedInput, isTrue);
-
-        await t.tap(saveButton);
-        await t.pumpAndSettle();
-        expect(api.credentialValidations, hasLength(1));
+        expect(api.credentialValidations, isNotEmpty);
+        expect(t.widget<KButton>(saveButton).onPressed, isNull);
         expect(find.byType(KConfirmation), findsNothing);
-        expect(reportedIssue, '两次输入的新主密码不一致，请重新输入');
+        expect(find.text('两次输入的新主密码不一致，请重新输入'), findsOneWidget);
 
-        // When preflight passes, confirmation dialog appears and submits to Core.
+        // When preflight passes, save button enables, confirmation dialog appears, and submits to Core.
         nextPreflightError = null;
         var submittedCount = 0;
-        // Re-tap save with valid preflight (button stays enabled without UI mismatch lock).
         await t.pumpWidget(
           MaterialApp(
             theme: keevaTheme(brightness: Brightness.light),
@@ -1608,10 +1611,10 @@ void main() {
                   enabled: true,
                   verifying: false,
                   existingKeyFileName: null,
-                  onStateChanged:
-                      ({required bool busy, required String? issue}) {
-                        reportedIssue = issue;
-                      },
+                  onStateChanged: ({
+                    required bool busy,
+                    required String? issue,
+                  }) {},
                   onPickKeyFile: () async => null,
                   onGenerateKeyFile: () async => null,
                   onReleaseKeyFile: (_) async {},
@@ -1678,13 +1681,105 @@ void main() {
           ),
         );
         await t.pumpAndSettle();
-        await t.tap(find.byKey(const Key('library-credentials-save')));
+        await t.enterText(
+          find.descendant(
+            of: find.byKey(const Key('library-confirm-password')),
+            matching: find.byType(EditableText),
+          ),
+          'synthetic-mismatch',
+        );
         await t.pumpAndSettle();
-        expect(api.credentialValidations, hasLength(1));
-        expect(api.credentialValidations.single.$1, 's-cred');
+        expect(api.credentialValidations, isNotEmpty);
+        expect(api.credentialValidations.last.$1, 's-cred');
         expect(api.credentialChanges, isEmpty);
+        expect(
+          t
+              .widget<KButton>(
+                find.byKey(const Key('library-credentials-save')),
+              )
+              .onPressed,
+          isNull,
+        );
         expect(find.byType(KConfirmation), findsNothing);
         expect(find.text('两次输入的新主密码不一致，请重新输入'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'LibraryCredentialBridge.selectKeyFile awaits delayed Future results',
+      (t) async {
+        final host = EffectHost(
+          const PlatformChannel(),
+          observeSystemEvents: false,
+        );
+        addTearDown(host.dispose);
+        BuildContext? captured;
+        await t.pumpWidget(
+          MaterialApp(
+            theme: keevaTheme(brightness: Brightness.light),
+            home: Builder(
+              builder: (context) {
+                captured = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+        final bridge = LibraryCredentialBridge(
+          host: host,
+          session: 's-cred',
+          isMounted: () => true,
+          onRefresh: () {},
+          toastContext: () => captured!,
+        );
+
+        final pickedCompleter = Completer<CommandResultView>();
+        final pickedFuture = bridge.selectKeyFile(pickedCompleter.future);
+        pickedCompleter.complete(
+          CommandResultView(
+            stateSeq: BigInt.from(1),
+            changed: false,
+            events: [
+              EventView.save(
+                event: SaveEventView.credentialKeyFilePicked(
+                  selection: CredentialKeyFileSelectionView(
+                    reference: BigInt.from(77),
+                    displayName: 'synthetic.keyx',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+        final picked = await pickedFuture;
+        expect(picked, isNotNull);
+        expect(picked!.reference, BigInt.from(77));
+        expect(picked.name, 'synthetic.keyx');
+
+        final failedCompleter = Completer<CommandResultView>();
+        final failedFuture = bridge.selectKeyFile(failedCompleter.future);
+        failedCompleter.complete(
+          CommandResultView(
+            stateSeq: BigInt.from(2),
+            changed: false,
+            events: const [
+              EventView.save(
+                event: SaveEventView.credentialKeyFileFailed(
+                  issue: DraftSaveIssueView.credentialSameFile,
+                ),
+              ),
+            ],
+          ),
+        );
+        await expectLater(
+          failedFuture,
+          throwsA(DraftSaveIssueView.credentialSameFile),
+        );
+
+        final cancelCompleter = Completer<CommandResultView>();
+        final cancelFuture = bridge.selectKeyFile(cancelCompleter.future);
+        cancelCompleter.complete(_Phase1MockApi.emptyReply);
+        expect(await cancelFuture, isNull);
       },
     );
   });
@@ -1857,6 +1952,7 @@ void main() {
             autoQuickUnlockReady: false,
           );
           api.settings = const SettingsProjectionView(
+            unlockLanding: UnlockLandingView.all,
             colorStyle: ColorStyleView.ocean,
             appearanceMode: AppearanceModeView.system,
             surfaceMaterial: SurfaceMaterialView.liquid,

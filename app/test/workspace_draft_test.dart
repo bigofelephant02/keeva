@@ -47,6 +47,7 @@ class _OrderedFieldsFixture extends WorkspaceDraftFixture {
     final root = customRoot;
     if (root == null) return start;
     return WorkspaceStartView(
+      totpEntries: 0,
       session: start.session,
       groups: root,
       recycleGroups: start.recycleGroups,
@@ -75,6 +76,7 @@ class _OrderedFieldsFixture extends WorkspaceDraftFixture {
     );
     if (!withCustomFields) return detail;
     return EntryDetailView(
+      totpOnly: false,
       id: detail.id,
       fields: [
         ...detail.fields.take(4),
@@ -677,6 +679,7 @@ void main() {
     api.saveReply = (_) async {
       id = 'old-session/${api.current!.draftId}';
       api.savedEntry = EntryDetailView(
+        totpOnly: false,
         id: id!,
         fields: const [],
         tags: const [],
@@ -1024,6 +1027,7 @@ void main() {
       color: ui.colors.onSurfaceVariant,
     );
     expect(t.widget<Text>(notes).style, fieldLabel);
+    await tapWorkspace(t, 'draft-field-menu-Notes');
     await tapWorkspace(t, 'draft-remove-Notes');
     final removed = inside(
       workspaceKey('draft-removed-Notes'),
@@ -1395,7 +1399,17 @@ void main() {
       );
       await tapWorkspace(t, trigger);
       expect(find.text(title), findsOneWidget);
-      expect(find.widgetWithText(KButton, '取消').hitTestable(), findsOneWidget);
+      if (trigger == 'workspace-draft-totp') {
+        expect(
+          workspaceKey('workspace-totp-close').hitTestable(),
+          findsOneWidget,
+        );
+      } else {
+        expect(
+          find.widgetWithText(KButton, '取消').hitTestable(),
+          findsOneWidget,
+        );
+      }
       await t.tapAt(const Offset(2, 2));
       await t.pumpAndSettle();
       expect(find.text(title), findsNothing);
@@ -1613,6 +1627,7 @@ void main() {
     api.browseReply = (call) {
       if (call.scope.value != 'work') return workspacePage();
       return BrowsePageView(
+        totpEntries: 0,
         groups: const [],
         entries: [
           for (var i = 0; i < 85; i++)
@@ -1727,6 +1742,7 @@ void main() {
       removeMenu: RemoveMenuKindView.moveToRecycle,
     );
     api.browseReply = (_) => BrowsePageView(
+      totpEntries: 0,
       inRecycle: false,
       groups: const [],
       entries: const [

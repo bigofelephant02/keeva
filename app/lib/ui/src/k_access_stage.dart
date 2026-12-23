@@ -28,7 +28,7 @@ class KAccessStage extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-    final keyboardOpen = View.of(context).viewInsets.bottom > 0;
+    final keyboardOpen = KAmbientCanvas.viewInsetsBottomOf(context) > 0;
     final chrome = KWindowChrome.paddingOf(context);
     final keyboardToast = reserveKeyboardToast && ui.touch && keyboardOpen;
     final bottomSafe = keyboardToast
@@ -62,6 +62,7 @@ class KAccessStage extends StatelessWidget {
             ),
           );
           return SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.fromLTRB(
               chrome.left + horizontal,
               topPad,

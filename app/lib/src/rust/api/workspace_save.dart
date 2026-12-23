@@ -145,12 +145,13 @@ Future<CommandResultView> workspaceRetryCredentialsReadback({
       reference: reference,
     );
 
-CommandResultView workspacePickCredentialKeyFile({required String session}) =>
-    RustLib.instance.api.crateApiWorkspaceSaveWorkspacePickCredentialKeyFile(
-      session: session,
-    );
+Future<CommandResultView> workspacePickCredentialKeyFile({
+  required String session,
+}) => RustLib.instance.api.crateApiWorkspaceSaveWorkspacePickCredentialKeyFile(
+  session: session,
+);
 
-CommandResultView workspaceGenerateCredentialKeyFile({
+Future<CommandResultView> workspaceGenerateCredentialKeyFile({
   required String session,
 }) => RustLib.instance.api
     .crateApiWorkspaceSaveWorkspaceGenerateCredentialKeyFile(session: session);
@@ -277,6 +278,7 @@ enum DraftSaveIssueView {
   invalidHistoryLimit,
   confirmationRequired,
   emptyCredential,
+  currentCredentialRequired,
   credentialTooLong,
   credentialConfirmationMismatch,
   currentCredentialRejected,

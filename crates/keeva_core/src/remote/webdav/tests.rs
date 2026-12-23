@@ -131,17 +131,42 @@ fn conditional_get_only_sends_exact_strong_versions() {
         build_conditional_get_request(&connection, &secret(), "synthetic.kdbx", None).unwrap(),
         unconditional
     );
+    for valid in [
+        "synthetic",
+        "vFB2XpS-Rb6gyRaG-w9Fjw",
+        "\"synthetic-etag\\opaque\"",
+    ] {
+        let version = RemoteVersion(valid.into());
+        assert!(is_strong_version(&version));
+        let request =
+            build_conditional_get_request(&connection, &secret(), "synthetic.kdbx", Some(&version))
+                .unwrap();
+        assert_eq!(header(&request, "If-None-Match"), Some(valid));
+    }
     for invalid in [
         "W/\"synthetic\"",
+        "W/synthetic",
+        "w/\"synthetic\"",
+        "w/synthetic",
         "*",
+        "",
         "\"\"",
-        "synthetic",
+        "\"synthetic",
+        "synthetic\"",
         " \"synthetic\" ",
+        "synthetic value",
+        "a,b",
+        "\"a\", \"b\"",
         "\"synthetic\ncontrol\"",
+        "synthetic\ncontrol",
         "\"synthetic\"comma\"",
+        "etag-\u{00e9}",
     ] {
         let version = RemoteVersion(invalid.into());
-        assert!(!is_strong_version(&version));
+        assert!(
+            !is_strong_version(&version),
+            "expected invalid: {invalid:?}"
+        );
         let request =
             build_conditional_get_request(&connection, &secret(), "synthetic.kdbx", Some(&version))
                 .unwrap();
@@ -183,8 +208,10 @@ fn conditional_get_rejects_unconfirmed_not_modified_responses() {
     for expected in [
         None,
         Some(RemoteVersion("W/\"synthetic-cached\"".into())),
+        Some(RemoteVersion("W/synthetic-cached".into())),
         Some(RemoteVersion("*".into())),
-        Some(RemoteVersion("synthetic-cached".into())),
+        Some(RemoteVersion("".into())),
+        Some(RemoteVersion("a,b".into())),
     ] {
         assert_eq!(
             parse_conditional_get_response(
@@ -200,6 +227,38 @@ fn conditional_get_rejects_unconfirmed_not_modified_responses() {
         parse_conditional_get_response(
             &connection,
             "synthetic.kdbx",
+            response_with_headers(304, &[], &[("ETag", "synthetic-cached")]),
+            Some(&version)
+        ),
+        Err(WebDavError::InvalidResponse),
+        "304 must reject quoted-expected vs unquoted-response mismatch"
+    );
+    let unquoted = RemoteVersion("synthetic-cached".into());
+    assert_eq!(
+        parse_conditional_get_response(
+            &connection,
+            "synthetic.kdbx",
+            response_with_headers(304, &[], &[("ETag", "synthetic-cached")]),
+            Some(&unquoted)
+        ),
+        Ok(GetOutcome::NotModified {
+            remote_version: unquoted.clone()
+        })
+    );
+    assert_eq!(
+        parse_conditional_get_response(
+            &connection,
+            "synthetic.kdbx",
+            response_with_headers(304, &[], &[("ETag", "\"synthetic-cached\"")]),
+            Some(&unquoted)
+        ),
+        Err(WebDavError::InvalidResponse),
+        "304 must reject unquoted-expected vs quoted-response mismatch"
+    );
+    assert_eq!(
+        parse_conditional_get_response(
+            &connection,
+            "synthetic.kdbx",
             response(304, &[1]),
             Some(&version)
         ),
@@ -208,7 +267,7 @@ fn conditional_get_rejects_unconfirmed_not_modified_responses() {
     for headers in [
         vec![("ETag", "\"synthetic-changed\"")],
         vec![("ETag", "W/\"synthetic-cached\"")],
-        vec![("ETag", "synthetic-cached")],
+        vec![("ETag", "W/synthetic-cached")],
         vec![("ETag", "\"\"")],
         vec![("ETag", " \"synthetic-cached\" ")],
         vec![
@@ -388,15 +447,38 @@ fn bounded_download_preserves_identity_and_strong_versions_without_weak_upgrade(
         changed.file.identity == Some(identity.clone()),
         "a content revision must not change file object identity"
     );
+    for unquoted in ["synthetic-unquoted", "vFB2XpS-Rb6gyRaG-w9Fjw"] {
+        let read = parse_get_response(
+            &connection,
+            "synthetic.kdbx",
+            response_with_headers(200, &[1], &[("ETag", unquoted)]),
+        )
+        .unwrap();
+        assert!(
+            read.file.writable == Some(true)
+                && read.remote_version == Some(RemoteVersion(unquoted.into()))
+                && read.file.identity == Some(identity.clone()),
+            "valid unquoted strong ETag must be preserved verbatim"
+        );
+    }
     for etag in [
         None,
         Some("W/\"synthetic-weak\""),
+        Some("W/synthetic-weak"),
+        Some("w/\"synthetic-weak\""),
+        Some("w/synthetic-weak"),
+        Some(""),
         Some("\"\""),
         Some("*"),
-        Some("synthetic-unquoted"),
+        Some("\"synthetic-unclosed"),
+        Some("synthetic-unopened\""),
         Some(" \"synthetic-whitespace\" "),
+        Some("synthetic whitespace"),
+        Some("a,b"),
         Some("\"synthetic\"comma\""),
         Some("\"synthetic\ncontrol\""),
+        Some("synthetic\ncontrol"),
+        Some("etag-\u{00e9}"),
     ] {
         let headers: Vec<_> = etag.map(|value| ("ETag", value)).into_iter().collect();
         let read = parse_get_response(
@@ -517,13 +599,35 @@ fn conditional_put_keeps_exact_validator_and_classifies_unconfirmed_receipts() {
             && header(&create, "If-Match").is_none(),
         "creation must use non-overwrite precondition without a version validator"
     );
+    let unquoted = RemoteVersion("vFB2XpS-Rb6gyRaG-w9Fjw".into());
+    let unquoted_put = build_put_request(
+        &connection,
+        &secret(),
+        "synthetic.kdbx",
+        PutCondition::Update(&unquoted),
+        Zeroizing::new(vec![1, 2, 3]),
+    )
+    .unwrap();
+    assert_eq!(
+        header(&unquoted_put, "If-Match"),
+        Some("vFB2XpS-Rb6gyRaG-w9Fjw")
+    );
     for invalid in [
         "W/\"synthetic\"",
+        "W/synthetic",
+        "w/\"synthetic\"",
+        "w/synthetic",
         "*",
+        "",
         "\"\"",
-        "synthetic",
+        "\"synthetic",
+        "synthetic\"",
         " \"synthetic\" ",
+        "synthetic value",
+        "a,b",
         "\"synthetic\ncontrol\"",
+        "synthetic\ncontrol",
+        "etag-\u{00e9}",
     ] {
         assert!(
             build_put_request(
@@ -844,5 +948,59 @@ fn propfind_rejects_conflicting_etags_duplicate_href_and_oversized_depth() {
     assert_eq!(
         parse_propfind_response(&connection, "/", response(207, duplicate_href)),
         Err(WebDavError::InvalidResponse)
+    );
+    let unquoted = br#"<multistatus xmlns="DAV:"><response><href>/dav/v.kdbx</href><propstat><prop><resourcetype/><getetag>vFB2XpS-Rb6gyRaG-w9Fjw</getetag></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"#;
+    let browse = parse_propfind_response(&connection, "/", response(207, unquoted)).unwrap();
+    assert_eq!(browse.entries.len(), 1);
+    assert_eq!(
+        browse.entries[0].remote_version,
+        Some(RemoteVersion("vFB2XpS-Rb6gyRaG-w9Fjw".into()))
+    );
+}
+
+#[test]
+fn exists_check_request_and_response_classification_fail_closed() {
+    let connection = connection();
+    let req = build_exists_request(&connection, &secret(), "/dav/new.kdbx").unwrap();
+    assert_eq!(req.method, HttpMethod::Propfind);
+    assert!(!req.mutating);
+    assert_eq!(req.url.as_str(), "https://synthetic.example/dav/new.kdbx");
+    assert_eq!(header(&req, "Depth"), Some("0"));
+    assert_eq!(header(&req, "Accept-Encoding"), Some("identity"));
+    assert_eq!(
+        header(&req, "Content-Type"),
+        Some("application/xml; charset=utf-8")
+    );
+    assert_eq!(req.max_response_bytes, MAX_METADATA_BYTES as u64);
+    assert_eq!(
+        build_exists_request(&connection, &secret(), "/dav/folder/").unwrap_err(),
+        WebDavError::InvalidPath
+    );
+    assert_eq!(
+        build_exists_request(&connection, &secret(), "/outside/new.kdbx").unwrap_err(),
+        WebDavError::InvalidPath
+    );
+
+    assert_eq!(classify_exists_response(&response(404, b"")), Ok(false));
+    assert_eq!(classify_exists_response(&response(200, b"")), Ok(true));
+    assert_eq!(classify_exists_response(&response(207, b"")), Ok(true));
+    for (status, expected) in [
+        (401, WebDavError::AuthExpired),
+        (403, WebDavError::AuthExpired),
+        (500, WebDavError::NetworkUnavailable),
+        (503, WebDavError::NetworkUnavailable),
+        (302, WebDavError::InvalidResponse),
+        (405, WebDavError::InvalidResponse),
+        (409, WebDavError::InvalidResponse),
+    ] {
+        assert_eq!(
+            classify_exists_response(&response(status, b"")),
+            Err(expected)
+        );
+    }
+    let oversized = vec![0u8; MAX_METADATA_BYTES + 1];
+    assert_eq!(
+        classify_exists_response(&response(404, &oversized)),
+        Err(WebDavError::TooLarge)
     );
 }

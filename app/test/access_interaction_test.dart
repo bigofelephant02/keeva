@@ -1071,7 +1071,7 @@ void main() {
       (w) => w is IdentityGlyphIcon && w.glyph == IdentityGlyph.vault,
     );
     final trigger = find.byKey(const Key('vault-trigger'));
-    expect(find.descendant(of: trigger, matching: vaultMark), findsOneWidget);
+    expect(find.descendant(of: trigger, matching: vaultMark), findsNothing);
     await tester.tap(trigger);
     await tester.pumpAndSettle();
     expect(

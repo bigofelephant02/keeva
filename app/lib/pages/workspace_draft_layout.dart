@@ -150,50 +150,46 @@ class WorkspaceDraftShell extends StatelessWidget {
   );
 
   Widget _buildScrollBody(BuildContext context, bool singleCompact) {
-    final bottom = compact ? KWindowChrome.paddingOf(context).bottom : 0.0;
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottom),
-      child: FocusScope(
-        node: focus.form,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
-            child: ListView(
-              key: PageStorageKey('draft-${controller.draft.draftId}'),
-              padding: workspaceEntryPadding(
-                context,
-                KUi.of(context),
-                hasToolbar: singleCompact,
-                hasBottomBar: true,
-              ),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              children: [
-                if (saveBlock case final kind?) ...[
-                  SaveBlockBanner(
-                    kind: kind,
-                    onReload: onReloadLatest,
-                    onDiscard: onDiscard,
-                    busy: controller.isBusy,
-                  ),
-                  const SizedBox(height: KSpace.lg),
-                ],
-                WorkspaceDraftIdentity(
-                  session: session,
-                  controller: controller,
-                  focus: focus,
-                  templateLabels: templateLabels,
-                  entry: entry,
-                  onApply: onApply,
-                  onPickGroup: onPickGroup,
-                  onSelectTemplate: onSelectTemplate,
-                ),
-                const SizedBox(height: KSpace.fieldGap),
-                _buildFieldsSection(),
-                const SizedBox(height: KSpace.lg),
-                _buildDetailsPanel(),
-              ],
+    return FocusScope(
+      node: focus.form,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
+          child: ListView(
+            key: PageStorageKey('draft-${controller.draft.draftId}'),
+            padding: workspaceEntryPadding(
+              context,
+              KUi.of(context),
+              hasToolbar: singleCompact,
+              hasBottomBar: !compact,
             ),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            children: [
+              if (saveBlock case final kind?) ...[
+                SaveBlockBanner(
+                  kind: kind,
+                  onReload: onReloadLatest,
+                  onDiscard: onDiscard,
+                  busy: controller.isBusy,
+                ),
+                const SizedBox(height: KSpace.lg),
+              ],
+              WorkspaceDraftIdentity(
+                session: session,
+                controller: controller,
+                focus: focus,
+                templateLabels: templateLabels,
+                entry: entry,
+                onApply: onApply,
+                onPickGroup: onPickGroup,
+                onSelectTemplate: onSelectTemplate,
+              ),
+              const SizedBox(height: KSpace.fieldGap),
+              _buildFieldsSection(),
+              const SizedBox(height: KSpace.lg),
+              _buildDetailsPanel(),
+            ],
           ),
         ),
       ),
@@ -206,7 +202,7 @@ class WorkspaceDraftShell extends StatelessWidget {
         key: const Key('workspace-draft-cancel'),
         label: '返回',
         glyph: Glyph.back,
-        style: KIconActionStyle.liquidToolbar,
+        style: KIconActionStyle.standard,
         onPressed: controller.isBusy ? null : onCancel,
       ),
       const Spacer(),
@@ -281,9 +277,24 @@ class WorkspaceDraftShell extends StatelessWidget {
     );
   }
 
+  Widget _saveHintMessage(KUi ui, String message) => Padding(
+    padding: EdgeInsets.symmetric(
+      horizontal: ui.metrics.pageInset,
+      vertical: KSpace.xs,
+    ),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(
+        message,
+        style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
+      ),
+    ),
+  );
+
   Widget _buildMainBody(BuildContext context, KUi ui) {
     final singleCompact = single && compact;
     final issue = controller.issue;
+    final hint = compact ? _saveDisabledHint() : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -295,6 +306,7 @@ class WorkspaceDraftShell extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (issue != null) _issueMessage(ui, issue),
+                  if (hint != null) _saveHintMessage(ui, hint),
                   Expanded(child: _buildScrollBody(context, singleCompact)),
                 ],
               ),
@@ -302,6 +314,7 @@ class WorkspaceDraftShell extends StatelessWidget {
           )
         else ...[
           if (compact && issue != null) _issueMessage(ui, issue),
+          if (compact && hint != null) _saveHintMessage(ui, hint),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

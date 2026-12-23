@@ -28,6 +28,9 @@ impl Core {
                     expected,
                 )
             }
+            RemoteKind::CreateCheck { path, .. } => {
+                webdav::build_exists_request(&pending.connection, secret, path)
+            }
             RemoteKind::CreateWrite { path, bytes, .. } => webdav::build_put_request(
                 &pending.connection,
                 secret,
@@ -69,6 +72,7 @@ impl Core {
                     dropbox::download_request(&pending.connection, secret, source)
                 }
             }
+            RemoteKind::CreateCheck { .. } => Err(RemoteError::Unsupported),
             RemoteKind::CreateWrite { path, bytes, .. } => {
                 dropbox::upload_create_request(&pending.connection, secret, path, bytes.clone())
             }

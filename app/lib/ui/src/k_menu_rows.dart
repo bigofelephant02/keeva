@@ -113,9 +113,17 @@ class KMenuRow extends StatelessWidget {
       const SizedBox(width: KSpace.sm),
     ],
     if (leading != null || reserveLeading) ...[
-      SizedBox.square(
-        dimension: ui.metrics.buttonIcon,
-        child: leading == null ? null : Center(child: leading!),
+      ConstrainedBox(
+        constraints: BoxConstraints(
+          minWidth: ui.metrics.buttonIcon,
+          minHeight: ui.metrics.buttonIcon,
+        ),
+        child: leading == null
+            ? null
+            : IconTheme.merge(
+                data: IconThemeData(color: ink, size: ui.metrics.buttonIcon),
+                child: Center(child: leading!),
+              ),
       ),
       const SizedBox(width: KControlShared.menuIconGap),
     ],
@@ -370,9 +378,9 @@ Future<T?> showKBottomSheet<T>(
         bodyPadding:
             bodyPadding ??
             const EdgeInsets.fromLTRB(
-              KSpace.lg,
+              KSpace.lg - KControlShared.menuPadH,
               KSpace.sm,
-              KSpace.lg,
+              KSpace.lg - KControlShared.menuPadH,
               KSpace.md,
             ),
         child: _InheritedSheetClose(

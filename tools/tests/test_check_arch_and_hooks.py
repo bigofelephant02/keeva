@@ -391,11 +391,13 @@ class CheckArchTest(unittest.TestCase):
                 json.dumps({'routing': {'SessionStart': [{'type': 'command', 'command': 'python3 -B hooks/x.py'}]}}),
             )
             _write(tmp, '.agents/skills/demo/SKILL.md', '# Demo\n')
+            _write(tmp, '.agents/skills/verify-keeva/SKILL.md', '# Verify Keeva\n')
             hygiene = check_arch.check_agent_hygiene(tmp)
             self.assertEqual(len(hygiene), 3, hygiene)
             self.assertTrue(any('AGENTS.md' in p and '字节超过上限' in p for p in hygiene))
             self.assertTrue(any('SessionStart' in p for p in hygiene))
             self.assertTrue(any('.agents/skills/demo/SKILL.md' in p for p in hygiene))
+            self.assertFalse(any('.agents/skills/verify-keeva/SKILL.md' in p for p in hygiene))
 
             inc_out = io.StringIO()
             with contextlib.redirect_stdout(inc_out):
@@ -505,6 +507,13 @@ class CheckArchTest(unittest.TestCase):
                 code = check_arch.main([arg])
             self.assertEqual(code, 1)
             self.assertIn('找不到仓库内待检查文件', out.getvalue())
+
+    def test_main_skips_binary_assets_without_utf8_crash(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = check_arch.main(['app/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_16.png'])
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertEqual(out.getvalue(), '')
 
     def test_dart_test_rejects_add_teardown_on_ensure_semantics_handle(self):
         bad_code = (

@@ -1292,14 +1292,14 @@ fn clock_current_wrappers_use_core_clock_while_preserving_explicit_now_apis() {
     let manual = core
         .preview_draft_totp_manual_now(
             &session,
-            &draft_view.revision,
+            Some(&draft_view.revision),
             Zeroizing::new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".into()),
         )
         .unwrap();
     assert!(manual.valid_until_ms == 60_000);
     clock.wall.store(60_000, Ordering::SeqCst);
     let refreshed = core
-        .refresh_draft_totp_preview_now(&session, &draft_view.revision, manual.candidate)
+        .refresh_draft_totp_preview_now(&session, Some(&draft_view.revision), manual.candidate)
         .unwrap();
     assert!(refreshed.valid_until_ms == 90_000);
     assert!(refreshed.code.as_str() != manual.code.as_str());

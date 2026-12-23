@@ -55,7 +55,11 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
   final _keyFileFocus = FocusNode();
   var _policy = LibraryKeyFilePolicy.keep;
   LibraryKeyFile? _picked;
-  String? _issue;
+  DraftSaveIssueView? _preflightIssue;
+  DraftSaveIssueView? _submitIssueKind;
+  String? _submitIssueMessage;
+  bool _touchedCurrent = false;
+  bool _touchedConfirmation = false;
   final _visible = <TextEditingController>{};
   int _score = 0;
   final _confirmationDialog = KConfirmationController();
@@ -75,9 +79,72 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
   bool get _needsKeyFile =>
       _policy == LibraryKeyFilePolicy.replace || _generatingKeyFile;
 
-  // Only block submission when a Replace/Generate policy still lacks a file
-  // selection reference; password empty/mismatch/length rules belong in Core.
-  bool get _canSubmit => _editable && (!_needsKeyFile || _picked != null);
+  bool get _canSubmit =>
+      _editable &&
+      (!_needsKeyFile || _picked != null) &&
+      _preflightIssue == null;
+
+  String? get _panelIssue =>
+      _submitIssueKind == DraftSaveIssueView.currentCredentialRejected
+      ? null
+      : _submitIssueMessage;
+
+  String? get _currentError {
+    if (_submitIssueKind == DraftSaveIssueView.currentCredentialRejected) {
+      return draftSaveIssueText(DraftSaveIssueView.currentCredentialRejected);
+    }
+    if (_preflightIssue == DraftSaveIssueView.currentCredentialRequired &&
+        (_touchedCurrent ||
+            _new.text.isNotEmpty ||
+            _confirmation.text.isNotEmpty ||
+            _policy != LibraryKeyFilePolicy.keep)) {
+      return draftSaveIssueText(DraftSaveIssueView.currentCredentialRequired);
+    }
+    if (_preflightIssue == DraftSaveIssueView.credentialTooLong &&
+        _current.text.length >= _new.text.length &&
+        _current.text.length >= _confirmation.text.length) {
+      return draftSaveIssueText(DraftSaveIssueView.credentialTooLong);
+    }
+    return null;
+  }
+
+  String? get _newError {
+    if (_preflightIssue == DraftSaveIssueView.credentialTooLong &&
+        _currentError == null) {
+      return draftSaveIssueText(DraftSaveIssueView.credentialTooLong);
+    }
+    return null;
+  }
+
+  String? get _confirmationError {
+    if (_preflightIssue == DraftSaveIssueView.credentialConfirmationMismatch &&
+        (_touchedConfirmation || _confirmation.text.isNotEmpty)) {
+      return draftSaveIssueText(
+        DraftSaveIssueView.credentialConfirmationMismatch,
+      );
+    }
+    return null;
+  }
+
+  DraftSaveIssueView? _evaluatePreflight() {
+    if (!_editable || widget.verifying) return null;
+    if (_needsKeyFile && _picked == null) {
+      return DraftSaveIssueView.credentialKeyFileFailed;
+    }
+    return widget.onValidate?.call(
+      currentPassword: _current.text,
+      newPassword: _new.text,
+      confirmation: _confirmation.text,
+      keyFilePolicy: _policy,
+      pickedReference: _picked?.reference,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _preflightIssue = _evaluatePreflight();
+  }
 
   void _focusAfterLayout(FocusNode node) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -92,7 +159,7 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
 
   void _change(VoidCallback update) {
     setState(update);
-    widget.onStateChanged(busy: isBusy, issue: _issue);
+    widget.onStateChanged(busy: isBusy, issue: _panelIssue);
   }
 
   void _toggleVisible(TextEditingController controller) {
@@ -105,10 +172,17 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
 
   void _onFieldChanged(TextEditingController controller, String value) =>
       _change(() {
-        _issue = null;
+        if (controller == _current) {
+          _touchedCurrent = true;
+        } else if (controller == _confirmation) {
+          _touchedConfirmation = true;
+        }
+        _submitIssueKind = null;
+        _submitIssueMessage = null;
         if (controller == _new) {
           _score = value.isEmpty ? 0 : passwordStrength(password: value).score;
         }
+        _preflightIssue = _evaluatePreflight();
       });
 
   void _release(LibraryKeyFile? file) {
@@ -116,24 +190,49 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
   }
 
   void _changePolicy(LibraryKeyFilePolicy policy) {
-    if (!_editable || policy == _policy) return;
-    final previous = _picked;
+    if (!_editable) return;
+    if (policy == LibraryKeyFilePolicy.keep ||
+        policy == LibraryKeyFilePolicy.remove) {
+      if (policy == _policy) return;
+      final previous = _picked;
+      _change(() {
+        _policy = policy;
+        _picked = null;
+        _submitIssueKind = null;
+        _submitIssueMessage = null;
+        _preflightIssue = _evaluatePreflight();
+      });
+      _release(previous);
+      return;
+    }
+    final previousPolicy = _policy;
+    final previousPicked = _picked;
     _change(() {
       _policy = policy;
-      _picked = null;
-      _issue = null;
+      _submitIssueKind = null;
+      _submitIssueMessage = null;
+      _preflightIssue = _evaluatePreflight();
     });
-    _release(previous);
+    unawaited(
+      _pickKeyFile(
+        revertPolicyOnCancel: previousPolicy,
+        previousPickedOnCancel: previousPicked,
+      ),
+    );
   }
 
-  Future<void> _pickKeyFile() async {
+  Future<void> _pickKeyFile({
+    LibraryKeyFilePolicy? revertPolicyOnCancel,
+    LibraryKeyFile? previousPickedOnCancel,
+  }) async {
     if (!_editable) return;
     final generate = _generatingKeyFile;
     const generationUncertain = '无法确认是否已生成，请检查目标位置';
     _change(() {
       _visible.clear();
       _picking = true;
-      _issue = null;
+      _submitIssueKind = null;
+      _submitIssueMessage = null;
     });
     final session = widget.session;
     final pick = generate ? widget.onGenerateKeyFile : widget.onPickKeyFile;
@@ -148,32 +247,55 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
         return;
       }
       if (file != null) {
-        final previous = _picked;
+        final previous = previousPickedOnCancel ?? _picked;
         setState(() {
           _picked = file;
-          _issue = null;
+          _submitIssueKind = null;
+          _submitIssueMessage = null;
         });
-        _release(previous);
+        if (previous != null && previous.reference != file.reference) {
+          _release(previous);
+        }
+      } else if (revertPolicyOnCancel != null) {
+        setState(() {
+          _policy = revertPolicyOnCancel;
+          _picked = previousPickedOnCancel;
+        });
       }
     } on DraftSaveIssueView catch (issue) {
       if (mounted && widget.session == session) {
-        setState(
-          () => _issue = switch (issue) {
+        setState(() {
+          if (revertPolicyOnCancel != null) {
+            _policy = revertPolicyOnCancel;
+            _picked = previousPickedOnCancel;
+          }
+          _submitIssueKind = issue;
+          _submitIssueMessage = switch (issue) {
             DraftSaveIssueView.outcomeUncertain when generate =>
               generationUncertain,
             _ => draftSaveIssueText(issue),
-          },
-        );
+          };
+        });
       }
     } on Exception {
       if (mounted && widget.session == session) {
-        setState(
-          () => _issue = generate ? generationUncertain : '无法读取密钥文件，请重新选择',
-        );
+        setState(() {
+          if (revertPolicyOnCancel != null) {
+            _policy = revertPolicyOnCancel;
+            _picked = previousPickedOnCancel;
+          }
+          _submitIssueKind = null;
+          _submitIssueMessage = generate
+              ? generationUncertain
+              : '无法读取密钥文件，请重新选择';
+        });
       }
     } finally {
       if (mounted && widget.session == session) {
-        _change(() => _picking = false);
+        _change(() {
+          _picking = false;
+          _preflightIssue = _evaluatePreflight();
+        });
       }
     }
   }
@@ -181,21 +303,13 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
   Future<void> _requestSubmit() async {
     final session = widget.session;
     if (!widget.verifying) {
-      if (!_canSubmit) return;
-      if (widget.onValidate case final validate?) {
-        final issue = validate(
-          currentPassword: _current.text,
-          newPassword: _new.text,
-          confirmation: _confirmation.text,
-          keyFilePolicy: _policy,
-          pickedReference: _picked?.reference,
-        );
-        if (issue != null) {
-          _change(() => _issue = issue);
-          _focusForIssue(issue);
-          return;
-        }
+      final issue = _evaluatePreflight();
+      if (issue != null) {
+        _change(() => _preflightIssue = issue);
+        _focusForIssue(issue);
+        return;
       }
+      if (!_canSubmit) return;
       _change(() {
         _visible.clear();
         _confirming = true;
@@ -232,21 +346,21 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
     await _submit();
   }
 
-  void _focusForIssue(String issue) {
-    if (issue ==
-        draftSaveIssueText(DraftSaveIssueView.currentCredentialRejected)) {
-      _focusAfterLayout(_currentFocus);
-    } else if (issue ==
-            draftSaveIssueText(DraftSaveIssueView.emptyCredential) ||
-        issue == draftSaveIssueText(DraftSaveIssueView.credentialTooLong)) {
-      _focusAfterLayout(_newFocus);
-    } else if (issue ==
-        draftSaveIssueText(DraftSaveIssueView.credentialConfirmationMismatch)) {
-      _focusAfterLayout(_confirmationFocus);
-    } else if (issue ==
-            draftSaveIssueText(DraftSaveIssueView.credentialKeyFileFailed) ||
-        issue == draftSaveIssueText(DraftSaveIssueView.credentialSameFile)) {
-      _focusAfterLayout(_keyFileFocus);
+  void _focusForIssue(DraftSaveIssueView issue) {
+    switch (issue) {
+      case DraftSaveIssueView.currentCredentialRejected:
+      case DraftSaveIssueView.currentCredentialRequired:
+        _focusAfterLayout(_currentFocus);
+      case DraftSaveIssueView.emptyCredential:
+      case DraftSaveIssueView.credentialTooLong:
+        _focusAfterLayout(_newFocus);
+      case DraftSaveIssueView.credentialConfirmationMismatch:
+        _focusAfterLayout(_confirmationFocus);
+      case DraftSaveIssueView.credentialKeyFileFailed:
+      case DraftSaveIssueView.credentialSameFile:
+        _focusAfterLayout(_keyFileFocus);
+      default:
+        break;
     }
   }
 
@@ -262,6 +376,7 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
     final picked = _picked;
     final release = widget.onReleaseKeyFile;
     CredentialSaveResult result;
+    DraftSaveIssueView? caughtIssue;
     try {
       result = widget.verifying
           ? await widget.onVerify()
@@ -273,6 +388,7 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
               pickedReference: picked?.reference,
             );
     } on DraftSaveIssueView catch (issue) {
+      caughtIssue = issue;
       result = (issue: draftSaveIssueText(issue), verify: false);
     } on Exception {
       result = (issue: '暂时无法确认是否保存成功', verify: true);
@@ -283,14 +399,24 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
       }
       return;
     }
+    final isCurrentRejected =
+        caughtIssue == DraftSaveIssueView.currentCredentialRejected ||
+        result.issue ==
+            draftSaveIssueText(DraftSaveIssueView.currentCredentialRejected);
     if (result.verify || result.issue == null) {
       _resetDraft();
     }
     _change(() {
       _saving = false;
-      _issue = result.issue;
+      _submitIssueKind = isCurrentRejected
+          ? DraftSaveIssueView.currentCredentialRejected
+          : caughtIssue;
+      _submitIssueMessage = result.issue;
+      _preflightIssue = _evaluatePreflight();
     });
-    if (result.issue == null && !result.verify) {
+    if (isCurrentRejected) {
+      _focusAfterLayout(_currentFocus);
+    } else if (result.issue == null && !result.verify) {
       widget.onSaved();
       _focusAfterLayout(_currentFocus);
     }
@@ -299,7 +425,8 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
   @override
   void didUpdateWidget(LibraryCredentialsForm oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.session != widget.session) {
+    final sessionChanged = oldWidget.session != widget.session;
+    if (sessionChanged) {
       _confirmationDialog.dispose();
       if (!_saving && _picked != null) {
         unawaited(oldWidget.onReleaseKeyFile(_picked!.reference));
@@ -307,7 +434,6 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
       _saving = false;
       _picking = false;
       _confirming = false;
-      _issue = null;
       _resetDraft();
     }
     if (!widget.enabled) _visible.clear();
@@ -315,7 +441,8 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
       _confirmationDialog.dispose();
     }
     if (oldWidget.verifying != widget.verifying) {
-      _issue = null;
+      _submitIssueKind = null;
+      _submitIssueMessage = null;
       if (widget.verifying && !_saving) {
         _release(_picked);
         _resetDraft();
@@ -325,6 +452,13 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
         _policy == LibraryKeyFilePolicy.remove) {
       _policy = LibraryKeyFilePolicy.keep;
     }
+    if (sessionChanged ||
+        oldWidget.enabled != widget.enabled ||
+        oldWidget.verifying != widget.verifying ||
+        oldWidget.existingKeyFileName != widget.existingKeyFileName ||
+        oldWidget.onValidate != widget.onValidate) {
+      _preflightIssue = _evaluatePreflight();
+    }
   }
 
   void _resetDraft() {
@@ -333,6 +467,11 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
     _visible.clear();
     _policy = LibraryKeyFilePolicy.keep;
     _score = 0;
+    _touchedCurrent = false;
+    _touchedConfirmation = false;
+    _submitIssueKind = null;
+    _submitIssueMessage = null;
+    _preflightIssue = _evaluatePreflight();
   }
 
   void _clearPasswords() {
@@ -378,6 +517,7 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
               focusNode: _newFocus,
               editable: _editable,
               visible: _editable && _visible.contains(_new),
+              error: _newError,
               onToggleVisibility: () => _toggleVisible(_new),
               onChanged: (value) => _onFieldChanged(_new, value),
               onSubmitted: (_) => _confirmationFocus.requestFocus(),
@@ -394,13 +534,14 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
               focusNode: _confirmationFocus,
               editable: _editable,
               visible: _editable && _visible.contains(_confirmation),
+              error: _confirmationError,
               onToggleVisibility: () => _toggleVisible(_confirmation),
               onChanged: (value) => _onFieldChanged(_confirmation, value),
               onSubmitted: (_) {
-                if (_needsKeyFile && _picked == null) {
-                  _keyFileFocus.requestFocus();
-                } else {
+                if (_canSubmit) {
                   unawaited(_requestSubmit());
+                } else if (_preflightIssue case final issue?) {
+                  _focusForIssue(issue);
                 }
               },
             ),
@@ -426,6 +567,7 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
             focusNode: _currentFocus,
             editable: _editable,
             visible: _editable && _visible.contains(_current),
+            error: _currentError,
             onToggleVisibility: () => _toggleVisible(_current),
             onChanged: (value) => _onFieldChanged(_current, value),
             onSubmitted: (_) => _newFocus.requestFocus(),
@@ -438,7 +580,11 @@ class LibraryCredentialsFormState extends State<LibraryCredentialsForm> {
             hasExistingKeyFile: existing != null,
             onChanged: _changePolicy,
           ),
-          if (LibraryCredentialKeyFileField.showsContent(_policy, existing))
+          if (LibraryCredentialKeyFileField.showsContent(
+            _policy,
+            existing,
+            _picked,
+          ))
             LibraryCredentialKeyFileField(
               policy: _policy,
               editable: _editable,

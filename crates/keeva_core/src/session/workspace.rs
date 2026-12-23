@@ -29,6 +29,7 @@ pub enum Scope {
     #[default]
     All,
     Favorites,
+    Totp,
     Group(String),
     Tag(String),
     Recycle,
@@ -120,6 +121,8 @@ pub struct Start {
     pub total_entries: u32,
     /// Device-local favorites outside the recycle bin.
     pub favorite_entries: u32,
+    /// Entries with a valid TOTP configuration outside the recycle bin.
+    pub totp_entries: u32,
     pub scope: Scope,
     pub write_restriction: Option<WriteRestriction>,
 }
@@ -174,6 +177,8 @@ pub struct Page {
     pub total_entries: u32,
     /// Device-local favorites outside the recycle bin.
     pub favorite_entries: u32,
+    /// Entries with a valid TOTP configuration outside the recycle bin.
+    pub totp_entries: u32,
     pub selected_matches: bool,
     pub scope_name: Option<String>,
     pub parent_scope: Option<Scope>,
@@ -247,14 +252,18 @@ pub(super) fn write_restriction(state: &State, vault: &Unlocked) -> Option<Write
     if vault.source_mode == crate::remote::SourceMode::OfflineCache {
         return Some(WriteRestriction::OfflineCache);
     }
-    if state
-        .access
-        .target
-        .as_ref()
-        .is_some_and(|target| target.read_only)
+    if let Some(target) = state.access.target.as_ref()
+        && target.read_only
     {
-        Some(WriteRestriction::FilePermission)
-    } else if vault.draft_auth.is_none() {
+        return Some(
+            if target.source.kind() == crate::remote::VaultSourceKind::WebDav {
+                WriteRestriction::SafePublicationUnavailable
+            } else {
+                WriteRestriction::FilePermission
+            },
+        );
+    }
+    if vault.draft_auth.is_none() {
         Some(WriteRestriction::SafePublicationUnavailable)
     } else {
         None
@@ -294,20 +303,17 @@ impl Core {
     pub fn workspace_start(&self, navigation_depth: u8) -> Result<Start, OpenError> {
         self.with(|s| {
             let data = self.local_data.get().ok_or(OpenError::StaleSession)?;
-            let (saved, restriction) = {
+            let (saved, restriction, active_scope) = {
                 let u = s.unlocked.as_ref().ok_or(OpenError::StaleSession)?;
                 let target = s.access.target.as_ref().ok_or(OpenError::StaleSession)?;
-                (data.workspace.read(&target.id), write_restriction(s, u))
+                (
+                    data.workspace.read(&target.id),
+                    write_restriction(s, u),
+                    u.active_scope.clone(),
+                )
             };
-            let library_key = s
-                .access
-                .target
-                .as_ref()
-                .ok_or(OpenError::StaleSession)?
-                .id
-                .as_str();
             let u = s.unlocked.as_mut().ok_or(OpenError::StaleSession)?;
-            index::ensure(u).start(&saved, library_key, navigation_depth, restriction)
+            index::ensure(u).start(&saved, &active_scope, navigation_depth, restriction)
         })
     }
 
@@ -328,7 +334,13 @@ impl Core {
         })
     }
     pub fn workspace_remember(&self, session: &str, scope: Scope) -> Result<(), OpenError> {
-        let (store, key, scope, recycled_group) = self.with(|s| {
+        let stable = match &scope {
+            Scope::All => Some(crate::StableSection::All),
+            Scope::Favorites => Some(crate::StableSection::Favorites),
+            Scope::Totp => Some(crate::StableSection::Totp),
+            Scope::Recycle | Scope::Group(_) | Scope::Tag(_) => None,
+        };
+        let (store, key, stored_scope, recycled_group) = self.with(|s| {
             let _ = unlocked(s, session)?;
             let data = self.local_data.get().ok_or(OpenError::StaleSession)?;
             let target = s.access.target.as_ref().ok_or(OpenError::StaleSession)?;
@@ -337,13 +349,30 @@ impl Core {
                 .as_mut()
                 .filter(|u| u.workspace == session)
                 .ok_or(OpenError::StaleSession)?;
-            let (scope, recycled_group) = index::ensure(u).scope_for_storage(&target.id, scope)?;
-            Ok((&data.workspace, target.id.clone(), scope, recycled_group))
+            let (stored_scope, recycled_group) =
+                index::ensure(u).scope_for_storage(&target.id, scope.clone())?;
+            Ok((
+                &data.workspace,
+                target.id.clone(),
+                stored_scope,
+                recycled_group,
+            ))
         })?;
         store.update(&key, |p| {
-            p.scope = scope;
+            p.scope = stored_scope;
             p.recycled_group = recycled_group;
-        })
+        })?;
+        self.with(|s| {
+            if let Some(u) = s.unlocked.as_mut().filter(|u| u.workspace == session) {
+                u.active_scope = scope;
+            }
+        });
+        if let Some(section) = stable
+            && self.settings().last_stable_section != section
+        {
+            let _ = self.update_settings_then(|s| s.last_stable_section = section, || {});
+        }
+        Ok(())
     }
 
     pub fn workspace_favorite(

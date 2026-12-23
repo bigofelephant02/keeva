@@ -130,6 +130,7 @@ class ReaderMediaFixture extends GeneratorFixture {
       fieldView(key: 'Password', protected: true),
     ],
     tags: const [],
+    totpOnly: false,
   );
 
   @override

@@ -10,6 +10,7 @@ import 'workspace_list_header.dart';
 import 'workspace_list_rows.dart';
 import 'workspace_models.dart';
 import 'workspace_text_layout.dart';
+import 'workspace_totp_list.dart';
 
 class WorkspaceEntryList extends StatefulWidget {
   const WorkspaceEntryList({
@@ -43,6 +44,7 @@ class _WorkspaceEntryListState extends State<WorkspaceEntryList> {
   String get _scopeTitle => switch (model.scope.kind) {
     ScopeKindView.all => '全部',
     ScopeKindView.favorites => '收藏',
+    ScopeKindView.totp => '二次验证码',
     ScopeKindView.tag => model.scope.value ?? '标签',
     ScopeKindView.recycle => '回收站',
     ScopeKindView.group => model.page?.scopeName ?? '分组',
@@ -50,9 +52,15 @@ class _WorkspaceEntryListState extends State<WorkspaceEntryList> {
 
   String _emptyMessage(String query) {
     if (model.error != null) return '条目列表读取失败：${errorText(model.error)}';
-    if (query.isNotEmpty) return '在「$_scopeTitle」中未找到匹配「$query」的条目';
+    if (query.isNotEmpty) {
+      if (model.scope.kind == ScopeKindView.totp) {
+        return '未找到匹配的验证码';
+      }
+      return '在「$_scopeTitle」中未找到匹配「$query」的条目';
+    }
     return switch (model.scope.kind) {
       ScopeKindView.favorites => '暂无收藏',
+      ScopeKindView.totp => '还没有二次验证码',
       ScopeKindView.recycle => '回收站为空',
       ScopeKindView.group => '分组为空',
       _ => '暂无条目',
@@ -89,7 +97,11 @@ class _WorkspaceEntryListState extends State<WorkspaceEntryList> {
           ),
           body: _buildBody(context, page, inRecycle, chrome, hasFooter),
         ),
-        if (compact && model.canWrite && !inRecycle) _buildNewEntryFab(chrome),
+        if (compact &&
+            model.canWrite &&
+            !inRecycle &&
+            model.scope.kind != ScopeKindView.totp)
+          _buildNewEntryFab(chrome),
       ],
     );
     if (inheritedCache != null) return content;
@@ -121,26 +133,18 @@ class _WorkspaceEntryListState extends State<WorkspaceEntryList> {
         children: [
           Expanded(
             child: empty
-                ? (model.error == null && query.isNotEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: KSpace.md,
-                            children: [
-                              WorkspaceMessage(_emptyMessage(query)),
-                              KButton(
-                                '清除搜索',
-                                key: const Key('workspace-empty-clear-search'),
-                                kind: KButtonKind.tonal,
-                                onPressed: actions.onClearQuery,
-                              ),
-                            ],
-                          ),
-                        )
-                      : WorkspaceMessage(
-                          _emptyMessage(query),
-                          retry: model.error != null ? actions.onRetry : null,
-                        ))
+                ? _buildEmptyState(context, query)
+                : model.scope.kind == ScopeKindView.totp
+                ? WorkspaceTotpList(
+                    model: model,
+                    controls: controls,
+                    actions: actions,
+                    entries: page.entries,
+                    query: query,
+                    padding: EdgeInsets.only(
+                      bottom: hasFooter ? KSpace.sm : KSpace.sm + chrome.bottom,
+                    ),
+                  )
                 : _buildListView(
                     context,
                     page,
@@ -154,6 +158,51 @@ class _WorkspaceEntryListState extends State<WorkspaceEntryList> {
         ],
       ),
     );
+  }
+
+  Widget _buildEmptyState(BuildContext context, String query) {
+    final ui = KUi.of(context);
+    final isTotp = model.scope.kind == ScopeKindView.totp;
+    if (model.error != null) {
+      return WorkspaceMessage(_emptyMessage(query), retry: actions.onRetry);
+    }
+    if (query.isNotEmpty) {
+      return KEmptyState(
+        title: _emptyMessage(query),
+        subtitle: isTotp ? '换个名称、账号或网址关键词试试。' : null,
+        action: KButton(
+          '清除搜索',
+          key: const Key('workspace-empty-clear-search'),
+          kind: KButtonKind.tonal,
+          onPressed: actions.onClearQuery,
+        ),
+      );
+    }
+    if (isTotp) {
+      final canAdd = model.canWrite && actions.onBeginNewTotp != null;
+      return KEmptyState(
+        title: '还没有二次验证码',
+        subtitle: model.canWrite
+            ? '扫码、导入图片或粘贴密钥即可添加，也可以在现有登录条目中开启。'
+            : '当前密码库为只读，无法新增条目。',
+        iconFill: ui.colors.tealC,
+        icon: IdentityGlyphIcon(
+          IdentityGlyph.timer,
+          color: ui.colors.onTealC,
+          size: KIconSize.lg,
+        ),
+        action: canAdd
+            ? KButton(
+                '添加验证码',
+                key: const Key('workspace-totp-empty-add'),
+                glyph: Glyph.plus,
+                kind: KButtonKind.primary,
+                onPressed: actions.onBeginNewTotp,
+              )
+            : null,
+      );
+    }
+    return WorkspaceMessage(_emptyMessage(query));
   }
 
   Widget _buildListView(

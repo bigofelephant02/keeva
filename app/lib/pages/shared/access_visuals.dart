@@ -41,12 +41,12 @@ Future<void> precacheBrandMark({
 class AccessHeading extends StatelessWidget {
   const AccessHeading({
     super.key,
-    required this.title,
+    this.title,
     this.markKey,
     this.showMark = true,
   });
 
-  final String title;
+  final String? title;
   final Key? markKey;
   final bool showMark;
 
@@ -54,6 +54,7 @@ class AccessHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
     final markSize = compact ? KBrand.markFormCompact : KBrand.markForm;
+    final heading = title;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -70,14 +71,16 @@ class AccessHeading extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(
-          height: compact ? KSpace.compactAuthLogoGap : KSpace.authLogoGap,
-        ),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: KUi.of(context).style(KTypeTokens.pageTitle),
-        ),
+        if (heading != null) ...[
+          SizedBox(
+            height: compact ? KSpace.compactAuthLogoGap : KSpace.authLogoGap,
+          ),
+          Text(
+            heading,
+            textAlign: TextAlign.center,
+            style: KUi.of(context).style(KTypeTokens.pageTitle),
+          ),
+        ],
       ],
     );
   }

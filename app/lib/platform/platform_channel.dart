@@ -186,8 +186,10 @@ class PlatformChannel {
     ],
   });
 
-  Future<void> activateWindow() =>
-      _methods.invokeMethod<void>('activateWindow');
+  Future<void> activateWindow() => _methods.invokeMethod<void>(
+    'activateWindow',
+    windowId == null ? null : {'windowId': windowId},
+  );
 
   Future<void> setWindowPresentation({
     String? title,

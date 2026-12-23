@@ -65,7 +65,7 @@ CredentialChangeView buildCredentialChange({
   pickedReference: pickedReference,
 );
 
-typedef LibraryCredentialValidator = String? Function({
+typedef LibraryCredentialValidator = DraftSaveIssueView? Function({
   required String currentPassword,
   required String newPassword,
   required String confirmation,
@@ -110,7 +110,7 @@ LibraryCredentialsCallbacks buildLibraryCredentialsCallbacks({
   required Future<LibraryKeyFile?> Function() onPickKeyFile,
   required Future<LibraryKeyFile?> Function() onGenerateKeyFile,
   required Future<void> Function(BigInt reference) onReleaseKeyFile,
-  required String? Function(CredentialChangeView change) validate,
+  required DraftSaveIssueView? Function(CredentialChangeView change) validate,
   required Future<CredentialSaveResult> Function(CredentialChangeView change)
   submit,
   required Future<CredentialSaveResult> Function() verify,
@@ -170,6 +170,7 @@ class LibraryCredentialPasswordField extends StatelessWidget {
     this.supporting,
     this.supportingGap = true,
     this.hint,
+    this.error,
   });
 
   final String label;
@@ -184,10 +185,12 @@ class LibraryCredentialPasswordField extends StatelessWidget {
   final Widget? supporting;
   final bool supportingGap;
   final String? hint;
+  final String? error;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final caption = ui.type.caption;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -203,6 +206,7 @@ class LibraryCredentialPasswordField extends StatelessWidget {
           key: Key(fieldKey),
           semanticLabel: label,
           hint: hint,
+          error: error != null,
           controller: controller,
           focusNode: focusNode,
           enabled: editable,
@@ -217,6 +221,13 @@ class LibraryCredentialPasswordField extends StatelessWidget {
           onChanged: onChanged,
           onSubmitted: onSubmitted,
         ),
+        if (error case final text?) ...[
+          const SizedBox(height: KSpace.xs),
+          Semantics(
+            liveRegion: true,
+            child: Text(text, style: ui.style(caption, color: ui.colors.error)),
+          ),
+        ],
         if (supporting != null) ...[
           if (supportingGap)
             const SizedBox(height: KSpace.settingsCredentialFieldGap),
@@ -310,9 +321,11 @@ class LibraryCredentialKeyFileField extends StatelessWidget {
   static bool showsContent(
     LibraryKeyFilePolicy policy,
     String? existingKeyFileName,
+    LibraryKeyFile? picked,
   ) =>
-      policy == LibraryKeyFilePolicy.replace ||
-      policy == LibraryKeyFilePolicy.generate ||
+      ((policy == LibraryKeyFilePolicy.replace ||
+              policy == LibraryKeyFilePolicy.generate) &&
+          picked != null) ||
       (policy == LibraryKeyFilePolicy.keep && existingKeyFileName != null);
 
   @override
@@ -321,9 +334,8 @@ class LibraryCredentialKeyFileField extends StatelessWidget {
     final generating = policy == LibraryKeyFilePolicy.generate;
     final needsKeyFile = policy == LibraryKeyFilePolicy.replace || generating;
     if (needsKeyFile) {
-      final pickedLabel = picked == null
-          ? null
-          : fallbackFileName(picked!.name);
+      if (picked == null) return const SizedBox.shrink();
+      final pickedLabel = fallbackFileName(picked!.name);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: KSpace.settingsCredentialGap,
@@ -332,31 +344,19 @@ class LibraryCredentialKeyFileField extends StatelessWidget {
             key: generating
                 ? const Key('library-credentials-generate-key-file')
                 : const Key('library-credentials-key-file'),
-            label: pickedLabel ?? (generating ? '生成文件' : '选择文件'),
+            label: pickedLabel,
             actionLabel: generating
-                ? (pickedLabel == null ? '生成文件' : '重新生成 · $pickedLabel')
-                : (pickedLabel == null ? '选择文件' : '更换 · $pickedLabel'),
+                ? '重新生成 · $pickedLabel'
+                : '更换 · $pickedLabel',
             identityGlyph: IdentityGlyph.keyFile,
             focusNode: focusNode,
             onPressed: editable ? onPickKeyFile : null,
           ),
           if (generating)
-            Container(
-              key: const Key('library-credentials-generate-note'),
-              padding: const EdgeInsets.symmetric(
-                horizontal: KSpace.md,
-                vertical: KSpace.sm,
-              ),
-              decoration: BoxDecoration(
-                color: ui.colors.tealC,
-                borderRadius: BorderRadius.circular(KRadius.notice),
-              ),
-              child: Text(
-                picked == null
-                    ? '请与密码库分开保管；此前生成的文件不会自动删除'
-                    : '取消不会删除此文件，请与密码库分开保管；此前生成的文件不会自动删除',
-                style: ui.style(ui.type.caption, color: ui.colors.onTealC),
-              ),
+            const KNotice(
+              key: Key('library-credentials-generate-note'),
+              tone: KNoticeTone.info,
+              body: '取消不会删除此文件，请与密码库分开保管；此前生成的文件不会自动删除',
             ),
         ],
       );

@@ -52,6 +52,7 @@ impl From<save::Error> for DraftSaveIssueView {
             save::Error::SettingsConfirmationRequired => Self::ConfirmationRequired,
             save::Error::SettingsExpired => Self::Expired,
             save::Error::CredentialEmptyPassword => Self::EmptyCredential,
+            save::Error::CredentialCurrentRequired => Self::CurrentCredentialRequired,
             save::Error::CredentialPasswordTooLong => Self::CredentialTooLong,
             save::Error::CredentialConfirmationMismatch => Self::CredentialConfirmationMismatch,
             save::Error::CredentialCurrentRejected => Self::CurrentCredentialRejected,
@@ -85,6 +86,7 @@ impl From<DraftSaveIssueView> for save::Error {
             DraftSaveIssueView::InvalidHistoryLimit => Self::SettingsInvalidHistoryLimit,
             DraftSaveIssueView::ConfirmationRequired => Self::SettingsConfirmationRequired,
             DraftSaveIssueView::EmptyCredential => Self::CredentialEmptyPassword,
+            DraftSaveIssueView::CurrentCredentialRequired => Self::CredentialCurrentRequired,
             DraftSaveIssueView::CredentialTooLong => Self::CredentialPasswordTooLong,
             DraftSaveIssueView::CredentialConfirmationMismatch => {
                 Self::CredentialConfirmationMismatch

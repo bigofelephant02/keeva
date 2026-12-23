@@ -107,13 +107,10 @@ class _WorkspaceReaderMediaState extends State<WorkspaceReaderMedia> {
               style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
             ),
             if (_versions.isNotEmpty)
-              RotatedBox(
-                quarterTurns: 2,
-                child: GlyphIcon(
-                  Glyph.back,
-                  size: KIconSize.md,
-                  color: c.onSurfaceVariant,
-                ),
+              GlyphIcon(
+                Glyph.chevronRight,
+                size: KIconSize.md,
+                color: c.onSurfaceVariant,
               ),
           ],
         ),

@@ -82,6 +82,13 @@ pub(super) fn resolve_draft_save_outcome(
         workspace::Scope::Favorites => {
             *was_favorite && !crate::view::is_group_in_recycle_bin(db, group_id)
         }
+        workspace::Scope::Totp => {
+            !crate::view::is_group_in_recycle_bin(db, group_id)
+                && entry
+                    .fields
+                    .get(crate::session::totp::FIELD)
+                    .is_some_and(|v| crate::totp::accepts_configuration(v.get()))
+        }
         workspace::Scope::Tag(tag) => {
             !crate::view::is_group_in_recycle_bin(db, group_id)
                 && entry.tags.iter().any(|t| t == tag)

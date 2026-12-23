@@ -29,7 +29,7 @@ const kClipboardOptions = {
 
 enum SettingsCategory {
   appearance('外观', IdentityGlyph.palette),
-  security('安全与剪贴板', IdentityGlyph.lock),
+  security('安全与剪贴板', IdentityGlyph.timer),
   autofill('自动填充', IdentityGlyph.key),
   advanced('高级', IdentityGlyph.terminal),
   general('常规', IdentityGlyph.vault, LibrarySettingsSection.general),
@@ -160,6 +160,8 @@ class SettingsNavigationPane extends StatelessWidget {
         return projection.quickUnlockConfigured
             ? '快速解锁 · 闲置 $idle · 剪贴板 $clipboard'
             : '闲置 $idle · 剪贴板 $clipboard';
+      case SettingsCategory.autofill:
+        return '系统自动填充与通行密钥';
       case SettingsCategory.general:
         if (library == null) return null;
         final hist = library!.historyEnabled
@@ -183,8 +185,6 @@ class SettingsNavigationPane extends StatelessWidget {
         final hasCustomDropbox =
             (projection.customDropboxAppKey ?? '').isNotEmpty;
         return hasCustomDropbox ? '$diag · 自定义 Dropbox App Key' : diag;
-      default:
-        return null;
     }
   }
 
@@ -205,7 +205,7 @@ class SettingsNavigationPane extends StatelessWidget {
     final list = _buildScrollArea(context, ui, categories);
     if (compact) {
       return ColoredBox(
-        color: ui.liquid ? Colors.transparent : c.surface,
+        color: ui.liquid ? Colors.transparent : c.container,
         child: list,
       );
     }
@@ -393,7 +393,8 @@ class SettingsNavigationPane extends StatelessWidget {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: KSpace.sm,
+                        horizontal: KControlShared.chipPadH,
+                        vertical: KControlShared.chipPadV,
                       ),
                       child: Text('只读', style: style),
                     ),

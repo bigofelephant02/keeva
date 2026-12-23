@@ -134,6 +134,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
         );
         _generate();
       } on GeneratorErrorView catch (error) {
+        _copiedTimer?.cancel();
         _invalid = true;
         _status = _errorText(error);
       }
@@ -289,7 +290,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
           excludeSimilar: _excludeSimilar,
           excludedController: _excluded,
           onLengthChanged: _setLength,
-          onDragStart: () => _dragging = true,
+          onDragStart: () => setState(() => _dragging = true),
           onDragEnd: (length) => _change(() {
             _dragging = false;
             _length = length;

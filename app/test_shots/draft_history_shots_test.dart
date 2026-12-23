@@ -56,6 +56,7 @@ void main() {
         final boundary = await mountWorkspace(t, api, size: size, theme: theme);
         await tapWorkspace(t, 'entry-synthetic');
         await tapWorkspace(t, 'workspace-edit-entry');
+        await clickVisible(t, 'draft-field-menu-UserName');
         await clickVisible(t, 'draft-protect-UserName');
         final title = find.descendant(
           of: workspaceKey('workspace-draft-title'),
@@ -64,6 +65,7 @@ void main() {
         await t.enterText(title, '合成评审账号');
         await t.pumpAndSettle();
         await capture(t, boundary, 'draft-history-$surface-$name');
+        await clickVisible(t, 'draft-field-menu-Password');
         await clickVisible(t, 'draft-remove-Password');
         await capture(t, boundary, 'draft-field-removed-$surface-$name');
         await clickVisible(t, 'workspace-draft-add-field');

@@ -93,6 +93,16 @@ impl Core {
         });
         let browse_index =
             workspace::BrowseIndex::build(plan.snapshot, &plan.workspace_id, &unlocked.database);
+        let settings = self.settings();
+        let initial_scope = match settings.unlock_landing {
+            crate::UnlockLanding::All => workspace::Scope::All,
+            crate::UnlockLanding::Totp => workspace::Scope::Totp,
+            crate::UnlockLanding::LastSection => match settings.last_stable_section {
+                crate::StableSection::All => workspace::Scope::All,
+                crate::StableSection::Favorites => workspace::Scope::Favorites,
+                crate::StableSection::Totp => workspace::Scope::Totp,
+            },
+        };
         self.with(|s| {
             self.commit_unlock_read(
                 s,
@@ -105,6 +115,7 @@ impl Core {
                 plan.workspace_id,
                 plan.snapshot,
                 browse_index,
+                initial_scope,
                 cache_ok,
                 recent_outcome,
                 selected_local_refs,
@@ -175,6 +186,7 @@ impl Core {
         workspace_id: String,
         snapshot: Token,
         browse_index: workspace::BrowseIndex,
+        initial_scope: workspace::Scope,
         cache_ok: bool,
         recent_outcome: Option<StoredUnlockRecent>,
         selected_local_refs: Vec<String>,
@@ -205,6 +217,7 @@ impl Core {
             workspace_id,
             snapshot,
             browse_index,
+            initial_scope,
             job.op,
             job.op_id,
             job.related_op_id,
@@ -280,6 +293,7 @@ impl Core {
         workspace_id: String,
         snapshot: Token,
         browse_index: workspace::BrowseIndex,
+        initial_scope: workspace::Scope,
         op: DiagnosticOp,
         op_id: u64,
         related_op_id: Option<u64>,
@@ -311,8 +325,15 @@ impl Core {
                 ..DiagnosticMeta::default()
             }),
         );
-        let mut live =
-            Self::build_unlocked_session(s, unlocked, workspace_id, snapshot, browse_index, now);
+        let mut live = Self::build_unlocked_session(
+            s,
+            unlocked,
+            workspace_id,
+            snapshot,
+            browse_index,
+            initial_scope,
+            now,
+        );
         live.remember_history_limits();
         s.unlocked = Some(live);
         s.quick.auto_unlock.on_unlocked();
@@ -328,6 +349,7 @@ impl Core {
         workspace: String,
         snapshot: Token,
         browse_index: workspace::BrowseIndex,
+        active_scope: workspace::Scope,
         now: u64,
     ) -> Unlocked {
         Unlocked {
@@ -349,6 +371,7 @@ impl Core {
             pending_import: None,
             pending_vault_export: None,
             browse_index: Some(browse_index),
+            active_scope,
             snapshot,
             database: *unlocked.database,
             digest: unlocked.digest,

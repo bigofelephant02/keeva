@@ -62,6 +62,7 @@ pub struct EntryDetailView {
     pub tags: Vec<String>,
     pub notes: Option<String>,
     pub passkey: Option<PasskeySummaryView>,
+    pub totp_only: bool,
     pub created_at: Option<i64>,
     pub modified_at: Option<i64>,
 }
@@ -125,6 +126,13 @@ pub enum IconPackView {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnlockLandingView {
+    All,
+    Totp,
+    LastSection,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IdleTimeoutView {
     OneMinute,
     FiveMinutes,
@@ -151,6 +159,7 @@ pub struct SettingsProjectionView {
     pub appearance_mode: AppearanceModeView,
     pub surface_material: SurfaceMaterialView,
     pub icon_pack: IconPackView,
+    pub unlock_landing: UnlockLandingView,
     pub idle_timeout: IdleTimeoutView,
     pub lock_on_screen_sleep: bool,
     pub clipboard_timeout: ClipboardTimeoutView,
@@ -172,6 +181,7 @@ impl std::fmt::Debug for SettingsProjectionView {
             .field("appearance_mode", &self.appearance_mode)
             .field("surface_material", &self.surface_material)
             .field("icon_pack", &self.icon_pack)
+            .field("unlock_landing", &self.unlock_landing)
             .field("idle_timeout", &self.idle_timeout)
             .field("lock_on_screen_sleep", &self.lock_on_screen_sleep)
             .field("clipboard_timeout", &self.clipboard_timeout)
@@ -251,6 +261,10 @@ pub fn set_icon_pack(pack: IconPackView) -> bool {
     core().set_icon_pack(pack.into())
 }
 
+pub fn set_unlock_landing(landing: UnlockLandingView) -> bool {
+    core().set_unlock_landing(landing.into())
+}
+
 pub fn set_idle_timeout(timeout: IdleTimeoutView) -> bool {
     core().set_idle_timeout(timeout.into())
 }
@@ -275,6 +289,7 @@ mod remote_projection_tests {
     use keeva_core::{
         AppearanceMode, ClipboardTimeout, ColorStyle, DropboxAppKeyBlockReason, EntryDetail,
         GroupNode, IconPack, IdleTimeout, SettingsProjection, SurfaceMaterial, UnavailableReason,
+        UnlockLanding,
         workspace::{EntryGlyphKind, FieldRole, RemoveMenuKind},
     };
 
@@ -290,6 +305,7 @@ mod remote_projection_tests {
             appearance_mode: AppearanceMode::System,
             surface_material: SurfaceMaterial::Liquid,
             icon_pack: IconPack::Mingcute,
+            unlock_landing: UnlockLanding::All,
             idle_timeout: IdleTimeout::FiveMinutes,
             lock_on_screen_sleep: true,
             clipboard_timeout: ClipboardTimeout::ThirtySeconds,
@@ -419,6 +435,7 @@ mod remote_projection_tests {
             tags: Vec::new(),
             notes: None,
             passkey: None,
+            totp_only: false,
             created_at: None,
             modified_at: None,
         });

@@ -30,6 +30,7 @@ pub enum DraftSaveIssueView {
     InvalidHistoryLimit,
     ConfirmationRequired,
     EmptyCredential,
+    CurrentCredentialRequired,
     CredentialTooLong,
     CredentialConfirmationMismatch,
     CurrentCredentialRejected,
@@ -324,18 +325,18 @@ pub fn workspace_retry_credentials_readback(
     ))
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn workspace_pick_credential_key_file(
     session: String,
 ) -> Result<CommandResultView, DraftSaveIssueView> {
-    Ok(dispatch_reply(core().pick_credential_key_file(&session)?))
+    Ok(dispatch_reply_wait(
+        core().pick_credential_key_file(&session)?,
+    ))
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn workspace_generate_credential_key_file(
     session: String,
 ) -> Result<CommandResultView, DraftSaveIssueView> {
-    Ok(dispatch_reply(
+    Ok(dispatch_reply_wait(
         core().generate_credential_key_file(&session)?,
     ))
 }
@@ -375,7 +376,7 @@ mod tests {
     use super::DraftSaveIssueView as Issue;
     use super::{draft_save_issue_blocks_save, draft_save_issue_retryable};
 
-    const ALL: [Issue; 26] = [
+    const ALL: [Issue; 27] = [
         Issue::Busy,
         Issue::Unavailable,
         Issue::Expired,
@@ -396,6 +397,7 @@ mod tests {
         Issue::InvalidHistoryLimit,
         Issue::ConfirmationRequired,
         Issue::EmptyCredential,
+        Issue::CurrentCredentialRequired,
         Issue::CredentialTooLong,
         Issue::CredentialConfirmationMismatch,
         Issue::CurrentCredentialRejected,

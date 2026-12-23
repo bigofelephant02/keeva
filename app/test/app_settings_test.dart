@@ -102,6 +102,7 @@ class _FakeApi implements RustLibApi {
   @override
   SettingsProjectionView crateApiVaultSettingsProjection() =>
       SettingsProjectionView(
+        unlockLanding: UnlockLandingView.all,
         colorStyle: style,
         appearanceMode: mode,
         surfaceMaterial: material,
@@ -211,6 +212,7 @@ class _FakeApi implements RustLibApi {
   WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) {
     workspaceReads++;
     return WorkspaceStartView(
+      totpEntries: 0,
       session: session,
       groups: const GroupNodeView(
         id: 'root',
@@ -241,6 +243,27 @@ class _FakeApi implements RustLibApi {
 
   @override
   SaveBlockKindView? crateApiWorkspaceSaveSaveBlockKind() => null;
+
+  @override
+  void crateApiWorkspaceSaveWorkspaceValidateCredentials({
+    required String session,
+    required CredentialChangeView change,
+  }) {
+    if (change.newPassword != change.confirmation) {
+      throw DraftSaveIssueView.credentialConfirmationMismatch;
+    }
+    if (change.newPassword.isEmpty &&
+        change.keyFile == CredentialKeyFileChangeView.keep) {
+      throw DraftSaveIssueView.emptyCredential;
+    }
+    if (change.keyFile == CredentialKeyFileChangeView.replace &&
+        change.pickedReference == null) {
+      throw DraftSaveIssueView.credentialKeyFileFailed;
+    }
+    if (change.currentPassword.isEmpty) {
+      throw DraftSaveIssueView.currentCredentialRequired;
+    }
+  }
 
   BiometricMethod? biometric;
   bool configured = false;

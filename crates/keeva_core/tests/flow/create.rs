@@ -615,7 +615,24 @@ fn webdav_remote_create_without_key_skips_local_picker_and_verifies_wire_payload
         ),
         "remote creation without a local key must not request a file picker"
     );
-    let upload = advance(&mut fixture, begin);
+    let check = advance(&mut fixture, begin);
+    assert!(check.effects.is_empty());
+    let [check_task] = check.http_tasks.as_slice() else {
+        panic!("WebDAV creation must run PROPFIND existence check first");
+    };
+    assert!(!check_task.mutating);
+    http.push(Ok(remote_response(404, b"")));
+    let credential = http
+        .run_task(&fixture.core, *check_task, 29)
+        .expect("WebDAV existence check must complete");
+    let check_request = http.last_request().expect("PROPFIND must be recorded");
+    assert_eq!(check_request.method, HttpMethod::Propfind);
+    assert_eq!(check_request.header("Depth"), Some("0"));
+    assert_eq!(
+        check_request.url.as_str(),
+        "https://synthetic.example/dav/New.kdbx"
+    );
+    let upload = advance(&mut fixture, credential);
     assert!(upload.effects.is_empty());
     let [task] = upload.http_tasks.as_slice() else {
         panic!("remote creation must upload the encrypted candidate");
@@ -668,6 +685,7 @@ fn webdav_remote_create_without_key_skips_local_picker_and_verifies_wire_payload
         fixture.platform.references().is_empty(),
         "remote vaults must not acquire local references"
     );
+    assert_eq!(http.count(HttpMethod::Propfind), 1);
     assert_eq!(http.count(HttpMethod::Put), 1);
     assert_eq!(http.count(HttpMethod::Get), 1);
 }
@@ -707,7 +725,13 @@ fn create_vault_validated_normalizes_whitespace_folder_and_rejects_invalid_input
             },
         )
         .expect("valid input with whitespace folder must start remote creation");
-    let upload = advance(&mut fixture, begin);
+    let check = advance(&mut fixture, begin);
+    let [check_task] = check.http_tasks.as_slice() else {
+        panic!("expected PROPFIND task");
+    };
+    http.push(Ok(remote_response(404, b"")));
+    let credential = http.run_task(&fixture.core, *check_task, 29).unwrap();
+    let upload = advance(&mut fixture, credential);
     let [task] = upload.http_tasks.as_slice() else {
         panic!("expected upload task");
     };
@@ -779,7 +803,12 @@ fn remote_create_fixture(dropbox: bool) -> (Fixture, support::FakeHttp, String) 
     }
 }
 
-fn prepared_remote_upload(fixture: &mut Fixture, connection: &str, with_key: bool) -> Reply {
+fn prepared_remote_upload(
+    fixture: &mut Fixture,
+    http: &support::FakeHttp,
+    connection: &str,
+    with_key: bool,
+) -> Reply {
     let begin = fixture.core.create_vault_at(
         "New",
         PASSWORD,
@@ -813,7 +842,28 @@ fn prepared_remote_upload(fixture: &mut Fixture, connection: &str, with_key: boo
             ..
         }]
     ));
-    advance(fixture, credential)
+    let first = advance(fixture, credential);
+    let is_webdav =
+        fixture.core.list_connections().iter().any(|c| {
+            c.id == connection && c.kind == keeva_core::connections::ConnectionKind::WebDav
+        });
+    if !is_webdav {
+        return first;
+    }
+    let [check_task] = first.http_tasks.as_slice() else {
+        panic!("WebDAV creation must queue PROPFIND existence check first");
+    };
+    assert!(!check_task.mutating);
+    http.push(Ok(remote_response(404, b"")));
+    let next_credential = http
+        .run_task(&fixture.core, *check_task, 199)
+        .expect("WebDAV existence check must succeed");
+    assert_eq!(
+        http.last_request().unwrap().method,
+        keeva_core::HttpMethod::Propfind
+    );
+    assert_eq!(http.last_request().unwrap().header("Depth"), Some("0"));
+    advance(fixture, next_credential)
 }
 
 fn created_upload_response(dropbox: bool) -> keeva_core::HttpResponse {
@@ -902,7 +952,7 @@ fn remote_creation_with_and_without_local_key_uploads_only_authenticated_kdbx() 
     for dropbox in [false, true] {
         for with_key in [false, true] {
             let (mut fixture, http, connection) = remote_create_fixture(dropbox);
-            let upload = prepared_remote_upload(&mut fixture, &connection, with_key);
+            let upload = prepared_remote_upload(&mut fixture, &http, &connection, with_key);
             assert!(upload.effects.is_empty());
             let [task] = upload.http_tasks.as_slice() else {
                 unreachable!()
@@ -981,7 +1031,7 @@ fn remote_creation_with_and_without_local_key_uploads_only_authenticated_kdbx() 
 fn remote_create_conflict_keeps_the_written_local_key_without_recent_pollution() {
     for dropbox in [false, true] {
         let (mut fixture, http, connection) = remote_create_fixture(dropbox);
-        let upload = prepared_remote_upload(&mut fixture, &connection, true);
+        let upload = prepared_remote_upload(&mut fixture, &http, &connection, true);
         let response = if dropbox {
             remote_response(
                 409,
@@ -1004,7 +1054,7 @@ fn remote_create_conflict_keeps_the_written_local_key_without_recent_pollution()
         );
         assert_eq!(
             http.requests().len(),
-            1,
+            if dropbox { 1 } else { 2 },
             "a conflict must never retry the upload"
         );
     }
@@ -1016,7 +1066,7 @@ fn remote_create_uncertain_upload_never_retries_or_publishes_a_recent() {
     for dropbox in [false, true] {
         for timeout in [false, true] {
             let (mut fixture, http, connection) = remote_create_fixture(dropbox);
-            let upload = prepared_remote_upload(&mut fixture, &connection, true);
+            let upload = prepared_remote_upload(&mut fixture, &http, &connection, true);
             http.push(if timeout {
                 Err(HttpWireFailure::AfterSend {
                     kind: HttpError::Timeout,
@@ -1035,7 +1085,7 @@ fn remote_create_uncertain_upload_never_retries_or_publishes_a_recent() {
             assert!(fixture.platform.file_bytes(KEY).is_some());
             assert_eq!(
                 http.requests().len(),
-                1,
+                if dropbox { 1 } else { 2 },
                 "an uncertain upload must not be replayed"
             );
         }
@@ -1046,7 +1096,7 @@ fn remote_create_uncertain_upload_never_retries_or_publishes_a_recent() {
 fn remote_create_bad_readback_keeps_local_key_and_does_not_publish() {
     for dropbox in [false, true] {
         let (mut fixture, http, connection) = remote_create_fixture(dropbox);
-        let upload = prepared_remote_upload(&mut fixture, &connection, true);
+        let upload = prepared_remote_upload(&mut fixture, &http, &connection, true);
         let read = wrote_remote(&mut fixture, &http, upload, dropbox);
         http.push(Ok(created_download_response(
             dropbox,
@@ -1066,7 +1116,7 @@ fn remote_create_bad_readback_keeps_local_key_and_does_not_publish() {
 #[test]
 fn dropbox_create_unauthorized_upload_refreshes_persisted_runtime_key_before_retry() {
     let (mut fixture, http, connection) = dropbox_create_fixture();
-    let upload = prepared_remote_upload(&mut fixture, &connection, true);
+    let upload = prepared_remote_upload(&mut fixture, &http, &connection, true);
     let [task] = upload.http_tasks.as_slice() else {
         unreachable!()
     };
@@ -1112,7 +1162,7 @@ fn remote_creation_shutdown_or_epoch_change_revokes_unstarted_and_late_uploads()
         for shutdown in [false, true] {
             for started in [false, true] {
                 let (mut fixture, http, connection) = remote_create_fixture(dropbox);
-                let upload = prepared_remote_upload(&mut fixture, &connection, true);
+                let upload = prepared_remote_upload(&mut fixture, &http, &connection, true);
                 let [task] = upload.http_tasks.as_slice() else {
                     unreachable!()
                 };
@@ -1146,7 +1196,7 @@ fn remote_creation_shutdown_or_epoch_change_revokes_unstarted_and_late_uploads()
                         late.effects.is_empty() && late.http_tasks.is_empty(),
                         "a revoked upload receipt cannot start readback"
                     );
-                    assert_eq!(http.requests().len(), 1);
+                    assert_eq!(http.requests().len(), if dropbox { 1 } else { 2 });
                 } else {
                     let revoke = if shutdown {
                         fixture.core.shutdown()
@@ -1162,10 +1212,12 @@ fn remote_creation_shutdown_or_epoch_change_revokes_unstarted_and_late_uploads()
                             && unstarted.http_tasks.is_empty(),
                         "a revoked unstarted task must do nothing"
                     );
-                    assert!(
-                        http.requests().is_empty(),
-                        "a revoked unstarted task must not reach transport"
+                    assert_eq!(
+                        http.count(keeva_core::HttpMethod::Put),
+                        0,
+                        "a revoked unstarted task must not reach PUT transport"
                     );
+                    assert_eq!(http.requests().len(), usize::from(!dropbox));
                 }
                 assert!(!fixture.core.claim_effect(task.token));
                 assert!(fixture.core.access_view().recent.is_empty());
@@ -1180,7 +1232,7 @@ fn remote_creation_shutdown_or_epoch_change_revokes_unstarted_and_late_uploads()
 fn remote_create_persistence_failure_cannot_report_created_or_retain_a_recent() {
     for cache_failure in [false, true] {
         let (mut fixture, http, connection) = webdav_create_fixture();
-        let upload = prepared_remote_upload(&mut fixture, &connection, true);
+        let upload = prepared_remote_upload(&mut fixture, &http, &connection, true);
         let read = wrote_remote(&mut fixture, &http, upload, false);
         let bytes = http
             .last_request()
@@ -1211,7 +1263,7 @@ fn remote_create_persistence_failure_cannot_report_created_or_retain_a_recent() 
 fn dropbox_create_readback_requires_the_uploaded_file_identity_and_revision() {
     for wrong_identity in [false, true] {
         let (mut fixture, http, connection) = dropbox_create_fixture();
-        let upload = prepared_remote_upload(&mut fixture, &connection, true);
+        let upload = prepared_remote_upload(&mut fixture, &http, &connection, true);
         let read = wrote_remote(&mut fixture, &http, upload, true);
         let bytes = http
             .last_request()
@@ -1300,7 +1352,7 @@ fn disabling_dropbox_revokes_creation_at_local_key_and_remote_http_stages() {
 #[test]
 fn claimed_dropbox_refresh_remains_owned_after_disable_and_lock_until_its_late_store() {
     let (mut fixture, http, connection) = dropbox_create_fixture();
-    let upload = prepared_remote_upload(&mut fixture, &connection, false);
+    let upload = prepared_remote_upload(&mut fixture, &http, &connection, false);
     let [upload_task] = upload.http_tasks.as_slice() else {
         unreachable!()
     };
@@ -1358,7 +1410,7 @@ fn remote_creation_late_readback_after_shutdown_or_epoch_change_never_publishes(
     for dropbox in [false, true] {
         for shutdown in [false, true] {
             let (mut fixture, http, connection) = remote_create_fixture(dropbox);
-            let upload = prepared_remote_upload(&mut fixture, &connection, true);
+            let upload = prepared_remote_upload(&mut fixture, &http, &connection, true);
             let read = wrote_remote(&mut fixture, &http, upload, dropbox);
             let bytes = http
                 .last_request()
@@ -1574,4 +1626,62 @@ fn create_with_missing_os_display_name_completes_readback_and_preserves_none_on_
         error: OpenError::OutcomeUncertain,
         key_file: Some(CreatedKeyFileState::Uncertain { display_name: None }),
     }));
+}
+
+#[test]
+fn webdav_create_existing_target_aborts_before_put_when_propfind_sees_existing_file() {
+    use keeva_core::HttpMethod;
+    let (mut fixture, http, connection) = webdav_create_fixture();
+    let begin = fixture.core.create_vault_at(
+        "New",
+        PASSWORD,
+        true,
+        CreateDestination::Remote {
+            connection_id: connection,
+            folder_path: "/".into(),
+        },
+    );
+    let write_key = pick(&mut fixture, begin, Some(KEY), "keyx");
+    let key_read = advance(&mut fixture, write_key);
+    let credential = advance(&mut fixture, key_read);
+    let check = advance(&mut fixture, credential);
+    assert_eq!(check.http_tasks.len(), 1);
+    http.push(Ok(remote_response(207, b"")));
+    let events = http.drive(&fixture.core, &mut fixture.platform, check, 200);
+    assert!(events.contains(&Event::CreateFailed {
+        error: OpenError::AlreadyExists,
+        key_file: saved("New.keyx"),
+    }));
+    assert!(!events.contains(&Event::Created));
+    assert_eq!(http.count(HttpMethod::Propfind), 1);
+    assert_eq!(http.count(HttpMethod::Put), 0);
+    unpublished(&fixture);
+    assert!(fixture.platform.file_bytes(KEY).is_some());
+}
+
+#[test]
+fn webdav_create_unquoted_etag_readback_records_writable_vault() {
+    use keeva_core::HttpMethod;
+    let (mut fixture, http, connection) = webdav_create_fixture();
+    let upload = prepared_remote_upload(&mut fixture, &http, &connection, false);
+    let read = wrote_remote(&mut fixture, &http, upload, false);
+    let bytes = http
+        .last_request()
+        .expect("upload request must be recorded")
+        .body;
+    http.push(Ok(keeva_core::HttpResponse {
+        status: 200,
+        headers: vec![keeva_core::HttpHeader {
+            name: "ETag".into(),
+            value: Zeroizing::new("vFB2XpS-Rb6gyRaG-w9Fjw".into()),
+        }],
+        body: bytes,
+    }));
+    let events = http.drive(&fixture.core, &mut fixture.platform, read, 201);
+    assert!(events.contains(&Event::Created));
+    let target = fixture.core.access_view().target.unwrap();
+    assert!(!target.read_only);
+    assert_eq!(http.count(HttpMethod::Propfind), 1);
+    assert_eq!(http.count(HttpMethod::Put), 1);
+    assert_eq!(http.count(HttpMethod::Get), 1);
 }

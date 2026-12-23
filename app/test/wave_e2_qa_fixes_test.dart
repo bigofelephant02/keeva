@@ -36,6 +36,7 @@ WorkspaceStartView _start({
   List<String> tags = const ['work'],
   WriteRestrictionView? writeRestriction,
 }) => WorkspaceStartView(
+  totpEntries: 0,
   session: session,
   groups: const GroupNodeView(
     id: 'root',
@@ -64,6 +65,7 @@ WorkspacePaneSnapshot _snapshot({
   StructureUndoStateView? undoState,
   required Object readerRefresh,
 }) => WorkspacePaneSnapshot(
+  totpSetupOpen: false,
   start: start,
   selected: selected,
   scope: scope,
@@ -349,6 +351,7 @@ void main() {
                 single: false,
                 rail: false,
                 page: BrowsePageView(
+                  totpEntries: 0,
                   groups: const [],
                   entries: [entry],
                   total: 1,

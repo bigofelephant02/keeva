@@ -220,6 +220,8 @@ Future<void> _testTotpRowClockAndLifecycle(WidgetTester t) async {
     _harness(
       TotpRow(
         code: TotpCodeView(
+          digits: 6,
+          period: 30,
           code: '654321',
           validUntilMs: now.millisecondsSinceEpoch + 2500,
         ),
@@ -231,7 +233,10 @@ Future<void> _testTotpRowClockAndLifecycle(WidgetTester t) async {
   );
 
   expect(find.text('654 321'), findsOneWidget);
-  expect(find.text('剩 3 秒'), findsOneWidget);
+  final ring = t.widget<KTotpRing>(find.byType(KTotpRing));
+  expect(ring.remainingSeconds, 3);
+  expect(ring.period, 30);
+  expect(ring.urgent, isTrue);
 
   t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
   now = now.add(const Duration(seconds: 3));
@@ -407,7 +412,8 @@ class _ReaderRevealMockApi implements RustLibApi {
   EntryDetailView crateApiWorkspaceWorkspaceEntry({
     required String session,
     required String id,
-  }) => EntryDetailView(id: id, fields: _fields, tags: const []);
+  }) =>
+      EntryDetailView(totpOnly: false, id: id, fields: _fields, tags: const []);
 
   @override
   RevealedFieldView crateApiWorkspaceWorkspaceReveal({
@@ -443,7 +449,12 @@ class _ReaderRevealMockApi implements RustLibApi {
     required String session,
     required String entryId,
     required String versionId,
-  }) => EntryDetailView(id: versionId, fields: _fields, tags: const []);
+  }) => EntryDetailView(
+    totpOnly: false,
+    id: versionId,
+    fields: _fields,
+    tags: const [],
+  );
 
   @override
   RevealedFieldView crateApiWorkspaceMediaWorkspaceHistoryReveal({

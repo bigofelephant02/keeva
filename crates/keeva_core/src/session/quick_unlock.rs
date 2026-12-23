@@ -311,6 +311,7 @@ impl Core {
                 system_error,
                 &mut reply,
             ) else {
+                s.revoke_background_restore(None);
                 return (reply, None);
             };
             let Some(target) = s.access.target.as_ref().filter(|v| v.id == id).cloned() else {
@@ -321,6 +322,7 @@ impl Core {
                     self.begin_unlock_or_take_cached(s, &target, digest, true, op_id, &mut reply);
                 (reply, cached)
             } else {
+                s.revoke_background_restore(None);
                 self.invalidate_quick_unlock(s, &target, op_id, quick, &mut reply);
                 (reply, None)
             }

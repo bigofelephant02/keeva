@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../host/effect_host.dart';
 import '../src/rust/api/diagnostics.dart';
 import '../src/rust/api/session_views.dart';
-import '../theme/theme.dart';
 import '../ui/ui.dart';
 
 class DiagnosticsSettings extends StatefulWidget {
@@ -26,8 +25,6 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
   late DiagnosticStatusView _status;
   late final StreamSubscription<void> _changes;
   late final AppLifecycleListener _lifecycle;
-  String? _feedback;
-  bool _feedbackError = false;
   bool _exporting = false;
   bool _toggling = false;
   bool _clearing = false;
@@ -48,6 +45,10 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
 
   @override
   void dispose() {
+    if (_reportedBusy) {
+      _reportedBusy = false;
+      widget.onBusyChanged(false);
+    }
     _clearFocus.dispose();
     _recordingFocus.dispose();
     _confirmation.dispose();
@@ -67,30 +68,33 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
     if (mounted) setState(() => _status = diagnosticStatus());
   }
 
+  void _showResult(String message, {required bool isError}) {
+    if (!mounted) return;
+    KStatusToast.show(
+      context,
+      message,
+      tone: isError ? KToastTone.error : KToastTone.success,
+    );
+  }
+
   Future<void> _toggle(bool enabled) async {
     if (_busy) return;
     setState(() {
       _toggling = true;
-      _feedback = null;
-      _feedbackError = false;
     });
     _syncBusy();
     var persisted = false;
     try {
       persisted = await setDiagnosticLoggingEnabled(enabled: enabled);
       if (!mounted) return;
-      setState(() {
-        _feedback = persisted ? null : '无法更新记录日志开关，请稍后重试';
-        _feedbackError = !persisted;
-        _status = diagnosticStatus();
-      });
+      setState(() => _status = diagnosticStatus());
+      if (!persisted) {
+        _showResult('无法更新记录日志开关，请稍后重试', isError: true);
+      }
     } on Object {
       if (!mounted) return;
-      setState(() {
-        _feedback = '无法更新记录日志开关，请稍后重试';
-        _feedbackError = true;
-        _status = diagnosticStatus();
-      });
+      setState(() => _status = diagnosticStatus());
+      _showResult('无法更新记录日志开关，请稍后重试', isError: true);
     } finally {
       _toggling = false;
       _syncBusy();
@@ -116,8 +120,6 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
     if (_busy || !_status.canExport) return;
     setState(() {
       _exporting = true;
-      _feedback = null;
-      _feedbackError = false;
     });
     _syncBusy();
     try {
@@ -134,25 +136,17 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
           true,
         ),
       };
-      setState(() {
-        _status = status;
-        _feedback = feedback;
-        _feedbackError = isError;
-      });
+      if (feedback != null) {
+        _showResult(feedback, isError: isError);
+      }
     } on DiagnosticExportErrorView catch (error) {
       if (!mounted) return;
-      setState(() {
-        _status = diagnosticStatus();
-        _feedback = _exportError(error);
-        _feedbackError = true;
-      });
+      setState(() => _status = diagnosticStatus());
+      _showResult(_exportError(error), isError: true);
     } on Object {
       if (!mounted) return;
-      setState(() {
-        _status = diagnosticStatus();
-        _feedback = '导出诊断日志失败，请稍后重试';
-        _feedbackError = true;
-      });
+      setState(() => _status = diagnosticStatus());
+      _showResult('导出诊断日志失败，请稍后重试', isError: true);
     } finally {
       _exporting = false;
       _syncBusy();
@@ -179,34 +173,26 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
     if (!confirmed) return;
     setState(() {
       _clearing = true;
-      _feedback = null;
-      _feedbackError = false;
     });
     _syncBusy();
     try {
       await clearDiagnosticLogs();
       if (!mounted) return;
-      setState(() {
-        _feedback = '已清除诊断日志';
-        _feedbackError = false;
-        _status = diagnosticStatus();
-      });
+      setState(() => _status = diagnosticStatus());
+      _showResult('已清除诊断日志', isError: false);
     } on DiagnosticClearErrorView catch (error) {
       if (!mounted) return;
-      setState(() {
-        _feedback = error == DiagnosticClearErrorView.busy
+      setState(() => _status = diagnosticStatus());
+      _showResult(
+        error == DiagnosticClearErrorView.busy
             ? '正在处理日志，请稍后重试'
-            : '未能清除全部诊断日志，部分文件可能已删除，请稍后重试';
-        _feedbackError = true;
-        _status = diagnosticStatus();
-      });
+            : '未能清除全部诊断日志，部分文件可能已删除，请稍后重试',
+        isError: true,
+      );
     } on Object {
       if (!mounted) return;
-      setState(() {
-        _feedback = '未能清除全部诊断日志，部分文件可能已删除，请稍后重试';
-        _feedbackError = true;
-        _status = diagnosticStatus();
-      });
+      setState(() => _status = diagnosticStatus());
+      _showResult('未能清除全部诊断日志，部分文件可能已删除，请稍后重试', isError: true);
     } finally {
       _clearing = false;
       _syncBusy();
@@ -220,7 +206,6 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
 
   @override
   Widget build(BuildContext context) {
-    final ui = KUi.of(context);
     final canExport = !_busy && _status.canExport;
     final canClear = !_busy && _status.canClear;
     final retainedTitle = _status.clearing || _clearing
@@ -286,26 +271,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
             ],
           ),
         ),
-        if (_feedback case final message?) _buildFeedback(ui, message),
       ],
-    );
-  }
-
-  Widget _buildFeedback(KUi ui, String message) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
-      child: Semantics(
-        liveRegion: true,
-        child: Text(
-          message,
-          style: ui.style(
-            ui.type.body,
-            color: _feedbackError
-                ? ui.colors.error
-                : ui.colors.onSurfaceVariant,
-          ),
-        ),
-      ),
     );
   }
 }

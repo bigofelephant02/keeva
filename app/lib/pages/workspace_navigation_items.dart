@@ -20,6 +20,12 @@ class NavFavoritesItem extends NavItem {
   const NavFavoritesItem();
 }
 
+class NavTotpItem extends NavItem {
+  const NavTotpItem(this.count);
+
+  final int? count;
+}
+
 class NavTagsItem extends NavItem {
   const NavTagsItem();
 }
@@ -272,6 +278,7 @@ List<NavItem> buildNavigationItems({
   required bool hasVault,
   required bool canWrite,
   required int? totalEntries,
+  int? totpEntries,
   required GroupNodeView? rootGroup,
   required WorkspaceNavigationCache groupCache,
   List<GroupNodeView> recycleGroups = const [],
@@ -282,6 +289,8 @@ List<NavItem> buildNavigationItems({
   final items = <NavItem>[NavAllItem(totalEntries)];
   if (!drawer && !rail) items.add(const NavSpacerItem(KSpace.xs));
   items.add(const NavFavoritesItem());
+  if (!drawer && !rail) items.add(const NavSpacerItem(KSpace.xs));
+  items.add(NavTotpItem(totpEntries));
   if (!drawer && !rail) items.add(const NavSpacerItem(KSpace.xs));
   items.add(const NavTagsItem());
   if (!drawer && hasVault) {

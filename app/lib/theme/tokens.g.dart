@@ -139,7 +139,7 @@ class KColors {
     orb3: Color(0xFFD93864),
     orb4: Color(0xFFD46B08),
     outline: Color(0xFFD2DFF2),
-    outlineStrong: Color(0xFF858585),
+    outlineStrong: Color(0xFF6E6E6E),
     primary: Color(0xFF195DDD),
     primaryContainer: Color(0xFFD6E6FF),
     rose: Color(0xFFD93864),
@@ -200,7 +200,7 @@ class KColors {
     surface: Color(0xFF141C2C),
     teal: Color(0xFF4FE3D4),
     tealC: Color(0xFF0B4A45),
-    tooltipShadow: Color(0x1020283D),
+    tooltipShadow: Color(0x55000000),
     workspaceHighlight: Color(0xFFCFE0FF),
   );
   static const highContrastLight = KColors(
@@ -209,7 +209,7 @@ class KColors {
     canvasBase: Color(0xFFE1EBF9),
     container: Color(0xFFEEF4FC),
     containerHigh: Color(0xFFE1EBF9),
-    error: Color(0xFFB02A3C),
+    error: Color(0xFF8E1426),
     errorContainer: Color(0xFFFDE7EA),
     favorite: Color(0xFF7A5200),
     favoriteContainer: Color(0xFFFFEFC2),
@@ -300,7 +300,7 @@ class KColors {
     surface: Color(0xFF141C2C),
     teal: Color(0xFF4FE3D4),
     tealC: Color(0xFF0B4A45),
-    tooltipShadow: Color(0x1020283D),
+    tooltipShadow: Color(0x55000000),
     workspaceHighlight: Color(0xFFCFE0FF),
   );
   static const violetLight = KColors(
@@ -339,7 +339,7 @@ class KColors {
     orb3: Color(0xFFD13884),
     orb4: Color(0xFFD46A19),
     outline: Color(0xFFDFD6F2),
-    outlineStrong: Color(0xFF858585),
+    outlineStrong: Color(0xFF6E6E6E),
     primary: Color(0xFF6747E6),
     primaryContainer: Color(0xFFE6DEFF),
     rose: Color(0xFFD13884),
@@ -400,7 +400,7 @@ class KColors {
     surface: Color(0xFF1B1729),
     teal: Color(0xFF57E3D6),
     tealC: Color(0xFF0B4A46),
-    tooltipShadow: Color(0x1020283D),
+    tooltipShadow: Color(0x55000000),
     workspaceHighlight: Color(0xFFDFD2FF),
   );
   static const emeraldLight = KColors(
@@ -439,7 +439,7 @@ class KColors {
     orb3: Color(0xFFCF3D58),
     orb4: Color(0xFFCF6E12),
     outline: Color(0xFFCCE2D7),
-    outlineStrong: Color(0xFF858585),
+    outlineStrong: Color(0xFF6E6E6E),
     primary: Color(0xFF0D734F),
     primaryContainer: Color(0xFFC9F4E2),
     rose: Color(0xFFCF3D58),
@@ -500,7 +500,7 @@ class KColors {
     surface: Color(0xFF12211B),
     teal: Color(0xFF5CE3B0),
     tealC: Color(0xFF08593C),
-    tooltipShadow: Color(0x1020283D),
+    tooltipShadow: Color(0x55000000),
     workspaceHighlight: Color(0xFFC4F5E2),
   );
   static const terracottaLight = KColors(
@@ -539,7 +539,7 @@ class KColors {
     orb3: Color(0xFFB44025),
     orb4: Color(0xFFCC730E),
     outline: Color(0xFFEDD5C9),
-    outlineStrong: Color(0xFF858585),
+    outlineStrong: Color(0xFF6E6E6E),
     primary: Color(0xFFB44025),
     primaryContainer: Color(0xFFFFDDD4),
     rose: Color(0xFFB44025),
@@ -600,7 +600,7 @@ class KColors {
     surface: Color(0xFF241815),
     teal: Color(0xFF5CD9CF),
     tealC: Color(0xFF0D4A45),
-    tooltipShadow: Color(0x1020283D),
+    tooltipShadow: Color(0x55000000),
     workspaceHighlight: Color(0xFFFFDDD2),
   );
   static const amberLight = KColors(
@@ -639,7 +639,7 @@ class KColors {
     orb3: Color(0xFFCC3B52),
     orb4: Color(0xFF925700),
     outline: Color(0xFFE8DABF),
-    outlineStrong: Color(0xFF858585),
+    outlineStrong: Color(0xFF6E6E6E),
     primary: Color(0xFF925700),
     primaryContainer: Color(0xFFFFE6B8),
     rose: Color(0xFFCC3B52),
@@ -700,7 +700,7 @@ class KColors {
     surface: Color(0xFF221C12),
     teal: Color(0xFF5CDCB8),
     tealC: Color(0xFF0D4A3A),
-    tooltipShadow: Color(0x1020283D),
+    tooltipShadow: Color(0x55000000),
     workspaceHighlight: Color(0xFFFFE7BD),
   );
   static const berryLight = KColors(
@@ -739,7 +739,7 @@ class KColors {
     orb3: Color(0xFFBB296F),
     orb4: Color(0xFFD46B14),
     outline: Color(0xFFEBD2E0),
-    outlineStrong: Color(0xFF858585),
+    outlineStrong: Color(0xFF6E6E6E),
     primary: Color(0xFFBB296F),
     primaryContainer: Color(0xFFFFD9EA),
     rose: Color(0xFFBB296F),
@@ -800,7 +800,7 @@ class KColors {
     surface: Color(0xFF241620),
     teal: Color(0xFF57E0D3),
     tealC: Color(0xFF0B4A44),
-    tooltipShadow: Color(0x1020283D),
+    tooltipShadow: Color(0x55000000),
     workspaceHighlight: Color(0xFFFFD4E9),
   );
 }
@@ -821,7 +821,8 @@ class KShadow {
   static const dialog = KShadow._(8.0, 24.0, -8.0);
   static const toast = KShadow._(4.0, 12.0, 0.0);
   static const liquidCard = KShadow._(22.0, 52.0, -26.0, outer: true);
-  static const liquidMenu = KShadow._(12.0, 30.0, -8.0, outer: true);
+  static const menuContact = KShadow._(1.0, 3.0, 0.0);
+  static const liquidMenu = KShadow._(4.0, 14.0, -2.0);
   static const liquidDialog = KShadow._(20.0, 50.0, -16.0, outer: true);
   static const liquidToast = KShadow._(8.0, 22.0, -9.0, outer: true);
   static const button = KShadow._(4.0, 12.0, -4.0);
@@ -835,7 +836,7 @@ class KShadow {
 }
 
 abstract final class KCurves {
-  static const press = Cubic(0.2, 1.5, 0.4, 1.0);
+  static const press = Cubic(0.2, 0.0, 0.0, 1.0);
 }
 
 /// 间距刻度与语义间距。
@@ -1110,7 +1111,13 @@ abstract final class KIconSize {
 /// 控件底色与交互状态的叠加比例。
 abstract final class KStateOpacity {
   static const double tonalFill = 0.72;
-  static const double hover = 0.025;
+  static const double hover = 0.055;
+  static const double hoverDark = 0.075;
+  static const double drawerFill = 0.94;
+  static const double menuContactLight = 0.05;
+  static const double menuContactDark = 0.2;
+  static const double menuAmbientLight = 0.09;
+  static const double menuAmbientDark = 0.34;
   static const double pressed = 0.12;
   static const double sidebarFill = 0.52;
   static const double settingsFill = 0.9;
@@ -1267,6 +1274,7 @@ abstract final class KDurations {
   static const errorToast = Duration(milliseconds: 6000);
   static const actionToast = Duration(milliseconds: 8000);
   static const fieldCopied = Duration(milliseconds: 1200);
+  static const totpCopied = Duration(milliseconds: 1500);
   static const press = Duration(milliseconds: 140);
   static const splashHold = Duration(milliseconds: 180);
   static const logoTravel = Duration(milliseconds: 450);
@@ -1284,12 +1292,12 @@ abstract final class KControlShared {
   static const double toastGap = 8.0;
   static const double toastBadge = 22.0;
   static const double toastGlyph = 16.0;
-  static const double segmentInset = 4.0;
+  static const double segmentInset = 2.0;
   static const double chipPadH = 8.0;
   static const double chipPadV = 2.0;
   static const double switchTrackWidth = 44.0;
   static const double switchTrackHeight = 26.0;
-  static const double switchThumb = 20.0;
+  static const double switchThumb = 22.0;
   static const double switchPad = 2.0;
   static const double checkBox = 18.0;
   static const double previewCheck = 20.0;
@@ -1312,6 +1320,8 @@ abstract final class KControlShared {
   static const double tonalFace = 32.0;
   static const double selectFace = 32.0;
   static const double circleFace = 30.0;
+  static const double totpRing = 28.0;
+  static const double totpRingLarge = 32.0;
   static const double numberFieldWidth = 78.0;
   static const double tooltipPadV = 8.0;
   static const double tooltipPadH = 12.0;
@@ -1410,6 +1420,7 @@ abstract final class KTypeTokens {
   static const family = 'MiSans10k';
   static const pageTitle = KTypeRole(28.0, 34.0, FontWeight.w600);
   static const dialogTitle = KTypeRole(20.0, 26.0, FontWeight.w600);
+  static const unlockTitle = KTypeRole(21.0, 28.0, FontWeight.w600);
   static const workspaceVaultTitle = KTypeRole(15.0, 20.0, FontWeight.w500);
   static const workspaceHeading = KTypeRole(17.0, 24.0, FontWeight.w600);
   static const workspaceEntryHeading = KTypeRole(25.0, 32.0, FontWeight.w600);
@@ -1417,6 +1428,8 @@ abstract final class KTypeTokens {
   static const entrySubtitle = KTypeRole(14.0, 20.0, FontWeight.w400);
   static const confirmSubject = KTypeRole(15.0, 22.0, FontWeight.w500);
   static const totpCode = KTypeRole(19.0, 26.0, FontWeight.w600);
+  static const totpListCode = KTypeRole(18.0, 24.0, FontWeight.w600);
+  static const totpRingLabel = KTypeRole(10.0, 12.0, FontWeight.w600);
   static const settingsCategory = KTypeRole(14.0, 20.3, FontWeight.w500);
   static const settingsCategoryGroup = KTypeRole(12.0, 17.4, FontWeight.w500);
   static const settingsSection = KTypeRole(13.0, 18.0, FontWeight.w500);

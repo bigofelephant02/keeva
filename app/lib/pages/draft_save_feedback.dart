@@ -42,6 +42,7 @@ String draftSaveIssueText(DraftSaveIssueView issue) => switch (issue) {
   DraftSaveIssueView.invalidHistoryLimit => '请输入有效的历史版本上限',
   DraftSaveIssueView.confirmationRequired => '请确认删除历史版本',
   DraftSaveIssueView.emptyCredential => '请输入新主密码',
+  DraftSaveIssueView.currentCredentialRequired => '请输入当前主密码',
   DraftSaveIssueView.credentialTooLong => '主密码超出长度限制，请缩短后重试',
   DraftSaveIssueView.credentialConfirmationMismatch => '两次输入的新主密码不一致，请重新输入',
   DraftSaveIssueView.currentCredentialRejected => '当前主密码不正确，请重新输入',

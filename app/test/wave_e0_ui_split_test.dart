@@ -632,7 +632,10 @@ void main() {
                     onPressed: () => locationTapped = true,
                   ),
                   const KRemoteInlineMark(kind: VaultSourceKindView.dropbox),
-                  const KOfflineCacheBanner(),
+                  const KNotice(
+                    tone: KNoticeTone.warning,
+                    body: '离线缓存（只读）· 无法连接远端，暂不可编辑',
+                  ),
                   KRemoteGroup(
                     children: [
                       KRemoteBrowser(

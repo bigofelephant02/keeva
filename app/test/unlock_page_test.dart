@@ -1,9 +1,13 @@
+import 'dart:async' show Completer;
+
 import 'package:keeva/src/rust/api/remote.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart'
     show LogicalKeyboardKey, TextInputAction, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeva/pages/access_feedback.dart' show unavailableCopy;
+import 'package:keeva/pages/access_recovery_card.dart';
 import 'package:keeva/pages/shared/access_visuals.dart';
 import 'package:keeva/pages/unlock_page.dart';
 import 'package:keeva/src/rust/api/access.dart';
@@ -567,8 +571,10 @@ void main() {
 
   for (final (displayName, fileName, expected) in [
     ('库内名称', 'other.kdbx', '库内名称'),
-    (null, 'family.2026.kdbx', 'family.2026.kdbx'),
+    (null, 'family.2026.kdbx', 'family.2026'),
+    (null, 'Work.KDBX', 'Work'),
     (null, '.kdbx', '.kdbx'),
+    (null, null, '未命名密码库'),
   ]) {
     testWidgets('库名显示为 $expected', (t) async {
       final row = VaultSummary(
@@ -1355,5 +1361,312 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('splash')), findsNothing);
     expect(find.byKey(const Key('unlock-top-actions')), findsOneWidget);
+  });
+
+  testWidgets('点击解锁和快速解锁时立即显示 loading，完成后恢复', (t) async {
+    final pending = <Completer<void>>[];
+    const quick = AccessAction(
+      kind: AccessIntentKind.quickUnlock,
+      id: 'a',
+      enabled: true,
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keevaTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: UnlockPage(
+            skipSplashHold: true,
+            view: const AccessView(
+              phase: AccessPhase.locked,
+              target: target,
+              recent: [target],
+              actions: [password, quick],
+              biometric: BiometricMethod.device,
+              autoQuickUnlockReady: false,
+            ),
+            onIntent: (intent) {
+              if (intent.kind == AccessIntentKind.unlockWithPassword ||
+                  intent.kind == AccessIntentKind.quickUnlock) {
+                final c = Completer<void>();
+                pending.add(c);
+                return c.future;
+              }
+              return null;
+            },
+            onCreate: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+
+    expect(t.widget<KButton>(control('unlock')).busy, isFalse);
+    expect(find.byType(KSpinner), findsNothing);
+
+    await t.enterText(find.byKey(const Key('password')), 'secret');
+    await t.tap(control('unlock'));
+    await t.pump();
+
+    expect(pending.length, 1);
+    expect(t.widget<KButton>(control('unlock')).busy, isTrue);
+    expect(find.byType(KSpinner), findsOneWidget);
+    expect(
+      editor(t).readOnly || !t.widget<KField>(find.byType(KField)).enabled,
+      isTrue,
+    );
+
+    pending.removeAt(0).complete();
+    await t.pump();
+
+    expect(t.widget<KButton>(control('unlock')).busy, isFalse);
+    expect(find.byType(KSpinner), findsNothing);
+
+    await t.tap(control('quick-unlock'));
+    await t.pump();
+
+    expect(pending.length, 1);
+    expect(t.widget<KButton>(control('unlock')).busy, isTrue);
+    expect(find.byType(KSpinner), findsOneWidget);
+
+    pending.removeAt(0).complete();
+    await t.pump();
+
+    expect(t.widget<KButton>(control('unlock')).busy, isFalse);
+    expect(find.byType(KSpinner), findsNothing);
+  });
+
+  testWidgets('阶段从 unlocking 回到 locked 时立即清除按钮 busy，不等未完成 Future', (t) async {
+    final pending = Completer<void>();
+    Widget buildPage(AccessPhase phase) => MaterialApp(
+      theme: keevaTheme(brightness: Brightness.light),
+      home: Scaffold(
+        body: UnlockPage(
+          skipSplashHold: true,
+          view: AccessView(
+            phase: phase,
+            target: target,
+            recent: const [target],
+            actions: const [password],
+            autoQuickUnlockReady: false,
+          ),
+          onIntent: (intent) =>
+              intent.kind == AccessIntentKind.unlockWithPassword
+              ? pending.future
+              : null,
+          onCreate: () {},
+        ),
+      ),
+    );
+
+    await t.pumpWidget(buildPage(AccessPhase.locked));
+    await t.pump();
+    await t.enterText(find.byKey(const Key('password')), 'secret');
+    await t.tap(control('unlock'));
+    await t.pump();
+    expect(t.widget<KButton>(control('unlock')).busy, isTrue);
+
+    await t.pumpWidget(buildPage(AccessPhase.unlocking));
+    await t.pump();
+    expect(t.widget<KButton>(control('unlock')).busy, isTrue);
+
+    await t.pumpWidget(buildPage(AccessPhase.locked));
+    await t.pump();
+    expect(t.widget<KButton>(control('unlock')).busy, isFalse);
+    expect(find.byType(KSpinner), findsNothing);
+
+    pending.complete();
+    await t.pump();
+  });
+
+  group('解锁页头部方案 A（A2 + R1 + 视觉补偿居中）', () {
+    for (final sourceKind in [
+      VaultSourceKindView.local,
+      VaultSourceKindView.webDav,
+    ]) {
+      testWidgets('正常解锁隐藏通用标题并让库名在图标下视觉居中 ($sourceKind)', (t) async {
+        final row = VaultSummary(
+          sourceKind: sourceKind,
+          id: 'a',
+          displayName: 'Personal',
+          fileName: 'personal.kdbx',
+          directory: '/synthetic',
+          readOnly: false,
+          canRevealInFileManager: false,
+        );
+        await t.pumpWidget(
+          MaterialApp(
+            theme: keevaTheme(brightness: Brightness.light),
+            home: Scaffold(
+              body: UnlockPage(
+                view: AccessView(
+                  phase: AccessPhase.locked,
+                  target: row,
+                  recent: [row],
+                  actions: const [password],
+                  autoQuickUnlockReady: false,
+                ),
+                skipSplashHold: true,
+                onIntent: (_) {},
+                onCreate: () {},
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        expect(find.text('解锁密码库'), findsNothing);
+        expect(find.byKey(const Key('selected-vault')), findsOneWidget);
+        expect(
+          t.widget<Text>(find.byKey(const Key('selected-vault'))).data,
+          'Personal',
+        );
+        final logoRect = t.getRect(
+          find.descendant(
+            of: find.byType(AccessHeading),
+            matching: find.byType(Image),
+          ),
+        );
+        final textRect = t.getRect(find.byKey(const Key('selected-vault')));
+        expect(
+          (textRect.center.dx - logoRect.center.dx).abs(),
+          lessThanOrEqualTo(1.0),
+        );
+      });
+    }
+
+    testWidgets('首次导入去掉 .kdbx 时提供原文件名 tooltip，已知库名不重复提示', (t) async {
+      const firstImport = VaultSummary(
+        sourceKind: VaultSourceKindView.local,
+        id: 'a',
+        displayName: null,
+        fileName: 'family.2026.kdbx',
+        directory: '/synthetic',
+        readOnly: false,
+        canRevealInFileManager: false,
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          theme: keevaTheme(brightness: Brightness.light),
+          home: Scaffold(
+            body: UnlockPage(
+              view: const AccessView(
+                phase: AccessPhase.locked,
+                target: firstImport,
+                recent: [firstImport],
+                actions: [password],
+                autoQuickUnlockReady: false,
+              ),
+              skipSplashHold: true,
+              onIntent: (_) {},
+              onCreate: () {},
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      expect(
+        t.widget<Text>(find.byKey(const Key('selected-vault'))).data,
+        'family.2026',
+      );
+      final tipFinder = find.ancestor(
+        of: find.byKey(const Key('selected-vault')),
+        matching: find.byType(KTooltip),
+      );
+      expect(tipFinder, findsOneWidget);
+      expect(t.widget<KTooltip>(tipFinder).message, 'family.2026.kdbx');
+
+      const known = VaultSummary(
+        sourceKind: VaultSourceKindView.local,
+        id: 'a',
+        displayName: '工作库',
+        fileName: 'work.kdbx',
+        directory: '/synthetic',
+        readOnly: false,
+        canRevealInFileManager: false,
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          theme: keevaTheme(brightness: Brightness.light),
+          home: Scaffold(
+            body: UnlockPage(
+              view: const AccessView(
+                phase: AccessPhase.locked,
+                target: known,
+                recent: [known],
+                actions: [password],
+                autoQuickUnlockReady: false,
+              ),
+              skipSplashHold: true,
+              onIntent: (_) {},
+              onCreate: () {},
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      expect(
+        find.ancestor(
+          of: find.byKey(const Key('selected-vault')),
+          matching: find.byType(KTooltip),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('不可用恢复态保持库名置顶并在下方显示状态胶囊', (t) async {
+      const reason = UnavailableReasonView.notFound;
+      const unavailable = VaultSummary(
+        sourceKind: VaultSourceKindView.local,
+        id: 'a',
+        fileName: 'archive.kdbx',
+        directory: '/synthetic',
+        readOnly: false,
+        unavailableReason: reason,
+        canRevealInFileManager: false,
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          theme: keevaTheme(brightness: Brightness.light),
+          home: Scaffold(
+            body: UnlockPage(
+              view: const AccessView(
+                phase: AccessPhase.locked,
+                target: unavailable,
+                recent: [unavailable],
+                actions: [],
+                autoQuickUnlockReady: false,
+              ),
+              skipSplashHold: true,
+              onIntent: (_) {},
+              onCreate: () {},
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      final triggerRect = t.getRect(find.byKey(const Key('vault-trigger')));
+      final recoveryFinder = find.byType(AccessRecoveryCard);
+      final recoveryRect = t.getRect(recoveryFinder);
+      final headingFinder = find.byKey(const Key('unavailable-heading'));
+      final reasonFinder = find.byKey(const Key('unavailable-reason'));
+
+      expect(find.byType(KStatusChip), findsNothing);
+      expect(
+        find.descendant(of: recoveryFinder, matching: headingFinder),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: recoveryFinder, matching: reasonFinder),
+        findsOneWidget,
+      );
+      expect(
+        t.widget<Text>(headingFinder).data,
+        unavailableCopy(reason).heading,
+      );
+      expect(triggerRect.bottom, lessThanOrEqualTo(recoveryRect.top));
+    });
   });
 }

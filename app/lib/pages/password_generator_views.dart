@@ -36,6 +36,10 @@ class GeneratorResultCard extends StatelessWidget {
       ),
       child: SingleChildScrollView(
         primary: false,
+        padding: const EdgeInsets.symmetric(
+          horizontal: KSpace.xs,
+          vertical: KSpace.xs,
+        ),
         child: Text(
           candidate?.value ?? '—',
           textDirection: TextDirection.ltr,
@@ -49,7 +53,7 @@ class GeneratorResultCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: ui.liquid
             ? c.surface.withValues(alpha: ui.liquidTone.workspaceCard)
-            : c.container,
+            : c.containerHigh,
         borderRadius: radius,
         border: Border.all(color: ui.liquid ? ui.workspaceRim : c.outline),
       ),

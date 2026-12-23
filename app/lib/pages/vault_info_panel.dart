@@ -125,6 +125,9 @@ class VaultInfoPanel extends StatelessWidget {
         alignLeft: alignLeft,
         panelWidth: width,
         inset: inset,
+        topInset: KWindowChrome.paddingOf(context).top > inset
+            ? KWindowChrome.paddingOf(context).top
+            : inset,
         gap: gap,
       ),
       child: TapRegion(
@@ -168,22 +171,23 @@ class _InfoLayout extends SingleChildLayoutDelegate {
     required this.alignLeft,
     required this.panelWidth,
     required this.inset,
+    required this.topInset,
     required this.gap,
   });
   final Rect anchor;
   final double? beside;
   final double? alignLeft;
-  final double panelWidth, inset, gap;
+  final double panelWidth, inset, topInset, gap;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints c) {
     final loose = BoxConstraints.loose(c.biggest)
-        .deflate(EdgeInsets.all(inset));
+        .deflate(EdgeInsets.fromLTRB(inset, topInset, inset, inset));
     final side = beside == null ? null : beside! + gap;
     final fitsBeside = side != null && side + panelWidth <= c.maxWidth - inset;
     if (fitsBeside) return loose;
     final below = c.maxHeight - inset - (anchor.bottom + gap);
-    final above = anchor.top - gap - inset;
+    final above = anchor.top - gap - topInset;
     final vertical = (below > above ? below : above).clamp(
       0.0,
       loose.maxHeight,
@@ -197,17 +201,19 @@ class _InfoLayout extends SingleChildLayoutDelegate {
     final fits = side != null && side + child.width <= size.width - inset;
     final left = fits ? side : alignLeft ?? anchor.right - child.width;
     final below = size.height - inset - (anchor.bottom + gap);
-    final above = anchor.top - gap - inset;
+    final above = anchor.top - gap - topInset;
     final top = fits
         ? anchor.top
         : below >= child.height || below >= above
         ? anchor.bottom + gap
         : anchor.top - child.height - gap;
-    double clamp(double v, double max) =>
+    double clampX(double v, double max) =>
         v.clamp(inset, (max - inset).clamp(inset, double.infinity));
+    double clampY(double v, double max) =>
+        v.clamp(topInset, (max - inset).clamp(topInset, double.infinity));
     return Offset(
-      clamp(left, size.width - child.width),
-      clamp(top, size.height - child.height),
+      clampX(left, size.width - child.width),
+      clampY(top, size.height - child.height),
     );
   }
 
@@ -216,5 +222,6 @@ class _InfoLayout extends SingleChildLayoutDelegate {
       old.anchor != anchor ||
       old.beside != beside ||
       old.alignLeft != alignLeft ||
-      old.panelWidth != panelWidth;
+      old.panelWidth != panelWidth ||
+      old.topInset != topInset;
 }

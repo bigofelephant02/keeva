@@ -142,7 +142,7 @@ class VaultPickerMenuState extends State<VaultPickerMenu> {
       if (_focusTargetOnClose) {
         _focusTargetOnClose = false;
         widget.onFocusTargetAfterSelect?.call();
-      } else {
+      } else if (ModalRoute.of(context)?.isCurrent != false) {
         _triggerFocus.requestFocus();
       }
     });

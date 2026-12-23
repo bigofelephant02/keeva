@@ -51,6 +51,7 @@ pub enum Error {
     SettingsConfirmationRequired,
     SettingsExpired,
     CredentialEmptyPassword,
+    CredentialCurrentRequired,
     CredentialPasswordTooLong,
     CredentialConfirmationMismatch,
     CredentialCurrentRejected,

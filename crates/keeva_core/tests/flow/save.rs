@@ -1499,6 +1499,7 @@ fn save_error_retryable_and_blocking_classification_matches_save_contract() {
         Error::SettingsConfirmationRequired,
         Error::SettingsExpired,
         Error::CredentialEmptyPassword,
+        Error::CredentialCurrentRequired,
         Error::CredentialPasswordTooLong,
         Error::CredentialConfirmationMismatch,
         Error::CredentialCurrentRejected,
@@ -1886,6 +1887,27 @@ fn validate_credentials_change_matches_save_preflight_without_side_effects() {
             .validate_credentials_change(&session, &credential_change(PASSWORD, Remove))
             .is_ok()
     );
+    assert!(f.core.access_view() == before_view);
+    assert!(f.platform.references().len() == initial_refs);
+    assert!(
+        f.platform
+            .file_bytes(PATH)
+            .is_some_and(|b| b == initial_bytes.as_slice())
+    );
+    assert!(f.platform.save_grants_are_empty());
+    assert!(f.core.save_block_kind().is_none());
+
+    // Empty current password is rejected for a password-protected vault without side effects.
+    let mut empty_current = credential_change(PASSWORD, Remove);
+    empty_current.current_password = Zeroizing::new(String::new());
+    assert!(matches!(
+        f.core.validate_credentials_change(&session, &empty_current),
+        Err(save::Error::CredentialCurrentRequired)
+    ));
+    assert!(matches!(
+        f.core.request_credentials_save(&session, empty_current),
+        Err(save::Error::CredentialCurrentRequired)
+    ));
     assert!(f.core.access_view() == before_view);
     assert!(f.platform.references().len() == initial_refs);
     assert!(

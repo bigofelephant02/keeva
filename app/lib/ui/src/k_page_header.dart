@@ -5,6 +5,13 @@ import '../../theme/theme.dart';
 import 'k_chrome.dart';
 import 'k_context.dart';
 
+class _KHeaderOpticalLeading extends InheritedWidget {
+  const _KHeaderOpticalLeading({required super.child});
+
+  @override
+  bool updateShouldNotify(_KHeaderOpticalLeading oldWidget) => false;
+}
+
 /// 统一页头：紧凑宽度支持居中标题与等宽对称动作槽；桌面宽度左对齐标题。
 class KPageHeader extends StatelessWidget {
   const KPageHeader({
@@ -16,6 +23,13 @@ class KPageHeader extends StatelessWidget {
     this.leading,
     this.trailing,
   });
+
+  static bool isOpticalLeading(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_KHeaderOpticalLeading>() !=
+      null;
+
+  static Widget opticalLeading({required Widget child}) =>
+      _KHeaderOpticalLeading(child: child);
 
   final String title;
   final Key? titleKey;
@@ -40,17 +54,40 @@ class KPageHeader extends StatelessWidget {
         style: ui.style(compact ? KTypeScale.touch.barTitle : ui.type.barTitle),
       ),
     );
+    if (compact) {
+      final sideReserve = (hasLeft || hasRight)
+          ? ui.actionExtent + KSpace.sm
+          : 0.0;
+      return ConstrainedBox(
+        constraints: BoxConstraints(
+          minWidth: double.infinity,
+          minHeight: ui.actionExtent,
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: sideReserve),
+              child: titleFocusNode != null
+                  ? Focus(focusNode: titleFocusNode, child: heading)
+                  : heading,
+            ),
+            if (leading != null)
+              PositionedDirectional(
+                start: 0,
+                child: _KHeaderOpticalLeading(child: leading!),
+              ),
+            if (trailing != null)
+              PositionedDirectional(end: 0, child: trailing!),
+          ],
+        ),
+      );
+    }
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: ui.actionExtent),
       child: Row(
         children: [
-          if (leading != null) ...[
-            leading!,
-            const SizedBox(width: KSpace.sm),
-          ] else if (compact && hasRight) ...[
-            SizedBox(width: ui.actionExtent),
-            const SizedBox(width: KSpace.sm),
-          ],
+          if (leading != null) ...[leading!, const SizedBox(width: KSpace.sm)],
           Expanded(
             child: titleFocusNode != null
                 ? Focus(focusNode: titleFocusNode, child: heading)
@@ -59,9 +96,6 @@ class KPageHeader extends StatelessWidget {
           if (trailing != null) ...[
             const SizedBox(width: KSpace.sm),
             trailing!,
-          ] else if (compact && hasLeft) ...[
-            const SizedBox(width: KSpace.sm),
-            SizedBox(width: ui.actionExtent),
           ],
         ],
       ),
@@ -87,51 +121,43 @@ class KScrollUnderBar extends StatefulWidget {
 }
 
 class _KScrollUnderBarState extends State<KScrollUnderBar> {
-  bool _scrolled = false;
-  bool? _pendingScrolled;
+  double _progress = 0;
+  double? _pendingProgress;
 
   void _updateScrolled(ScrollMetrics metrics) {
     if (metrics.axis != Axis.vertical) return;
-    final next = metrics.extentBefore > KStroke.border;
-    if (next == _scrolled) {
-      _pendingScrolled = null;
+    final next = (metrics.extentBefore / KSpace.sm).clamp(0.0, 1.0);
+    if ((next - _progress).abs() < 0.001) {
+      _pendingProgress = null;
       return;
     }
     if (!mounted) return;
     final phase = SchedulerBinding.instance.schedulerPhase;
     if (phase == SchedulerPhase.persistentCallbacks ||
         phase == SchedulerPhase.midFrameMicrotasks) {
-      final wasPending = _pendingScrolled != null;
-      _pendingScrolled = next;
+      final wasPending = _pendingProgress != null;
+      _pendingProgress = next;
       if (!wasPending) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          final target = _pendingScrolled;
-          _pendingScrolled = null;
-          if (mounted && target != null && target != _scrolled) {
-            setState(() => _scrolled = target);
+          final target = _pendingProgress;
+          _pendingProgress = null;
+          if (mounted &&
+              target != null &&
+              (target - _progress).abs() >= 0.001) {
+            setState(() => _progress = target);
           }
         });
       }
       return;
     }
-    _pendingScrolled = null;
-    setState(() => _scrolled = next);
+    _pendingProgress = null;
+    setState(() => _progress = next);
   }
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final barColor = _scrolled
-        ? (ui.liquid
-              ? c.surface.withValues(alpha: KStateOpacity.settingsDetailSurface)
-              : c.surface)
-        : c.surface.withValues(alpha: 0);
-    final borderColor = _scrolled
-        ? (ui.liquid
-              ? c.outline.withValues(alpha: KStateOpacity.navigationDivider)
-              : c.outline)
-        : c.outline.withValues(alpha: 0);
     final headerBar = Stack(
       children: [
         Positioned.fill(
@@ -139,9 +165,12 @@ class _KScrollUnderBarState extends State<KScrollUnderBar> {
             child: AnimatedContainer(
               duration: KDurations.feedback,
               decoration: BoxDecoration(
-                color: barColor,
+                color: c.surface.withValues(alpha: 0),
                 border: Border(
-                  bottom: BorderSide(color: borderColor, width: KStroke.border),
+                  bottom: BorderSide(
+                    color: c.outline.withValues(alpha: 0),
+                    width: KStroke.border,
+                  ),
                 ),
               ),
             ),
@@ -154,31 +183,53 @@ class _KScrollUnderBarState extends State<KScrollUnderBar> {
         ),
       ],
     );
+    final bodyChild = NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        _updateScrolled(notification.metrics);
+        return false;
+      },
+      child: NotificationListener<ScrollMetricsNotification>(
+        onNotification: (notification) {
+          _updateScrolled(notification.metrics);
+          return false;
+        },
+        child: widget.body,
+      ),
+    );
+    final featherAlpha = 1.0 - _progress;
+    final featheredBody = ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) {
+        if (_progress <= 0) {
+          return LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [c.surface, c.surface],
+            stops: const [0.0, 1.0],
+          ).createShader(rect);
+        }
+        final stop = rect.height <= 0
+            ? 0.0
+            : ((KSpace.xl + KSpace.xs) / rect.height).clamp(0.0, 0.5);
+        return LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            c.surface.withValues(alpha: featherAlpha),
+            c.surface,
+            c.surface,
+          ],
+          stops: [0.0, stop, 1.0],
+        ).createShader(rect);
+      },
+      child: bodyChild,
+    );
     return ClipRect(
       child: CustomMultiChildLayout(
         delegate: _KScrollUnderBarLayout(),
         children: [
           LayoutId(id: _ScrollUnderBarSlot.header, child: headerBar),
-          LayoutId(
-            id: _ScrollUnderBarSlot.body,
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (notification) {
-                if (notification.depth == 0) {
-                  _updateScrolled(notification.metrics);
-                }
-                return false;
-              },
-              child: NotificationListener<ScrollMetricsNotification>(
-                onNotification: (notification) {
-                  if (notification.depth == 0) {
-                    _updateScrolled(notification.metrics);
-                  }
-                  return false;
-                },
-                child: widget.body,
-              ),
-            ),
-          ),
+          LayoutId(id: _ScrollUnderBarSlot.body, child: featheredBody),
         ],
       ),
     );

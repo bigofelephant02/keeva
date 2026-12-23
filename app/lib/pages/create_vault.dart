@@ -204,7 +204,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
       _master.text.isNotEmpty ||
       _confirm.text.isNotEmpty ||
       _generateKeyFile ||
-      _remoteDestination != null;
+      _remoteDestination != widget.initialDestination;
 
   Future<void> _cancel() async {
     if (_isBusy) return;
@@ -262,7 +262,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
       key: const Key('create-cancel'),
       label: '返回',
       glyph: Glyph.back,
-      style: KIconActionStyle.liquidToolbar,
+      style: KIconActionStyle.standard,
       onPressed: _isBusy ? null : _cancel,
     ),
   );
@@ -290,7 +290,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
           }
         },
         onSubmitted: (_) => _masterFocus.requestFocus(),
-        autofocus: true,
+        autofocus: !KUi.of(context).touch,
         enabled: !_isBusy,
       ),
       const SizedBox(height: KSpace.fieldGap),

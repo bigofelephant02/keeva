@@ -8,11 +8,11 @@ import '../../ui/ui.dart';
 
 export 'entry_badge.dart';
 
-EditableText? get focusedEditField => FocusManager
-    .instance
-    .primaryFocus
-    ?.context
-    ?.findAncestorWidgetOfExactType<EditableText>();
+EditableText? get focusedEditField {
+  final context = FocusManager.instance.primaryFocus?.context;
+  if (context == null || !context.mounted) return null;
+  return context.findAncestorWidgetOfExactType<EditableText>();
+}
 
 String entryFieldLabel(FieldRoleView role, String name) => switch (role) {
   FieldRoleView.title => '标题',
@@ -153,7 +153,13 @@ class WorkspaceEntryToolbar extends StatelessWidget {
         ),
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: ui.actionExtent),
-          child: Row(spacing: KSpace.xs, children: children),
+          child: Row(
+            spacing: KSpace.xs,
+            children: [
+              for (final (index, child) in children.indexed)
+                index == 0 ? KPageHeader.opticalLeading(child: child) : child,
+            ],
+          ),
         ),
       ),
     );
@@ -181,7 +187,9 @@ class WorkspaceEntryIdentity extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: metadata == null && issue == null
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       spacing: KSpace.md,
       children: [
         badge,
@@ -267,27 +275,9 @@ class WorkspaceMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GlyphIcon(
-            Glyph.empty,
-            color: ui.colors.onSurfaceVariant,
-            size: KIconSize.lg,
-          ),
-          const SizedBox(height: KSpace.md),
-          Text(
-            message,
-            style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
-          ),
-          if (retry != null) ...[
-            const SizedBox(height: KSpace.md),
-            KButton('重试', onPressed: retry),
-          ],
-        ],
-      ),
+    return KEmptyState(
+      title: message,
+      action: retry == null ? null : KButton('重试', onPressed: retry),
     );
   }
 }
@@ -308,7 +298,6 @@ class SaveBlockBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ui = KUi.of(context);
     final message = switch ((kind, onDiscard != null)) {
       (SaveBlockKindView.externalModification, true) => '密码库已被其他应用修改，当前内容未被覆盖。',
       (SaveBlockKindView.conflict, true) => '密码库版本冲突，当前内容未被覆盖。',
@@ -317,49 +306,24 @@ class SaveBlockBanner extends StatelessWidget {
       (SaveBlockKindView.conflict, false) => '密码库版本冲突。',
       (SaveBlockKindView.outcomeUncertain, false) => '无法确认上次保存是否成功。',
     };
-    return Container(
+    return KNotice(
       key: const Key('workspace-save-block'),
-      padding: const EdgeInsets.all(KSpace.md),
-      decoration: BoxDecoration(
-        color: ui.liquid
-            ? ui.colors.orangeC.withValues(alpha: ui.liquidTone.workspaceList)
-            : ui.colors.container,
-        borderRadius: BorderRadius.circular(KRadius.control),
-        border: Border.all(
-          color: ui.liquid ? ui.workspaceRim : ui.colors.outline,
+      tone: KNoticeTone.warning,
+      body: onDiscard == null ? message : '$message可先复制内容，重新加载将放弃当前草稿。',
+      actions: [
+        KButton(
+          onDiscard == null ? '重新加载' : '加载最新版',
+          kind: KButtonKind.tonal,
+          busy: busy,
+          onPressed: busy ? null : onReload,
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: KSpace.sm,
-        children: [
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              onDiscard == null ? message : '$message可先复制内容，重新加载将放弃当前草稿。',
-              style: ui.style(ui.type.body),
-            ),
+        if (onDiscard != null)
+          KButton(
+            '放弃修改',
+            kind: KButtonKind.danger,
+            onPressed: busy ? null : onDiscard,
           ),
-          Wrap(
-            spacing: KSpace.sm,
-            runSpacing: KSpace.sm,
-            children: [
-              KButton(
-                onDiscard == null ? '重新加载' : '加载最新版',
-                kind: KButtonKind.tonal,
-                busy: busy,
-                onPressed: busy ? null : onReload,
-              ),
-              if (onDiscard != null)
-                KButton(
-                  '放弃修改',
-                  kind: KButtonKind.danger,
-                  onPressed: busy ? null : onDiscard,
-                ),
-            ],
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

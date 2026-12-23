@@ -50,6 +50,7 @@ class RemoteSourcesController extends ChangeNotifier {
   bool _dropboxDisabled = false;
   RemoteBusyKind? _busyKind;
   String? _busyConnectionId;
+  String? _failedBrowsePath;
   AccessIntentKind? _busyRecoveryAction;
   late AccessView _access;
   bool _reauthorizing = false;
@@ -74,6 +75,9 @@ class RemoteSourcesController extends ChangeNotifier {
   AccessView get access => _access;
   bool get reauthorizing => _reauthorizing;
   bool get reauthorizingBrowser => _reauthorizingBrowser;
+
+  String get retryBrowsePath =>
+      _failedBrowsePath ?? browseForCurrentConnection?.folderPath ?? '/';
 
   bool get persistentBrowserError => _isPersistentBrowserError(_error);
 
@@ -367,7 +371,10 @@ class RemoteSourcesController extends ChangeNotifier {
     String path,
   ) async {
     if (busy) return null;
-    if (_connection?.id != connection.id) _browse = null;
+    if (_connection?.id != connection.id) {
+      _browse = null;
+      _failedBrowsePath = null;
+    }
     _connection = connection;
     _page = RemotePage.browser;
     _notify();
@@ -382,6 +389,11 @@ class RemoteSourcesController extends ChangeNotifier {
         browseRemoteFolder(connectionId: connection.id, folderPath: path),
       ),
     );
+    if (_error != null) {
+      _failedBrowsePath = path;
+    } else {
+      _failedBrowsePath = null;
+    }
     return outcome.toastMessage;
   }
 

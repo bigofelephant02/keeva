@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/vault.dart' show UnavailableReasonView;
 import '../theme/theme.dart';
-import '../ui/glyphs.dart' show Glyph, GlyphIcon;
+import '../ui/glyphs.dart' show Glyph;
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 
@@ -141,62 +141,15 @@ class _RecoveryReasonBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    final c = ui.colors;
     final copy = unavailableCopy(reason);
-    final (
-      fill,
-      ink,
-      accent,
-      glyph,
-    ) = reason == UnavailableReasonView.permissionDenied
-        ? (c.orangeC, c.onOrangeC, c.orange, Glyph.lock)
-        : (c.errorContainer, c.onErrorContainer, c.error, Glyph.info);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: fill,
-        gradient: ui.liquid
-            ? LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color.alphaBlend(ui.liquidSheen, fill), fill],
-                stops: const [0, .55],
-              )
-            : null,
-        border: ui.liquid
-            ? Border(
-                top: BorderSide(color: ui.liquidSheen, width: KStroke.border),
-              )
-            : null,
-        borderRadius: BorderRadius.circular(KRadius.notice),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(KSpace.lg),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox.square(
-              dimension: KIconSize.entrySlot,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Color.lerp(fill, accent, KStateOpacity.pressed),
-                  borderRadius: BorderRadius.circular(KRadius.tag),
-                ),
-                child: Center(
-                  child: GlyphIcon(glyph, size: KIconSize.md, color: accent),
-                ),
-              ),
-            ),
-            const SizedBox(width: KSpace.md),
-            Expanded(
-              child: Text(
-                copy.description,
-                style: ui.style(ui.type.body, color: ink),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final isPermission = reason == UnavailableReasonView.permissionDenied;
+    return KNotice(
+      tone: isPermission ? KNoticeTone.warning : KNoticeTone.error,
+      density: KNoticeDensity.hero,
+      glyph: isPermission ? Glyph.lock : Glyph.error,
+      title: copy.heading,
+      titleKey: const Key('unavailable-heading'),
+      body: copy.description,
     );
   }
 }

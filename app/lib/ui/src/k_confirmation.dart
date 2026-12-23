@@ -25,7 +25,14 @@ KModalRoute<T> confirmationRoute<T>(
   barrierLabel: barrierLabel,
   sheetTransition: sheetTransition,
   builder: (context) {
-    void close(T result) => Navigator.of(context).pop(result);
+    var closed = false;
+    void close(T result) {
+      if (closed) return;
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+      closed = true;
+      Navigator.of(context).pop(result);
+    }
+
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () =>

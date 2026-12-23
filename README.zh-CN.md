@@ -25,7 +25,8 @@
     <a href="#下载安装">下载</a> ·
     <a href="#从源码构建">构建</a> ·
     <a href="#许可证">许可证</a> ·
-    <a href="#仓库结构">结构</a>
+    <a href="#仓库结构">结构</a> ·
+    <a href="CHANGELOG.md">更新日志</a>
   </p>
 </div>
 
@@ -79,12 +80,13 @@ Keeva 管理本机文件以及 WebDAV、Dropbox 上的 KeePass KDBX 4.0 和 4.1 
 ### TOTP、密码生成器与导入导出
 
 - 支持 RFC 6238 `otpauth://` 链接（SHA-1、SHA-256、SHA-512，6 位或 8 位）以及 KeePassXC `otp` 字段。可通过手动输入、选图或拖图、剪贴板读图、macOS/Windows/Linux 单帧扫屏、Android 相册或相机扫码，以及 Chrome 网页扫码绑定。
+- 侧边栏提供独立 TOTP 验证码视图，支持批量实时刷码、临期红色预警、编辑前快速绑定，以及在设置中配置解锁后默认直达验证码列表。
 - 内置 CSPRNG 密码生成器，支持随机密码与易记短语，可在解锁页、系统托盘或菜单栏以及条目编辑器中直接使用。
 - 支持将通用 CSV、未加密 Bitwarden JSON 和 KDBX 4.0 或 4.1 导入到按日期新建的顶层分组。导出支持加密 KDBX 4.1 副本，或经警告与主密码重验后的明文 CSV。
 
 ### 硬件快速解锁与自动填充
 
-- 支持 KeePass XML v1.0 与 v2.0、32 字节二进制、64 位十六进制文本以及 SHA-256 密钥文件，并可在本机生成 `.keyx`。快速解锁分别接入 macOS Touch ID（`biometryCurrentSet`）、Android Keystore 生物识别和 Windows TPM 与 Windows Hello。
+- 支持 KeePass XML v1.0 与 v2.0、32 字节二进制、64 位十六进制文本以及 SHA-256 密钥文件，并可在本机生成 `.keyx`。快速解锁分别接入 macOS Touch ID（`biometryCurrentSet`）、Android Keystore 生物识别和 Windows TPM 与 Windows Hello。解锁页支持凭据实时预检；桌面端关闭主窗口时保持密码库已解锁并释放主 Flutter 引擎，从托盘或 Dock 可快速恢复。
 - `extensions/chrome/` 中的 Chrome 扩展通过 Native Messaging 和 Rust/WASM Noise 协议在本地加密配对，提供两阶段只读凭据释放、同源分步表单接力与 HTTPS 防降级保护。
 - Android 通过 `AutofillService` 提供密码与验证码建议。在 Android 14+ 上，`CredentialProviderService` 支持通行密钥创建与登录，并为 `androidapp://` 原生应用和白名单浏览器提供只读密码与验证码建议。
 - Chrome 扩展拦截 WebAuthn 通行密钥创建与登录请求，并提供凭据选择界面。桌面端支持通行密钥摘要、创建确认与草稿管理。
@@ -219,7 +221,7 @@ make test-interop
 ```
 
 - 在 Windows 11 `x64` 或 `arm64` 上，使用 `ctest --test-dir <build-dir> -C Release` 运行 C++/WinRT 合约测试，使用 `make package-windows` 打包安装器。
-- 查看 [`Makefile`](Makefile) 获取全部构建、校验、测试、代码生成（`make tokens`、`make frb`）、截图（`make shots`、`make showcase`）与打包目标。
+- 查看 [`Makefile`](Makefile) 获取全部构建、校验、测试、代码生成（`make tokens`、`make icons`、`make frb`）、截图（`make shots`、`make showcase`）与打包目标。
 
 ## 仓库结构
 
@@ -231,7 +233,8 @@ make test-interop
 | [`crates/keeva_platform/`](crates/keeva_platform/) | 无状态平台原子能力、请求与回执类型及跨端合约测试 |
 | [`extensions/chrome/`](extensions/chrome/) | Chrome 自动填充扩展与共享 Rust/WASM Noise 加密模块 |
 | [`vendor/keepass/`](vendor/keepass/) | 带解析资源上限补丁的 `keepass-rs` |
-| [`design/`](design/) | [设计令牌](design/tokens.json)、[图标字形定义](design/glyphs.json) 与品牌图形 |
+| [`design/`](design/) | [设计令牌](design/tokens.json)、[图标字形定义](design/glyphs.json)、[应用图标源文件](design/keeva_icon.svg) 与品牌图形 |
+| [`CHANGELOG.md`](CHANGELOG.md) | 发布说明与版本变更记录 |
 | [`docs/`](docs/) | [第三方声明](docs/THIRD_PARTY_NOTICES.md)与由 `make showcase` 生成的 [`docs/screenshots/`](docs/screenshots/) 宣传截图 |
 | [`installer/`](installer/) | macOS、Windows 与 Linux 安装器共享元数据与契约规范 |
 | [`tools/`](tools/) | 令牌生成器、架构门禁、界面规范检查与 macOS、Windows、Linux 打包签名脚本 |

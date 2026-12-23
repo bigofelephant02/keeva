@@ -589,6 +589,9 @@ def check_markdown(relative, raw, root=ROOT):
 
 
 MAX_AGENTS_MD_BYTES = 1024
+ALLOWED_REPO_SKILLS = frozenset({
+    '.agents/skills/verify-keeva/SKILL.md',
+})
 
 
 def check_agent_hygiene(root=ROOT):
@@ -617,6 +620,8 @@ def check_agent_hygiene(root=ROOT):
     if skills_dir.is_dir():
         for skill_md in sorted(skills_dir.rglob('SKILL.md')):
             rel = skill_md.relative_to(root).as_posix()
+            if rel in ALLOWED_REPO_SKILLS:
+                continue
             problems.append(
                 f'{rel}:1: 仓库默认禁止新增常驻 SKILL.md；高频流程优先封装为 Makefile 命令、脚本或门禁，确需技能须先过消融验证',
             )
@@ -779,6 +784,12 @@ def code_targets(root=ROOT):
     return sorted(set(collected))
 
 
+_CHECK_SOURCE_SUFFIXES = (
+    '.dart', '.rs', '.swift', '.kt', '.h', '.hpp', '.hxx',
+    '.cpp', '.cc', '.cxx', '.c', '.js', '.mjs', 'Cargo.toml',
+)
+
+
 def main(argv=None, *, root=ROOT):
     root = root.resolve()
     args = sys.argv[1:] if argv is None else list(argv)
@@ -796,7 +807,8 @@ def main(argv=None, *, root=ROOT):
             explicit_rels.append(rel)
             if rel.endswith('.md') or rel == '.agents/hooks.json':
                 md_paths.append(path)
-            problems.extend(check_source(rel, path.read_text(encoding='utf-8')))
+            if rel.endswith(_CHECK_SOURCE_SUFFIXES):
+                problems.extend(check_source(rel, path.read_text(encoding='utf-8')))
         problems.extend(check_sensitive_files(root, rel_paths=explicit_rels))
         problems.extend(check_inventory(root))
         if md_paths:

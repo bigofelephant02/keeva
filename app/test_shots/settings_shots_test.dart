@@ -105,7 +105,7 @@ void main() {
       size: minimumSettingsWindowSize,
       textScale: 1.3,
     );
-    expect(find.text('允许新的浏览器扩展连接？'), findsOneWidget);
+    expect(find.text('允许新的 Chrome 扩展连接？'), findsOneWidget);
     await capture(
       tester,
       boundary,

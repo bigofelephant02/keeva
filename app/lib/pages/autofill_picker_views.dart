@@ -1,3 +1,5 @@
+import 'dart:async' show FutureOr;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/access.dart';
@@ -43,7 +45,7 @@ class AutofillUnlockView extends StatelessWidget {
   });
 
   final AccessView access;
-  final ValueChanged<AccessIntent> onIntent;
+  final FutureOr<void> Function(AccessIntent) onIntent;
   final VoidCallback onCancel;
   final Future<void> Function(UnlockPresentationView presentation)?
   onTryAutoQuickUnlock;
@@ -76,16 +78,19 @@ class AutofillUnlockView extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: UnlockPage(
-            view: access,
-            onTryAutoQuickUnlock: onTryAutoQuickUnlock,
-            onAutoQuickUnlockInput: onAutoQuickUnlockInput,
-            isAutoQuickUnlockUnobstructed: isAutoQuickUnlockUnobstructed,
-            onIntent: onIntent,
-            onCreate: () => showToast(
-              context,
-              '请先打开 Keeva 主应用新建密码库',
-              tone: KToastTone.info,
+          child: KWindowChrome.consume(
+            top: true,
+            child: UnlockPage(
+              view: access,
+              onTryAutoQuickUnlock: onTryAutoQuickUnlock,
+              onAutoQuickUnlockInput: onAutoQuickUnlockInput,
+              isAutoQuickUnlockUnobstructed: isAutoQuickUnlockUnobstructed,
+              onIntent: onIntent,
+              onCreate: () => showToast(
+                context,
+                '请先打开 Keeva 主应用新建密码库',
+                tone: KToastTone.info,
+              ),
             ),
           ),
         ),
