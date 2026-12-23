@@ -94,10 +94,10 @@ internal class AndroidCacheSystemSignalRegistrar(
                     }
                 }
             }
-            appContext.registerReceiver(
+            registerNotExportedReceiver(
+                appContext,
                 receiver,
                 IntentFilter(Intent.ACTION_SCREEN_OFF),
-                Context.RECEIVER_NOT_EXPORTED,
             )
             screenOffReceiver = receiver
         }

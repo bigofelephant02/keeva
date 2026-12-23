@@ -4,9 +4,12 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.RequiresApi
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsService
@@ -196,23 +199,74 @@ internal class AndroidCustomTabsBackend(
     }
 }
 
-private class AndroidCustomTabsSystem(
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private object Api33PackageManagerQueries {
+    fun queryIntentActivities(
+        packageManager: PackageManager,
+        intent: Intent,
+        flags: Int,
+    ): List<ResolveInfo> = packageManager.queryIntentActivities(
+        intent,
+        PackageManager.ResolveInfoFlags.of(flags.toLong()),
+    )
+
+    fun queryIntentServices(
+        packageManager: PackageManager,
+        intent: Intent,
+        flags: Int,
+    ): List<ResolveInfo> = packageManager.queryIntentServices(
+        intent,
+        PackageManager.ResolveInfoFlags.of(flags.toLong()),
+    )
+}
+
+internal fun queryIntentActivitiesCompat(
+    packageManager: PackageManager,
+    intent: Intent,
+    flags: Int,
+): List<ResolveInfo> =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Api33PackageManagerQueries.queryIntentActivities(packageManager, intent, flags)
+    } else {
+        @Suppress("DEPRECATION")
+        packageManager.queryIntentActivities(intent, flags)
+    }
+
+internal fun queryIntentServicesCompat(
+    packageManager: PackageManager,
+    intent: Intent,
+    flags: Int,
+): List<ResolveInfo> =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Api33PackageManagerQueries.queryIntentServices(packageManager, intent, flags)
+    } else {
+        @Suppress("DEPRECATION")
+        packageManager.queryIntentServices(intent, flags)
+    }
+
+internal class AndroidCustomTabsSystem(
     private val activity: Activity,
+    private val queryActivities: (Intent, Int) -> List<ResolveInfo> = { intent, flags ->
+        queryIntentActivitiesCompat(activity.packageManager, intent, flags)
+    },
+    private val queryServices: (Intent, Int) -> List<ResolveInfo> = { intent, flags ->
+        queryIntentServicesCompat(activity.packageManager, intent, flags)
+    },
 ) : CustomTabsSystem {
     override fun handlesCallbackScheme(callbackScheme: String): Boolean {
         val probe = Intent(Intent.ACTION_VIEW, Uri.parse("$callbackScheme://")).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
             setPackage(activity.packageName)
         }
-        return activity.packageManager.queryIntentActivities(
+        return queryActivities(
             probe,
-            PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()),
+            PackageManager.MATCH_DEFAULT_ONLY,
         ).isNotEmpty()
     }
 
-    override fun candidatePackages(): List<String> = activity.packageManager.queryIntentServices(
+    override fun candidatePackages(): List<String> = queryServices(
         Intent(CustomTabsService.ACTION_CUSTOM_TABS_CONNECTION),
-        PackageManager.ResolveInfoFlags.of(0L),
+        0,
     ).map { it.serviceInfo.packageName }
 
     override fun preferredPackage(candidates: List<String>?): String? =

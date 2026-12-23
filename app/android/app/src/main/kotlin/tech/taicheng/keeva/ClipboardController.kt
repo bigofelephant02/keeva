@@ -4,8 +4,18 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import android.os.PersistableBundle
 import java.util.UUID
+
+internal const val EXTRA_IS_SENSITIVE_COMPAT = "android.content.extra.IS_SENSITIVE"
+
+internal fun sensitiveClipExtraKey(): String =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ClipDescription.EXTRA_IS_SENSITIVE
+    } else {
+        EXTRA_IS_SENSITIVE_COMPAT
+    }
 
 internal enum class ClipboardClearResult {
     CLEARED,
@@ -37,7 +47,7 @@ internal class AndroidClipboardDriver(
         val clip = ClipData.newPlainText("", text)
         if (concealed) {
             val extras = PersistableBundle().apply {
-                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                putBoolean(sensitiveClipExtraKey(), true)
             }
             clip.description.extras = extras
         }

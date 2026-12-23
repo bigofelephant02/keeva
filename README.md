@@ -86,7 +86,7 @@ Keeva manages KeePass KDBX 4.0 and 4.1 vaults stored on disk, WebDAV, or Dropbox
 
 - Support KeePass XML v1.0 and v2.0, 32-byte binary, 64-character hex, and SHA-256 keyfiles, plus local `.keyx` generation. Quick unlock wraps vault keys with macOS Touch ID via `biometryCurrentSet`, Android Keystore biometrics, or Windows TPM and Windows Hello.
 - The Chrome extension in `extensions/chrome/` pairs locally over Native Messaging with Rust and WASM Noise encryption. It performs two-phase read-only credential release, relays multi-step forms on the same origin, and blocks HTTPS downgrades.
-- Android integrates `AutofillService` for password and TOTP suggestions. Its `CredentialProviderService` supports passkey creation and sign-in, alongside read-only password and TOTP suggestions for `androidapp://` apps and allowlisted browsers.
+- Android integrates `AutofillService` for password and TOTP suggestions. On Android 14+, its `CredentialProviderService` supports passkey creation and sign-in, alongside read-only password and TOTP suggestions for `androidapp://` apps and allowlisted browsers.
 - The Chrome extension intercepts WebAuthn passkey creation and sign-in requests with a credential chooser. Desktop UI shows passkey summaries, creation confirmation, and draft management.
 
 ## Security design
@@ -101,7 +101,7 @@ Keeva manages KeePass KDBX 4.0 and 4.1 vaults stored on disk, WebDAV, or Dropbox
 | Platform | Target baseline | Scope |
 | --- | --- | --- |
 | macOS | 15.0+ on Apple Silicon `arm64` | Swift host, Touch ID and Keychain, single-frame screen QR scan, system menus and tray, Chrome local bridge, Distribution PKG installer |
-| Android | 14 / API 34+ on `arm64-v8a` with 16 KB page alignment | Kotlin host, SAF file IO, Keystore biometrics, gallery and camera QR scan, password and TOTP autofill, passkey creation and sign-in through `CredentialProviderService` |
+| Android | 12 / API 31+ on `arm64-v8a` with 16 KB page alignment | Kotlin host, SAF file IO, Keystore biometrics, gallery and camera QR scan, password and TOTP autofill, passkey creation and sign-in through `CredentialProviderService` (Android 14 / API 34+) |
 | Windows | 11 22H2+ on `x64` or `arm64` | Win32 C++ Runner, TPM and Windows Hello envelopes, single-frame screen QR scan, frameless titlebar, tray, multi-view settings, Inno Setup 6.6+ installer, Named Pipe IPC and Chrome Native Messaging bridge |
 | Linux | `x64` or `arm64` desktop | GTK3 C++ Runner, Secret Service via `libsecret-1`, XDG Desktop Portal single-frame screen QR scan, frameless CSD titlebar, tray, multi-view settings, Unix Domain Socket IPC and Chrome Native Messaging bridge, `.deb` and `.tar.gz` packages |
 | Chrome extension | Chrome Desktop in `extensions/chrome/` | Rust and WASM Noise pairing, two-phase read-only fill, same-origin relay, webpage QR scan, WebAuthn passkey creation and sign-in chooser |

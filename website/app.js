@@ -26,7 +26,7 @@
       'hero.cta.os.android': '下载 Android 版',
       'hero.plat.macos': 'macOS 15+',
       'hero.plat.windows': 'Windows 11',
-      'hero.plat.android': 'Android 14+',
+      'hero.plat.android': 'Android 12+',
       'hero.plat.chrome': 'Chrome 扩展',
       'hero.imgLightAlt': 'Keeva 浅色模式桌面端与 Android 移动端界面',
       'hero.imgDarkAlt': 'Keeva 深色模式桌面端与 Android 移动端界面',
@@ -44,7 +44,7 @@
         '支持 XML v1/v2、二进制与 SHA-256 密钥文件及 .keyx 生成。接入 Touch ID、Android Keystore 生物识别与 Windows Hello / TPM。',
       'feat.4.title': '自动填充与通行密钥',
       'feat.4.desc':
-        'Chrome 扩展通过 Rust/WASM Noise 本地加密配对并支持 WebAuthn 通行密钥；Android 集成 AutofillService 与 CredentialProviderService。',
+        'Chrome 扩展通过 Rust/WASM Noise 本地加密配对并支持 WebAuthn 通行密钥；Android 集成 AutofillService 与 CredentialProviderService（Android 14+）。',
       'feat.5.title': 'TOTP 与密码生成',
       'feat.5.desc':
         '兼容 RFC 6238 otpauth:// 与 KeePassXC otp 字段，支持屏幕、图片及网页扫码绑定；内置 CSPRNG 随机密码与易记短语生成器。',
@@ -103,7 +103,7 @@
       'dl.macos.btn': '下载 DMG',
       'dl.windows.req': 'x64 · Windows 11 22H2+',
       'dl.windows.btn': '下载安装包',
-      'dl.android.req': 'arm64-v8a · Android 14 / API 34+',
+      'dl.android.req': 'arm64-v8a · Android 12 / API 31+',
       'dl.android.btn': '下载 APK',
       'dl.chrome.name': 'Chrome 扩展',
       'dl.chrome.req': '桌面版 Chrome · 本地 Noise 桥接',
@@ -142,7 +142,7 @@
       'hero.cta.os.android': 'Download for Android',
       'hero.plat.macos': 'macOS 15+',
       'hero.plat.windows': 'Windows 11',
-      'hero.plat.android': 'Android 14+',
+      'hero.plat.android': 'Android 12+',
       'hero.plat.chrome': 'Chrome Extension',
       'hero.imgLightAlt': 'Keeva light mode desktop and Android interface',
       'hero.imgDarkAlt': 'Keeva dark mode desktop and Android interface',
@@ -161,7 +161,7 @@
         'Supports XML v1/v2, binary, and SHA-256 keyfiles plus .keyx generation. Integrates Touch ID, Android Keystore biometrics, and Windows Hello / TPM.',
       'feat.4.title': 'Autofill & Passkeys',
       'feat.4.desc':
-        'The Chrome extension pairs locally over Rust/WASM Noise encryption with WebAuthn passkey support. Android integrates AutofillService and CredentialProviderService.',
+        'The Chrome extension pairs locally over Rust/WASM Noise encryption with WebAuthn passkey support. Android integrates AutofillService and CredentialProviderService (Android 14+).',
       'feat.5.title': 'TOTP & Generator',
       'feat.5.desc':
         'Parses RFC 6238 otpauth:// URIs and KeePassXC otp fields via screen, image, or webpage QR scan, alongside a built-in CSPRNG password and passphrase generator.',
@@ -225,7 +225,7 @@
       'dl.macos.btn': 'Download DMG',
       'dl.windows.req': 'x64 · Windows 11 22H2+',
       'dl.windows.btn': 'Download Installer',
-      'dl.android.req': 'arm64-v8a · Android 14 / API 34+',
+      'dl.android.req': 'arm64-v8a · Android 12 / API 31+',
       'dl.android.btn': 'Download APK',
       'dl.chrome.name': 'Chrome Extension',
       'dl.chrome.req': 'Chrome Desktop · Local Noise Bridge',

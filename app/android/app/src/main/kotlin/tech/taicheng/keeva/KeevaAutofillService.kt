@@ -1,6 +1,9 @@
 package tech.taicheng.keeva
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.IntentSender
+import android.os.Build
 import android.os.CancellationSignal
 import android.service.autofill.AutofillService
 import android.service.autofill.Dataset
@@ -15,11 +18,73 @@ import android.service.autofill.SaveRequest
 import android.view.View
 import android.view.autofill.AutofillId
 import android.widget.RemoteViews
+import android.widget.inline.InlinePresentationSpec
+import androidx.annotation.RequiresApi
 import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private object Api33AutofillDatasetBuilder {
+    fun build(
+        menuPresentation: RemoteViews,
+        inlinePresentation: InlinePresentation?,
+        authentication: IntentSender?,
+        fieldIds: List<AutofillId>,
+    ): Dataset {
+        val presentations = Presentations.Builder().setMenuPresentation(menuPresentation)
+        if (inlinePresentation != null) {
+            presentations.setInlinePresentation(inlinePresentation)
+        }
+        val datasetBuilder = Dataset.Builder(presentations.build())
+            .setAuthentication(authentication)
+        for (id in fieldIds) {
+            datasetBuilder.setField(id, Field.Builder().build())
+        }
+        return datasetBuilder.build()
+    }
+}
+
+@Suppress("DEPRECATION")
+internal fun buildLegacyAutofillDataset(
+    menuPresentation: RemoteViews,
+    inlinePresentation: InlinePresentation?,
+    authentication: IntentSender?,
+    fieldIds: List<AutofillId>,
+): Dataset {
+    val datasetBuilder = Dataset.Builder(menuPresentation)
+    datasetBuilder.setAuthentication(authentication)
+    if (inlinePresentation != null) {
+        datasetBuilder.setInlinePresentation(inlinePresentation)
+    }
+    for (id in fieldIds) {
+        datasetBuilder.setValue(id, null)
+    }
+    return datasetBuilder.build()
+}
+
+internal fun buildAutofillDataset(
+    menuPresentation: RemoteViews,
+    inlinePresentation: InlinePresentation?,
+    authentication: IntentSender?,
+    fieldIds: List<AutofillId>,
+): Dataset = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    Api33AutofillDatasetBuilder.build(
+        menuPresentation = menuPresentation,
+        inlinePresentation = inlinePresentation,
+        authentication = authentication,
+        fieldIds = fieldIds,
+    )
+} else {
+    buildLegacyAutofillDataset(
+        menuPresentation = menuPresentation,
+        inlinePresentation = inlinePresentation,
+        authentication = authentication,
+        fieldIds = fieldIds,
+    )
+}
 
 internal interface AutofillResponseBuilder<ID : Any, R> {
     fun string(resId: Int): String
@@ -250,31 +315,41 @@ class KeevaAutofillService : AutofillService() {
                     intentSpec.flags,
                 )
                 val remoteViews = buildMenuRemoteViews(title, subtitle)
-                val presentations = Presentations.Builder().setMenuPresentation(remoteViews)
+                var inlinePresentation: InlinePresentation? = null
                 if (inlineIndex < maxInline && specs.isNotEmpty()) {
                     val spec = specs[minOf(inlineIndex, specs.lastIndex)]
                     if (UiVersions.getVersions(spec.style).contains(UiVersions.INLINE_UI_VERSION_1)) {
-                        val sliceBuilder = InlineSuggestionUi.newContentBuilder(pending).setTitle(title)
-                        if (subtitle.isNotEmpty()) {
-                            sliceBuilder.setSubtitle(subtitle)
-                        }
-                        presentations.setInlinePresentation(
-                            InlinePresentation(sliceBuilder.build().slice, spec, false),
-                        )
+                        inlinePresentation = buildInlinePresentation(pending, title, subtitle, spec)
                         inlineIndex++
                     }
                 }
-                val datasetBuilder = Dataset.Builder(presentations.build())
-                    .setAuthentication(pending.intentSender)
-                for (id in fieldIds) {
-                    datasetBuilder.setField(id, Field.Builder().build())
-                }
-                builder.addDataset(datasetBuilder.build())
+                builder.addDataset(
+                    buildAutofillDataset(
+                        menuPresentation = remoteViews,
+                        inlinePresentation = inlinePresentation,
+                        authentication = pending.intentSender,
+                        fieldIds = fieldIds,
+                    ),
+                )
                 datasetCount++
             }
 
             override fun build(): FillResponse? = if (datasetCount > 0) builder.build() else null
         }
+    }
+
+    @SuppressLint("RestrictedApi")
+    private fun buildInlinePresentation(
+        pending: PendingIntent,
+        title: String,
+        subtitle: String,
+        spec: InlinePresentationSpec,
+    ): InlinePresentation {
+        val sliceBuilder = InlineSuggestionUi.newContentBuilder(pending).setTitle(title)
+        if (subtitle.isNotEmpty()) {
+            sliceBuilder.setSubtitle(subtitle)
+        }
+        return InlinePresentation(sliceBuilder.build().slice, spec, false)
     }
 
     private fun buildMenuRemoteViews(title: String, subtitle: String): RemoteViews {

@@ -4,11 +4,14 @@ import android.app.Activity
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Parcelable
 import android.service.autofill.Dataset
 import android.service.autofill.Field
 import android.view.autofill.AutofillId
 import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
+import androidx.annotation.RequiresApi
 import androidx.credentials.CreatePublicKeyCredentialRequest
 import androidx.credentials.CreatePublicKeyCredentialResponse
 import androidx.credentials.GetCredentialResponse
@@ -22,6 +25,16 @@ import androidx.credentials.provider.PasswordCredentialEntry
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.credentials.provider.PublicKeyCredentialEntry
 import java.util.concurrent.atomic.AtomicInteger
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private object Api33AutofillIntentCompat {
+    fun getAutofillIdExtra(intent: Intent, name: String): AutofillId? =
+        intent.getParcelableExtra(name, AutofillId::class.java)
+
+    fun setFieldValue(builder: Dataset.Builder, id: AutofillId, value: AutofillValue) {
+        builder.setField(id, Field.Builder().setValue(value).build())
+    }
+}
 
 internal data class FillIntentSpec(
     val targetActivity: Class<*>,
@@ -428,36 +441,48 @@ internal object AutofillIntentContract {
         }
     }
 
+    internal fun getAutofillIdExtra(intent: Intent, name: String): AutofillId? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Api33AutofillIntentCompat.getAutofillIdExtra(intent, name)
+        } else {
+            @Suppress("DEPRECATION")
+            (intent.getParcelableExtra<Parcelable>(name) as? AutofillId)
+        }
+
+    internal fun applyAutofillFieldValue(
+        builder: Dataset.Builder,
+        id: AutofillId,
+        value: AutofillValue,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Api33AutofillIntentCompat.setFieldValue(builder, id, value)
+        } else {
+            @Suppress("DEPRECATION")
+            builder.setValue(id, value)
+        }
+    }
+
     private fun buildAutofillDatasetResult(
         sourceIntent: Intent,
         username: String?,
         password: String?,
         totp: String?,
     ): Intent? {
-        val usernameId = sourceIntent.getParcelableExtra(EXTRA_USERNAME_ID, AutofillId::class.java)
-        val passwordId = sourceIntent.getParcelableExtra(EXTRA_PASSWORD_ID, AutofillId::class.java)
-        val otpId = sourceIntent.getParcelableExtra(EXTRA_OTP_ID, AutofillId::class.java)
+        val usernameId = getAutofillIdExtra(sourceIntent, EXTRA_USERNAME_ID)
+        val passwordId = getAutofillIdExtra(sourceIntent, EXTRA_PASSWORD_ID)
+        val otpId = getAutofillIdExtra(sourceIntent, EXTRA_OTP_ID)
         val builder = Dataset.Builder()
         var wrote = false
         if (usernameId != null && !username.isNullOrEmpty()) {
-            builder.setField(
-                usernameId,
-                Field.Builder().setValue(AutofillValue.forText(username)).build(),
-            )
+            applyAutofillFieldValue(builder, usernameId, AutofillValue.forText(username))
             wrote = true
         }
         if (passwordId != null && !password.isNullOrEmpty()) {
-            builder.setField(
-                passwordId,
-                Field.Builder().setValue(AutofillValue.forText(password)).build(),
-            )
+            applyAutofillFieldValue(builder, passwordId, AutofillValue.forText(password))
             wrote = true
         }
         if (otpId != null && !totp.isNullOrEmpty()) {
-            builder.setField(
-                otpId,
-                Field.Builder().setValue(AutofillValue.forText(totp)).build(),
-            )
+            applyAutofillFieldValue(builder, otpId, AutofillValue.forText(totp))
             wrote = true
         }
         if (!wrote) return null

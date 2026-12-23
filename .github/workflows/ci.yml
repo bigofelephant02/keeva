@@ -163,7 +163,7 @@ jobs:
       - name: Run Android Rust cross-target clippy
         run: |
           ANDROID_NDK_BIN="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          CC_aarch64_linux_android="$ANDROID_NDK_BIN/aarch64-linux-android34-clang" \
+          CC_aarch64_linux_android="$ANDROID_NDK_BIN/aarch64-linux-android31-clang" \
             AR_aarch64_linux_android="$ANDROID_NDK_BIN/llvm-ar" \
             cargo clippy --locked -p keeva_facade --target aarch64-linux-android -- -D warnings
 

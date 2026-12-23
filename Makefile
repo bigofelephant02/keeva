@@ -151,7 +151,7 @@ build-macos: sync-macos-signing
 build-macos-release: sync-macos-signing
 	cd $(DESKTOP) && $(FLUTTER) build macos --release
 
-ANDROID_API ?= 34
+ANDROID_API ?= 31
 ANDROID_NDK_VERSION ?= 28.2.13676358
 ANDROID_HOME_RESOLVED := $(if $(ANDROID_HOME),$(ANDROID_HOME),$(ANDROID_SDK_ROOT))
 ANDROID_NDK ?= $(ANDROID_HOME_RESOLVED)/ndk/$(ANDROID_NDK_VERSION)

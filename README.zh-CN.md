@@ -86,7 +86,7 @@ Keeva 管理本机文件以及 WebDAV、Dropbox 上的 KeePass KDBX 4.0 和 4.1 
 
 - 支持 KeePass XML v1.0 与 v2.0、32 字节二进制、64 位十六进制文本以及 SHA-256 密钥文件，并可在本机生成 `.keyx`。快速解锁分别接入 macOS Touch ID（`biometryCurrentSet`）、Android Keystore 生物识别和 Windows TPM 与 Windows Hello。
 - `extensions/chrome/` 中的 Chrome 扩展通过 Native Messaging 和 Rust/WASM Noise 协议在本地加密配对，提供两阶段只读凭据释放、同源分步表单接力与 HTTPS 防降级保护。
-- Android 通过 `AutofillService` 提供密码与验证码建议。`CredentialProviderService` 支持通行密钥创建与登录，并为 `androidapp://` 原生应用和白名单浏览器提供只读密码与验证码建议。
+- Android 通过 `AutofillService` 提供密码与验证码建议。在 Android 14+ 上，`CredentialProviderService` 支持通行密钥创建与登录，并为 `androidapp://` 原生应用和白名单浏览器提供只读密码与验证码建议。
 - Chrome 扩展拦截 WebAuthn 通行密钥创建与登录请求，并提供凭据选择界面。桌面端支持通行密钥摘要、创建确认与草稿管理。
 
 ## 安全设计与边界
@@ -101,7 +101,7 @@ Keeva 管理本机文件以及 WebDAV、Dropbox 上的 KeePass KDBX 4.0 和 4.1 
 | 平台 | 最低基线 | 支持范围 |
 | --- | --- | --- |
 | macOS | 15.0+，仅 Apple 芯片 `arm64` | Swift 宿主、Touch ID 与钥匙串、单帧屏幕扫码、系统菜单与常驻图标、Chrome 本地桥接、Distribution PKG 安装器 |
-| Android | 14 / API 34+，`arm64-v8a`，16 KB 页对齐 | Kotlin 宿主、SAF 读写、Keystore 生物识别、相册与相机扫码、密码与验证码自动填充、通过 `CredentialProviderService` 创建通行密钥与登录 |
+| Android | 12 / API 31+，`arm64-v8a`，16 KB 页对齐 | Kotlin 宿主、SAF 读写、Keystore 生物识别、相册与相机扫码、密码与验证码自动填充、通过 `CredentialProviderService` 创建通行密钥与登录（Android 14 / API 34+） |
 | Windows | 11 22H2+，`x64` 或 `arm64` | Win32 C++ Runner、TPM 与 Windows Hello 信封、单帧屏幕扫码、无边框标题栏、托盘、多视图设置、Inno Setup 6.6+ 安装器、Named Pipe IPC 与 Chrome 本地桥接 |
 | Linux | `x64` 或 `arm64` 桌面端 | GTK3 C++ Runner、`libsecret-1` Secret Service、XDG Desktop Portal 单帧屏幕扫码、无边框 CSD 标题栏、托盘、多视图设置、Unix Domain Socket IPC 与 Chrome 本地桥接、`.deb` 与 `.tar.gz` 安装包 |
 | Chrome 扩展 | Chrome 桌面端，`extensions/chrome/` | Rust/WASM Noise 配对、两阶段只读填充、同源接力与网页扫码、WebAuthn 通行密钥创建与登录选择界面 |

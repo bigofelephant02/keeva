@@ -3,6 +3,7 @@ package tech.taicheng.keeva
 import android.app.PendingIntent
 import android.os.CancellationSignal
 import android.os.OutcomeReceiver
+import androidx.annotation.RequiresApi
 import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.CreateCredentialException
 import androidx.credentials.exceptions.CreateCredentialUnsupportedException
@@ -62,6 +63,7 @@ internal interface CreateCredentialResponseSink {
     )
 }
 
+@RequiresApi(34)
 class KeevaCredentialProviderService : CredentialProviderService() {
     override fun onBeginGetCredentialRequest(
         request: BeginGetCredentialRequest,
