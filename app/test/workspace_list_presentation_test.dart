@@ -607,7 +607,7 @@ void main() {
     expect(workspaceKey('password-mask'), findsOneWidget);
   });
 
-  testWidgets('单栏阅读页滚动视口底部停在系统手势条上方', (t) async {
+  testWidgets('单栏阅读页贴底滚动并通过底部内边距避让系统手势条', (t) async {
     t.view.padding = const FakeViewPadding(top: 32, bottom: 24);
     addTearDown(t.view.resetPadding);
     await mountWorkspace(
@@ -617,10 +617,12 @@ void main() {
       inputPlatform: TargetPlatform.android,
     );
     await tapWorkspace(t, 'entry-synthetic');
-    final listRect = t.getRect(
-      find.byKey(const PageStorageKey('reader-synthetic')),
-    );
-    expect(listRect.bottom, lessThanOrEqualTo(851 - 24));
+    final listFinder = find.byKey(const PageStorageKey('reader-synthetic'));
+    final listRect = t.getRect(listFinder);
+    expect(listRect.bottom, closeTo(851, 0.5));
+    final listPadding =
+        t.widget<ListView>(listFinder).padding! as EdgeInsetsDirectional;
+    expect(listPadding.bottom, greaterThanOrEqualTo(24));
   });
 
   testWidgets('手机抽屉打开库信息呈现底部面板且系统返回关闭面板', (t) async {

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
 import '../src/rust/api/access.dart';
+import '../src/rust/api/workspace.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'workspace_controller.dart';
@@ -84,6 +85,8 @@ Widget buildWorkspaceListPane({
     query: controller.searchController.text,
     undoState: controller.currentUndoState(),
     refreshToken: controller.readerRefresh,
+    offlineCache:
+        controller.start?.writeRestriction == WriteRestrictionView.offlineCache,
   ),
   controls: WorkspaceListControls(
     searchController: controller.searchController,
@@ -110,6 +113,7 @@ Widget buildWorkspaceListPane({
     onSubmitUndo: (reference, direction) =>
         unawaited(controller.submitUndo(reference, direction)),
     onRetry: controller.retry,
+    onReloadLatest: () => unawaited(controller.reloadLatest()),
   ),
 );
 

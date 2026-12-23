@@ -153,7 +153,13 @@ class WorkspaceEntryToolbar extends StatelessWidget {
         ),
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: ui.actionExtent),
-          child: Row(spacing: KSpace.xs, children: children),
+          child: Row(
+            spacing: KSpace.xs,
+            children: [
+              for (final (index, child) in children.indexed)
+                index == 0 ? KPageHeader.opticalLeading(child: child) : child,
+            ],
+          ),
         ),
       ),
     );

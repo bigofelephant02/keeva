@@ -639,10 +639,13 @@ void main() {
         size: const Size(1280, 800),
         unlocked: true,
       );
-      expect(
-        tester.widget<KOfflineCacheBanner>(remoteKey('offline-banner')),
-        isA<KOfflineCacheBanner>(),
-      );
+      expect(remoteKey('offline-banner'), findsNothing);
+      expect(remoteKey('offline-pill'), findsOneWidget);
+      await tapRemote(tester, 'offline-pill');
+      expect(find.text('离线缓存（只读）· 无法连接远端，暂不可编辑'), findsOneWidget);
+      expect(remoteKey('offline-pill-retry'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
       expect(remoteKey('workspace-new-entry'), findsNothing);
       expect(remoteKey('workspace-new-group'), findsNothing);
       await searchWorkspace(tester, 'synthetic');

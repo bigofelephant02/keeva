@@ -287,28 +287,67 @@ class DraftFieldRow extends StatelessWidget {
           ),
         ),
         if (!field.fixedName && !compact) const SizedBox(width: KSpace.sm),
-        KCompactSwitch(
-          key: Key('draft-protect-$name'),
-          value: field.isProtected,
-          label: '保护此字段',
-          semanticLabel: '保护$label（默认隐藏显示）',
-          onChanged: readOnly
-              ? null
-              : (value) => callbacks.onApply(
-                  DraftChangeView(
-                    kind: DraftChangeKindView.setProtection,
-                    field: name,
-                    flag: value,
+        if (field.fixedName && field.role != FieldRoleView.custom)
+          KMenuAnchor(
+            alignEnd: true,
+            adaptiveSheet: true,
+            sheetTitle: label,
+            menuChildren: [
+              KMenuRow(
+                key: Key('draft-protect-$name'),
+                label: field.isProtected ? '取消保护此字段' : '保护此字段',
+                selected: field.isProtected,
+                leading: GlyphIcon(field.isProtected ? Glyph.lock : Glyph.eye),
+                onPressed: readOnly
+                    ? null
+                    : () => callbacks.onApply(
+                        DraftChangeView(
+                          kind: DraftChangeKindView.setProtection,
+                          field: name,
+                          flag: !field.isProtected,
+                        ),
+                      ),
+              ),
+              KMenuRow(
+                key: Key('draft-remove-$name'),
+                label: '移除$label',
+                destructive: true,
+                leading: const GlyphIcon(Glyph.removeItem),
+                onPressed: readOnly ? null : () => callbacks.onRemove(name),
+              ),
+            ],
+            builder: (_, menu) => KIconAction(
+              key: Key('draft-field-menu-$name'),
+              label: '$label更多操作',
+              glyph: Glyph.more,
+              style: KIconActionStyle.round,
+              onPressed: readOnly ? null : menu.open,
+            ),
+          )
+        else ...[
+          KCompactSwitch(
+            key: Key('draft-protect-$name'),
+            value: field.isProtected,
+            label: '保护此字段',
+            semanticLabel: '保护$label（默认隐藏显示）',
+            onChanged: readOnly
+                ? null
+                : (value) => callbacks.onApply(
+                    DraftChangeView(
+                      kind: DraftChangeKindView.setProtection,
+                      field: name,
+                      flag: value,
+                    ),
                   ),
-                ),
-        ),
-        KIconAction(
-          key: Key('draft-remove-$name'),
-          label: '移除$label',
-          glyph: Glyph.removeItem,
-          style: KIconActionStyle.round,
-          onPressed: readOnly ? null : () => callbacks.onRemove(name),
-        ),
+          ),
+          KIconAction(
+            key: Key('draft-remove-$name'),
+            label: '移除$label',
+            glyph: Glyph.removeItem,
+            style: KIconActionStyle.round,
+            onPressed: readOnly ? null : () => callbacks.onRemove(name),
+          ),
+        ],
       ],
     );
   }
@@ -520,7 +559,7 @@ class WorkspaceDraftFieldsSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: KSpace.xs),
             child: Text(
-              '暂无字段，点击右上角添加',
+              '暂无字段，点击「添加字段」新增',
               style: ui.style(
                 ui.type.caption,
                 color: ui.colors.onSurfaceVariant,

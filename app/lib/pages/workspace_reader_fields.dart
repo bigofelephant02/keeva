@@ -211,7 +211,12 @@ class _ReaderFieldListState extends State<ReaderFieldList>
     required WorkspaceTextLayoutCache textCache,
   }) {
     final visible = revealed != null;
+    final multiLine =
+        f.role == FieldRoleView.notes || f.role == FieldRoleView.url;
     return Row(
+      crossAxisAlignment: multiLine
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       children: [
         Expanded(
           child: _buildValueView(

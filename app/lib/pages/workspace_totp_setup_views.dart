@@ -314,6 +314,7 @@ class TotpSetupPanel extends StatelessWidget {
     required this.desktop,
     required this.busy,
     required this.manual,
+    this.revealManual = false,
     required this.canRead,
     required this.preview,
     required this.countdown,
@@ -330,10 +331,11 @@ class TotpSetupPanel extends StatelessWidget {
     required this.onConfirm,
     required this.onPreviewManual,
     required this.onManualInputChanged,
+    this.onToggleRevealManual,
     required this.onCancelRead,
   });
 
-  final bool hasTotp, desktop, busy, manual, canRead;
+  final bool hasTotp, desktop, busy, manual, revealManual, canRead;
   final TotpPreviewView? preview;
   final TotpCountdownController countdown;
   final TotpSetupErrorView? persistentError;
@@ -349,6 +351,7 @@ class TotpSetupPanel extends StatelessWidget {
       onPreviewManual,
       onManualInputChanged,
       onCancelRead;
+  final VoidCallback? onToggleRevealManual;
 
   bool get _canReselect =>
       preview != null ||
@@ -423,7 +426,16 @@ class TotpSetupPanel extends StatelessWidget {
           focusNode: inputFocus,
           reserveValidationSpace: false,
           sensitive: true,
-          obscure: true,
+          obscure: !revealManual,
+          trailing: onToggleRevealManual == null
+              ? null
+              : KIconAction(
+                  key: const Key('workspace-totp-manual-reveal'),
+                  label: revealManual ? '隐藏密钥' : '显示密钥',
+                  glyph: revealManual ? Glyph.eyeOff : Glyph.eye,
+                  style: KIconActionStyle.round,
+                  onPressed: busy ? null : onToggleRevealManual,
+                ),
           error: inputError,
           enabled: !busy,
           onChanged: (_) => onManualInputChanged(),

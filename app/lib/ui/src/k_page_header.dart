@@ -28,6 +28,9 @@ class KPageHeader extends StatelessWidget {
       context.dependOnInheritedWidgetOfExactType<_KHeaderOpticalLeading>() !=
       null;
 
+  static Widget opticalLeading({required Widget child}) =>
+      _KHeaderOpticalLeading(child: child);
+
   final String title;
   final Key? titleKey;
   final FocusNode? titleFocusNode;

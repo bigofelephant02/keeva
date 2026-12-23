@@ -1024,6 +1024,7 @@ void main() {
       color: ui.colors.onSurfaceVariant,
     );
     expect(t.widget<Text>(notes).style, fieldLabel);
+    await tapWorkspace(t, 'draft-field-menu-Notes');
     await tapWorkspace(t, 'draft-remove-Notes');
     final removed = inside(
       workspaceKey('draft-removed-Notes'),

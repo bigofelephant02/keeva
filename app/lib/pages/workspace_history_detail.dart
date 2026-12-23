@@ -115,6 +115,7 @@ class _WorkspaceHistoryDetailState extends State<WorkspaceHistoryDetail> {
         ),
         if (widget.onDelete case final delete?)
           KMenuAnchor(
+            alignEnd: true,
             adaptiveSheet: true,
             sheetTitle: '版本操作',
             menuChildren: [

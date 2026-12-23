@@ -124,7 +124,7 @@ class _WorkspaceReaderState extends State<WorkspaceReader> {
       children: [
         KIconAction(
           key: const Key('workspace-back'),
-          style: KIconActionStyle.liquidToolbar,
+          style: KIconActionStyle.standard,
           label: '返回',
           glyph: Glyph.back,
           onPressed: back,
@@ -158,40 +158,30 @@ class _WorkspaceReaderState extends State<WorkspaceReader> {
             child: const KWindowDragArea(),
           ),
         Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(
-              bottom: single ? KWindowChrome.paddingOf(context).bottom : 0,
-            ),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
-                child: ListView(
-                  key: PageStorageKey('reader-${entry.id}'),
-                  padding: workspaceEntryPadding(
-                    context,
-                    ui,
-                    hasToolbar: single,
-                    hasBottomBar: single,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
+              child: ListView(
+                key: PageStorageKey('reader-${entry.id}'),
+                padding: workspaceEntryPadding(context, ui, hasToolbar: single),
+                children: [
+                  _buildIdentity(context, ui, entry, actions, single),
+                  const SizedBox(height: KSpace.fieldGap),
+                  _buildFieldList(entry, detail),
+                  if (detail.passkey case final passkey?)
+                    WorkspacePasskeyCard(passkey: passkey),
+                  if (detail.tags.isNotEmpty) _buildTagList(ui, detail.tags),
+                  WorkspaceReaderMedia(
+                    session: widget.session,
+                    entry: entry,
+                    host: widget.host,
+                    onOpen: widget.onMedia,
+                    clock: widget.clock,
                   ),
-                  children: [
-                    _buildIdentity(context, ui, entry, actions, single),
-                    const SizedBox(height: KSpace.fieldGap),
-                    _buildFieldList(entry, detail),
-                    if (detail.passkey case final passkey?)
-                      WorkspacePasskeyCard(passkey: passkey),
-                    if (detail.tags.isNotEmpty) _buildTagList(ui, detail.tags),
-                    WorkspaceReaderMedia(
-                      session: widget.session,
-                      entry: entry,
-                      host: widget.host,
-                      onOpen: widget.onMedia,
-                      clock: widget.clock,
-                    ),
-                    if (modifiedDate != null)
-                      _buildModifiedDate(ui, modifiedDate),
-                  ],
-                ),
+                  if (modifiedDate != null)
+                    _buildModifiedDate(ui, modifiedDate),
+                ],
               ),
             ),
           ),

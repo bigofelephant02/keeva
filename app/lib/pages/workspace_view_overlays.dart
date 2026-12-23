@@ -4,7 +4,6 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
-import '../src/rust/api/workspace.dart';
 import '../src/rust/api/workspace_structure.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
@@ -88,11 +87,9 @@ Widget buildWorkspaceBannerColumn({
   required WorkspaceController controller,
   required Widget workspaceStack,
 }) {
-  final offlineCache =
-      controller.start?.writeRestriction == WriteRestrictionView.offlineCache;
   final block = controller.saveBlock;
   final showSaveBlock = block != null && controller.draft == null;
-  final hasBanner = showSaveBlock || offlineCache;
+  final hasBanner = showSaveBlock;
   final chrome = KWindowChrome.directionalPaddingOf(context);
   return LayoutBuilder(
     builder: (context, viewport) => Column(
@@ -106,45 +103,28 @@ Widget buildWorkspaceBannerColumn({
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (offlineCache)
-                    Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                        KSpace.md + chrome.start,
-                        KWindowChrome.topBarSpacing(
-                          context,
-                          fallback: KSpace.md,
-                        ),
-                        KSpace.md + chrome.end,
-                        0,
-                      ),
-                      child: const KOfflineCacheBanner(
-                        key: Key('offline-banner'),
-                      ),
+                  if (chrome.top > 0)
+                    SizedBox(
+                      height: chrome.top,
+                      child: const KWindowDragArea(),
                     ),
-                  if (showSaveBlock) ...[
-                    if (chrome.top > 0)
-                      SizedBox(
-                        height: chrome.top,
-                        child: const KWindowDragArea(),
-                      ),
-                    Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                        KSpace.md + chrome.start,
-                        KWindowChrome.topBarSpacing(
-                              context,
-                              fallback: KSpace.md,
-                            ) -
-                            chrome.top,
-                        KSpace.md + chrome.end,
-                        0,
-                      ),
-                      child: SaveBlockBanner(
-                        kind: block,
-                        onReload: () => unawaited(controller.reloadLatest()),
-                        busy: controller.reloading,
-                      ),
+                  Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      KSpace.md + chrome.start,
+                      KWindowChrome.topBarSpacing(
+                            context,
+                            fallback: KSpace.md,
+                          ) -
+                          chrome.top,
+                      KSpace.md + chrome.end,
+                      0,
                     ),
-                  ],
+                    child: SaveBlockBanner(
+                      kind: block,
+                      onReload: () => unawaited(controller.reloadLatest()),
+                      busy: controller.reloading,
+                    ),
+                  ),
                 ],
               ),
             ),

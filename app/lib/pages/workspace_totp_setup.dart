@@ -52,7 +52,11 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
   VoidCallback? _releaseDrop;
   FocusNode? _sourceFocus;
   int _flight = 0;
-  bool _busy = false, _manual = false, _closed = false, _disposed = false;
+  bool _busy = false,
+      _manual = false,
+      _revealManual = false,
+      _closed = false,
+      _disposed = false;
 
   bool get _desktop => usesDesktopWindows(Theme.of(context).platform);
   bool get _canRead =>
@@ -182,6 +186,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     setState(() {
       _busy = true;
       _manual = false;
+      _revealManual = false;
       _preview = null;
       _persistentError = null;
       _inputError = null;
@@ -447,6 +452,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     desktop: _desktop,
     busy: _busy,
     manual: _manual,
+    revealManual: _revealManual,
     canRead: _canRead,
     preview: _preview,
     countdown: _countdown,
@@ -478,6 +484,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog>
     onConfirm: _confirm,
     onPreviewManual: _previewManual,
     onManualInputChanged: () => setState(() => _inputError = null),
+    onToggleRevealManual: () => setState(() => _revealManual = !_revealManual),
     onCancelRead: _cancelRead,
   );
 }
