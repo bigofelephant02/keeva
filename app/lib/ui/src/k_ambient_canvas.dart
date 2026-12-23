@@ -36,6 +36,16 @@ class KSurfaceGradient extends LinearGradient {
   int get hashCode => Object.hash(super.hashCode, degrees);
 }
 
+class _KAmbientViewInsets extends InheritedWidget {
+  const _KAmbientViewInsets({required this.bottom, required super.child});
+
+  final double bottom;
+
+  @override
+  bool updateShouldNotify(_KAmbientViewInsets oldWidget) =>
+      bottom != oldWidget.bottom;
+}
+
 /// 统一设计稿中的窗口背景。切换材质时保留子树与输入焦点。
 class KAmbientCanvas extends StatelessWidget {
   const KAmbientCanvas({super.key, required this.child})
@@ -46,6 +56,13 @@ class KAmbientCanvas extends StatelessWidget {
     : _kind = _CanvasKind.workspace;
   final _CanvasKind _kind;
   final Widget child;
+
+  static double viewInsetsBottomOf(BuildContext context) {
+    final inherited = context
+        .dependOnInheritedWidgetOfExactType<_KAmbientViewInsets>();
+    if (inherited != null) return inherited.bottom;
+    return MediaQuery.viewInsetsOf(context).bottom;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,10 +86,13 @@ class KAmbientCanvas extends StatelessWidget {
         ),
         Padding(
           padding: EdgeInsets.only(bottom: bottomInset),
-          child: MediaQuery.removeViewInsets(
-            context: context,
-            removeBottom: bottomInset > 0,
-            child: child,
+          child: _KAmbientViewInsets(
+            bottom: bottomInset,
+            child: MediaQuery.removeViewInsets(
+              context: context,
+              removeBottom: bottomInset > 0,
+              child: child,
+            ),
           ),
         ),
       ],

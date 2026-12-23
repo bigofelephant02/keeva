@@ -150,7 +150,7 @@ class _RecoveryReasonBanner extends StatelessWidget {
       accent,
       glyph,
     ) = reason == UnavailableReasonView.permissionDenied
-        ? (c.orangeC, c.onOrangeC, c.orange, Glyph.lock)
+        ? (c.orangeC, c.onOrangeC, c.onOrangeC, Glyph.lock)
         : (c.errorContainer, c.onErrorContainer, c.error, Glyph.info);
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -173,7 +173,7 @@ class _RecoveryReasonBanner extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(KSpace.lg),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             SizedBox.square(
               dimension: KIconSize.entrySlot,
@@ -189,9 +189,12 @@ class _RecoveryReasonBanner extends StatelessWidget {
             ),
             const SizedBox(width: KSpace.md),
             Expanded(
-              child: Text(
-                copy.description,
-                style: ui.style(ui.type.body, color: ink),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  copy.description,
+                  style: ui.style(ui.type.body, color: ink),
+                ),
               ),
             ),
           ],

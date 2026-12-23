@@ -241,6 +241,7 @@ class CreateActionFooter extends StatelessWidget {
             liveRegion: true,
             child: Text(
               message,
+              textAlign: TextAlign.center,
               style: ui.style(ui.type.caption, color: ui.colors.error),
             ),
           ),

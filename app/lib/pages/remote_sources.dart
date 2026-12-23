@@ -216,6 +216,9 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
 
   Future<void> _submitWebdav() async {
     final activeFocus = _activeWebdavFieldFocus();
+    if (_revealPassword) {
+      setState(() => _revealPassword = false);
+    }
     final outcome = await _controller.submitWebdav(
       displayName: _name.text,
       baseUrl: _url.text,
@@ -420,12 +423,19 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     final page = _controller.page;
     final connection = _controller.connection;
     final hasBrowserEntries = _controller.hasBrowserEntries;
+    final keepBrowserHeight =
+        page == RemotePage.browser &&
+        (hasBrowserEntries ||
+            (_controller.busy &&
+                _controller.browseForCurrentConnection != null));
     final showPickFooter =
         widget.pickFolderMode &&
         page == RemotePage.browser &&
         connection != null;
     final canCreateHere =
-        !widget.pickFolderMode && widget.onCreateVaultHere != null;
+        !widget.pickFolderMode &&
+        widget.onCreateVaultHere != null &&
+        _controller.error != RemoteErrorView.networkUnavailable;
     return PopScope<Object?>(
       canPop: !_controller.busy,
       child: KDialogShell(
@@ -434,9 +444,9 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         ),
         headerDivider: true,
         footerDivider: showPickFooter,
-        scrollable: !hasBrowserEntries,
-        expandBody: hasBrowserEntries,
-        maxHeight: hasBrowserEntries
+        scrollable: !keepBrowserHeight,
+        expandBody: keepBrowserHeight,
+        maxHeight: keepBrowserHeight
             ? (compact ? KGenerator.compactHeight : KReadMedia.historyHeight)
             : double.infinity,
         footer: _buildFooter(showPickFooter, connection),

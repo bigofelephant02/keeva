@@ -290,7 +290,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
           }
         },
         onSubmitted: (_) => _masterFocus.requestFocus(),
-        autofocus: true,
+        autofocus: !KUi.of(context).touch,
         enabled: !_isBusy,
       ),
       const SizedBox(height: KSpace.fieldGap),

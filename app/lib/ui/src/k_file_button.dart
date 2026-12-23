@@ -7,12 +7,14 @@ class KFileButton extends StatelessWidget {
     required this.label,
     required this.actionLabel,
     required this.identityGlyph,
+    this.subtle = false,
     this.focusNode,
     this.onPressed,
   });
 
   final String label, actionLabel;
   final IdentityGlyph identityGlyph;
+  final bool subtle;
   final FocusNode? focusNode;
   final VoidCallback? onPressed;
 
@@ -28,14 +30,20 @@ class KFileButton extends StatelessWidget {
         semanticLabel: actionLabel,
         onPressed: onPressed,
         builder: (context, hovered, pressed, ring) {
-          final fill = hovered
+          final fill = subtle
+              ? (hovered ? c.hover : Colors.transparent)
+              : hovered
               ? c.primaryContainer
               : Color.lerp(
                   c.surface,
                   c.primaryContainer,
                   KStateOpacity.tonalFill,
                 )!;
-          final ink = onPressed == null ? ui.disabled : c.onPrimaryContainer;
+          final ink = onPressed == null
+              ? ui.disabled
+              : subtle
+              ? (hovered ? c.onSurface : c.onSurfaceVariant)
+              : c.onPrimaryContainer;
           final style = ui
               .style(ui.type.caption, color: ink)
               .copyWith(fontWeight: KTypeTokens.medium);

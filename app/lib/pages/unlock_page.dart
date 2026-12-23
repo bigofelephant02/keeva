@@ -555,7 +555,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     final unavailableReason = recovery?.reason ?? current?.unavailableReason;
     final unavailable = current != null && unavailableReason != null;
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-    final keyboardOpen = View.of(context).viewInsets.bottom > 0;
+    final keyboardOpen = KAmbientCanvas.viewInsetsBottomOf(context) > 0;
     return KAccessStage(
       reserveKeyboardToast: true,
       reserveTopAction: ui.touch,

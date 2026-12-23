@@ -53,14 +53,11 @@ class KIconAction extends StatelessWidget {
 
   (Color ink, Color fill) _baseColors(KUi ui, {required bool starred}) {
     final c = ui.colors;
-    final generator = glyph == Glyph.passwordGenerate;
     final toolbar = style == KIconActionStyle.liquidToolbar;
     final ink = onPressed == null
         ? ui.disabled
         : starred
         ? c.favorite
-        : generator
-        ? c.teal
         : selected
         ? c.onPrimaryContainer
         : c.onSurfaceVariant;
