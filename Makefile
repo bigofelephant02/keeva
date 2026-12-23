@@ -59,7 +59,7 @@ check-ui:
 
 check-arch:
 	$(PYTHON) -B tools/check_arch.py
-	$(PYTHON) -B -m unittest discover -s tools -p 'test_check_*.py'
+	$(PYTHON) -B -m unittest discover -s tools/tests -p 'test_check_*.py'
 
 check-rust:
 	$(_ensure_dropbox_client_id)

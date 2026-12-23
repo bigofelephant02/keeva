@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
-TOOLS = Path(__file__).resolve().parent
+TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / 'macos'))
 

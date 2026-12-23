@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 for _path in (ROOT / 'tools', ROOT / '.agents' / 'hooks'):
     _text = str(_path)
     if _text not in sys.path:
@@ -967,7 +967,16 @@ class PostToolUseHookTest(unittest.TestCase):
                 self.assertIn('tokens', tok_checks)
 
                 py_checks = dict(post_tool_use.applicable_checks([hook_py]))
-                self.assertIn('self-tests', py_checks)
+                self.assertEqual(
+                    py_checks['self-tests'],
+                    [sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_check_*.py'],
+                )
+                tool_test_py = _write(tmp, 'tools/tests/test_check_ui.py', '')
+                tool_test_checks = dict(post_tool_use.applicable_checks([tool_test_py]))
+                self.assertEqual(
+                    tool_test_checks['self-tests'],
+                    [sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_check_*.py'],
+                )
                 with mock.patch.object(
                     post_tool_use.subprocess, 'run',
                     return_value=subprocess.CompletedProcess([], 0, stdout='', stderr=''),

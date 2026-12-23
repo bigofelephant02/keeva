@@ -1274,7 +1274,7 @@ void main() {
     await t.pumpAndSettle();
   });
 
-  testWidgets('Android 方案 A 首帧即全不透明无淡入并立即起飞，restoring 期间保持居中', (t) async {
+  testWidgets('Android 方案 A 首帧即全不透明无淡入，保持居中覆盖原生淡出后再起飞', (t) async {
     Widget buildPage(AccessPhase phase) => MaterialApp(
       theme: keevaTheme(
         brightness: Brightness.light,
@@ -1332,10 +1332,17 @@ void main() {
     expect(find.byKey(const Key('password')), findsNothing);
     expect(find.byKey(const Key('unlock-top-actions')), findsNothing);
 
-    // 切到 locked 后：跳过 splashHold，立即进入 logoTravel 并隐藏顶部操作至 formT > 0。
+    // 切到 locked 后：首帧仍无淡入并保持居中 splashHold 以覆盖原生启动页淡出，之后再起飞。
     await t.pumpWidget(buildPage(AccessPhase.locked));
-    await t.pump(); // post-frame callback calls intro.forward()
+    await t.pump();
     expect(find.byKey(const Key('splash')), findsOneWidget);
+    expect(find.byKey(const Key('unlock-top-actions')), findsNothing);
+    expect(
+      t.getCenter(find.byKey(const Key('splash'))).dy,
+      closeTo(screenCenter.height, 2),
+    );
+    await t.pump(KDurations.splashHold + const Duration(milliseconds: 20));
+    await t.pump(); // post-frame callback calls intro.forward()
     expect(find.byKey(const Key('unlock-top-actions')), findsNothing);
     await t.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const Key('unlock-top-actions')), findsNothing);

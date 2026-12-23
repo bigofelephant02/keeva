@@ -126,12 +126,12 @@ def applicable_checks(paths, include_tokens=True):
         checks.append(('architecture', [sys.executable, '-B', 'tools/check_arch.py', *architecture]))
 
     if any(
-        p.endswith('.py') and Path(p).parent.as_posix() in {'tools', '.agents/hooks'}
+        p.endswith('.py') and (p.startswith('tools/') or Path(p).parent.as_posix() == '.agents/hooks')
         for p in relative
     ):
         checks.append((
             'self-tests',
-            [sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tools', '-p', 'test_check_*.py'],
+            [sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_check_*.py'],
         ))
     return checks
 

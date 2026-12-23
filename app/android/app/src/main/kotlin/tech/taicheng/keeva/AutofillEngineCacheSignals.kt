@@ -9,6 +9,7 @@ import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.engine.FlutterEngine
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal fun defaultMainDispatcher(): (Runnable) -> Unit {
     val mainLooper = Looper.getMainLooper() ?: return { runnable -> runnable.run() }
@@ -30,8 +31,11 @@ internal class AndroidFlutterEngineHandle(
     val engine: FlutterEngine,
     private val mainDispatcher: (Runnable) -> Unit = defaultMainDispatcher(),
 ) : CachedEngineHandle {
+    private val destroyed = AtomicBoolean(false)
+
     override fun destroy() {
-        mainDispatcher(Runnable { engine.destroy() })
+        if (!destroyed.compareAndSet(false, true)) return
+        mainDispatcher(Runnable { runCatching { engine.destroy() } })
     }
 }
 

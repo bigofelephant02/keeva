@@ -257,7 +257,7 @@ impl HostRuntime {
             return;
         }
         let reply = self.core.system_event(event);
-        self.drive_reply_sync(reply);
+        self.submit_sync(reply);
         if matches!(event, SystemEvent::DidWake) {
             self.wake.wake_now();
         }
@@ -270,7 +270,7 @@ impl HostRuntime {
             return;
         }
         let reply = self.core.file_dropped(handle);
-        self.drive_reply_sync(reply);
+        self.submit_sync(reply);
     }
 
     #[cfg_attr(target_os = "android", allow(dead_code))]
@@ -1163,5 +1163,191 @@ mod tests {
         ));
         assert_eq!(host.state.lock().unwrap().hidden_sec, vec!["settings"]);
         assert_eq!(host.state.lock().unwrap().committed.len(), 1);
+    }
+
+    #[test]
+    fn report_system_event_returns_without_blocking_on_biometric_capability() {
+        use std::time::Duration;
+
+        struct BlockingBioHost {
+            inner: MockHost,
+            started_tx: Mutex<Option<mpsc::Sender<()>>>,
+            gate_rx: Mutex<mpsc::Receiver<()>>,
+            done_tx: Mutex<Option<mpsc::Sender<()>>>,
+        }
+
+        impl Platform for BlockingBioHost {
+            fn pick_open_file(
+                &self,
+                exts: &[String],
+            ) -> PlatformResult<Option<FileSelection>, FileError> {
+                self.inner.pick_open_file(exts)
+            }
+            fn pick_save_file(
+                &self,
+                name: &str,
+                exts: &[String],
+            ) -> PlatformResult<Option<SaveGrant>, FileError> {
+                self.inner.pick_save_file(name, exts)
+            }
+            fn application_support_directory(&self) -> PlatformResult<String, FileError> {
+                self.inner.application_support_directory()
+            }
+            fn create_reference(&self, p: &str) -> PlatformResult<FileSelection, FileError> {
+                self.inner.create_reference(p)
+            }
+            fn release_reference(&self, r: &str) {
+                self.inner.release_reference(r)
+            }
+            fn discard_handle(&self, h: &str) {
+                self.inner.discard_handle(h)
+            }
+            fn read_file(&self, r: &str, m: u64) -> PlatformResult<FileRead, FileError> {
+                self.inner.read_file(r, m)
+            }
+            fn atomic_replace(
+                &self,
+                r: &str,
+                b: &[u8],
+            ) -> PlatformResult<Option<FileIdentity>, FileError> {
+                self.inner.atomic_replace(r, b)
+            }
+            fn write_new_file(&self, g: &str, b: &[u8]) -> PlatformResult<CreatedFile, FileError> {
+                self.inner.write_new_file(g, b)
+            }
+            fn discard_save_grant(&self, g: &str) {
+                self.inner.discard_save_grant(g)
+            }
+            fn keychain_put(
+                &self,
+                a: &str,
+                b: &[u8],
+                p: KeychainPolicy,
+                k: Option<KeychainPromptKind>,
+            ) -> PlatformResult<(), KeychainError> {
+                self.inner.keychain_put(a, b, p, k)
+            }
+            fn keychain_get(
+                &self,
+                a: &str,
+                i: bool,
+                k: Option<KeychainPromptKind>,
+            ) -> PlatformResult<Zeroizing<Vec<u8>>, KeychainError> {
+                self.inner.keychain_get(a, i, k)
+            }
+            fn keychain_delete(&self, a: &str) -> PlatformResult<(), KeychainError> {
+                self.inner.keychain_delete(a)
+            }
+            fn keychain_list(&self) -> PlatformResult<Vec<String>, KeychainError> {
+                self.inner.keychain_list()
+            }
+            fn biometric_capability(&self) -> Option<BiometricMethod> {
+                if let Some(tx) = self.started_tx.lock().unwrap().take() {
+                    let _ = tx.send(());
+                }
+                let _ = self
+                    .gate_rx
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_secs(5));
+                if let Some(tx) = self.done_tx.lock().unwrap().take() {
+                    let _ = tx.send(());
+                }
+                None
+            }
+            fn clipboard_write(&self, t: &str, c: bool) -> Option<String> {
+                self.inner.clipboard_write(t, c)
+            }
+            fn clipboard_clear_if_token(
+                &self,
+                t: &str,
+            ) -> (ClipboardClearResult, Option<SystemErrorDetail>) {
+                self.inner.clipboard_clear_if_token(t)
+            }
+            fn clipboard_read_image(
+                &self,
+                e: u32,
+                b: u64,
+            ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError> {
+                self.inner.clipboard_read_image(e, b)
+            }
+            fn capture_screen_image(
+                &self,
+                d: Option<u32>,
+                i: bool,
+                e: u32,
+                b: u64,
+            ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError> {
+                self.inner.capture_screen_image(d, i, e, b)
+            }
+            fn pick_photo_image(
+                &self,
+                e: u32,
+                b: u64,
+            ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError> {
+                self.inner.pick_photo_image(e, b)
+            }
+            fn capture_camera_image(
+                &self,
+                e: u32,
+                b: u64,
+            ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError> {
+                self.inner.capture_camera_image(e, b)
+            }
+            fn set_status_item(&self, item: Option<&StatusItem>) {
+                self.inner.set_status_item(item)
+            }
+            fn activate_window(&self) {
+                self.inner.activate_window()
+            }
+            fn hide_window(&self) {
+                self.inner.hide_window()
+            }
+            fn open_settings_window(&self, s: Option<&str>) {
+                self.inner.open_settings_window(s)
+            }
+            fn close_secondary_windows(&self) {
+                self.inner.close_secondary_windows()
+            }
+            fn request_application_termination(&self) {
+                self.inner.request_application_termination()
+            }
+            fn open_url(&self, u: &str) -> bool {
+                self.inner.open_url(u)
+            }
+            fn open_web_auth(
+                &self,
+                a: &str,
+                c: &str,
+            ) -> PlatformResult<Zeroizing<String>, WebAuthError> {
+                self.inner.open_web_auth(a, c)
+            }
+            fn reveal_in_file_manager(&self, p: &str) {
+                self.inner.reveal_in_file_manager(p)
+            }
+        }
+
+        let (started_tx, started_rx) = mpsc::channel();
+        let (gate_tx, gate_rx) = mpsc::channel();
+        let (done_tx, done_rx) = mpsc::channel();
+        let host = Arc::new(BlockingBioHost {
+            inner: MockHost::default(),
+            started_tx: Mutex::new(Some(started_tx)),
+            gate_rx: Mutex::new(gate_rx),
+            done_tx: Mutex::new(Some(done_tx)),
+        });
+        let close = Arc::new(MockHost::default());
+        let rt = HostRuntime::new_for_test(Arc::new(Core::new()), host, close, "zh-CN".into());
+        let _ = rt
+            .core()
+            .start_access_in_support_dir(PathBuf::from("/synthetic"));
+        rt.report_system_event(SystemEvent::AppActivated);
+        started_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("biometric_capability should start on background worker");
+        gate_tx.send(()).unwrap();
+        done_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("biometric_capability should complete after gate opens");
     }
 }

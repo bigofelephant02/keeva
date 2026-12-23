@@ -9,7 +9,7 @@ import tomllib
 import unittest
 import zipfile
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOLS = REPO_ROOT / 'tools'
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
@@ -137,11 +137,11 @@ class ChromePackageTests(unittest.TestCase):
                     expected_channel,
                     f'{workflow.name}:{idx + 1} toolchain {match.group(1)} differs from rust-toolchain.toml ({expected_channel})',
                 )
-        self.assertEqual(found_total, 10, f'Expected 10 rust-toolchain steps across CI/Release, found {found_total}')
+        self.assertEqual(found_total, 11, f'Expected 11 rust-toolchain steps across CI/Release, found {found_total}')
 
     def test_ci_workflow_covers_all_four_platforms(self):
         ci_text = (REPO_ROOT / '.github' / 'workflows' / 'ci.yml').read_text(encoding='utf-8')
-        for job in ('windows:', 'macos:', 'linux:', 'android:', 'chrome:'):
+        for job in ('checks:', 'windows:', 'macos:', 'linux:', 'android:', 'chrome:'):
             self.assertIn(f'\n  {job}\n', ci_text, f'ci.yml missing platform job: {job}')
 
 

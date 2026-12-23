@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from PIL import Image, ImageStat
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / 'tools') not in sys.path:
     sys.path.insert(0, str(ROOT / 'tools'))
 

@@ -1,13 +1,17 @@
 package tech.taicheng.keeva
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Bundle
+import android.view.animation.DecelerateInterpolator
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : FlutterFragmentActivity() {
     private val results = ActivityResultBridge(this, withMedia = true)
@@ -27,7 +31,26 @@ class MainActivity : FlutterFragmentActivity() {
         val splashScreen = installSplashScreen()
         splashScreen.setKeepOnScreenCondition { splashGate.shouldKeepOnScreen() }
         splashScreen.setOnExitAnimationListener { splashViewProvider ->
-            splashViewProvider.remove()
+            val removed = AtomicBoolean(false)
+            fun removeOnce() {
+                if (removed.compareAndSet(false, true)) {
+                    splashViewProvider.remove()
+                }
+            }
+            splashViewProvider.view.animate()
+                .alpha(0f)
+                .setDuration(140L)
+                .setInterpolator(DecelerateInterpolator())
+                .setListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        removeOnce()
+                    }
+
+                    override fun onAnimationCancel(animation: Animator) {
+                        removeOnce()
+                    }
+                })
+                .start()
         }
         SystemAutofillNative.preloadAsync(applicationContext)
         enableEdgeToEdge()

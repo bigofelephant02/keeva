@@ -153,10 +153,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       }
       return;
     }
-    final skipHold =
-        widget.skipSplashHold ||
-        Theme.of(context).platform == TargetPlatform.android;
-    if (skipHold) {
+    if (widget.skipSplashHold) {
       _splashHold = false;
       _hold?.stop();
       return;

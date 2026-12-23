@@ -14,6 +14,120 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python packaging dependencies
+        run: python3 -m pip install Pillow
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.92.0
+          components: rustfmt
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .flutter-version
+          cache: true
+
+      - name: Run Python token, UI, architecture, and tool tests
+        run: |
+          python3 -B tools/gen_tokens.py --check
+          python3 -B tools/check_ui.py
+          python3 -B tools/check_arch.py
+          python3 -B -m unittest discover -s tools/tests -p 'test_check_*.py'
+
+      - name: Check Rust formatting
+        run: |
+          cargo fmt --all -- --check
+          cargo fmt --manifest-path tests/interop/Cargo.toml --check
+
+      - name: Run Flutter format, analyze, and unit tests
+        working-directory: app
+        run: |
+          dart format --output=none --set-exit-if-changed lib test test_shots integration_test
+          flutter analyze --fatal-infos
+          flutter test
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config dpkg \
+            libgtk-3-dev libsecret-1-dev libayatana-appindicator3-dev \
+            libgdk-pixbuf-2.0-dev libpng-dev liblzma-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python packaging dependencies
+        run: python3 -m pip install Pillow
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.92.0
+          components: clippy
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: linux
+          workspaces: |
+            .
+            tests/interop -> target
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .flutter-version
+          cache: true
+
+      - name: Run Linux Rust clippy and tests
+        run: |
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo clippy --manifest-path tests/interop/Cargo.toml --target-dir target --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+
+      - name: Build Linux Release bundle
+        working-directory: app
+        run: |
+          flutter config --enable-linux-desktop
+          flutter build linux --release
+
+      - name: Package and verify Linux x64 artifacts
+        run: |
+          python3 -B tools/linux/package.py \
+            --arch x64 \
+            --bundle-dir app/build/linux/x64/release/bundle \
+            --output-dir target/package/linux/x64
+          python3 -B tools/linux/test_package.py \
+            --output-dir target/package/linux/x64 \
+            --arch x64
+          dpkg-deb --info target/package/linux/x64/Keeva-*.deb
+
+      - name: Build and run Linux native host tests
+        run: |
+          cmake -S app/linux/tests -B app/linux/tests/build -G Ninja
+          cmake --build app/linux/tests/build
+          ctest --test-dir app/linux/tests/build --output-on-failure
+
   windows:
     runs-on: windows-latest
     defaults:
@@ -34,7 +148,15 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.92.0
-          components: rustfmt, clippy
+          components: clippy
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows
+          workspaces: |
+            .
+            tests/interop -> target
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -42,27 +164,14 @@ jobs:
           flutter-version-file: .flutter-version
           cache: true
 
-      - name: Run Python token, UI, and architecture gates
-        run: |
-          python -B tools/gen_tokens.py --check
-          python -B tools/check_ui.py
-          python -B tools/check_arch.py
-          python -B -m unittest discover -s tools -p 'test_check_*.py'
+      - name: Run Windows installer tests
+        run: python -B -m unittest tools/tests/test_check_windows_installer.py
 
-      - name: Run Rust checks and tests
+      - name: Run Windows Rust clippy and tests
         run: |
-          cargo fmt --all -- --check
-          cargo fmt --manifest-path tests/interop/Cargo.toml --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo clippy --manifest-path tests/interop/Cargo.toml --target-dir target --all-targets --locked -- -D warnings
           cargo test --workspace --locked
-
-      - name: Run Flutter checks and tests
-        working-directory: app
-        run: |
-          dart format --output=none --set-exit-if-changed lib test test_shots integration_test
-          flutter analyze --fatal-infos
-          flutter test
 
       - name: Build Windows Release bundle
         working-directory: app
@@ -91,7 +200,12 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.92.0
-          components: rustfmt, clippy
+          components: clippy
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: macos
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -99,25 +213,20 @@ jobs:
           flutter-version-file: .flutter-version
           cache: true
 
-      - name: Run Python gates
-        run: |
-          python3 -B tools/gen_tokens.py --check
-          python3 -B tools/check_ui.py
-          python3 -B tools/check_arch.py
-          python3 -B -m unittest discover -s tools -p 'test_check_*.py'
+      - name: Run macOS installer tests
+        run: python3 -B -m unittest tools/tests/test_check_macos_installer.py
 
-      - name: Run Rust checks and tests
+      - name: Run macOS Rust clippy and tests
         run: |
-          cargo fmt --all -- --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo test --workspace --locked
 
-      - name: Run Flutter checks and tests
+      - name: Prepare Flutter macOS ephemeral package
         working-directory: app
-        run: |
-          dart format --output=none --set-exit-if-changed lib test test_shots integration_test
-          flutter analyze --fatal-infos
-          flutter test
+        run: flutter build macos --debug --config-only
+
+      - name: Run macOS Swift contract tests
+        run: make test-swift
 
   android:
     runs-on: ubuntu-latest
@@ -144,6 +253,11 @@ jobs:
           toolchain: 1.92.0
           components: clippy
           targets: aarch64-linux-android
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: android
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -180,84 +294,6 @@ jobs:
           (cd app/android && ./gradlew :app:testDebugUnitTest)
           python3 -B -c 'import glob, sys, xml.etree.ElementTree as ET; files = sorted(glob.glob("app/build/app/test-results/testDebugUnitTest/TEST-*.xml")); suites = [ET.parse(f).getroot() for f in files]; total = sum(int(s.attrib.get("tests", 0)) for s in suites); fails = sum(int(s.attrib.get("failures", 0)) + int(s.attrib.get("errors", 0)) for s in suites); skips = sum(int(s.attrib.get("skipped", 0)) for s in suites); print(f"Android tests: {total - fails - skips} passed, {fails} failed, {skips} skipped (total {total})"); sys.exit(1 if total == 0 or fails > 0 else 0)'
 
-  linux:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Linux desktop dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            clang cmake ninja-build pkg-config dpkg \
-            libgtk-3-dev libsecret-1-dev libayatana-appindicator3-dev \
-            libgdk-pixbuf-2.0-dev libpng-dev liblzma-dev
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Install Python packaging dependencies
-        run: python3 -m pip install Pillow
-
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.92.0
-          components: rustfmt, clippy
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version-file: .flutter-version
-          cache: true
-
-      - name: Run Python token, UI, and architecture gates
-        run: |
-          python3 -B tools/gen_tokens.py --check
-          python3 -B tools/check_ui.py
-          python3 -B tools/check_arch.py
-          python3 -B -m unittest discover -s tools -p 'test_check_*.py'
-
-      - name: Run Rust checks and tests
-        run: |
-          cargo fmt --all -- --check
-          cargo fmt --manifest-path tests/interop/Cargo.toml --check
-          cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo clippy --manifest-path tests/interop/Cargo.toml --target-dir target --all-targets --locked -- -D warnings
-          cargo test --workspace --locked
-
-      - name: Run Flutter checks and tests
-        working-directory: app
-        run: |
-          dart format --output=none --set-exit-if-changed lib test test_shots integration_test
-          flutter analyze --fatal-infos
-          flutter test
-
-      - name: Build Linux Release bundle
-        working-directory: app
-        run: |
-          flutter config --enable-linux-desktop
-          flutter build linux --release
-
-      - name: Package and verify Linux x64 artifacts
-        run: |
-          python3 -B tools/linux/package.py \
-            --arch x64 \
-            --bundle-dir app/build/linux/x64/release/bundle \
-            --output-dir target/package/linux/x64
-          python3 -B tools/linux/test_package.py \
-            --output-dir target/package/linux/x64 \
-            --arch x64
-          dpkg-deb --info target/package/linux/x64/Keeva-*.deb
-
-      - name: Build and run Linux native host tests
-        run: |
-          cmake -S app/linux/tests -B app/linux/tests/build -G Ninja
-          cmake --build app/linux/tests/build
-          ctest --test-dir app/linux/tests/build --output-on-failure
-
   chrome:
     runs-on: ubuntu-latest
     steps:
@@ -278,6 +314,14 @@ jobs:
         with:
           toolchain: 1.92.0
           targets: wasm32-unknown-unknown
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: chrome
+          workspaces: |
+            extensions/chrome/crypto -> extensions/chrome/crypto/target
+            extensions/chrome/test/interop -> target
 
       - name: Build and package Chrome extension
         run: python3 -B tools/chrome/package.py --output-dir target/package/chrome
