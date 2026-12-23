@@ -5,6 +5,7 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
   private(set) var platform: PlatformChannel?
   private(set) var engine: FlutterEngine?
   private(set) var controller: FlutterViewController?
+  private var didStartEngine = false
   private var didShutDownEngine = false
   private let presentationController = WindowPresentationController()
   private var startupReveal: StartupWindowRevealController?
@@ -20,10 +21,19 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
     let engine = FlutterEngine(name: "keeva.main", project: project, allowHeadlessExecution: true)
     let controller = FlutterViewController(engine: engine, nibName: nil, bundle: nil)
     configureHost(engine: engine, controller: controller, preserveNibFrame: true)
-    if !engine.run(withEntrypoint: nil) {
-      NSLog("Failed to start initial main FlutterEngine")
-    }
     super.awakeFromNib()
+  }
+
+  @discardableResult
+  func startEngineIfNeeded() -> Bool {
+    guard !didStartEngine, let engine else { return didStartEngine }
+    didStartEngine = true
+    if !engine.run(withEntrypoint: nil) {
+      didStartEngine = false
+      NSLog("Failed to start initial main FlutterEngine")
+      return false
+    }
+    return true
   }
 
   static func makeProgrammatic() -> MainFlutterWindow? {
@@ -55,6 +65,7 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
       engine.shutDownEngine()
       return nil
     }
+    window.didStartEngine = true
     return window
   }
 
@@ -99,6 +110,7 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate, WindowPresentationConfigu
 
   func takeEngineForTeardown() -> FlutterEngine? {
     let taken = didShutDownEngine ? nil : engine
+    didStartEngine = false
     didShutDownEngine = true
     engine = nil
     controller = nil

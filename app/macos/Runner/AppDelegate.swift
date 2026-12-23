@@ -30,7 +30,8 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   override func applicationWillFinishLaunching(_ notification: Notification) {
     super.applicationWillFinishLaunching(notification)
     residentWindow = mainFlutterWindow as? MainFlutterWindow
-    if residentWindow?.engine != nil {
+    KeevaHostBridge.shared.start(appDelegate: self)
+    if residentWindow?.engine != nil, residentWindow?.startEngineIfNeeded() == true {
       _ = engineLifecycle.adoptRunningEngine()
     }
     NotificationCenter.default.addObserver(

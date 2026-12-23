@@ -149,7 +149,7 @@ impl HostRuntime {
             let reply = rt
                 .core
                 .start_access_in_support_dir(PathBuf::from(support_dir));
-            rt.drive_reply_sync(reply);
+            rt.submit_sync(reply);
             rt.refresh_background_status();
         }
         rt
