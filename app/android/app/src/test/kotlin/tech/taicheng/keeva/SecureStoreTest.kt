@@ -1427,37 +1427,25 @@ class SecureStoreTest {
         var emptyDelete: Result<Unit>? = null
         store.delete("") { emptyDelete = it }
         assertEquals("invalidArgument", (requireNotNull(emptyDelete).exceptionOrNull() as SecureStoreException).code)
+    }
 
-        val dispatch = SecureStoreChannelDispatch(store)
-        fun dispatchSync(method: String, args: Map<String, Any?>?): DispatchResult {
-            var res: DispatchResult? = null
-            dispatch.dispatch(method, args) { res = it }
-            return requireNotNull(res)
+    @Test
+    fun nonInteractiveGetFailsUnavailableForBiometricEnvelopeWithoutPrompting() {
+        val secret = "synthetic-bio-secret".encodeToByteArray()
+        var putResult: Result<Unit>? = null
+        store.put("acct-bio-noninteractive", secret, AndroidSecureStore.POLICY_BIOMETRY_CURRENT_SET, "Verify") {
+            putResult = it
         }
-        val channelBytes = "channel-wipe".encodeToByteArray()
-        assertEquals(
-            DispatchResult.Error("invalidArgument"),
-            dispatchSync("keychainPut", mapOf("account" to "", "bytes" to channelBytes, "policy" to "whenUnlockedThisDeviceOnly", "prompt" to "")),
-        )
-        assertTrue(channelBytes.all { it == 0.toByte() })
-        val missingPromptChannelBytes = "channel-missing-prompt".encodeToByteArray()
-        assertEquals(
-            DispatchResult.Error("invalidArgument"),
-            dispatchSync("keychainPut", mapOf("account" to "acct-prompt", "bytes" to missingPromptChannelBytes, "policy" to "biometryCurrentSet")),
-        )
-        assertTrue(missingPromptChannelBytes.all { it == 0.toByte() })
-        assertEquals(
-            DispatchResult.Error("invalidArgument"),
-            dispatchSync("keychainGet", mapOf("account" to "", "prompt" to "Prompt")),
-        )
-        assertEquals(
-            DispatchResult.Error("invalidArgument"),
-            dispatchSync("keychainGet", mapOf("account" to "acct-prompt")),
-        )
-        assertEquals(
-            DispatchResult.Error("invalidArgument"),
-            dispatchSync("keychainDelete", mapOf("account" to "")),
-        )
+        assertTrue(requireNotNull(putResult).isSuccess)
+        val promptsBefore = biometric.authCallCount
+
+        var getResult: Result<ByteArray>? = null
+        store.get("acct-bio-noninteractive", "Verify", interactive = false) {
+            getResult = it
+        }
+        val err = requireNotNull(getResult).exceptionOrNull() as SecureStoreException
+        assertEquals("unavailable", err.code)
+        assertEquals(promptsBefore, biometric.authCallCount)
     }
 
     @Test

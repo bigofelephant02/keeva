@@ -98,7 +98,10 @@ class KeevaCredentialProviderService : CredentialProviderService() {
         executeBeginGetCredentialAsync(
             queryExecutor = SystemAutofillNative.queryExecutor,
             mainPoster = mainPoster,
-            prepareBackend = { SystemAutofillNative.ensureLoaded(applicationContext) },
+            prepareBackend = {
+                SystemAutofillNative.ensureLoaded(applicationContext)
+                AndroidPlatformHost.wakeNow()
+            },
             backend = SystemAutofillNative,
             passkeyBackend = if (passkeyOption != null) SystemAutofillNative else null,
             hasPasswordOption = passwordOption != null,
@@ -633,6 +636,7 @@ class KeevaCredentialProviderService : CredentialProviderService() {
         SystemAutofillNative.queryExecutor.execute {
             if (cancellationSignal.isCanceled || completed.get()) return@execute
             SystemAutofillNative.ensureLoaded(applicationContext)
+            AndroidPlatformHost.wakeNow()
             val responseBuilder = BeginCreateCredentialResponse.Builder()
             val error = processBeginCreatePasskeyWithBackend(
                 allowlistBackend = SystemAutofillNative,

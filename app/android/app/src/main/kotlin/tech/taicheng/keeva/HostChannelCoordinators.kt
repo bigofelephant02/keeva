@@ -3,7 +3,6 @@ package tech.taicheng.keeva
 import io.flutter.plugin.common.MethodChannel
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
-import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -34,34 +33,6 @@ internal class ChannelOwnerRegistry {
 
     companion object {
         val shared = ChannelOwnerRegistry()
-    }
-}
-
-/**
- * In-process fan-out of `stateChanged`. Each Flutter engine in this process
- * (MainActivity, AutofillActivity) registers its channel handler. A `stateChanged`
- * call from one engine is delivered to every other registered engine.
- */
-internal class StateChangeNotifier {
-    private val handlers = CopyOnWriteArraySet<PlatformChannelHandler>()
-
-    fun register(handler: PlatformChannelHandler) {
-        handlers.add(handler)
-    }
-
-    fun unregister(handler: PlatformChannelHandler) {
-        handlers.remove(handler)
-    }
-
-    /** Must run on the main thread: it completes event sinks of other engines. */
-    fun notifyOthers(source: PlatformChannelHandler?) {
-        for (handler in handlers) {
-            if (handler !== source) handler.emitStateChanged()
-        }
-    }
-
-    companion object {
-        val shared = StateChangeNotifier()
     }
 }
 

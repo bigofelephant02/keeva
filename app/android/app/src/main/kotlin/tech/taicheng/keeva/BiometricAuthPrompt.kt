@@ -1,5 +1,6 @@
 package tech.taicheng.keeva
 
+import android.content.Context
 import android.content.pm.PackageManager
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -31,15 +32,21 @@ internal interface BiometricAuthenticator {
 }
 
 internal class AndroidBiometricAuthenticator(
-    private val activity: FragmentActivity,
+    private val context: Context,
+    private val activityProvider: () -> FragmentActivity?,
 ) : BiometricAuthenticator {
+    constructor(activity: FragmentActivity) : this(
+        context = activity.applicationContext,
+        activityProvider = { activity },
+    )
+
     override fun capability(): String {
-        val manager = BiometricManager.from(activity)
+        val manager = BiometricManager.from(context)
         val status = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
         if (status != BiometricManager.BIOMETRIC_SUCCESS) {
             return "unavailable"
         }
-        val pm = activity.packageManager
+        val pm = context.packageManager
         val hasFingerprint = pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
         val hasFace = pm.hasSystemFeature(PackageManager.FEATURE_FACE)
         return mapCapabilityFeatures(hasFingerprint = hasFingerprint, hasFace = hasFace)
@@ -51,6 +58,11 @@ internal class AndroidBiometricAuthenticator(
         cipher: Cipher,
         callback: (BiometricAuthResult) -> Unit,
     ): BiometricAuthHandle {
+        val activity = activityProvider()?.takeUnless { it.isFinishing || it.isDestroyed }
+        if (activity == null) {
+            callback(BiometricAuthResult.Failed("unavailable"))
+            return BiometricAuthHandle {}
+        }
         val completed = AtomicBoolean(false)
         val executor = ContextCompat.getMainExecutor(activity)
         val promptCallback = object : BiometricPrompt.AuthenticationCallback() {
