@@ -4,13 +4,13 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
@@ -51,7 +51,7 @@ RevealedFieldView workspaceHistoryReveal({
   key: key,
 );
 
-ReplyView workspaceHistoryCopy({
+CommandResultView workspaceHistoryCopy({
   required String session,
   required String entryId,
   required String versionId,
@@ -83,7 +83,7 @@ Future<WorkspaceAttachmentPreviewView?> workspaceAttachmentPreview({
   attachmentId: attachmentId,
 );
 
-ReplyView workspaceExportAttachment({
+CommandResultView workspaceExportAttachment({
   required String session,
   required String entryId,
   String? versionId,

@@ -3,7 +3,8 @@
 use keeva_core::{self as domain, connections::ConnectionKind, remote};
 
 use super::access::{AccessIntentKind, AccessIssue};
-use super::session::{EventView, ReplyView, core};
+use super::session::{EventView, core};
+use super::ui::{CommandResultView, dispatch_reply_wait};
 use super::vault::UnavailableReasonView;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -352,7 +353,7 @@ pub fn add_webdav_connection(
     base_url: String,
     username: String,
     password: String,
-) -> Result<ReplyView, RemoteErrorView> {
+) -> Result<CommandResultView, RemoteErrorView> {
     core()
         .add_webdav_connection(
             display_name,
@@ -360,7 +361,7 @@ pub fn add_webdav_connection(
             domain::Zeroizing::new(username),
             domain::Zeroizing::new(password),
         )
-        .map(Into::into)
+        .map(dispatch_reply_wait)
         .map_err(Into::into)
 }
 
@@ -368,34 +369,36 @@ pub fn update_webdav_credentials(
     connection_id: String,
     username: String,
     password: String,
-) -> Result<ReplyView, RemoteErrorView> {
+) -> Result<CommandResultView, RemoteErrorView> {
     core()
         .update_webdav_credentials(
             &connection_id,
             domain::Zeroizing::new(username),
             domain::Zeroizing::new(password),
         )
-        .map(Into::into)
+        .map(dispatch_reply_wait)
         .map_err(Into::into)
 }
 
-pub fn reauthorize_dropbox_connection(connection_id: String) -> Result<ReplyView, RemoteErrorView> {
+pub fn reauthorize_dropbox_connection(
+    connection_id: String,
+) -> Result<CommandResultView, RemoteErrorView> {
     core()
         .reauthorize_dropbox_connection(&connection_id)
-        .map(Into::into)
+        .map(dispatch_reply_wait)
         .map_err(Into::into)
 }
 
 pub(crate) fn begin_dropbox_connect_with(
     target: &domain::Core,
-) -> Result<ReplyView, RemoteSubmitErrorView> {
+) -> Result<CommandResultView, RemoteSubmitErrorView> {
     target
         .begin_dropbox_connect()
-        .map(Into::into)
+        .map(dispatch_reply_wait)
         .map_err(Into::into)
 }
 
-pub fn begin_dropbox_connect() -> Result<ReplyView, RemoteSubmitErrorView> {
+pub fn begin_dropbox_connect() -> Result<CommandResultView, RemoteSubmitErrorView> {
     begin_dropbox_connect_with(core())
 }
 
@@ -424,20 +427,20 @@ pub fn remote_error_for_unavailable(reason: UnavailableReasonView) -> RemoteErro
     domain::remote_error_for_unavailable(reason.into()).into()
 }
 
-pub fn delete_connection(connection_id: String) -> Result<ReplyView, RemoteErrorView> {
+pub fn delete_connection(connection_id: String) -> Result<CommandResultView, RemoteErrorView> {
     core()
         .delete_connection(&connection_id)
-        .map(Into::into)
+        .map(dispatch_reply_wait)
         .map_err(Into::into)
 }
 
 pub fn browse_remote_folder(
     connection_id: String,
     folder_path: String,
-) -> Result<ReplyView, RemoteErrorView> {
+) -> Result<CommandResultView, RemoteErrorView> {
     core()
         .browse_remote_folder(&connection_id, &folder_path)
-        .map(Into::into)
+        .map(dispatch_reply_wait)
         .map_err(Into::into)
 }
 
@@ -451,10 +454,10 @@ pub fn open_remote_vault(
     path: String,
     file_id: Option<String>,
     now_ms: u64,
-) -> Result<ReplyView, RemoteErrorView> {
+) -> Result<CommandResultView, RemoteErrorView> {
     core()
         .open_remote_entry(&connection_id, &path, file_id.as_deref(), now_ms)
-        .map(Into::into)
+        .map(dispatch_reply_wait)
         .map_err(Into::into)
 }
 

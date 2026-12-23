@@ -1,7 +1,8 @@
 //! Window facts contain opaque identifiers and native editing capabilities only.
 use keeva_core::{Core, menu};
 
-use super::session::{ReplyView, core};
+use super::session::core;
+use super::ui::{CommandResultView, dispatch_reply};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuItemActionView {
@@ -63,6 +64,7 @@ impl From<menu::MenuItemAction> for MenuItemActionView {
     }
 }
 
+#[cfg(test)]
 impl MenuItemActionView {
     const ALL_CORE: [menu::MenuItemAction; 24] = [
         menu::MenuItemAction::OpenMain,
@@ -118,6 +120,7 @@ impl From<menu::StatusTitleKind> for StatusTitleKindView {
     }
 }
 
+#[cfg(test)]
 impl StatusTitleKindView {
     pub(crate) fn parse_header(header: &str) -> (Option<Self>, Option<String>) {
         if header == menu::StatusTitleKind::NoVault.key() {
@@ -188,13 +191,13 @@ pub struct BoundMenuItemView {
 
 pub struct MenuSnapshotView {
     pub items: Vec<BoundMenuItemView>,
-    pub reply: ReplyView,
+    pub result: CommandResultView,
 }
 
 pub struct MenuResultView {
     pub action: Option<String>,
     pub command: Option<MenuItemActionView>,
-    pub reply: ReplyView,
+    pub result: CommandResultView,
 }
 
 pub(crate) fn menu_snapshot_with(target: &Core, context: MenuContextView) -> MenuSnapshotView {
@@ -211,7 +214,7 @@ pub(crate) fn menu_snapshot_with(target: &Core, context: MenuContextView) -> Men
                 reference: item.reference,
             })
             .collect(),
-        reply: snapshot.reply.into(),
+        result: dispatch_reply(snapshot.reply),
     }
 }
 
@@ -224,7 +227,7 @@ pub(crate) fn menu_execute_with(
     MenuResultView {
         action: result.action.map(str::to_owned),
         command: result.command.map(Into::into),
-        reply: result.reply.into(),
+        result: dispatch_reply(result.reply),
     }
 }
 
@@ -258,7 +261,6 @@ pub fn menu_execute(reference: String, context: MenuContextView) -> MenuResultVi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::session_views::{EffectView, StatusItemActionView, StatusItemView};
     use keepass::{
         Database, DatabaseKey,
         config::{DatabaseVersion, KdfConfig},
@@ -290,31 +292,50 @@ mod tests {
             .expect("lock item");
         assert!(!lock_item.visible);
         assert!(!lock_item.enabled);
-        let [EffectView::SetStatusItem { item: Some(item) }] = snapshot.reply.effects.as_slice()
+        let raw_snapshot = local.menu_snapshot(
+            MenuContextView {
+                window: "background".into(),
+                modal: false,
+                busy: false,
+                unsubmitted: false,
+                in_recycle: false,
+                session: None,
+                entry: None,
+                group: None,
+                focus: None,
+                text_actions: Vec::new(),
+            }
+            .into(),
+        );
+        let [keeva_core::Effect::SetStatusItem { item: Some(item) }] =
+            raw_snapshot.reply.effects.as_slice()
         else {
             panic!("expected SetStatusItem effect");
         };
         assert!(
             item.primary_reference
-                == snapshot
+                == raw_snapshot
                     .items
                     .iter()
-                    .find(|item| item.action == MenuItemActionView::OpenMain)
+                    .find(|item| item.action == keeva_core::MenuItemAction::OpenMain)
                     .unwrap()
                     .reference
         );
-        assert_eq!(item.title_kind, Some(StatusTitleKindView::NoVault));
-        assert_eq!(item.vault_name, None);
+        assert_eq!(
+            StatusTitleKindView::parse_header(&item.header),
+            (Some(StatusTitleKindView::NoVault), None)
+        );
         for action in &item.actions {
-            let bound = snapshot
+            let bound = raw_snapshot
                 .items
                 .iter()
                 .find(|item| item.id == action.id)
                 .unwrap();
             assert_eq!(action.reference, bound.reference);
+            let parsed_action = MenuItemActionView::from_core_id(&action.id);
             assert_eq!(
                 action.separator_before,
-                action.action == Some(MenuItemActionView::AppSettings)
+                parsed_action == Some(MenuItemActionView::AppSettings)
             );
             assert_eq!(action.reference.is_empty(), !action.enabled);
         }
@@ -327,7 +348,7 @@ mod tests {
         assert_eq!(
             item.actions
                 .iter()
-                .map(|action| action.action)
+                .map(|action| MenuItemActionView::from_core_id(&action.id))
                 .collect::<Vec<_>>(),
             [
                 Some(MenuItemActionView::OpenMain),
@@ -339,7 +360,9 @@ mod tests {
         let gen_item = item
             .actions
             .iter()
-            .find(|item| item.action == Some(MenuItemActionView::Generator))
+            .find(|item| {
+                MenuItemActionView::from_core_id(&item.id) == Some(MenuItemActionView::Generator)
+            })
             .expect("generator item");
         let exec = menu_execute_with(
             &local,
@@ -426,8 +449,7 @@ mod tests {
             },
             5,
         );
-        let ro_snapshot = menu_snapshot_with(
-            &local,
+        let ro_snapshot = local.menu_snapshot(
             MenuContextView {
                 window: "main".into(),
                 modal: false,
@@ -439,27 +461,34 @@ mod tests {
                 group: None,
                 focus: None,
                 text_actions: Vec::new(),
-            },
+            }
+            .into(),
         );
-        assert!(matches!(
-            ro_snapshot.reply.effects.as_slice(),
-            [EffectView::SetStatusItem {
-                item: Some(StatusItemView {
-                    title_kind: Some(StatusTitleKindView::UnlockedReadOnly),
-                    vault_name: Some(name),
-                    actions,
-                    ..
-                })
-            }] if name == "work.kdbx"
-                && matches!(
-                    actions.iter().find(|a| a.id == "lock"),
-                    Some(StatusItemActionView {
-                        action: Some(MenuItemActionView::Lock),
-                        enabled: true,
-                        ..
-                    })
-                )
-        ));
+        let [
+            keeva_core::Effect::SetStatusItem {
+                item: Some(ro_item),
+            },
+        ] = ro_snapshot.reply.effects.as_slice()
+        else {
+            panic!("expected SetStatusItem effect");
+        };
+        assert_eq!(
+            StatusTitleKindView::parse_header(&ro_item.header),
+            (
+                Some(StatusTitleKindView::UnlockedReadOnly),
+                Some("work.kdbx".to_owned())
+            )
+        );
+        let lock_action = ro_item
+            .actions
+            .iter()
+            .find(|a| a.id == "lock")
+            .expect("lock status action");
+        assert_eq!(
+            MenuItemActionView::from_core_id(&lock_action.id),
+            Some(MenuItemActionView::Lock)
+        );
+        assert!(lock_action.enabled);
         assert_eq!(
             StatusTitleKindView::parse_header("locked"),
             (Some(StatusTitleKindView::Locked), None)

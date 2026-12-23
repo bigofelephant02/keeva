@@ -4,12 +4,12 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
@@ -78,7 +78,7 @@ RevealedFieldView workspaceReveal({
   key: key,
 );
 
-ReplyView workspaceCopy({
+CommandResultView workspaceCopy({
   required String session,
   required String id,
   required String key,
@@ -94,11 +94,13 @@ Uint8List? workspaceIcon({required String session, required String id}) =>
       id: id,
     );
 
-ReplyView workspaceOpenWebsite({required String session, required String id}) =>
-    RustLib.instance.api.crateApiWorkspaceWorkspaceOpenWebsite(
-      session: session,
-      id: id,
-    );
+CommandResultView workspaceOpenWebsite({
+  required String session,
+  required String id,
+}) => RustLib.instance.api.crateApiWorkspaceWorkspaceOpenWebsite(
+  session: session,
+  id: id,
+);
 
 class BrowseEntryView {
   final String id;

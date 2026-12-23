@@ -66,7 +66,7 @@ fn emit_replace(f: &mut Fixture, session: &str, revision: &draft::Revision) -> E
 fn replace_after_read(f: &mut Fixture, read: Reply) -> Effect {
     let [effect] = read.effects.try_into().expect("one original read");
     assert!(matches!(effect, Effect::ReadFile { .. }));
-    let (outcome, _) = execute_effect(&mut f.platform, effect);
+    let (outcome, _) = execute_effect(&f.platform, effect);
     let reply = f.core.report(outcome.unwrap(), 0);
     let [replace] = reply.effects.try_into().expect("one replace");
     assert!(matches!(replace, Effect::AtomicReplace { .. }));
@@ -126,8 +126,8 @@ fn each_kdbx_version_preserves_library_id_and_verifies_saved_content() {
         );
         assert!(f.core.resume_draft(&session).unwrap().is_none());
         let encrypted = f.platform.file_bytes(PATH).unwrap();
-        assert_eq!(keeva_core::inspect_header(encrypted).unwrap(), minor);
-        let db = keeva_core::read(encrypted, PASSWORD).unwrap();
+        assert_eq!(keeva_core::inspect_header(&encrypted).unwrap(), minor);
+        let db = keeva_core::read(&encrypted, PASSWORD).unwrap();
         assert!(
             db.iter_all_entries()
                 .any(|entry| entry.fields[fields::TITLE].get() == "After")
@@ -253,7 +253,7 @@ fn credentials_save_keeps_active_keyfile_consistent_when_recent_store_fails() {
 fn replace_credentials(f: &mut Fixture, session: &str, recent_store_fails: bool) {
     const NEW_PASSWORD: &str = "synthetic-new-password";
     f.platform.add_file("/syn/key.bin", &[7; 32], false);
-    f.platform.next_open = Some("/syn/key.bin".into());
+    f.platform.set_next_open(Some("/syn/key.bin"));
     let pick = f.core.pick_credential_key_file(session).unwrap();
     let key = f
         .run(pick)
@@ -317,7 +317,7 @@ fn generated_credential_factor_unlocks_with_retained_or_new_password() {
         assert!(matches!(pick.effects.as_slice(),
             [Effect::PickSaveFile { suggested_name, extensions, .. }]
             if suggested_name == "save.keyx" && extensions == &["keyx"]));
-        f.platform.next_save = Some(KEY.into());
+        f.platform.set_next_save(Some(KEY));
         let reference = f
             .run(pick)
             .0
@@ -398,12 +398,12 @@ fn assert_key_failure(events: &[Event], error: save::Error) {
 }
 
 fn credential_pick_receipt(f: &mut Fixture, reply: Reply) -> (u64, keeva_core::SaveGrant) {
-    f.platform.next_save = Some(GENERATED_KEY.into());
+    f.platform.set_next_save(Some(GENERATED_KEY));
     let [pick] = reply.effects.try_into().expect("one save picker");
     let Some(Outcome::SaveFilePicked {
         token,
         result: Ok(Some(grant)),
-    }) = execute_effect(&mut f.platform, pick).0
+    }) = execute_effect(&f.platform, pick).0
     else {
         panic!("expected destination grant");
     };
@@ -423,7 +423,7 @@ fn report_credential_grant(f: &Fixture, token: u64, grant: &keeva_core::SaveGran
 #[test]
 fn retained_password_authenticates_replacement_and_removal_before_writing() {
     let (mut f, session) = fixture(1);
-    f.platform.next_save = Some(GENERATED_KEY.into());
+    f.platform.set_next_save(Some(GENERATED_KEY));
     let generated = f.core.generate_credential_key_file(&session).unwrap();
     let reference = picked_key(f.run(generated).0);
     use save::CredentialKeyFileChange::{Keep, Remove, Replace};
@@ -437,7 +437,7 @@ fn retained_password_authenticates_replacement_and_removal_before_writing() {
         &f.run(wrong.reply).0,
         save::Error::CredentialCurrentRejected,
     );
-    assert!(f.platform.file_bytes(PATH) == Some(original.as_slice()));
+    assert!(f.platform.file_bytes(PATH).as_deref() == Some(original.as_slice()));
 
     assert_eq!(
         f.core
@@ -470,7 +470,7 @@ fn retained_password_authenticates_replacement_and_removal_before_writing() {
             }))
     );
     f.platform.add_file("/syn/other.key", &[31; 32], false);
-    f.platform.next_open = Some("/syn/other.key".into());
+    f.platform.set_next_open(Some("/syn/other.key"));
     let pick = f.core.pick_credential_key_file(&session).unwrap();
     let reference = picked_key(f.run(pick).0);
     let replace = f
@@ -522,17 +522,17 @@ fn generator_cancel_existing_destination_and_uncertain_write_preserve_state() {
 
     f.platform
         .add_file(GENERATED_KEY, b"original synthetic key", false);
-    f.platform.next_save = Some(GENERATED_KEY.into());
+    f.platform.set_next_save(Some(GENERATED_KEY));
     let generate = f.core.generate_credential_key_file(&session).unwrap();
     assert_key_failure(
         &f.run(generate).0,
         save::Error::Publish(FileError::AlreadyExists),
     );
-    assert!(f.platform.file_bytes(GENERATED_KEY) == Some(b"original synthetic key"));
+    assert!(f.platform.file_bytes(GENERATED_KEY).as_deref() == Some(b"original synthetic key"));
 
     let uncertain = "/syn/uncertain.keyx";
-    f.platform.next_save = Some(uncertain.into());
-    f.platform.write_uncertain = true;
+    f.platform.set_next_save(Some(uncertain));
+    f.platform.set_write_uncertain(true);
     let generate = f.core.generate_credential_key_file(&session).unwrap();
     assert_key_failure(&f.run(generate).0, save::Error::OutcomeUncertain);
     assert!(f.platform.file_bytes(uncertain).is_some());
@@ -561,7 +561,7 @@ fn generated_file_readback_rejects_corruption_changed_identity_and_original_iden
         let Some(Outcome::NewFileWritten {
             result: Ok(mut file),
             ..
-        }) = execute_effect(&mut f.platform, effect).0
+        }) = execute_effect(&f.platform, effect).0
         else {
             panic!("written file receipt");
         };
@@ -599,7 +599,7 @@ fn generated_file_readback_rejects_corruption_changed_identity_and_original_iden
             let Some(Outcome::FileRead {
                 token,
                 result: Ok(mut read),
-            }) = execute_effect(&mut f.platform, effect).0
+            }) = execute_effect(&f.platform, effect).0
             else {
                 panic!("key read receipt");
             };
@@ -624,7 +624,7 @@ fn generated_file_readback_rejects_corruption_changed_identity_and_original_iden
 #[test]
 fn choosing_existing_vault_as_key_rejects_same_file() {
     let (mut f, session) = fixture(1);
-    f.platform.next_open = Some(PATH.into());
+    f.platform.set_next_open(Some(PATH));
     let pick = f.core.pick_credential_key_file(&session).unwrap();
     assert_key_failure(&f.run(pick).0, save::Error::CredentialSameFile);
     assert_eq!(
@@ -706,7 +706,7 @@ fn lock_releases_unclaimed_generation_and_ignores_claimed_late_success() {
                     .effects
                     .is_empty()
             );
-            let receipt = execute_effect(&mut f.platform, write).0.unwrap();
+            let receipt = execute_effect(&f.platform, write).0.unwrap();
             let reply = f.core.report(receipt, 0);
             assert!(reply.events.is_empty());
             assert!(
@@ -743,7 +743,7 @@ fn lock_releases_written_key_reference_and_ignores_late_readback() {
         .effects
         .try_into()
         .expect("one key readback");
-    let receipt = execute_effect(&mut f.platform, read).0.unwrap();
+    let receipt = execute_effect(&f.platform, read).0.unwrap();
     f.run(f.core.lock());
     assert!(!f.platform.references().values().any(|p| p == GENERATED_KEY));
     let late = f.core.report(receipt, 0);
@@ -765,7 +765,7 @@ fn original_hash_or_identity_mismatch_does_not_replace() {
         }
         let changed = f.platform.file_bytes(PATH).unwrap().to_vec();
         fail(&f.run(original).0, save::Error::ExternalModification);
-        assert!(f.platform.file_bytes(PATH) == Some(changed.as_slice()));
+        assert!(f.platform.file_bytes(PATH).as_deref() == Some(changed.as_slice()));
         assert_dirty(&f.core, &session);
         assert_eq!(
             f.core.request_draft_save(&session, &revision).err(),
@@ -782,11 +782,11 @@ fn external_rewrite_after_successful_replace_blocks_save_and_preserves_draft() {
     let readback = published_readback(&mut f, replace);
     let external = super::support::synthetic_vault();
     f.platform.rewrite(PATH, &external);
-    let receipt = execute_effect(&mut f.platform, readback).0.unwrap();
+    let receipt = execute_effect(&f.platform, readback).0.unwrap();
     let result = f.core.report(receipt, 0);
     fail(&result.events, save::Error::ExternalModification);
     assert!(result.effects.is_empty());
-    assert!(f.platform.file_bytes(PATH) == Some(external.as_slice()));
+    assert!(f.platform.file_bytes(PATH).as_deref() == Some(external.as_slice()));
     assert_dirty(&f.core, &session);
     assert_eq!(
         f.core.request_draft_save(&session, &revision).err(),
@@ -829,8 +829,8 @@ fn reload_after_save_block_accepts_external_replacement_without_weakening_normal
             save::SaveBlockKind::OutcomeUncertain => {
                 let replace = emit_replace(&mut f, &session, &revision);
                 assert!(f.core.claim_effect(token(&replace)));
-                f.platform.write_uncertain = true;
-                let receipt = execute_effect(&mut f.platform, replace).0.unwrap();
+                f.platform.set_write_uncertain(true);
+                let receipt = execute_effect(&f.platform, replace).0.unwrap();
                 let readback = f.core.report(receipt, 0);
                 fail(&f.run(readback).0, save::Error::OutcomeUncertain);
             }
@@ -919,7 +919,7 @@ fn replacement_requires_one_claim_and_reports_prepublication_failures() {
             save::Error::Publish(error),
         );
         assert_eq!(f.core.report(receipt(), 0), Reply::default());
-        assert!(f.platform.file_bytes(PATH) == Some(before.as_slice()));
+        assert!(f.platform.file_bytes(PATH).as_deref() == Some(before.as_slice()));
         assert_dirty(&f.core, &session);
     }
 }
@@ -938,8 +938,8 @@ fn uncertain_publication_distinguishes_original_candidate_and_third_state() {
                 result: Err(FileError::OutcomeUncertain),
             },
             1 => {
-                f.platform.write_uncertain = true;
-                execute_effect(&mut f.platform, replace).0.unwrap()
+                f.platform.set_write_uncertain(true);
+                execute_effect(&f.platform, replace).0.unwrap()
             }
             _ => {
                 f.platform.rewrite(PATH, b"external synthetic rewrite");
@@ -1118,8 +1118,8 @@ fn fail_published_read(f: &mut Fixture, request: Reply) {
 }
 
 fn fail_readback(f: &mut Fixture, readback: Effect) {
-    f.platform.next_file_failure = Some(FileError::Io.into());
-    let receipt = execute_effect(&mut f.platform, readback).0.unwrap();
+    f.platform.set_next_file_failure(Some(FileError::Io.into()));
+    let receipt = execute_effect(&f.platform, readback).0.unwrap();
     let reply = f.core.report(receipt, 0);
     fail(&reply.events, save::Error::ReadbackUnavailable);
     assert!(reply.effects.is_empty());
@@ -1239,8 +1239,8 @@ fn unreadable_readback_can_only_retry_verification() {
     let revision = edit(&f.core, &session);
     let replace = emit_replace(&mut f, &session, &revision);
     assert!(f.core.claim_effect(token(&replace)));
-    f.platform.write_uncertain = true;
-    let outcome = execute_effect(&mut f.platform, replace).0.unwrap();
+    f.platform.set_write_uncertain(true);
+    let outcome = execute_effect(&f.platform, replace).0.unwrap();
     assert!(matches!(
         outcome,
         Outcome::FileReplaced {
@@ -1253,7 +1253,7 @@ fn unreadable_readback_can_only_retry_verification() {
     assert_eq!(library_readback_refs(&f.core, &session), Ok((None, None)));
     assert_dirty(&f.core, &session);
     let retry = f.core.request_draft_save(&session, &revision).unwrap();
-    let receipt = execute_effect(&mut f.platform, readback_effect(retry))
+    let receipt = execute_effect(&f.platform, readback_effect(retry))
         .0
         .unwrap();
     let result = f.core.report(receipt, 0);
@@ -1278,7 +1278,7 @@ fn lock_revokes_unclaimed_replace_and_late_draft_readback() {
     let revision = edit(&f.core, &session);
     let replace = emit_replace(&mut f, &session, &revision);
     let readback = published_readback(&mut f, replace);
-    let receipt = execute_effect(&mut f.platform, readback).0.unwrap();
+    let receipt = execute_effect(&f.platform, readback).0.unwrap();
     assert!(matches!(receipt, Outcome::FileRead { result: Ok(_), .. }));
     f.run(f.core.lock());
     let late = f.core.report(receipt, 0);
@@ -1293,8 +1293,8 @@ fn lock_revokes_unclaimed_replace_and_late_draft_readback() {
 #[test]
 fn uncertain_new_file_is_not_registered() {
     let mut f = Fixture::new();
-    f.platform.next_save = Some("/syn/uncertain.kdbx".into());
-    f.platform.write_uncertain = true;
+    f.platform.set_next_save(Some("/syn/uncertain.kdbx"));
+    f.platform.set_write_uncertain(true);
     let reply = f.core.create_vault("Synthetic", PASSWORD, false);
     let (events, _) = f.run(reply);
     assert!(events.contains(&Event::CreateFailed {
@@ -1316,7 +1316,7 @@ fn close_waits_for_save_and_revoked_receipt_does_not_publish() {
     let close = || f.core.request_close("window".into(), CloseScope::Window);
     assert!(matches!(close(), CloseReply::WaitForSave));
     assert!(matches!(close(), CloseReply::WaitForSave));
-    let outcome = execute_effect(&mut f.platform, replace).0.unwrap();
+    let outcome = execute_effect(&f.platform, replace).0.unwrap();
     let readback = f.core.report(outcome, 0);
     f.run(readback);
     assert!(matches!(
@@ -1331,7 +1331,7 @@ fn close_waits_for_save_and_revoked_receipt_does_not_publish() {
     let token = self::token(&replace);
     assert!(f.core.claim_effect(token));
     f.run(f.core.lock());
-    let outcome = execute_effect(&mut f.platform, replace).0.unwrap();
+    let outcome = execute_effect(&f.platform, replace).0.unwrap();
     let late = f.core.report(outcome, 0);
     assert!(late.events.is_empty());
     f.run(late);
@@ -1419,7 +1419,7 @@ fn cached_kdf_saves_produce_fresh_ciphertext_readable_by_cold_parser() {
         check(&f, NEW_PASSWORD, &["After"]);
         assert!(
             Database::parse(
-                f.platform.file_bytes(PATH).unwrap(),
+                &f.platform.file_bytes(PATH).unwrap(),
                 DatabaseKey::new().with_password(PASSWORD)
             )
             .is_err()
@@ -1789,7 +1789,7 @@ fn close_save_settled_emits_once_across_verified_finish_unresolved_and_cancel() 
             .request_close("close-unresolved".into(), CloseScope::Process),
         CloseReply::WaitForSave
     ));
-    let (replace_outcome, _) = execute_effect(&mut f.platform, replace);
+    let (replace_outcome, _) = execute_effect(&f.platform, replace);
     let readback_req = f.core.report(replace_outcome.unwrap(), 2);
     let [
         Effect::ReadFile {
@@ -1893,7 +1893,7 @@ fn validate_credentials_change_matches_save_preflight_without_side_effects() {
         Err(save::Error::CredentialExpired)
     ));
 
-    f.platform.next_save = Some(GENERATED_KEY.into());
+    f.platform.set_next_save(Some(GENERATED_KEY));
     let generate = f.core.generate_credential_key_file(&session).unwrap();
     // Keyfile generation in progress rejects with Busy without advancing or mutating picker.
     assert!(matches!(
@@ -1951,7 +1951,7 @@ fn validate_credentials_change_matches_save_preflight_without_side_effects() {
 #[test]
 fn generated_and_picked_credential_key_files_succeed_when_os_omits_display_name() {
     let mut f = Fixture::new();
-    f.platform.omit_display_name = true;
+    f.platform.set_omit_display_name(true);
     f.platform.add_file(
         "/syn/unnamed.kdbx",
         &super::support::synthetic_vault(),
@@ -1969,7 +1969,8 @@ fn generated_and_picked_credential_key_files_succeed_when_os_omits_display_name(
         [Effect::PickSaveFile { suggested_name, extensions, .. }]
             if suggested_name == "KeyFile.keyx" && extensions == &["keyx"]
     ));
-    f.platform.next_save = Some("/syn/unnamed-generated.keyx".into());
+    f.platform
+        .set_next_save(Some("/syn/unnamed-generated.keyx"));
     let picked_event = f
         .run(gen_reply)
         .0

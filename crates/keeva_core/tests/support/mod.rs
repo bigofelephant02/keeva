@@ -42,7 +42,44 @@ pub fn run_effect(
     {
         return (None, None);
     }
-    execute_effect(platform, effect)
+    match effect {
+        Effect::LocalIpcListen { token, endpoint } => (
+            Some(Outcome::LocalIpcListening {
+                token,
+                result: platform.local_ipc_listen(&endpoint),
+            }),
+            None,
+        ),
+        Effect::LocalIpcStop { token, endpoint } => (
+            Some(Outcome::LocalIpcStopped {
+                token,
+                result: platform.local_ipc_stop(&endpoint),
+            }),
+            None,
+        ),
+        Effect::LocalIpcSend {
+            token,
+            connection_id,
+            bytes,
+        } => (
+            Some(Outcome::LocalIpcSent {
+                token,
+                result: platform.local_ipc_send(&connection_id, bytes),
+            }),
+            None,
+        ),
+        Effect::LocalIpcClose {
+            token,
+            connection_id,
+        } => (
+            Some(Outcome::LocalIpcClosed {
+                token,
+                result: platform.local_ipc_close(&connection_id),
+            }),
+            None,
+        ),
+        other => execute_effect(platform, other),
+    }
 }
 
 pub fn drive(
@@ -146,7 +183,7 @@ impl Fixture {
         drive(&self.core, &mut self.platform, reply, 0)
     }
     pub fn select(&mut self, path: &str) {
-        self.platform.next_open = Some(path.into());
+        self.platform.set_next_open(Some(path));
         self.run(self.core.submit_access_at(AccessIntent::OpenFile, 0));
     }
     pub fn open(&mut self, path: &str) -> String {

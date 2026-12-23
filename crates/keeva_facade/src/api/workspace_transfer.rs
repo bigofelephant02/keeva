@@ -4,7 +4,8 @@ use keeva_core::{
     TransferApiError, TransferError, TransferFailure, TransferStatus, Zeroizing,
 };
 
-use super::session::{FileErrorView, ReplyView, core};
+use super::session::{FileErrorView, core};
+use super::ui::{CommandResultView, dispatch_reply, dispatch_reply_wait};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportFormatView {
@@ -270,37 +271,49 @@ pub fn workspace_transfer_status(
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn workspace_import_pick_file(session: String) -> Result<ReplyView, TransferApiErrorView> {
-    Ok(core().workspace_import_pick_file(&session)?.into())
+pub fn workspace_import_pick_file(
+    session: String,
+) -> Result<CommandResultView, TransferApiErrorView> {
+    Ok(dispatch_reply(core().workspace_import_pick_file(&session)?))
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn workspace_import_pick_key_file(session: String) -> Result<ReplyView, TransferApiErrorView> {
-    Ok(core().workspace_import_pick_key_file(&session)?.into())
+pub fn workspace_import_pick_key_file(
+    session: String,
+) -> Result<CommandResultView, TransferApiErrorView> {
+    Ok(dispatch_reply(
+        core().workspace_import_pick_key_file(&session)?,
+    ))
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn workspace_import_clear_key_file(session: String) -> Result<ReplyView, TransferApiErrorView> {
-    Ok(core().workspace_import_clear_key_file(&session)?.into())
+pub fn workspace_import_clear_key_file(
+    session: String,
+) -> Result<CommandResultView, TransferApiErrorView> {
+    Ok(dispatch_reply(
+        core().workspace_import_clear_key_file(&session)?,
+    ))
 }
 
 pub fn workspace_import_unlock_kdbx(
     session: String,
     password: String,
-) -> Result<ReplyView, TransferApiErrorView> {
+) -> Result<CommandResultView, TransferApiErrorView> {
     let password = Zeroizing::new(password);
-    Ok(core()
-        .workspace_import_unlock_kdbx(&session, password)?
-        .into())
+    Ok(dispatch_reply_wait(
+        core().workspace_import_unlock_kdbx(&session, password)?,
+    ))
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn workspace_import_cancel(session: String) -> Result<ReplyView, TransferApiErrorView> {
-    Ok(core().workspace_import_cancel(&session)?.into())
+pub fn workspace_import_cancel(session: String) -> Result<CommandResultView, TransferApiErrorView> {
+    Ok(dispatch_reply(core().workspace_import_cancel(&session)?))
 }
 
-pub fn workspace_commit_import(session: String) -> Result<ReplyView, TransferApiErrorView> {
-    Ok(core().workspace_commit_import(&session)?.into())
+pub fn workspace_commit_import(session: String) -> Result<CommandResultView, TransferApiErrorView> {
+    Ok(dispatch_reply_wait(
+        core().workspace_commit_import(&session)?,
+    ))
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -308,11 +321,13 @@ pub fn workspace_export_vault(
     session: String,
     format: ExportFormatView,
     current_password: Option<String>,
-) -> Result<ReplyView, TransferApiErrorView> {
+) -> Result<CommandResultView, TransferApiErrorView> {
     let current_password = current_password.map(Zeroizing::new);
-    Ok(core()
-        .workspace_export_vault(&session, format.into(), current_password)?
-        .into())
+    Ok(dispatch_reply(core().workspace_export_vault(
+        &session,
+        format.into(),
+        current_password,
+    )?))
 }
 
 #[cfg(test)]

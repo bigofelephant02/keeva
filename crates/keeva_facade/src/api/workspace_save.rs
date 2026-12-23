@@ -1,7 +1,8 @@
 //! Workspace save commands and projections. Core owns publication and verification.
 use keeva_core::{draft::Revision, save};
 
-use super::session::{ReplyView, core};
+use super::session::core;
+use super::ui::{CommandResultView, dispatch_reply, dispatch_reply_wait};
 use super::workspace::BrowseScopeView;
 use super::workspace_structure::{
     StructureActionView, StructureDecisionView, StructureUndoDirectionView,
@@ -64,8 +65,10 @@ pub fn save_block_kind() -> Option<SaveBlockKindView> {
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn workspace_reload_after_save_block(session: String) -> Result<ReplyView, DraftSaveIssueView> {
-    Ok(core().reload_after_save_block(&session)?.into())
+pub fn workspace_reload_after_save_block(
+    session: String,
+) -> Result<CommandResultView, DraftSaveIssueView> {
+    Ok(dispatch_reply(core().reload_after_save_block(&session)?))
 }
 
 /// Retry only the authenticated readback of one unresolved web TOTP bind.
@@ -74,15 +77,19 @@ pub fn workspace_reload_after_save_block(session: String) -> Result<ReplyView, D
 pub fn workspace_retry_web_totp_readback(
     session: String,
     bind_id: String,
-) -> Result<ReplyView, DraftSaveIssueView> {
-    Ok(core().retry_web_totp_readback(&session, &bind_id)?.into())
+) -> Result<CommandResultView, DraftSaveIssueView> {
+    Ok(dispatch_reply(
+        core().retry_web_totp_readback(&session, &bind_id)?,
+    ))
 }
 
+#[derive(Clone)]
 pub struct CredentialKeyFileSelectionView {
     pub reference: u64,
     pub display_name: Option<String>,
 }
 
+#[derive(Clone)]
 pub enum SaveEventView {
     Failed {
         issue: DraftSaveIssueView,
@@ -141,26 +148,26 @@ pub enum SaveEventView {
 pub fn workspace_save_draft(
     session: String,
     revision: String,
-) -> Result<ReplyView, DraftSaveIssueView> {
+) -> Result<CommandResultView, DraftSaveIssueView> {
     let revision = Revision::from_reference(&revision).ok_or(DraftSaveIssueView::Expired)?;
-    Ok(core().request_draft_save(&session, &revision)?.into())
+    Ok(dispatch_reply_wait(
+        core().request_draft_save(&session, &revision)?,
+    ))
 }
 
 pub fn workspace_commit_structure(
     session: String,
     reference: u64,
     decision: StructureDecisionView,
-) -> Result<ReplyView, DraftSaveIssueView> {
-    Ok(core()
-        .request_structure_save(
-            &session,
-            reference,
-            keeva_core::structure::Decision {
-                confirmed: decision.confirmed,
-                destination: decision.destination.as_deref(),
-            },
-        )?
-        .into())
+) -> Result<CommandResultView, DraftSaveIssueView> {
+    Ok(dispatch_reply_wait(core().request_structure_save(
+        &session,
+        reference,
+        keeva_core::structure::Decision {
+            confirmed: decision.confirmed,
+            destination: decision.destination.as_deref(),
+        },
+    )?))
 }
 
 pub fn workspace_delete_history(
@@ -168,20 +175,25 @@ pub fn workspace_delete_history(
     entry_id: String,
     version_id: String,
     confirmed: bool,
-) -> Result<ReplyView, DraftSaveIssueView> {
-    Ok(core()
-        .request_history_deletion(&session, &entry_id, &version_id, confirmed)?
-        .into())
+) -> Result<CommandResultView, DraftSaveIssueView> {
+    Ok(dispatch_reply_wait(core().request_history_deletion(
+        &session,
+        &entry_id,
+        &version_id,
+        confirmed,
+    )?))
 }
 
 pub fn workspace_undo_structure(
     session: String,
     reference: u64,
     direction: StructureUndoDirectionView,
-) -> Result<ReplyView, DraftSaveIssueView> {
-    Ok(core()
-        .request_structure_undo(&session, reference, direction.into())?
-        .into())
+) -> Result<CommandResultView, DraftSaveIssueView> {
+    Ok(dispatch_reply_wait(core().request_structure_undo(
+        &session,
+        reference,
+        direction.into(),
+    )?))
 }
 
 pub struct LibrarySettingsView {
@@ -258,10 +270,10 @@ pub fn workspace_save_library_settings(
     session: String,
     reference: u64,
     confirmed: bool,
-) -> Result<ReplyView, DraftSaveIssueView> {
-    Ok(core()
-        .request_library_settings_save(&session, reference, confirmed)?
-        .into())
+) -> Result<CommandResultView, DraftSaveIssueView> {
+    Ok(dispatch_reply_wait(core().request_library_settings_save(
+        &session, reference, confirmed,
+    )?))
 }
 
 #[derive(Clone, Copy)]
@@ -281,7 +293,7 @@ pub struct CredentialChangeView {
 
 pub struct CredentialSaveRequestView {
     pub reference: u64,
-    pub reply: ReplyView,
+    pub result: CommandResultView,
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -299,31 +311,33 @@ pub fn workspace_change_credentials(
     let request = core().request_credentials_save(&session, change.try_into()?)?;
     Ok(CredentialSaveRequestView {
         reference: request.reference,
-        reply: request.reply.into(),
+        result: dispatch_reply_wait(request.reply),
     })
 }
 
 pub fn workspace_retry_credentials_readback(
     session: String,
     reference: u64,
-) -> Result<ReplyView, DraftSaveIssueView> {
-    Ok(core()
-        .retry_credentials_readback(&session, reference)?
-        .into())
+) -> Result<CommandResultView, DraftSaveIssueView> {
+    Ok(dispatch_reply_wait(
+        core().retry_credentials_readback(&session, reference)?,
+    ))
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_pick_credential_key_file(
     session: String,
-) -> Result<ReplyView, DraftSaveIssueView> {
-    Ok(core().pick_credential_key_file(&session)?.into())
+) -> Result<CommandResultView, DraftSaveIssueView> {
+    Ok(dispatch_reply(core().pick_credential_key_file(&session)?))
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_generate_credential_key_file(
     session: String,
-) -> Result<ReplyView, DraftSaveIssueView> {
-    Ok(core().generate_credential_key_file(&session)?.into())
+) -> Result<CommandResultView, DraftSaveIssueView> {
+    Ok(dispatch_reply(
+        core().generate_credential_key_file(&session)?,
+    ))
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -350,10 +364,10 @@ pub fn parse_history_size_mib(text: String) -> Result<i64, DraftSaveIssueView> {
 pub fn workspace_clear_credential_key_file(
     session: String,
     reference: u64,
-) -> Result<ReplyView, DraftSaveIssueView> {
-    Ok(core()
-        .clear_credential_key_file(&session, reference)?
-        .into())
+) -> Result<CommandResultView, DraftSaveIssueView> {
+    Ok(dispatch_reply(
+        core().clear_credential_key_file(&session, reference)?,
+    ))
 }
 
 #[cfg(test)]

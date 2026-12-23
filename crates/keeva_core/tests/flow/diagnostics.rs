@@ -235,7 +235,7 @@ fn failure_stages_and_retry_correlation_distinguish_all_causes() {
     f.select("/syn/kdf.kdbx");
 
     // Size > MAX_DATABASE_BYTES via injected oversized FileRead.
-    f.platform.next_open = Some("/syn/a.kdbx".into());
+    f.platform.set_next_open(Some("/syn/a.kdbx"));
     let pick_reply = f.core.submit_access_at(AccessIntent::OpenFile, 0);
     let (events, _) = drive_with(&f.core, &mut f.platform, pick_reply, 0, |effect| {
         if let Effect::ReadFile { token, .. } = effect {
@@ -419,7 +419,7 @@ fn late_copy_still_clears_its_owner_after_receipt_history_expires() {
     }
     f.run(f.core.lock());
     let before = read_retained_records(f.dir.path()).len();
-    let receipt = keeva_platform::execute_effect(&mut f.platform, first)
+    let receipt = keeva_platform::execute_effect(&f.platform, first)
         .0
         .unwrap();
     assert!(f.platform.clipboard_text().is_some());
@@ -442,9 +442,9 @@ fn failed_timeout_clear_reports_failure_and_never_confirms_clearance() {
             .workspace_copy(&session, entry, fields::TITLE)
             .unwrap(),
     );
-    f.platform.fail_next_clipboard_clear = true;
+    f.platform.set_fail_next_clipboard_clear(true);
     let detail = SystemErrorDetail::new(SystemErrorDomain::Posix, 5);
-    f.platform.next_system_error = Some(detail);
+    f.platform.set_next_system_error(Some(detail));
     let (events, _) = f.run(f.core.report(Outcome::Woke, wake.unwrap()));
     assert!(!events.contains(&keeva_core::Event::ClipboardCleared));
     assert!(f.platform.clipboard_text().is_some());
@@ -519,20 +519,26 @@ fn leak_sentinel_and_unknown_domain_never_appear_in_retained_or_exported_logs() 
     .unwrap();
 
     // Create vault with generated key file using marker names/paths.
-    platform.next_save = Some("/SYNTH_MARKER_PATH_SEGMENT/SYNTH_MARKER_FILENAME.keyx".into());
+    platform.set_next_save(Some(
+        "/SYNTH_MARKER_PATH_SEGMENT/SYNTH_MARKER_FILENAME.keyx",
+    ));
     let created = core.create_vault("SYNTH_MARKER_VAULT_NAME", master_pw, true);
     let reply_pick = drive(&core, &mut platform, created, 10);
     let _ = reply_pick;
     // Actually create_vault needs second SaveFilePicked for .kdbx: restart a clean sequence for both.
     let _ = core.lock();
     let mut p2 = FakePlatform::default();
-    p2.next_save = Some("/SYNTH_MARKER_PATH_SEGMENT/SYNTH_MARKER_FILENAME.keyx".into());
+    p2.set_next_save(Some(
+        "/SYNTH_MARKER_PATH_SEGMENT/SYNTH_MARKER_FILENAME.keyx",
+    ));
     let create_reply = core.create_vault("SYNTH_MARKER_VAULT_NAME", master_pw, true);
     let mut queue = std::collections::VecDeque::from(create_reply.effects);
     while let Some(effect) = queue.pop_front() {
         if matches!(effect, Effect::PickSaveFile { ref suggested_name, .. } if suggested_name.ends_with(".kdbx"))
         {
-            p2.next_save = Some("/SYNTH_MARKER_PATH_SEGMENT/SYNTH_MARKER_FILENAME.kdbx".into());
+            p2.set_next_save(Some(
+                "/SYNTH_MARKER_PATH_SEGMENT/SYNTH_MARKER_FILENAME.kdbx",
+            ));
         }
         let (outcome, _) = super::support::run_effect(&core, &mut p2, effect);
         if let Some(outcome) = outcome {
@@ -544,7 +550,7 @@ fn leak_sentinel_and_unknown_domain_never_appear_in_retained_or_exported_logs() 
     // Also add a file with synthetic raw FileIdentity and open + unlock it.
     let vault_path = "/SYNTH_MARKER_PATH_SEGMENT/direct_SYNTH_MARKER_FILENAME.kdbx";
     platform.add_file(vault_path, &vault_bytes, true);
-    platform.next_open = Some(vault_path.into());
+    platform.set_next_open(Some(vault_path));
     let open_reply = core.submit_access_at(AccessIntent::OpenFile, 30);
     let mut q = std::collections::VecDeque::from(open_reply.effects);
     while let Some(eff) = q.pop_front() {
@@ -717,8 +723,9 @@ fn leak_sentinel_and_unknown_domain_never_appear_in_retained_or_exported_logs() 
         .workspace_attachments(&session, &entry_id, None)
         .unwrap()[0]
         .id;
-    platform.next_save =
-        Some("/SYNTH_MARKER_PATH_SEGMENT/export_SYNTH_MARKER_ATTACHMENT_NAME.bin".into());
+    platform.set_next_save(Some(
+        "/SYNTH_MARKER_PATH_SEGMENT/export_SYNTH_MARKER_ATTACHMENT_NAME.bin",
+    ));
     let exp_reply = core
         .workspace_export_attachment(&session, &entry_id, None, att_id)
         .unwrap();
@@ -727,7 +734,7 @@ fn leak_sentinel_and_unknown_domain_never_appear_in_retained_or_exported_logs() 
     assert!(core.set_color_style(ColorStyle::Emerald));
 
     // Export diagnostics to synthetic destination and inspect every line.
-    platform.next_save = Some("/SYNTH_MARKER_PATH_SEGMENT/exported.jsonl".into());
+    platform.set_next_save(Some("/SYNTH_MARKER_PATH_SEGMENT/exported.jsonl"));
     let diag_export = core.export_diagnostic_logs().unwrap();
     drive(&core, &mut platform, diag_export, 80);
     assert_eq!(
@@ -789,7 +796,7 @@ fn status_export_failures_and_clear_preserve_logs_and_toggle() {
     assert_eq!(f.core.diagnostic_status().has_logs, Some(true));
 
     // 1. Export cancel preserves source logs.
-    f.platform.next_save = None;
+    f.platform.set_next_save(None);
     let reply = f.core.export_diagnostic_logs().unwrap();
     f.run(reply);
     assert_eq!(
@@ -801,7 +808,7 @@ fn status_export_failures_and_clear_preserve_logs_and_toggle() {
     // 2. Export AlreadyExists preserves source logs and reports failure.
     f.platform
         .add_file("/syn/existing.jsonl", b"existing", true);
-    f.platform.next_save = Some("/syn/existing.jsonl".into());
+    f.platform.set_next_save(Some("/syn/existing.jsonl"));
     let reply = f.core.export_diagnostic_logs().unwrap();
     f.run(reply);
     assert_eq!(
@@ -813,8 +820,8 @@ fn status_export_failures_and_clear_preserve_logs_and_toggle() {
     assert_eq!(f.core.diagnostic_status().has_logs, Some(true));
 
     // 3. Export OutcomeUncertain handled honestly without claiming success.
-    f.platform.write_uncertain = true;
-    f.platform.next_save = Some("/syn/uncertain.jsonl".into());
+    f.platform.set_write_uncertain(true);
+    f.platform.set_next_save(Some("/syn/uncertain.jsonl"));
     let reply = f.core.export_diagnostic_logs().unwrap();
     f.run(reply);
     assert_eq!(
@@ -824,7 +831,7 @@ fn status_export_failures_and_clear_preserve_logs_and_toggle() {
     assert_eq!(f.core.diagnostic_status().has_logs, Some(true));
 
     // 4. Export success works while disabled and preserves source logs.
-    f.platform.next_save = Some("/syn/ok-export.jsonl".into());
+    f.platform.set_next_save(Some("/syn/ok-export.jsonl"));
     let reply = f.core.export_diagnostic_logs().unwrap();
     f.run(reply);
     assert_eq!(
@@ -953,7 +960,7 @@ fn close_save_late_receipts_and_fault_resilience_never_block_main_flows() {
         )
         .unwrap()
         .revision;
-    f.platform.write_uncertain = true;
+    f.platform.set_write_uncertain(true);
     let save_u = f.core.request_draft_save(&session, &rev_u).unwrap();
     f.run(save_u);
     f.run(f.core.reload_after_save_block(&session).unwrap());
@@ -1107,7 +1114,7 @@ fn locked_attachment_export_retains_receipt_owner_and_returns_handles() {
             .core
             .workspace_export_attachment(&session, entry, None, attachment)
             .unwrap();
-        f.platform.next_save = Some("/syn/export.txt".into());
+        f.platform.set_next_save(Some("/syn/export.txt"));
         let picked = run_effect(&f.core, &mut f.platform, request.effects.pop().unwrap())
             .0
             .unwrap();
@@ -1160,7 +1167,7 @@ fn shared_save_picker_retains_creator_and_diagnostic_export_requests() {
             DiagnosticOp::DiagnosticExport => f.core.export_diagnostic_logs().unwrap(),
             _ => unreachable!(),
         };
-        f.platform.next_save = Some("/syn/export.txt".into());
+        f.platform.set_next_save(Some("/syn/export.txt"));
         let picked = run_effect(&f.core, &mut f.platform, started.effects.pop().unwrap())
             .0
             .unwrap();
@@ -1365,7 +1372,7 @@ fn diagnostic_status_exposes_authoritative_export_and_clear_flags() {
     assert!(ready.can_export);
     assert!(ready.can_clear);
 
-    f.platform.next_save = None;
+    f.platform.set_next_save(None);
     let export = f.core.export_diagnostic_logs().unwrap();
     let busy = f.core.diagnostic_status();
     assert!(busy.export_in_progress);
@@ -1415,7 +1422,7 @@ fn export_and_attachment_new_file_written_unexpected_promotes_to_outcome_uncerta
     // 1. Diagnostic export NewFileWritten Unexpected -> DiagnosticExportOutcome::OutcomeUncertain.
     let mut f = Fixture::new();
     assert!(f.core.set_diagnostic_logging_enabled(true));
-    f.platform.next_save = Some("/syn/diag-unexpected.jsonl".into());
+    f.platform.set_next_save(Some("/syn/diag-unexpected.jsonl"));
     let mut start = f.core.export_diagnostic_logs().unwrap();
     let picked = run_effect(&f.core, &mut f.platform, start.effects.pop().unwrap())
         .0
@@ -1454,7 +1461,7 @@ fn export_and_attachment_new_file_written_unexpected_promotes_to_outcome_uncerta
     let session = f.core.workspace_start(1).unwrap().session;
     let entry = &entries(&f.core, &session, &Scope::All).unwrap()[0].id;
     let attachment = &f.core.workspace_attachments(&session, entry, None).unwrap()[0].id;
-    f.platform.next_save = Some("/syn/att-unexpected.txt".into());
+    f.platform.set_next_save(Some("/syn/att-unexpected.txt"));
     let mut start = f
         .core
         .workspace_export_attachment(&session, entry, None, attachment)

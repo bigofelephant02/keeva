@@ -91,10 +91,10 @@ impl Client {
         };
         let answer = client.exchange(f, json!({"type":"auth","pinned":false}));
         assert!(answer["type"] == "auth");
-        f.platform.window_visible = false;
+        f.platform.set_window_visible(false);
         let reply = client.send(f, json!({"type":"pairRequest"}));
         drive(&f.core, &mut f.platform, reply, NOW);
-        assert!(f.platform.window_visible);
+        assert!(f.platform.window_visible());
         assert!(f.platform.sent_frames.is_empty());
         let prompt = f.core.autofill_view().pairing.unwrap();
         let reply = f.core.autofill_decide_pairing(&prompt.pairing_id, true);
@@ -179,10 +179,10 @@ fn authenticated_autofill_reads_committed_fields_and_expires_with_the_vault() {
     let query = request("query", 1, "password", "fill");
     assert!(client.exchange(&mut f, query.clone())["type"] == "locked");
     let unlock = json!({"type":"unlock","requestId":query["requestId"],"context":query["context"]});
-    f.platform.window_visible = false;
+    f.platform.set_window_visible(false);
     let reply = client.send(&f, unlock);
     drive(&f.core, &mut f.platform, reply, client.now);
-    assert!(f.platform.window_visible);
+    assert!(f.platform.window_visible());
     assert!(f.platform.sent_frames.is_empty());
     let unlock = f.core.submit_access_at(
         AccessIntent::UnlockWithPassword {
@@ -242,7 +242,7 @@ fn authenticated_autofill_reads_committed_fields_and_expires_with_the_vault() {
     let answer = client.read(&mut f.platform);
     assert!(answer == json!({"type":"copied","requestId":URL_SAFE_NO_PAD.encode([2;16])}));
     assert!(
-        f.platform.clipboard() == Some(("94287082", true)),
+        f.platform.clipboard() == Some(("94287082".to_owned(), true)),
         "unexpected synthetic clipboard receipt"
     );
     client.now += 30_000;
@@ -309,12 +309,12 @@ fn query_at_idle_deadline_keeps_its_unlock_request_in_the_new_session() {
     let locked = client.read(&mut f.platform);
     assert!(locked["type"] == "locked" && locked["requestId"] == query["requestId"]);
 
-    f.platform.window_visible = false;
+    f.platform.set_window_visible(false);
     let unlock_request =
         json!({"type":"unlock", "requestId":query["requestId"], "context":query["context"]});
     let reply = client.send(&f, unlock_request);
     drive(&f.core, &mut f.platform, reply, client.now);
-    assert!(f.platform.window_visible);
+    assert!(f.platform.window_visible());
     assert!(f.platform.sent_frames.is_empty());
     let unlock = f.core.submit_access_at(
         AccessIntent::UnlockWithPassword {

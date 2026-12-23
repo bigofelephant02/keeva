@@ -1,5 +1,6 @@
 //! Session- and source-bound projections for history and attachment reading.
-use super::session::{OpenErrorView, ReplyView, core};
+use super::session::{OpenErrorView, core};
+use super::ui::{CommandResultView, dispatch_reply};
 use super::vault::EntryDetailView;
 use super::workspace::RevealedFieldView;
 use keeva_core::workspace_media::{AttachmentPreview, AttachmentView, HistoryVersion};
@@ -84,10 +85,13 @@ pub fn workspace_history_copy(
     entry_id: String,
     version_id: String,
     key: String,
-) -> Result<ReplyView, OpenErrorView> {
-    Ok(core()
-        .workspace_history_copy(&session, &entry_id, &version_id, &key)?
-        .into())
+) -> Result<CommandResultView, OpenErrorView> {
+    Ok(dispatch_reply(core().workspace_history_copy(
+        &session,
+        &entry_id,
+        &version_id,
+        &key,
+    )?))
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -137,10 +141,13 @@ pub fn workspace_export_attachment(
     entry_id: String,
     version_id: Option<String>,
     attachment_id: String,
-) -> Result<ReplyView, OpenErrorView> {
-    Ok(core()
-        .workspace_export_attachment(&session, &entry_id, version_id.as_deref(), &attachment_id)?
-        .into())
+) -> Result<CommandResultView, OpenErrorView> {
+    Ok(dispatch_reply(core().workspace_export_attachment(
+        &session,
+        &entry_id,
+        version_id.as_deref(),
+        &attachment_id,
+    )?))
 }
 
 #[cfg(test)]

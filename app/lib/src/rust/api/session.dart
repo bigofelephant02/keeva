@@ -4,13 +4,12 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'access.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
@@ -22,7 +21,7 @@ import 'workspace_transfer.dart';
 
 /// Runs on the default bridge worker, as local creation does.
 /// Validate vault creation inputs in Core before starting KDBX encoding or pickers.
-Future<ReplyView> createVaultValidated({
+Future<CommandResultView> createVaultValidated({
   required String name,
   required String master,
   required String confirmation,
@@ -36,26 +35,7 @@ Future<ReplyView> createVaultValidated({
   destination: destination,
 );
 
-/// Execute an opaque shared Rust HTTP task without exposing its request to Flutter.
-Future<ReplyView> runHttpTask({required BigInt token, required BigInt nowMs}) =>
-    RustLib.instance.api.crateApiSessionRunHttpTask(token: token, nowMs: nowMs);
+CommandResultView lock() => RustLib.instance.api.crateApiSessionLock();
 
-Future<ReplyView> reportEffect({
-  required OutcomeInput outcome,
-  required BigInt nowMs,
-}) => RustLib.instance.api.crateApiSessionReportEffect(
-  outcome: outcome,
-  nowMs: nowMs,
-);
-
-bool claimEffect({required BigInt token}) =>
-    RustLib.instance.api.crateApiSessionClaimEffect(token: token);
-
-ReplyView lock() => RustLib.instance.api.crateApiSessionLock();
-
-ReplyView reportActivity({required BigInt nowMs}) =>
+CommandResultView reportActivity({required BigInt nowMs}) =>
     RustLib.instance.api.crateApiSessionReportActivity(nowMs: nowMs);
-
-/// 宿主原样转交系统事件；是否锁定由 Rust 判定。
-ReplyView reportSystemEvent({required SystemEventView event}) =>
-    RustLib.instance.api.crateApiSessionReportSystemEvent(event: event);

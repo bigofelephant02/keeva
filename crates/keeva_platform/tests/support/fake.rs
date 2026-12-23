@@ -1,10 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::Mutex;
 
 use keeva_platform::{
     BiometricMethod, ClipboardClearResult, CreatedFile, FileError, FileIdentity, FileRead,
-    FileSelection, ImageReadError, KeychainError, KeychainPolicy, Platform, SaveGrant, StatusItem,
-    SystemErrorDetail, WebAuthError,
+    FileSelection, ImageReadError, KeychainError, KeychainPolicy, KeychainPromptKind, Platform,
+    PlatformFailure, PlatformResult, SaveGrant, StatusItem, SystemErrorDetail, WebAuthError,
 };
 use zeroize::Zeroizing;
 
@@ -73,155 +74,113 @@ impl From<KeychainError> for KeychainFailure {
 }
 
 #[derive(Default)]
-pub struct FakePlatform {
+struct Inner {
     files: BTreeMap<String, File>,
     directories: BTreeSet<String>,
     references: BTreeMap<String, String>,
     handles: BTreeMap<String, String>,
-    listeners: BTreeSet<String>,
-    connections: BTreeMap<String, String>,
-    pub sent_frames: Vec<(String, Zeroizing<Vec<u8>>)>,
     save_grants: BTreeMap<String, String>,
     keychain: BTreeMap<String, Zeroizing<Vec<u8>>>,
     biometric_accounts: BTreeSet<String>,
     clipboard: Option<Clipboard>,
     next_id: u64,
-    pub next_open: Option<String>,
-    pub next_save: Option<String>,
-    /// When true, `FakePlatform` omits system display names on open, drop, and create receipts.
-    pub omit_display_name: bool,
-    /// The next write that modifies a file reports an uncertain outcome.
-    pub write_uncertain: bool,
-    pub last_interactive: Option<bool>,
-    pub status_item: Option<StatusItem>,
-    pub window_visible: bool,
-    pub termination_requested: bool,
-    pub opened_url: Option<String>,
-    pub next_web_auth: Option<Result<String, WebAuthError>>,
-    pub web_auth_requests: Vec<(String, String)>,
-    pub revealed: Vec<String>,
-    pub next_file_failure: Option<FileFailure>,
-    pub next_keychain_failure: Option<KeychainFailure>,
-    pub fail_next_clipboard_clear: bool,
-    pub next_clipboard_image: Option<Result<Vec<u8>, ImageReadError>>,
-    pub next_screen_image: Option<Result<Vec<u8>, ImageReadError>>,
-    pub next_photo_image: Option<Result<Vec<u8>, ImageReadError>>,
-    pub next_camera_image: Option<Result<Vec<u8>, ImageReadError>>,
-    pub clipboard_image_requests: Vec<(u32, u64)>,
-    pub screen_image_requests: Vec<(Option<u32>, bool, u32, u64)>,
-    pub photo_image_requests: Vec<(u32, u64)>,
-    pub camera_image_requests: Vec<(u32, u64)>,
-    pub next_system_error: Option<SystemErrorDetail>,
-    last_system_error: Option<SystemErrorDetail>,
+    next_open: Option<String>,
+    next_save: Option<String>,
+    omit_display_name: bool,
+    write_uncertain: bool,
+    last_interactive: Option<bool>,
+    last_prompt: Option<KeychainPromptKind>,
+    status_item: Option<StatusItem>,
+    window_visible: bool,
+    settings_opened: Vec<Option<String>>,
+    secondary_closed: usize,
+    termination_requested: bool,
+    opened_url: Option<String>,
+    next_web_auth: Option<Result<String, WebAuthError>>,
+    web_auth_requests: Vec<(String, String)>,
+    revealed: Vec<String>,
+    next_file_failure: Option<FileFailure>,
+    next_keychain_failure: Option<KeychainFailure>,
+    fail_next_clipboard_clear: bool,
+    next_clipboard_image: Option<Result<Vec<u8>, ImageReadError>>,
+    next_screen_image: Option<Result<Vec<u8>, ImageReadError>>,
+    next_photo_image: Option<Result<Vec<u8>, ImageReadError>>,
+    next_camera_image: Option<Result<Vec<u8>, ImageReadError>>,
+    clipboard_image_requests: Vec<(u32, u64)>,
+    screen_image_requests: Vec<(Option<u32>, bool, u32, u64)>,
+    photo_image_requests: Vec<(u32, u64)>,
+    camera_image_requests: Vec<(u32, u64)>,
+    next_system_error: Option<SystemErrorDetail>,
 }
 
-impl FakePlatform {
-    pub fn inject_raw_system_error(&mut self, domain: &str, code: i32) {
-        self.next_system_error = SystemErrorDetail::from_whitelisted(domain, code);
-    }
-
-    pub fn inject_file_failure(&mut self, kind: FileError, domain: &str, code: i32) {
-        self.next_file_failure = Some(FileFailure::with_whitelisted(kind, domain, code));
-    }
-
-    pub fn inject_keychain_failure(&mut self, kind: KeychainError, domain: &str, code: i32) {
-        self.next_keychain_failure = Some(KeychainFailure::with_whitelisted(kind, domain, code));
-    }
-
-    fn take_injected_file_failure(&mut self) -> Result<(), FileError> {
+impl Inner {
+    fn take_injected_file_failure(&mut self) -> PlatformResult<(), FileError> {
         if let Some(failure) = self.next_file_failure.take() {
-            self.last_system_error = failure.system;
-            Err(failure.kind)
+            Err(PlatformFailure::with_system_error(
+                failure.kind,
+                failure.system,
+            ))
         } else {
             Ok(())
         }
     }
 
-    fn take_injected_keychain_failure(&mut self) -> Result<(), KeychainError> {
+    fn take_injected_keychain_failure(&mut self) -> PlatformResult<(), KeychainError> {
         if let Some(failure) = self.next_keychain_failure.take() {
-            self.last_system_error = failure.system;
-            Err(failure.kind)
+            Err(PlatformFailure::with_system_error(
+                failure.kind,
+                failure.system,
+            ))
         } else {
             Ok(())
         }
     }
 
-    fn finish_file<T>(&mut self, result: Result<T, FileError>) -> Result<T, FileError> {
-        if result.is_err() {
-            if let Some(detail) = self.next_system_error.take() {
-                self.last_system_error = Some(detail);
+    fn finish_file<T>(
+        &mut self,
+        result: PlatformResult<T, FileError>,
+    ) -> PlatformResult<T, FileError> {
+        match result {
+            Ok(v) => {
+                self.next_system_error = None;
+                Ok(v)
             }
-        } else {
-            self.next_system_error = None;
-            self.last_system_error = None;
+            Err(mut failure) => {
+                if failure.system_error.is_none() {
+                    failure.system_error = self.next_system_error.take();
+                }
+                Err(failure)
+            }
         }
-        result
     }
 
-    fn finish_keychain<T>(&mut self, result: Result<T, KeychainError>) -> Result<T, KeychainError> {
-        if result.is_err() {
-            if let Some(detail) = self.next_system_error.take() {
-                self.last_system_error = Some(detail);
+    fn finish_keychain<T>(
+        &mut self,
+        result: PlatformResult<T, KeychainError>,
+    ) -> PlatformResult<T, KeychainError> {
+        match result {
+            Ok(v) => {
+                self.next_system_error = None;
+                Ok(v)
             }
-        } else {
-            self.next_system_error = None;
-            self.last_system_error = None;
+            Err(mut failure) => {
+                if failure.system_error.is_none() {
+                    failure.system_error = self.next_system_error.take();
+                }
+                Err(failure)
+            }
         }
-        result
     }
+
     fn finish_image(
         &mut self,
         result: Result<Vec<u8>, ImageReadError>,
-    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
-        // Inject details on success too, so the dispatcher must reject stray OS detail.
-        self.last_system_error = self.next_system_error.take();
-        result.map(Zeroizing::new)
-    }
-
-    pub fn add_file(&mut self, path: &str, bytes: &[u8], writable: bool) {
-        self.directories.remove(path);
-        self.insert_file(path.to_owned(), bytes, writable);
-    }
-
-    pub fn add_directory(&mut self, path: &str) {
-        self.files.remove(path);
-        self.directories.insert(path.to_owned());
-    }
-
-    pub fn drop_handle(&mut self, path: &str) -> String {
-        let handle = self.id("handle");
-        self.handles.insert(handle.clone(), path.to_owned());
-        handle
-    }
-
-    pub fn change_biometry(&mut self) {
-        for account in std::mem::take(&mut self.biometric_accounts) {
-            self.keychain.remove(&account);
+    ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError> {
+        let injected = self.next_system_error.take();
+        match result {
+            Ok(bytes) => Ok(Zeroizing::new(bytes)),
+            Err(error) => Err(PlatformFailure::with_system_error(error, injected)),
         }
-    }
-
-    pub fn clipboard(&self) -> Option<(&str, bool)> {
-        let clipboard = self.clipboard.as_ref()?;
-        Some((clipboard.text.as_str(), clipboard.concealed))
-    }
-
-    fn file_operation<T>(
-        &mut self,
-        operation: impl FnOnce(&mut Self) -> Result<T, FileError>,
-    ) -> Result<T, FileError> {
-        let result = self
-            .take_injected_file_failure()
-            .and_then(|()| operation(self));
-        self.finish_file(result)
-    }
-
-    pub fn connect(&mut self, endpoint: &str) -> Result<String, FileError> {
-        if !self.listeners.contains(endpoint) {
-            return Err(FileError::NotFound);
-        }
-        let id = self.id("connection");
-        self.connections.insert(id.clone(), endpoint.to_owned());
-        Ok(id)
     }
 
     fn id(&mut self, prefix: &str) -> String {
@@ -297,6 +256,212 @@ impl FakePlatform {
     }
 }
 
+#[derive(Default)]
+pub struct FakePlatform {
+    inner: Mutex<Inner>,
+}
+
+#[allow(dead_code)]
+impl FakePlatform {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn inject_raw_system_error(&self, domain: &str, code: i32) {
+        self.lock().next_system_error = SystemErrorDetail::from_whitelisted(domain, code);
+    }
+
+    pub fn inject_file_failure(&self, kind: FileError, domain: &str, code: i32) {
+        self.lock().next_file_failure = Some(FileFailure::with_whitelisted(kind, domain, code));
+    }
+
+    pub fn inject_keychain_failure(&self, kind: KeychainError, domain: &str, code: i32) {
+        self.lock().next_keychain_failure =
+            Some(KeychainFailure::with_whitelisted(kind, domain, code));
+    }
+
+    pub fn set_next_open(&self, path: Option<&str>) {
+        self.lock().next_open = path.map(str::to_owned);
+    }
+
+    pub fn set_next_save(&self, path: Option<&str>) {
+        self.lock().next_save = path.map(str::to_owned);
+    }
+
+    pub fn set_omit_display_name(&self, omit: bool) {
+        self.lock().omit_display_name = omit;
+    }
+
+    pub fn set_write_uncertain(&self, uncertain: bool) {
+        self.lock().write_uncertain = uncertain;
+    }
+
+    pub fn set_fail_next_clipboard_clear(&self, fail: bool) {
+        self.lock().fail_next_clipboard_clear = fail;
+    }
+
+    pub fn set_next_web_auth(&self, result: Result<String, WebAuthError>) {
+        self.lock().next_web_auth = Some(result);
+    }
+
+    pub fn web_auth_requests(&self) -> Vec<(String, String)> {
+        self.lock().web_auth_requests.clone()
+    }
+
+    pub fn set_next_clipboard_image(&self, result: Result<Vec<u8>, ImageReadError>) {
+        self.lock().next_clipboard_image = Some(result);
+    }
+
+    pub fn set_next_screen_image(&self, result: Result<Vec<u8>, ImageReadError>) {
+        self.lock().next_screen_image = Some(result);
+    }
+
+    pub fn clipboard_image_requests(&self) -> Vec<(u32, u64)> {
+        self.lock().clipboard_image_requests.clone()
+    }
+
+    pub fn screen_image_requests(&self) -> Vec<(Option<u32>, bool, u32, u64)> {
+        self.lock().screen_image_requests.clone()
+    }
+
+    pub fn last_interactive(&self) -> Option<bool> {
+        self.lock().last_interactive
+    }
+
+    pub fn last_prompt(&self) -> Option<KeychainPromptKind> {
+        self.lock().last_prompt
+    }
+
+    pub fn status_item(&self) -> Option<StatusItem> {
+        self.lock().status_item.clone()
+    }
+
+    pub fn window_visible(&self) -> bool {
+        self.lock().window_visible
+    }
+
+    pub fn settings_opened(&self) -> Vec<Option<String>> {
+        self.lock().settings_opened.clone()
+    }
+
+    pub fn secondary_closed(&self) -> usize {
+        self.lock().secondary_closed
+    }
+
+    pub fn termination_requested(&self) -> bool {
+        self.lock().termination_requested
+    }
+
+    pub fn add_file(&self, path: &str, bytes: &[u8], writable: bool) {
+        let mut s = self.lock();
+        s.directories.remove(path);
+        s.insert_file(path.to_owned(), bytes, writable);
+    }
+
+    pub fn add_directory(&self, path: &str) {
+        let mut s = self.lock();
+        s.files.remove(path);
+        s.directories.insert(path.to_owned());
+    }
+
+    pub fn drop_handle(&self, path: &str) -> String {
+        let mut s = self.lock();
+        let handle = s.id("handle");
+        s.handles.insert(handle.clone(), path.to_owned());
+        handle
+    }
+
+    pub fn change_biometry(&self) {
+        let mut s = self.lock();
+        let accounts = std::mem::take(&mut s.biometric_accounts);
+        for account in accounts {
+            s.keychain.remove(&account);
+        }
+    }
+
+    pub fn clipboard(&self) -> Option<(String, bool)> {
+        let s = self.lock();
+        let clipboard = s.clipboard.as_ref()?;
+        Some((clipboard.text.to_string(), clipboard.concealed))
+    }
+
+    pub fn clipboard_text(&self) -> Option<String> {
+        self.clipboard().map(|(text, _)| text)
+    }
+
+    pub fn file_bytes(&self, path: &str) -> Option<Vec<u8>> {
+        self.lock().files.get(path).map(|file| file.bytes.to_vec())
+    }
+
+    pub fn rewrite(&self, path: &str, bytes: &[u8]) {
+        let mut s = self.lock();
+        if let Some(file) = s.files.get_mut(path) {
+            file.bytes = Zeroizing::new(bytes.to_vec());
+        } else {
+            s.directories.remove(path);
+            s.insert_file(path.to_owned(), bytes, true);
+        }
+    }
+
+    pub fn move_file(&self, from: &str, to: &str) {
+        let mut s = self.lock();
+        let file = s.files.remove(from).expect("synthetic file exists");
+        s.files.insert(to.to_owned(), file);
+    }
+
+    pub fn set_writable(&self, path: &str, writable: bool) {
+        self.lock()
+            .files
+            .get_mut(path)
+            .expect("synthetic file exists")
+            .writable = writable;
+    }
+
+    pub fn references(&self) -> BTreeMap<String, String> {
+        self.lock().references.clone()
+    }
+
+    pub fn save_grants_are_empty(&self) -> bool {
+        self.lock().save_grants.is_empty()
+    }
+
+    pub fn keychain(&self) -> BTreeMap<String, Zeroizing<Vec<u8>>> {
+        self.lock().keychain.clone()
+    }
+
+    pub fn set_window_visible(&self, visible: bool) {
+        self.lock().window_visible = visible;
+    }
+
+    pub fn set_next_photo_image(&self, result: Result<Vec<u8>, ImageReadError>) {
+        self.lock().next_photo_image = Some(result);
+    }
+
+    pub fn set_next_camera_image(&self, result: Result<Vec<u8>, ImageReadError>) {
+        self.lock().next_camera_image = Some(result);
+    }
+
+    pub fn set_next_file_failure(&self, failure: Option<FileFailure>) {
+        self.lock().next_file_failure = failure;
+    }
+
+    pub fn set_next_system_error(&self, detail: Option<SystemErrorDetail>) {
+        self.lock().next_system_error = detail;
+    }
+
+    pub fn revealed(&self) -> Vec<String> {
+        self.lock().revealed.clone()
+    }
+
+    pub fn opened_url(&self) -> Option<String> {
+        self.lock().opened_url.clone()
+    }
+
+    pub fn set_opened_url(&self, url: Option<String>) {
+        self.lock().opened_url = url;
+    }
+}
+
 fn file_labels(path: &str) -> (Option<String>, Option<String>) {
     let path = Path::new(path);
     let display_name = path
@@ -324,89 +489,43 @@ fn matches_extension(path: &str, extensions: &[String]) -> bool {
             })
 }
 
-fn validate_name(name: &str) -> Result<(), FileError> {
-    if name.is_empty() || matches!(name, "." | "..") || name.contains(['/', '\\', '\0']) {
-        Err(FileError::InvalidReference)
-    } else {
-        Ok(())
-    }
-}
-
 impl Platform for FakePlatform {
-    fn local_ipc_listen(&mut self, endpoint: &str) -> Result<(), FileError> {
-        self.file_operation(|host| {
-            validate_name(endpoint)?;
-            if !host.listeners.insert(endpoint.to_owned()) {
-                return Err(FileError::AlreadyExists);
-            }
-            Ok(())
-        })
-    }
-
-    fn local_ipc_stop(&mut self, endpoint: &str) -> Result<(), FileError> {
-        self.file_operation(|host| {
-            if !host.listeners.remove(endpoint) {
-                return Err(FileError::NotFound);
-            }
-            host.connections.retain(|_, address| address != endpoint);
-            Ok(())
-        })
-    }
-
-    fn local_ipc_send(&mut self, connection_id: &str, bytes: &[u8]) -> Result<(), FileError> {
-        self.file_operation(|host| {
-            if !host.connections.contains_key(connection_id) {
-                return Err(FileError::NotFound);
-            }
-            host.sent_frames
-                .push((connection_id.to_owned(), Zeroizing::new(bytes.to_vec())));
-            Ok(())
-        })
-    }
-
-    fn local_ipc_close(&mut self, connection_id: &str) -> Result<(), FileError> {
-        self.file_operation(|host| {
-            host.connections
-                .remove(connection_id)
-                .ok_or(FileError::NotFound)?;
-            Ok(())
-        })
-    }
-
     fn pick_open_file(
-        &mut self,
+        &self,
         extensions: &[String],
-    ) -> Result<Option<FileSelection>, FileError> {
+    ) -> PlatformResult<Option<FileSelection>, FileError> {
+        let mut s = self.lock();
         let result = (|| {
-            self.take_injected_file_failure()?;
-            let Some(path) = self.next_open.take() else {
+            s.take_injected_file_failure()?;
+            let Some(path) = s.next_open.take() else {
                 return Ok(None);
             };
-            self.file_at(&path)?;
+            s.file_at(&path).map_err(PlatformFailure::new)?;
             if !matches_extension(&path, extensions) {
                 return Ok(None);
             }
-            self.select_file(path).map(Some)
+            s.select_file(path).map(Some).map_err(PlatformFailure::new)
         })();
-        self.finish_file(result)
+        s.finish_file(result)
     }
 
     fn pick_save_file(
-        &mut self,
+        &self,
         _suggested_name: &str,
         extensions: &[String],
-    ) -> Result<Option<SaveGrant>, FileError> {
+    ) -> PlatformResult<Option<SaveGrant>, FileError> {
+        let mut s = self.lock();
         let result = (|| {
-            self.take_injected_file_failure()?;
-            let Some(path) = self.next_save.take() else {
+            s.take_injected_file_failure()?;
+            let Some(path) = s.next_save.take() else {
                 return Ok(None);
             };
             if !matches_extension(&path, extensions) {
                 return Ok(None);
             }
-            let (display_name, directory) = self.labels_for(&path);
-            let token = self.id("save-grant");
-            self.save_grants.insert(token.clone(), path);
+            let (display_name, directory) = s.labels_for(&path);
+            let token = s.id("save-grant");
+            s.save_grants.insert(token.clone(), path);
             Ok(Some(SaveGrant {
                 token,
                 display_name,
@@ -414,39 +533,43 @@ impl Platform for FakePlatform {
                 destination_identity: None,
             }))
         })();
-        self.finish_file(result)
+        s.finish_file(result)
     }
 
-    fn application_support_directory(&mut self) -> Result<String, FileError> {
+    fn application_support_directory(&self) -> PlatformResult<String, FileError> {
         Ok("/fixture/support".to_owned())
     }
 
-    fn create_reference(&mut self, handle: &str) -> Result<FileSelection, FileError> {
+    fn create_reference(&self, handle: &str) -> PlatformResult<FileSelection, FileError> {
+        let mut s = self.lock();
         let result = (|| {
-            self.take_injected_file_failure()?;
-            let path = self
+            s.take_injected_file_failure()?;
+            let path = s
                 .handles
                 .remove(handle)
-                .ok_or(FileError::InvalidReference)?;
-            self.select_file(path)
+                .ok_or_else(|| PlatformFailure::new(FileError::InvalidReference))?;
+            s.select_file(path).map_err(PlatformFailure::new)
         })();
-        self.finish_file(result)
+        s.finish_file(result)
     }
 
-    fn release_reference(&mut self, reference: &str) {
-        self.references.remove(reference);
+    fn release_reference(&self, reference: &str) {
+        self.lock().references.remove(reference);
     }
 
-    fn discard_handle(&mut self, handle: &str) {
-        self.handles.remove(handle);
+    fn discard_handle(&self, handle: &str) {
+        self.lock().handles.remove(handle);
     }
 
-    fn read_file(&mut self, reference: &str, max_bytes: u64) -> Result<FileRead, FileError> {
+    fn read_file(&self, reference: &str, max_bytes: u64) -> PlatformResult<FileRead, FileError> {
+        let mut s = self.lock();
         let result = (|| {
-            self.take_injected_file_failure()?;
-            let file = self.file_at(self.path_for(reference)?)?;
+            s.take_injected_file_failure()?;
+            let file = s
+                .file_at(s.path_for(reference).map_err(PlatformFailure::new)?)
+                .map_err(PlatformFailure::new)?;
             if file.bytes.len() as u64 > max_bytes {
-                return Err(FileError::TooLarge);
+                return Err(PlatformFailure::new(FileError::TooLarge));
             }
             Ok(FileRead {
                 bytes: file.bytes.clone(),
@@ -454,118 +577,132 @@ impl Platform for FakePlatform {
                 writable: Some(file.writable),
             })
         })();
-        self.finish_file(result)
+        s.finish_file(result)
     }
 
     fn atomic_replace(
-        &mut self,
+        &self,
         reference: &str,
         bytes: &[u8],
-    ) -> Result<Option<FileIdentity>, FileError> {
+    ) -> PlatformResult<Option<FileIdentity>, FileError> {
+        let mut s = self.lock();
         let result = (|| {
-            self.take_injected_file_failure()?;
-            let path = self.path_for(reference)?.to_owned();
-            if !self.file_at(&path)?.writable {
-                return Err(FileError::PermissionDenied);
+            s.take_injected_file_failure()?;
+            let path = s
+                .path_for(reference)
+                .map_err(PlatformFailure::new)?
+                .to_owned();
+            if !s.file_at(&path).map_err(PlatformFailure::new)?.writable {
+                return Err(PlatformFailure::new(FileError::PermissionDenied));
             }
-            let identity = self.insert_file(path, bytes, true);
-            self.write_result()?;
+            let identity = s.insert_file(path, bytes, true);
+            s.write_result().map_err(PlatformFailure::new)?;
             Ok(Some(identity))
         })();
-        self.finish_file(result)
+        s.finish_file(result)
     }
 
-    fn write_new_file(&mut self, grant: &str, bytes: &[u8]) -> Result<CreatedFile, FileError> {
+    fn write_new_file(&self, grant: &str, bytes: &[u8]) -> PlatformResult<CreatedFile, FileError> {
+        let mut s = self.lock();
         let result = (|| {
-            self.take_injected_file_failure()?;
-            let path = self
+            s.take_injected_file_failure()?;
+            let path = s
                 .save_grants
                 .remove(grant)
-                .ok_or(FileError::InvalidReference)?;
-            if self.files.contains_key(&path) || self.directories.contains(&path) {
-                return Err(FileError::AlreadyExists);
+                .ok_or_else(|| PlatformFailure::new(FileError::InvalidReference))?;
+            if s.files.contains_key(&path) || s.directories.contains(&path) {
+                return Err(PlatformFailure::new(FileError::AlreadyExists));
             }
-            let identity = self.insert_file(path.clone(), bytes, true);
-            self.write_result()?;
-            let (display_name, directory) = self.labels_for(&path);
+            let identity = s.insert_file(path.clone(), bytes, true);
+            s.write_result().map_err(PlatformFailure::new)?;
+            let (display_name, directory) = s.labels_for(&path);
             Ok(CreatedFile {
-                reference: self.new_reference(path),
+                reference: s.new_reference(path),
                 display_name,
                 directory,
                 identity: Some(identity),
             })
         })();
-        self.finish_file(result)
+        s.finish_file(result)
     }
 
-    fn discard_save_grant(&mut self, grant: &str) {
-        self.save_grants.remove(grant);
+    fn discard_save_grant(&self, grant: &str) {
+        self.lock().save_grants.remove(grant);
     }
 
     fn keychain_put(
-        &mut self,
+        &self,
         account: &str,
         bytes: &[u8],
         policy: KeychainPolicy,
-    ) -> Result<(), KeychainError> {
+        prompt: Option<KeychainPromptKind>,
+    ) -> PlatformResult<(), KeychainError> {
+        let mut s = self.lock();
+        s.last_prompt = prompt;
         let result = (|| {
-            self.take_injected_keychain_failure()?;
+            s.take_injected_keychain_failure()?;
             match policy {
                 KeychainPolicy::BiometryCurrentSet | KeychainPolicy::WindowsHello => {
-                    self.biometric_accounts.insert(account.to_owned());
+                    s.biometric_accounts.insert(account.to_owned());
                 }
                 KeychainPolicy::WhenUnlockedThisDeviceOnly => {
-                    self.biometric_accounts.remove(account);
+                    s.biometric_accounts.remove(account);
                 }
             }
-            self.keychain
+            s.keychain
                 .insert(account.to_owned(), Zeroizing::new(bytes.to_vec()));
             Ok(())
         })();
-        self.finish_keychain(result)
+        s.finish_keychain(result)
     }
 
     fn keychain_get(
-        &mut self,
+        &self,
         account: &str,
         interactive: bool,
-    ) -> Result<Zeroizing<Vec<u8>>, KeychainError> {
-        self.last_interactive = Some(interactive);
+        prompt: Option<KeychainPromptKind>,
+    ) -> PlatformResult<Zeroizing<Vec<u8>>, KeychainError> {
+        let mut s = self.lock();
+        s.last_interactive = Some(interactive);
+        s.last_prompt = prompt;
         let result = (|| {
-            self.take_injected_keychain_failure()?;
-            self.keychain
+            s.take_injected_keychain_failure()?;
+            s.keychain
                 .get(account)
                 .cloned()
-                .ok_or(KeychainError::NotFound)
+                .ok_or_else(|| PlatformFailure::new(KeychainError::NotFound))
         })();
-        self.finish_keychain(result)
+        s.finish_keychain(result)
     }
 
-    fn keychain_delete(&mut self, account: &str) -> Result<(), KeychainError> {
+    fn keychain_delete(&self, account: &str) -> PlatformResult<(), KeychainError> {
+        let mut s = self.lock();
         let result = (|| {
-            self.take_injected_keychain_failure()?;
-            self.keychain.remove(account);
-            self.biometric_accounts.remove(account);
+            s.take_injected_keychain_failure()?;
+            s.keychain.remove(account);
+            s.biometric_accounts.remove(account);
             Ok(())
         })();
-        self.finish_keychain(result)
+        s.finish_keychain(result)
     }
 
-    fn keychain_list(&mut self) -> Result<Vec<String>, KeychainError> {
+    fn keychain_list(&self) -> PlatformResult<Vec<String>, KeychainError> {
+        let mut s = self.lock();
         let result = (|| {
-            self.take_injected_keychain_failure()?;
-            Ok(self.keychain.keys().cloned().collect())
+            s.take_injected_keychain_failure()?;
+            Ok(s.keychain.keys().cloned().collect())
         })();
-        self.finish_keychain(result)
+        s.finish_keychain(result)
     }
 
-    fn biometric_capability(&mut self) -> Option<BiometricMethod> {
+    fn biometric_capability(&self) -> Option<BiometricMethod> {
         Some(BiometricMethod::TouchId)
     }
 
-    fn clipboard_write(&mut self, text: &str, concealed: bool) -> Option<String> {
-        let token = self.id("clipboard");
-        self.clipboard = Some(Clipboard {
+    fn clipboard_write(&self, text: &str, concealed: bool) -> Option<String> {
+        let mut s = self.lock();
+        let token = s.id("clipboard");
+        s.clipboard = Some(Clipboard {
             token: token.clone(),
             text: Zeroizing::new(text.to_owned()),
             concealed,
@@ -573,129 +710,146 @@ impl Platform for FakePlatform {
         Some(token)
     }
 
-    fn clipboard_clear_if_token(&mut self, token: &str) -> ClipboardClearResult {
-        if std::mem::take(&mut self.fail_next_clipboard_clear) {
-            self.last_system_error = self.next_system_error.take();
-            return ClipboardClearResult::Failed;
+    fn clipboard_clear_if_token(
+        &self,
+        token: &str,
+    ) -> (ClipboardClearResult, Option<SystemErrorDetail>) {
+        let mut s = self.lock();
+        if std::mem::take(&mut s.fail_next_clipboard_clear) {
+            return (ClipboardClearResult::Failed, s.next_system_error.take());
         }
-        if self
-            .clipboard
+        if s.clipboard
             .as_ref()
             .is_some_and(|clipboard| clipboard.token == token)
         {
-            self.clipboard = None;
-            ClipboardClearResult::Cleared
+            s.clipboard = None;
+            (ClipboardClearResult::Cleared, None)
         } else {
-            ClipboardClearResult::OwnerChanged
+            (ClipboardClearResult::OwnerChanged, None)
         }
     }
 
     fn clipboard_read_image(
-        &mut self,
+        &self,
         max_edge_px: u32,
         max_bytes: u64,
-    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
-        self.clipboard_image_requests.push((max_edge_px, max_bytes));
-        let result = self
+    ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError> {
+        let mut s = self.lock();
+        s.clipboard_image_requests.push((max_edge_px, max_bytes));
+        let result = s
             .next_clipboard_image
             .take()
             .unwrap_or(Err(ImageReadError::Empty));
-        self.finish_image(result)
+        s.finish_image(result)
     }
 
     fn capture_screen_image(
-        &mut self,
+        &self,
         display_id: Option<u32>,
         exclude_self: bool,
         max_edge_px: u32,
         max_bytes: u64,
-    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
-        self.screen_image_requests
+    ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError> {
+        let mut s = self.lock();
+        s.screen_image_requests
             .push((display_id, exclude_self, max_edge_px, max_bytes));
-        let result = self
+        let result = s
             .next_screen_image
             .take()
             .unwrap_or(Err(ImageReadError::Unavailable));
-        self.finish_image(result)
+        s.finish_image(result)
     }
 
     fn pick_photo_image(
-        &mut self,
+        &self,
         max_edge_px: u32,
         max_bytes: u64,
-    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
-        self.photo_image_requests.push((max_edge_px, max_bytes));
-        let result = self
+    ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError> {
+        let mut s = self.lock();
+        s.photo_image_requests.push((max_edge_px, max_bytes));
+        let result = s
             .next_photo_image
             .take()
             .unwrap_or(Err(ImageReadError::Cancelled));
-        self.finish_image(result)
+        s.finish_image(result)
     }
 
     fn capture_camera_image(
-        &mut self,
+        &self,
         max_edge_px: u32,
         max_bytes: u64,
-    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
-        self.camera_image_requests.push((max_edge_px, max_bytes));
-        let result = self
+    ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError> {
+        let mut s = self.lock();
+        s.camera_image_requests.push((max_edge_px, max_bytes));
+        let result = s
             .next_camera_image
             .take()
             .unwrap_or(Err(ImageReadError::Unavailable));
-        self.finish_image(result)
+        s.finish_image(result)
     }
 
-    fn set_status_item(&mut self, item: Option<&StatusItem>) {
-        self.status_item = item.cloned();
+    fn set_status_item(&self, item: Option<&StatusItem>) {
+        self.lock().status_item = item.cloned();
     }
 
-    fn activate_window(&mut self) {
-        self.window_visible = true;
+    fn activate_window(&self) {
+        self.lock().window_visible = true;
     }
 
-    fn hide_window(&mut self) {
-        self.window_visible = false;
+    fn hide_window(&self) {
+        self.lock().window_visible = false;
     }
 
-    fn request_application_termination(&mut self) {
-        self.termination_requested = true;
+    fn open_settings_window(&self, argument: Option<&str>) {
+        self.lock()
+            .settings_opened
+            .push(argument.map(str::to_owned));
     }
 
-    fn open_url(&mut self, url: &str) -> bool {
+    fn close_secondary_windows(&self) {
+        self.lock().secondary_closed += 1;
+    }
+
+    fn request_application_termination(&self) {
+        self.lock().termination_requested = true;
+    }
+
+    fn open_url(&self, url: &str) -> bool {
         let allowed = url.split_once("://").is_some_and(|(scheme, location)| {
             !location.is_empty()
                 && (scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
         });
         if allowed {
-            self.opened_url = Some(url.to_owned());
+            self.lock().opened_url = Some(url.to_owned());
         }
         allowed
     }
 
     fn open_web_auth(
-        &mut self,
+        &self,
         auth_url: &str,
         callback_scheme: &str,
-    ) -> Result<Zeroizing<String>, WebAuthError> {
-        self.web_auth_requests
+    ) -> PlatformResult<Zeroizing<String>, WebAuthError> {
+        let mut s = self.lock();
+        s.web_auth_requests
             .push((auth_url.to_owned(), callback_scheme.to_owned()));
-        // Include stray success detail to verify dispatcher rejection.
-        self.last_system_error = self.next_system_error.take();
-        self.next_web_auth
+        let injected = s.next_system_error.take();
+        let result = s
+            .next_web_auth
             .take()
-            .unwrap_or(Err(WebAuthError::Unsupported))
-            .map(Zeroizing::new)
-    }
-
-    fn reveal_in_file_manager(&mut self, reference: &str) {
-        if let Ok(path) = self.path_for(reference)
-            && self.files.contains_key(path)
-        {
-            self.revealed.push(path.to_owned());
+            .unwrap_or(Err(WebAuthError::Unsupported));
+        match result {
+            Ok(url) => Ok(Zeroizing::new(url)),
+            Err(error) => Err(PlatformFailure::with_system_error(error, injected)),
         }
     }
 
-    fn take_system_error(&mut self) -> Option<SystemErrorDetail> {
-        self.last_system_error.take()
+    fn reveal_in_file_manager(&self, reference: &str) {
+        let mut s = self.lock();
+        if let Ok(path) = s.path_for(reference).map(str::to_owned)
+            && s.files.contains_key(&path)
+        {
+            s.revealed.push(path);
+        }
     }
 }

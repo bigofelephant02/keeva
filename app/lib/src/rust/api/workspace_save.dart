@@ -4,13 +4,13 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
@@ -18,7 +18,7 @@ import 'workspace_structure.dart';
 import 'workspace_transfer.dart';
 part 'workspace_save.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`
 
 /// 该保存错误是否提供「重试保存」。判定只在 Rust，UI 不按枚举自行推断。
 bool draftSaveIssueRetryable({required DraftSaveIssueView issue}) => RustLib
@@ -34,14 +34,14 @@ bool draftSaveIssueBlocksSave({required DraftSaveIssueView issue}) => RustLib
 SaveBlockKindView? saveBlockKind() =>
     RustLib.instance.api.crateApiWorkspaceSaveSaveBlockKind();
 
-ReplyView workspaceReloadAfterSaveBlock({required String session}) => RustLib
-    .instance
-    .api
-    .crateApiWorkspaceSaveWorkspaceReloadAfterSaveBlock(session: session);
+CommandResultView workspaceReloadAfterSaveBlock({required String session}) =>
+    RustLib.instance.api.crateApiWorkspaceSaveWorkspaceReloadAfterSaveBlock(
+      session: session,
+    );
 
 /// Retry only the authenticated readback of one unresolved web TOTP bind.
 /// Core never writes again. A wrong bind id returns `Expired`.
-ReplyView workspaceRetryWebTotpReadback({
+CommandResultView workspaceRetryWebTotpReadback({
   required String session,
   required String bindId,
 }) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceRetryWebTotpReadback(
@@ -49,7 +49,7 @@ ReplyView workspaceRetryWebTotpReadback({
   bindId: bindId,
 );
 
-Future<ReplyView> workspaceSaveDraft({
+Future<CommandResultView> workspaceSaveDraft({
   required String session,
   required String revision,
 }) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceSaveDraft(
@@ -57,7 +57,7 @@ Future<ReplyView> workspaceSaveDraft({
   revision: revision,
 );
 
-Future<ReplyView> workspaceCommitStructure({
+Future<CommandResultView> workspaceCommitStructure({
   required String session,
   required BigInt reference,
   required StructureDecisionView decision,
@@ -67,7 +67,7 @@ Future<ReplyView> workspaceCommitStructure({
   decision: decision,
 );
 
-Future<ReplyView> workspaceDeleteHistory({
+Future<CommandResultView> workspaceDeleteHistory({
   required String session,
   required String entryId,
   required String versionId,
@@ -79,7 +79,7 @@ Future<ReplyView> workspaceDeleteHistory({
   confirmed: confirmed,
 );
 
-Future<ReplyView> workspaceUndoStructure({
+Future<CommandResultView> workspaceUndoStructure({
   required String session,
   required BigInt reference,
   required StructureUndoDirectionView direction,
@@ -110,7 +110,7 @@ void workspaceCancelLibrarySettings({
   reference: reference,
 );
 
-Future<ReplyView> workspaceSaveLibrarySettings({
+Future<CommandResultView> workspaceSaveLibrarySettings({
   required String session,
   required BigInt reference,
   required bool confirmed,
@@ -136,7 +136,7 @@ Future<CredentialSaveRequestView> workspaceChangeCredentials({
   change: change,
 );
 
-Future<ReplyView> workspaceRetryCredentialsReadback({
+Future<CommandResultView> workspaceRetryCredentialsReadback({
   required String session,
   required BigInt reference,
 }) =>
@@ -145,16 +145,15 @@ Future<ReplyView> workspaceRetryCredentialsReadback({
       reference: reference,
     );
 
-ReplyView workspacePickCredentialKeyFile({required String session}) => RustLib
-    .instance
-    .api
-    .crateApiWorkspaceSaveWorkspacePickCredentialKeyFile(session: session);
+CommandResultView workspacePickCredentialKeyFile({required String session}) =>
+    RustLib.instance.api.crateApiWorkspaceSaveWorkspacePickCredentialKeyFile(
+      session: session,
+    );
 
-ReplyView workspaceGenerateCredentialKeyFile({required String session}) =>
-    RustLib.instance.api
-        .crateApiWorkspaceSaveWorkspaceGenerateCredentialKeyFile(
-          session: session,
-        );
+CommandResultView workspaceGenerateCredentialKeyFile({
+  required String session,
+}) => RustLib.instance.api
+    .crateApiWorkspaceSaveWorkspaceGenerateCredentialKeyFile(session: session);
 
 String formatHistoryCount({PlatformInt64? count}) =>
     RustLib.instance.api.crateApiWorkspaceSaveFormatHistoryCount(count: count);
@@ -170,7 +169,7 @@ String formatHistorySizeMib({required PlatformInt64 bytes}) => RustLib
 PlatformInt64 parseHistorySizeMib({required String text}) =>
     RustLib.instance.api.crateApiWorkspaceSaveParseHistorySizeMib(text: text);
 
-ReplyView workspaceClearCredentialKeyFile({
+CommandResultView workspaceClearCredentialKeyFile({
   required String session,
   required BigInt reference,
 }) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile(
@@ -238,15 +237,15 @@ class CredentialKeyFileSelectionView {
 
 class CredentialSaveRequestView {
   final BigInt reference;
-  final ReplyView reply;
+  final CommandResultView result;
 
   const CredentialSaveRequestView({
     required this.reference,
-    required this.reply,
+    required this.result,
   });
 
   @override
-  int get hashCode => reference.hashCode ^ reply.hashCode;
+  int get hashCode => reference.hashCode ^ result.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -254,7 +253,7 @@ class CredentialSaveRequestView {
       other is CredentialSaveRequestView &&
           runtimeType == other.runtimeType &&
           reference == other.reference &&
-          reply == other.reply;
+          result == other.result;
 }
 
 enum DraftSaveIssueView {

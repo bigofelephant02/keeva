@@ -1,35 +1,9 @@
-use super::{close::*, session_views::*};
+use super::{close::*, session_views::*, ui::dispatch_reply};
 use keeva_core::{
-    ClipboardClearResult, ClipboardField, ClipboardSource, CloseScope, CreateDestination,
-    CreateValidationError, CreatedFile, CreatedKeyFileState, Event, FileError, FileIdentity,
-    FileRead, FileSelection, ImageReadError, KeychainError, LockReason, OpenError,
-    QuickUnlockError, ReadError, Reply, SaveGrant, SystemErrorDetail, SystemErrorDomain,
-    SystemEvent, WebAuthError, Zeroizing, close,
+    ClipboardField, ClipboardSource, CloseScope, CreateDestination, CreateValidationError,
+    CreatedKeyFileState, Event, FileError, KeychainError, LockReason, OpenError, QuickUnlockError,
+    ReadError, close,
 };
-
-impl From<ImageReadErrorView> for ImageReadError {
-    fn from(value: ImageReadErrorView) -> Self {
-        match value {
-            ImageReadErrorView::Empty => Self::Empty,
-            ImageReadErrorView::TooLarge => Self::TooLarge,
-            ImageReadErrorView::PermissionDenied => Self::PermissionDenied,
-            ImageReadErrorView::Cancelled => Self::Cancelled,
-            ImageReadErrorView::Unavailable => Self::Unavailable,
-            ImageReadErrorView::Unsupported => Self::Unsupported,
-            ImageReadErrorView::Failed => Self::Failed,
-        }
-    }
-}
-
-impl From<WebAuthErrorView> for WebAuthError {
-    fn from(value: WebAuthErrorView) -> Self {
-        match value {
-            WebAuthErrorView::Cancelled => Self::Cancelled,
-            WebAuthErrorView::Unsupported => Self::Unsupported,
-            WebAuthErrorView::Failed => Self::Failed,
-        }
-    }
-}
 
 impl From<KeychainErrorView> for KeychainError {
     fn from(e: KeychainErrorView) -> Self {
@@ -91,12 +65,12 @@ impl From<close::CloseReply> for CloseReplyView {
     fn from(value: close::CloseReply) -> Self {
         match value {
             close::CloseReply::Allow(reply) => Self::Allow {
-                reply: reply.into(),
+                result: dispatch_reply(reply),
             },
             close::CloseReply::Cancel => Self::Cancel,
             close::CloseReply::Confirm { can_save } => Self::Confirm { can_save },
             close::CloseReply::StartSave(reply) => Self::StartSave {
-                reply: reply.into(),
+                result: dispatch_reply(reply),
             },
             close::CloseReply::WaitForSave => Self::WaitForSave,
         }
@@ -190,112 +164,6 @@ impl From<FileError> for FileErrorView {
     }
 }
 
-impl From<FileIdentityView> for FileIdentity {
-    fn from(value: FileIdentityView) -> Self {
-        let FileIdentityView { scope, value } = value;
-        Self { scope, value }
-    }
-}
-
-impl From<FileSelectionView> for FileSelection {
-    fn from(value: FileSelectionView) -> Self {
-        let FileSelectionView {
-            reference,
-            display_name,
-            directory,
-            writable,
-        } = value;
-        Self {
-            reference,
-            display_name,
-            directory,
-            writable,
-        }
-    }
-}
-
-impl From<SaveGrantView> for SaveGrant {
-    fn from(value: SaveGrantView) -> Self {
-        let SaveGrantView {
-            token,
-            display_name,
-            directory,
-            destination_identity,
-        } = value;
-        Self {
-            token,
-            display_name,
-            directory,
-            destination_identity: destination_identity.map(Into::into),
-        }
-    }
-}
-
-impl From<CreatedFileView> for CreatedFile {
-    fn from(value: CreatedFileView) -> Self {
-        let CreatedFileView {
-            reference,
-            display_name,
-            directory,
-            identity,
-        } = value;
-        Self {
-            reference,
-            display_name,
-            directory,
-            identity: identity.map(Into::into),
-        }
-    }
-}
-
-impl From<FileReadView> for FileRead {
-    fn from(value: FileReadView) -> Self {
-        let FileReadView {
-            bytes,
-            identity,
-            writable,
-        } = value;
-        Self {
-            bytes: Zeroizing::new(bytes),
-            identity: identity.map(Into::into),
-            writable,
-        }
-    }
-}
-
-impl From<SystemErrorDomainView> for SystemErrorDomain {
-    fn from(value: SystemErrorDomainView) -> Self {
-        match value {
-            SystemErrorDomainView::Cocoa => Self::Cocoa,
-            SystemErrorDomainView::Posix => Self::Posix,
-            SystemErrorDomainView::LocalAuthentication => Self::LocalAuthentication,
-            SystemErrorDomainView::OsStatus => Self::OsStatus,
-            SystemErrorDomainView::AndroidBiometric => Self::AndroidBiometric,
-            SystemErrorDomainView::AndroidKeystore => Self::AndroidKeystore,
-            SystemErrorDomainView::Http => Self::Http,
-            SystemErrorDomainView::Tls => Self::Tls,
-            SystemErrorDomainView::Win32 => Self::Win32,
-            SystemErrorDomainView::HResult => Self::HResult,
-        }
-    }
-}
-
-impl From<SystemErrorView> for SystemErrorDetail {
-    fn from(value: SystemErrorView) -> Self {
-        Self::new(value.domain.into(), value.code)
-    }
-}
-
-impl From<ClipboardClearResultView> for ClipboardClearResult {
-    fn from(result: ClipboardClearResultView) -> Self {
-        match result {
-            ClipboardClearResultView::Cleared => Self::Cleared,
-            ClipboardClearResultView::OwnerChanged => Self::OwnerChanged,
-            ClipboardClearResultView::Failed => Self::Failed,
-        }
-    }
-}
-
 impl From<CreatedKeyFileState> for CreatedKeyFileStateView {
     fn from(value: CreatedKeyFileState) -> Self {
         match value {
@@ -344,19 +212,7 @@ impl From<CreateDestinationView> for CreateDestination {
     }
 }
 
-impl From<SystemEventView> for SystemEvent {
-    fn from(event: SystemEventView) -> Self {
-        match event {
-            SystemEventView::ScreenLocked => Self::ScreenLocked,
-            SystemEventView::WillSleep => Self::WillSleep,
-            SystemEventView::DidWake => Self::DidWake,
-            SystemEventView::AppActivated => Self::AppActivated,
-            SystemEventView::AppDeactivated => Self::AppDeactivated,
-        }
-    }
-}
-
-fn map_reply_event(event: Event) -> Option<EventView> {
+pub(crate) fn map_reply_event(event: Event) -> Option<EventView> {
     Some(match event {
         Event::AccessChanged | Event::AutofillChanged | Event::WebTotpBindChanged => return None,
         Event::ConnectionsChanged => EventView::ConnectionsChanged,
@@ -423,31 +279,4 @@ fn map_reply_event(event: Event) -> Option<EventView> {
             error: error.into(),
         },
     })
-}
-
-impl From<Reply> for ReplyView {
-    fn from(reply: Reply) -> Self {
-        Self {
-            changed: reply.changed(),
-            effects: reply
-                .effects
-                .into_iter()
-                .map(Into::into)
-                .chain(
-                    reply
-                        .http_tasks
-                        .into_iter()
-                        .map(|task| EffectView::RunHttpTask {
-                            token: task.token,
-                            mutating: task.mutating,
-                        }),
-                )
-                .collect(),
-            events: reply
-                .events
-                .into_iter()
-                .filter_map(map_reply_event)
-                .collect(),
-        }
-    }
 }

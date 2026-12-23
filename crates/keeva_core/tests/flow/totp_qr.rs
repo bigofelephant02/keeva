@@ -184,7 +184,7 @@ fn assert_unchanged(f: &Fixture, session: &str, before: &draft::View, encrypted:
         "setup must preserve the entire draft and revision"
     );
     assert!(
-        f.platform.file_bytes(VAULT) == Some(encrypted),
+        f.platform.file_bytes(VAULT).as_deref() == Some(encrypted),
         "setup must not write the encrypted source"
     );
 }
@@ -269,7 +269,7 @@ fn c_02_all_sources_share_preview_confirmation_and_verified_save() {
                     };
                     let jpeg = image_bytes(qr_image(URI), ImageFormat::Jpeg);
                     f.platform.add_file(path, &jpeg, false);
-                    f.platform.next_open = Some(path.into());
+                    f.platform.set_next_open(Some(path));
                     let request = f
                         .core
                         .begin_draft_totp_pick_image(&session, &draft.revision)
@@ -301,7 +301,7 @@ fn c_02_all_sources_share_preview_confirmation_and_verified_save() {
                     preview(events)
                 }
                 TotpSetupSource::ClipboardImage => {
-                    f.platform.next_clipboard_image = Some(Ok(png(URI)));
+                    f.platform.set_next_clipboard_image(Ok(png(URI)));
                     let request = f
                         .core
                         .begin_draft_totp_clipboard_image(&session, &draft.revision)
@@ -309,7 +309,7 @@ fn c_02_all_sources_share_preview_confirmation_and_verified_save() {
                     let (events, resources) = drive(&mut f, request, 119_999);
                     assert!(resources.released.is_empty() && resources.discarded.is_empty());
                     assert!(
-                        f.platform.clipboard_image_requests == [(4096, IMAGE_BYTES)],
+                        f.platform.clipboard_image_requests() == [(4096, IMAGE_BYTES)],
                         "C-02 bounded clipboard image request"
                     );
                     preview(events)
@@ -370,7 +370,7 @@ fn c_02_all_sources_share_preview_confirmation_and_verified_save() {
                 "C-02 accepted confirmation retry is idempotent"
             );
             assert!(
-                f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+                f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
                 "C-02 confirmation is memory-only"
             );
             let request = f
@@ -385,7 +385,7 @@ fn c_02_all_sources_share_preview_confirmation_and_verified_save() {
                 "C-02 regular save requires verified readback"
             );
             assert!(f.core.resume_draft(&session).unwrap().is_none());
-            let saved = keeva_core::read(f.platform.file_bytes(VAULT).unwrap(), PASSWORD).unwrap();
+            let saved = keeva_core::read(&f.platform.file_bytes(VAULT).unwrap(), PASSWORD).unwrap();
             let original = keeva_core::read(&original, PASSWORD).unwrap();
             let before = original.iter_all_entries().next().unwrap();
             let after = saved.iter_all_entries().next().unwrap();
@@ -547,7 +547,7 @@ fn malformed_drop_revision_discards_handle_in_core() {
             assert_unchanged(&f, &session, &draft, &encrypted);
         } else {
             assert!(
-                f.platform.file_bytes(VAULT) == Some(encrypted.as_slice()),
+                f.platform.file_bytes(VAULT).as_deref() == Some(encrypted.as_slice()),
                 "stopped drop must not write the encrypted source"
             );
         }
@@ -694,12 +694,12 @@ fn c_03_cancel_choosing_reading_and_preview_preserves_all_draft_input() {
                     .core
                     .begin_draft_totp_pick_image(&session, &draft.revision)
                     .unwrap();
-                f.platform.next_open = Some(IMAGE.into());
+                f.platform.set_next_open(Some(IMAGE));
                 late = Some(execute(&mut f, only_effect(request)));
                 None
             }
             "reading" => {
-                f.platform.next_open = Some(IMAGE.into());
+                f.platform.set_next_open(Some(IMAGE));
                 let request = f
                     .core
                     .begin_draft_totp_pick_image(&session, &draft.revision)
@@ -798,7 +798,7 @@ fn c_03_decode_failures_keep_original_totp_fields_revision_and_image_resources()
         let draft = existing_draft(&f, &session);
         let original = Zeroizing::new(f.platform.file_bytes(VAULT).unwrap().to_vec());
         f.platform.add_file(IMAGE, &bytes, false);
-        f.platform.next_open = Some(IMAGE.into());
+        f.platform.set_next_open(Some(IMAGE));
         let request = f
             .core
             .begin_draft_totp_pick_image(&session, &draft.revision)
@@ -824,7 +824,7 @@ fn c_03_file_read_failure_preserves_draft_and_releases_reference_once() {
     let draft = existing_draft(&f, &session);
     let original = Zeroizing::new(f.platform.file_bytes(VAULT).unwrap().to_vec());
     f.platform.add_file(IMAGE, &png(URI), false);
-    f.platform.next_open = Some(IMAGE.into());
+    f.platform.set_next_open(Some(IMAGE));
     let request = f
         .core
         .begin_draft_totp_pick_image(&session, &draft.revision)
@@ -885,7 +885,7 @@ fn delayed_receipt(
     f.platform.add_file(IMAGE, &png(URI), false);
     match stage {
         ReceiptStage::Picker => {
-            f.platform.next_open = Some(IMAGE.into());
+            f.platform.set_next_open(Some(IMAGE));
             let reply = f
                 .core
                 .begin_draft_totp_pick_image(session, revision)
@@ -900,7 +900,7 @@ fn delayed_receipt(
             execute(f, only_effect(reply))
         }
         ReceiptStage::Read => {
-            f.platform.next_open = Some(IMAGE.into());
+            f.platform.set_next_open(Some(IMAGE));
             let reply = f
                 .core
                 .begin_draft_totp_pick_image(session, revision)
@@ -910,7 +910,7 @@ fn delayed_receipt(
             execute(f, only_effect(read))
         }
         ReceiptStage::Clipboard => {
-            f.platform.next_clipboard_image = Some(Ok(png(URI)));
+            f.platform.set_next_clipboard_image(Ok(png(URI)));
             let reply = f
                 .core
                 .begin_draft_totp_clipboard_image(session, revision)
@@ -956,7 +956,7 @@ fn c_04_late_picker_reference_read_and_clipboard_cannot_mutate_locked_or_switche
                 "C-04 old image reference released exactly once"
             );
             assert!(!f.platform.references().values().any(|path| path == IMAGE));
-            assert!(f.platform.file_bytes(VAULT) == Some(original.as_slice()));
+            assert!(f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()));
             if let Some((session, draft)) = new {
                 assert!(
                     f.core.resume_draft(&session).unwrap().as_ref() == Some(&draft),
@@ -1053,7 +1053,7 @@ fn c_05_cancelled_a_receipt_does_not_overwrite_or_cancel_b() {
         let a = delayed_receipt(&mut f, &session, &draft.revision, stage);
         let cancel = f.core.cancel_draft_totp_setup(&session);
         let (_, cleanup) = drive(&mut f, cancel, 0);
-        f.platform.next_clipboard_image = Some(Ok(png(OLD_URI)));
+        f.platform.set_next_clipboard_image(Ok(png(OLD_URI)));
         let b = f
             .core
             .begin_draft_totp_clipboard_image(&session, &draft.revision)
@@ -1116,7 +1116,7 @@ fn c_06_screen_maps_seven_outcomes_and_uses_exact_atomic_parameters() {
         let (mut f, session) = fixture(!success, true);
         let draft = existing_draft(&f, &session);
         let original = Zeroizing::new(f.platform.file_bytes(VAULT).unwrap().to_vec());
-        f.platform.next_screen_image = Some(result);
+        f.platform.set_next_screen_image(result);
         let request = f
             .core
             .begin_draft_totp_screen_capture(&session, &draft.revision, Some(41))
@@ -1135,7 +1135,7 @@ fn c_06_screen_maps_seven_outcomes_and_uses_exact_atomic_parameters() {
             "C-06 bounded one-frame request excludes application windows"
         );
         let (events, resources) = drive(&mut f, request, 119_999);
-        assert!(f.platform.screen_image_requests == [(Some(41), true, 2560, IMAGE_BYTES)]);
+        assert!(f.platform.screen_image_requests() == [(Some(41), true, 2560, IMAGE_BYTES)]);
         assert!(resources.released.is_empty() && resources.discarded.is_empty());
         assert_unchanged(&f, &session, &draft, &original);
         if let Some(error) = expected_error {
@@ -1174,7 +1174,7 @@ fn c_06_screen_maps_seven_outcomes_and_uses_exact_atomic_parameters() {
             );
             assert!(f.core.resume_draft(&session).unwrap().as_ref() == Some(&confirmed));
             assert!(
-                f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+                f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
                 "C-06 screen confirmation must not save the database"
             );
         }
@@ -1215,7 +1215,7 @@ fn c_17_sensitive_configuration_image_and_live_code_never_enter_debug_or_diagnos
     let (mut f, session) = fixture(false, true);
     assert!(f.core.set_diagnostic_logging_enabled(true));
     let draft = existing_draft(&f, &session);
-    f.platform.next_clipboard_image = Some(Ok(png(&uri)));
+    f.platform.set_next_clipboard_image(Ok(png(&uri)));
     let request = f
         .core
         .begin_draft_totp_clipboard_image(&session, &draft.revision)
@@ -1244,7 +1244,7 @@ fn c_17_sensitive_configuration_image_and_live_code_never_enter_debug_or_diagnos
     let cancel = f.core.cancel_draft_totp_setup(&session);
     drive(&mut f, cancel, 119_999);
 
-    f.platform.next_screen_image = Some(Ok(png(&uri)));
+    f.platform.set_next_screen_image(Ok(png(&uri)));
     let request = f
         .core
         .begin_draft_totp_screen_capture(&session, &draft.revision, Some(41))
@@ -1314,7 +1314,7 @@ fn c_17_sensitive_configuration_image_and_live_code_never_enter_debug_or_diagnos
         assert_no_sensitive_debug(&payload, SECRET, ACCOUNT, &uri, &live_code);
     }
 
-    f.platform.next_screen_image = Some(Ok(png(&invalid_uri)));
+    f.platform.set_next_screen_image(Ok(png(&invalid_uri)));
     let invalid = f
         .core
         .begin_draft_totp_screen_capture(&session, &draft.revision, Some(41))
@@ -1335,7 +1335,7 @@ fn c_17_sensitive_configuration_image_and_live_code_never_enter_debug_or_diagnos
     for payload in [format!("{events:?}"), format!("{events:#?}")] {
         assert_no_sensitive_debug(&payload, SECRET, ACCOUNT, &uri, &live_code);
     }
-    f.platform.next_clipboard_image = Some(Ok(png(&invalid_uri)));
+    f.platform.set_next_clipboard_image(Ok(png(&invalid_uri)));
     let invalid = f
         .core
         .begin_draft_totp_clipboard_image(&session, &draft.revision)
@@ -1375,7 +1375,7 @@ fn c_18_concurrent_image_receipt_and_lock_cannot_restore_an_unlocked_candidate()
     let (mut f, session) = fixture(true, true);
     let draft = existing_draft(&f, &session);
     let original = Zeroizing::new(f.platform.file_bytes(VAULT).unwrap().to_vec());
-    f.platform.next_clipboard_image = Some(Ok(png(URI)));
+    f.platform.set_next_clipboard_image(Ok(png(URI)));
     let request = f
         .core
         .begin_draft_totp_clipboard_image(&session, &draft.revision)
@@ -1428,7 +1428,7 @@ fn c_18_concurrent_image_receipt_and_lock_cannot_restore_an_unlocked_candidate()
     );
     drive(&mut f, late, 120_000);
     assert!(
-        f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+        f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
         "C-18 locking never saves candidate data"
     );
 }
@@ -1438,7 +1438,7 @@ fn mobile_photo_and_camera_capture_decode_preview_map_errors_and_revoke_on_lock(
     let (mut f, session) = fixture(false, true);
     let draft = existing_draft(&f, &session);
 
-    f.platform.next_photo_image = Some(Ok(png(URI)));
+    f.platform.set_next_photo_image(Ok(png(URI)));
     let photo = f
         .core
         .begin_draft_totp_photo_image(&session, &draft.revision)
@@ -1449,7 +1449,8 @@ fn mobile_photo_and_camera_capture_decode_preview_map_errors_and_revoke_on_lock(
     assert_eq!(picked.digits, 8);
     assert_eq!(picked.period, 60);
 
-    f.platform.next_photo_image = Some(Err(ImageReadError::Cancelled));
+    f.platform
+        .set_next_photo_image(Err(ImageReadError::Cancelled));
     let cancelled = f
         .core
         .begin_draft_totp_photo_image(&session, &draft.revision)
@@ -1476,7 +1477,7 @@ fn mobile_photo_and_camera_capture_decode_preview_map_errors_and_revoke_on_lock(
             TotpSetupError::ScreenUnavailable,
         ),
     ] {
-        f.platform.next_camera_image = Some(Err(err));
+        f.platform.set_next_camera_image(Err(err));
         let failed = f
             .core
             .begin_draft_totp_camera_image(&session, &draft.revision)
@@ -1485,7 +1486,7 @@ fn mobile_photo_and_camera_capture_decode_preview_map_errors_and_revoke_on_lock(
         assert_failed(&events, TotpSetupSource::CameraImage, expected);
     }
 
-    f.platform.next_camera_image = Some(Ok(png(URI)));
+    f.platform.set_next_camera_image(Ok(png(URI)));
     let camera = f
         .core
         .begin_draft_totp_camera_image(&session, &draft.revision)
@@ -1506,12 +1507,12 @@ fn mobile_photo_and_camera_capture_decode_preview_map_errors_and_revoke_on_lock(
 #[test]
 fn totp_pick_and_drop_with_missing_display_name_decodes_valid_png_and_rejects_nonimage_by_bytes() {
     let (mut f, session) = fixture(false, true);
-    f.platform.omit_display_name = true;
+    f.platform.set_omit_display_name(true);
     let draft = new_draft(&f, &session);
 
     // Valid PNG without OS display_name succeeds via magic-byte check + qr::decode.
     f.platform.add_file("/syn/opaque-qr.png", &png(URI), false);
-    f.platform.next_open = Some("/syn/opaque-qr.png".into());
+    f.platform.set_next_open(Some("/syn/opaque-qr.png"));
     let pick_ok = f
         .core
         .begin_draft_totp_pick_image(&session, &draft.revision)

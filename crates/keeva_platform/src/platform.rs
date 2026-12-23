@@ -1,109 +1,116 @@
 use crate::{
     BiometricMethod, ClipboardClearResult, CreatedFile, Effect, FileError, FileIdentity, FileRead,
-    FileSelection, ImageReadError, KeychainError, KeychainPolicy, Outcome, SaveGrant, StatusItem,
-    SystemErrorDetail, WebAuthError,
+    FileSelection, ImageReadError, KeychainError, KeychainPolicy, KeychainPromptKind, Outcome,
+    PlatformFailure, PlatformResult, SaveGrant, StatusItem, SystemErrorDetail, WebAuthError,
 };
 use std::collections::VecDeque;
 use zeroize::Zeroizing;
 
 /// Atomic OS operations. Implementations report facts without business rules.
-pub trait Platform {
-    fn pick_open_file(&mut self, extensions: &[String])
-    -> Result<Option<FileSelection>, FileError>;
+pub trait Platform: Send + Sync {
+    fn pick_open_file(
+        &self,
+        extensions: &[String],
+    ) -> PlatformResult<Option<FileSelection>, FileError>;
     fn pick_save_file(
-        &mut self,
+        &self,
         suggested_name: &str,
         extensions: &[String],
-    ) -> Result<Option<SaveGrant>, FileError>;
-    fn local_ipc_listen(&mut self, endpoint: &str) -> Result<(), FileError>;
-    fn local_ipc_stop(&mut self, endpoint: &str) -> Result<(), FileError>;
-    fn local_ipc_send(&mut self, connection_id: &str, bytes: &[u8]) -> Result<(), FileError>;
-    fn local_ipc_close(&mut self, connection_id: &str) -> Result<(), FileError>;
-    fn application_support_directory(&mut self) -> Result<String, FileError>;
-    fn create_reference(&mut self, handle: &str) -> Result<FileSelection, FileError>;
-    fn release_reference(&mut self, reference: &str);
-    fn discard_handle(&mut self, handle: &str);
-    fn read_file(&mut self, reference: &str, max_bytes: u64) -> Result<FileRead, FileError>;
+    ) -> PlatformResult<Option<SaveGrant>, FileError>;
+    fn application_support_directory(&self) -> PlatformResult<String, FileError>;
+    fn create_reference(&self, handle: &str) -> PlatformResult<FileSelection, FileError>;
+    fn release_reference(&self, reference: &str);
+    fn discard_handle(&self, handle: &str);
+    fn read_file(&self, reference: &str, max_bytes: u64) -> PlatformResult<FileRead, FileError>;
     fn atomic_replace(
-        &mut self,
+        &self,
         reference: &str,
         bytes: &[u8],
-    ) -> Result<Option<FileIdentity>, FileError>;
-    fn write_new_file(&mut self, grant: &str, bytes: &[u8]) -> Result<CreatedFile, FileError>;
-    fn discard_save_grant(&mut self, grant: &str);
+    ) -> PlatformResult<Option<FileIdentity>, FileError>;
+    fn write_new_file(&self, grant: &str, bytes: &[u8]) -> PlatformResult<CreatedFile, FileError>;
+    fn discard_save_grant(&self, grant: &str);
     fn keychain_put(
-        &mut self,
+        &self,
         account: &str,
         bytes: &[u8],
         policy: KeychainPolicy,
-    ) -> Result<(), KeychainError>;
+        prompt: Option<KeychainPromptKind>,
+    ) -> PlatformResult<(), KeychainError>;
     fn keychain_get(
-        &mut self,
+        &self,
         account: &str,
         interactive: bool,
-    ) -> Result<Zeroizing<Vec<u8>>, KeychainError>;
-    fn keychain_delete(&mut self, account: &str) -> Result<(), KeychainError>;
-    fn keychain_list(&mut self) -> Result<Vec<String>, KeychainError>;
-    fn biometric_capability(&mut self) -> Option<BiometricMethod>;
-    fn clipboard_write(&mut self, text: &str, concealed: bool) -> Option<String>;
-    fn clipboard_clear_if_token(&mut self, clipboard_token: &str) -> ClipboardClearResult;
+        prompt: Option<KeychainPromptKind>,
+    ) -> PlatformResult<Zeroizing<Vec<u8>>, KeychainError>;
+    fn keychain_delete(&self, account: &str) -> PlatformResult<(), KeychainError>;
+    fn keychain_list(&self) -> PlatformResult<Vec<String>, KeychainError>;
+    fn biometric_capability(&self) -> Option<BiometricMethod>;
+    fn clipboard_write(&self, text: &str, concealed: bool) -> Option<String>;
+    fn clipboard_clear_if_token(
+        &self,
+        clipboard_token: &str,
+    ) -> (ClipboardClearResult, Option<SystemErrorDetail>);
     /// Reads one clipboard image as PNG within the supplied size bounds.
     fn clipboard_read_image(
-        &mut self,
+        &self,
         max_edge_px: u32,
         max_bytes: u64,
-    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError>;
+    ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError>;
     /// Captures one display frame as grayscale PNG within the supplied size bounds.
     fn capture_screen_image(
-        &mut self,
+        &self,
         display_id: Option<u32>,
         exclude_self: bool,
         max_edge_px: u32,
         max_bytes: u64,
-    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError>;
+    ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError>;
     /// Picks one photo from the system photo library as PNG within the supplied size bounds.
     fn pick_photo_image(
-        &mut self,
+        &self,
         max_edge_px: u32,
         max_bytes: u64,
-    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError>;
+    ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError>;
     /// Captures one camera frame as grayscale PNG within the supplied size bounds.
     fn capture_camera_image(
-        &mut self,
+        &self,
         max_edge_px: u32,
         max_bytes: u64,
-    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError>;
-    fn set_status_item(&mut self, item: Option<&StatusItem>);
-    fn activate_window(&mut self);
-    fn hide_window(&mut self);
-    fn request_application_termination(&mut self);
-    fn open_url(&mut self, url: &str) -> bool;
+    ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError>;
+    fn set_status_item(&self, item: Option<&StatusItem>);
+    fn activate_window(&self);
+    fn hide_window(&self);
+    fn open_settings_window(&self, argument: Option<&str>);
+    fn close_secondary_windows(&self);
+    fn request_application_termination(&self);
+    fn open_url(&self, url: &str) -> bool;
     fn open_web_auth(
-        &mut self,
+        &self,
         auth_url: &str,
         callback_scheme: &str,
-    ) -> Result<Zeroizing<String>, WebAuthError>;
-    fn reveal_in_file_manager(&mut self, reference: &str);
-    /// Returns and clears any whitelisted OS error detail from the most recent failed operation.
-    fn take_system_error(&mut self) -> Option<SystemErrorDetail> {
-        None
-    }
+    ) -> PlatformResult<Zeroizing<String>, WebAuthError>;
+    fn reveal_in_file_manager(&self, reference: &str);
 }
 
 enum DispatchResult {
-    Receipt(Outcome, bool),
+    Receipt(Outcome),
     Immediate(Option<u64>),
 }
 
 fn result_dispatch<T, E>(
-    result: Result<T, E>,
+    result: PlatformResult<T, E>,
     build: impl FnOnce(Result<T, E>) -> Outcome,
 ) -> DispatchResult {
-    let failed = result.is_err();
-    DispatchResult::Receipt(build(result), failed)
+    let (result, detail) = match result {
+        Ok(value) => (Ok(value), None),
+        Err(PlatformFailure {
+            error,
+            system_error,
+        }) => (Err(error), system_error),
+    };
+    DispatchResult::Receipt(build(result).with_system_error(detail))
 }
 
-fn execute_file_effect(platform: &mut impl Platform, effect: Effect) -> DispatchResult {
+fn execute_file_effect(platform: &dyn Platform, effect: Effect) -> DispatchResult {
     match effect {
         Effect::PickOpenFile { token, extensions } => {
             result_dispatch(platform.pick_open_file(&extensions), |result| {
@@ -160,49 +167,54 @@ fn execute_file_effect(platform: &mut impl Platform, effect: Effect) -> Dispatch
     }
 }
 
-fn execute_keychain_auth_and_ipc_effect(
-    platform: &mut impl Platform,
-    effect: Effect,
-) -> DispatchResult {
+fn execute_keychain_and_runtime_effect(platform: &dyn Platform, effect: Effect) -> DispatchResult {
     match effect {
-        Effect::LocalIpcListen { token, endpoint } => {
-            result_dispatch(platform.local_ipc_listen(&endpoint), |result| {
-                Outcome::LocalIpcListening { token, result }
+        Effect::LocalIpcListen { token, .. } => {
+            DispatchResult::Receipt(Outcome::LocalIpcListening {
+                token,
+                result: Err(FileError::Unsupported),
             })
         }
-        Effect::LocalIpcStop { token, endpoint } => {
-            result_dispatch(platform.local_ipc_stop(&endpoint), |result| {
-                Outcome::LocalIpcStopped { token, result }
-            })
-        }
-        Effect::LocalIpcSend {
+        Effect::LocalIpcStop { token, .. } => DispatchResult::Receipt(Outcome::LocalIpcStopped {
             token,
-            connection_id,
-            bytes,
-        } => result_dispatch(platform.local_ipc_send(&connection_id, &bytes), |result| {
-            Outcome::LocalIpcSent { token, result }
+            result: Err(FileError::Unsupported),
         }),
-        Effect::LocalIpcClose {
+        Effect::LocalIpcSend { token, .. } => DispatchResult::Receipt(Outcome::LocalIpcSent {
             token,
-            connection_id,
-        } => result_dispatch(platform.local_ipc_close(&connection_id), |result| {
-            Outcome::LocalIpcClosed { token, result }
+            result: Err(FileError::Unsupported),
+        }),
+        Effect::LocalIpcClose { token, .. } => DispatchResult::Receipt(Outcome::LocalIpcClosed {
+            token,
+            result: Err(FileError::Unsupported),
         }),
         Effect::KeychainPut {
             token,
             account,
             policy,
             bytes,
-        } => result_dispatch(platform.keychain_put(&account, &bytes, policy), |result| {
-            Outcome::KeychainStored { token, result }
-        }),
+        } => {
+            let prompt = match policy {
+                KeychainPolicy::BiometryCurrentSet | KeychainPolicy::WindowsHello => {
+                    Some(KeychainPromptKind::Enroll)
+                }
+                KeychainPolicy::WhenUnlockedThisDeviceOnly => None,
+            };
+            result_dispatch(
+                platform.keychain_put(&account, &bytes, policy, prompt),
+                |result| Outcome::KeychainStored { token, result },
+            )
+        }
         Effect::KeychainGet {
             token,
             account,
             interactive,
-        } => result_dispatch(platform.keychain_get(&account, interactive), |result| {
-            Outcome::KeychainRead { token, result }
-        }),
+        } => {
+            let prompt = interactive.then_some(KeychainPromptKind::Access);
+            result_dispatch(
+                platform.keychain_get(&account, interactive, prompt),
+                |result| Outcome::KeychainRead { token, result },
+            )
+        }
         Effect::KeychainDelete { token, account } => {
             result_dispatch(platform.keychain_delete(&account), |result| {
                 Outcome::KeychainDeleted { token, result }
@@ -211,41 +223,36 @@ fn execute_keychain_auth_and_ipc_effect(
         Effect::KeychainList { token } => result_dispatch(platform.keychain_list(), |result| {
             Outcome::KeychainListed { token, result }
         }),
-        Effect::BiometricCapability { token } => DispatchResult::Receipt(
-            Outcome::BiometricCapability {
+        Effect::BiometricCapability { token } => {
+            DispatchResult::Receipt(Outcome::BiometricCapability {
                 token,
                 method: platform.biometric_capability(),
-            },
-            false,
-        ),
-        _ => unreachable!("non-keychain/auth/ipc effect routed to keychain/auth/ipc dispatcher"),
+            })
+        }
+        _ => unreachable!("non-keychain/runtime effect routed to keychain/runtime dispatcher"),
     }
 }
 
-fn execute_clipboard_and_image_effect(
-    platform: &mut impl Platform,
-    effect: Effect,
-) -> DispatchResult {
+fn execute_clipboard_and_image_effect(platform: &dyn Platform, effect: Effect) -> DispatchResult {
     match effect {
         Effect::ClipboardWrite {
             token,
             text,
             concealed,
-        } => DispatchResult::Receipt(
-            Outcome::ClipboardWritten {
-                token,
-                clipboard_token: platform.clipboard_write(&text, concealed),
-            },
-            false,
-        ),
+        } => DispatchResult::Receipt(Outcome::ClipboardWritten {
+            token,
+            clipboard_token: platform.clipboard_write(&text, concealed),
+        }),
         Effect::ClipboardClearIfToken {
             token,
             clipboard_token,
         } => {
-            let result = platform.clipboard_clear_if_token(&clipboard_token);
+            let (result, system_error) = platform.clipboard_clear_if_token(&clipboard_token);
+            let detail = (result == ClipboardClearResult::Failed)
+                .then_some(system_error)
+                .flatten();
             DispatchResult::Receipt(
-                Outcome::ClipboardCleared { token, result },
-                result == ClipboardClearResult::Failed,
+                Outcome::ClipboardCleared { token, result }.with_system_error(detail),
             )
         }
         Effect::ClipboardReadImage {
@@ -286,18 +293,12 @@ fn execute_clipboard_and_image_effect(
     }
 }
 
-fn execute_external_and_window_effect(
-    platform: &mut impl Platform,
-    effect: Effect,
-) -> DispatchResult {
+fn execute_external_and_window_effect(platform: &dyn Platform, effect: Effect) -> DispatchResult {
     match effect {
-        Effect::OpenUrl { token, url } => DispatchResult::Receipt(
-            Outcome::UrlOpened {
-                token,
-                opened: platform.open_url(&url),
-            },
-            false,
-        ),
+        Effect::OpenUrl { token, url } => DispatchResult::Receipt(Outcome::UrlOpened {
+            token,
+            opened: platform.open_url(&url),
+        }),
         Effect::OpenWebAuth {
             token,
             auth_url,
@@ -331,11 +332,7 @@ fn execute_external_and_window_effect(
     }
 }
 
-pub fn execute_effect(
-    platform: &mut impl Platform,
-    effect: Effect,
-) -> (Option<Outcome>, Option<u64>) {
-    let _ = platform.take_system_error();
+pub fn execute_effect(platform: &dyn Platform, effect: Effect) -> (Option<Outcome>, Option<u64>) {
     let dispatched = match effect {
         Effect::PickOpenFile { .. }
         | Effect::PickSaveFile { .. }
@@ -355,7 +352,7 @@ pub fn execute_effect(
         | Effect::KeychainDelete { .. }
         | Effect::KeychainList { .. }
         | Effect::BiometricCapability { .. } => {
-            execute_keychain_auth_and_ipc_effect(platform, effect)
+            execute_keychain_and_runtime_effect(platform, effect)
         }
         Effect::ClipboardWrite { .. }
         | Effect::ClipboardClearIfToken { .. }
@@ -374,21 +371,14 @@ pub fn execute_effect(
     };
     match dispatched {
         DispatchResult::Immediate(wake) => (None, wake),
-        DispatchResult::Receipt(outcome, failed) => {
-            let detail = if failed {
-                platform.take_system_error()
-            } else {
-                None
-            };
-            (Some(outcome.with_system_error(detail)), None)
-        }
+        DispatchResult::Receipt(outcome) => (Some(outcome), None),
     }
 }
 
 /// Runs queued effects in FIFO order until none remain, returning all events and
-/// the latest requested wake deadline.
+/// the earliest requested wake deadline.
 pub fn drive_effects<E, F>(
-    platform: &mut impl Platform,
+    platform: &dyn Platform,
     initial_effects: Vec<Effect>,
     mut on_outcome: F,
 ) -> (Vec<E>, Option<u64>)
@@ -396,12 +386,12 @@ where
     F: FnMut(Outcome) -> (Vec<Effect>, Vec<E>),
 {
     let mut events = Vec::new();
-    let mut wake = None;
+    let mut wake: Option<u64> = None;
     let mut queue = VecDeque::from(initial_effects);
     while let Some(effect) = queue.pop_front() {
         let (outcome, next_wake) = execute_effect(platform, effect);
-        if next_wake.is_some() {
-            wake = next_wake;
+        if let Some(next_wake) = next_wake {
+            wake = Some(wake.map_or(next_wake, |prev| prev.min(next_wake)));
         }
         if let Some(outcome) = outcome {
             let (more_effects, more_events) = on_outcome(outcome);
@@ -416,154 +406,169 @@ where
 mod tests {
     use super::*;
     use crate::SystemErrorDomain;
+    use std::sync::Mutex;
 
     #[derive(Default)]
-    struct RecordingPlatform {
-        keychain_calls: Vec<(String, bool)>,
+    struct RecordingState {
+        keychain_calls: Vec<(String, bool, Option<KeychainPromptKind>)>,
         released: Vec<String>,
         last_clipboard: Option<(String, bool)>,
         window_visible: bool,
-        system_error: Option<SystemErrorDetail>,
+    }
+
+    #[derive(Default)]
+    struct RecordingPlatform {
+        state: Mutex<RecordingState>,
     }
 
     impl Platform for RecordingPlatform {
-        fn pick_open_file(&mut self, _: &[String]) -> Result<Option<FileSelection>, FileError> {
+        fn pick_open_file(&self, _: &[String]) -> PlatformResult<Option<FileSelection>, FileError> {
             Ok(None)
         }
         fn pick_save_file(
-            &mut self,
+            &self,
             _: &str,
             _: &[String],
-        ) -> Result<Option<SaveGrant>, FileError> {
+        ) -> PlatformResult<Option<SaveGrant>, FileError> {
             Ok(None)
         }
-        fn local_ipc_listen(&mut self, _: &str) -> Result<(), FileError> {
-            Ok(())
-        }
-        fn local_ipc_stop(&mut self, _: &str) -> Result<(), FileError> {
-            Ok(())
-        }
-        fn local_ipc_send(&mut self, _: &str, _: &[u8]) -> Result<(), FileError> {
-            Ok(())
-        }
-        fn local_ipc_close(&mut self, _: &str) -> Result<(), FileError> {
-            Ok(())
-        }
-        fn application_support_directory(&mut self) -> Result<String, FileError> {
+        fn application_support_directory(&self) -> PlatformResult<String, FileError> {
             Ok("/synthetic".into())
         }
-        fn create_reference(&mut self, _: &str) -> Result<FileSelection, FileError> {
-            Err(FileError::InvalidReference)
+        fn create_reference(&self, _: &str) -> PlatformResult<FileSelection, FileError> {
+            Err(PlatformFailure::new(FileError::InvalidReference))
         }
-        fn release_reference(&mut self, reference: &str) {
-            self.released.push(reference.to_owned());
+        fn release_reference(&self, reference: &str) {
+            self.state
+                .lock()
+                .unwrap()
+                .released
+                .push(reference.to_owned());
         }
-        fn discard_handle(&mut self, _: &str) {}
-        fn read_file(&mut self, _: &str, _: u64) -> Result<FileRead, FileError> {
-            Err(FileError::NotFound)
+        fn discard_handle(&self, _: &str) {}
+        fn read_file(&self, _: &str, _: u64) -> PlatformResult<FileRead, FileError> {
+            Err(PlatformFailure::new(FileError::NotFound))
         }
-        fn atomic_replace(&mut self, _: &str, _: &[u8]) -> Result<Option<FileIdentity>, FileError> {
-            Err(FileError::NotFound)
+        fn atomic_replace(
+            &self,
+            _: &str,
+            _: &[u8],
+        ) -> PlatformResult<Option<FileIdentity>, FileError> {
+            Err(PlatformFailure::new(FileError::NotFound))
         }
-        fn write_new_file(&mut self, _: &str, _: &[u8]) -> Result<CreatedFile, FileError> {
-            Err(FileError::InvalidReference)
+        fn write_new_file(&self, _: &str, _: &[u8]) -> PlatformResult<CreatedFile, FileError> {
+            Err(PlatformFailure::new(FileError::InvalidReference))
         }
-        fn discard_save_grant(&mut self, _: &str) {}
+        fn discard_save_grant(&self, _: &str) {}
         fn keychain_put(
-            &mut self,
+            &self,
             _: &str,
             _: &[u8],
             _: KeychainPolicy,
-        ) -> Result<(), KeychainError> {
+            _: Option<KeychainPromptKind>,
+        ) -> PlatformResult<(), KeychainError> {
             Ok(())
         }
         fn keychain_get(
-            &mut self,
+            &self,
             account: &str,
             interactive: bool,
-        ) -> Result<Zeroizing<Vec<u8>>, KeychainError> {
-            self.keychain_calls.push((account.to_owned(), interactive));
+            prompt: Option<KeychainPromptKind>,
+        ) -> PlatformResult<Zeroizing<Vec<u8>>, KeychainError> {
+            self.state.lock().unwrap().keychain_calls.push((
+                account.to_owned(),
+                interactive,
+                prompt,
+            ));
             if interactive {
                 Ok(Zeroizing::new(b"secret-material".to_vec()))
             } else {
-                self.system_error = Some(SystemErrorDetail::new(
-                    SystemErrorDomain::LocalAuthentication,
-                    -25300,
-                ));
-                Err(KeychainError::NotFound)
+                Err(PlatformFailure::with_system_error(
+                    KeychainError::NotFound,
+                    Some(SystemErrorDetail::new(
+                        SystemErrorDomain::LocalAuthentication,
+                        -25300,
+                    )),
+                ))
             }
         }
-        fn keychain_delete(&mut self, _: &str) -> Result<(), KeychainError> {
+        fn keychain_delete(&self, _: &str) -> PlatformResult<(), KeychainError> {
             Ok(())
         }
-        fn keychain_list(&mut self) -> Result<Vec<String>, KeychainError> {
+        fn keychain_list(&self) -> PlatformResult<Vec<String>, KeychainError> {
             Ok(Vec::new())
         }
-        fn biometric_capability(&mut self) -> Option<BiometricMethod> {
+        fn biometric_capability(&self) -> Option<BiometricMethod> {
             Some(BiometricMethod::TouchId)
         }
-        fn clipboard_write(&mut self, text: &str, concealed: bool) -> Option<String> {
-            self.last_clipboard = Some((text.to_owned(), concealed));
+        fn clipboard_write(&self, text: &str, concealed: bool) -> Option<String> {
+            self.state.lock().unwrap().last_clipboard = Some((text.to_owned(), concealed));
             Some("clip-1".into())
         }
-        fn clipboard_clear_if_token(&mut self, _: &str) -> ClipboardClearResult {
-            ClipboardClearResult::Cleared
+        fn clipboard_clear_if_token(
+            &self,
+            _: &str,
+        ) -> (ClipboardClearResult, Option<SystemErrorDetail>) {
+            (ClipboardClearResult::Cleared, None)
         }
         fn clipboard_read_image(
-            &mut self,
+            &self,
             _: u32,
             _: u64,
-        ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
-            Err(ImageReadError::Empty)
+        ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError> {
+            Err(PlatformFailure::new(ImageReadError::Empty))
         }
         fn capture_screen_image(
-            &mut self,
+            &self,
             _: Option<u32>,
             _: bool,
             _: u32,
             _: u64,
-        ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
-            Err(ImageReadError::Unavailable)
+        ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError> {
+            Err(PlatformFailure::new(ImageReadError::Unavailable))
         }
         fn pick_photo_image(
-            &mut self,
+            &self,
             _: u32,
             _: u64,
-        ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
-            Err(ImageReadError::Cancelled)
+        ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError> {
+            Err(PlatformFailure::new(ImageReadError::Cancelled))
         }
         fn capture_camera_image(
-            &mut self,
+            &self,
             _: u32,
             _: u64,
-        ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
-            Err(ImageReadError::Unavailable)
+        ) -> PlatformResult<Zeroizing<Vec<u8>>, ImageReadError> {
+            Err(PlatformFailure::new(ImageReadError::Unavailable))
         }
-        fn set_status_item(&mut self, _: Option<&StatusItem>) {}
-        fn activate_window(&mut self) {
-            self.window_visible = true;
+        fn set_status_item(&self, _: Option<&StatusItem>) {}
+        fn activate_window(&self) {
+            self.state.lock().unwrap().window_visible = true;
         }
-        fn hide_window(&mut self) {
-            self.window_visible = false;
+        fn hide_window(&self) {
+            self.state.lock().unwrap().window_visible = false;
         }
-        fn request_application_termination(&mut self) {}
-        fn open_url(&mut self, _: &str) -> bool {
+        fn open_settings_window(&self, _: Option<&str>) {}
+        fn close_secondary_windows(&self) {}
+        fn request_application_termination(&self) {}
+        fn open_url(&self, _: &str) -> bool {
             true
         }
-        fn open_web_auth(&mut self, _: &str, _: &str) -> Result<Zeroizing<String>, WebAuthError> {
-            Err(WebAuthError::Unsupported)
+        fn open_web_auth(
+            &self,
+            _: &str,
+            _: &str,
+        ) -> PlatformResult<Zeroizing<String>, WebAuthError> {
+            Err(PlatformFailure::new(WebAuthError::Unsupported))
         }
-        fn reveal_in_file_manager(&mut self, _: &str) {}
-        fn take_system_error(&mut self) -> Option<SystemErrorDetail> {
-            self.system_error.take()
-        }
+        fn reveal_in_file_manager(&self, _: &str) {}
     }
 
     #[test]
-    fn keychain_get_forwards_interactive_flag_across_dispatch_domains() {
-        let mut platform = RecordingPlatform::default();
+    fn keychain_get_forwards_interactive_flag_and_prompt_kind_across_dispatch_domains() {
+        let platform = RecordingPlatform::default();
         let (interactive_out, wake) = execute_effect(
-            &mut platform,
+            &platform,
             Effect::KeychainGet {
                 token: 1,
                 account: "quick-account".into(),
@@ -580,7 +585,7 @@ mod tests {
         ));
 
         let (silent_out, _) = execute_effect(
-            &mut platform,
+            &platform,
             Effect::KeychainGet {
                 token: 2,
                 account: "remote-account".into(),
@@ -596,28 +601,32 @@ mod tests {
                 && detail == SystemErrorDetail::new(SystemErrorDomain::LocalAuthentication, -25300)
         ));
         assert_eq!(
-            platform.keychain_calls,
+            platform.state.lock().unwrap().keychain_calls,
             vec![
-                ("quick-account".into(), true),
-                ("remote-account".into(), false),
+                (
+                    "quick-account".into(),
+                    true,
+                    Some(KeychainPromptKind::Access)
+                ),
+                ("remote-account".into(), false, None),
             ]
         );
 
-        let (none_out, wake_at) = execute_effect(&mut platform, Effect::WakeAt { at_ms: 99 });
+        let (none_out, wake_at) = execute_effect(&platform, Effect::WakeAt { at_ms: 99 });
         assert!(none_out.is_none());
         assert_eq!(wake_at, Some(99));
 
         let (rel_out, rel_wake) = execute_effect(
-            &mut platform,
+            &platform,
             Effect::ReleaseReference {
                 reference: "ref-1".into(),
             },
         );
         assert!(rel_out.is_none() && rel_wake.is_none());
-        assert_eq!(platform.released, vec!["ref-1"]);
+        assert_eq!(platform.state.lock().unwrap().released, vec!["ref-1"]);
 
         let (clip_out, _) = execute_effect(
-            &mut platform,
+            &platform,
             Effect::ClipboardWrite {
                 token: 3,
                 text: Zeroizing::new("synthetic".into()),
@@ -628,10 +637,28 @@ mod tests {
             clip_out,
             Some(Outcome::ClipboardWritten { token: 3, .. })
         ));
-        assert_eq!(platform.last_clipboard, Some(("synthetic".into(), true)));
+        assert_eq!(
+            platform.state.lock().unwrap().last_clipboard,
+            Some(("synthetic".into(), true))
+        );
 
-        let (win_out, _) = execute_effect(&mut platform, Effect::ActivateWindow);
+        let (win_out, _) = execute_effect(&platform, Effect::ActivateWindow);
         assert!(win_out.is_none());
-        assert!(platform.window_visible);
+        assert!(platform.state.lock().unwrap().window_visible);
+    }
+
+    #[test]
+    fn drive_effects_keeps_minimum_wake_deadline() {
+        let platform = RecordingPlatform::default();
+        let (_, wake) = drive_effects::<(), _>(
+            &platform,
+            vec![
+                Effect::WakeAt { at_ms: 250 },
+                Effect::WakeAt { at_ms: 80 },
+                Effect::WakeAt { at_ms: 500 },
+            ],
+            |_| (Vec::new(), Vec::new()),
+        );
+        assert_eq!(wake, Some(80));
     }
 }

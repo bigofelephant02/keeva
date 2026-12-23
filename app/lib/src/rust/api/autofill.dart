@@ -4,13 +4,13 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
@@ -24,48 +24,22 @@ part 'autofill.freezed.dart';
 AutofillView autofillView() =>
     RustLib.instance.api.crateApiAutofillAutofillView();
 
-Future<ReplyView> autofillSetEnabled({required bool enabled}) =>
+Future<CommandResultView> autofillSetEnabled({required bool enabled}) =>
     RustLib.instance.api.crateApiAutofillAutofillSetEnabled(enabled: enabled);
 
-ReplyView autofillDecidePairing({required String id, required bool approved}) =>
-    RustLib.instance.api.crateApiAutofillAutofillDecidePairing(
-      id: id,
-      approved: approved,
-    );
+CommandResultView autofillDecidePairing({
+  required String id,
+  required bool approved,
+}) => RustLib.instance.api.crateApiAutofillAutofillDecidePairing(
+  id: id,
+  approved: approved,
+);
 
-Future<ReplyView> autofillRevokeClient({required String id}) =>
+Future<CommandResultView> autofillRevokeClient({required String id}) =>
     RustLib.instance.api.crateApiAutofillAutofillRevokeClient(id: id);
 
-ReplyView autofillSyncAppearance() =>
+CommandResultView autofillSyncAppearance() =>
     RustLib.instance.api.crateApiAutofillAutofillSyncAppearance();
-
-ReplyView autofillLocalConnected({
-  required String connectionId,
-  required String peer,
-  required BigInt nowMs,
-}) => RustLib.instance.api.crateApiAutofillAutofillLocalConnected(
-  connectionId: connectionId,
-  peer: peer,
-  nowMs: nowMs,
-);
-
-Future<ReplyView> autofillLocalMessage({
-  required String connectionId,
-  required List<int> bytes,
-  required BigInt nowMs,
-}) => RustLib.instance.api.crateApiAutofillAutofillLocalMessage(
-  connectionId: connectionId,
-  bytes: bytes,
-  nowMs: nowMs,
-);
-
-ReplyView autofillLocalDisconnected({
-  required String connectionId,
-  required BigInt nowMs,
-}) => RustLib.instance.api.crateApiAutofillAutofillLocalDisconnected(
-  connectionId: connectionId,
-  nowMs: nowMs,
-);
 
 WebTotpBindView? autofillWebTotpBindView() =>
     RustLib.instance.api.crateApiAutofillAutofillWebTotpBindView();
@@ -75,21 +49,21 @@ bool autofillCanSaveWebTotpBind({required WebTotpBindConfirmInput input}) =>
       input: input,
     );
 
-ReplyView autofillConfirmWebTotpBind({
+CommandResultView autofillConfirmWebTotpBind({
   required WebTotpBindConfirmInput input,
 }) => RustLib.instance.api.crateApiAutofillAutofillConfirmWebTotpBind(
   input: input,
 );
 
-ReplyView autofillCancelWebTotpBind({required String bindId}) => RustLib
+CommandResultView autofillCancelWebTotpBind({required String bindId}) => RustLib
     .instance
     .api
     .crateApiAutofillAutofillCancelWebTotpBind(bindId: bindId);
 
-ReplyView autofillDismissWebTotpBind({required String bindId}) => RustLib
-    .instance
-    .api
-    .crateApiAutofillAutofillDismissWebTotpBind(bindId: bindId);
+CommandResultView autofillDismissWebTotpBind({required String bindId}) =>
+    RustLib.instance.api.crateApiAutofillAutofillDismissWebTotpBind(
+      bindId: bindId,
+    );
 
 SystemAutofillQueryResultView systemAutofillQuery({
   required SystemAutofillQueryView query,

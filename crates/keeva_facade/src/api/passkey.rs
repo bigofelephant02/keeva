@@ -9,7 +9,8 @@ use keeva_core::{
     PasskeySessionError,
 };
 
-use super::session::{ReplyView, core};
+use super::session::core;
+use super::ui::{CommandResultView, dispatch_reply};
 
 fn decode_b64url_32(input: &str) -> Option<[u8; 32]> {
     let bytes = input.as_bytes();
@@ -486,13 +487,13 @@ pub fn autofill_web_passkey_create_view() -> Option<WebPasskeyCreateView> {
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn autofill_confirm_web_passkey_create(input: PasskeyCreateConfirmInput) -> ReplyView {
-    core().confirm_web_passkey_create(input.into()).into()
+pub fn autofill_confirm_web_passkey_create(input: PasskeyCreateConfirmInput) -> CommandResultView {
+    dispatch_reply(core().confirm_web_passkey_create(input.into()))
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn autofill_cancel_web_passkey_create(session_id: String) -> ReplyView {
-    core().cancel_web_passkey_create(&session_id).into()
+pub fn autofill_cancel_web_passkey_create(session_id: String) -> CommandResultView {
+    dispatch_reply(core().cancel_web_passkey_create(&session_id))
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -521,10 +522,10 @@ pub fn passkey_prepare_create(
 pub fn passkey_confirm_create(
     confirm: PasskeyCreateConfirmInput,
     now_ms: u64,
-) -> Result<ReplyView, PasskeySessionErrorView> {
-    Ok(core()
-        .passkey_confirm_create(&confirm.into(), now_ms)?
-        .into())
+) -> Result<CommandResultView, PasskeySessionErrorView> {
+    Ok(dispatch_reply(
+        core().passkey_confirm_create(&confirm.into(), now_ms)?,
+    ))
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -613,6 +614,25 @@ mod tests {
     #[test]
     fn web_passkey_commands_delegate_without_creating_an_unowned_save() {
         assert!(autofill_web_passkey_create_view().is_none());
+        let core_reply = core().confirm_web_passkey_create(
+            PasskeyCreateConfirmInput {
+                session_id: "synthetic-unowned-session".into(),
+                target: PasskeyCreateTargetInput::NewLogin {
+                    title: "Synthetic Login".into(),
+                    username: "synthetic-user".into(),
+                    url: "https://example.invalid".into(),
+                },
+                overwrite_confirmed: false,
+            }
+            .into(),
+        );
+        assert!(core_reply.effects.is_empty());
+        assert!(
+            core()
+                .cancel_web_passkey_create("synthetic-unowned-session")
+                .effects
+                .is_empty()
+        );
         let reply = autofill_confirm_web_passkey_create(PasskeyCreateConfirmInput {
             session_id: "synthetic-unowned-session".into(),
             target: PasskeyCreateTargetInput::NewLogin {
@@ -622,12 +642,8 @@ mod tests {
             },
             overwrite_confirmed: false,
         });
-        assert!(reply.effects.is_empty());
-        assert!(
-            autofill_cancel_web_passkey_create("synthetic-unowned-session".into())
-                .effects
-                .is_empty()
-        );
+        assert!(!reply.changed);
+        assert!(!autofill_cancel_web_passkey_create("synthetic-unowned-session".into()).changed);
         assert!(autofill_web_passkey_create_view().is_none());
     }
 

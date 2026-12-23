@@ -103,10 +103,10 @@ impl Client {
         };
         let answer = client.exchange(f, json!({"type":"auth","pinned":false}));
         assert!(answer["type"] == "auth");
-        f.platform.window_visible = false;
+        f.platform.set_window_visible(false);
         let reply = client.send(f, json!({"type":"pairRequest"}));
         drive(&f.core, &mut f.platform, reply, NOW);
-        assert!(f.platform.window_visible);
+        assert!(f.platform.window_visible());
         assert!(f.platform.sent_frames.is_empty());
         let prompt = f.core.autofill_view().pairing.unwrap();
         let reply = f.core.autofill_decide_pairing(&prompt.pairing_id, true);
@@ -258,7 +258,7 @@ fn declaration(sequence: u8, bytes: usize) -> Value {
 }
 
 fn finish_upload(f: &mut Fixture, client: &mut Client, request_id: &str, image: &[u8]) -> String {
-    f.platform.window_visible = false;
+    f.platform.set_window_visible(false);
     let reply = client.send(
         f,
         json!({"type":"webTotpChunk", "requestId":request_id,
@@ -278,7 +278,7 @@ fn finish_upload(f: &mut Fixture, client: &mut Client, request_id: &str, image: 
         "C-19 image completion publishes only a pending bind"
     );
     assert!(
-        f.platform.window_visible,
+        f.platform.window_visible(),
         "C-19 atomic window activation is driven"
     );
     let view = f
@@ -357,7 +357,7 @@ fn c_19_existing_bind_releases_only_after_authenticated_save() {
     let original = Zeroizing::new(f.platform.file_bytes(VAULT).unwrap().to_vec());
     let bind_id = upload(&mut f, &mut client, 19);
     assert!(
-        f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+        f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
         "C-19 image upload must not write the database"
     );
     assert!(
@@ -596,7 +596,7 @@ fn c_20_overwrite_and_cross_site_each_require_explicit_confirmation() {
             "C-20 missing confirmation keeps the preview"
         );
         assert!(
-            f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+            f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
             "C-20 missing confirmation preserves the source"
         );
     }
@@ -738,7 +738,7 @@ fn c_21_cancel_before_confirmation_preserves_source_and_revokes_confirm() {
     drive(&f.core, &mut f.platform, stale, client.now);
     assert_no_release(&mut client, &mut f.platform);
     assert!(
-        f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+        f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
         "C-21 cancelled preview does not write the source"
     );
     assert!(
@@ -821,14 +821,14 @@ fn c_23_locked_request_continues_only_after_native_unlock() {
         locked["type"] == "locked" && locked["requestId"] == request_id(28),
         "C-23 locked request does not accept image bytes"
     );
-    f.platform.window_visible = false;
+    f.platform.set_window_visible(false);
     let activate = client.send(
         &f,
         json!({"type":"unlock","requestId":request_id(28),"context":context()}),
     );
     drive(&f.core, &mut f.platform, activate, client.now);
     assert!(
-        f.platform.window_visible && f.platform.sent_frames.is_empty(),
+        f.platform.window_visible() && f.platform.sent_frames.is_empty(),
         "C-23 browser unlock only activates the native window"
     );
     let unlock = f.core.submit_access_at(
@@ -871,7 +871,7 @@ fn c_23_read_only_and_active_draft_reject_upload_without_writing() {
             "C-23 upload reports the current write restriction"
         );
         assert!(
-            f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+            f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
             "C-23 write restriction preserves the source"
         );
         assert!(
@@ -896,7 +896,7 @@ fn c_23_failed_and_uncertain_save_never_release_totp() {
         save.execute(&mut f, read, client.now);
         let replace = save.until_file_effect(&mut f, client.now);
         if uncertain {
-            f.platform.write_uncertain = true;
+            f.platform.set_write_uncertain(true);
             save.execute(&mut f, replace, client.now);
             save.finish(&mut f, client.now);
         } else {
@@ -914,7 +914,7 @@ fn c_23_failed_and_uncertain_save_never_release_totp() {
             drive(&f.core, &mut f.platform, failure, client.now);
             save.finish(&mut f, client.now);
             assert!(
-                f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+                f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
                 "C-23 definite failure preserves the source"
             );
         }
@@ -1108,7 +1108,7 @@ fn c_23_save_block_rejects_a_new_upload_without_writing() {
         "C-23 blocked save rejects browser image capture"
     );
     assert!(
-        f.platform.file_bytes(VAULT) == Some(source.as_slice()),
+        f.platform.file_bytes(VAULT).as_deref() == Some(source.as_slice()),
         "C-23 rejected upload preserves the replaced source"
     );
     assert!(
@@ -1176,7 +1176,7 @@ fn c_23_request_id_requires_canonical_unpadded_sixteen_bytes() {
             "malformed request ID creates no bind view"
         );
         assert!(
-            f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+            f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
             "malformed request ID preserves the source"
         );
         let accepted = client.exchange(&mut f, declaration(36, 1));
@@ -1234,7 +1234,7 @@ fn c_23_unknown_fields_and_page_origin_mismatch_are_rejected() {
             "invalid upload metadata creates no bind view"
         );
         assert!(
-            f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+            f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
             "invalid upload metadata preserves the source"
         );
         let accepted = client.exchange(&mut f, declaration(38, 1));
@@ -1301,7 +1301,7 @@ fn c_23_chunk_sequence_encoding_and_timeout_fail_without_writing() {
             "upload failure reaches the typed public bind result"
         );
         assert!(
-            f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+            f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
             "failed upload must not write the source"
         );
         assert_no_release(&mut client, &mut f.platform);
@@ -1566,7 +1566,7 @@ fn c_23_pending_safe_view_rejects_negative_time_and_request_end_without_mutation
         "safe view queries must not send browser responses"
     );
     assert!(
-        f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+        f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
         "safe view queries must not write the source"
     );
 }
@@ -1686,7 +1686,7 @@ fn c_23_uncertain_safe_view_survives_request_end_without_code_until_actual_idle(
     let read = save.until_file_effect(&mut f, client.now);
     save.execute(&mut f, read, client.now);
     let replace = save.until_file_effect(&mut f, client.now);
-    f.platform.write_uncertain = true;
+    f.platform.set_write_uncertain(true);
     save.execute(&mut f, replace, client.now);
     save.finish(&mut f, client.now);
     assert_no_release(&mut client, &mut f.platform);
@@ -1922,7 +1922,7 @@ fn c_23_retry_web_totp_readback_original_fails_without_browser_release() {
         "original recovery failure must not expose a current TOTP code"
     );
     assert!(
-        f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+        f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
         "original recovery must not replace the source"
     );
     assert!(
@@ -2011,7 +2011,7 @@ fn c_23_terminal_cancel_and_dismiss_only_clear_metadata_without_browser_frames()
                 "terminal clear must not emit any new browser frame"
             );
             assert!(
-                f.platform.file_bytes(VAULT) == Some(committed.as_slice()),
+                f.platform.file_bytes(VAULT).as_deref() == Some(committed.as_slice()),
                 "terminal clear must preserve the committed database bytes"
             );
             assert!(
@@ -2080,7 +2080,7 @@ fn assert_invalid_new_login_then_valid_retry(
         "invalid new login must retain the same pending browser request for local correction"
     );
     assert!(
-        f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+        f.platform.file_bytes(VAULT).as_deref() == Some(original.as_slice()),
         "invalid new login must preserve source bytes"
     );
     let valid_url = if insecure_page {

@@ -1,5 +1,6 @@
 //! Typed inputs and projections for the unlocked workspace.
-use super::session::{OpenErrorView, ReplyView, core};
+use super::session::{OpenErrorView, core};
+use super::ui::{CommandResultView, dispatch_reply};
 use super::vault::{EntryDetailView, EntryGlyphKindView, GroupNodeView, RemoveMenuKindView};
 use super::workspace_draft::DraftTemplateView;
 use keeva_core::workspace::{DraftGroup, Order, Query, Row, Scope, WriteRestriction};
@@ -247,8 +248,8 @@ pub fn workspace_copy(
     session: String,
     id: String,
     key: String,
-) -> Result<ReplyView, OpenErrorView> {
-    Ok(core().workspace_copy(&session, &id, &key)?.into())
+) -> Result<CommandResultView, OpenErrorView> {
+    Ok(dispatch_reply(core().workspace_copy(&session, &id, &key)?))
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -257,8 +258,13 @@ pub fn workspace_icon(session: String, id: String) -> Result<Option<Vec<u8>>, Op
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn workspace_open_website(session: String, id: String) -> Result<ReplyView, OpenErrorView> {
-    Ok(core().workspace_open_website(&session, &id)?.into())
+pub fn workspace_open_website(
+    session: String,
+    id: String,
+) -> Result<CommandResultView, OpenErrorView> {
+    Ok(dispatch_reply(
+        core().workspace_open_website(&session, &id)?,
+    ))
 }
 
 #[cfg(test)]

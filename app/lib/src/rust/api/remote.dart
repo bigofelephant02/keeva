@@ -5,12 +5,12 @@
 
 import '../frb_generated.dart';
 import 'access.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
@@ -26,7 +26,7 @@ List<ConnectionSummaryView> listConnections() =>
     RustLib.instance.api.crateApiRemoteListConnections();
 
 /// The form values are transient. No credential or server URL is projected back to Dart.
-Future<ReplyView> addWebdavConnection({
+Future<CommandResultView> addWebdavConnection({
   required String displayName,
   required String baseUrl,
   required String username,
@@ -38,7 +38,7 @@ Future<ReplyView> addWebdavConnection({
   password: password,
 );
 
-Future<ReplyView> updateWebdavCredentials({
+Future<CommandResultView> updateWebdavCredentials({
   required String connectionId,
   required String username,
   required String password,
@@ -48,13 +48,13 @@ Future<ReplyView> updateWebdavCredentials({
   password: password,
 );
 
-Future<ReplyView> reauthorizeDropboxConnection({
+Future<CommandResultView> reauthorizeDropboxConnection({
   required String connectionId,
 }) => RustLib.instance.api.crateApiRemoteReauthorizeDropboxConnection(
   connectionId: connectionId,
 );
 
-Future<ReplyView> beginDropboxConnect() =>
+Future<CommandResultView> beginDropboxConnect() =>
     RustLib.instance.api.crateApiRemoteBeginDropboxConnect();
 
 RemoteSubmitOutcomeView resolveRemoteSubmit({
@@ -71,12 +71,12 @@ RemoteErrorView remoteErrorForUnavailable({
   reason: reason,
 );
 
-Future<ReplyView> deleteConnection({required String connectionId}) => RustLib
-    .instance
-    .api
-    .crateApiRemoteDeleteConnection(connectionId: connectionId);
+Future<CommandResultView> deleteConnection({required String connectionId}) =>
+    RustLib.instance.api.crateApiRemoteDeleteConnection(
+      connectionId: connectionId,
+    );
 
-Future<ReplyView> browseRemoteFolder({
+Future<CommandResultView> browseRemoteFolder({
   required String connectionId,
   required String folderPath,
 }) => RustLib.instance.api.crateApiRemoteBrowseRemoteFolder(
@@ -87,7 +87,7 @@ Future<ReplyView> browseRemoteFolder({
 RemoteBrowseView? remoteBrowse() =>
     RustLib.instance.api.crateApiRemoteRemoteBrowse();
 
-Future<ReplyView> openRemoteVault({
+Future<CommandResultView> openRemoteVault({
   required String connectionId,
   required String path,
   String? fileId,

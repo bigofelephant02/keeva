@@ -1668,20 +1668,6 @@ impl Core {
 #[allow(dead_code)]
 mod test_fake {
     include!("../../../keeva_platform/tests/support/fake.rs");
-
-    impl FakePlatform {
-        pub fn file_bytes(&self, path: &str) -> Option<&[u8]> {
-            self.files.get(path).map(|file| file.bytes.as_slice())
-        }
-
-        pub fn references(&self) -> &BTreeMap<String, String> {
-            &self.references
-        }
-
-        pub fn save_grants_are_empty(&self) -> bool {
-            self.save_grants.is_empty()
-        }
-    }
 }
 
 #[cfg(test)]
@@ -1812,7 +1798,7 @@ mod tests {
             platform.add_file(kf_path, kf_bytes, false);
         }
         drive_with(&core, &mut platform, core.start(dir.path().to_owned()));
-        platform.next_open = Some("/syn/base.kdbx".into());
+        platform.set_next_open(Some("/syn/base.kdbx"));
         drive_with(
             &core,
             &mut platform,
@@ -1820,7 +1806,7 @@ mod tests {
         );
         let id = core.access_view().target.unwrap().id;
         if let Some((kf_path, _)) = key_file {
-            platform.next_open = Some(kf_path.into());
+            platform.set_next_open(Some(kf_path));
             drive_with(
                 &core,
                 &mut platform,
@@ -1851,7 +1837,7 @@ mod tests {
             ",Standalone,bob,pw-stand,https://stand.invalid,,,\n",
         );
         platform.add_file("/syn/import.csv", csv.as_bytes(), false);
-        platform.next_open = Some("/syn/import.csv".into());
+        platform.set_next_open(Some("/syn/import.csv"));
 
         let pick_reply = core.workspace_import_pick_file(&session).unwrap();
         let events = drive_with(&core, &mut platform, pick_reply);
@@ -1943,7 +1929,7 @@ mod tests {
         platform.add_file("/syn/src.kdbx", &kdbx_bytes, false);
         platform.add_file("/syn/src.keyx", raw_kf, false);
 
-        platform.next_open = Some("/syn/src.kdbx".into());
+        platform.set_next_open(Some("/syn/src.kdbx"));
         let pick_reply = core.workspace_import_pick_file(&session).unwrap();
         drive_with(&core, &mut platform, pick_reply);
         assert!(
@@ -1990,7 +1976,7 @@ mod tests {
             other => panic!("expected NeedsCredentials, got {other:?}"),
         }
 
-        platform.next_open = Some("/syn/src.keyx".into());
+        platform.set_next_open(Some("/syn/src.keyx"));
         let pick_kf = core.workspace_import_pick_key_file(&session).unwrap();
         drive_with(&core, &mut platform, pick_kf);
         assert!(
@@ -2034,7 +2020,7 @@ mod tests {
             other => panic!("expected cleared key file, got {other:?}"),
         }
 
-        platform.next_open = Some("/syn/src.keyx".into());
+        platform.set_next_open(Some("/syn/src.keyx"));
         let pick_kf2 = core.workspace_import_pick_key_file(&session).unwrap();
         drive_with(&core, &mut platform, pick_kf2);
 
@@ -2065,20 +2051,20 @@ mod tests {
             Some(TransferApiError::ReadOnly)
         );
 
-        platform.next_save = Some("/syn/readonly-export.kdbx".into());
+        platform.set_next_save(Some("/syn/readonly-export.kdbx"));
         let export_reply = core
             .workspace_export_vault(&session, ExportFormat::Kdbx, None)
             .unwrap();
         let events = drive_with(&core, &mut platform, export_reply);
         assert!(events.contains(&Event::VaultExported(ExportFormat::Kdbx)));
         let exported_bytes = platform.file_bytes("/syn/readonly-export.kdbx").unwrap();
-        let reopened = kdbx::read(exported_bytes, PASSWORD).unwrap();
+        let reopened = kdbx::read(&exported_bytes, PASSWORD).unwrap();
         assert_eq!(reopened.iter_all_entries().count(), 1);
     }
 
     #[test]
     fn lock_mid_import_and_mid_export_revokes_effects_and_discards_grants() {
-        let (_dir, core, mut platform, session) = setup_unlocked(true, None);
+        let (_dir, core, platform, session) = setup_unlocked(true, None);
         let csv = "Title,Password\nA,p1\n";
         platform.add_file("/syn/late.csv", csv.as_bytes(), false);
         let pick = core.workspace_import_pick_file(&session).unwrap();
@@ -2113,7 +2099,7 @@ mod tests {
         );
 
         let (_dir, core, mut platform, session) = setup_unlocked(true, None);
-        platform.next_save = Some("/syn/late-export.kdbx".into());
+        platform.set_next_save(Some("/syn/late-export.kdbx"));
         let start_export = core
             .workspace_export_vault(&session, ExportFormat::Kdbx, None)
             .unwrap();
@@ -2121,7 +2107,7 @@ mod tests {
             panic!("expected PickSaveFile");
         };
         let (picked_outcome, _) = execute_effect(
-            &mut platform,
+            &platform,
             Effect::PickSaveFile {
                 token: *token,
                 suggested_name: "keeva-export.kdbx".into(),
@@ -2165,7 +2151,7 @@ mod tests {
             ExportPhase::Idle
         );
 
-        platform.next_save = Some("/syn/out.csv".into());
+        platform.set_next_save(Some("/syn/out.csv"));
         let good = core
             .workspace_export_vault(
                 &session,
@@ -2175,7 +2161,8 @@ mod tests {
             .unwrap();
         let events = drive_with(&core, &mut platform, good);
         assert!(events.contains(&Event::VaultExported(ExportFormat::Csv)));
-        let csv_text = std::str::from_utf8(platform.file_bytes("/syn/out.csv").unwrap()).unwrap();
+        let csv_bytes = platform.file_bytes("/syn/out.csv").unwrap();
+        let csv_text = std::str::from_utf8(&csv_bytes).unwrap();
         assert!(csv_text.contains("\"Existing Entry\",\"existing-user\",\"existing-secret\""));
     }
 
@@ -2184,7 +2171,7 @@ mod tests {
         let raw_kf = b"synthetic-vault-key-file-bytes-32";
         let (_dir, core, mut platform, session) =
             setup_unlocked(true, Some(("/syn/vault.keyx", raw_kf)));
-        platform.next_save = Some("/syn/with-key.kdbx".into());
+        platform.set_next_save(Some("/syn/with-key.kdbx"));
         let reply = core
             .workspace_export_vault(&session, ExportFormat::Kdbx, None)
             .unwrap();
@@ -2193,13 +2180,13 @@ mod tests {
 
         let exported = platform.file_bytes("/syn/with-key.kdbx").unwrap();
         assert_eq!(
-            kdbx::read(exported, PASSWORD).err(),
+            kdbx::read(&exported, PASSWORD).err(),
             Some(kdbx::ReadError::WrongPassword)
         );
         let canonical = kdbx::canonical_keyfile(raw_kf).unwrap();
         let digest = crate::session::password_digest(PASSWORD);
         let reopened =
-            kdbx::read_with_canonical_factors(exported, &digest, Some(&canonical)).unwrap();
+            kdbx::read_with_canonical_factors(&exported, &digest, Some(&canonical)).unwrap();
         assert_eq!(reopened.iter_all_entries().count(), 1);
     }
 
@@ -2208,7 +2195,7 @@ mod tests {
         let (_dir, core, mut platform, session) = setup_unlocked(true, None);
 
         platform.add_file("/syn/c.csv", b"Title,Password\nOne,p1\n", false);
-        platform.next_open = Some("/syn/c.csv".into());
+        platform.set_next_open(Some("/syn/c.csv"));
         let pick = core.workspace_import_pick_file(&session).unwrap();
         drive_with(&core, &mut platform, pick);
         assert!(matches!(
@@ -2226,7 +2213,7 @@ mod tests {
             ImportPhase::Idle
         );
 
-        platform.next_open = Some("/syn/c.csv".into());
+        platform.set_next_open(Some("/syn/c.csv"));
         let pick = core.workspace_import_pick_file(&session).unwrap();
         drive_with(&core, &mut platform, pick);
         let mut commit_reply = core.workspace_commit_import(&session).unwrap();
@@ -2243,7 +2230,7 @@ mod tests {
             if let Effect::AtomicReplace { token, .. } = &effect {
                 assert!(core.claim_effect(*token));
             }
-            let (outcome, _) = execute_effect(&mut platform, effect);
+            let (outcome, _) = execute_effect(&platform, effect);
             if let Some(outcome) = outcome {
                 let next = core.report(outcome, 0);
                 events.extend(next.events);
@@ -2273,7 +2260,7 @@ mod tests {
             ImportPhase::Idle
         );
 
-        platform.next_save = None;
+        platform.set_next_save(None);
         let exp = core
             .workspace_export_vault(&session, ExportFormat::Kdbx, None)
             .unwrap();
@@ -2286,7 +2273,7 @@ mod tests {
             ExportPhase::Idle
         );
 
-        platform.next_save = Some("/syn/base.kdbx".into());
+        platform.set_next_save(Some("/syn/base.kdbx"));
         let exp_exists = core
             .workspace_export_vault(&session, ExportFormat::Kdbx, None)
             .unwrap();
@@ -2299,7 +2286,7 @@ mod tests {
         );
 
         platform.add_file("/syn/bad.csv", b"foo,bar\n1,2\n", false);
-        platform.next_open = Some("/syn/bad.csv".into());
+        platform.set_next_open(Some("/syn/bad.csv"));
         let bad_pick = core.workspace_import_pick_file(&session).unwrap();
         let bad_events = drive_with(&core, &mut platform, bad_pick);
         assert!(
@@ -2314,7 +2301,7 @@ mod tests {
             )))
         );
 
-        platform.next_open = Some("/syn/c.csv".into());
+        platform.set_next_open(Some("/syn/c.csv"));
         let p = core.workspace_import_pick_file(&session).unwrap();
         drive_with(&core, &mut platform, p);
         assert!(matches!(
@@ -2323,7 +2310,7 @@ mod tests {
                 .import_phase,
             ImportPhase::Ready { .. }
         ));
-        platform.next_save = Some("/syn/pending-export.kdbx".into());
+        platform.set_next_save(Some("/syn/pending-export.kdbx"));
         let e = core
             .workspace_export_vault(&session, ExportFormat::Kdbx, None)
             .unwrap();
@@ -2337,7 +2324,7 @@ mod tests {
             panic!("expected PickSaveFile");
         };
         let (picked_exp, _) = execute_effect(
-            &mut platform,
+            &platform,
             Effect::PickSaveFile {
                 token: *exp_pick_tok,
                 suggested_name: "keeva-export.kdbx".into(),
@@ -2397,9 +2384,9 @@ mod tests {
         let [Effect::PickOpenFile { token, .. }] = pick.effects.as_slice() else {
             panic!("expected PickOpenFile");
         };
-        platform.next_open = Some("/syn/bw.json".into());
+        platform.set_next_open(Some("/syn/bw.json"));
         let (picked_outcome, _) = execute_effect(
-            &mut platform,
+            &platform,
             Effect::PickOpenFile {
                 token: *token,
                 extensions: vec!["csv".into(), "json".into(), "kdbx".into()],
@@ -2432,7 +2419,7 @@ mod tests {
         );
         assert!(late.events.is_empty());
 
-        platform.next_open = Some("/syn/bw.json".into());
+        platform.set_next_open(Some("/syn/bw.json"));
         let pick2 = core.workspace_import_pick_file(&session).unwrap();
         drive_with(&core, &mut platform, pick2);
         match &core
@@ -2465,7 +2452,7 @@ mod tests {
         let (_dir, core, mut platform, session) = setup_unlocked(true, None);
         let new_kf = b"synthetic-replacement-keyfile-bytes-32";
         platform.add_file("/syn/new.keyx", new_kf, false);
-        platform.next_open = Some("/syn/new.keyx".into());
+        platform.set_next_open(Some("/syn/new.keyx"));
 
         let pick_kf = core.pick_credential_key_file(&session).unwrap();
         let kf_events = drive_with(&core, &mut platform, pick_kf);
@@ -2497,7 +2484,7 @@ mod tests {
             Event::Save(save::Event::CredentialsSaved { reference }) if *reference == cred_req.reference
         )));
 
-        platform.next_save = Some("/syn/after-cred.kdbx".into());
+        platform.set_next_save(Some("/syn/after-cred.kdbx"));
         let exp = core
             .workspace_export_vault(&session, ExportFormat::Kdbx, None)
             .unwrap();
@@ -2506,13 +2493,13 @@ mod tests {
 
         let exported = platform.file_bytes("/syn/after-cred.kdbx").unwrap();
         assert_eq!(
-            kdbx::read(exported, new_pw).err(),
+            kdbx::read(&exported, new_pw).err(),
             Some(kdbx::ReadError::WrongPassword)
         );
         let canonical = kdbx::canonical_keyfile(new_kf).unwrap();
         let digest = crate::session::password_digest(new_pw);
         let reopened =
-            kdbx::read_with_canonical_factors(exported, &digest, Some(&canonical)).unwrap();
+            kdbx::read_with_canonical_factors(&exported, &digest, Some(&canonical)).unwrap();
         assert_eq!(reopened.iter_all_entries().count(), 1);
     }
 }

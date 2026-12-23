@@ -14,7 +14,7 @@ fn pick(f: &mut Fixture, reply: Reply, path: Option<&str>, extension: &str) -> R
             if suggested_name == &format!("New.{extension}") && extensions == &[extension]
     ));
     assert!(effects.next().is_none());
-    f.platform.next_save = path.map(str::to_owned);
+    f.platform.set_next_save(path);
     let (outcome, _) = run_effect(&f.core, &mut f.platform, effect);
     f.core.report(outcome.expect("picker callback"), 0)
 }
@@ -88,7 +88,7 @@ fn created_local_bytes_open_cold_with_original_factors_and_reject_wrong_ones() {
             .is_err()
         );
         Database::open(&mut &bytes[..], key).expect("cold open with the original factors");
-        assert_eq!(keeva_core::inspect_header(bytes).ok(), Some(1));
+        assert_eq!(keeva_core::inspect_header(&bytes).ok(), Some(1));
     }
 }
 
@@ -171,7 +171,7 @@ fn same_destination_or_reused_grant_is_rejected_before_either_write() {
     for same_token in [false, true] {
         let mut f = Fixture::new();
         let start = f.core.create_vault("New", PASSWORD, true);
-        f.platform.next_save = Some(KEY.into());
+        f.platform.set_next_save(Some(KEY));
         let Outcome::SaveFilePicked {
             token,
             result: Ok(Some(key_grant)),
@@ -207,8 +207,10 @@ fn same_destination_or_reused_grant_is_rejected_before_either_write() {
         let result = if same_token {
             Ok(Some(key_grant))
         } else {
-            f.platform.next_save = Some("/synthetic/nEW.KEYX".into());
-            f.platform.pick_save_file("New.kdbx", &["keyx".into()])
+            f.platform.set_next_save(Some("/synthetic/nEW.KEYX"));
+            f.platform
+                .pick_save_file("New.kdbx", &["keyx".into()])
+                .map_err(|failure| failure.error)
         };
         let conflict = f.core.report(
             Outcome::SaveFilePicked {
@@ -234,7 +236,8 @@ fn same_destination_or_reused_grant_is_rejected_before_either_write() {
 fn same_opaque_destination_identity_with_different_names_and_dirs_is_rejected_before_writes() {
     let mut f = Fixture::new();
     let start = f.core.create_vault("New", PASSWORD, true);
-    f.platform.next_save = Some("/synthetic/dir-one/Alpha.keyx".into());
+    f.platform
+        .set_next_save(Some("/synthetic/dir-one/Alpha.keyx"));
     let Outcome::SaveFilePicked {
         token,
         result: Ok(Some(mut key_grant)),
@@ -262,7 +265,8 @@ fn same_opaque_destination_identity_with_different_names_and_dirs_is_rejected_be
     else {
         panic!("expected vault picker");
     };
-    f.platform.next_save = Some("/synthetic/dir-two/Beta.kdbx".into());
+    f.platform
+        .set_next_save(Some("/synthetic/dir-two/Beta.kdbx"));
     let Ok(Some(mut vault_grant)) = f.platform.pick_save_file("New.kdbx", &["kdbx".into()]) else {
         panic!("expected vault grant");
     };
@@ -298,7 +302,8 @@ fn same_opaque_destination_identity_with_different_names_and_dirs_is_rejected_be
 fn distinct_opaque_destination_identities_with_matching_labels_complete_creation() {
     let mut f = Fixture::new();
     let start = f.core.create_vault("New", PASSWORD, true);
-    f.platform.next_save = Some("/synthetic/shared-one/Vault.keyx".into());
+    f.platform
+        .set_next_save(Some("/synthetic/shared-one/Vault.keyx"));
     let Outcome::SaveFilePicked {
         token,
         result: Ok(Some(mut key_grant)),
@@ -327,7 +332,8 @@ fn distinct_opaque_destination_identities_with_matching_labels_complete_creation
     else {
         panic!("expected vault picker");
     };
-    f.platform.next_save = Some("/synthetic/shared-two/Vault.kdbx".into());
+    f.platform
+        .set_next_save(Some("/synthetic/shared-two/Vault.kdbx"));
     let Ok(Some(mut vault_grant)) = f.platform.pick_save_file("New.kdbx", &["kdbx".into()]) else {
         panic!("expected vault grant");
     };
@@ -373,7 +379,7 @@ fn only_uncertain_key_creation_reports_that_the_key_might_exist() {
     assert!(f.platform.file_bytes(VAULT).is_none());
 
     let mut f = Fixture::new();
-    f.platform.write_uncertain = true;
+    f.platform.set_write_uncertain(true);
     let write = selected(&mut f);
     let uncertain = advance(&mut f, write);
     failed(
@@ -540,7 +546,7 @@ fn lock_during_claimed_write_ignores_late_success_and_preserves_both_files() {
     );
     f.run(lock);
     let effect = write_vault.effects.into_iter().next().unwrap();
-    let receipt = keeva_platform::execute_effect(&mut f.platform, effect)
+    let receipt = keeva_platform::execute_effect(&f.platform, effect)
         .0
         .unwrap();
     let late = f.core.report(receipt, 0);
@@ -1320,7 +1326,7 @@ fn claimed_dropbox_refresh_remains_owned_after_disable_and_lock_until_its_late_s
         "a claimed credential store must prevent deletion until its receipt arrives"
     );
     let receipt = keeva_platform::execute_effect(
-        &mut fixture.platform,
+        &fixture.platform,
         store.effects.into_iter().next().unwrap(),
     )
     .0
@@ -1499,8 +1505,8 @@ fn create_vault_new_file_written_unexpected_promotes_to_outcome_uncertain() {
 #[test]
 fn create_with_missing_os_display_name_completes_readback_and_preserves_none_on_key_file_failure() {
     let mut f = Fixture::new();
-    f.platform.omit_display_name = true;
-    f.platform.next_save = Some("/syn/MissingKey.keyx".into());
+    f.platform.set_omit_display_name(true);
+    f.platform.set_next_save(Some("/syn/MissingKey.keyx"));
     let pick_key = f.core.create_vault("CreatedWithoutMeta", PASSWORD, true);
     let key_pick_token = match &pick_key.effects[0] {
         Effect::PickSaveFile { token, .. } => *token,
@@ -1515,7 +1521,8 @@ fn create_with_missing_os_display_name_completes_readback_and_preserves_none_on_
     };
     assert_eq!(key_grant.display_name, None);
 
-    f.platform.next_save = Some("/syn/CreatedWithoutMeta.kdbx".into());
+    f.platform
+        .set_next_save(Some("/syn/CreatedWithoutMeta.kdbx"));
     let pick_vault = f.core.report(
         Outcome::SaveFilePicked {
             token: key_pick_token,
@@ -1555,12 +1562,12 @@ fn create_with_missing_os_display_name_completes_readback_and_preserves_none_on_
 
     // Key file uncertain failure preserves None display_name without fabricating a localized placeholder.
     let mut f2 = Fixture::new();
-    f2.platform.omit_display_name = true;
-    f2.platform.next_save = Some("/syn/UncertainKey.keyx".into());
+    f2.platform.set_omit_display_name(true);
+    f2.platform.set_next_save(Some("/syn/UncertainKey.keyx"));
     let pick1 = f2.core.create_vault("UncertainVault", PASSWORD, true);
     let picked1 = advance(&mut f2, pick1);
-    f2.platform.next_save = Some("/syn/UncertainVault.kdbx".into());
-    f2.platform.write_uncertain = true;
+    f2.platform.set_next_save(Some("/syn/UncertainVault.kdbx"));
+    f2.platform.set_write_uncertain(true);
     let picked2 = advance(&mut f2, picked1);
     let (fail_events, _) = f2.run(picked2);
     assert!(fail_events.contains(&Event::CreateFailed {

@@ -4,13 +4,13 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
@@ -23,7 +23,7 @@ part 'access.freezed.dart';
 
 AccessView accessView() => RustLib.instance.api.crateApiAccessAccessView();
 
-ReplyView reportWindowVisibility({
+CommandResultView reportWindowVisibility({
   required WindowVisibilityView visibility,
   required bool pageUnobstructed,
 }) => RustLib.instance.api.crateApiAccessReportWindowVisibility(
@@ -31,20 +31,20 @@ ReplyView reportWindowVisibility({
   pageUnobstructed: pageUnobstructed,
 );
 
-ReplyView reportAutoQuickUnlockInput() =>
+CommandResultView reportAutoQuickUnlockInput() =>
     RustLib.instance.api.crateApiAccessReportAutoQuickUnlockInput();
 
-ReplyView armAutoQuickUnlockForAutofill() =>
+CommandResultView armAutoQuickUnlockForAutofill() =>
     RustLib.instance.api.crateApiAccessArmAutoQuickUnlockForAutofill();
 
-Future<ReplyView> tryAutoQuickUnlock({
+Future<CommandResultView> tryAutoQuickUnlock({
   required UnlockPresentationView presentation,
 }) => RustLib.instance.api.crateApiAccessTryAutoQuickUnlock(
   presentation: presentation,
 );
 
 /// The host supplies the clock. Rust alone selects and revokes the access operation.
-Future<ReplyView> submitAccessAt({
+Future<CommandResultView> submitAccessAt({
   required AccessIntent intent,
   required BigInt nowMs,
 }) => RustLib.instance.api.crateApiAccessSubmitAccessAt(
@@ -52,18 +52,15 @@ Future<ReplyView> submitAccessAt({
   nowMs: nowMs,
 );
 
-Future<ReplyView> startAccess({required String supportDir}) =>
-    RustLib.instance.api.crateApiAccessStartAccess(supportDir: supportDir);
+CommandResultView fileDropped({
+  required String handle,
+  DropContextView? context,
+}) => RustLib.instance.api.crateApiAccessFileDropped(
+  handle: handle,
+  context: context,
+);
 
-Future<ReplyView> shutdown() => RustLib.instance.api.crateApiAccessShutdown();
-
-ReplyView fileDropped({required String handle, DropContextView? context}) =>
-    RustLib.instance.api.crateApiAccessFileDropped(
-      handle: handle,
-      context: context,
-    );
-
-Future<ReplyView> setQuickUnlock({
+Future<CommandResultView> setQuickUnlock({
   required String id,
   required bool enabled,
   required BigInt nowMs,

@@ -1,5 +1,6 @@
 //! The workbench generator keeps policy and clipboard authorization in Rust.
-use super::session::{ReplyView, core};
+use super::session::core;
+use super::ui::{CommandResultView, dispatch_reply};
 use keeva_core::generator::{
     Candidate, CharacterClass, CharacterClasses, Error, LIMITS, Request, Separator,
 };
@@ -232,8 +233,13 @@ pub fn generator_generate_phrase(
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn generator_copy(session: Option<String>, id: u64) -> Result<ReplyView, GeneratorErrorView> {
-    Ok(core().generator_copy(session.as_deref(), id)?.into())
+pub fn generator_copy(
+    session: Option<String>,
+    id: u64,
+) -> Result<CommandResultView, GeneratorErrorView> {
+    Ok(dispatch_reply(
+        core().generator_copy(session.as_deref(), id)?,
+    ))
 }
 
 #[flutter_rust_bridge::frb(sync)]

@@ -66,7 +66,7 @@ fn open_unlock_browse_copy_lock() {
             .unwrap(),
         0,
     );
-    assert_eq!(p.clipboard_text(), Some(SENTINEL));
+    assert_eq!(p.clipboard_text().as_deref(), Some(SENTINEL));
 
     let (events, _) = drive(core, &mut p, core.lock(), 0);
     assert_eq!(events, vec![Event::Locked(LockReason::Manual)]);
@@ -137,7 +137,7 @@ fn clipboard_and_idle_deadlines_follow_rust() {
         10_000_000,
     );
     assert!(events.contains(&Event::Locked(LockReason::Idle)));
-    assert_eq!(p.clipboard_text(), Some("user text"));
+    assert_eq!(p.clipboard_text().as_deref(), Some("user text"));
 }
 
 #[test]
@@ -189,7 +189,7 @@ fn reveal_recent_shows_listed_file_only() {
     for id in [id, "not-listed".into()] {
         f.run(f.core.submit_access_at(AccessIntent::RevealRecent(id), 0));
     }
-    assert_eq!(f.platform.revealed, vec!["/syn/a.kdbx"]);
+    assert_eq!(f.platform.revealed(), vec!["/syn/a.kdbx"]);
 }
 
 #[test]
@@ -265,7 +265,7 @@ fn missing_file_marks_recent_unavailable_and_lock_revokes_in_flight_unlock() {
 #[test]
 fn create_writes_file_lists_it_and_unlocks_with_same_password() {
     let mut f = Fixture::new();
-    f.platform.next_save = Some("/synthetic/New.kdbx".into());
+    f.platform.set_next_save(Some("/synthetic/New.kdbx"));
     let (events, _) = f.run(f.core.create_vault("New", PASSWORD, false));
     assert!(events.contains(&Event::Created));
     assert!(f.platform.file_bytes("/synthetic/New.kdbx").is_some());
@@ -278,7 +278,7 @@ fn create_writes_file_lists_it_and_unlocks_with_same_password() {
 #[test]
 fn create_write_failure_leaves_no_file_and_no_recent() {
     let mut f = Fixture::new();
-    f.platform.next_save = Some("/synthetic/New.kdbx".into());
+    f.platform.set_next_save(Some("/synthetic/New.kdbx"));
     let (events, _) = support::drive_with(
         &f.core,
         &mut f.platform,

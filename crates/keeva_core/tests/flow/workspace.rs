@@ -228,7 +228,7 @@ fn metadata_survives_restart_and_file_changes_without_storing_text_or_crossing_f
         .remove(0)
         .id;
     f.core.workspace_favorite(&a.session, &ref_a, true).unwrap();
-    assert!(f.platform.file_bytes("/syn/a.kdbx") == Some(original.as_slice()));
+    assert!(f.platform.file_bytes("/syn/a.kdbx").as_deref() == Some(original.as_slice()));
     let tag = Scope::Tag("private-tag".into());
     f.core.workspace_remember(&a.session, tag.clone()).unwrap();
     let prefs = std::fs::read_to_string(f.dir.path().join("workspace.json")).unwrap();
@@ -601,18 +601,18 @@ fn website_launch_uses_the_current_entry_and_revokes_unclaimed_work() {
         .unwrap();
     fixture.run(reply);
     assert_eq!(
-        fixture.platform.opened_url.as_deref(),
+        fixture.platform.opened_url().as_deref(),
         Some("https://sample.invalid/")
     );
 
-    fixture.platform.opened_url = None;
+    fixture.platform.set_opened_url(None);
     let queued = fixture
         .core
         .workspace_open_website(session, &authorized)
         .unwrap();
     fixture.run(fixture.core.lock());
     fixture.run(queued);
-    assert!(fixture.platform.opened_url.is_none());
+    assert!(fixture.platform.opened_url().is_none());
 
     let next = open(&mut fixture, &db, "/syn/b.kdbx");
     assert_ne!(next.session, *session);

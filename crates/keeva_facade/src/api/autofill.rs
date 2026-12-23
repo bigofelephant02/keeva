@@ -1,7 +1,7 @@
 //! Autofill settings, pairing decisions, and local transport events.
 
-use super::session::{ReplyView, core};
-use keeva_core::{LocalIpcEvent, Zeroizing};
+use super::session::core;
+use super::ui::{CommandResultView, dispatch_reply, dispatch_reply_wait};
 
 pub enum AutofillIssueView {
     SecureStore,
@@ -36,56 +36,22 @@ pub fn autofill_view() -> AutofillView {
     }
 }
 
-pub fn autofill_set_enabled(enabled: bool) -> ReplyView {
-    core().autofill_set_enabled(enabled).into()
+pub fn autofill_set_enabled(enabled: bool) -> CommandResultView {
+    dispatch_reply_wait(core().autofill_set_enabled(enabled))
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn autofill_decide_pairing(id: String, approved: bool) -> ReplyView {
-    core().autofill_decide_pairing(&id, approved).into()
+pub fn autofill_decide_pairing(id: String, approved: bool) -> CommandResultView {
+    dispatch_reply(core().autofill_decide_pairing(&id, approved))
 }
 
-pub fn autofill_revoke_client(id: String) -> ReplyView {
-    core().autofill_revoke_client(&id).into()
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn autofill_sync_appearance() -> ReplyView {
-    core().autofill_sync_appearance().into()
+pub fn autofill_revoke_client(id: String) -> CommandResultView {
+    dispatch_reply_wait(core().autofill_revoke_client(&id))
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn autofill_local_connected(connection_id: String, peer: String, now_ms: u64) -> ReplyView {
-    core()
-        .autofill_local_event(
-            LocalIpcEvent::Connected {
-                connection_id,
-                peer,
-            },
-            now_ms,
-        )
-        .into()
-}
-
-// FRB runs message processing on its worker pool. QR decoding must never
-// block the Flutter isolate; Core separately releases both of its mutexes.
-pub fn autofill_local_message(connection_id: String, bytes: Vec<u8>, now_ms: u64) -> ReplyView {
-    core()
-        .autofill_local_event(
-            LocalIpcEvent::Message {
-                connection_id,
-                bytes: Zeroizing::new(bytes),
-            },
-            now_ms,
-        )
-        .into()
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn autofill_local_disconnected(connection_id: String, now_ms: u64) -> ReplyView {
-    core()
-        .autofill_local_event(LocalIpcEvent::Disconnected { connection_id }, now_ms)
-        .into()
+pub fn autofill_sync_appearance() -> CommandResultView {
+    dispatch_reply(core().autofill_sync_appearance())
 }
 
 #[derive(Clone, Copy)]
@@ -196,18 +162,18 @@ pub fn autofill_can_save_web_totp_bind(input: WebTotpBindConfirmInput) -> bool {
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn autofill_confirm_web_totp_bind(input: WebTotpBindConfirmInput) -> ReplyView {
-    core().confirm_web_totp_bind(input.into()).into()
+pub fn autofill_confirm_web_totp_bind(input: WebTotpBindConfirmInput) -> CommandResultView {
+    dispatch_reply(core().confirm_web_totp_bind(input.into()))
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn autofill_cancel_web_totp_bind(bind_id: String) -> ReplyView {
-    core().cancel_web_totp_bind(&bind_id).into()
+pub fn autofill_cancel_web_totp_bind(bind_id: String) -> CommandResultView {
+    dispatch_reply(core().cancel_web_totp_bind(&bind_id))
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn autofill_dismiss_web_totp_bind(bind_id: String) -> ReplyView {
-    core().dismiss_web_totp_bind(&bind_id).into()
+pub fn autofill_dismiss_web_totp_bind(bind_id: String) -> CommandResultView {
+    dispatch_reply(core().dismiss_web_totp_bind(&bind_id))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

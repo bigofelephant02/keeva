@@ -4,13 +4,13 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
@@ -25,16 +25,16 @@ part 'passkey.freezed.dart';
 WebPasskeyCreateView? autofillWebPasskeyCreateView() =>
     RustLib.instance.api.crateApiPasskeyAutofillWebPasskeyCreateView();
 
-ReplyView autofillConfirmWebPasskeyCreate({
+CommandResultView autofillConfirmWebPasskeyCreate({
   required PasskeyCreateConfirmInput input,
 }) => RustLib.instance.api.crateApiPasskeyAutofillConfirmWebPasskeyCreate(
   input: input,
 );
 
-ReplyView autofillCancelWebPasskeyCreate({required String sessionId}) => RustLib
-    .instance
-    .api
-    .crateApiPasskeyAutofillCancelWebPasskeyCreate(sessionId: sessionId);
+CommandResultView autofillCancelWebPasskeyCreate({required String sessionId}) =>
+    RustLib.instance.api.crateApiPasskeyAutofillCancelWebPasskeyCreate(
+      sessionId: sessionId,
+    );
 
 PasskeyAssertQueryResultView passkeyQueryAssert({
   required PasskeyRequestContextView request,
@@ -52,7 +52,7 @@ PasskeyCreatePreviewView passkeyPrepareCreate({
   nowMs: nowMs,
 );
 
-ReplyView passkeyConfirmCreate({
+CommandResultView passkeyConfirmCreate({
   required PasskeyCreateConfirmInput confirm,
   required BigInt nowMs,
 }) => RustLib.instance.api.crateApiPasskeyPasskeyConfirmCreate(

@@ -4,13 +4,13 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
@@ -25,22 +25,22 @@ TransferStatusView workspaceTransferStatus({required String session}) => RustLib
     .api
     .crateApiWorkspaceTransferWorkspaceTransferStatus(session: session);
 
-ReplyView workspaceImportPickFile({required String session}) => RustLib
+CommandResultView workspaceImportPickFile({required String session}) => RustLib
     .instance
     .api
     .crateApiWorkspaceTransferWorkspaceImportPickFile(session: session);
 
-ReplyView workspaceImportPickKeyFile({required String session}) => RustLib
-    .instance
-    .api
-    .crateApiWorkspaceTransferWorkspaceImportPickKeyFile(session: session);
+CommandResultView workspaceImportPickKeyFile({required String session}) =>
+    RustLib.instance.api.crateApiWorkspaceTransferWorkspaceImportPickKeyFile(
+      session: session,
+    );
 
-ReplyView workspaceImportClearKeyFile({required String session}) => RustLib
-    .instance
-    .api
-    .crateApiWorkspaceTransferWorkspaceImportClearKeyFile(session: session);
+CommandResultView workspaceImportClearKeyFile({required String session}) =>
+    RustLib.instance.api.crateApiWorkspaceTransferWorkspaceImportClearKeyFile(
+      session: session,
+    );
 
-Future<ReplyView> workspaceImportUnlockKdbx({
+Future<CommandResultView> workspaceImportUnlockKdbx({
   required String session,
   required String password,
 }) => RustLib.instance.api.crateApiWorkspaceTransferWorkspaceImportUnlockKdbx(
@@ -48,17 +48,17 @@ Future<ReplyView> workspaceImportUnlockKdbx({
   password: password,
 );
 
-ReplyView workspaceImportCancel({required String session}) => RustLib
+CommandResultView workspaceImportCancel({required String session}) => RustLib
     .instance
     .api
     .crateApiWorkspaceTransferWorkspaceImportCancel(session: session);
 
-Future<ReplyView> workspaceCommitImport({required String session}) => RustLib
-    .instance
-    .api
-    .crateApiWorkspaceTransferWorkspaceCommitImport(session: session);
+Future<CommandResultView> workspaceCommitImport({required String session}) =>
+    RustLib.instance.api.crateApiWorkspaceTransferWorkspaceCommitImport(
+      session: session,
+    );
 
-ReplyView workspaceExportVault({
+CommandResultView workspaceExportVault({
   required String session,
   required ExportFormatView format,
   String? currentPassword,

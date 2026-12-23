@@ -4,13 +4,13 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_save.dart';
@@ -19,7 +19,7 @@ import 'workspace_transfer.dart';
 part 'workspace_draft.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `totp_revision`, `workspace_begin_draft_with`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 DraftView workspaceBeginDraft({
   required String session,
@@ -68,7 +68,7 @@ DraftView workspaceFillDraftPassword({
   candidateId: candidateId,
 );
 
-ReplyView workspacePickDraftAttachment({
+CommandResultView workspacePickDraftAttachment({
   required String session,
   required String revision,
   required BigInt operation,
@@ -78,7 +78,7 @@ ReplyView workspacePickDraftAttachment({
   operation: operation,
 );
 
-ReplyView workspaceDecideDraftAttachment({
+CommandResultView workspaceDecideDraftAttachment({
   required BigInt token,
   required bool replace,
 }) => RustLib.instance.api.crateApiWorkspaceDraftWorkspaceDecideDraftAttachment(
@@ -86,7 +86,7 @@ ReplyView workspaceDecideDraftAttachment({
   replace: replace,
 );
 
-ReplyView workspaceBeginDraftTotpPickImage({
+CommandResultView workspaceBeginDraftTotpPickImage({
   required String session,
   required String revision,
 }) =>
@@ -95,7 +95,7 @@ ReplyView workspaceBeginDraftTotpPickImage({
       revision: revision,
     );
 
-ReplyView workspaceBeginDraftTotpClipboardImage({
+CommandResultView workspaceBeginDraftTotpClipboardImage({
   required String session,
   required String revision,
 }) => RustLib.instance.api
@@ -104,7 +104,7 @@ ReplyView workspaceBeginDraftTotpClipboardImage({
       revision: revision,
     );
 
-ReplyView workspaceBeginDraftTotpScreenCapture({
+CommandResultView workspaceBeginDraftTotpScreenCapture({
   required String session,
   required String revision,
   int? displayId,
@@ -115,7 +115,7 @@ ReplyView workspaceBeginDraftTotpScreenCapture({
       displayId: displayId,
     );
 
-ReplyView workspaceBeginDraftTotpPhotoImage({
+CommandResultView workspaceBeginDraftTotpPhotoImage({
   required String session,
   required String revision,
 }) => RustLib.instance.api
@@ -124,7 +124,7 @@ ReplyView workspaceBeginDraftTotpPhotoImage({
       revision: revision,
     );
 
-ReplyView workspaceBeginDraftTotpCameraImage({
+CommandResultView workspaceBeginDraftTotpCameraImage({
   required String session,
   required String revision,
 }) => RustLib.instance.api
@@ -168,10 +168,10 @@ DraftView workspaceConfirmDraftTotpCandidate({
       candidate: candidate,
     );
 
-ReplyView workspaceCancelDraftTotpSetup({required String session}) => RustLib
-    .instance
-    .api
-    .crateApiWorkspaceDraftWorkspaceCancelDraftTotpSetup(session: session);
+CommandResultView workspaceCancelDraftTotpSetup({required String session}) =>
+    RustLib.instance.api.crateApiWorkspaceDraftWorkspaceCancelDraftTotpSetup(
+      session: session,
+    );
 
 enum DraftAttachmentStateView { saved, added, replacement }
 

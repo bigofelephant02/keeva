@@ -1,6 +1,7 @@
 //! The unlock page sees stable vault IDs. The host alone transports system resources.
 use super::remote::VaultSourceKindView;
-use super::session::{OpenErrorView, QuickUnlockErrorView, ReplyView, core};
+use super::session::{OpenErrorView, QuickUnlockErrorView, core};
+use super::ui::{CommandResultView, dispatch_reply, dispatch_reply_wait};
 use super::vault::UnavailableReasonView;
 use keeva_core as domain;
 
@@ -293,48 +294,41 @@ pub fn access_view() -> AccessView {
 pub fn report_window_visibility(
     visibility: WindowVisibilityView,
     page_unobstructed: bool,
-) -> ReplyView {
-    core()
-        .report_window_visibility(visibility.into(), page_unobstructed)
-        .into()
+) -> CommandResultView {
+    dispatch_reply(core().report_window_visibility(visibility.into(), page_unobstructed))
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn report_auto_quick_unlock_input() -> ReplyView {
-    core().report_auto_quick_unlock_input().into()
+pub fn report_auto_quick_unlock_input() -> CommandResultView {
+    dispatch_reply(core().report_auto_quick_unlock_input())
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn arm_auto_quick_unlock_for_autofill() -> ReplyView {
-    core().arm_auto_quick_unlock_for_autofill().into()
+pub fn arm_auto_quick_unlock_for_autofill() -> CommandResultView {
+    dispatch_reply(core().arm_auto_quick_unlock_for_autofill())
 }
 
-pub fn try_auto_quick_unlock(presentation: UnlockPresentationView) -> ReplyView {
-    core().try_auto_quick_unlock(presentation.into()).into()
+pub fn try_auto_quick_unlock(presentation: UnlockPresentationView) -> CommandResultView {
+    dispatch_reply_wait(core().try_auto_quick_unlock(presentation.into()))
 }
 
 /// The host supplies the clock. Rust alone selects and revokes the access operation.
-pub fn submit_access_at(intent: AccessIntent, now_ms: u64) -> Result<ReplyView, OpenErrorView> {
-    Ok(core()
-        .submit_access_intent_at(intent.try_into()?, now_ms)?
-        .into())
+pub fn submit_access_at(
+    intent: AccessIntent,
+    now_ms: u64,
+) -> Result<CommandResultView, OpenErrorView> {
+    Ok(dispatch_reply_wait(
+        core().submit_access_intent_at(intent.try_into()?, now_ms)?,
+    ))
 }
 
-pub fn start_access(support_dir: String) -> ReplyView {
-    core()
-        .start_access_in_support_dir(support_dir.into())
-        .into()
-}
-pub fn shutdown() -> ReplyView {
-    core().shutdown().into()
-}
 pub enum DropContextView {
     Access,
     TotpSetup { session: String, revision: String },
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn file_dropped(handle: String, context: Option<DropContextView>) -> ReplyView {
+pub fn file_dropped(handle: String, context: Option<DropContextView>) -> CommandResultView {
     let context = match context {
         None | Some(DropContextView::Access) => domain::DropContext::Access,
         Some(DropContextView::TotpSetup { session, revision }) => domain::DropContext::TotpSetup {
@@ -342,7 +336,7 @@ pub fn file_dropped(handle: String, context: Option<DropContextView>) -> ReplyVi
             revision: domain::draft::Revision::from_reference(&revision),
         },
     };
-    core().file_dropped_in_context(handle, context).into()
+    dispatch_reply(core().file_dropped_in_context(handle, context))
 }
 
 impl From<domain::AccessPhase> for AccessPhase {
@@ -394,8 +388,8 @@ impl From<AccessIntentKind> for domain::AccessActionKind {
     }
 }
 
-pub fn set_quick_unlock(id: String, enabled: bool, now_ms: u64) -> ReplyView {
-    core().set_quick_unlock(&id, enabled, now_ms).into()
+pub fn set_quick_unlock(id: String, enabled: bool, now_ms: u64) -> CommandResultView {
+    dispatch_reply_wait(core().set_quick_unlock(&id, enabled, now_ms))
 }
 
 impl From<domain::BiometricMethod> for BiometricMethod {
@@ -425,7 +419,7 @@ impl From<BiometricMethod> for domain::BiometricMethod {
 #[cfg(test)]
 mod drop_context_tests {
     use super::*;
-    use crate::api::session::{EffectView, EventView};
+    use crate::api::session::EventView;
     use crate::api::workspace_draft::{
         TotpSetupErrorView, TotpSetupSourceView, TotpSetupStatusView,
     };
@@ -610,16 +604,23 @@ mod drop_context_tests {
                 TotpSetupErrorView::StaleSession,
             ),
         ] {
+            let core_reply = core().file_dropped_in_context(
+                "synthetic-handle".into(),
+                domain::DropContext::TotpSetup {
+                    session: "missing-workspace".into(),
+                    revision: domain::draft::Revision::from_reference(&revision),
+                },
+            );
+            assert!(
+                matches!(core_reply.effects.as_slice(), [keeva_core::Effect::DiscardHandle { handle }]
+                if handle == "synthetic-handle")
+            );
             let reply = file_dropped(
                 "synthetic-handle".into(),
                 Some(DropContextView::TotpSetup {
                     session: "missing-workspace".into(),
                     revision,
                 }),
-            );
-            assert!(
-                matches!(reply.effects.as_slice(), [EffectView::DiscardHandle { handle }]
-                if handle == "synthetic-handle")
             );
             assert!(matches!(reply.events.as_slice(), [EventView::TotpSetup {
                 status: TotpSetupStatusView::Failed { source: TotpSetupSourceView::DropImage, error }

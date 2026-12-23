@@ -295,7 +295,7 @@ fn offline_cache_rejects_vault_mutations_and_old_write_claims() {
         .begin_draft(&local.session, draft::Target::Existing(entry.id))
         .unwrap();
     fixture.platform.add_file("/syn/att.bin", &[1], false);
-    fixture.platform.next_open = Some("/syn/att.bin".into());
+    fixture.platform.set_next_open(Some("/syn/att.bin"));
     let (pick_events, _) = fixture.run(
         fixture
             .core
@@ -309,7 +309,7 @@ fn offline_cache_rejects_vault_mutations_and_old_write_claims() {
             _ => None,
         })
         .expect("online draft must accept picked attachment");
-    fixture.platform.next_open = Some("/syn/att.bin".into());
+    fixture.platform.set_next_open(Some("/syn/att.bin"));
     let (confirm_events, _) = fixture.run(
         fixture
             .core
@@ -348,7 +348,7 @@ fn offline_cache_rejects_vault_mutations_and_old_write_claims() {
         .effects
         .pop()
         .unwrap();
-    let (outcome, _) = keeva_platform::execute_effect(&mut fixture.platform, read);
+    let (outcome, _) = keeva_platform::execute_effect(&fixture.platform, read);
     let queued = fixture.core.report(outcome.unwrap(), 0);
     let write_token = queued
         .effects
@@ -602,7 +602,7 @@ fn composite_cache_source_fixture(dropbox: bool) -> (Fixture, &'static str) {
         .unwrap();
     fixture.restart();
     fixture.run(fixture.core.open_offline_cache(vault_id, 20).unwrap());
-    fixture.platform.next_open = Some("/syn/cache.keyx".into());
+    fixture.platform.set_next_open(Some("/syn/cache.keyx"));
     fixture.run(
         fixture
             .core
@@ -729,7 +729,7 @@ fn late_cache_key_reads_cannot_unlock_after_lock_shutdown_or_target_switch() {
             .effects
             .try_into()
             .expect("cache unlock must read one local key");
-        let (outcome, _) = keeva_platform::execute_effect(&mut fixture.platform, effect);
+        let (outcome, _) = keeva_platform::execute_effect(&fixture.platform, effect);
         let revoked = match revoke {
             "lock" => fixture.core.lock(),
             "shutdown" => fixture.core.shutdown(),
@@ -912,7 +912,7 @@ fn offline_key_choice_preserves_remote_failure_when_pausing_quick_unlock() {
     );
     fixture.restart();
     fixture.run(fixture.core.open_offline_cache(vault_id, 20).unwrap());
-    fixture.platform.next_open = Some("/syn/new-cache.keyx".into());
+    fixture.platform.set_next_open(Some("/syn/new-cache.keyx"));
     fixture.run(
         fixture
             .core
@@ -1096,7 +1096,7 @@ fn connection_publishes_only_after_claimed_keychain_store_and_survives_restart()
         "unowned store receipts must not add connections"
     );
     // Execute directly because this test has already claimed the write.
-    let (outcome, _) = keeva_platform::execute_effect(&mut fixture.platform, effect);
+    let (outcome, _) = keeva_platform::execute_effect(&fixture.platform, effect);
     let completed = fixture.core.report(outcome.unwrap(), 0);
     drive_webdav_root_fixture(&mut fixture, completed);
     let connections = fixture.core.list_connections();
@@ -1259,9 +1259,9 @@ fn deleting_remote_registrations_releases_only_exclusive_keys_and_quick_accounts
     fixture
         .platform
         .add_file("/syn/exclusive.keyx", b"synthetic-exclusive-key", true);
-    fixture.platform.next_open = Some("/syn/shared.keyx".into());
+    fixture.platform.set_next_open(Some("/syn/shared.keyx"));
     let shared = fixture.platform.pick_open_file(&[]).unwrap().unwrap();
-    fixture.platform.next_open = Some("/syn/exclusive.keyx".into());
+    fixture.platform.set_next_open(Some("/syn/exclusive.keyx"));
     let exclusive = fixture.platform.pick_open_file(&[]).unwrap().unwrap();
     let catalog: serde_json::Value =
         serde_json::from_slice(&std::fs::read(fixture.dir.path().join("access-v2.json")).unwrap())
@@ -1287,6 +1287,7 @@ fn deleting_remote_registrations_releases_only_exclusive_keys_and_quick_accounts
                 account,
                 b"synthetic-quick-fixture",
                 KeychainPolicy::WhenUnlockedThisDeviceOnly,
+                None,
             )
             .unwrap();
     }
@@ -1595,7 +1596,7 @@ fn lock_and_shutdown_revoke_unclaimed_stores_and_clean_late_claimed_stores() {
                 "revoked store must not become claimable"
             );
             if claimed {
-                let (outcome, _) = keeva_platform::execute_effect(&mut fixture.platform, effect);
+                let (outcome, _) = keeva_platform::execute_effect(&fixture.platform, effect);
                 let late = fixture.core.report(outcome.unwrap(), 0);
                 assert!(
                     !late.events.contains(&Event::ConnectionsChanged),
@@ -1653,7 +1654,7 @@ fn delayed_startup_sweep_retains_pending_and_retired_connection_stores() {
             fixture.core.claim_effect(token),
             "live store must be claimable before delayed sweep"
         );
-        let (outcome, _) = keeva_platform::execute_effect(&mut fixture.platform, effect);
+        let (outcome, _) = keeva_platform::execute_effect(&fixture.platform, effect);
         if revoked {
             fixture.run(fixture.core.lock());
         }
@@ -2260,7 +2261,7 @@ fn webdav_core_cycle2_local_key_unlock_and_network_recovery_use_valid_cache_only
         .unwrap();
     http.drive(&fixture.core, &mut fixture.platform, reply, 210);
     let id = fixture.core.access_view().target.unwrap().id;
-    fixture.platform.next_open = Some("/syn/online.key".into());
+    fixture.platform.set_next_open(Some("/syn/online.key"));
     fixture.run(
         fixture
             .core
@@ -2469,7 +2470,7 @@ fn webdav_core_contract_credentials_save_reads_local_key_before_remote_original(
     fixture
         .platform
         .add_file("/syn/replacement.key", &key, false);
-    fixture.platform.next_open = Some("/syn/replacement.key".into());
+    fixture.platform.set_next_open(Some("/syn/replacement.key"));
     let pick = fixture.core.pick_credential_key_file(&session).unwrap();
     let reference = fixture
         .run(pick)
@@ -2635,7 +2636,7 @@ fn webdav_core_contract_remote_save_receipts_revoke_at_each_write_stage() {
                 }
                 "lock-then-switch" => {
                     fixture.run(fixture.core.lock());
-                    fixture.platform.next_open = Some("/syn/a.kdbx".into());
+                    fixture.platform.set_next_open(Some("/syn/a.kdbx"));
                     fixture.run(fixture.core.submit_access_at(AccessIntent::OpenFile, 331));
                 }
                 _ => {
@@ -2652,7 +2653,7 @@ fn webdav_core_contract_remote_save_receipts_revoke_at_each_write_stage() {
                             "lock-then-switch" => {
                                 let lock = fixture.core.lock();
                                 super::support::drive(&fixture.core, &mut plat, lock, 331);
-                                plat.next_open = Some("/syn/a.kdbx".into());
+                                plat.set_next_open(Some("/syn/a.kdbx"));
                                 fixture.core.submit_access_at(AccessIntent::OpenFile, 331)
                             }
                             _ => fixture.core.shutdown(),
@@ -3054,7 +3055,7 @@ fn dropbox_core_cycle1_authorization_is_bound_and_publishes_only_durable_credent
                 300,
             )
         } else {
-            let (outcome, _) = keeva_platform::execute_effect(&mut fixture.platform, effect);
+            let (outcome, _) = keeva_platform::execute_effect(&fixture.platform, effect);
             fixture.core.report(outcome.unwrap(), 300)
         };
         if matches!(scenario, "late-store" | "store-fails" | "catalog-fails") {
@@ -3644,7 +3645,7 @@ fn dropbox_core_cycle2_files_refresh_and_conditional_save_preserve_source_contra
                         result: Err(KeychainError::Failed),
                     }
                 } else {
-                    keeva_platform::execute_effect(&mut fixture.platform, put)
+                    keeva_platform::execute_effect(&fixture.platform, put)
                         .0
                         .unwrap()
                 };
@@ -4000,7 +4001,7 @@ fn remote_connection_reauthorization_webdav_keeps_identity_and_never_deletes_exi
                 result: Err(KeychainError::Failed),
             }
         } else {
-            keeva_platform::execute_effect(&mut fixture.platform, effect)
+            keeva_platform::execute_effect(&fixture.platform, effect)
                 .0
                 .unwrap()
         };
@@ -4172,7 +4173,7 @@ fn remote_connection_reauthorization_dropbox_rejects_other_accounts_and_preserve
             } else if completion == "late-shutdown" {
                 fixture.run(fixture.core.shutdown());
             }
-            let receipt = keeva_platform::execute_effect(&mut fixture.platform, effect)
+            let receipt = keeva_platform::execute_effect(&fixture.platform, effect)
                 .0
                 .unwrap();
             let completed = fixture.core.report(receipt, 113);
@@ -4306,7 +4307,7 @@ fn remote_connection_reauthorization_automatically_verifies_updated_credentials(
                 unreachable!()
             };
             assert!(fixture.core.claim_effect(*token));
-            let receipt = keeva_platform::execute_effect(&mut fixture.platform, effect)
+            let receipt = keeva_platform::execute_effect(&fixture.platform, effect)
                 .0
                 .unwrap();
             let completed = fixture.core.report(receipt, 120);
@@ -4592,7 +4593,7 @@ fn dropbox_target_reauthorize_tracks_checking_phase_through_failure_and_retry() 
         panic!("account verification must persist credentials with KeychainPut");
     };
     assert!(fixture.core.claim_effect(*token));
-    let receipt = keeva_platform::execute_effect(&mut fixture.platform, effect)
+    let receipt = keeva_platform::execute_effect(&fixture.platform, effect)
         .0
         .unwrap();
     let retry = fixture.core.report(receipt, 124);
@@ -4619,14 +4620,14 @@ fn dropbox_target_reauthorize_tracks_checking_phase_through_failure_and_retry() 
 
 #[test]
 fn connection_creation_automatically_requests_root_browse_after_durable_store() {
-    let mut fixture = Fixture::new();
+    let fixture = Fixture::new();
     let begin = add(&fixture.core);
     let effect = begin.effects.into_iter().next().unwrap();
     let Effect::KeychainPut { token, .. } = &effect else {
         panic!("a new connection must persist its credential first");
     };
     assert!(fixture.core.claim_effect(*token));
-    let (outcome, _) = keeva_platform::execute_effect(&mut fixture.platform, effect);
+    let (outcome, _) = keeva_platform::execute_effect(&fixture.platform, effect);
     let completed = fixture.core.report(outcome.unwrap(), 10);
     assert!(completed.events.contains(&Event::ConnectionsChanged));
     assert_eq!(fixture.core.list_connections().len(), 1);
@@ -4942,6 +4943,7 @@ fn changing_effective_dropbox_app_key_clears_cached_tokens_and_revokes_inflight_
             &account,
             br#"{"access_token":"synthetic-keychain-token","refresh_token":"synthetic-refresh-token","expires_at_ms":14500000}"#,
             KeychainPolicy::WhenUnlockedThisDeviceOnly,
+            None,
         )
         .unwrap();
     let noop = fixture.core.set_custom_dropbox_app_key(None).unwrap();
@@ -5033,6 +5035,7 @@ fn changing_effective_dropbox_app_key_clears_cached_tokens_and_revokes_inflight_
             &account,
             br#"{"access_token":"synthetic-fallback-keychain-token","refresh_token":"synthetic-refresh-token","expires_at_ms":14500000}"#,
             KeychainPolicy::WhenUnlockedThisDeviceOnly,
+            None,
         )
         .unwrap();
     let cleared = fixture
@@ -5092,7 +5095,7 @@ fn disabled_dropbox_revokes_late_local_key_reads_even_after_reenabling() {
             .into_iter()
             .find(|effect| matches!(effect, Effect::ReadFile { .. }))
             .expect("Dropbox cache composite unlock must read its local key");
-        let (outcome, _) = keeva_platform::execute_effect(&mut fixture.platform, effect);
+        let (outcome, _) = keeva_platform::execute_effect(&fixture.platform, effect);
         let disabled = fixture.core.set_custom_dropbox_app_key(None).unwrap();
         fixture.run(disabled);
         if reenable {
@@ -5443,7 +5446,7 @@ fn slice12c_keyfile_and_quick_unlock_reuse_same_epoch_inspect_with_single_downlo
         let open = fixture.core.open_remote_vault(selection, 200).unwrap();
         http.drive(&fixture.core, &mut fixture.platform, open, 200);
         let id = fixture.core.access_view().target.unwrap().id;
-        fixture.platform.next_open = Some("/syn/slice12c.key".into());
+        fixture.platform.set_next_open(Some("/syn/slice12c.key"));
         fixture.run(
             fixture
                 .core
@@ -5587,7 +5590,7 @@ fn slice12c_keyfile_and_quick_unlock_reuse_same_epoch_inspect_with_single_downlo
             }]
         ));
         let events = http.drive(&fixture.core, &mut fixture.platform, quick, 216);
-        assert_eq!(fixture.platform.last_interactive, Some(true));
+        assert_eq!(fixture.platform.last_interactive(), Some(true));
         assert!(events.contains(&Event::Unlocked));
         assert_eq!(remote_download_count(&http, dropbox), before + 1);
         let session = fixture.core.workspace_start(1).unwrap().session;
@@ -6531,7 +6534,7 @@ fn remote_keychain_get_disables_interactive_prompt_for_silent_read() {
         );
         let effect = browse.effects.pop().unwrap();
         let _ = super::support::run_effect(&fixture.core, &mut fixture.platform, effect);
-        assert_eq!(fixture.platform.last_interactive, Some(false));
+        assert_eq!(fixture.platform.last_interactive(), Some(false));
 
         let (mut fixture, _http, _connection, selection) = online_source_fixture(dropbox);
         if dropbox {
@@ -6553,7 +6556,7 @@ fn remote_keychain_get_disables_interactive_prompt_for_silent_read() {
         );
         let effect = open.effects.pop().unwrap();
         let _ = super::support::run_effect(&fixture.core, &mut fixture.platform, effect);
-        assert_eq!(fixture.platform.last_interactive, Some(false));
+        assert_eq!(fixture.platform.last_interactive(), Some(false));
     }
 }
 

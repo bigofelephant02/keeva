@@ -1,161 +1,217 @@
-//! Exercise the same facade that the generated Dart calls. Only the file picker,
-//! device capability are substituted. The host reads bounded bytes.
+//! End-to-end facade test exercising FRB APIs through the real `HostRuntime`
+//! and `CPlatformAdapter` (`keeva_host_init` / `keeva_host_complete_op`).
 use keepass::{
     Database, DatabaseKey,
     config::{DatabaseVersion, KdfConfig},
 };
 use keeva_facade::api::{
-    access::*, close::*, menu::*, session::*, vault::UnavailableReasonView, workspace::*,
-    workspace_draft::*,
+    access::*, menu::*, session::*, vault::UnavailableReasonView, workspace::*, workspace_draft::*,
+};
+use keeva_facade::c_api::{
+    KEEVA_HOST_ABI_VERSION, KeevaPlatformVTable, keeva_host_begin_close_coordination,
+    keeva_host_complete_op, keeva_host_init, keeva_host_report_window_close_result,
+    keeva_host_shutdown,
 };
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::HashMap,
+    ffi::{CStr, CString, c_char, c_void},
     fs::{self, File},
     io::Read,
     path::{Path, PathBuf},
+    ptr,
+    sync::{Mutex, OnceLock, mpsc},
+    thread,
+    time::Duration,
 };
 
-fn host_file_identity(path: &Path, metadata: &fs::Metadata) -> FileIdentityView {
+const OP_OK: u32 = 0;
+const OP_ERR_PERMISSION_DENIED: u32 = 2;
+const OP_ERR_TOO_LARGE: u32 = 4;
+
+fn host_file_identity(path: &Path, metadata: &fs::Metadata) -> serde_json::Value {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
         let _ = path;
-        FileIdentityView {
-            scope: metadata.dev().to_string(),
-            value: metadata.ino().to_string(),
-        }
+        serde_json::json!({
+            "scope": metadata.dev().to_string(),
+            "value": metadata.ino().to_string(),
+        })
     }
     #[cfg(not(unix))]
     {
         let _ = metadata;
-        FileIdentityView {
-            scope: "path".into(),
-            value: fs::canonicalize(path)
+        serde_json::json!({
+            "scope": "path",
+            "value": fs::canonicalize(path)
                 .unwrap_or_else(|_| path.to_path_buf())
                 .to_string_lossy()
                 .into_owned(),
-        }
+        })
     }
 }
 
-#[derive(Default)]
-struct Host {
+struct MockHostState {
     pick: Option<PathBuf>,
     omit_display_name: bool,
     refs: HashMap<String, PathBuf>,
     sequence: usize,
     deny_next_access: bool,
-    status_item_removals: usize,
+    status_tx: mpsc::Sender<Option<serde_json::Value>>,
+    close_prompt_tx: mpsc::Sender<(String, String, u32)>,
 }
 
-impl Host {
-    fn issue(&mut self) -> String {
-        self.sequence += 1;
-        self.sequence.to_string()
-    }
+static MOCK_HOST: OnceLock<Mutex<MockHostState>> = OnceLock::new();
 
-    fn drive(&mut self, reply: ReplyView) {
-        let mut effects: VecDeque<_> = reply.effects.into();
-        while let Some(effect) = effects.pop_front() {
-            let result = match effect {
-                EffectView::KeychainList { token } => OutcomeInput::KeychainListed {
-                    token,
-                    accounts: Some(Vec::new()),
-                    error: None,
-                    system_error: None,
-                },
-                EffectView::BiometricCapability { token } => OutcomeInput::BiometricCapability {
-                    token,
-                    method: Some(BiometricMethod::TouchId),
-                },
-                EffectView::PickOpenFile { token, .. } => {
-                    let file = self.pick.take().map(|path| {
-                        let reference = self.issue();
-                        let display_name = if self.omit_display_name {
-                            None
-                        } else {
-                            Some(path.file_name().unwrap().to_str().unwrap().to_owned())
-                        };
-                        self.refs.insert(reference.clone(), path);
-                        FileSelectionView {
-                            reference,
-                            display_name,
-                            directory: None,
-                            writable: Some(true),
-                        }
-                    });
-                    OutcomeInput::OpenFilePicked {
-                        token,
-                        file,
-                        error: None,
-                        system_error: None,
-                    }
-                }
-                EffectView::ReadFile {
-                    token,
-                    reference,
-                    max_bytes,
-                } => {
-                    let (read, error) = if std::mem::take(&mut self.deny_next_access) {
-                        (None, Some(FileErrorView::PermissionDenied))
-                    } else {
-                        let file = File::open(&self.refs[&reference]).unwrap();
-                        let metadata = file.metadata().unwrap();
-                        let mut bytes = Vec::new();
-                        file.take(max_bytes + 1).read_to_end(&mut bytes).unwrap();
-                        if bytes.len() as u64 > max_bytes {
-                            (None, Some(FileErrorView::TooLarge))
-                        } else {
-                            (
-                                Some(FileReadView {
-                                    bytes,
-                                    identity: Some(host_file_identity(
-                                        &self.refs[&reference],
-                                        &metadata,
-                                    )),
-                                    writable: Some(true),
-                                }),
-                                None,
-                            )
-                        }
-                    };
-                    OutcomeInput::FileRead {
-                        token,
-                        read,
-                        error,
-                        system_error: None,
-                    }
-                }
-                EffectView::ReleaseReference { reference } => {
-                    assert!(
-                        self.refs.remove(&reference).is_some(),
-                        "a reference must be released once"
-                    );
-                    continue;
-                }
-                EffectView::SetStatusItem { item: None } => {
-                    self.status_item_removals += 1;
-                    continue;
-                }
-                EffectView::WakeAt { .. } => continue,
-                _ => panic!("unexpected system operation"),
-            };
-            effects.extend(report_effect(result, 100).effects);
+fn mock_state() -> &'static Mutex<MockHostState> {
+    MOCK_HOST.get().expect("mock host initialized")
+}
+
+fn cstr_to_string(ptr: *const c_char) -> String {
+    if ptr.is_null() {
+        return String::new();
+    }
+    unsafe { CStr::from_ptr(ptr) }
+        .to_str()
+        .unwrap_or_default()
+        .to_owned()
+}
+
+fn complete_ok(op_id: u64, payload: Vec<u8>) {
+    let ptr = if payload.is_empty() {
+        ptr::null()
+    } else {
+        payload.as_ptr()
+    };
+    unsafe { keeva_host_complete_op(op_id, OP_OK, ptr, payload.len(), ptr::null(), 0) };
+}
+
+fn complete_err(op_id: u64, status: u32) {
+    unsafe { keeva_host_complete_op(op_id, status, ptr::null(), 0, ptr::null(), 0) };
+}
+
+unsafe extern "C" fn cb_keychain_list(_: *mut c_void, op_id: u64) {
+    thread::spawn(move || complete_ok(op_id, b"[]".to_vec()));
+}
+
+unsafe extern "C" fn cb_biometric_capability(_: *mut c_void, op_id: u64) {
+    thread::spawn(move || complete_ok(op_id, b"touchId".to_vec()));
+}
+
+unsafe extern "C" fn cb_pick_open_file(_: *mut c_void, op_id: u64, _: *const c_char) {
+    thread::spawn(move || {
+        let payload = {
+            let mut s = mock_state().lock().unwrap();
+            s.pick.take().map(|path| {
+                s.sequence += 1;
+                let reference = s.sequence.to_string();
+                let display_name = if s.omit_display_name {
+                    None
+                } else {
+                    Some(path.file_name().unwrap().to_str().unwrap().to_owned())
+                };
+                s.refs.insert(reference.clone(), path);
+                serde_json::to_vec(&serde_json::json!({
+                    "reference": reference,
+                    "display_name": display_name,
+                    "directory": serde_json::Value::Null,
+                    "writable": true,
+                }))
+                .unwrap()
+            })
+        };
+        complete_ok(op_id, payload.unwrap_or_default());
+    });
+}
+
+unsafe extern "C" fn cb_read_file(
+    _: *mut c_void,
+    op_id: u64,
+    reference: *const c_char,
+    max_bytes: u64,
+) {
+    let reference = cstr_to_string(reference);
+    thread::spawn(move || {
+        let (denied, path) = {
+            let mut s = mock_state().lock().unwrap();
+            let denied = std::mem::take(&mut s.deny_next_access);
+            let path = s.refs.get(&reference).cloned();
+            (denied, path)
+        };
+        if denied {
+            complete_err(op_id, OP_ERR_PERMISSION_DENIED);
+            return;
         }
-    }
+        let path = path.expect("reference exists");
+        let file = File::open(&path).unwrap();
+        let metadata = file.metadata().unwrap();
+        let mut bytes = Vec::new();
+        file.take(max_bytes + 1).read_to_end(&mut bytes).unwrap();
+        if bytes.len() as u64 > max_bytes {
+            complete_err(op_id, OP_ERR_TOO_LARGE);
+            return;
+        }
+        let meta = serde_json::to_vec(&serde_json::json!({
+            "identity": host_file_identity(&path, &metadata),
+            "writable": true,
+        }))
+        .unwrap();
+        let mut payload = Vec::with_capacity(4 + meta.len() + bytes.len());
+        payload.extend_from_slice(&(meta.len() as u32).to_le_bytes());
+        payload.extend_from_slice(&meta);
+        payload.extend_from_slice(&bytes);
+        complete_ok(op_id, payload);
+    });
+}
 
-    fn submit(&mut self, kind: AccessIntentKind, id: Option<&str>, secret: Option<&str>) {
-        self.drive(
-            submit_access_at(
-                AccessIntent {
-                    kind,
-                    id: id.map(Into::into),
-                    secret: secret.map(Into::into),
-                },
-                0,
-            )
-            .unwrap(),
-        );
+unsafe extern "C" fn cb_release_reference(_: *mut c_void, reference: *const c_char) {
+    let reference = cstr_to_string(reference);
+    let mut s = mock_state().lock().unwrap();
+    assert!(
+        s.refs.remove(&reference).is_some(),
+        "a reference must be released once"
+    );
+}
+
+unsafe extern "C" fn cb_set_status_item(_: *mut c_void, json: *const c_char) {
+    let item = if json.is_null() {
+        None
+    } else {
+        Some(serde_json::from_str(&cstr_to_string(json)).unwrap())
+    };
+    let _ = mock_state().lock().unwrap().status_tx.send(item);
+}
+
+unsafe extern "C" fn cb_prompt_window_close(
+    _: *mut c_void,
+    request_id: *const c_char,
+    window_id: *const c_char,
+    scope: u32,
+) {
+    let req = cstr_to_string(request_id);
+    let win = cstr_to_string(window_id);
+    let _ = mock_state()
+        .lock()
+        .unwrap()
+        .close_prompt_tx
+        .send((req, win, scope));
+}
+
+unsafe extern "C" fn cb_noop_str(_: *mut c_void, _: *const c_char) {}
+
+fn wait_for_status(
+    rx: &mpsc::Receiver<Option<serde_json::Value>>,
+    pred: impl Fn(Option<&serde_json::Value>) -> bool,
+) -> Option<serde_json::Value> {
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        let remain = deadline
+            .checked_duration_since(std::time::Instant::now())
+            .expect("timed out waiting for status item update");
+        let item = rx.recv_timeout(remain).expect("status item channel open");
+        if pred(item.as_ref()) {
+            return item;
+        }
     }
 }
 
@@ -169,6 +225,18 @@ fn create_fixture(path: &Path, password: &str, key: Option<&[u8]>, minor: u16) {
     }
     db.save(&mut File::create_new(path).unwrap(), credentials)
         .unwrap();
+}
+
+fn submit(kind: AccessIntentKind, id: Option<&str>, secret: Option<&str>) {
+    submit_access_at(
+        AccessIntent {
+            kind,
+            id: id.map(Into::into),
+            secret: secret.map(Into::into),
+        },
+        0,
+    )
+    .unwrap();
 }
 
 #[test]
@@ -185,20 +253,71 @@ fn reauthorize_preserves_file_identity_and_removal_requires_reopening_the_vault(
     fs::write(&keyfile, key).unwrap();
     create_fixture(&vault, password, Some(&key), 0);
     create_fixture(&other, password, None, 1);
-    let mut host = Host::default();
-    host.drive(start_access(
-        temp.path().join("settings").to_str().unwrap().into(),
-    ));
+
+    let (status_tx, status_rx) = mpsc::channel();
+    let (close_prompt_tx, close_prompt_rx) = mpsc::channel();
+    let _ = MOCK_HOST.set(Mutex::new(MockHostState {
+        pick: None,
+        omit_display_name: false,
+        refs: HashMap::new(),
+        sequence: 0,
+        deny_next_access: false,
+        status_tx,
+        close_prompt_tx,
+    }));
+
+    let vtable = KeevaPlatformVTable {
+        abi_version: KEEVA_HOST_ABI_VERSION,
+        user_data: ptr::null_mut(),
+        pick_open_file: Some(cb_pick_open_file),
+        pick_save_file: None,
+        application_support_directory: None,
+        create_reference: None,
+        read_file: Some(cb_read_file),
+        atomic_replace: None,
+        write_new_file: None,
+        keychain_put: None,
+        keychain_get: None,
+        keychain_delete: None,
+        keychain_list: Some(cb_keychain_list),
+        biometric_capability: Some(cb_biometric_capability),
+        clipboard_write: None,
+        clipboard_clear_if_token: None,
+        clipboard_read_image: None,
+        capture_screen_image: None,
+        pick_photo_image: None,
+        capture_camera_image: None,
+        open_url: None,
+        open_web_auth: None,
+        release_reference: Some(cb_release_reference),
+        discard_handle: None,
+        discard_save_grant: None,
+        reveal_in_file_manager: None,
+        set_status_item: Some(cb_set_status_item),
+        activate_window: None,
+        hide_window: None,
+        open_settings_window: None,
+        close_secondary_windows: None,
+        request_application_termination: None,
+        prompt_window_close: Some(cb_prompt_window_close),
+        hide_secondary_window: Some(cb_noop_str),
+        restore_secondary_windows: Some(cb_noop_str),
+        complete_termination: Some(cb_noop_str),
+    };
+    let support_dir = CString::new(temp.path().join("settings").to_str().unwrap()).unwrap();
+    let locale = CString::new("en-US").unwrap();
+    assert!(unsafe { keeva_host_init(&vtable, support_dir.as_ptr(), locale.as_ptr()) });
+
     assert_eq!(access_view().phase, AccessPhase::Welcome);
-    host.pick = Some(vault.clone());
-    host.submit(I::OpenFile, None, None);
+    mock_state().lock().unwrap().pick = Some(vault.clone());
+    submit(I::OpenFile, None, None);
     let row = access_view().target.unwrap();
     assert_eq!(row.kdbx_minor, Some(0));
     let id = Some(row.id.as_str());
-    host.submit(I::OpenFile, None, None); // Picker cancellation.
+    submit(I::OpenFile, None, None); // Picker cancellation.
     assert_eq!(access_view().target.unwrap().id, row.id);
-    host.deny_next_access = true;
-    host.submit(I::UnlockWithPassword, id, Some(password));
+    mock_state().lock().unwrap().deny_next_access = true;
+    submit(I::UnlockWithPassword, id, Some(password));
     let denied_view = access_view();
     assert!(
         denied_view
@@ -218,35 +337,36 @@ fn reauthorize_preserves_file_identity_and_removal_requires_reopening_the_vault(
             }],
         })
     );
-    host.pick = Some(other.clone());
-    host.submit(I::Reauthorize, id, None);
+    mock_state().lock().unwrap().pick = Some(other.clone());
+    submit(I::Reauthorize, id, None);
     assert_eq!(
         access_view().issue.unwrap().kind,
         AccessIssueKind::DifferentFile
     );
     assert_eq!(access_view().recent.len(), 1);
-    host.pick = Some(vault.clone());
-    host.submit(I::Reauthorize, id, None);
+    mock_state().lock().unwrap().pick = Some(vault.clone());
+    submit(I::Reauthorize, id, None);
     assert_eq!(access_view().target.unwrap().id, row.id);
     assert!(access_view().target.unwrap().unavailable_reason.is_none());
-    host.submit(I::UnlockWithPassword, id, Some(password));
+    submit(I::UnlockWithPassword, id, Some(password));
     assert_eq!(access_view().phase, AccessPhase::Locked);
-    host.pick = Some(keyfile.clone());
-    host.submit(I::ChooseKeyFile, id, None);
-    host.submit(I::ForgetRecent, id, None);
+    mock_state().lock().unwrap().pick = Some(keyfile.clone());
+    submit(I::ChooseKeyFile, id, None);
+    submit(I::ForgetRecent, id, None);
     assert!(access_view().recent.is_empty());
     assert_eq!(access_view().phase, AccessPhase::Welcome);
-    assert!(host.refs.is_empty());
-    host.submit(I::UnlockWithPassword, id, Some(password));
+    assert!(mock_state().lock().unwrap().refs.is_empty());
+    submit(I::UnlockWithPassword, id, Some(password));
     assert_eq!(access_view().phase, AccessPhase::Welcome);
-    host.pick = Some(vault);
-    host.submit(I::OpenFile, None, None);
+    mock_state().lock().unwrap().pick = Some(vault);
+    submit(I::OpenFile, None, None);
     let reopened = access_view().target.unwrap();
     assert!(reopened.key_file_name.is_none());
-    host.pick = Some(keyfile);
-    host.submit(I::ChooseKeyFile, Some(&reopened.id), None);
-    host.submit(I::UnlockWithPassword, Some(&reopened.id), Some(password));
+    mock_state().lock().unwrap().pick = Some(keyfile);
+    submit(I::ChooseKeyFile, Some(&reopened.id), None);
+    submit(I::UnlockWithPassword, Some(&reopened.id), Some(password));
     assert_eq!(access_view().phase, AccessPhase::Unlocked);
+
     let workspace = workspace_start(None).unwrap();
     assert!(workspace.write_restriction.is_none());
     let menu = menu_snapshot(MenuContextView {
@@ -268,39 +388,29 @@ fn reauthorize_preserves_file_identity_and_removal_requires_reopening_the_vault(
             .unwrap()
             .visible
     );
-    let [
-        EffectView::SetStatusItem {
-            item: Some(status_item),
-        },
-    ] = menu.reply.effects.as_slice()
-    else {
-        panic!("expected status item");
-    };
-    assert!(
-        status_item.primary_reference
-            == menu
-                .items
-                .iter()
-                .find(|item| item.action == MenuItemActionView::OpenMain)
-                .unwrap()
-                .reference
+    let expected_primary = menu
+        .items
+        .iter()
+        .find(|item| item.action == MenuItemActionView::OpenMain)
+        .unwrap()
+        .reference
+        .as_str();
+    let status_item = wait_for_status(&status_rx, |item| {
+        item.and_then(|v| v["header"].as_str()) == Some("work.kdbx · Unlocked")
+            && item.and_then(|v| v["primaryReference"].as_str()) == Some(expected_primary)
+    })
+    .unwrap();
+    assert_eq!(
+        status_item["primaryReference"].as_str(),
+        Some(expected_primary)
     );
-    for action in &status_item.actions {
+    for action in status_item["actions"].as_array().unwrap() {
         assert_eq!(
-            action.separator_before,
-            action.action == Some(MenuItemActionView::AppSettings)
+            action["separatorBefore"].as_bool(),
+            Some(action["id"].as_str() == Some("appSettings"))
         );
     }
-    assert!(matches!(
-        menu.reply.effects.as_slice(),
-        [EffectView::SetStatusItem {
-            item: Some(StatusItemView {
-                title_kind: Some(StatusTitleKindView::Unlocked),
-                vault_name: Some(name),
-                ..
-            })
-        }] if name == "work.kdbx"
-    ));
+
     assert!(
         workspace_begin_draft(
             workspace.session.clone(),
@@ -317,64 +427,44 @@ fn reauthorize_preserves_file_identity_and_removal_requires_reopening_the_vault(
         && field.template_field_kind == Some(TemplateFieldKindView::Password)));
     workspace_discard_draft(workspace.session, draft.revision)
         .unwrap_or_else(|err| panic!("discard_draft failed: {:?}", err.kind));
-    if let CloseCoordinationStepView::PromptWindow { request_id, .. } =
-        begin_close_coordination(CloseCoordinationKindView::Termination, vec!["gen".into()])
-    {
-        assert_eq!(
-            timeout_close_coordination(request_id),
-            CloseCoordinationStepView::NoOp
-        );
-    } else {
-        panic!("expected close coordination prompt for secondary window");
-    }
+
+    let sec_ids = CString::new(r#"["gen"]"#).unwrap();
+    unsafe { keeva_host_begin_close_coordination(1, sec_ids.as_ptr()) };
+    let (req_id, win_id, _) = close_prompt_rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("close prompt for secondary window");
+    assert_eq!(win_id, "gen");
+    let req_c = CString::new(req_id).unwrap();
+    unsafe { keeva_host_report_window_close_result(req_c.as_ptr(), false) };
+
     assert_eq!(access_view().recent.len(), 1);
     assert_eq!(access_view().recent[0].id, reopened.id);
-    host.drive(lock());
-    host.pick = Some(other);
-    host.submit(I::OpenFile, None, None);
+    lock();
+    mock_state().lock().unwrap().pick = Some(other);
+    submit(I::OpenFile, None, None);
     let other = access_view().target.unwrap();
     assert_ne!(other.id, row.id);
     assert_eq!(other.kdbx_minor, Some(1));
-    assert_eq!(host.status_item_removals, 0);
 
     // Also verify the facade flow when OS omits display_name across open, unlock, and status projection.
-    host.drive(lock());
+    lock();
     let missing_vault = temp.path().join("opaque.kdbx");
     create_fixture(&missing_vault, "synthetic-pw", None, 1);
-    host.omit_display_name = true;
-    host.pick = Some(missing_vault);
-    host.submit(I::OpenFile, None, None);
+    mock_state().lock().unwrap().omit_display_name = true;
+    mock_state().lock().unwrap().pick = Some(missing_vault);
+    submit(I::OpenFile, None, None);
     let missing_row = access_view().target.unwrap();
     assert_eq!(missing_row.file_name, None);
-    host.submit(
+    submit(
         I::UnlockWithPassword,
         Some(&missing_row.id),
         Some("synthetic-pw"),
     );
     assert_eq!(access_view().phase, AccessPhase::Unlocked);
-    let missing_menu = menu_snapshot(MenuContextView {
-        window: "main".into(),
-        modal: false,
-        busy: false,
-        unsubmitted: false,
-        in_recycle: false,
-        session: None,
-        entry: None,
-        group: None,
-        focus: None,
-        text_actions: Vec::new(),
+    wait_for_status(&status_rx, |item| {
+        item.and_then(|v| v["header"].as_str()) == Some("Untitled Vault · Unlocked")
     });
-    assert!(matches!(
-        missing_menu.reply.effects.as_slice(),
-        [EffectView::SetStatusItem {
-            item: Some(StatusItemView {
-                title_kind: Some(StatusTitleKindView::Unlocked),
-                vault_name: None,
-                ..
-            })
-        }]
-    ));
 
-    host.drive(shutdown());
-    assert_eq!(host.status_item_removals, 1);
+    keeva_host_shutdown();
+    wait_for_status(&status_rx, |item| item.is_none());
 }

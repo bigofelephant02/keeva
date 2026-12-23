@@ -4,12 +4,12 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
@@ -25,13 +25,13 @@ StrengthView passwordStrength({required String password}) =>
 String dropboxRedirectUri() =>
     RustLib.instance.api.crateApiVaultDropboxRedirectUri();
 
-ReplyView copyDropboxRedirectUri() =>
+CommandResultView copyDropboxRedirectUri() =>
     RustLib.instance.api.crateApiVaultCopyDropboxRedirectUri();
 
 SettingsProjectionView settingsProjection() =>
     RustLib.instance.api.crateApiVaultSettingsProjection();
 
-Future<ReplyView> setCustomDropboxAppKey({String? appKey}) =>
+Future<CommandResultView> setCustomDropboxAppKey({String? appKey}) =>
     RustLib.instance.api.crateApiVaultSetCustomDropboxAppKey(appKey: appKey);
 
 /// 修改配色风格并保存。未初始化或保存失败时返回 false，保留原配色。
@@ -56,8 +56,8 @@ Future<bool> setLockOnScreenSleep({required bool enabled}) =>
 Future<bool> setClipboardTimeout({required ClipboardTimeoutView timeout}) =>
     RustLib.instance.api.crateApiVaultSetClipboardTimeout(timeout: timeout);
 
-/// 返回超时设置变更后的最早唤醒效果，由活动会话的宿主执行。
-ReplyView rescheduleSettingsTimers() =>
+/// 重新安排超时设置变更后的唤醒期限。
+CommandResultView rescheduleSettingsTimers() =>
     RustLib.instance.api.crateApiVaultRescheduleSettingsTimers();
 
 enum AppearanceModeView { system, light, dark }

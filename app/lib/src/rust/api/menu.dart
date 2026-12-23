@@ -9,6 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
@@ -16,7 +17,8 @@ import 'workspace_save.dart';
 import 'workspace_structure.dart';
 import 'workspace_transfer.dart';
 
-// These functions are ignored because they are not marked as `pub`: `clone_to_core`, `from_core_id`, `menu_execute_with`, `menu_snapshot_with`, `parse_header`
+// These functions are ignored because they are not marked as `pub`: `clone_to_core`, `menu_execute_with`, `menu_snapshot_with`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `StatusTitleKindView`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `from`, `from`, `from`
 
 MenuSnapshotView menuSnapshot({required MenuContextView context}) =>
@@ -150,12 +152,12 @@ enum MenuItemActionView {
 class MenuResultView {
   final String? action;
   final MenuItemActionView? command;
-  final ReplyView reply;
+  final CommandResultView result;
 
-  const MenuResultView({this.action, this.command, required this.reply});
+  const MenuResultView({this.action, this.command, required this.result});
 
   @override
-  int get hashCode => action.hashCode ^ command.hashCode ^ reply.hashCode;
+  int get hashCode => action.hashCode ^ command.hashCode ^ result.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -164,17 +166,17 @@ class MenuResultView {
           runtimeType == other.runtimeType &&
           action == other.action &&
           command == other.command &&
-          reply == other.reply;
+          result == other.result;
 }
 
 class MenuSnapshotView {
   final List<BoundMenuItemView> items;
-  final ReplyView reply;
+  final CommandResultView result;
 
-  const MenuSnapshotView({required this.items, required this.reply});
+  const MenuSnapshotView({required this.items, required this.result});
 
   @override
-  int get hashCode => items.hashCode ^ reply.hashCode;
+  int get hashCode => items.hashCode ^ result.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -182,7 +184,5 @@ class MenuSnapshotView {
       other is MenuSnapshotView &&
           runtimeType == other.runtimeType &&
           items == other.items &&
-          reply == other.reply;
+          result == other.result;
 }
-
-enum StatusTitleKindView { noVault, locked, unlocked, unlockedReadOnly }

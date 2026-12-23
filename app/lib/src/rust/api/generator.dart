@@ -4,12 +4,12 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
@@ -83,10 +83,11 @@ GeneratorCandidateView generatorGeneratePhrase({
   separator: separator,
 );
 
-ReplyView generatorCopy({String? session, required BigInt id}) => RustLib
-    .instance
-    .api
-    .crateApiGeneratorGeneratorCopy(session: session, id: id);
+CommandResultView generatorCopy({String? session, required BigInt id}) =>
+    RustLib.instance.api.crateApiGeneratorGeneratorCopy(
+      session: session,
+      id: id,
+    );
 
 void generatorDiscard({String? session, required BigInt id}) => RustLib
     .instance

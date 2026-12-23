@@ -138,15 +138,98 @@ pub enum Effect {
     },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EffectClass {
+    RuntimeOwned,
+    HeadlessReadOnly,
+    HeadlessMutating,
+    InteractiveUi,
+}
+
 impl Effect {
+    pub fn execution_class(&self) -> EffectClass {
+        match self {
+            Self::WakeAt { .. }
+            | Self::LocalIpcListen { .. }
+            | Self::LocalIpcStop { .. }
+            | Self::LocalIpcSend { .. }
+            | Self::LocalIpcClose { .. } => EffectClass::RuntimeOwned,
+            Self::ReadFile { .. }
+            | Self::KeychainGet {
+                interactive: false, ..
+            }
+            | Self::KeychainList { .. }
+            | Self::BiometricCapability { .. } => EffectClass::HeadlessReadOnly,
+            Self::PickOpenFile { .. }
+            | Self::PickSaveFile { .. }
+            | Self::KeychainPut {
+                policy: KeychainPolicy::BiometryCurrentSet | KeychainPolicy::WindowsHello,
+                ..
+            }
+            | Self::KeychainGet {
+                interactive: true, ..
+            }
+            | Self::ClipboardReadImage { .. }
+            | Self::CaptureScreenImage { .. }
+            | Self::PickPhotoImage { .. }
+            | Self::CaptureCameraImage { .. }
+            | Self::OpenWebAuth { .. } => EffectClass::InteractiveUi,
+            Self::CreateReference { .. }
+            | Self::ReleaseReference { .. }
+            | Self::DiscardHandle { .. }
+            | Self::AtomicReplace { .. }
+            | Self::WriteNewFile { .. }
+            | Self::DiscardSaveGrant { .. }
+            | Self::KeychainPut {
+                policy: KeychainPolicy::WhenUnlockedThisDeviceOnly,
+                ..
+            }
+            | Self::KeychainDelete { .. }
+            | Self::ClipboardWrite { .. }
+            | Self::ClipboardClearIfToken { .. }
+            | Self::SetStatusItem { .. }
+            | Self::ActivateWindow
+            | Self::HideWindow
+            | Self::RequestApplicationTermination
+            | Self::OpenUrl { .. }
+            | Self::RevealInFileManager { .. } => EffectClass::HeadlessMutating,
+        }
+    }
+
+    pub fn requires_claim(&self) -> bool {
+        matches!(
+            self,
+            Self::AtomicReplace { .. }
+                | Self::WriteNewFile { .. }
+                | Self::KeychainPut { .. }
+                | Self::ClipboardWrite { .. }
+                | Self::LocalIpcSend { .. }
+                | Self::OpenUrl { .. }
+        )
+    }
+
+    pub fn is_cleanup(&self) -> bool {
+        match self {
+            Self::ReleaseReference { .. }
+            | Self::DiscardHandle { .. }
+            | Self::DiscardSaveGrant { .. }
+            | Self::KeychainDelete { .. }
+            | Self::ClipboardClearIfToken { .. }
+            | Self::LocalIpcStop { .. }
+            | Self::LocalIpcClose { .. } => true,
+            Self::SetStatusItem { item } => item.is_none(),
+            _ => false,
+        }
+    }
+
     pub fn capability_name(&self) -> Option<&'static str> {
         Some(match self {
             Self::PickOpenFile { .. } => "pickOpenFile",
             Self::PickSaveFile { .. } => "pickSaveFile",
-            Self::LocalIpcListen { .. } => "localIpcListen",
-            Self::LocalIpcStop { .. } => "localIpcStop",
-            Self::LocalIpcSend { .. } => "localIpcSend",
-            Self::LocalIpcClose { .. } => "localIpcClose",
+            Self::LocalIpcListen { .. }
+            | Self::LocalIpcStop { .. }
+            | Self::LocalIpcSend { .. }
+            | Self::LocalIpcClose { .. } => return None,
             Self::CreateReference { .. } => "createReference",
             Self::ReleaseReference { .. } => "releaseReference",
             Self::DiscardHandle { .. } => "discardHandle",
@@ -175,12 +258,25 @@ impl Effect {
             Self::WakeAt { .. } => return None,
         })
     }
+
+    pub fn debug_name(&self) -> &'static str {
+        if let Some(name) = self.capability_name() {
+            return name;
+        }
+        match self {
+            Self::LocalIpcListen { .. } => "localIpcListen",
+            Self::LocalIpcStop { .. } => "localIpcStop",
+            Self::LocalIpcSend { .. } => "localIpcSend",
+            Self::LocalIpcClose { .. } => "localIpcClose",
+            Self::WakeAt { .. } => "WakeAt",
+            _ => unreachable!("non-runtime effect missing capability_name"),
+        }
+    }
 }
 
 impl fmt::Debug for Effect {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let name = self.capability_name().unwrap_or("WakeAt");
-        f.debug_tuple("Effect").field(&name).finish()
+        f.debug_tuple("Effect").field(&self.debug_name()).finish()
     }
 }
 

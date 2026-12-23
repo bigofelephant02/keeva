@@ -1,6 +1,7 @@
 //! 工作区、新建库和应用偏好接口。只暴露 facade 自有的视图类型。
 
-use super::session::{ReplyView, core};
+use super::session::core;
+use super::ui::{CommandResultView, dispatch_reply, dispatch_reply_wait};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RemoveMenuKindView {
@@ -208,8 +209,8 @@ pub fn dropbox_redirect_uri() -> String {
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn copy_dropbox_redirect_uri() -> ReplyView {
-    core().copy_dropbox_redirect_uri().into()
+pub fn copy_dropbox_redirect_uri() -> CommandResultView {
+    dispatch_reply(core().copy_dropbox_redirect_uri())
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -226,10 +227,10 @@ pub enum DropboxSupportErrorView {
 
 pub fn set_custom_dropbox_app_key(
     app_key: Option<String>,
-) -> Result<ReplyView, DropboxSupportErrorView> {
+) -> Result<CommandResultView, DropboxSupportErrorView> {
     core()
         .set_custom_dropbox_app_key(app_key.as_deref())
-        .map(Into::into)
+        .map(dispatch_reply_wait)
         .map_err(Into::into)
 }
 
@@ -262,10 +263,10 @@ pub fn set_clipboard_timeout(timeout: ClipboardTimeoutView) -> bool {
     core().set_clipboard_timeout(timeout.into())
 }
 
-/// 返回超时设置变更后的最早唤醒效果，由活动会话的宿主执行。
+/// 重新安排超时设置变更后的唤醒期限。
 #[flutter_rust_bridge::frb(sync)]
-pub fn reschedule_settings_timers() -> ReplyView {
-    core().reschedule_settings_timers().into()
+pub fn reschedule_settings_timers() -> CommandResultView {
+    dispatch_reply(core().reschedule_settings_timers())
 }
 
 #[cfg(test)]
@@ -369,7 +370,7 @@ mod remote_projection_tests {
     #[test]
     fn settings_projection_preserves_redirect_copy_and_role_glyph_remove_enums() {
         let reply = copy_dropbox_redirect_uri();
-        assert!(reply.effects.is_empty() || !reply.changed);
+        assert!(!reply.changed);
         assert_eq!(
             FieldRoleView::from(FieldRole::Password),
             FieldRoleView::Password

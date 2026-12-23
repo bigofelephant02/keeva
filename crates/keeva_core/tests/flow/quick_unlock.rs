@@ -12,6 +12,7 @@ fn add_orphan(f: &mut Fixture) {
             "orphan",
             &[],
             keeva_core::KeychainPolicy::BiometryCurrentSet,
+            None,
         )
         .unwrap();
 }
@@ -55,14 +56,14 @@ fn configured(f: &Fixture, id: &str) -> bool {
 fn quick_unlock_opens_vault_without_master_password_entry() {
     let mut f = Fixture::new();
     let id = enrolled(&mut f);
-    let stored = f.platform.keychain().values().next().unwrap();
+    let stored = f.platform.keychain().values().next().unwrap().clone();
     assert!(
         !stored
             .windows(PASSWORD.len())
             .any(|s| s == PASSWORD.as_bytes())
     );
     f.run(f.core.submit_access_at(AccessIntent::QuickUnlock(id), 0));
-    assert_eq!(f.platform.last_interactive, Some(true));
+    assert_eq!(f.platform.last_interactive(), Some(true));
     assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
     let session = f.core.workspace_start(3).unwrap().session;
     let entry = support::entries(&f.core, &session, &keeva_core::workspace::Scope::All)

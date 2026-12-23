@@ -4,7 +4,8 @@ use keeva_core::{
     DiagnosticClearError, DiagnosticExportError, DiagnosticExportOutcome, DiagnosticStatus,
 };
 
-use super::session::{FileErrorView, ReplyView, core};
+use super::session::{FileErrorView, core};
+use super::ui::{CommandResultView, dispatch_reply};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DiagnosticClearErrorView {
@@ -96,10 +97,10 @@ pub fn set_diagnostic_logging_enabled(enabled: bool) -> bool {
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn export_diagnostic_logs() -> Result<ReplyView, DiagnosticExportErrorView> {
+pub fn export_diagnostic_logs() -> Result<CommandResultView, DiagnosticExportErrorView> {
     core()
         .export_diagnostic_logs()
-        .map(Into::into)
+        .map(dispatch_reply)
         .map_err(Into::into)
 }
 

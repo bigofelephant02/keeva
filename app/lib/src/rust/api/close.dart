@@ -4,13 +4,13 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
@@ -19,8 +19,7 @@ import 'workspace_structure.dart';
 import 'workspace_transfer.dart';
 part 'close.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `advance_close_coordination_with`, `begin_close_coordination_with`, `close_request_active_with`, `timeout_close_coordination_with`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`
 
 CloseReplyView requestClose({
   required String requestId,
@@ -40,74 +39,18 @@ CloseReplyView decideClose({
   decision: decision,
 );
 
-CloseCoordinationStepView beginCloseCoordination({
-  required CloseCoordinationKindView kind,
-  required List<String> openSecondaryIds,
-}) => RustLib.instance.api.crateApiCloseBeginCloseCoordination(
-  kind: kind,
-  openSecondaryIds: openSecondaryIds,
-);
-
-CloseCoordinationStepView advanceCloseCoordination({
-  required String requestId,
-  required bool approved,
-}) => RustLib.instance.api.crateApiCloseAdvanceCloseCoordination(
-  requestId: requestId,
-  approved: approved,
-);
-
-CloseCoordinationStepView timeoutCloseCoordination({
-  required String requestId,
-}) => RustLib.instance.api.crateApiCloseTimeoutCloseCoordination(
-  requestId: requestId,
-);
-
-bool closeRequestActive({required String requestId}) =>
-    RustLib.instance.api.crateApiCloseCloseRequestActive(requestId: requestId);
-
-enum CloseCoordinationKindView { window, termination }
-
-@freezed
-sealed class CloseCoordinationStepView with _$CloseCoordinationStepView {
-  const CloseCoordinationStepView._();
-
-  const factory CloseCoordinationStepView.promptWindow({
-    required String requestId,
-    required String windowId,
-    required CloseScopeView scope,
-    required BigInt timeoutMs,
-  }) = CloseCoordinationStepView_PromptWindow;
-  const factory CloseCoordinationStepView.hideAndPromptNext({
-    required String hideWindowId,
-    required String requestId,
-    required String nextWindowId,
-    required CloseScopeView scope,
-    required BigInt timeoutMs,
-  }) = CloseCoordinationStepView_HideAndPromptNext;
-  const factory CloseCoordinationStepView.commitTerminate({
-    required List<String> closeWindowIds,
-  }) = CloseCoordinationStepView_CommitTerminate;
-  const factory CloseCoordinationStepView.abortTerminate({
-    required List<String> restoreWindowIds,
-  }) = CloseCoordinationStepView_AbortTerminate;
-  const factory CloseCoordinationStepView.startQueuedTermination() =
-      CloseCoordinationStepView_StartQueuedTermination;
-  const factory CloseCoordinationStepView.noOp() =
-      CloseCoordinationStepView_NoOp;
-}
-
 enum CloseDecisionView { continueEditing, discard, save }
 
 @freezed
 sealed class CloseReplyView with _$CloseReplyView {
   const CloseReplyView._();
 
-  const factory CloseReplyView.allow({required ReplyView reply}) =
+  const factory CloseReplyView.allow({required CommandResultView result}) =
       CloseReplyView_Allow;
   const factory CloseReplyView.cancel() = CloseReplyView_Cancel;
   const factory CloseReplyView.confirm({required bool canSave}) =
       CloseReplyView_Confirm;
-  const factory CloseReplyView.startSave({required ReplyView reply}) =
+  const factory CloseReplyView.startSave({required CommandResultView result}) =
       CloseReplyView_StartSave;
   const factory CloseReplyView.waitForSave() = CloseReplyView_WaitForSave;
 }

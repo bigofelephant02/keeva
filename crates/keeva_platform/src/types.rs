@@ -197,6 +197,36 @@ pub enum KeychainPolicy {
     WindowsHello,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeychainPromptKind {
+    Access,
+    Enroll,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlatformFailure<E> {
+    pub error: E,
+    pub system_error: Option<SystemErrorDetail>,
+}
+
+impl<E> PlatformFailure<E> {
+    pub const fn new(error: E) -> Self {
+        Self {
+            error,
+            system_error: None,
+        }
+    }
+
+    pub const fn with_system_error(error: E, system_error: Option<SystemErrorDetail>) -> Self {
+        Self {
+            error,
+            system_error,
+        }
+    }
+}
+
+pub type PlatformResult<T, E> = Result<T, PlatformFailure<E>>;
+
 impl KeychainPolicy {
     pub fn as_str(self) -> &'static str {
         match self {

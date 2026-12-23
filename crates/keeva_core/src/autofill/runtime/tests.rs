@@ -88,16 +88,13 @@ impl Host {
             .reply
             .effects
             .iter()
-            .position(|e| e.capability_name() == Some(name))
+            .position(|e| e.debug_name() == name)
             .unwrap_or_else(|| panic!("missing {name}"));
         self.reply.effects.remove(index)
     }
 
     fn has(&self, name: &str) -> bool {
-        self.reply
-            .effects
-            .iter()
-            .any(|e| e.capability_name() == Some(name))
+        self.reply.effects.iter().any(|e| e.debug_name() == name)
     }
 
     fn ipc(&mut self, event: LocalIpcEvent) {
@@ -445,7 +442,7 @@ fn unlock_resumes_query_copy_waits_for_receipt_and_lock_cancels_pending_release(
         .unwrap();
     let mut platform = fake::FakePlatform::default();
     platform.add_file("/syn/runtime.kdbx", &bytes, true);
-    platform.next_open = Some("/syn/runtime.kdbx".into());
+    platform.set_next_open(Some("/syn/runtime.kdbx"));
     let mut host = Host::load(Identity::generate().unwrap().encode());
     let dir = tempfile::tempdir().unwrap();
     drive(
@@ -522,9 +519,7 @@ fn unlock_resumes_query_copy_waits_for_receipt_and_lock_cancels_pending_release(
         host.runtime.claim_copy(&host.core, token, host.now),
         Some(false)
     );
-    let outcome = keeva_platform::execute_effect(&mut platform, effect)
-        .0
-        .unwrap();
+    let outcome = keeva_platform::execute_effect(&platform, effect).0.unwrap();
     drive(
         &host.core,
         &mut platform,
@@ -712,7 +707,7 @@ fn monotonic_clock_expires_unpaired_link_and_pending_grants_without_wall_advance
     let clock = Arc::new(FakeClock::new(2_000));
     let mut platform = fake::FakePlatform::default();
     platform.add_file("/syn/runtime-mono.kdbx", &bytes, true);
-    platform.next_open = Some("/syn/runtime-mono.kdbx".into());
+    platform.set_next_open(Some("/syn/runtime-mono.kdbx"));
     let mut host = Host::load_with_clock(Identity::generate().unwrap().encode(), clock.clone());
     host.now = 10_000;
     let dir = tempfile::tempdir().unwrap();

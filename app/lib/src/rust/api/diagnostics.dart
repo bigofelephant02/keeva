@@ -4,13 +4,13 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'menu.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'remote.dart';
 import 'session_views.dart';
+import 'ui.dart';
 import 'vault.dart';
 import 'workspace.dart';
 import 'workspace_draft.dart';
@@ -29,7 +29,7 @@ Future<bool> setDiagnosticLoggingEnabled({required bool enabled}) => RustLib
     .api
     .crateApiDiagnosticsSetDiagnosticLoggingEnabled(enabled: enabled);
 
-ReplyView exportDiagnosticLogs() =>
+CommandResultView exportDiagnosticLogs() =>
     RustLib.instance.api.crateApiDiagnosticsExportDiagnosticLogs();
 
 Future<void> clearDiagnosticLogs() =>

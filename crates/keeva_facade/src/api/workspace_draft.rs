@@ -4,7 +4,8 @@ use keeva_core::{
     draft::{Error, Revision},
 };
 
-use super::session::{FileErrorView, ReplyView, core};
+use super::session::{FileErrorView, core};
+use super::ui::{CommandResultView, dispatch_reply};
 use super::vault::{EntryGlyphKindView, FieldRoleView, PasskeySummaryView};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +36,7 @@ pub enum TemplateFieldKindView {
     PrivateKey,
 }
 
+#[derive(Clone)]
 pub struct DraftFieldView {
     pub name: String,
     pub role: FieldRoleView,
@@ -53,6 +55,7 @@ pub enum DraftStandardFieldView {
     Notes,
 }
 
+#[derive(Clone)]
 pub struct DraftRemovedFieldView {
     pub name: String,
     pub role: FieldRoleView,
@@ -81,6 +84,7 @@ pub enum DraftAttachmentStateView {
     Replacement,
 }
 
+#[derive(Clone)]
 pub struct DraftAttachmentView {
     pub name: String,
     pub size: u64,
@@ -88,6 +92,7 @@ pub struct DraftAttachmentView {
     pub slow_save_warning: bool,
 }
 
+#[derive(Clone)]
 pub struct DraftView {
     pub draft_id: String,
     pub revision: String,
@@ -161,6 +166,7 @@ pub enum DraftIssueKindView {
     ProtectionFailed,
 }
 
+#[derive(Clone)]
 pub struct DraftIssueView {
     pub kind: DraftIssueKindView,
     pub fields: Vec<String>,
@@ -221,6 +227,7 @@ pub fn workspace_fill_draft_password(
     Ok(value.into())
 }
 
+#[derive(Clone)]
 pub enum DraftAttachmentStatusView {
     Accepted { draft: Box<DraftView> },
     ConfirmReplacement { token: u64, name: String },
@@ -233,16 +240,16 @@ pub fn workspace_pick_draft_attachment(
     session: String,
     revision: String,
     operation: u64,
-) -> Result<ReplyView, DraftIssueView> {
+) -> Result<CommandResultView, DraftIssueView> {
     let revision = Revision::from_reference(&revision).ok_or(Error::StaleRevision)?;
-    Ok(core()
-        .pick_draft_attachment(&session, &revision, operation)?
-        .into())
+    Ok(dispatch_reply(
+        core().pick_draft_attachment(&session, &revision, operation)?,
+    ))
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn workspace_decide_draft_attachment(token: u64, replace: bool) -> ReplyView {
-    core().decide_draft_attachment(token, replace).into()
+pub fn workspace_decide_draft_attachment(token: u64, replace: bool) -> CommandResultView {
+    dispatch_reply(core().decide_draft_attachment(token, replace))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -281,6 +288,7 @@ pub enum TotpSetupErrorView {
 }
 
 /// This projection contains a live code, never the configuration URI or seed.
+#[derive(Clone)]
 pub struct TotpPreviewView {
     pub candidate: u64,
     pub source: TotpSetupSourceView,
@@ -293,6 +301,7 @@ pub struct TotpPreviewView {
     pub replaces_existing: bool,
 }
 
+#[derive(Clone)]
 pub enum TotpSetupStatusView {
     Preview {
         preview: TotpPreviewView,
@@ -312,20 +321,22 @@ fn totp_revision(reference: &str) -> Result<Revision, TotpSetupErrorView> {
 pub fn workspace_begin_draft_totp_pick_image(
     session: String,
     revision: String,
-) -> Result<ReplyView, TotpSetupErrorView> {
-    Ok(core()
-        .begin_draft_totp_pick_image(&session, &totp_revision(&revision)?)?
-        .into())
+) -> Result<CommandResultView, TotpSetupErrorView> {
+    Ok(dispatch_reply(core().begin_draft_totp_pick_image(
+        &session,
+        &totp_revision(&revision)?,
+    )?))
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_begin_draft_totp_clipboard_image(
     session: String,
     revision: String,
-) -> Result<ReplyView, TotpSetupErrorView> {
-    Ok(core()
-        .begin_draft_totp_clipboard_image(&session, &totp_revision(&revision)?)?
-        .into())
+) -> Result<CommandResultView, TotpSetupErrorView> {
+    Ok(dispatch_reply(core().begin_draft_totp_clipboard_image(
+        &session,
+        &totp_revision(&revision)?,
+    )?))
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -333,30 +344,34 @@ pub fn workspace_begin_draft_totp_screen_capture(
     session: String,
     revision: String,
     display_id: Option<u32>,
-) -> Result<ReplyView, TotpSetupErrorView> {
-    Ok(core()
-        .begin_draft_totp_screen_capture(&session, &totp_revision(&revision)?, display_id)?
-        .into())
+) -> Result<CommandResultView, TotpSetupErrorView> {
+    Ok(dispatch_reply(core().begin_draft_totp_screen_capture(
+        &session,
+        &totp_revision(&revision)?,
+        display_id,
+    )?))
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_begin_draft_totp_photo_image(
     session: String,
     revision: String,
-) -> Result<ReplyView, TotpSetupErrorView> {
-    Ok(core()
-        .begin_draft_totp_photo_image(&session, &totp_revision(&revision)?)?
-        .into())
+) -> Result<CommandResultView, TotpSetupErrorView> {
+    Ok(dispatch_reply(core().begin_draft_totp_photo_image(
+        &session,
+        &totp_revision(&revision)?,
+    )?))
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_begin_draft_totp_camera_image(
     session: String,
     revision: String,
-) -> Result<ReplyView, TotpSetupErrorView> {
-    Ok(core()
-        .begin_draft_totp_camera_image(&session, &totp_revision(&revision)?)?
-        .into())
+) -> Result<CommandResultView, TotpSetupErrorView> {
+    Ok(dispatch_reply(core().begin_draft_totp_camera_image(
+        &session,
+        &totp_revision(&revision)?,
+    )?))
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -397,8 +412,8 @@ pub fn workspace_confirm_draft_totp_candidate(
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn workspace_cancel_draft_totp_setup(session: String) -> ReplyView {
-    core().cancel_draft_totp_setup(&session).into()
+pub fn workspace_cancel_draft_totp_setup(session: String) -> CommandResultView {
+    dispatch_reply(core().cancel_draft_totp_setup(&session))
 }
 
 #[cfg(test)]
