@@ -1,36 +1,39 @@
 #include "flutter_window.h"
 
 #include <shellapi.h>
-#include <wtsapi32.h>
 
-#include <optional>
 #include <utility>
 #include <vector>
 
 #include <flutter/plugin_registrar_windows.h>
 
 #include "flutter/generated_plugin_registrant.h"
-#include "single_instance.h"
-#include "utils.h"
+#include "rust_host.h"
 #include "window_manager.h"
 
 namespace {
+
 class EnginePluginRegistry : public flutter::PluginRegistry {
  public:
   explicit EnginePluginRegistry(FlutterDesktopEngineRef engine) : engine_(engine) {}
   FlutterDesktopPluginRegistrarRef GetRegistrarForPlugin(const std::string& name) override {
     return FlutterDesktopEngineGetPluginRegistrar(engine_, name.c_str());
   }
+
  private:
   FlutterDesktopEngineRef engine_;
 };
+
 }  // namespace
 
 FlutterWindow::FlutterWindow(
-    const flutter::DartProject& project, std::wstring data_dir,
-    keeva::win::WindowManager* window_manager)
-    : Win32Window(false), project_(project), data_dir_(std::move(data_dir)),
-      window_manager_(window_manager) {}
+    const flutter::DartProject& project,
+    std::wstring data_dir,
+    keeva::win::AppHost* app_host)
+    : Win32Window(false),
+      project_(project),
+      data_dir_(std::move(data_dir)),
+      app_host_(app_host) {}
 
 FlutterWindow::~FlutterWindow() {
   Destroy();
@@ -50,10 +53,12 @@ bool FlutterWindow::OnCreate() {
   properties.aot_library_path = aot_library_path.c_str();
   properties.dart_entrypoint = project_.dart_entrypoint().c_str();
   properties.gpu_preference = static_cast<FlutterDesktopGpuPreference>(project_.gpu_preference());
-  properties.ui_thread_policy = static_cast<FlutterDesktopUIThreadPolicy>(project_.ui_thread_policy());
+  properties.ui_thread_policy =
+      static_cast<FlutterDesktopUIThreadPolicy>(project_.ui_thread_policy());
   properties.accessibility_mode =
       static_cast<FlutterDesktopAccessibilityMode>(project_.accessibility_mode());
-  properties.impeller_switch = static_cast<FlutterDesktopImpellerSwitch>(project_.impeller_switch());
+  properties.impeller_switch =
+      static_cast<FlutterDesktopImpellerSwitch>(project_.impeller_switch());
   properties.enable_flutter_gpu = project_.enable_flutter_gpu();
   std::vector<const char*> arguments;
   for (const auto& argument : project_.dart_entrypoint_arguments()) {
@@ -61,6 +66,7 @@ bool FlutterWindow::OnCreate() {
   }
   properties.dart_entrypoint_argc = static_cast<int>(arguments.size());
   properties.dart_entrypoint_argv = arguments.empty() ? nullptr : arguments.data();
+
   engine_ = FlutterDesktopEngineCreate(&properties);
   if (engine_ == nullptr) {
     return false;
@@ -80,50 +86,37 @@ bool FlutterWindow::OnCreate() {
   }
   EnginePluginRegistry registry(engine_);
   RegisterPlugins(&registry);
-  const auto registrar_ref = registry.GetRegistrarForPlugin("KeevaPlatform");
+  const auto registrar_ref = registry.GetRegistrarForPlugin("KeevaUi");
   if (registrar_ref == nullptr) {
+    engine_ = nullptr;
+    controller_.reset();
     return false;
   }
   auto* registrar = flutter::PluginRegistrarManager::GetInstance()
                         ->GetRegistrar<flutter::PluginRegistrarWindows>(registrar_ref);
-  platform_channel_ = std::make_unique<keeva::win::PlatformChannel>(registrar->messenger(), this);
+  platform_channel_ =
+      std::make_unique<keeva::win::PlatformChannel>(registrar->messenger(), "main", this);
   SetChildContent(FlutterDesktopViewGetHWND(view));
 
   const HWND hwnd = GetHandle();
   if (hwnd != nullptr) {
     ::DragAcceptFiles(hwnd, TRUE);
-    wts_registered_ = ::WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) != FALSE;
-    tray_icon_.Attach(
-        hwnd,
-        keeva::win::kWmTrayIcon,
-        [this](const std::string& reference) {
-          if (platform_channel_) {
-            platform_channel_->EmitMenuSelected(reference);
-          }
-        },
-        [this]() {
-          return !platform_channel_ || platform_channel_->IsUiBlockedForTray();
-        });
-    web_auth_.AttachTimers(
-        [hwnd](UINT timeout_ms) {
-          ::SetTimer(hwnd, keeva::win::kWebAuthTimeoutTimerId, timeout_ms, nullptr);
-        },
-        [hwnd]() {
-          ::KillTimer(hwnd, keeva::win::kWebAuthTimeoutTimerId);
-        });
   }
-  if (window_manager_ != nullptr) {
-    window_manager_->SetMainWindow(this);
+  if (app_host_ != nullptr) {
+    app_host_->SetMainWindow(this);
   }
 
   frame_show_state_->alive = true;
   frame_callback_context_ = std::make_unique<std::shared_ptr<FrameShowState>>(frame_show_state_);
-  FlutterDesktopEngineSetNextFrameCallback(engine_, [](void* data) {
-    const auto state = *static_cast<std::shared_ptr<FrameShowState>*>(data);
-    if (state->alive && !state->owner->closing_approved()) {
-      state->owner->Show();
-    }
-  }, frame_callback_context_.get());
+  FlutterDesktopEngineSetNextFrameCallback(
+      engine_,
+      [](void* data) {
+        const auto state = *static_cast<std::shared_ptr<FrameShowState>*>(data);
+        if (state->alive && !state->owner->closing_approved()) {
+          state->owner->Show();
+        }
+      },
+      frame_callback_context_.get());
   FlutterDesktopViewControllerForceRedraw(controller_.get());
 
   return true;
@@ -133,19 +126,13 @@ void FlutterWindow::OnDestroy() {
   frame_show_state_->alive = false;
   const HWND hwnd = GetHandle();
   if (hwnd != nullptr) {
-    ::KillTimer(hwnd, keeva::win::kWebAuthTimeoutTimerId);
-  }
-  web_auth_.CancelActive();
-  tray_icon_.Remove();
-  if (wts_registered_ && hwnd != nullptr) {
-    ::WTSUnRegisterSessionNotification(hwnd);
-    wts_registered_ = false;
+    ::KillTimer(hwnd, keeva::win::kWindowDrainTimerId);
   }
   if (platform_channel_) {
     platform_channel_->Shutdown();
   }
-  if (window_manager_ != nullptr) {
-    window_manager_->OnMainWindowDestroyed(this);
+  if (app_host_ != nullptr) {
+    app_host_->OnMainWindowDestroyed(this);
   }
   platform_channel_.reset();
   engine_ = nullptr;
@@ -159,12 +146,8 @@ HWND FlutterWindow::GetWindowHandle() const {
   return GetHandle();
 }
 
-void FlutterWindow::ActivateMainWindow() {
-  ActivateWindow();
-}
-
-void FlutterWindow::HideMainWindow() {
-  HideWindow();
+void FlutterWindow::ActivateWindow() {
+  Win32Window::ActivateWindow();
 }
 
 void FlutterWindow::StartWindowDrag() {
@@ -190,7 +173,9 @@ void FlutterWindow::OnChromeInsetsChanged() {
 }
 
 void FlutterWindow::OnDpiChanged() {
-  tray_icon_.OnDpiChanged();
+  if (app_host_ != nullptr) {
+    app_host_->OnDpiChanged();
+  }
 }
 
 void FlutterWindow::ApplyWindowPresentation(
@@ -201,37 +186,24 @@ void FlutterWindow::ApplyWindowPresentation(
   ApplyPresentation(title, min_width, min_height, background_argb);
 }
 
-void FlutterWindow::CompleteApprovedClose() {
-  AllowCloseAndDestroy();
-}
-
-void FlutterWindow::RequestSecondaryClose() {
-  if (window_manager_ != nullptr) {
-    window_manager_->BeginMainCloseCoordination("window");
+void FlutterWindow::RequestClose() {
+  if (app_host_ != nullptr) {
+    app_host_->BeginCloseCoordination(KEEVA_CLOSE_KIND_WINDOW);
   }
 }
 
-bool FlutterWindow::SetStatusItem(
-    std::optional<keeva::win::TrayItemPresentation> presentation) {
-  return tray_icon_.SetPresentation(std::move(presentation));
+keeva::win::WindowManager* FlutterWindow::GetWindowManager() const {
+  return app_host_ != nullptr ? app_host_->window_manager() : nullptr;
 }
 
-void FlutterWindow::StartWebAuth(
-    std::string_view auth_url,
-    std::string_view callback_scheme,
-    std::function<void(keeva::win::WebAuthOutcome)> completion) {
-  web_auth_.Start(auth_url, callback_scheme, std::move(completion));
-}
-
-void FlutterWindow::CancelActiveWebAuth() {
-  web_auth_.CancelActive();
+void FlutterWindow::NotifyUiAttached(const std::string& window_id, bool attached) {
+  if (app_host_ != nullptr) {
+    app_host_->SetUiAttached(window_id, attached);
+  }
 }
 
 void FlutterWindow::HandleFileDrop(HDROP drop) {
-  if (!platform_channel_ || drop == nullptr) {
-    if (drop != nullptr) {
-      ::DragFinish(drop);
-    }
+  if (drop == nullptr) {
     return;
   }
   const UINT count = ::DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
@@ -243,7 +215,9 @@ void FlutterWindow::HandleFileDrop(HDROP drop) {
     std::wstring path(len + 1, L'\0');
     if (::DragQueryFileW(drop, i, path.data(), len + 1) == len) {
       path.resize(len);
-      platform_channel_->ReceiveFileDrop(std::move(path));
+      if (app_host_ != nullptr) {
+        app_host_->HandleFileDrop(std::move(path), platform_channel_.get());
+      }
     }
   }
   ::DragFinish(drop);
@@ -255,27 +229,19 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (message == WM_DESTROY) {
     return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
   }
-  if (message == WM_CLOSE && !closing_approved() && window_manager_ != nullptr) {
-    window_manager_->BeginMainCloseCoordination("window");
+  if (message == WM_CLOSE && !closing_approved()) {
+    if (app_host_ != nullptr) {
+      app_host_->BeginCloseCoordination(KEEVA_CLOSE_KIND_WINDOW);
+    }
     return 0;
   }
   LRESULT result = 0;
-  if (controller_ != nullptr && FlutterDesktopViewControllerHandleTopLevelWindowProc(
+  if (controller_ != nullptr &&
+      FlutterDesktopViewControllerHandleTopLevelWindowProc(
           controller_.get(), hwnd, message, wparam, lparam, &result) &&
       message != WM_DPICHANGED && message != WM_NCCALCSIZE &&
       !(message == WM_SIZE && wparam == SIZE_MINIMIZED)) {
     return result;
-  }
-
-  const UINT activate_msg = keeva::win::ActivateExistingInstanceMessage();
-  if (activate_msg != 0 && message == activate_msg) {
-    ActivateMainWindow();
-    return 0;
-  }
-  const UINT taskbar_msg = tray_icon_.taskbar_created_message();
-  if (taskbar_msg != 0 && message == taskbar_msg) {
-    tray_icon_.OnTaskbarCreated();
-    return 0;
   }
 
   switch (message) {
@@ -286,97 +252,29 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       return 0;
 
     case keeva::win::kWmApprovedClose:
-      if (platform_channel_) {
-        platform_channel_->OnApprovedCloseMessage();
-      }
-      return 0;
-
-    case keeva::win::kWmRetireWindows:
-      if (window_manager_ != nullptr) {
-        window_manager_->FlushRetiredWindows();
-      }
-      return 0;
-
-    case keeva::win::kWmManagerWork:
-      if (window_manager_ != nullptr) {
-        window_manager_->FlushDeferredTasks();
-      }
-      return 0;
-
-    case keeva::win::kWmTrayIcon:
-      tray_icon_.HandleTrayMessage(lparam);
+      CompleteApprovedClose();
       return 0;
 
     case WM_TIMER:
-      if (platform_channel_ && platform_channel_->OnSecondaryWindowDrainTimeout(wparam)) {
-        return 0;
-      }
-      if (wparam == keeva::win::kTerminationDrainTimerId && platform_channel_) {
-        platform_channel_->OnTerminationDrainTimeout();
-        return 0;
-      }
-      if (wparam == keeva::win::kWebAuthTimeoutTimerId) {
-        web_auth_.OnTimeout();
-        return 0;
-      }
-      break;
-
-    case WM_COPYDATA:
-      {
-        std::string uri;
-        if (keeva::win::ParseWebAuthCopyData(
-                reinterpret_cast<const COPYDATASTRUCT*>(lparam), &uri)) {
-          web_auth_.HandleCallbackUri(std::move(uri));
-          SecureWipe(uri);
-          return TRUE;
-        }
-      }
-      break;
-
-    case WM_CLOSE:
-      if (!closing_approved() && window_manager_ != nullptr) {
-        window_manager_->BeginMainCloseCoordination("window");
+      if (wparam == keeva::win::kWindowDrainTimerId && platform_channel_) {
+        platform_channel_->OnDrainTimeout();
         return 0;
       }
       break;
 
     case WM_QUERYENDSESSION:
-      if (platform_channel_) {
-        platform_channel_->EmitSystemEvent("willSleep");
-      }
-      if (!closing_approved() && window_manager_ != nullptr) {
-        window_manager_->BeginMainCloseCoordination("termination");
+      if (app_host_ != nullptr) {
+        app_host_->HandleQueryEndSession();
       }
       return TRUE;
 
     case WM_ENDSESSION:
-      if (wparam != FALSE) {
-        web_auth_.CancelActive();
-        if (platform_channel_) {
-          platform_channel_->Shutdown();
-        }
-      }
       return 0;
-
-    case WM_WTSSESSION_CHANGE:
-      if (wparam == WTS_SESSION_LOCK && platform_channel_) {
-        platform_channel_->EmitSystemEvent("screenLocked");
-      }
-      return 0;
-
-    case WM_POWERBROADCAST:
-      if (platform_channel_) {
-        if (wparam == PBT_APMSUSPEND) {
-          platform_channel_->EmitSystemEvent("willSleep");
-        } else if (wparam == PBT_APMRESUMEAUTOMATIC || wparam == PBT_APMRESUMESUSPEND) {
-          platform_channel_->EmitSystemEvent("didWake");
-        }
-      }
-      return TRUE;
 
     case WM_ACTIVATEAPP:
-      if (platform_channel_) {
-        platform_channel_->EmitSystemEvent(wparam != FALSE ? "appActivated" : "appDeactivated");
+      if (app_host_ != nullptr) {
+        app_host_->ReportSystemEvent(wparam != FALSE ? KEEVA_SYS_EVENT_APP_ACTIVATED
+                                                     : KEEVA_SYS_EVENT_APP_DEACTIVATED);
       }
       break;
 

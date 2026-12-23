@@ -3,7 +3,7 @@ project(native_messaging_host LANGUAGES CXX RC)
 
 add_executable(KeevaNativeMessagingHost
   "main.cpp"
-  "../runner/local_ipc_transport.cpp"
+  "local_ipc_transport.cpp"
   "../runner/utils.cpp"
   "helper.rc"
   "helper.exe.manifest"

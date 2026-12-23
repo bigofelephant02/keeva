@@ -44,7 +44,7 @@ bool SingleInstanceGuard::NotifyExistingMainWindow(
     return false;
   }
   for (int attempt = 0; attempt < 10; ++attempt) {
-    HWND hwnd = ::FindWindowW(kMainWindowClassName, nullptr);
+    HWND hwnd = ::FindWindowW(kHostWindowClassName, nullptr);
     if (hwnd != nullptr) {
       DWORD pid = 0;
       ::GetWindowThreadProcessId(hwnd, &pid);

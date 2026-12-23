@@ -9,9 +9,7 @@ add_executable(keeva_windows_tests
   "../runner/file_store.cpp"
   "../runner/clipboard_store.cpp"
   "../runner/held_windows.cpp"
-  "../runner/local_ipc.cpp"
-  "../runner/local_ipc_transport.cpp"
-  "../runner/platform_channel_handlers.cpp"
+  "../native_messaging_host/local_ipc_transport.cpp"
   "../runner/screen_capture.cpp"
   "../runner/secure_store.cpp"
   "../runner/single_instance.cpp"
@@ -34,6 +32,7 @@ set(KEEVA_FLUTTER_EPHEMERAL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../flutter/ephemera
   CACHE PATH "Flutter Windows engine headers and import library")
 target_include_directories(keeva_windows_tests PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/../runner"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../native_messaging_host"
   "${KEEVA_FLUTTER_EPHEMERAL_DIR}"
   "${KEEVA_FLUTTER_EPHEMERAL_DIR}/cpp_client_wrapper/include")
 target_link_libraries(keeva_windows_tests PRIVATE
