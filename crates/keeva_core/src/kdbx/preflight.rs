@@ -206,13 +206,10 @@ pub(super) fn inspect_kind(data: &[u8]) -> Result<KdfKind, CoreError> {
         seen[kind as usize] = true;
         match kind {
             0 => {
-                // keepass's synthetic writer emits an empty end marker.
-                if !(value.is_empty() || value == [13, 10, 13, 10])
-                    || ![2, 3, 4, 7, 11].iter().all(|id| seen[*id])
-                {
+                if ![2, 3, 4, 7, 11].iter().all(|id| seen[*id]) {
                     return Err(CoreError::InvalidDatabase);
                 }
-                cursor.take(64)?; // SHA-256 and header HMAC; authentication remains in codec.
+                cursor.take(64)?;
                 return kdf.ok_or(CoreError::InvalidDatabase);
             }
             1 => {} // bounded comment, may repeat
@@ -470,5 +467,53 @@ mod tests {
         item(&mut large_key, 0x42, &"a".repeat(MAX_KEY_BYTES + 1), &[]);
         large_key.push(0);
         assert_eq!(dictionary(&large_key).err(), Some(CoreError::ResourceLimit));
+    }
+
+    #[test]
+    fn end_of_header_accepts_any_bounded_marker_and_rejects_oversized_or_incomplete() {
+        let argon2d = kdf(ARGON2D, 1024 * 1024, 2, 1);
+        for marker in [
+            &[][..],
+            &[13, 10, 13, 10][..],
+            &[0x00, 0xd0, 0xad, 0x0a][..],
+            &[0xab; 64][..],
+        ] {
+            let mut out = vec![0; 12];
+            field(&mut out, 2, &[0; 16]);
+            field(&mut out, 3, &[0; 4]);
+            field(&mut out, 4, &[0; 32]);
+            field(&mut out, 7, &[0; 16]);
+            field(&mut out, 11, &argon2d);
+            field(&mut out, 0, marker);
+            out.extend_from_slice(&[0; 64]);
+            assert_eq!(inspect_kind(&out), Ok(KdfKind::Argon2d));
+        }
+
+        let mut base = vec![0; 12];
+        field(&mut base, 2, &[0; 16]);
+        field(&mut base, 3, &[0; 4]);
+        field(&mut base, 4, &[0; 32]);
+        field(&mut base, 7, &[0; 16]);
+        field(&mut base, 11, &argon2d);
+
+        let mut oversized = base.clone();
+        let remaining = MAX_HEADER_BYTES - oversized.len() - 5;
+        field(&mut oversized, 0, &vec![0xab; remaining + 1]);
+        oversized.extend_from_slice(&[0; 64]);
+        assert_eq!(check(&oversized), Err(CoreError::ResourceLimit));
+
+        let mut missing_required = vec![0; 12];
+        field(&mut missing_required, 2, &[0; 16]);
+        field(&mut missing_required, 3, &[0; 4]);
+        field(&mut missing_required, 7, &[0; 16]);
+        field(&mut missing_required, 11, &argon2d);
+        field(&mut missing_required, 0, &[0x00, 0xd0, 0xad, 0x0a]);
+        missing_required.extend_from_slice(&[0; 64]);
+        assert_eq!(check(&missing_required), Err(CoreError::InvalidDatabase));
+
+        let mut truncated_trailer = base;
+        field(&mut truncated_trailer, 0, &[0x00, 0xd0, 0xad, 0x0a]);
+        truncated_trailer.extend_from_slice(&[0; 63]);
+        assert_eq!(check(&truncated_trailer), Err(CoreError::InvalidDatabase));
     }
 }

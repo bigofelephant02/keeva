@@ -192,7 +192,7 @@ impl KDBX4OuterHeader {
         }
 
         writer.write_u8(HEADER_END)?;
-        writer.write_with_len(&[])?;
+        writer.write_with_len(&[0x0d, 0x0a, 0x0d, 0x0a])?;
 
         Ok(())
     }

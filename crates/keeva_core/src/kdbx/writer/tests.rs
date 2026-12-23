@@ -374,3 +374,134 @@ fn resident_unlocked_charge_is_counted_against_max_parse_bytes_on_open_and_prepa
         Some(200 * 1024)
     );
 }
+
+fn outer_end_of_header(data: &[u8]) -> &[u8] {
+    let mut offset = 12;
+    loop {
+        let kind = data[offset];
+        let size = u32::from_le_bytes(data[offset + 1..offset + 5].try_into().unwrap()) as usize;
+        let value = &data[offset + 5..offset + 5 + size];
+        if kind == 0 {
+            return value;
+        }
+        offset += 5 + size;
+    }
+}
+
+#[test]
+fn non_standard_end_of_header_opens_and_saves_with_standard_marker() {
+    use keepass::config::{CompressionConfig, OuterCipherConfig};
+
+    let mut source = Database::new();
+    source.config.version = DatabaseVersion::KDB4(0);
+    source.config.outer_cipher_config = OuterCipherConfig::AES256;
+    source.config.compression_config = CompressionConfig::GZip;
+    source.config.kdf_config = KdfConfig::Argon2 {
+        iterations: 2,
+        memory: 1024 * 1024,
+        parallelism: 1,
+        version: argon2::Version::Version13,
+    };
+    {
+        let mut root = source.root_mut();
+        let mut entry = root.add_entry();
+        entry.set_unprotected(fields::TITLE, "Synthetic entry");
+        entry.set_protected(fields::PASSWORD, "SYNTHETIC_SECRET");
+    }
+    let original = save(&source, DatabaseKey::new().with_password(PASSWORD));
+
+    let mut master_seed = &[][..];
+    let mut salt = &[][..];
+    let mut offset = 12;
+    loop {
+        let size = u32::from_le_bytes(original[offset + 1..offset + 5].try_into().unwrap());
+        let next = offset + 5 + size as usize;
+        let value = &original[offset + 5..next];
+        match original[offset] {
+            0 => break,
+            4 => master_seed = value,
+            11 => salt = dictionary_value(value, b"S"),
+            _ => {}
+        }
+        offset = next;
+    }
+    let old_end_len = u32::from_le_bytes(original[offset + 1..offset + 5].try_into().unwrap());
+    let footer = offset + 5 + old_end_len as usize;
+
+    let non_standard = [0x00, 0xd0, 0xad, 0x0a];
+    let mut rewritten = original[..offset].to_vec();
+    rewritten.push(0);
+    rewritten.extend_from_slice(&(non_standard.len() as u32).to_le_bytes());
+    rewritten.extend_from_slice(&non_standard);
+
+    let composite = Zeroizing::new(Sha256::digest(digest()).to_vec());
+    let transformed = Zeroizing::new(
+        argon2::hash_raw(
+            &composite,
+            salt,
+            &argon2::Config {
+                mem_cost: 1024,
+                time_cost: 2,
+                lanes: 1,
+                variant: argon2::Variant::Argon2d,
+                version: argon2::Version::Version13,
+                hash_length: 32,
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+    );
+    let mut block_key = Sha512::new();
+    block_key.update(master_seed);
+    block_key.update(&*transformed);
+    block_key.update([1]);
+    let mut header_key = Sha512::new();
+    header_key.update(u64::MAX.to_le_bytes());
+    header_key.update(block_key.finalize());
+    let mut mac = Hmac::<Sha256>::new_from_slice(&header_key.finalize()).unwrap();
+    mac.update(&rewritten);
+    rewritten.extend(Sha256::digest(&rewritten));
+    rewritten.extend(mac.finalize().into_bytes());
+    rewritten.extend_from_slice(&original[footer + 64..]);
+
+    assert_eq!(outer_end_of_header(&rewritten), &non_standard);
+    assert_eq!(super::super::inspect_header(&rewritten), Ok(0));
+    assert_eq!(
+        super::super::inspect_kdf(&rewritten),
+        Ok(super::super::KdfKind::Argon2d)
+    );
+    let opened = super::super::read(&rewritten, PASSWORD).unwrap();
+    assert_eq!(
+        opened
+            .root()
+            .entry_by_name("Synthetic entry")
+            .unwrap()
+            .get_password(),
+        Some("SYNTHETIC_SECRET")
+    );
+
+    let candidate = CertifiedSource::open(&rewritten, &digest(), None)
+        .unwrap()
+        .prepare(|database| {
+            database.meta.database_description = Some("synthetic resave".to_owned());
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(
+        outer_end_of_header(candidate.encrypted_bytes()),
+        &[0x0d, 0x0a, 0x0d, 0x0a]
+    );
+    let resaved = super::super::read(candidate.encrypted_bytes(), PASSWORD).unwrap();
+    assert_eq!(
+        resaved.meta.database_description.as_deref(),
+        Some("synthetic resave")
+    );
+    assert_eq!(
+        resaved
+            .root()
+            .entry_by_name("Synthetic entry")
+            .unwrap()
+            .get_password(),
+        Some("SYNTHETIC_SECRET")
+    );
+}

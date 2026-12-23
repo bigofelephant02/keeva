@@ -3735,6 +3735,15 @@ index 7418900..a956fe5 100644
  }
  
  impl KDBX4OuterHeader {
+@@ -152,7 +192,7 @@ impl KDBX4OuterHeader {
+         }
+ 
+         writer.write_u8(HEADER_END)?;
+-        writer.write_with_len(&[])?;
++        writer.write_with_len(&[0x0d, 0x0a, 0x0d, 0x0a])?;
+ 
+         Ok(())
+     }
 @@ -161,7 +201,7 @@ impl KDBX4OuterHeader {
  impl KDBX4InnerHeader {
      fn dump(

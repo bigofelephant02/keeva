@@ -629,4 +629,22 @@ mod tests {
         .expect("small synthetic fixture must fit remaining MAX_PARSE_BYTES budget");
         assert_eq!(db.iter_all_entries().count(), 1);
     }
+
+    #[test]
+    fn created_kdbx_41_writes_standard_end_of_header() {
+        let bytes =
+            create_with("Synthetic", PASSWORD, None, KdfConfig::Aes { rounds: 10 }).unwrap();
+        let mut offset = 12;
+        let marker = loop {
+            let kind = bytes[offset];
+            let size =
+                u32::from_le_bytes(bytes[offset + 1..offset + 5].try_into().unwrap()) as usize;
+            let value = &bytes[offset + 5..offset + 5 + size];
+            if kind == 0 {
+                break value;
+            }
+            offset += 5 + size;
+        };
+        assert_eq!(marker, &[0x0d, 0x0a, 0x0d, 0x0a]);
+    }
 }
