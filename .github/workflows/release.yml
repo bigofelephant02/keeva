@@ -97,7 +97,6 @@ jobs:
       PIP_INDEX_URL: https://pypi.tuna.tsinghua.edu.cn/simple
       PIP_EXTRA_INDEX_URL: https://pypi.org/simple
       KEEVA_CARGO_ARGS: --config config/cargo-china.toml
-      KEEVA_MACOS_RUST_CACHE_DIR: ${{ runner.tool_cache }}/keeva/cargo-target-release
     steps:
       - uses: actions/checkout@v4
 
@@ -160,6 +159,7 @@ jobs:
             fi
           done
           rm -rf "$RUNNER_TEMP/package" .env app/macos/Runner/Configs/LocalSigning.xcconfig
+          KEEVA_MACOS_RUST_CACHE_DIR="$RUNNER_TOOL_CACHE/keeva/cargo-target-release"
           mkdir -p "$KEEVA_MACOS_RUST_CACHE_DIR"
           if [ -L target ]; then
             rm -f target

@@ -191,7 +191,6 @@ jobs:
       PUB_HOSTED_URL: https://pub.flutter-io.cn
       PIP_INDEX_URL: https://pypi.tuna.tsinghua.edu.cn/simple
       PIP_EXTRA_INDEX_URL: https://pypi.org/simple
-      CARGO_TARGET_DIR: ${{ runner.tool_cache }}/keeva/cargo-target-ci
     steps:
       - uses: actions/checkout@v4
 
@@ -220,6 +219,9 @@ jobs:
               HOMEBREW_NO_AUTO_UPDATE=1 brew install "$tool"
             fi
           done
+          CARGO_TARGET_DIR="$RUNNER_TOOL_CACHE/keeva/cargo-target-ci"
+          mkdir -p "$CARGO_TARGET_DIR"
+          echo "CARGO_TARGET_DIR=$CARGO_TARGET_DIR" >> "$GITHUB_ENV"
 
       - name: Set up ephemeral Python venv for packaging tests
         run: |
