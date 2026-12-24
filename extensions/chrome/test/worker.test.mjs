@@ -515,6 +515,16 @@ test('worker invalidate propagates preserveRequestId in popupChanged and uses ta
   assert.deepEqual(runtimeMessages.at(-1), { action: 'popupChanged', view: { status: 'cancelled' } });
 });
 
+test('worker tolerates Chrome before 140 where storage.local.setAccessLevel is unavailable', async () => {
+  const { createWorkerHandlers } = await import('../worker.mjs');
+  let getCalled = false;
+  const handlers = createWorkerHandlers({
+    storage: { local: { get: async key => { getCalled = key === 'appearance'; return {}; } } },
+  }, {});
+  assert.equal(await handlers.readAppearance(), undefined);
+  assert.equal(getCalled, true);
+});
+
 test('pending shortcut feedback preserves save uncertainty and read-only causes', async t => {
   const fixture = await shortcutWorker(t, () => ({ status: 'webTotpPending' }));
   for (const code of ['readbackUncertain', 'readOnly']) {

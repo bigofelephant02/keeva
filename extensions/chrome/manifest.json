@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Keeva",
   "description": "从 Keeva 选择账号，填写登录表单或验证码",
-  "version": "1.1.0",
+  "version": "1.2.0.1",
   "minimum_chrome_version": "111",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA9ts/O8iFyxgQW9Sz+4hG4OxFTFWOwHASEUVe6mRJ6k5IPmGzIP8o2PZaY2uIfJUP42vqfm3zfPb7cAK15fbtiqMTUD/RerC11sn20sxBWhY0FzyW8VbF9vqMDg3z/mzwxs7IJCjKtYOTWyEcPXqtH3bWhtJj351fY6aU4GCO5zp+HeaHO2Ek25autlNVxHOD+cA9tYLxNBYef1mwaXeL9qbfQrF0wmVSYifhh/PwIvugi0fqL/Ff+01oxZk5U5dcTOvOSdfW5L2dVmOEHD1l1G2YkUcI67YPmZzByPpXEBKNuOjNdusJTjvTVJ/+TamtOjKJhMs18btasqxtPaPPcwIDAQAB",
   "permissions": ["nativeMessaging", "storage", "webNavigation", "activeTab"],

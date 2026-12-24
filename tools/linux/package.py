@@ -189,7 +189,7 @@ def _write_ar_archive(dest: Path, members: list[tuple[str, bytes]]) -> None:
 
 
 def build_tar_gz(bundle: Path, icons: dict[str, Path], dest: Path, spec) -> None:
-    root_name = f'Keeva-{spec.version_short}'
+    root_name = f'Keeva-{spec.release_version}'
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode='w') as tar:
         for path in sorted(bundle.rglob('*')):
@@ -276,7 +276,7 @@ def build_deb(bundle: Path, icons: dict[str, Path], dest: Path, arch: str, spec)
     installed_kb = max(1, (installed_bytes + 1023) // 1024)
     control_text = (
         'Package: keeva\n'
-        f'Version: {spec.version_short}\n'
+        f'Version: {spec.release_version}\n'
         'Section: utils\n'
         'Priority: optional\n'
         f'Architecture: {DEB_ARCHES[arch]}\n'
@@ -322,8 +322,8 @@ def package(bundle_dir: Path, output_dir: Path, arch: str, spec=None) -> tuple[P
 
     with tempfile.TemporaryDirectory() as tmp:
         icons = generate_linux_icons(Path(tmp) / 'icons', spec)
-        tar_path = output / f'Keeva-{spec.version_short}-linux-{arch}.tar.gz'
-        deb_path = output / f'Keeva-{spec.version_short}-linux-{arch}.deb'
+        tar_path = output / f'Keeva-{spec.release_version}-linux-{arch}.tar.gz'
+        deb_path = output / f'Keeva-{spec.release_version}-linux-{arch}.deb'
         build_tar_gz(bundle, icons, tar_path, spec)
         build_deb(bundle, icons, deb_path, arch, spec)
     write_sha256sums((tar_path, deb_path), output / 'SHA256SUMS.txt')

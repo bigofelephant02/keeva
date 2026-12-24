@@ -58,6 +58,8 @@ class InstallerSpec:
     app_name: str
     host_id: str
     chrome_extension_origin: str
+    release_version: str
+    chrome_version: str
     macos: MacOSSpec
     windows: WindowsSpec
     linux: LinuxSpec
@@ -95,7 +97,7 @@ def load_spec(repo_root: Path = REPO_ROOT) -> InstallerSpec:
     """Read the text contract, app version and Chrome public key once."""
     repo_root = Path(repo_root)
     data = json.loads((repo_root / 'installer/spec.json').read_text(encoding='utf-8'))
-    scalar_names = ('app_name', 'host_id', 'chrome_extension_origin')
+    scalar_names = ('app_name', 'host_id', 'chrome_extension_origin', 'release_version')
     if not isinstance(data, dict) or set(data) != set(scalar_names) | {
         'macos', 'windows', 'linux', 'copy', 'forbidden_ui_terms',
     }:
@@ -120,6 +122,20 @@ def load_spec(repo_root: Path = REPO_ROOT) -> InstallerSpec:
         raise ValueError('Expected one pubspec version: X.Y.Z+B')
 
     manifest = json.loads((repo_root / 'extensions/chrome/manifest.json').read_text(encoding='utf-8'))
+    # 可读发布号用于产物和展示；Chrome manifest 用 X.Y.Z.N 数值形式承载自定义序号。
+    release_match = re.fullmatch(
+        re.escape(match[1]) + r'(?:-custom\.([1-9][0-9]*))?', data['release_version']
+    )
+    if release_match is None:
+        raise ValueError('Expected release_version X.Y.Z or X.Y.Z-custom.N matching pubspec base')
+    custom_number = release_match.group(1)
+    chrome_version = f'{match[1]}.{custom_number}' if custom_number else match[1]
+    manifest_version = manifest.get('version') if isinstance(manifest, dict) else None
+    if manifest_version != chrome_version:
+        raise ValueError(
+            f'Chrome manifest version ({manifest_version!r}) differs from expected '
+            f'{chrome_version!r} for release {data["release_version"]!r}'
+        )
     key = manifest.get('key') if isinstance(manifest, dict) else None
     if not isinstance(key, str) or not key:
         raise ValueError('Missing Chrome extension public key')
@@ -133,6 +149,7 @@ def load_spec(repo_root: Path = REPO_ROOT) -> InstallerSpec:
 
     spec = InstallerSpec(
         **{name: data[name] for name in scalar_names},
+        chrome_version=chrome_version,
         macos=_platform_spec(MacOSSpec, data['macos']),
         windows=_platform_spec(WindowsSpec, data['windows']),
         linux=_platform_spec(LinuxSpec, data['linux']),

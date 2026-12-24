@@ -11,7 +11,8 @@
     <a href="https://keeva.taicheng.tech/">官网</a> ·
     <a href="#下载">下载</a> ·
     <a href="CHANGELOG.md">更新日志</a> ·
-    <a href="docs/ARCHITECTURE.zh-CN.md">架构与构建</a>
+    <a href="docs/ARCHITECTURE.zh-CN.md">架构与构建</a> ·
+    <a href="docs/CUSTOM_RELEASE_MAINTENANCE.zh-CN.md">自定义版维护</a>
   </p>
   <p><a href="README.md">English</a> · <strong>简体中文</strong></p>
 </div>

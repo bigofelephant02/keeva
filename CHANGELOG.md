@@ -2,6 +2,17 @@
 
 All notable changes to Keeva are documented in this file.
 
+## [1.2.0-custom.1] - 2026-12-24
+
+基于上游 `1.1.0`（提交 `45229eaf0c4722e5db418c3bfa31989fd40c1b2b`）的自定义 Windows 与 Chrome 修复版本。
+
+- **Windows 稳定性**：升级至包含 ANGLE `41c0f6c4` 修复的 Flutter `3.52.0-0.2.pre`，修复多引擎窗口切换时 `flutter_windows.dll` 崩溃。
+- **Windows 标题栏**：重新挂载 Flutter 视图后同步宿主 DPI 与窗口尺寸，修复主窗和设置窗最小化、最大化、关闭按钮不可见。
+- **Chrome 138 兼容**：对 `storage.local.setAccessLevel` 做能力检测，修复旧版 Chrome 无法初始化身份与连接 Keeva 的问题；Chrome 140+ 限制保持不变。
+- **版本与产物**：建立 `1.2.0-custom.1` 自定义发布映射，Windows 与 Chrome 产物不再沿用旧版本号。
+
+维护、版本映射、验证与同步上游流程见[自定义发布维护指南](docs/CUSTOM_RELEASE_MAINTENANCE.zh-CN.md)。
+
 ## [1.1.0] - 2026-12-24
 
 Full diff: https://github.com/iamdennisme/keeva/compare/v1.0.0...v1.1.0

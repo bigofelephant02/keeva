@@ -38,7 +38,10 @@ const WEB_TOTP_ERRORS = {
 };
 
 export function createWorkerHandlers(browser, broker, appearanceSettings = APPEARANCE_SETTINGS) {
-  const storageReady = browser.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+  // Chrome 140 才为 storage.local 提供 setAccessLevel；旧版保持可用，新版继续限制内容脚本访问。
+  const storageReady = typeof browser.storage.local.setAccessLevel === 'function'
+    ? browser.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
+    : Promise.resolve();
   async function readAppearance() {
     await storageReady;
     return (await browser.storage.local.get('appearance')).appearance;

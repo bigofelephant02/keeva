@@ -121,6 +121,32 @@ std::vector<uint8_t> MakeTiny2x2Dib() {
   return dib;
 }
 
+struct ChildMessageProbe {
+  bool saw_dpi = false;
+  bool saw_size_after_dpi = false;
+  int width = 0;
+  int height = 0;
+
+  static LRESULT CALLBACK Proc(HWND hwnd,
+                               UINT message,
+                               WPARAM wparam,
+                               LPARAM lparam,
+                               UINT_PTR subclass_id,
+                               DWORD_PTR ref_data) noexcept {
+    auto* probe = reinterpret_cast<ChildMessageProbe*>(ref_data);
+    if (probe != nullptr && message == WM_DPICHANGED_BEFOREPARENT) {
+      probe->saw_dpi = true;
+    } else if (probe != nullptr && message == WM_SIZE) {
+      probe->width = LOWORD(lparam);
+      probe->height = HIWORD(lparam);
+      probe->saw_size_after_dpi = probe->saw_dpi;
+    } else if (message == WM_NCDESTROY) {
+      ::RemoveWindowSubclass(hwnd, Proc, subclass_id);
+    }
+    return ::DefSubclassProc(hwnd, message, wparam, lparam);
+  }
+};
+
 void TestApplicationSupportDirectory() {
   auto dir = ApplicationSupportDirectory();
   CHECK(dir.ok() && !dir.value->empty());
@@ -547,6 +573,36 @@ void TestWindowReentrantChildDestroyDuringOnDestroy() {
   window.Destroy();
   CHECK(window.reentrant_messages > 0);
   CHECK(window.GetHandle() == nullptr);
+  CHECK(!::IsWindow(child));
+}
+
+void TestChildContentResyncsDpiMetrics() {
+  Win32Window parent;
+  CHECK(parent.Create(L"Synthetic child DPI host", {0, 0}, {400, 300}));
+  HWND parent_hwnd = parent.GetHandle();
+  CHECK(parent_hwnd != nullptr);
+  if (parent_hwnd == nullptr) {
+    return;
+  }
+  HWND child = ::CreateWindowExW(
+      0, L"STATIC", L"", WS_CHILD | WS_VISIBLE, 0, 0, 120, 90,
+      HWND_MESSAGE, nullptr, ::GetModuleHandleW(nullptr), nullptr);
+  CHECK(child != nullptr);
+  if (child == nullptr) {
+    parent.Destroy();
+    return;
+  }
+  ChildMessageProbe probe;
+  CHECK(::SetWindowSubclass(
+            child, ChildMessageProbe::Proc, 7,
+            reinterpret_cast<DWORD_PTR>(&probe)) != FALSE);
+  parent.SetChildContent(child);
+  const RECT client = parent.GetClientArea();
+  CHECK(probe.saw_dpi);
+  CHECK(probe.saw_size_after_dpi);
+  CHECK(probe.width == client.right - client.left);
+  CHECK(probe.height == client.bottom - client.top);
+  parent.Destroy();
   CHECK(!::IsWindow(child));
 }
 
@@ -1261,6 +1317,7 @@ int main() {
   TestIconResourceFrames(KEEVA_WINDOWS_TRAY_ICON_PATH, {16, 20, 24, 32, 48});
   TestWindowMinimizedSizingAndIcons();
   TestWindowReentrantChildDestroyDuringOnDestroy();
+  TestChildContentResyncsDpiMetrics();
   TestWindowActivatePreservesMaximizedAndClearsTopmost();
   TestWindowInactiveActivateDoesNotFocusChild();
   {

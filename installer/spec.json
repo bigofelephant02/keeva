@@ -2,6 +2,7 @@
   "app_name": "Keeva",
   "host_id": "tech.taicheng.keeva",
   "chrome_extension_origin": "chrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/",
+  "release_version": "1.2.0-custom.1",
   "macos": {
     "min_os": "15.0",
     "arch": "arm64",

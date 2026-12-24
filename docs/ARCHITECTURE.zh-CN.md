@@ -172,7 +172,7 @@ chmod 600 .signing.env
 | [`extensions/chrome/`](../extensions/chrome/) | Chrome 自动填充扩展与 Rust/WASM Noise 配对模块 |
 | [`vendor/keepass/`](../vendor/keepass/) | 带解析上限与 OS 映射 Argon2id 内存补丁的 `keepass-rs` |
 | [`design/`](../design/) | [设计令牌](../design/tokens.json)、[字形定义](../design/glyphs.json)、[应用图标](../design/keeva_icon.svg)与品牌图形 |
-| [`docs/`](./) | 架构文档、[第三方声明](THIRD_PARTY_NOTICES.md)与 [`screenshots/`](screenshots/) |
+| [`docs/`](./) | 架构文档、[自定义版维护](CUSTOM_RELEASE_MAINTENANCE.zh-CN.md)、[第三方声明](THIRD_PARTY_NOTICES.md)与 [`screenshots/`](screenshots/) |
 | [`website/`](../website/) | 双语静态官网与隐私政策 |
 | [`installer/`](../installer/) | macOS、Windows 与 Linux 安装器共享规范 |
 | [`tools/`](../tools/) | 生成器、架构与 UI 门禁、宣传图同步及签名打包脚本 |

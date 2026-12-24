@@ -45,7 +45,10 @@ export class NativeChannel {
 
   async #open(attempt) {
     if (chrome.runtime.getURL('') !== EXTENSION_ORIGIN) throw new Error('Unexpected extension origin');
-    await chrome.storage.local.setAccessLevel({accessLevel: 'TRUSTED_CONTEXTS'});
+    // 兼容 Chrome 111–139；Chrome 140+ 继续把本地设置限制为仅受信任扩展上下文读取。
+    if (typeof chrome.storage.local.setAccessLevel === 'function') {
+      await chrome.storage.local.setAccessLevel({accessLevel: 'TRUSTED_CONTEXTS'});
+    }
     if (this.#attempt !== attempt) return;
     if (attempt.resetHost) {
       attempt.resetAbort = new AbortController();

@@ -37,11 +37,12 @@ class ChromePackageTests(unittest.TestCase):
             ext_dir = self._copy_extension(tmp_path)
             out_dir = tmp_path / 'out'
             artifact = package(ext_dir, out_dir, skip_build=True, repo_root=REPO_ROOT)
-            expected_name = f'{spec.app_name}-{spec.version_short}-chrome-extension.zip'
+            expected_name = f'{spec.app_name}-{spec.release_version}-chrome-extension.zip'
             self.assertEqual(artifact.name, expected_name)
             self.assertEqual(verify_sha256sums(out_dir / 'SHA256SUMS.txt', out_dir), [expected_name])
             with zipfile.ZipFile(artifact) as archive:
                 names = set(archive.namelist())
+                self.assertEqual(json.loads(archive.read('manifest.json'))['version'], spec.chrome_version)
                 for required in (
                     'manifest.json',
                     'worker.mjs',
@@ -103,6 +104,8 @@ class ChromePackageTests(unittest.TestCase):
             'tools/windows/package.py',
             'tools/windows/test_package.py',
             'tools/chrome/package.py',
+            'spec.release_version',
+            'spec.chrome_version',
         ):
             self.assertIn(snippet, text, f'Release workflow missing contract: {snippet}')
 

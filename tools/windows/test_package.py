@@ -48,7 +48,7 @@ def check_package(staging: Path, arch: str, output: Path | None = None) -> None:
     architecture = 'x64compatible' if arch == 'x64' else 'arm64'
     expected = {
         'AppId': spec.windows.app_id, 'AppName': spec.app_name,
-        'AppVersion': spec.version_short,
+        'AppVersion': spec.release_version,
         'VersionInfoVersion': f'{spec.version_short}.{spec.build_number}',
         'DefaultDirName': rf'{{autopf}}\{spec.app_name}', 'PrivilegesRequired': 'lowest',
         'PrivilegesRequiredOverridesAllowed': 'dialog commandline',
@@ -101,8 +101,8 @@ def check_package(staging: Path, arch: str, output: Path | None = None) -> None:
     require(f'ConfirmUninstall={spec.copy["uninstall_title"]}？%n%n{spec.copy["uninstall_keep_vaults"]}'
             in parts['Messages'], 'Missing vault retention notice at uninstall confirmation')
     code = '\n'.join(parts['Code'])
-    require(f'{spec.version_short} · {arch}' not in '\n'.join(parts['Messages'])
-            and f'{spec.version_short} · {arch}' not in code,
+    require(f'{spec.release_version} · {arch}' not in '\n'.join(parts['Messages'])
+            and f'{spec.release_version} · {arch}' not in code,
             'Version and architecture must not appear in installer copy')
     for snippet in (
         'function MoveFileEx(ExistingFile, NewFile: String; Flags: Cardinal): LongBool;',
@@ -173,7 +173,7 @@ def check_package(staging: Path, arch: str, output: Path | None = None) -> None:
     artifacts = sorted(path.name for path in output.glob('*.exe'))
     sums = output / 'SHA256SUMS.txt'
     if artifacts or sums.exists():
-        require(artifacts == [f'Keeva-{spec.version_short}-{arch}-setup.exe'], 'Unexpected release artifacts')
+        require(artifacts == [f'Keeva-{spec.release_version}-{arch}-setup.exe'], 'Unexpected release artifacts')
         require(verify_sha256sums(sums, output) == artifacts, 'Release checksum coverage differs from artifacts')
 
 

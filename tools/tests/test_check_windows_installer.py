@@ -273,7 +273,7 @@ class WindowsInstallerTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             signed_names = log.read_text(encoding='utf-8').splitlines()
             spec = load_spec()
-            installer_name = f'{spec.app_name}-{spec.version_short}-x64-setup.exe'
+            installer_name = f'{spec.app_name}-{spec.release_version}-x64-setup.exe'
             self.assertEqual(
                 signed_names,
                 [spec.windows.app_exe, spec.windows.helper_exe, spec.windows.facade_dll, installer_name],

@@ -33,8 +33,10 @@ class InstallerSpecTest(unittest.TestCase):
     def test_repository_spec_and_immutable_fields(self):
         spec = load_spec()
         self.assertEqual(spec.app_name, 'Keeva')
-        self.assertIn(f'version: {spec.version_short}+{spec.build_number}\n',
-                      (ROOT / 'app/pubspec.yaml').read_text(encoding='utf-8'))
+        self.assertEqual(spec.release_version, '1.2.0-custom.1')
+        self.assertEqual(spec.chrome_version, '1.2.0.1')
+        self.assertEqual((spec.version_short, spec.build_number), ('1.2.0', '4'))
+        self.assertIn('version: 1.2.0+4\n', (ROOT / 'app/pubspec.yaml').read_text(encoding='utf-8'))
         self.assertEqual(spec.windows.arches, ('x64', 'arm64'))
         self.assertFalse(spec.windows.desktop_shortcut_default)
         self.assertFalse(spec.windows.launch_after_install_default)
@@ -87,8 +89,41 @@ class InstallerSpecTest(unittest.TestCase):
             root = Path(temp)
             self.fixture(root)
             (root / 'app/pubspec.yaml').write_text('version: 12.34.56+78\n')
+            spec_path = root / 'installer/spec.json'
+            data = json.loads(spec_path.read_text(encoding='utf-8'))
+            data['release_version'] = '12.34.56-custom.78'
+            spec_path.write_text(json.dumps(data), encoding='utf-8')
+            manifest_path = root / 'extensions/chrome/manifest.json'
+            manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+            manifest['version'] = '12.34.56.78'
+            manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
             spec = load_spec(root)
-            self.assertEqual((spec.version_short, spec.build_number), ('12.34.56', '78'))
+            self.assertEqual(
+                (spec.version_short, spec.build_number, spec.release_version, spec.chrome_version),
+                ('12.34.56', '78', '12.34.56-custom.78', '12.34.56.78'),
+            )
+        for release_version, manifest_version in (
+            ('1.2.0-custom.0', '1.2.0.0'),
+            ('1.2.0-custom.01', '1.2.0.1'),
+            ('1.2.0-custom.1', '1.2.0'),
+            ('1.3.0-custom.1', '1.3.0.1'),
+        ):
+            with (
+                self.subTest(release_version=release_version, manifest_version=manifest_version),
+                tempfile.TemporaryDirectory() as temp,
+            ):
+                root = Path(temp)
+                self.fixture(root)
+                spec_path = root / 'installer/spec.json'
+                data = json.loads(spec_path.read_text(encoding='utf-8'))
+                data['release_version'] = release_version
+                spec_path.write_text(json.dumps(data), encoding='utf-8')
+                manifest_path = root / 'extensions/chrome/manifest.json'
+                manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+                manifest['version'] = manifest_version
+                manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
+                with self.assertRaises(ValueError):
+                    load_spec(root)
 
 
 class ChromeManifestTest(unittest.TestCase):
@@ -193,6 +228,7 @@ class InstallerAssetsTest(unittest.TestCase):
                 ('conclusion.html', ('macos_done_title', 'macos_target_label')),
             ):
                 html = mac[name].read_text(encoding='utf-8')
+                self.assertNotIn(f'v{spec.release_version}', html)
                 self.assertNotIn(f'v{spec.version_short}', html)
                 self.assertNotIn('Apple 芯片', html)
                 self.assertIn(spec.macos.install_app_path, html)

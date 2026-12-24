@@ -108,10 +108,10 @@ def package(
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     if not isinstance(manifest, dict):
         raise ValueError('Invalid manifest.json structure')
-    if manifest.get('version') != spec.version_short:
+    if manifest.get('version') != spec.chrome_version:
         raise ValueError(
             f"manifest.json version ({manifest.get('version')!r}) differs from "
-            f'app/pubspec.yaml ({spec.version_short!r})'
+            f'installer spec ({spec.chrome_version!r})'
         )
     _validate_extension_origin(manifest, spec.chrome_extension_origin)
 
@@ -133,7 +133,7 @@ def package(
     if missing:
         raise ValueError(f"Missing manifest-referenced extension files: {', '.join(missing)}")
 
-    artifact = out_dir / f'{spec.app_name}-{spec.version_short}-chrome-extension.zip'
+    artifact = out_dir / f'{spec.app_name}-{spec.release_version}-chrome-extension.zip'
     if artifact.exists():
         raise ValueError('Chrome extension archive already exists; use a fresh output directory')
 

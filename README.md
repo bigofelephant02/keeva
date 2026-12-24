@@ -11,7 +11,8 @@
     <a href="https://keeva.taicheng.tech/">Website</a> ·
     <a href="#download">Download</a> ·
     <a href="CHANGELOG.md">Changelog</a> ·
-    <a href="docs/ARCHITECTURE.md">Architecture</a>
+    <a href="docs/ARCHITECTURE.md">Architecture</a> ·
+    <a href="docs/CUSTOM_RELEASE_MAINTENANCE.zh-CN.md">Custom fork maintenance</a>
   </p>
   <p><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 </div>

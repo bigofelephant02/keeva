@@ -43,7 +43,6 @@ jobs:
           import json
           import os
           from pathlib import Path
-          import re
           import sys
 
           sys.path.insert(0, str(Path('tools').resolve()))
@@ -53,33 +52,30 @@ jobs:
           spec = load_spec()
           manifest = json.loads(Path('extensions/chrome/manifest.json').read_text(encoding='utf-8'))
           manifest_version = manifest.get('version')
-          if manifest_version != spec.version_short:
+          if manifest_version != spec.chrome_version:
               raise SystemExit(
                   f'extensions/chrome/manifest.json version ({manifest_version}) differs from '
-                  f'app/pubspec.yaml ({spec.version_short})'
+                  f'expected version ({spec.chrome_version})'
               )
+          release_version = spec.release_version
           if event_name == 'workflow_dispatch':
-              tag = f'v{spec.version_short}-dryrun'
+              tag = f'v{release_version}-dryrun'
               prerelease = 'true'
               publish = 'false'
-              print(f'Dry-run workflow_dispatch: tag={tag} version={spec.version_short} publish=false')
+              print(f'Dry-run workflow_dispatch: tag={tag} version={release_version} publish=false')
           else:
               tag = os.environ['TAG']
-              match = re.fullmatch(r'v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?', tag)
-              if match is None:
-                  raise SystemExit(f'Invalid release tag: {tag!r} (expected vX.Y.Z or vX.Y.Z-prerelease)')
-              tag_version, suffix = match.groups()
-              if tag_version != spec.version_short:
+              if tag != f'v{release_version}':
                   raise SystemExit(
-                      f'Tag version {tag_version} differs from app/pubspec.yaml ({spec.version_short})'
+                      f'Tag {tag!r} differs from installer release_version ({release_version!r})'
                   )
-              prerelease = 'true' if suffix else 'false'
+              prerelease = 'true' if '-' in release_version else 'false'
               publish = 'true'
-              print(f"Validated tag={tag} version={spec.version_short} prerelease={bool(suffix)}")
+              print(f'Validated tag={tag} version={release_version} prerelease={prerelease}')
           output_path = Path(os.environ['GITHUB_OUTPUT'])
           with output_path.open('a', encoding='utf-8') as stream:
               stream.write(f'tag={tag}\n')
-              stream.write(f'version={spec.version_short}\n')
+              stream.write(f'version={release_version}\n')
               stream.write(f'prerelease={prerelease}\n')
               stream.write(f'publish={publish}\n')
           PY

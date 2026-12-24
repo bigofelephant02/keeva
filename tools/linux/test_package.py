@@ -48,8 +48,8 @@ def _verify_elf(blob: bytes, expected_machine: int, name: str) -> None:
 
 def check_packages(output_dir: Path, arch: str, spec=None) -> None:
     spec = load_spec() if spec is None else spec
-    tar_name = f'Keeva-{spec.version_short}-linux-{arch}.tar.gz'
-    deb_name = f'Keeva-{spec.version_short}-linux-{arch}.deb'
+    tar_name = f'Keeva-{spec.release_version}-linux-{arch}.tar.gz'
+    deb_name = f'Keeva-{spec.release_version}-linux-{arch}.deb'
     tar_path = output_dir / tar_name
     deb_path = output_dir / deb_name
     sums_path = output_dir / 'SHA256SUMS.txt'
@@ -59,7 +59,7 @@ def check_packages(output_dir: Path, arch: str, spec=None) -> None:
         raise ValueError(f'Unexpected checksum entries: {verified}')
 
     expected_elf = ELF_MACHINES[arch]
-    root_prefix = f'Keeva-{spec.version_short}'
+    root_prefix = f'Keeva-{spec.release_version}'
     with tarfile.open(tar_path, 'r:gz') as tar:
         names = {m.name: m for m in tar.getmembers()}
         for script in ('install.sh', 'uninstall.sh'):
@@ -91,7 +91,7 @@ def check_packages(output_dir: Path, arch: str, spec=None) -> None:
         control = ctar.extractfile(cnames['./control']).read().decode('utf-8')
         if f'Architecture: {DEB_ARCHES[arch]}\n' not in control:
             raise ValueError('Control architecture mismatch')
-        if f'Version: {spec.version_short}\n' not in control:
+        if f'Version: {spec.release_version}\n' not in control:
             raise ValueError('Control version mismatch')
         for hook in ('./postinst', './postrm'):
             if hook not in cnames or (cnames[hook].mode & 0o111) == 0:

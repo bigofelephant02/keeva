@@ -53,7 +53,9 @@ def inspect_expanded(expanded: Path) -> Path:
             assert spec.macos.install_app_path in html, f'Missing installation target: {name}'
             title = spec.copy['install_title' if name == 'welcome.html' else 'macos_done_title']
             assert title in html, f'Missing Installer heading: {name}'
-            assert f'v{spec.version_short}' not in html, f'Unexpected visible application version: {name}'
+            assert f'v{spec.release_version}' not in html and f'v{spec.version_short}' not in html, (
+                f'Unexpected visible application version: {name}'
+            )
             assert 'Apple 芯片' not in html, f'Unexpected visible architecture: {name}'
         else:
             assert matches[0].read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), f'Invalid PNG: {name}'

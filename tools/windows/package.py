@@ -155,11 +155,13 @@ def render(bundle: Path, output: Path, arch: str, spec) -> Path:
         'INNO_MIN_VER_LABEL': spec.windows.inno_min_version,
         'APP_ID': spec.windows.app_id, 'APP_NAME': spec.app_name,
         'APP_EXE': spec.windows.app_exe, 'HELPER_EXE': spec.windows.helper_exe,
-        'VERSION': spec.version_short, 'BUILD_NUMBER': spec.build_number,
+        'VERSION': spec.release_version,
+        # Inno 的展示版本可带自定义后缀，版本资源仍必须使用四段纯数字。
+        'FILE_VERSION': f'{spec.version_short}.{spec.build_number}',
         'ARCHITECTURE': 'x64compatible' if arch == 'x64' else 'arm64',
         'VC_ARCH': arch.upper(), 'VC_URL': f'https://aka.ms/vs/17/release/vc_redist.{arch}.exe',
         'OUTPUT_DIR': inno_compile_path(str(output)),
-        'OUTPUT_BASENAME': f'{spec.app_name}-{spec.version_short}-{arch}-setup',
+        'OUTPUT_BASENAME': f'{spec.app_name}-{spec.release_version}-{arch}-setup',
         'BUNDLE_DIR': inno_compile_path(str(bundle)),
         'URI_REGISTRY': spec.windows.uri_registry_subkey,
         'CHROME_REGISTRY': spec.windows.chrome_registry_subkey,
@@ -213,7 +215,7 @@ def main(argv=None) -> int:
     try:
         bundle, output = args.bundle_dir.resolve(), args.output_dir.resolve()
         compiler = None if args.render_only else find_iscc(args.iscc)
-        artifact = output / f'{spec.app_name}-{spec.version_short}-{args.arch}-setup.exe'
+        artifact = output / f'{spec.app_name}-{spec.release_version}-{args.arch}-setup.exe'
         if compiler is not None and artifact.exists():
             raise ValueError('Installer output already exists; use a fresh output directory')
         script = render(bundle, output, args.arch, spec)

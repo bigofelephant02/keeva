@@ -90,6 +90,16 @@ test('denied trusted storage closes the channel before it opens a native port', 
   assert.equal(opened, false);
 });
 
+test('missing trusted storage API still initializes identity and starts pairing on Chrome 138', async t => {
+  const {NativeChannel} = await createNoiseChannelHarness(t);
+  delete globalThis.chrome.storage.local.setAccessLevel;
+  const channel = new NativeChannel();
+  const state = await channel.connect({pair: true});
+  assert.equal(state.status, 'pairing');
+  assert.match(state.pairingId, /^[A-Za-z0-9_-]{22}$/);
+  channel.cancelPairing({pairingId: state.pairingId});
+});
+
 
 test('only the pending request identifier can cancel pairing', async () => {
   const {connection, saved, states} = await startPairing();

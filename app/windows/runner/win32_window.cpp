@@ -829,8 +829,16 @@ void Win32Window::SetChildContent(HWND content) {
   }
   RECT frame = GetClientArea();
 
-  ::MoveWindow(content, frame.left, frame.top, frame.right - frame.left,
-               frame.bottom - frame.top, true);
+  const int child_width = frame.right - frame.left;
+  const int child_height = frame.bottom - frame.top;
+  ::MoveWindow(content, frame.left, frame.top, child_width, child_height, true);
+
+  // Flutter 的 message-only 视图创建时沿用主显示器 DPR；跨 DPI 显示器重挂到宿主后，
+  // 需主动刷新 DPI 并重新发送尺寸，否则 Flutter 逻辑坐标与宿主原生坐标会错位。
+  const UINT dpi = GetEffectiveDpi(window_handle_);
+  ::SendMessageW(content, WM_DPICHANGED_BEFOREPARENT, MAKEWPARAM(dpi, dpi), 0);
+  ::SendMessageW(content, WM_SIZE, SIZE_RESTORED,
+                 MAKELPARAM(child_width, child_height));
 
   ::SetFocus(child_content_);
 }
