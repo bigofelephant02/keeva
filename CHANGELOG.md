@@ -2,6 +2,16 @@
 
 All notable changes to Keeva are documented in this file.
 
+## [1.2.1-custom.1] - 2026-12-24
+
+基于个人 fork `fix/windows-extension-compat`（提交 `11ef2440b76f5da57ef573f4b9215bda4fcce13d`）的 Android 系统自动填充修复版本，发布号为 `1.2.1-custom.1`。
+
+- **Android 自动填充异常回调**：修复 `KeevaAutofillService` 对调度、后台准备/解析/查询及主线程响应构建异常的处理，保证每次填充请求只完成一次 `FillCallback`，并使用不含内部堆栈或用户信息的通用失败文案。
+- **回归验证**：新增后台与主线程失败注入测试，验证异常场景只回调失败一次且成功回调不执行。
+- **版本与产物**：同步 Android `versionName=1.2.1`、`versionCode=5`、Chrome `1.2.1.1`、Windows 资源 `1.2.1.5` 和自定义签名 APK 构建说明。
+
+维护、版本映射、验证与同步上游流程见[自定义发布维护指南](docs/CUSTOM_RELEASE_MAINTENANCE.zh-CN.md)。
+
 ## [1.2.0-custom.1] - 2026-12-24
 
 基于上游 `1.1.0`（提交 `45229eaf0c4722e5db418c3bfa31989fd40c1b2b`）的自定义 Windows 与 Chrome 修复版本。

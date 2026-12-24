@@ -104,40 +104,67 @@ class KeevaAutofillService : AutofillService() {
         cancellationSignal: CancellationSignal,
         callback: FillCallback,
     ) {
-        val mainPoster = defaultMainDispatcher()
+        val mainPoster = try {
+            defaultMainDispatcher()
+        } catch (_: Throwable) {
+            { runnable -> runnable.run() }
+        }
         val completed = AtomicBoolean(false)
-        fun completeOnMain(response: FillResponse?) {
-            mainPoster {
-                if (completed.compareAndSet(false, true)) {
-                    callback.onSuccess(response)
+
+        fun complete(delivery: () -> Unit) {
+            if (completed.compareAndSet(false, true)) {
+                try {
+                    delivery()
+                } catch (_: Throwable) {
+                    // FillCallback 已消费，不能重试或继续向调用线程传播异常。
                 }
             }
         }
-        cancellationSignal.setOnCancelListener { completeOnMain(null) }
-        val structure = request.fillContexts.lastOrNull()?.structure
-        if (cancellationSignal.isCanceled || structure == null) {
-            completeOnMain(null)
-            return
+
+        fun completeOnMain(delivery: () -> Unit) {
+            try {
+                mainPoster { complete(delivery) }
+            } catch (_: Throwable) {
+                complete(delivery)
+            }
         }
 
-        executeFillRequestAsync(
-            queryExecutor = SystemAutofillNative.queryExecutor,
-            mainPoster = mainPoster,
-            prepareBackend = {
-                SystemAutofillNative.ensureLoaded(applicationContext)
-                AndroidPlatformHost.wakeNow()
-            },
-            parseForm = { AssistStructureParser.parse(structure) },
-            backend = SystemAutofillNative,
-            nowMsProvider = { System.currentTimeMillis() },
-            isCancelled = { cancellationSignal.isCanceled || completed.get() },
-            sinkFactory = { androidResponseBuilder(request) },
-            deliver = { response ->
-                if (completed.compareAndSet(false, true)) {
-                    callback.onSuccess(response)
-                }
-            },
-        )
+        fun completeFailure() = completeOnMain {
+            callback.onFailure(AUTOFILL_FAILURE_MESSAGE)
+        }
+
+        try {
+            cancellationSignal.setOnCancelListener {
+                completeOnMain { callback.onSuccess(null) }
+            }
+            val structure = request.fillContexts.lastOrNull()?.structure
+            if (cancellationSignal.isCanceled || structure == null) {
+                completeOnMain { callback.onSuccess(null) }
+                return
+            }
+
+            executeFillRequestAsync(
+                queryExecutor = SystemAutofillNative.queryExecutor,
+                mainPoster = mainPoster,
+                prepareBackend = {
+                    SystemAutofillNative.ensureLoaded(applicationContext)
+                    AndroidPlatformHost.wakeNow()
+                },
+                parseForm = { AssistStructureParser.parse(structure) },
+                backend = SystemAutofillNative,
+                nowMsProvider = { System.currentTimeMillis() },
+                isCancelled = { cancellationSignal.isCanceled || completed.get() },
+                sinkFactory = { androidResponseBuilder(request) },
+                deliver = { response ->
+                    complete { callback.onSuccess(response) }
+                },
+                deliverFailure = { message ->
+                    complete { callback.onFailure(message) }
+                },
+            )
+        } catch (_: Throwable) {
+            completeFailure()
+        }
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
@@ -155,47 +182,93 @@ class KeevaAutofillService : AutofillService() {
         isCancelled: () -> Boolean,
         sinkFactory: () -> AutofillResponseBuilder<ID, R>,
         deliver: (R?) -> Unit,
+        deliverFailure: (String) -> Unit,
     ) {
-        fun postResult(response: R?) {
-            mainPoster { deliver(response) }
-        }
-        try {
-            queryExecutor.execute {
-                if (isCancelled()) {
-                    postResult(null)
-                    return@execute
-                }
-                prepareBackend()
-                val parsed = parseForm() ?: run {
-                    postResult(null)
-                    return@execute
-                }
-                if (isCancelled()) {
-                    postResult(null)
-                    return@execute
-                }
-                val query = SystemFillQueryRequest(
-                    appId = parsed.appId,
-                    webDomain = parsed.webDomain,
-                    webScheme = parsed.webScheme,
-                    fieldSet = parsed.fieldSet,
-                    requireUsernameAndPassword = false,
-                )
-                val queryResult = backend.query(query, nowMsProvider())
-                if (isCancelled()) {
-                    postResult(null)
-                    return@execute
-                }
-                mainPoster {
-                    if (isCancelled()) {
-                        deliver(null)
-                    } else {
-                        deliver(buildResponseWith(parsed = parsed, result = queryResult, sink = sinkFactory()))
+        val deliveryClaimed = AtomicBoolean(false)
+
+        fun postOnMain(delivery: () -> Unit, fallback: () -> Unit) {
+            if (!deliveryClaimed.compareAndSet(false, true)) return
+            val invoked = AtomicBoolean(false)
+            fun invokeOnce(block: () -> Unit) {
+                if (invoked.compareAndSet(false, true)) {
+                    try {
+                        block()
+                    } catch (_: Throwable) {
+                        // 回调已经唯一发送尝试，不再重复调用。
                     }
                 }
             }
-        } catch (_: RuntimeException) {
-            postResult(null)
+            try {
+                mainPoster { invokeOnce(delivery) }
+            } catch (_: Throwable) {
+                invokeOnce(fallback)
+            }
+        }
+
+        fun postSuccess(response: R?) = postOnMain(
+            delivery = { deliver(response) },
+            fallback = { deliverFailure(AUTOFILL_FAILURE_MESSAGE) },
+        )
+
+        fun postFailure() = postOnMain(
+            delivery = { deliverFailure(AUTOFILL_FAILURE_MESSAGE) },
+            fallback = { deliverFailure(AUTOFILL_FAILURE_MESSAGE) },
+        )
+
+        try {
+            queryExecutor.execute {
+                try {
+                    if (isCancelled()) {
+                        postSuccess(null)
+                        return@execute
+                    }
+                    prepareBackend()
+                    val parsed = parseForm()
+                    if (parsed == null) {
+                        postSuccess(null)
+                        return@execute
+                    }
+                    if (isCancelled()) {
+                        postSuccess(null)
+                        return@execute
+                    }
+                    val query = SystemFillQueryRequest(
+                        appId = parsed.appId,
+                        webDomain = parsed.webDomain,
+                        webScheme = parsed.webScheme,
+                        fieldSet = parsed.fieldSet,
+                        requireUsernameAndPassword = false,
+                    )
+                    val queryResult = backend.query(query, nowMsProvider())
+                    if (isCancelled()) {
+                        postSuccess(null)
+                        return@execute
+                    }
+                    postOnMain(
+                        delivery = {
+                            runCatching {
+                                if (isCancelled()) {
+                                    null
+                                } else {
+                                    buildResponseWith(
+                                        parsed = parsed,
+                                        result = queryResult,
+                                        sink = sinkFactory(),
+                                    )
+                                }
+                            }.fold(
+                                onSuccess = { response -> deliver(response) },
+                                onFailure = { deliverFailure(AUTOFILL_FAILURE_MESSAGE) },
+                            )
+                        },
+                        fallback = { deliverFailure(AUTOFILL_FAILURE_MESSAGE) },
+                    )
+                } catch (_: Throwable) {
+                    postFailure()
+                }
+            }
+        } catch (_: Throwable) {
+            postFailure()
         }
     }
 
@@ -394,6 +467,8 @@ class KeevaAutofillService : AutofillService() {
     }
 
     companion object {
+        internal const val AUTOFILL_FAILURE_MESSAGE = "Keeva 无法完成自动填充请求"
+
         internal fun nextRequestCode(): Int = FillPendingIntentAllocator.nextRequestCode()
     }
 }

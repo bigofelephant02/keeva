@@ -8,8 +8,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 class SystemAutofillAdapterTest {
@@ -103,6 +106,67 @@ class SystemAutofillAdapterTest {
         ) {
             items += RecordedCredentialItem.Entry(username, displayName, intentSpec)
         }
+    }
+
+    private fun testExecutor(name: String): ExecutorService =
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, name)
+        }
+
+    private fun assertFillRequestFailureOnce(
+        queryExecutor: Executor,
+        mainThread: ExecutorService,
+        prepareBackend: () -> Unit = {},
+        parseForm: () -> ParsedAutofillForm<String>? = {
+            ParsedAutofillForm(
+                appId = "com.example.app",
+                webDomain = null,
+                webScheme = null,
+                usernameId = "u",
+                passwordId = "p",
+                otpId = null,
+                fieldSet = SystemFillFieldSet.USERNAME_PASSWORD,
+            )
+        },
+        backend: SystemAutofillBackend = StubBackend(
+            SystemFillQueryResponse.Locked(hasTargetVault = true),
+        ),
+        sinkFactory: () -> AutofillResponseBuilder<String, List<RecordedAutofillDataset>> = {
+            RecordingAutofillSink()
+        },
+        mainPoster: ((Runnable) -> Unit)? = null,
+        expectedFailureThread: String = "test-main-thread",
+    ) {
+        val successes = AtomicInteger()
+        val failures = AtomicInteger()
+        val failureMessage = AtomicReference<String?>()
+        val failureThread = AtomicReference<String?>()
+        val delivered = CountDownLatch(1)
+
+        KeevaAutofillService().executeFillRequestAsync(
+            queryExecutor = queryExecutor,
+            mainPoster = mainPoster ?: { runnable -> mainThread.execute(runnable) },
+            prepareBackend = prepareBackend,
+            parseForm = parseForm,
+            backend = backend,
+            nowMsProvider = { 10L },
+            isCancelled = { false },
+            sinkFactory = sinkFactory,
+            deliver = { successes.incrementAndGet() },
+            deliverFailure = { message ->
+                failures.incrementAndGet()
+                failureMessage.set(message)
+                failureThread.set(Thread.currentThread().name)
+                delivered.countDown()
+            },
+        )
+
+        assertTrue("failure callback was not delivered", delivered.await(2, TimeUnit.SECONDS))
+        Thread.sleep(50)
+        assertEquals(1, failures.get())
+        assertEquals(0, successes.get())
+        assertEquals(expectedFailureThread, failureThread.get())
+        assertEquals(KeevaAutofillService.AUTOFILL_FAILURE_MESSAGE, failureMessage.get())
     }
 
     @Test
@@ -477,6 +541,102 @@ class SystemAutofillAdapterTest {
     }
 
     @Test
+    fun fillRequestSchedulerFailureCompletesFailureOnceOnMain() {
+        val mainThread = testExecutor("test-main-thread")
+        try {
+            assertFillRequestFailureOnce(
+                queryExecutor = Executor { throw IllegalStateException("synthetic scheduler failure") },
+                mainThread = mainThread,
+            )
+        } finally {
+            mainThread.shutdownNow()
+        }
+    }
+
+    @Test
+    fun fillRequestBackgroundFailuresCompleteFailureOnceOnMain() {
+        val queryThread = testExecutor("test-query-worker")
+        val mainThread = testExecutor("test-main-thread")
+        try {
+            assertFillRequestFailureOnce(
+                queryExecutor = queryThread,
+                mainThread = mainThread,
+                prepareBackend = { throw IllegalStateException("synthetic prepare failure") },
+            )
+            assertFillRequestFailureOnce(
+                queryExecutor = queryThread,
+                mainThread = mainThread,
+                parseForm = { throw IllegalArgumentException("synthetic parse failure") },
+            )
+            val throwingBackend = object : SystemAutofillBackend by StubBackend(
+                SystemFillQueryResponse.Locked(hasTargetVault = true),
+            ) {
+                override fun query(request: SystemFillQueryRequest, nowMs: Long): SystemFillQueryResponse {
+                    throw IllegalStateException("synthetic query failure")
+                }
+            }
+            assertFillRequestFailureOnce(
+                queryExecutor = queryThread,
+                mainThread = mainThread,
+                backend = throwingBackend,
+            )
+        } finally {
+            queryThread.shutdownNow()
+            mainThread.shutdownNow()
+        }
+    }
+
+    @Test
+    fun fillRequestResponseBuildFailuresCompleteFailureOnceOnMain() {
+        val queryThread = testExecutor("test-query-worker")
+        val mainThread = testExecutor("test-main-thread")
+        try {
+            assertFillRequestFailureOnce(
+                queryExecutor = queryThread,
+                mainThread = mainThread,
+                sinkFactory = { throw IllegalStateException("synthetic sink factory failure") },
+            )
+            val failingSink = object : AutofillResponseBuilder<String, List<RecordedAutofillDataset>> {
+                override fun string(resId: Int): String = "unused"
+
+                override fun addDataset(
+                    title: String,
+                    subtitle: String,
+                    intentSpec: FillIntentSpec,
+                    fieldIds: List<String>,
+                ) {
+                    throw IllegalStateException("synthetic presentation failure")
+                }
+
+                override fun build(): List<RecordedAutofillDataset>? = null
+            }
+            assertFillRequestFailureOnce(
+                queryExecutor = queryThread,
+                mainThread = mainThread,
+                sinkFactory = { failingSink },
+            )
+        } finally {
+            queryThread.shutdownNow()
+            mainThread.shutdownNow()
+        }
+    }
+
+    @Test
+    fun fillRequestMainPosterFailureStillCompletesFailureOnce() {
+        val queryThread = testExecutor("test-query-worker")
+        try {
+            assertFillRequestFailureOnce(
+                queryExecutor = queryThread,
+                mainThread = queryThread,
+                mainPoster = { throw IllegalStateException("synthetic poster failure") },
+                expectedFailureThread = "test-query-worker",
+            )
+        } finally {
+            queryThread.shutdownNow()
+        }
+    }
+
+    @Test
     fun systemServicesExecuteQueriesOnBackgroundAndDeliverOsResultsOnMainPoster() {
         val queryThread = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "test-query-worker")
@@ -488,6 +648,7 @@ class SystemAutofillAdapterTest {
             val afThread = AtomicReference<String?>()
             val afBuildThread = AtomicReference<String?>()
             val afDeliverThread = AtomicReference<String?>()
+            val afFailures = AtomicReference<String?>()
             val afDone = CountDownLatch(1)
             val afResult = AtomicReference<List<RecordedAutofillDataset>?>()
             val afParsed = ParsedAutofillForm(
@@ -524,8 +685,13 @@ class SystemAutofillAdapterTest {
                     afResult.set(res)
                     afDone.countDown()
                 },
+                deliverFailure = { message ->
+                    afFailures.set(message)
+                    afDone.countDown()
+                },
             )
             assertTrue(afDone.await(2, TimeUnit.SECONDS))
+            assertNull(afFailures.get())
             assertEquals("test-query-worker", afThread.get())
             assertEquals("test-main-thread", afBuildThread.get())
             assertEquals("test-main-thread", afDeliverThread.get())
