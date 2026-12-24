@@ -869,43 +869,60 @@ def build_totp_showcase(raw_dir: Path, out_path: Path) -> None:
     _save_png(canvas, out_path)
 
 
+def _frame_focus_card(
+    cropped: Image.Image,
+    target_size: Tuple[int, int],
+    *,
+    radius: float = 20.0,
+) -> Image.Image:
+    """Wrap a cropped workflow focus card with SDF-smooth corners and hairline rims."""
+    card = cropped.convert("RGBA").resize(target_size, Image.Resampling.LANCZOS)
+    dark = _is_dark(_sample_edge_color(card))
+    outer_rim = (255, 255, 255, 46) if dark else (15, 23, 42, 26)
+    inner_rim = (255, 255, 255, 24) if dark else (255, 255, 255, 165)
+
+    card = _blend_ring(card, outer_rim, _sdf_rounded_ring(target_size, radius, 0.0, 1.0))
+    card = _blend_ring(
+        card,
+        inner_rim,
+        _sdf_rounded_ring(target_size, max(1.0, radius - 1.0), 1.0, 0.8),
+    )
+    card.putalpha(_sdf_rounded_mask(target_size, radius))
+    return card
+
+
 def build_features_workflow(raw_dir: Path, out_path: Path) -> None:
-    size = (1600, 688)
+    size = (1600, 944)
     canvas = _dark_backdrop(size, accent="slate")
     font = _font(FONT_MEDIUM, 16)
 
     items = [
-        ("showcase-unlock-dark.png", "Quick Unlock · macOS", "#60a5fa", "mac"),
-        ("showcase-remote-light.png", "Remote Vaults · Windows 11", "#34d399", "win"),
-        ("showcase-generator-dark.png", "Password Generator · macOS", "#a78bfa", "mac"),
+        ("showcase-unlock-dark.png", "Quick Unlock & Keyfiles", "#60a5fa"),
+        ("showcase-remote-light.png", "Remote Vault Browser", "#34d399"),
+        ("showcase-generator-dark.png", "Password Generator", "#a78bfa"),
     ]
 
-    pad_x, pad_y = 52, 58
-    gap_x = 30
-    label_gap, label_h = 20, 34
+    crop_box = (370, 30, 870, 760)
+    card_w, card_h = 476, 695
+    gap_x = 34
+    label_gap, label_h = 26, 34
 
-    raw0 = Image.open(raw_dir / items[0][0])
-    max_card_w = (size[0] - pad_x * 2 - 2 * gap_x) // 3
-    max_win_h = size[1] - pad_y * 2 - label_gap - label_h
-    card_w = min(max_card_w, round(raw0.width * (max_win_h / raw0.height)))
-
-    sample_win = _frame_macos_window(raw0, card_w, radius=12)
     total_w = 3 * card_w + 2 * gap_x
-    total_h = sample_win.height + label_gap + label_h
+    total_h = card_h + label_gap + label_h
     start_x = (size[0] - total_w) // 2
     start_y = (size[1] - total_h) // 2
 
-    for idx, (fname, label, dot_hex, os_kind) in enumerate(items):
-        src = Image.open(raw_dir / fname)
-        win = _frame_windows_window(src, card_w, radius=8) if os_kind == "win" else _frame_macos_window(src, card_w, radius=12)
+    for idx, (fname, label, dot_hex) in enumerate(items):
+        cropped = Image.open(raw_dir / fname).crop(crop_box)
+        card = _frame_focus_card(cropped, (card_w, card_h), radius=20.0)
         x = start_x + idx * (card_w + gap_x)
         y = start_y
-        _paste_with_shadow(canvas, win, (x, y), shadow_alpha=150, blur=24, offset_y=14, contact_alpha=72)
+        _paste_with_shadow(canvas, card, (x, y), shadow_alpha=165, blur=30, offset_y=18, contact_alpha=80)
         _draw_pill_label(
             canvas,
             label,
             x + card_w // 2,
-            y + win.height + label_gap,
+            y + card_h + label_gap,
             font=font,
             dot_color=_hex(dot_hex, 255),
         )

@@ -74,12 +74,12 @@
       'showcase.tab.mobile': 'Android 移动端',
       'showcase.alt.totp': 'Keeva macOS 与 Android 独立 TOTP 验证码视图',
       'showcase.alt.themes': 'Keeva macOS 与 Windows 11 六套液态玻璃主题预览',
-      'showcase.alt.workflow': 'macOS 快速解锁、Windows 11 远端密码库与 macOS 密码生成器',
+      'showcase.alt.workflow': '快速解锁与密钥文件、远端密码库浏览与内置密码生成器',
       'showcase.alt.mobile': 'Keeva Android 移动端界面：指纹解锁、验证码与通行密钥、Emerald 浅色列表',
       'showcase.cap.totp': '桌面与移动端实时批量刷码、常用置顶、临期红色提醒，支持设为解锁后默认首页。',
       'showcase.cap.themes':
         '原生沉浸式标题栏适配 macOS 与 Windows 11，六套深浅液态玻璃配色并支持标准材质与四套图标包。',
-      'showcase.cap.workflow': 'macOS 快速解锁与密钥文件、Windows 11 远端密码库浏览与内置密码生成器。',
+      'showcase.cap.workflow': '快速解锁与密钥文件、远端密码库浏览与内置密码生成器。',
       'showcase.cap.mobile': '指纹解锁、实时验证码与通行密钥详情、Emerald 浅色列表。',
       'whatsNew.kicker': 'v1.1.0',
       'whatsNew.title': 'v1.1.0 更新重点',
@@ -207,12 +207,12 @@
       'showcase.tab.mobile': 'Android Mobile',
       'showcase.alt.totp': 'Keeva dedicated TOTP authenticator view across macOS and Android',
       'showcase.alt.themes': 'Keeva six Liquid Glass themes across macOS and Windows 11',
-      'showcase.alt.workflow': 'Quick unlock on macOS, remote vault browser on Windows 11, and password generator on macOS',
+      'showcase.alt.workflow': 'Quick unlock with keyfiles, remote vault browser, and built-in password generator',
       'showcase.alt.mobile': 'Keeva Android interface: biometric unlock, TOTP and passkeys, and Emerald light list',
       'showcase.cap.totp': 'Live batch codes, pinned favorites, expiry warnings, and optional unlock landing across desktop and mobile.',
       'showcase.cap.themes':
         'Native immersive titlebars on macOS and Windows 11 with six light and dark Liquid Glass palettes, standard material, and four icon packs.',
-      'showcase.cap.workflow': 'Quick unlock with keyfiles on macOS, remote vault browser on Windows 11, and password generator on macOS.',
+      'showcase.cap.workflow': 'Quick unlock with keyfiles, remote vault browser, and built-in password generator.',
       'showcase.cap.mobile': 'Fingerprint unlock, live TOTP and passkey details, and Emerald light vault list.',
       'whatsNew.kicker': 'v1.1.0',
       'whatsNew.title': "What's new in v1.1.0",
@@ -652,7 +652,7 @@
   function preloadShowcaseAssets() {
     var srcs = [
       './assets/themes-showcase.webp?v=6',
-      './assets/features-workflow.webp?v=6',
+      './assets/features-workflow.webp?v=7',
       './assets/mobile-showcase.webp?v=6',
     ];
     srcs.forEach(function (src) {
@@ -691,7 +691,7 @@
         captionKey: 'showcase.cap.themes',
       },
       {
-        src: function () { return './assets/features-workflow.webp?v=6'; },
+        src: function () { return './assets/features-workflow.webp?v=7'; },
         altKey: function () { return 'showcase.alt.workflow'; },
         captionKey: 'showcase.cap.workflow',
       },
