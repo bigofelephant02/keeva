@@ -3,8 +3,8 @@
   var RELEASES_URL = 'https://github.com/' + REPO + '/releases';
   var LATEST_API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
   var TECH_DOCS_URL = {
-    zh: 'https://github.com/' + REPO + '/blob/main/docs/TECHNICAL.zh-CN.md',
-    en: 'https://github.com/' + REPO + '/blob/main/docs/TECHNICAL.md',
+    zh: 'https://github.com/' + REPO + '/blob/main/docs/ARCHITECTURE.zh-CN.md',
+    en: 'https://github.com/' + REPO + '/blob/main/docs/ARCHITECTURE.md',
   };
 
   var I18N = {
