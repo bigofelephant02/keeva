@@ -178,45 +178,229 @@ def _frame_macos_window(
     return clipped
 
 
+def _frame_windows_window(
+    raw: Image.Image,
+    target_width: int,
+    *,
+    radius: int = 8,
+) -> Image.Image:
+    """Wrap a real Windows 11 immersive-titlebar capture in a crisp hairline frame."""
+    scale = target_width / raw.width
+    content_h = round(raw.height * scale)
+    window = raw.convert("RGBA").resize((target_width, content_h), Image.Resampling.LANCZOS)
+
+    top_color = _sample_edge_color(window)
+    dark = _is_dark(top_color)
+    outer_rim = (255, 255, 255, 42) if dark else (15, 23, 42, 26)
+    inner_rim = (255, 255, 255, 20) if dark else (255, 255, 255, 160)
+
+    mask = _rounded_mask((target_width, content_h), radius)
+    clipped = Image.new("RGBA", (target_width, content_h), (0, 0, 0, 0))
+    clipped.paste(window, (0, 0), mask)
+
+    rim = Image.new("RGBA", (target_width * 2, content_h * 2), (0, 0, 0, 0))
+    rdraw = ImageDraw.Draw(rim)
+    rdraw.rounded_rectangle(
+        (1, 1, target_width * 2 - 2, content_h * 2 - 2),
+        radius=radius * 2,
+        outline=outer_rim,
+        width=2,
+    )
+    rdraw.rounded_rectangle(
+        (3, 3, target_width * 2 - 4, content_h * 2 - 4),
+        radius=max(2, radius * 2 - 2),
+        outline=inner_rim,
+        width=1,
+    )
+    clipped.alpha_composite(rim.resize((target_width, content_h), Image.Resampling.LANCZOS))
+    return clipped
+
+
+def _diagonal_titanium_gradient(size: Tuple[int, int]) -> Image.Image:
+    """Generate a subtle brushed-titanium metallic gradient (top-left sheen)."""
+    w, h = size
+    # Sample on a small grid and upscale smoothly for crisp performance.
+    gw, gh = 64, 128
+    grad = Image.new("RGBA", (gw, gh))
+    px = grad.load()
+    c_tl = (86, 94, 110)   # #565e6e top-left specular
+    c_mid = (38, 43, 53)   # #262b35 deep titanium body
+    c_br = (60, 66, 80)    # #3c4250 bottom-right soft bounce
+    for y in range(gh):
+        ty = y / (gh - 1)
+        for x in range(gw):
+            tx = x / (gw - 1)
+            t = 0.62 * tx + 0.38 * ty
+            if t < 0.52:
+                u = t / 0.52
+                r = round(c_tl[0] + (c_mid[0] - c_tl[0]) * u)
+                g = round(c_tl[1] + (c_mid[1] - c_tl[1]) * u)
+                b = round(c_tl[2] + (c_mid[2] - c_tl[2]) * u)
+            else:
+                u = (t - 0.52) / 0.48
+                r = round(c_mid[0] + (c_br[0] - c_mid[0]) * u)
+                g = round(c_mid[1] + (c_br[1] - c_mid[1]) * u)
+                b = round(c_mid[2] + (c_br[2] - c_mid[2]) * u)
+            # Subtle brushed micro-sheen along vertical rail
+            if tx < 0.14 or tx > 0.86:
+                r = min(255, r + 14)
+                g = min(255, g + 14)
+                b = min(255, b + 16)
+            px[x, y] = (r, g, b, 255)
+    return grad.resize((w, h), Image.Resampling.BICUBIC)
+
+
 def _frame_android_phone(
     raw: Image.Image,
     screen_width: int,
     *,
-    bezel: int = 6,
+    bezel: int | None = None,
 ) -> Image.Image:
-    """Wrap a real Android GPU capture in a sleek ultra-thin titanium bezel."""
+    """Wrap a real Android capture in a titanium flagship flat-screen shell."""
+    del bezel  # Kept optional for caller compatibility; proportions derive from screen_width.
     scale = screen_width / raw.width
     screen_h = round(raw.height * scale)
     screen = raw.convert("RGBA").resize((screen_width, screen_h), Image.Resampling.LANCZOS)
 
-    screen_radius = max(14, round(screen_width * 0.075))
-    outer_radius = screen_radius + bezel
-    outer_w = screen_width + bezel * 2
-    outer_h = screen_h + bezel * 2
+    oled_bezel = max(4, round(screen_width * 0.022))
+    rail = max(3, round(screen_width * 0.015))
+    frame = oled_bezel + rail
+    btn_w = max(2, round(screen_width * 0.012))
 
-    body = Image.new("RGBA", (outer_w, outer_h), (0, 0, 0, 0))
-    bmask = _rounded_mask((outer_w, outer_h), outer_radius)
-    body.paste(Image.new("RGBA", (outer_w, outer_h), (24, 27, 34, 255)), (0, 0), bmask)
+    body_w = screen_width + frame * 2
+    body_h = screen_h + frame * 2
+    canvas_w = body_w + btn_w  # Reserve right margin for physical hardware keys.
+    canvas_h = body_h
 
+    screen_radius = max(14, round(screen_width * 0.078))
+    oled_radius = screen_radius + oled_bezel
+    outer_radius = oled_radius + rail
+
+    ss = 4
+    hi = Image.new("RGBA", (canvas_w * ss, canvas_h * ss), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(hi)
+
+    # 1. Right-side physical hardware buttons (volume rocker & power key).
+    def draw_side_button(y_start_frac: float, y_end_frac: float) -> None:
+        by0 = round(body_h * y_start_frac * ss)
+        by1 = round(body_h * y_end_frac * ss)
+        bx0 = round((body_w - 1) * ss)
+        bx1 = round((body_w + btn_w) * ss)
+        br = max(2, round(btn_w * ss * 0.65))
+        draw.rounded_rectangle((bx0, by0, bx1, by1), radius=br, fill=(52, 57, 68, 255))
+        # Subtle metallic top specular glint & bottom shadow edge.
+        mid_x = (bx0 + bx1) // 2
+        draw.line((bx0 + ss, by0 + br // 2, bx1 - ss // 2, by0 + br // 2), fill=(255, 255, 255, 110), width=max(1, ss // 2))
+        draw.line((bx1 - ss // 2, by0 + br, bx1 - ss // 2, by1 - br), fill=(255, 255, 255, 52), width=max(1, ss // 2))
+        draw.line((mid_x, by1 - ss // 2, bx1 - ss // 2, by1 - ss // 2), fill=(10, 12, 16, 160), width=max(1, ss // 2))
+
+    draw_side_button(0.21, 0.335)  # Volume rocker
+    draw_side_button(0.385, 0.455)  # Power key
+
+    # 2. Outer brushed titanium chassis with diagonal metallic shading.
+    chassis_mask = Image.new("L", (body_w * ss, body_h * ss), 0)
+    ImageDraw.Draw(chassis_mask).rounded_rectangle(
+        (0, 0, body_w * ss - 1, body_h * ss - 1),
+        radius=outer_radius * ss,
+        fill=255,
+    )
+    titanium = _diagonal_titanium_gradient((body_w * ss, body_h * ss))
+    hi.paste(titanium, (0, 0), chassis_mask)
+
+    # 3. Micro antenna breaks on left & right titanium rails (10% and 90% height).
+    for frac in (0.10, 0.90):
+        ay = round(body_h * frac * ss)
+        ah = max(2, round(1.5 * ss))
+        draw.rectangle((0, ay, max(2, (rail - 1) * ss), ay + ah), fill=(18, 20, 26, 190))
+        draw.rectangle(((body_w - rail + 1) * ss, ay, body_w * ss - 1, ay + ah), fill=(18, 20, 26, 190))
+
+    # 4. Crisp outer specular rim & top-left highlight arc.
+    draw.rounded_rectangle(
+        (ss // 2, ss // 2, body_w * ss - ss // 2 - 1, body_h * ss - ss // 2 - 1),
+        radius=outer_radius * ss - ss // 2,
+        outline=(255, 255, 255, 58),
+        width=max(2, round(ss * 0.85)),
+    )
+    tl_arc_h = Image.new("RGBA", (body_w * ss, body_h * ss), (0, 0, 0, 0))
+    ImageDraw.Draw(tl_arc_h).rounded_rectangle(
+        (ss, ss, body_w * ss - ss - 1, body_h * ss - ss - 1),
+        radius=outer_radius * ss - ss,
+        outline=(255, 255, 255, 118),
+        width=max(2, round(ss * 0.75)),
+    )
+    tl_mask = Image.new("L", (body_w * ss, body_h * ss), 0)
+    ImageDraw.Draw(tl_mask).polygon(
+        [(0, 0), (body_w * ss, 0), (0, round(body_h * 0.58 * ss))],
+        fill=255,
+    )
+    tl_mask = tl_mask.filter(ImageFilter.GaussianBlur(radius=18 * ss // 4))
+    tl_arc_h.putalpha(Image.eval(tl_arc_h.getchannel("A"), lambda a: a))
+    clipped_tl = Image.new("RGBA", (body_w * ss, body_h * ss), (0, 0, 0, 0))
+    clipped_tl.paste(tl_arc_h, (0, 0), tl_mask)
+    hi.alpha_composite(clipped_tl, (0, 0))
+
+    # 5. Pure-black uniform OLED bezel gasket with dark metallic inner chamfer.
+    draw.rounded_rectangle(
+        (rail * ss, rail * ss, (body_w - rail) * ss - 1, (body_h - rail) * ss - 1),
+        radius=oled_radius * ss,
+        fill=(6, 7, 9, 255),
+        outline=(12, 14, 18, 255),
+        width=max(2, round(ss * 0.9)),
+    )
+
+    # 6. Top bezel micro earpiece slit (centered in top OLED bezel).
+    ear_w = round(screen_width * 0.13 * ss)
+    ear_h = max(3, round(max(1.4, oled_bezel * 0.28) * ss))
+    ear_x0 = (body_w * ss - ear_w) // 2
+    ear_y0 = (rail + max(1, oled_bezel // 2)) * ss - ear_h // 2
+    draw.rounded_rectangle(
+        (ear_x0, ear_y0, ear_x0 + ear_w, ear_y0 + ear_h),
+        radius=ear_h // 2,
+        fill=(29, 32, 40, 255),
+    )
+
+    body = hi.resize((canvas_w, canvas_h), Image.Resampling.LANCZOS)
+
+    # 7. Paste real Android screen inside rounded OLED viewport.
     smask = _rounded_mask((screen_width, screen_h), screen_radius)
-    body.paste(screen, (bezel, bezel), smask)
+    body.paste(screen, (frame, frame), smask)
 
-    # Subtle outer metallic rim and inner screen hairline.
-    rim = Image.new("RGBA", (outer_w * 2, outer_h * 2), (0, 0, 0, 0))
-    rdraw = ImageDraw.Draw(rim)
-    rdraw.rounded_rectangle(
-        (1, 1, outer_w * 2 - 2, outer_h * 2 - 2),
-        radius=outer_radius * 2,
-        outline=(255, 255, 255, 62),
-        width=2,
+    # 8. Subtle Gorilla Glass inner edge hairline + centered micro punch-hole camera.
+    detail = Image.new("RGBA", (canvas_w * ss, canvas_h * ss), (0, 0, 0, 0))
+    ddraw = ImageDraw.Draw(detail)
+    ddraw.rounded_rectangle(
+        (frame * ss, frame * ss, (frame + screen_width) * ss - 1, (frame + screen_h) * ss - 1),
+        radius=screen_radius * ss,
+        outline=(255, 255, 255, 26),
+        width=max(1, round(ss * 0.65)),
     )
-    rdraw.rounded_rectangle(
-        (bezel * 2, bezel * 2, (outer_w - bezel) * 2 - 1, (outer_h - bezel) * 2 - 1),
-        radius=screen_radius * 2,
-        outline=(255, 255, 255, 24),
-        width=1,
+
+    cam_r = max(3, round(screen_width * 0.0175)) * ss
+    cam_cx = (frame + screen_width // 2) * ss
+    cam_cy = (frame + round(screen_h * 0.019)) * ss
+    # Pure black cutout
+    ddraw.ellipse((cam_cx - cam_r, cam_cy - cam_r, cam_cx + cam_r, cam_cy + cam_r), fill=(5, 6, 8, 255))
+    # Subtle dark lens ring
+    ring_r = round(cam_r * 0.72)
+    ddraw.ellipse(
+        (cam_cx - ring_r, cam_cy - ring_r, cam_cx + ring_r, cam_cy + ring_r),
+        fill=(14, 17, 24, 255),
+        outline=(30, 35, 48, 255),
+        width=max(1, ss // 3),
     )
-    body.alpha_composite(rim.resize((outer_w, outer_h), Image.Resampling.LANCZOS))
+    # Deep navy optic glass interior
+    optic_r = round(cam_r * 0.44)
+    ddraw.ellipse(
+        (cam_cx - optic_r, cam_cy - optic_r, cam_cx + optic_r, cam_cy + optic_r),
+        fill=(22, 33, 62, 255),
+    )
+    # Tiny cyan-blue top-left glass glint
+    glint_r = max(1, round(cam_r * 0.19))
+    gx = cam_cx - round(cam_r * 0.18)
+    gy = cam_cy - round(cam_r * 0.18)
+    ddraw.ellipse((gx - glint_r, gy - glint_r, gx + glint_r, gy + glint_r), fill=(138, 180, 255, 175))
+
+    body.alpha_composite(detail.resize((canvas_w, canvas_h), Image.Resampling.LANCZOS), (0, 0))
     return body
 
 
@@ -358,14 +542,15 @@ def _fit_desktop_and_phone(
         d_w = round(desktop_raw.width * scale_h)
         d_h = avail_h
 
-    p_screen_h = round(d_h * 0.86) - bezel * 2
+    p_target_h = round(d_h * 0.87)
+    p_screen_h = p_target_h - max(14, round(p_target_h * 0.036))
     p_screen_w = round(phone_raw.width * (p_screen_h / phone_raw.height))
-    max_p_w = max(140, avail_w - d_w - bezel * 2)
+    max_p_w = max(140, avail_w - d_w - 26)
     if p_screen_w > max_p_w:
         p_screen_w = max_p_w
 
     desktop = _frame_macos_window(desktop_raw, d_w, radius=14)
-    phone = _frame_android_phone(phone_raw, p_screen_w, bezel=bezel)
+    phone = _frame_android_phone(phone_raw, p_screen_w)
     return desktop, phone
 
 
@@ -417,12 +602,12 @@ def build_themes_showcase(raw_dir: Path, out_path: Path) -> None:
     font = _font(FONT_MEDIUM, 16)
 
     items = [
-        ("showcase-theme-ocean-light.png", "Ocean · Light", "#60a5fa"),
-        ("showcase-theme-violet-dark.png", "Violet · Dark", "#a78bfa"),
-        ("showcase-theme-emerald-light.png", "Emerald · Light", "#34d399"),
-        ("showcase-theme-terracotta-dark.png", "Terracotta · Dark", "#fb923c"),
-        ("showcase-theme-amber-light.png", "Amber · Light", "#fbbf24"),
-        ("showcase-theme-berry-dark.png", "Berry · Dark", "#fb7185"),
+        ("showcase-theme-ocean-light.png", "macOS · Ocean Light", "#60a5fa", "mac"),
+        ("showcase-theme-violet-dark.png", "macOS · Violet Dark", "#a78bfa", "mac"),
+        ("showcase-theme-emerald-light.png", "macOS · Emerald Light", "#34d399", "mac"),
+        ("showcase-theme-terracotta-dark.png", "Windows · Terracotta Dark", "#fb923c", "win"),
+        ("showcase-theme-amber-light.png", "Windows · Amber Light", "#fbbf24", "win"),
+        ("showcase-theme-berry-dark.png", "Windows · Berry Dark", "#fb7185", "win"),
     ]
 
     cols, rows = 3, 2
@@ -443,9 +628,10 @@ def build_themes_showcase(raw_dir: Path, out_path: Path) -> None:
     start_x = (size[0] - total_w) // 2
     start_y = (size[1] - total_h) // 2
 
-    for idx, (fname, label, dot_hex) in enumerate(items):
+    for idx, (fname, label, dot_hex, os_kind) in enumerate(items):
         row, col = divmod(idx, cols)
-        win = _frame_macos_window(Image.open(raw_dir / fname), card_w, radius=11)
+        src = Image.open(raw_dir / fname)
+        win = _frame_windows_window(src, card_w, radius=8) if os_kind == "win" else _frame_macos_window(src, card_w, radius=11)
         x = start_x + col * (card_w + gap_x)
         y = start_y + row * (cell_h + gap_y)
         _paste_with_shadow(canvas, win, (x, y), shadow_alpha=140, blur=22, offset_y=12, contact_alpha=68)
@@ -511,9 +697,9 @@ def build_features_workflow(raw_dir: Path, out_path: Path) -> None:
     font = _font(FONT_MEDIUM, 16)
 
     items = [
-        ("showcase-unlock-dark.png", "Quick Unlock & Keyfiles", "#60a5fa"),
-        ("showcase-remote-light.png", "Remote Vault Browser", "#34d399"),
-        ("showcase-generator-dark.png", "Password Generator", "#a78bfa"),
+        ("showcase-unlock-dark.png", "Quick Unlock · macOS", "#60a5fa", "mac"),
+        ("showcase-remote-light.png", "Remote Vaults · Windows 11", "#34d399", "win"),
+        ("showcase-generator-dark.png", "Password Generator · macOS", "#a78bfa", "mac"),
     ]
 
     pad_x, pad_y = 52, 58
@@ -531,8 +717,9 @@ def build_features_workflow(raw_dir: Path, out_path: Path) -> None:
     start_x = (size[0] - total_w) // 2
     start_y = (size[1] - total_h) // 2
 
-    for idx, (fname, label, dot_hex) in enumerate(items):
-        win = _frame_macos_window(Image.open(raw_dir / fname), card_w, radius=12)
+    for idx, (fname, label, dot_hex, os_kind) in enumerate(items):
+        src = Image.open(raw_dir / fname)
+        win = _frame_windows_window(src, card_w, radius=8) if os_kind == "win" else _frame_macos_window(src, card_w, radius=12)
         x = start_x + idx * (card_w + gap_x)
         y = start_y
         _paste_with_shadow(canvas, win, (x, y), shadow_alpha=150, blur=24, offset_y=14, contact_alpha=72)
@@ -556,11 +743,11 @@ def build_mobile_showcase(raw_dir: Path, out_path: Path) -> None:
     raw_center = Image.open(raw_dir / "showcase-phone-reader-dark.png")
     raw_right = Image.open(raw_dir / "showcase-phone-list-light.png")
 
-    center_h = 640
-    side_h = 576
-    left = _frame_android_phone(raw_left, round(raw_left.width * (side_h / raw_left.height)), bezel=6)
-    center = _frame_android_phone(raw_center, round(raw_center.width * (center_h / raw_center.height)), bezel=6)
-    right = _frame_android_phone(raw_right, round(raw_right.width * (side_h / raw_right.height)), bezel=6)
+    center_h = 620
+    side_h = 560
+    left = _frame_android_phone(raw_left, round(raw_left.width * (side_h / raw_left.height)))
+    center = _frame_android_phone(raw_center, round(raw_center.width * (center_h / raw_center.height)))
+    right = _frame_android_phone(raw_right, round(raw_right.width * (side_h / raw_right.height)))
 
     gap = 92
     total_w = left.width + center.width + right.width + gap * 2
@@ -647,9 +834,9 @@ def build_social_preview(raw_dir: Path, out_path: Path) -> None:
         radius=12,
     )
     phone_raw = Image.open(raw_dir / "showcase-phone-reader-dark.png")
-    phone = _frame_android_phone(phone_raw, round(phone_raw.width * (348 / phone_raw.height)), bezel=5)
+    phone = _frame_android_phone(phone_raw, round(phone_raw.width * (348 / phone_raw.height)))
     _paste_with_shadow(canvas, desktop, (504, 134), shadow_alpha=165, blur=28, offset_y=16, contact_alpha=82)
-    _paste_with_shadow(canvas, phone, (1054, 160), shadow_alpha=180, blur=26, offset_y=14, contact_alpha=88)
+    _paste_with_shadow(canvas, phone, (1048, 152), shadow_alpha=180, blur=26, offset_y=14, contact_alpha=88)
     _save_png(canvas, out_path)
 
 

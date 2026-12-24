@@ -664,15 +664,19 @@ void main() {
       );
     });
 
-    ThemeData realTheme(KColorStyle style, Brightness brightness) => keevaTheme(
+    ThemeData realTheme(
+      KColorStyle style,
+      Brightness brightness, {
+      TargetPlatform? platform,
+    }) => keevaTheme(
       brightness: brightness,
       highContrast: false,
       style: style,
       surfaceMaterial: KSurfaceMaterial.liquid,
       iconPack: KIconPack.mingcute,
-      platform: Platform.isAndroid
-          ? TargetPlatform.android
-          : TargetPlatform.macOS,
+      platform:
+          platform ??
+          (Platform.isAndroid ? TargetPlatform.android : TargetPlatform.macOS),
     );
 
     const onlyRaw = String.fromEnvironment('SHOTS_ONLY');
@@ -718,6 +722,7 @@ void main() {
     Future<void> mountShell({
       required KColorStyle style,
       required Brightness brightness,
+      bool windowsChrome = false,
     }) async {
       await unmount();
       const platform = PlatformChannel();
@@ -728,21 +733,40 @@ void main() {
         observeSystemEvents: false,
       );
       activeHost = host;
+      final logicalW = t.view.physicalSize.width / t.view.devicePixelRatio;
+      final winInsets = WindowInsets(
+        topInset: 32,
+        extendsIntoTitlebar: true,
+        isMaximized: false,
+        controlRects: [Rect.fromLTWH(logicalW - 138, 0, 138, 32)],
+      );
       final app = MaterialApp(
         key: UniqueKey(),
         debugShowCheckedModeBanner: false,
-        theme: realTheme(style, brightness),
+        theme: realTheme(
+          style,
+          brightness,
+          platform: windowsChrome ? TargetPlatform.windows : null,
+        ),
         builder: (context, child) {
           final inner = KFocusVisibility(child: child!);
-          return Platform.isAndroid
-              ? inner
-              : KWindowChrome.host(insets: macosInsets, child: inner);
+          if (Platform.isAndroid) return inner;
+          if (windowsChrome) {
+            return KWindowChrome.host(
+              insets: winInsets,
+              onWindowControl: (_) {},
+              child: inner,
+            );
+          }
+          return KWindowChrome.host(insets: macosInsets, child: inner);
         },
         home: AppShell(host: host, platform: platform),
       );
       await t.pumpWidget(shots.wrap(app));
       await _pumpFrames(t, 14);
-      debugPrint('[shot] mounted $style $brightness');
+      debugPrint(
+        '[shot] mounted $style $brightness${windowsChrome ? ' (windows)' : ''}',
+      );
     }
 
     addTearDown(() => activeHost?.dispose());
@@ -919,21 +943,41 @@ void main() {
     }
 
     const presets = [
-      ('showcase-theme-ocean-light', KColorStyle.ocean, Brightness.light),
-      ('showcase-theme-violet-dark', KColorStyle.violet, Brightness.dark),
-      ('showcase-theme-emerald-light', KColorStyle.emerald, Brightness.light),
+      (
+        'showcase-theme-ocean-light',
+        KColorStyle.ocean,
+        Brightness.light,
+        false,
+      ),
+      (
+        'showcase-theme-violet-dark',
+        KColorStyle.violet,
+        Brightness.dark,
+        false,
+      ),
+      (
+        'showcase-theme-emerald-light',
+        KColorStyle.emerald,
+        Brightness.light,
+        false,
+      ),
       (
         'showcase-theme-terracotta-dark',
         KColorStyle.terracotta,
         Brightness.dark,
+        true,
       ),
-      ('showcase-theme-amber-light', KColorStyle.amber, Brightness.light),
-      ('showcase-theme-berry-dark', KColorStyle.berry, Brightness.dark),
+      ('showcase-theme-amber-light', KColorStyle.amber, Brightness.light, true),
+      ('showcase-theme-berry-dark', KColorStyle.berry, Brightness.dark, true),
     ];
-    for (final (name, style, brightness) in presets) {
+    for (final (name, style, brightness, windowsChrome) in presets) {
       if (!want(name)) continue;
       api.resetAll();
-      await mountShell(style: style, brightness: brightness);
+      await mountShell(
+        style: style,
+        brightness: brightness,
+        windowsChrome: windowsChrome,
+      );
       await tapEntry('entry-github');
       await saveShot(name);
     }
@@ -1057,14 +1101,18 @@ void main() {
       await saveShot('showcase-generator-dark');
     }
 
-    // Remote vault browser (macOS light)
+    // Remote vault browser (Windows 11 light)
     if (want('showcase-remote-light')) {
       api.resetAll();
       api
         ..recent = const []
         ..startup = null
         ..phase = AccessPhase.welcome;
-      await mountShell(style: KColorStyle.ocean, brightness: Brightness.light);
+      await mountShell(
+        style: KColorStyle.ocean,
+        brightness: Brightness.light,
+        windowsChrome: true,
+      );
       await tapEntry('open');
       await tapEntry('connection-${_nextcloudWebdav.id}');
       await tapEntry('remote-entry-/团队');
