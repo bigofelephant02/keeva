@@ -137,12 +137,13 @@ class ChromePackageTests(unittest.TestCase):
                     expected_channel,
                     f'{workflow.name}:{idx + 1} toolchain {match.group(1)} differs from rust-toolchain.toml ({expected_channel})',
                 )
-        self.assertEqual(found_total, 11, f'Expected 11 rust-toolchain steps across CI/Release, found {found_total}')
+        self.assertEqual(found_total, 10, f'Expected 10 rust-toolchain steps across CI/Release, found {found_total}')
 
-    def test_ci_workflow_covers_all_four_platforms(self):
+    def test_ci_workflow_covers_expected_jobs(self):
         ci_text = (REPO_ROOT / '.github' / 'workflows' / 'ci.yml').read_text(encoding='utf-8')
-        for job in ('checks:', 'windows:', 'macos:', 'linux:', 'android:', 'chrome:'):
+        for job in ('checks:', 'windows:', 'linux:', 'android:', 'chrome:'):
             self.assertIn(f'\n  {job}\n', ci_text, f'ci.yml missing platform job: {job}')
+        self.assertNotIn('\n  macos:\n', ci_text, 'ci.yml should not run a macos job')
 
 
 if __name__ == '__main__':
