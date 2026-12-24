@@ -92,6 +92,12 @@ jobs:
       MACOS_SIGN_P12_PASSWORD: ${{ secrets.MACOS_SIGN_P12_PASSWORD }}
       KEEVA_MACOS_SIGN_IDENTITY: ${{ secrets.KEEVA_MACOS_SIGN_IDENTITY }}
       KEEVA_DROPBOX_CLIENT_ID: ${{ vars.KEEVA_DROPBOX_CLIENT_ID || secrets.KEEVA_DROPBOX_CLIENT_ID }}
+      FLUTTER_STORAGE_BASE_URL: https://storage.flutter-io.cn
+      PUB_HOSTED_URL: https://pub.flutter-io.cn
+      PIP_INDEX_URL: https://pypi.tuna.tsinghua.edu.cn/simple
+      PIP_EXTRA_INDEX_URL: https://pypi.org/simple
+      KEEVA_CARGO_ARGS: --config config/cargo-china.toml
+      KEEVA_MACOS_RUST_CACHE_DIR: ${{ runner.tool_cache }}/keeva/cargo-target-release
     steps:
       - uses: actions/checkout@v4
 
@@ -153,7 +159,14 @@ jobs:
               HOMEBREW_NO_AUTO_UPDATE=1 brew install "$tool"
             fi
           done
-          rm -rf target/package .env app/macos/Runner/Configs/LocalSigning.xcconfig
+          rm -rf "$RUNNER_TEMP/package" .env app/macos/Runner/Configs/LocalSigning.xcconfig
+          mkdir -p "$KEEVA_MACOS_RUST_CACHE_DIR"
+          if [ -L target ]; then
+            rm -f target
+          else
+            rm -rf target
+          fi
+          ln -s "$KEEVA_MACOS_RUST_CACHE_DIR" target
 
       - name: Set up ephemeral Python venv
         run: |
@@ -168,7 +181,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           flutter-version-file: .flutter-version
-          cache: true
+          cache: false
 
       - name: Import macOS signing certificate into temporary keychain
         run: |
@@ -270,7 +283,8 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          DMG_PATH="target/package/Keeva-${VERSION}-macos-arm64.dmg"
+          mkdir -p "$RUNNER_TEMP/package"
+          DMG_PATH="$RUNNER_TEMP/package/Keeva-${VERSION}-macos-arm64.dmg"
           python3 -B tools/macos/package.py app/build/macos/Build/Products/Release/Keeva.app "$DMG_PATH"
           python3 -B tools/macos/test_package.py "$DMG_PATH"
 
@@ -278,7 +292,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: release-macos-arm64
-          path: target/package/Keeva-${{ needs.prepare.outputs.version }}-macos-arm64.dmg
+          path: ${{ runner.temp }}/package/Keeva-${{ needs.prepare.outputs.version }}-macos-arm64.dmg
           if-no-files-found: error
 
       - name: Clean up macOS signing material
@@ -306,7 +320,11 @@ jobs:
           fi
 
           security delete-keychain "$KEYCHAIN" >/dev/null 2>&1 || true
+          if [ -L target ]; then
+            rm -f target
+          fi
           rm -rf "$RUNNER_TEMP/keeva-venv" \
+            "$RUNNER_TEMP/package" \
             "$KEYCHAIN" \
             "$RUNNER_TEMP/keeva-signing.p12" \
             "$RUNNER_TEMP/keeva-signing-cert.pem" \

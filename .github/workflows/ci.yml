@@ -186,6 +186,12 @@ jobs:
   macos:
     if: github.event_name != 'pull_request'
     runs-on: [self-hosted, macOS, ARM64, keeva-apple]
+    env:
+      FLUTTER_STORAGE_BASE_URL: https://storage.flutter-io.cn
+      PUB_HOSTED_URL: https://pub.flutter-io.cn
+      PIP_INDEX_URL: https://pypi.tuna.tsinghua.edu.cn/simple
+      PIP_EXTRA_INDEX_URL: https://pypi.org/simple
+      CARGO_TARGET_DIR: ${{ runner.tool_cache }}/keeva/cargo-target-ci
     steps:
       - uses: actions/checkout@v4
 
@@ -228,15 +234,16 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           flutter-version-file: .flutter-version
-          cache: true
+          cache: false
 
       - name: Run macOS installer tests
         run: python3 -B -m unittest tools/tests/test_check_macos_installer.py
 
       - name: Run macOS Rust clippy and tests
         run: |
-          cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo test --workspace --locked
+          mkdir -p "$CARGO_TARGET_DIR"
+          cargo clippy --config config/cargo-china.toml --workspace --all-targets --locked -- -D warnings
+          cargo test --config config/cargo-china.toml --workspace --locked
 
       - name: Prepare Flutter macOS ephemeral package
         working-directory: app
