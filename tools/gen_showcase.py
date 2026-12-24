@@ -3,12 +3,13 @@
 
 Usage:
     python3 -B tools/gen_showcase.py \
-        --raw-dir target/showcase_raw \
+        --raw-dir design/showcase-raw \
         --out-dir docs/screenshots
 """
 from __future__ import annotations
 
 import argparse
+import math
 from pathlib import Path
 from typing import Iterable, Tuple
 
@@ -30,12 +31,235 @@ def _font(path: Path, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(path), size=size)
 
 
-def _rounded_mask(size: Tuple[int, int], radius: int, ss: int = 4) -> Image.Image:
+_SDF_SUB = (-0.4375, -0.3125, -0.1875, -0.0625, 0.0625, 0.1875, 0.3125, 0.4375)
+
+
+def _sdf_rounded_box(px: float, py: float, w: float, h: float, radius: float) -> float:
+    """Exact Euclidean signed distance to a rounded rectangle (negative inside)."""
+    r = max(0.0, min(radius, w * 0.5, h * 0.5))
+    hx = w * 0.5 - r
+    hy = h * 0.5 - r
+    qx = abs(px - w * 0.5) - hx
+    qy = abs(py - h * 0.5) - hy
+    ox = qx if qx > 0.0 else 0.0
+    oy = qy if qy > 0.0 else 0.0
+    inside = qx if qx > qy else qy
+    if inside > 0.0:
+        inside = 0.0
+    return math.hypot(ox, oy) + inside - r
+
+
+def _sdf_rounded_mask(
+    size: Tuple[int, int],
+    radius: float,
+    *,
+    inset: float = 0.0,
+) -> Image.Image:
+    """Exact analytical 8x8 subpixel Euclidean rounded-rectangle alpha mask."""
     w, h = size
-    mask = Image.new("L", (w * ss, h * ss), 0)
-    draw = ImageDraw.Draw(mask)
-    draw.rounded_rectangle((0, 0, w * ss - 1, h * ss - 1), radius=radius * ss, fill=255)
-    return mask.resize((w, h), Image.Resampling.LANCZOS)
+    inner_w = max(0.0, w - inset * 2.0)
+    inner_h = max(0.0, h - inset * 2.0)
+    r = max(0.0, min(radius, inner_w * 0.5, inner_h * 0.5))
+    mask = Image.new("L", (w, h), 255)
+    px = mask.load()
+    margin = int(math.ceil(inset + r)) + 2
+    band_top = min(h, margin)
+    band_bot = max(0, h - margin)
+    band_left = min(w, margin)
+    band_right = max(0, w - margin)
+    half_w = inner_w * 0.5
+    half_h = inner_h * 0.5
+    hx = half_w - r
+    hy = half_h - r
+    cx_box = w * 0.5
+    cy_box = h * 0.5
+    hypot = math.hypot
+    sub = _SDF_SUB
+
+    def eval_rows(y_start: int, y_end: int) -> None:
+        for y in range(y_start, y_end):
+            yc = y + 0.5
+            ady = abs(yc - cy_box)
+            # Only pixels inside the left/right corner bands need SDF evaluation.
+            for x_range in ((0, band_left), (band_right, w)):
+                for x in range(x_range[0], x_range[1]):
+                    xc = x + 0.5
+                    adx = abs(xc - cx_box)
+                    qx = adx - hx
+                    qy = ady - hy
+                    ox = qx if qx > 0.0 else 0.0
+                    oy = qy if qy > 0.0 else 0.0
+                    ins = qx if qx > qy else qy
+                    d0 = hypot(ox, oy) + (ins if ins < 0.0 else 0.0) - r
+                    if d0 <= -1.2:
+                        px[x, y] = 255
+                    elif d0 >= 1.2:
+                        px[x, y] = 0
+                    else:
+                        hits = 0
+                        for sy in sub:
+                            sqy = abs(yc + sy - cy_box) - hy
+                            soy = sqy if sqy > 0.0 else 0.0
+                            for sx in sub:
+                                sqx = abs(xc + sx - cx_box) - hx
+                                sox = sqx if sqx > 0.0 else 0.0
+                                sins = sqx if sqx > sqy else sqy
+                                if hypot(sox, soy) + (sins if sins < 0.0 else 0.0) <= r:
+                                    hits += 1
+                        px[x, y] = (hits * 255 + 32) // 64
+            # Handle top/bottom straight edges between corners when inset > 0.
+            if inset > 0.0:
+                edge_dist = half_h - ady
+                if edge_dist <= -1.0:
+                    for x in range(band_left, band_right):
+                        px[x, y] = 0
+                elif edge_dist < 1.0:
+                    cov = max(0, min(255, round((edge_dist + 0.5) * 255)))
+                    for x in range(band_left, band_right):
+                        px[x, y] = cov
+
+    eval_rows(0, band_top)
+    if band_bot > band_top:
+        if inset > 0.0:
+            for y in range(band_top, band_bot):
+                for x_range in ((0, band_left), (band_right, w)):
+                    for x in range(x_range[0], x_range[1]):
+                        edge_dist = half_w - abs(x + 0.5 - cx_box)
+                        if edge_dist <= -1.0:
+                            px[x, y] = 0
+                        elif edge_dist < 1.0:
+                            px[x, y] = max(0, min(255, round((edge_dist + 0.5) * 255)))
+        eval_rows(band_bot, h)
+    return mask
+
+
+def _sdf_rounded_ring(
+    size: Tuple[int, int],
+    outer_radius: float,
+    inset: float,
+    stroke_width: float,
+) -> Image.Image:
+    """Exact analytical 8x8 subpixel Euclidean rounded-rectangle stroke alpha."""
+    w, h = size
+    inner_w = max(0.0, w - inset * 2.0)
+    inner_h = max(0.0, h - inset * 2.0)
+    r_out = max(0.0, min(outer_radius, inner_w * 0.5, inner_h * 0.5))
+    r_in = max(0.0, r_out - stroke_width)
+    band = int(math.ceil(inset + r_out + stroke_width)) + 2
+    stroke_band = int(math.ceil(inset + stroke_width)) + 2
+    mask = Image.new("L", (w, h), 0)
+    px = mask.load()
+    cx_box = w * 0.5
+    cy_box = h * 0.5
+    hx_out = inner_w * 0.5 - r_out
+    hy_out = inner_h * 0.5 - r_out
+    hx_in = max(0.0, inner_w * 0.5 - stroke_width - r_in)
+    hy_in = max(0.0, inner_h * 0.5 - stroke_width - r_in)
+    hypot = math.hypot
+    sub = _SDF_SUB
+
+    def eval_pixel(x: int, y: int) -> None:
+        xc = x + 0.5
+        yc = y + 0.5
+        adx = abs(xc - cx_box)
+        ady = abs(yc - cy_box)
+        qx = adx - hx_out
+        qy = ady - hy_out
+        d_out = hypot(qx if qx > 0.0 else 0.0, qy if qy > 0.0 else 0.0) + (
+            (qx if qx > qy else qy) if (qx < 0.0 and qy < 0.0) else 0.0
+        ) - r_out
+        if d_out >= 1.2:
+            return
+        ix = adx - hx_in
+        iy = ady - hy_in
+        d_in = hypot(ix if ix > 0.0 else 0.0, iy if iy > 0.0 else 0.0) + (
+            (ix if ix > iy else iy) if (ix < 0.0 and iy < 0.0) else 0.0
+        ) - r_in
+        if d_in <= -1.2:
+            return
+        if d_out <= -1.2 and d_in >= 1.2:
+            px[x, y] = 255
+            return
+        hits = 0
+        for sy in sub:
+            ay = abs(yc + sy - cy_box)
+            sqyo = ay - hy_out
+            sqyi = ay - hy_in
+            soyo = sqyo if sqyo > 0.0 else 0.0
+            soyi = sqyi if sqyi > 0.0 else 0.0
+            for sx in sub:
+                ax = abs(xc + sx - cx_box)
+                sqxo = ax - hx_out
+                sqxi = ax - hx_in
+                in_out = (
+                    hypot(sqxo if sqxo > 0.0 else 0.0, soyo)
+                    + ((sqxo if sqxo > sqyo else sqyo) if (sqxo < 0.0 and sqyo < 0.0) else 0.0)
+                    <= r_out
+                )
+                if not in_out:
+                    continue
+                in_in = (
+                    hypot(sqxi if sqxi > 0.0 else 0.0, soyi)
+                    + ((sqxi if sqxi > sqyi else sqyi) if (sqxi < 0.0 and sqyi < 0.0) else 0.0)
+                    <= r_in
+                )
+                if not in_in:
+                    hits += 1
+        if hits:
+            px[x, y] = (hits * 255 + 32) // 64
+
+    top_end = min(h, band)
+    bot_start = max(top_end, h - band)
+    left_end = min(w, band)
+    right_start = max(left_end, w - band)
+
+    # Top and bottom corner strips + horizontal straight strokes.
+    for y in range(0, top_end):
+        if y < stroke_band:
+            for x in range(w):
+                eval_pixel(x, y)
+        else:
+            for x in range(0, left_end):
+                eval_pixel(x, y)
+            for x in range(right_start, w):
+                eval_pixel(x, y)
+    for y in range(bot_start, h):
+        if y >= h - stroke_band:
+            for x in range(w):
+                eval_pixel(x, y)
+        else:
+            for x in range(0, left_end):
+                eval_pixel(x, y)
+            for x in range(right_start, w):
+                eval_pixel(x, y)
+    # Left and right vertical straight strokes.
+    vl_end = min(w, stroke_band)
+    vr_start = max(vl_end, w - stroke_band)
+    for y in range(top_end, bot_start):
+        for x in range(0, vl_end):
+            eval_pixel(x, y)
+        for x in range(vr_start, w):
+            eval_pixel(x, y)
+    return mask
+
+
+def _blend_ring(
+    rgb_img: Image.Image,
+    color_rgba: Tuple[int, int, int, int],
+    ring_mask: Image.Image,
+) -> Image.Image:
+    """Alpha-composite a solid color through ring_mask onto an opaque RGB/RGBA image."""
+    r, g, b, a = color_rgba
+    if a < 255:
+        scaled = ring_mask.point(lambda v: (v * a + 127) // 255)
+    else:
+        scaled = ring_mask
+    solid = Image.new(rgb_img.mode, rgb_img.size, (r, g, b, 255) if rgb_img.mode == "RGBA" else (r, g, b))
+    return Image.composite(solid, rgb_img, scaled)
+
+
+def _rounded_mask(size: Tuple[int, int], radius: float) -> Image.Image:
+    return _sdf_rounded_mask(size, radius)
 
 
 def _studio_backdrop(
@@ -127,23 +351,25 @@ def _frame_macos_window(
     raw: Image.Image,
     target_width: int,
     *,
-    radius: int = 14,
+    radius: float = 14.0,
     draw_dots: bool = True,
 ) -> Image.Image:
-    """Wrap a real macOS immersive-titlebar capture with overlaid traffic lights."""
+    """Wrap a real macOS immersive-titlebar capture with SDF-smooth corners and dots."""
     scale = target_width / raw.width
     content_h = round(raw.height * scale)
     window = raw.convert("RGBA").resize((target_width, content_h), Image.Resampling.LANCZOS)
 
     top_color = _sample_edge_color(window)
     dark = _is_dark(top_color)
-    outer_rim = (255, 255, 255, 38) if dark else (15, 23, 42, 20)
-    inner_rim = (255, 255, 255, 22) if dark else (255, 255, 255, 165)
+    outer_rim = (255, 255, 255, 42) if dark else (15, 23, 42, 24)
+    inner_rim = (255, 255, 255, 22) if dark else (255, 255, 255, 160)
 
     if draw_dots:
         # Real macOS controlRects probed from WindowChromeMetrics (logical 1240x760 space).
-        ss = 4
-        overlay = Image.new("RGBA", (target_width * ss, content_h * ss), (0, 0, 0, 0))
+        ss = 8
+        dot_pad_w = round(90 * scale) + 8
+        dot_pad_h = round(34 * scale) + 8
+        overlay = Image.new("RGBA", (dot_pad_w * ss, dot_pad_h * ss), (0, 0, 0, 0))
         odraw = ImageDraw.Draw(overlay)
         dot_border = (0, 0, 0, 48) if dark else (0, 0, 0, 26)
         dot_rects = ((9.0, 9.0, 14.0, 14.0), (32.0, 9.0, 14.0, 14.0), (55.0, 9.0, 14.0, 14.0))
@@ -154,66 +380,43 @@ def _frame_macos_window(
             x1 = round((lx + lw) * scale * ss)
             y1 = round((ly + lh) * scale * ss)
             odraw.ellipse((x0, y0, x1, y1), fill=_hex(dot_hex), outline=dot_border, width=stroke_w)
-        window.alpha_composite(overlay.resize((target_width, content_h), Image.Resampling.LANCZOS), (0, 0))
+        window.alpha_composite(overlay.resize((dot_pad_w, dot_pad_h), Image.Resampling.BOX), (0, 0))
 
-    mask = _rounded_mask((target_width, content_h), radius)
-    clipped = Image.new("RGBA", (target_width, content_h), (0, 0, 0, 0))
-    clipped.paste(window, (0, 0), mask)
-
-    rim = Image.new("RGBA", (target_width * 2, content_h * 2), (0, 0, 0, 0))
-    rdraw = ImageDraw.Draw(rim)
-    rdraw.rounded_rectangle(
-        (1, 1, target_width * 2 - 2, content_h * 2 - 2),
-        radius=radius * 2,
-        outline=outer_rim,
-        width=2,
+    # Paint concentric SDF hairline rims directly onto opaque window RGB before masking alpha.
+    window = _blend_ring(window, outer_rim, _sdf_rounded_ring((target_width, content_h), radius, 0.0, 1.0))
+    window = _blend_ring(
+        window,
+        inner_rim,
+        _sdf_rounded_ring((target_width, content_h), max(1.0, radius - 1.0), 1.0, 0.8),
     )
-    rdraw.rounded_rectangle(
-        (3, 3, target_width * 2 - 4, content_h * 2 - 4),
-        radius=max(2, radius * 2 - 2),
-        outline=inner_rim,
-        width=1,
-    )
-    clipped.alpha_composite(rim.resize((target_width, content_h), Image.Resampling.LANCZOS))
-    return clipped
+    window.putalpha(_sdf_rounded_mask((target_width, content_h), radius))
+    return window
 
 
 def _frame_windows_window(
     raw: Image.Image,
     target_width: int,
     *,
-    radius: int = 8,
+    radius: float = 8.0,
 ) -> Image.Image:
-    """Wrap a real Windows 11 immersive-titlebar capture in a crisp hairline frame."""
+    """Wrap a real Windows 11 immersive-titlebar capture with SDF-smooth corners."""
     scale = target_width / raw.width
     content_h = round(raw.height * scale)
     window = raw.convert("RGBA").resize((target_width, content_h), Image.Resampling.LANCZOS)
 
     top_color = _sample_edge_color(window)
     dark = _is_dark(top_color)
-    outer_rim = (255, 255, 255, 42) if dark else (15, 23, 42, 26)
+    outer_rim = (255, 255, 255, 44) if dark else (15, 23, 42, 28)
     inner_rim = (255, 255, 255, 20) if dark else (255, 255, 255, 160)
 
-    mask = _rounded_mask((target_width, content_h), radius)
-    clipped = Image.new("RGBA", (target_width, content_h), (0, 0, 0, 0))
-    clipped.paste(window, (0, 0), mask)
-
-    rim = Image.new("RGBA", (target_width * 2, content_h * 2), (0, 0, 0, 0))
-    rdraw = ImageDraw.Draw(rim)
-    rdraw.rounded_rectangle(
-        (1, 1, target_width * 2 - 2, content_h * 2 - 2),
-        radius=radius * 2,
-        outline=outer_rim,
-        width=2,
+    window = _blend_ring(window, outer_rim, _sdf_rounded_ring((target_width, content_h), radius, 0.0, 1.0))
+    window = _blend_ring(
+        window,
+        inner_rim,
+        _sdf_rounded_ring((target_width, content_h), max(1.0, radius - 1.0), 1.0, 0.8),
     )
-    rdraw.rounded_rectangle(
-        (3, 3, target_width * 2 - 4, content_h * 2 - 4),
-        radius=max(2, radius * 2 - 2),
-        outline=inner_rim,
-        width=1,
-    )
-    clipped.alpha_composite(rim.resize((target_width, content_h), Image.Resampling.LANCZOS))
-    return clipped
+    window.putalpha(_sdf_rounded_mask((target_width, content_h), radius))
+    return window
 
 
 def _diagonal_titanium_gradient(size: Tuple[int, int]) -> Image.Image:
@@ -256,7 +459,7 @@ def _frame_android_phone(
     *,
     bezel: int | None = None,
 ) -> Image.Image:
-    """Wrap a real Android capture in a titanium flagship flat-screen shell."""
+    """Wrap a real Android capture in an SDF-smooth titanium flagship flat-screen shell."""
     del bezel  # Kept optional for caller compatibility; proportions derive from screen_width.
     scale = screen_width / raw.width
     screen_h = round(raw.height * scale)
@@ -272,136 +475,111 @@ def _frame_android_phone(
     canvas_w = body_w + btn_w  # Reserve right margin for physical hardware keys.
     canvas_h = body_h
 
-    screen_radius = max(14, round(screen_width * 0.078))
+    screen_radius = max(14.0, screen_width * 0.078)
     oled_radius = screen_radius + oled_bezel
     outer_radius = oled_radius + rail
 
-    ss = 4
-    hi = Image.new("RGBA", (canvas_w * ss, canvas_h * ss), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(hi)
+    # 1. Start on an opaque brushed-titanium canvas (no premultiplication fringes).
+    body = _diagonal_titanium_gradient((body_w, body_h))
 
-    # 1. Right-side physical hardware buttons (volume rocker & power key).
-    def draw_side_button(y_start_frac: float, y_end_frac: float) -> None:
-        by0 = round(body_h * y_start_frac * ss)
-        by1 = round(body_h * y_end_frac * ss)
-        bx0 = round((body_w - 1) * ss)
-        bx1 = round((body_w + btn_w) * ss)
-        br = max(2, round(btn_w * ss * 0.65))
-        draw.rounded_rectangle((bx0, by0, bx1, by1), radius=br, fill=(52, 57, 68, 255))
-        # Subtle metallic top specular glint & bottom shadow edge.
-        mid_x = (bx0 + bx1) // 2
-        draw.line((bx0 + ss, by0 + br // 2, bx1 - ss // 2, by0 + br // 2), fill=(255, 255, 255, 110), width=max(1, ss // 2))
-        draw.line((bx1 - ss // 2, by0 + br, bx1 - ss // 2, by1 - br), fill=(255, 255, 255, 52), width=max(1, ss // 2))
-        draw.line((mid_x, by1 - ss // 2, bx1 - ss // 2, by1 - ss // 2), fill=(10, 12, 16, 160), width=max(1, ss // 2))
-
-    draw_side_button(0.21, 0.335)  # Volume rocker
-    draw_side_button(0.385, 0.455)  # Power key
-
-    # 2. Outer brushed titanium chassis with diagonal metallic shading.
-    chassis_mask = Image.new("L", (body_w * ss, body_h * ss), 0)
-    ImageDraw.Draw(chassis_mask).rounded_rectangle(
-        (0, 0, body_w * ss - 1, body_h * ss - 1),
-        radius=outer_radius * ss,
-        fill=255,
-    )
-    titanium = _diagonal_titanium_gradient((body_w * ss, body_h * ss))
-    hi.paste(titanium, (0, 0), chassis_mask)
-
-    # 3. Micro antenna breaks on left & right titanium rails (10% and 90% height).
+    # Micro antenna breaks on left & right titanium rails (10% and 90% height).
+    bdraw = ImageDraw.Draw(body)
     for frac in (0.10, 0.90):
-        ay = round(body_h * frac * ss)
-        ah = max(2, round(1.5 * ss))
-        draw.rectangle((0, ay, max(2, (rail - 1) * ss), ay + ah), fill=(18, 20, 26, 190))
-        draw.rectangle(((body_w - rail + 1) * ss, ay, body_w * ss - 1, ay + ah), fill=(18, 20, 26, 190))
+        ay = round(body_h * frac)
+        ah = max(1, round(1.5))
+        bdraw.rectangle((0, ay, max(1, rail - 1), ay + ah), fill=(24, 27, 34, 255))
+        bdraw.rectangle((body_w - rail, ay, body_w - 1, ay + ah), fill=(24, 27, 34, 255))
 
-    # 4. Crisp outer specular rim & top-left highlight arc.
-    draw.rounded_rectangle(
-        (ss // 2, ss // 2, body_w * ss - ss // 2 - 1, body_h * ss - ss // 2 - 1),
-        radius=outer_radius * ss - ss // 2,
-        outline=(255, 255, 255, 58),
-        width=max(2, round(ss * 0.85)),
-    )
-    tl_arc_h = Image.new("RGBA", (body_w * ss, body_h * ss), (0, 0, 0, 0))
-    ImageDraw.Draw(tl_arc_h).rounded_rectangle(
-        (ss, ss, body_w * ss - ss - 1, body_h * ss - ss - 1),
-        radius=outer_radius * ss - ss,
-        outline=(255, 255, 255, 118),
-        width=max(2, round(ss * 0.75)),
-    )
-    tl_mask = Image.new("L", (body_w * ss, body_h * ss), 0)
-    ImageDraw.Draw(tl_mask).polygon(
-        [(0, 0), (body_w * ss, 0), (0, round(body_h * 0.58 * ss))],
-        fill=255,
-    )
-    tl_mask = tl_mask.filter(ImageFilter.GaussianBlur(radius=18 * ss // 4))
-    tl_arc_h.putalpha(Image.eval(tl_arc_h.getchannel("A"), lambda a: a))
-    clipped_tl = Image.new("RGBA", (body_w * ss, body_h * ss), (0, 0, 0, 0))
-    clipped_tl.paste(tl_arc_h, (0, 0), tl_mask)
-    hi.alpha_composite(clipped_tl, (0, 0))
+    # 2. Pure-black uniform OLED bezel gasket via exact concentric SDF mask.
+    oled_mask = _sdf_rounded_mask((body_w, body_h), oled_radius, inset=float(rail))
+    body = Image.composite(Image.new("RGBA", (body_w, body_h), (6, 7, 9, 255)), body, oled_mask)
 
-    # 5. Pure-black uniform OLED bezel gasket with dark metallic inner chamfer.
-    draw.rounded_rectangle(
-        (rail * ss, rail * ss, (body_w - rail) * ss - 1, (body_h - rail) * ss - 1),
-        radius=oled_radius * ss,
-        fill=(6, 7, 9, 255),
-        outline=(12, 14, 18, 255),
-        width=max(2, round(ss * 0.9)),
-    )
-
-    # 6. Top bezel micro earpiece slit (centered in top OLED bezel).
-    ear_w = round(screen_width * 0.13 * ss)
-    ear_h = max(3, round(max(1.4, oled_bezel * 0.28) * ss))
-    ear_x0 = (body_w * ss - ear_w) // 2
-    ear_y0 = (rail + max(1, oled_bezel // 2)) * ss - ear_h // 2
-    draw.rounded_rectangle(
-        (ear_x0, ear_y0, ear_x0 + ear_w, ear_y0 + ear_h),
-        radius=ear_h // 2,
+    # 3. Top bezel micro earpiece slit (8x supersampled with BOX downsampling).
+    ss = 8
+    ear_w = max(10, round(screen_width * 0.13))
+    ear_h = max(2, round(max(1.4, oled_bezel * 0.30)))
+    ear_box = Image.new("RGBA", (ear_w * ss + 8, ear_h * ss + 8), (0, 0, 0, 0))
+    edraw = ImageDraw.Draw(ear_box)
+    edraw.rounded_rectangle(
+        (4, 4, ear_w * ss + 3, ear_h * ss + 3),
+        radius=(ear_h * ss) // 2,
         fill=(29, 32, 40, 255),
     )
+    ear_img = ear_box.resize((ear_w + 1, ear_h + 1), Image.Resampling.BOX)
+    ear_x = (body_w - ear_img.width) // 2
+    ear_y = rail + max(0, (oled_bezel - ear_img.height) // 2)
+    body.alpha_composite(ear_img, (ear_x, ear_y))
 
-    body = hi.resize((canvas_w, canvas_h), Image.Resampling.LANCZOS)
+    # 4. Composite real Android screen cleanly into OLED gasket using exact SDF mask.
+    screen_canvas = Image.new("RGBA", (body_w, body_h), (6, 7, 9, 255))
+    screen_canvas.paste(screen, (frame, frame))
+    screen_mask = _sdf_rounded_mask((body_w, body_h), screen_radius, inset=float(frame))
+    body = Image.composite(screen_canvas, body, screen_mask)
 
-    # 7. Paste real Android screen inside rounded OLED viewport.
-    smask = _rounded_mask((screen_width, screen_h), screen_radius)
-    body.paste(screen, (frame, frame), smask)
-
-    # 8. Subtle Gorilla Glass inner edge hairline + centered micro punch-hole camera.
-    detail = Image.new("RGBA", (canvas_w * ss, canvas_h * ss), (0, 0, 0, 0))
-    ddraw = ImageDraw.Draw(detail)
-    ddraw.rounded_rectangle(
-        (frame * ss, frame * ss, (frame + screen_width) * ss - 1, (frame + screen_h) * ss - 1),
-        radius=screen_radius * ss,
-        outline=(255, 255, 255, 26),
-        width=max(1, round(ss * 0.65)),
+    # 5. Subtle Gorilla Glass inner edge rim & metallic outer specular rims (all SDF).
+    body = _blend_ring(
+        body,
+        (255, 255, 255, 26),
+        _sdf_rounded_ring((body_w, body_h), screen_radius, float(frame), 0.9),
     )
+    body = _blend_ring(
+        body,
+        (255, 255, 255, 58),
+        _sdf_rounded_ring((body_w, body_h), outer_radius, 0.0, 1.1),
+    )
+    tl_ring = _sdf_rounded_ring((body_w, body_h), outer_radius - 0.6, 0.6, 1.0)
+    tl_grad = Image.new("L", (body_w, body_h), 0)
+    ImageDraw.Draw(tl_grad).polygon([(0, 0), (body_w, 0), (0, round(body_h * 0.56))], fill=255)
+    tl_grad = tl_grad.filter(ImageFilter.GaussianBlur(radius=18))
+    tl_mask = Image.new("L", (body_w, body_h), 0)
+    tl_mask.paste(tl_ring, (0, 0), tl_grad)
+    body = _blend_ring(body, (255, 255, 255, 110), tl_mask)
 
-    cam_r = max(3, round(screen_width * 0.0175)) * ss
-    cam_cx = (frame + screen_width // 2) * ss
-    cam_cy = (frame + round(screen_h * 0.019)) * ss
-    # Pure black cutout
-    ddraw.ellipse((cam_cx - cam_r, cam_cy - cam_r, cam_cx + cam_r, cam_cy + cam_r), fill=(5, 6, 8, 255))
-    # Subtle dark lens ring
-    ring_r = round(cam_r * 0.72)
-    ddraw.ellipse(
-        (cam_cx - ring_r, cam_cy - ring_r, cam_cx + ring_r, cam_cy + ring_r),
+    # 6. Centered micro front punch-hole camera (8x supersampled, BOX downsampled).
+    cam_r = max(3, round(screen_width * 0.0175))
+    cam_d = cam_r * 2 + 4
+    cam_hi = Image.new("RGBA", (cam_d * ss, cam_d * ss), (0, 0, 0, 0))
+    cdraw = ImageDraw.Draw(cam_hi)
+    cc = (cam_d * ss) // 2
+    rr = cam_r * ss
+    cdraw.ellipse((cc - rr, cc - rr, cc + rr, cc + rr), fill=(5, 6, 8, 255))
+    ring_r = round(rr * 0.72)
+    cdraw.ellipse(
+        (cc - ring_r, cc - ring_r, cc + ring_r, cc + ring_r),
         fill=(14, 17, 24, 255),
-        outline=(30, 35, 48, 255),
+        outline=(32, 38, 52, 255),
         width=max(1, ss // 3),
     )
-    # Deep navy optic glass interior
-    optic_r = round(cam_r * 0.44)
-    ddraw.ellipse(
-        (cam_cx - optic_r, cam_cy - optic_r, cam_cx + optic_r, cam_cy + optic_r),
-        fill=(22, 33, 62, 255),
-    )
-    # Tiny cyan-blue top-left glass glint
-    glint_r = max(1, round(cam_r * 0.19))
-    gx = cam_cx - round(cam_r * 0.18)
-    gy = cam_cy - round(cam_r * 0.18)
-    ddraw.ellipse((gx - glint_r, gy - glint_r, gx + glint_r, gy + glint_r), fill=(138, 180, 255, 175))
+    optic_r = round(rr * 0.44)
+    cdraw.ellipse((cc - optic_r, cc - optic_r, cc + optic_r, cc + optic_r), fill=(22, 33, 62, 255))
+    glint_r = max(1, round(rr * 0.19))
+    gx = cc - round(rr * 0.18)
+    gy = cc - round(rr * 0.18)
+    cdraw.ellipse((gx - glint_r, gy - glint_r, gx + glint_r, gy + glint_r), fill=(138, 180, 255, 175))
+    cam_img = cam_hi.resize((cam_d, cam_d), Image.Resampling.BOX)
+    cam_x = frame + (screen_width - cam_d) // 2
+    cam_y = frame + round(screen_h * 0.019) - cam_d // 2
+    body.alpha_composite(cam_img, (cam_x, cam_y))
 
-    body.alpha_composite(detail.resize((canvas_w, canvas_h), Image.Resampling.LANCZOS), (0, 0))
-    return body
+    # 7. Apply exact analytical outer silhouette mask onto opaque body (zero black fringe).
+    body.putalpha(_sdf_rounded_mask((body_w, body_h), outer_radius))
+
+    # 8. Assemble right-side physical buttons cleanly behind/beside the titanium rail.
+    out = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+    btn_pad = btn_w + 4
+    for y_start_frac, y_end_frac in ((0.21, 0.335), (0.385, 0.455)):
+        bh = max(6, round(body_h * (y_end_frac - y_start_frac)))
+        by = round(body_h * y_start_frac)
+        btn_rgb = Image.new("RGBA", (btn_pad, bh), (54, 60, 72, 255))
+        bt_draw = ImageDraw.Draw(btn_rgb)
+        bt_draw.line((0, 0, btn_pad, 0), fill=(120, 128, 146, 255), width=1)
+        bt_draw.line((btn_pad - 2, 0, btn_pad - 2, bh - 1), fill=(86, 94, 110, 255), width=1)
+        bt_draw.line((0, bh - 1, btn_pad, bh - 1), fill=(18, 20, 26, 255), width=1)
+        btn_rgb.putalpha(_sdf_rounded_mask((btn_pad, bh), min(btn_w * 0.72, bh * 0.45)))
+        out.alpha_composite(btn_rgb, (body_w - 4, by))
+
+    out.alpha_composite(body, (0, 0))
+    return out
 
 
 def _paste_with_shadow(
@@ -842,7 +1020,7 @@ def build_social_preview(raw_dir: Path, out_path: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--raw-dir", type=Path, default=ROOT / "target/showcase_raw")
+    parser.add_argument("--raw-dir", type=Path, default=ROOT / "design/showcase-raw")
     parser.add_argument("--out-dir", type=Path, default=ROOT / "docs/screenshots")
     args = parser.parse_args()
 

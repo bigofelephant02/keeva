@@ -17,18 +17,18 @@
       content="在 macOS、Windows、Linux、Android 与 Chrome 间管理标准 KDBX 密码库。支持本地加密缓存、液态玻璃多主题与独立 TOTP 视图。"
     />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://keeva.taicheng.tech/assets/og-cover.jpg" />
+    <meta property="og:image" content="https://keeva.taicheng.tech/assets/og-cover.jpg?v=6" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Keeva · Cross-Platform KeePass Password Manager" />
     <meta
       name="twitter:description"
       content="A cross-platform, local-first KeePass password manager with offline cache, Liquid Glass themes, and a dedicated TOTP view."
     />
-    <meta name="twitter:image" content="https://keeva.taicheng.tech/assets/og-cover.jpg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
-    <script src="./theme-init.js?v=4"></script>
-    <link rel="stylesheet" href="./styles.css?v=4" />
+    <meta name="twitter:image" content="https://keeva.taicheng.tech/assets/og-cover.jpg?v=6" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png?v=6" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=6" />
+    <script src="./theme-init.js?v=6"></script>
+    <link rel="stylesheet" href="./styles.css?v=6" />
   </head>
   <body class="is-home">
     <a class="skip-link" href="#main" data-i18n="a11y.skip">跳转到正文</a>
@@ -37,13 +37,13 @@
     <header class="site-header">
       <div class="container header-inner">
         <a class="brand" href="#top" aria-label="Keeva">
-          <img class="brand-mark" src="./assets/keeva-mark.webp" alt="Keeva" width="30" height="30" />
+          <img class="brand-mark" src="./assets/keeva-mark.webp?v=6" alt="Keeva" width="30" height="30" />
           <span>Keeva</span>
         </a>
 
         <nav class="site-nav" aria-label="Primary navigation">
-          <a class="nav-link" href="#features" data-nav="features" data-i18n="nav.features">特性</a>
           <a class="nav-link" href="#showcase" data-nav="showcase" data-i18n="nav.showcase">预览</a>
+          <a class="nav-link" href="#features" data-nav="features" data-i18n="nav.features">特性</a>
           <a class="nav-link" href="#security" data-nav="security" data-i18n="nav.security">安全</a>
           <a class="nav-link" href="#download" data-nav="download" data-i18n="nav.download">下载</a>
         </nav>
@@ -136,34 +136,55 @@
             <button
               class="zoom-trigger"
               type="button"
+              data-gallery-index="0"
               data-zoom-caption-key="hero.zoomCaption"
               aria-label="放大查看主界面预览"
               data-i18n-aria-label="a11y.zoomPreview"
             >
               <img
                 class="hero-img hero-img--light"
-                src="./assets/hero-light.webp"
-                alt="Keeva 浅色模式桌面端与 Android 移动端界面"
+                src="./assets/hero-light.webp?v=6"
+                alt="Keeva 浅色模式 macOS 沉浸式工作区与 Android 界面"
                 data-i18n-alt="hero.imgLightAlt"
-                width="1440"
-                height="864"
+                width="1600"
+                height="960"
                 loading="eager"
                 fetchpriority="high"
                 decoding="async"
               />
               <img
                 class="hero-img hero-img--dark"
-                src="./assets/hero-dark.webp"
-                alt="Keeva 深色模式桌面端与 Android 移动端界面"
+                src="./assets/hero-dark.webp?v=6"
+                alt="Keeva 深色模式 macOS 沉浸式工作区与 Android 界面"
                 data-i18n-alt="hero.imgDarkAlt"
-                width="1440"
-                height="864"
+                width="1600"
+                height="960"
                 loading="eager"
                 fetchpriority="high"
                 decoding="async"
               />
               <span class="zoom-hint" aria-hidden="true" data-i18n="showcase.zoomHint">放大查看</span>
             </button>
+          </div>
+
+          <div class="hero-meta-bar">
+            <span class="hero-meta-text" data-i18n="hero.meta">macOS 沉浸式工作区 · Android 移动端 · 液态玻璃</span>
+            <div class="hero-theme-switch" id="hero-theme-switch" role="group" aria-label="Preview appearance">
+              <button
+                class="hero-theme-btn"
+                type="button"
+                data-set-theme="light"
+                aria-pressed="true"
+                data-i18n="hero.theme.light"
+              >浅色</button>
+              <button
+                class="hero-theme-btn"
+                type="button"
+                data-set-theme="dark"
+                aria-pressed="false"
+                data-i18n="hero.theme.dark"
+              >深色</button>
+            </div>
           </div>
 
           <dl class="metrics-strip">
@@ -184,6 +205,190 @@
               <dd class="metric-label" data-i18n="metrics.design">六套液态玻璃深浅主题</dd>
             </div>
           </dl>
+        </div>
+      </section>
+
+      <!-- Showcase -->
+      <section class="section" id="showcase">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker" data-i18n="showcase.kicker">实机预览</p>
+            <h2 class="section-title" data-i18n="showcase.title">通透秩序，一目了然</h2>
+            <p class="section-subtitle" data-i18n="showcase.subtitle">
+              点击任意画面放大浏览，支持方向键切换全部预览。
+            </p>
+          </div>
+
+          <div class="showcase-controls">
+            <div class="showcase-tabs" id="showcase-tabs" role="tablist" aria-label="Interface views">
+              <span class="tab-indicator" id="tab-indicator" aria-hidden="true"></span>
+              <button
+                class="tab-btn"
+                id="tab-totp"
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-controls="panel-totp"
+                data-tab="totp"
+                data-i18n="showcase.tab.totp"
+              >独立 TOTP 视图</button>
+              <button
+                class="tab-btn"
+                id="tab-themes"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-themes"
+                data-tab="themes"
+                tabindex="-1"
+                data-i18n="showcase.tab.themes"
+              >液态玻璃主题</button>
+              <button
+                class="tab-btn"
+                id="tab-workflow"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-workflow"
+                data-tab="workflow"
+                tabindex="-1"
+                data-i18n="showcase.tab.workflow"
+              >核心工作流</button>
+              <button
+                class="tab-btn"
+                id="tab-mobile"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-mobile"
+                data-tab="mobile"
+                tabindex="-1"
+                data-i18n="showcase.tab.mobile"
+              >Android 移动端</button>
+            </div>
+          </div>
+
+          <div class="showcase-stage" id="showcase-stage">
+            <div class="showcase-panel" id="panel-totp" role="tabpanel" aria-labelledby="tab-totp">
+              <figure class="showcase-frame">
+                <button
+                  class="zoom-trigger"
+                  type="button"
+                  data-gallery-index="1"
+                  data-zoom-caption-key="showcase.cap.totp"
+                  aria-label="放大查看独立 TOTP 视图"
+                  data-i18n-aria-label="a11y.zoomPreview"
+                >
+                  <img
+                    src="./assets/totp-showcase.webp?v=6"
+                    alt="Keeva macOS 与 Android 独立 TOTP 验证码视图"
+                    data-i18n-alt="showcase.alt.totp"
+                    width="1600"
+                    height="944"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span class="zoom-hint" aria-hidden="true" data-i18n="showcase.zoomHint">放大查看</span>
+                </button>
+              </figure>
+              <div class="showcase-meta">
+                <span class="platform-tag">macOS · Android</span>
+                <p class="showcase-caption" data-i18n="showcase.cap.totp">
+                  桌面与移动端实时批量刷码、常用置顶、临期红色提醒，支持设为解锁后默认首页。
+                </p>
+              </div>
+            </div>
+
+            <div class="showcase-panel" id="panel-themes" role="tabpanel" aria-labelledby="tab-themes" hidden>
+              <figure class="showcase-frame">
+                <button
+                  class="zoom-trigger"
+                  type="button"
+                  data-gallery-index="2"
+                  data-zoom-caption-key="showcase.cap.themes"
+                  aria-label="放大查看主题预览"
+                  data-i18n-aria-label="a11y.zoomPreview"
+                >
+                  <img
+                    src="./assets/themes-showcase.webp?v=6"
+                    alt="Keeva macOS 与 Windows 11 六套液态玻璃主题预览"
+                    data-i18n-alt="showcase.alt.themes"
+                    width="1600"
+                    height="944"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span class="zoom-hint" aria-hidden="true" data-i18n="showcase.zoomHint">放大查看</span>
+                </button>
+              </figure>
+              <div class="showcase-meta">
+                <span class="platform-tag">macOS · Windows 11</span>
+                <p class="showcase-caption" data-i18n="showcase.cap.themes">
+                  原生沉浸式标题栏适配 macOS 与 Windows 11，六套深浅液态玻璃配色并支持标准材质与四套图标包。
+                </p>
+              </div>
+            </div>
+
+            <div class="showcase-panel" id="panel-workflow" role="tabpanel" aria-labelledby="tab-workflow" hidden>
+              <figure class="showcase-frame">
+                <button
+                  class="zoom-trigger"
+                  type="button"
+                  data-gallery-index="3"
+                  data-zoom-caption-key="showcase.cap.workflow"
+                  aria-label="放大查看核心工作流"
+                  data-i18n-aria-label="a11y.zoomPreview"
+                >
+                  <img
+                    src="./assets/features-workflow.webp?v=6"
+                    alt="macOS 快速解锁、Windows 11 远端密码库与 macOS 密码生成器"
+                    data-i18n-alt="showcase.alt.workflow"
+                    width="1600"
+                    height="688"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span class="zoom-hint" aria-hidden="true" data-i18n="showcase.zoomHint">放大查看</span>
+                </button>
+              </figure>
+              <div class="showcase-meta">
+                <span class="platform-tag">macOS · Windows 11</span>
+                <p class="showcase-caption" data-i18n="showcase.cap.workflow">
+                  macOS 快速解锁与密钥文件、Windows 11 远端密码库浏览与内置密码生成器。
+                </p>
+              </div>
+            </div>
+
+            <div class="showcase-panel" id="panel-mobile" role="tabpanel" aria-labelledby="tab-mobile" hidden>
+              <figure class="showcase-frame">
+                <button
+                  class="zoom-trigger"
+                  type="button"
+                  data-gallery-index="4"
+                  data-zoom-caption-key="showcase.cap.mobile"
+                  aria-label="放大查看移动端预览"
+                  data-i18n-aria-label="a11y.zoomPreview"
+                >
+                  <img
+                    src="./assets/mobile-showcase.webp?v=6"
+                    alt="Keeva Android 移动端界面：指纹解锁、验证码与通行密钥、Emerald 浅色列表"
+                    data-i18n-alt="showcase.alt.mobile"
+                    width="1600"
+                    height="832"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span class="zoom-hint" aria-hidden="true" data-i18n="showcase.zoomHint">放大查看</span>
+                </button>
+              </figure>
+              <div class="showcase-meta">
+                <span class="platform-tag">Android 12+</span>
+                <p class="showcase-caption" data-i18n="showcase.cap.mobile">
+                  指纹解锁、实时验证码与通行密钥详情、Emerald 浅色列表。
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -283,174 +488,6 @@
                 Chrome 扩展本地加密配对填充，Android 集成系统自动填充与通行密钥服务。
               </p>
             </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- Showcase -->
-      <section class="section" id="showcase">
-        <div class="container">
-          <div class="section-header">
-            <p class="section-kicker" data-i18n="showcase.kicker">界面预览</p>
-            <h2 class="section-title" data-i18n="showcase.title">通透秩序，一目了然</h2>
-            <p class="section-subtitle" data-i18n="showcase.subtitle">
-              点击截图可放大查看细节。
-            </p>
-          </div>
-
-          <div class="showcase-controls">
-            <div class="showcase-tabs" id="showcase-tabs" role="tablist" aria-label="Interface views">
-              <span class="tab-indicator" id="tab-indicator" aria-hidden="true"></span>
-              <button
-                class="tab-btn"
-                id="tab-themes"
-                type="button"
-                role="tab"
-                aria-selected="true"
-                aria-controls="panel-themes"
-                data-tab="themes"
-                data-i18n="showcase.tab.themes"
-              >液态玻璃主题</button>
-              <button
-                class="tab-btn"
-                id="tab-totp"
-                type="button"
-                role="tab"
-                aria-selected="false"
-                aria-controls="panel-totp"
-                data-tab="totp"
-                tabindex="-1"
-                data-i18n="showcase.tab.totp"
-              >独立 TOTP 视图</button>
-              <button
-                class="tab-btn"
-                id="tab-workflow"
-                type="button"
-                role="tab"
-                aria-selected="false"
-                aria-controls="panel-workflow"
-                data-tab="workflow"
-                tabindex="-1"
-                data-i18n="showcase.tab.workflow"
-              >核心工作流</button>
-              <button
-                class="tab-btn"
-                id="tab-mobile"
-                type="button"
-                role="tab"
-                aria-selected="false"
-                aria-controls="panel-mobile"
-                data-tab="mobile"
-                tabindex="-1"
-                data-i18n="showcase.tab.mobile"
-              >Android 移动端</button>
-            </div>
-          </div>
-
-          <div class="showcase-stage" id="showcase-stage">
-            <div class="showcase-panel" id="panel-themes" role="tabpanel" aria-labelledby="tab-themes">
-              <figure class="showcase-frame">
-                <button
-                  class="zoom-trigger"
-                  type="button"
-                  data-zoom-caption-key="showcase.cap.themes"
-                  aria-label="放大查看主题预览"
-                  data-i18n-aria-label="a11y.zoomPreview"
-                >
-                  <img
-                    src="./assets/themes-showcase.webp"
-                    alt="Keeva 六套液态玻璃主题预览"
-                    data-i18n-alt="showcase.alt.themes"
-                    width="1440"
-                    height="850"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <span class="zoom-hint" aria-hidden="true" data-i18n="showcase.zoomHint">放大查看</span>
-                </button>
-              </figure>
-              <p class="showcase-caption" data-i18n="showcase.cap.themes">
-                六套液态玻璃深浅配色，支持标准材质与四套图标包。
-              </p>
-            </div>
-
-            <div class="showcase-panel" id="panel-totp" role="tabpanel" aria-labelledby="tab-totp" hidden>
-              <figure class="showcase-frame">
-                <button
-                  class="zoom-trigger"
-                  type="button"
-                  data-zoom-caption-key="showcase.cap.totp"
-                  aria-label="放大查看独立 TOTP 视图"
-                  data-i18n-aria-label="a11y.zoomPreview"
-                >
-                  <img
-                    src="./assets/totp-showcase.webp"
-                    alt="Keeva 独立 TOTP 验证码视图预览"
-                    data-i18n-alt="showcase.alt.totp"
-                    width="1440"
-                    height="850"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <span class="zoom-hint" aria-hidden="true" data-i18n="showcase.zoomHint">放大查看</span>
-                </button>
-              </figure>
-              <p class="showcase-caption" data-i18n="showcase.cap.totp">
-                桌面与移动端实时批量刷码、常用置顶与临期提醒。
-              </p>
-            </div>
-
-            <div class="showcase-panel" id="panel-workflow" role="tabpanel" aria-labelledby="tab-workflow" hidden>
-              <figure class="showcase-frame">
-                <button
-                  class="zoom-trigger"
-                  type="button"
-                  data-zoom-caption-key="showcase.cap.workflow"
-                  aria-label="放大查看核心工作流"
-                  data-i18n-aria-label="a11y.zoomPreview"
-                >
-                  <img
-                    src="./assets/features-workflow.webp"
-                    alt="快速解锁、远端密码库浏览与密码生成器界面"
-                    data-i18n-alt="showcase.alt.workflow"
-                    width="1440"
-                    height="619"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <span class="zoom-hint" aria-hidden="true" data-i18n="showcase.zoomHint">放大查看</span>
-                </button>
-              </figure>
-              <p class="showcase-caption" data-i18n="showcase.cap.workflow">
-                快速解锁与密钥文件、远端库浏览与密码生成器。
-              </p>
-            </div>
-
-            <div class="showcase-panel" id="panel-mobile" role="tabpanel" aria-labelledby="tab-mobile" hidden>
-              <figure class="showcase-frame">
-                <button
-                  class="zoom-trigger"
-                  type="button"
-                  data-zoom-caption-key="showcase.cap.mobile"
-                  aria-label="放大查看移动端预览"
-                  data-i18n-aria-label="a11y.zoomPreview"
-                >
-                  <img
-                    src="./assets/mobile-showcase.webp"
-                    alt="Keeva Android 移动端界面预览"
-                    data-i18n-alt="showcase.alt.mobile"
-                    width="1440"
-                    height="749"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <span class="zoom-hint" aria-hidden="true" data-i18n="showcase.zoomHint">放大查看</span>
-                </button>
-              </figure>
-              <p class="showcase-caption" data-i18n="showcase.cap.mobile">
-                生物识别解锁、条目详情与移动端列表。
-              </p>
-            </div>
           </div>
         </div>
       </section>
@@ -791,7 +828,7 @@
     <footer class="site-footer">
       <div class="container footer-inner">
         <div class="footer-brand">
-          <img src="./assets/keeva-mark.webp" alt="Keeva" width="24" height="24" />
+          <img src="./assets/keeva-mark.webp?v=6" alt="Keeva" width="24" height="24" />
           <p class="footer-copy" data-i18n="footer.copy">Keeva · Apache-2.0 开源</p>
         </div>
         <div class="footer-links">
@@ -822,11 +859,38 @@
             <path d="m6 6 12 12" />
           </svg>
         </button>
-        <img class="lightbox-img" id="lightbox-img" src="./assets/hero-light.webp" alt="" />
-        <p class="lightbox-caption" id="lightbox-caption"></p>
+        <div class="lightbox-stage">
+          <button
+            class="lightbox-nav lightbox-prev"
+            id="lightbox-prev"
+            type="button"
+            aria-label="上一张"
+            data-i18n-aria-label="a11y.prevPreview"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+          <img class="lightbox-img" id="lightbox-img" src="./assets/hero-light.webp?v=6" alt="" />
+          <button
+            class="lightbox-nav lightbox-next"
+            id="lightbox-next"
+            type="button"
+            aria-label="下一张"
+            data-i18n-aria-label="a11y.nextPreview"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+        <div class="lightbox-footer">
+          <span class="lightbox-counter" id="lightbox-counter">1 / 5</span>
+          <p class="lightbox-caption" id="lightbox-caption"></p>
+        </div>
       </div>
     </dialog>
 
-    <script src="./app.js?v=4" defer></script>
+    <script src="./app.js?v=6" defer></script>
   </body>
 </html>

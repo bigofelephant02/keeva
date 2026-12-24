@@ -1,7 +1,7 @@
 <div align="center">
   <img src="design/keeva-mark.png" alt="Keeva" width="80" height="80" />
   <h1>Keeva</h1>
-  <p>Local-first, cross-platform KeePass password manager.</p>
+  <p>Cross-platform, local-first KeePass password manager.</p>
   <p>
     <a href="https://github.com/iamdennisme/keeva/releases"><img src="https://img.shields.io/github/v/release/iamdennisme/keeva?style=flat-square&color=18181B" alt="Latest release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-52525B?style=flat-square" alt="Apache-2.0" /></a>
@@ -19,46 +19,47 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.png" />
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-light.png" />
-  <img src="docs/screenshots/hero-light.png" alt="Keeva desktop and Android workspace" width="100%" />
+  <img src="docs/screenshots/hero-light.png" alt="Keeva macOS immersive workspace and Android mobile interface" width="100%" />
 </picture>
 
-Keeva manages standard KeePass KDBX 4.0 and 4.1 vaults across macOS, Windows, Linux, Android, and Chrome. Keep your vault local or connect WebDAV and Dropbox directly, with an encrypted offline cache when you lose connectivity.
+<p align="center"><sub>macOS immersive workspace &amp; Android · Liquid Glass</sub></p>
 
 ## Overview
 
 | Pillar | What you get |
 | --- | --- |
-| **Cross-platform** | One workspace across macOS, Windows, Linux, Android, and Chrome Desktop. |
-| **Local cache** | Remote vaults stay encrypted locally for offline lookup, search, copy, and TOTP codes. |
+| **Cross-platform** | One consistent workspace across macOS, Windows, Linux, Android, and Chrome Desktop. |
+| **Local cache** | Verified remote vaults stay encrypted locally for offline lookup, search, copy, and TOTP codes. |
 | **Personal ownership** | No accounts, no subscriptions, no developer servers. Standard KDBX files move anywhere. |
-| **Liquid Glass UI** | Six light and dark themes, standard material mode, four icon packs, and a monochrome app icon. |
+| **Liquid Glass UI** | Six light and dark themes, standard material switch, four icon packs, and a monochrome app icon. |
 
-> [!TIP]
-> **New in v1.1.0:** Dedicated TOTP authenticator view with live batch codes, pinned favorites, expiry warnings, standalone TOTP-only entries, quick QR setup, and optional unlock landing.
+## Dedicated TOTP view (v1.1.0)
 
-- **Lossless KDBX 4.0 / 4.1.** Nested groups, multi-tag filters, Chinese Pinyin search, favorites, recycle bin, version history, in-memory text and image previews, undo and redo, and write guards that preserve unknown fields.
-- **Local, WebDAV, and Dropbox.** Manage every source in one picker with strict HTTPS and conflict checks to prevent silent overwrites.
-- **Quick unlock and autofill.** Biometrics, system keyrings, and KeePass keyfiles (plus local `.keyx` creation). Closing the desktop window keeps the vault unlocked with low memory and restores immediately from the tray or Dock. Chrome and Android autofill support passwords, TOTP codes, and passkeys.
-- **Generator and migration.** Built-in random password and passphrase generator on the unlock screen, tray, and editor. Import CSV, unencrypted Bitwarden JSON, or KDBX; export encrypted KDBX 4.1 or master-password-confirmed CSV.
+Live batch codes, pinned favorites, expiry warnings, standalone TOTP-only entries, quick QR setup, and optional unlock landing.
 
-## Screenshots
+![Keeva dedicated TOTP authenticator view across macOS and Android](docs/screenshots/totp-showcase.png)
 
-### Liquid Glass themes
+## Six Liquid Glass themes across macOS &amp; Windows 11
 
-![Keeva Liquid Glass themes](docs/screenshots/themes-showcase.png)
+Native immersive titlebars on macOS and Windows 11, paired with six light and dark Liquid Glass palettes, standard material mode, and four icon packs.
 
-### Dedicated TOTP view (v1.1.0)
-
-![Keeva dedicated TOTP authenticator view](docs/screenshots/totp-showcase.png)
+![Keeva six Liquid Glass themes across macOS and Windows 11](docs/screenshots/themes-showcase.png)
 
 <details>
-<summary>More screenshots: quick unlock, remote vaults, generator, and Android</summary>
+<summary>More screenshots: macOS &amp; Windows 11 workflows and Android</summary>
 
-![Quick unlock, remote vault browser, and password generator](docs/screenshots/features-workflow.png)
+![Quick unlock on macOS, remote vault browser on Windows 11, and password generator on macOS](docs/screenshots/features-workflow.png)
 
-![Keeva Android interface](docs/screenshots/mobile-showcase.png)
+![Keeva Android interface: biometric unlock, TOTP and passkeys, and Emerald light list](docs/screenshots/mobile-showcase.png)
 
 </details>
+
+## Everyday capabilities
+
+- **Lossless KDBX 4.0 / 4.1.** Nested groups, multi-tag filters, Chinese Pinyin search, favorites, recycle bin, version history, in-memory previews, undo and redo, and write guards that preserve unknown fields.
+- **Local, WebDAV, and Dropbox.** Manage every source in one picker with strict HTTPS, conflict checks, and an encrypted local read-only cache for offline use.
+- **Quick unlock and autofill.** Biometrics, system keyrings, and KeePass keyfiles (plus local `.keyx` creation). Closing the desktop window keeps the vault unlocked with low memory and restores immediately from the tray or Dock. Chrome and Android autofill support passwords, TOTP codes, and passkeys.
+- **Generator and migration.** Built-in random password and passphrase generator on the unlock screen, tray, and editor. Import CSV, unencrypted Bitwarden JSON, or KDBX; export encrypted KDBX 4.1 or master-password-confirmed CSV.
 
 ## Download
 

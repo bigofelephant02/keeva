@@ -1,7 +1,7 @@
 <div align="center">
   <img src="design/keeva-mark.png" alt="Keeva" width="80" height="80" />
   <h1>Keeva</h1>
-  <p>本地优先的跨平台 KeePass 密码管理器。</p>
+  <p>跨平台、本地优先的 KeePass 密码管理器。</p>
   <p>
     <a href="https://github.com/iamdennisme/keeva/releases"><img src="https://img.shields.io/github/v/release/iamdennisme/keeva?style=flat-square&color=18181B" alt="最新版本" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-52525B?style=flat-square" alt="Apache-2.0" /></a>
@@ -19,10 +19,10 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.png" />
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-light.png" />
-  <img src="docs/screenshots/hero-light.png" alt="Keeva 桌面端与 Android 端工作区" width="100%" />
+  <img src="docs/screenshots/hero-light.png" alt="Keeva macOS 沉浸式工作区与 Android 移动端界面" width="100%" />
 </picture>
 
-Keeva 在 macOS、Windows、Linux、Android 与 Chrome 上管理标准 KeePass KDBX 4.0 和 4.1 密码库。支持本机文件与直连 WebDAV、Dropbox，远端库自动保存本地加密只读缓存，断网也能查阅。
+<p align="center"><sub>macOS 沉浸式工作区与 Android 移动端 · 液态玻璃</sub></p>
 
 ## 概览
 
@@ -33,32 +33,33 @@ Keeva 在 macOS、Windows、Linux、Android 与 Chrome 上管理标准 KeePass K
 | **个人掌控** | 无账号、无订阅、无开发者服务器，标准 KDBX 文件随时迁移不绑定。 |
 | **液态玻璃** | 六套浅深双色主题、标准材质切换、四套图标包与单色雕塑感图标。 |
 
-> [!TIP]
-> **v1.1.0 新特性：** 独立 TOTP 验证码视图，支持实时批量刷码、常用置顶、临期红色提醒、纯验证码条目、扫码快速录入与解锁后直达。
+## 独立 TOTP 视图（v1.1.0）
 
-- **无损 KDBX 4.0 / 4.1。** 多级分组、多标签筛选、中文拼音搜索、收藏、回收站、历史版本、内存附件预览与撤销重做，保存时保留未知字段与元数据。
-- **本机、WebDAV 与 Dropbox。** 同一入口浏览多源密码库，全程 HTTPS 与冲突检查防误覆盖。
-- **快速解锁与自动填充。** 支持生物识别、系统钥匙串与密钥文件（可生成 `.keyx`）。桌面关窗后保持低内存解锁，从托盘或 Dock 秒开。Chrome 与 Android 支持密码、验证码和通行密钥填充。
-- **生成器与数据迁移。** 在解锁页、托盘或编辑器随时生成随机密码与易记短语。支持导入 CSV、未加密 Bitwarden JSON 和 KDBX；支持导出加密 KDBX 4.1 或主密码确认后的明文 CSV。
+实时批量刷码、常用置顶、临期红色提醒、纯验证码条目、扫码快速录入，可设为解锁后默认首页。
 
-## 界面预览
+![Keeva macOS 与 Android 独立 TOTP 验证码视图](docs/screenshots/totp-showcase.png)
 
-### 液态玻璃主题
+## 六套液态玻璃主题 · macOS 与 Windows 11
 
-![Keeva 六套液态玻璃主题](docs/screenshots/themes-showcase.png)
+原生沉浸式窗口标题栏适配 macOS 与 Windows 11，提供六套浅深双色液态玻璃主题、标准材质与四套图标包。
 
-### 独立 TOTP 视图（v1.1.0）
-
-![Keeva 独立 TOTP 验证码视图](docs/screenshots/totp-showcase.png)
+![Keeva macOS 与 Windows 11 六套液态玻璃主题预览](docs/screenshots/themes-showcase.png)
 
 <details>
-<summary>查看更多截图：快速解锁、远端密码库、生成器与 Android 端</summary>
+<summary>查看更多截图：macOS / Windows 11 核心工作流与 Android 端</summary>
 
-![快速解锁、远端密码库与密码生成器](docs/screenshots/features-workflow.png)
+![macOS 快速解锁、Windows 11 远端密码库与 macOS 密码生成器](docs/screenshots/features-workflow.png)
 
-![Keeva Android 移动端界面](docs/screenshots/mobile-showcase.png)
+![Keeva Android 移动端：指纹解锁、验证码与通行密钥、Emerald 浅色列表](docs/screenshots/mobile-showcase.png)
 
 </details>
+
+## 日常能力
+
+- **无损 KDBX 4.0 / 4.1。** 多级分组、多标签筛选、中文拼音搜索、收藏、回收站、历史版本、内存附件预览与撤销重做，保存时保留未知字段与元数据。
+- **本机、WebDAV 与 Dropbox。** 同一入口浏览多源密码库，全程 HTTPS 与冲突检查防误覆盖，远端库自动维护本地加密只读缓存。
+- **快速解锁与自动填充。** 支持生物识别、系统钥匙串与密钥文件（可生成 `.keyx`）。桌面关窗后保持低内存解锁，从托盘或 Dock 秒开。Chrome 与 Android 支持密码、验证码和通行密钥填充。
+- **生成器与数据迁移。** 在解锁页、托盘或编辑器随时生成随机密码与易记短语。支持导入 CSV、未加密 Bitwarden JSON 和 KDBX；支持导出加密 KDBX 4.1 或主密码确认后的明文 CSV。
 
 ## 下载
 

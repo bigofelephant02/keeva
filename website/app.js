@@ -15,6 +15,8 @@
       'a11y.skip': '跳转到正文',
       'a11y.zoomPreview': '放大查看截图',
       'a11y.closePreview': '关闭预览',
+      'a11y.prevPreview': '上一张',
+      'a11y.nextPreview': '下一张',
       'nav.features': '特性',
       'nav.showcase': '预览',
       'nav.security': '安全',
@@ -29,9 +31,12 @@
       'hero.cta.os.windows': '下载 Windows 版',
       'hero.cta.os.linux': '下载 Linux 版',
       'hero.cta.os.android': '下载 Android 版',
-      'hero.imgLightAlt': 'Keeva 浅色模式桌面端与 Android 移动端界面',
-      'hero.imgDarkAlt': 'Keeva 深色模式桌面端与 Android 移动端界面',
-      'hero.zoomCaption': '桌面端三栏工作区与 Android 移动端界面。',
+      'hero.imgLightAlt': 'Keeva 浅色模式 macOS 沉浸式工作区与 Android 界面',
+      'hero.imgDarkAlt': 'Keeva 深色模式 macOS 沉浸式工作区与 Android 界面',
+      'hero.zoomCaption': 'macOS 沉浸式三栏工作区与 Android 移动端界面。',
+      'hero.meta': 'macOS 沉浸式工作区 · Android 移动端 · 液态玻璃',
+      'hero.theme.light': '浅色',
+      'hero.theme.dark': '深色',
       'metrics.platforms.val': '5 端覆盖',
       'metrics.platforms': 'macOS · Windows · Linux · Android · Chrome',
       'metrics.cache.val': '本地缓存',
@@ -59,22 +64,23 @@
         '支持生物识别、系统钥匙串与密钥文件。桌面关窗后保持低内存解锁，从托盘或 Dock 点击即刻恢复。',
       'feat.6.title': '自动填充与通行密钥',
       'feat.6.desc': 'Chrome 扩展本地加密配对填充，Android 集成系统自动填充与通行密钥服务。',
-      'showcase.kicker': '界面预览',
+      'showcase.kicker': '实机预览',
       'showcase.title': '通透秩序，一目了然',
-      'showcase.subtitle': '点击截图可放大查看细节。',
+      'showcase.subtitle': '点击任意画面放大浏览，支持方向键切换全部预览。',
       'showcase.zoomHint': '放大查看',
-      'showcase.tab.themes': '液态玻璃主题',
       'showcase.tab.totp': '独立 TOTP 视图',
+      'showcase.tab.themes': '液态玻璃主题',
       'showcase.tab.workflow': '核心工作流',
       'showcase.tab.mobile': 'Android 移动端',
-      'showcase.alt.themes': 'Keeva 六套液态玻璃主题预览',
-      'showcase.alt.totp': 'Keeva 独立 TOTP 验证码视图预览',
-      'showcase.alt.workflow': '快速解锁、远端密码库浏览与密码生成器界面',
-      'showcase.alt.mobile': 'Keeva Android 移动端界面预览',
-      'showcase.cap.themes': '六套液态玻璃深浅配色，支持标准材质与四套图标包。',
-      'showcase.cap.totp': '桌面与移动端实时批量刷码、常用置顶与临期提醒。',
-      'showcase.cap.workflow': '快速解锁与密钥文件、远端库浏览与密码生成器。',
-      'showcase.cap.mobile': '生物识别解锁、条目详情与移动端列表。',
+      'showcase.alt.totp': 'Keeva macOS 与 Android 独立 TOTP 验证码视图',
+      'showcase.alt.themes': 'Keeva macOS 与 Windows 11 六套液态玻璃主题预览',
+      'showcase.alt.workflow': 'macOS 快速解锁、Windows 11 远端密码库与 macOS 密码生成器',
+      'showcase.alt.mobile': 'Keeva Android 移动端界面：指纹解锁、验证码与通行密钥、Emerald 浅色列表',
+      'showcase.cap.totp': '桌面与移动端实时批量刷码、常用置顶、临期红色提醒，支持设为解锁后默认首页。',
+      'showcase.cap.themes':
+        '原生沉浸式标题栏适配 macOS 与 Windows 11，六套深浅液态玻璃配色并支持标准材质与四套图标包。',
+      'showcase.cap.workflow': 'macOS 快速解锁与密钥文件、Windows 11 远端密码库浏览与内置密码生成器。',
+      'showcase.cap.mobile': '指纹解锁、实时验证码与通行密钥详情、Emerald 浅色列表。',
       'whatsNew.kicker': 'v1.1.0',
       'whatsNew.title': 'v1.1.0 更新重点',
       'whatsNew.link': '完整更新日志',
@@ -139,6 +145,8 @@
       'a11y.skip': 'Skip to content',
       'a11y.zoomPreview': 'Zoom preview image',
       'a11y.closePreview': 'Close preview',
+      'a11y.prevPreview': 'Previous preview',
+      'a11y.nextPreview': 'Next preview',
       'nav.features': 'Features',
       'nav.showcase': 'Preview',
       'nav.security': 'Security',
@@ -154,9 +162,12 @@
       'hero.cta.os.windows': 'Download for Windows',
       'hero.cta.os.linux': 'Download for Linux',
       'hero.cta.os.android': 'Download for Android',
-      'hero.imgLightAlt': 'Keeva light mode desktop and Android interface',
-      'hero.imgDarkAlt': 'Keeva dark mode desktop and Android interface',
-      'hero.zoomCaption': 'Three-pane desktop workspace and Android interface.',
+      'hero.imgLightAlt': 'Keeva light mode macOS immersive workspace and Android interface',
+      'hero.imgDarkAlt': 'Keeva dark mode macOS immersive workspace and Android interface',
+      'hero.zoomCaption': 'macOS immersive three-pane workspace and Android interface.',
+      'hero.meta': 'macOS immersive workspace · Android · Liquid Glass',
+      'hero.theme.light': 'Light',
+      'hero.theme.dark': 'Dark',
       'metrics.platforms.val': '5 platforms',
       'metrics.platforms': 'macOS · Windows · Linux · Android · Chrome',
       'metrics.cache.val': 'Offline cache',
@@ -186,23 +197,23 @@
       'feat.6.title': 'Autofill and passkeys',
       'feat.6.desc':
         'Local encrypted pairing for Chrome autofill and passkeys, plus Android Autofill and Credential Provider.',
-      'showcase.kicker': 'Preview',
+      'showcase.kicker': 'Real captures',
       'showcase.title': 'Calm clarity, every screen',
-      'showcase.subtitle': 'Click any preview to zoom in.',
+      'showcase.subtitle': 'Click any capture to zoom in. Use arrow keys to browse all previews.',
       'showcase.zoomHint': 'Zoom',
-      'showcase.tab.themes': 'Liquid Glass Themes',
       'showcase.tab.totp': 'TOTP Authenticator',
+      'showcase.tab.themes': 'Liquid Glass Themes',
       'showcase.tab.workflow': 'Core Workflows',
       'showcase.tab.mobile': 'Android Mobile',
-      'showcase.alt.themes': 'Keeva six Liquid Glass themes preview',
-      'showcase.alt.totp': 'Keeva dedicated TOTP authenticator view preview',
-      'showcase.alt.workflow': 'Quick unlock, remote vault browser, and password generator views',
-      'showcase.alt.mobile': 'Keeva Android mobile interface preview',
+      'showcase.alt.totp': 'Keeva dedicated TOTP authenticator view across macOS and Android',
+      'showcase.alt.themes': 'Keeva six Liquid Glass themes across macOS and Windows 11',
+      'showcase.alt.workflow': 'Quick unlock on macOS, remote vault browser on Windows 11, and password generator on macOS',
+      'showcase.alt.mobile': 'Keeva Android interface: biometric unlock, TOTP and passkeys, and Emerald light list',
+      'showcase.cap.totp': 'Live batch codes, pinned favorites, expiry warnings, and optional unlock landing across desktop and mobile.',
       'showcase.cap.themes':
-        'Six light and dark Liquid Glass palettes with standard material and four icon packs.',
-      'showcase.cap.totp': 'Live batch codes, pinned favorites, and expiry warnings on desktop and mobile.',
-      'showcase.cap.workflow': 'Quick unlock with keyfiles, remote vault browser, and password generator.',
-      'showcase.cap.mobile': 'Biometric unlock, entry detail, and mobile vault list.',
+        'Native immersive titlebars on macOS and Windows 11 with six light and dark Liquid Glass palettes, standard material, and four icon packs.',
+      'showcase.cap.workflow': 'Quick unlock with keyfiles on macOS, remote vault browser on Windows 11, and password generator on macOS.',
+      'showcase.cap.mobile': 'Fingerprint unlock, live TOTP and passkey details, and Emerald light vault list.',
       'whatsNew.kicker': 'v1.1.0',
       'whatsNew.title': "What's new in v1.1.0",
       'whatsNew.link': 'Full changelog',
@@ -287,6 +298,12 @@
   var lightboxImg = document.getElementById('lightbox-img');
   var lightboxCaption = document.getElementById('lightbox-caption');
   var lightboxClose = document.getElementById('lightbox-close');
+  var lightboxPrev = document.getElementById('lightbox-prev');
+  var lightboxNext = document.getElementById('lightbox-next');
+  var lightboxCounter = document.getElementById('lightbox-counter');
+  var heroThemeButtons = Array.prototype.slice.call(
+    document.querySelectorAll('#hero-theme-switch .hero-theme-btn[data-set-theme]')
+  );
 
   var state = {
     lang: root.dataset.lang === 'en' ? 'en' : 'zh',
@@ -334,10 +351,14 @@
   }
 
   function updateThemeButton() {
-    if (!themeToggle) return;
     var isDark = state.theme === 'dark';
-    themeToggle.setAttribute('aria-pressed', String(isDark));
-    themeToggle.setAttribute('aria-label', t(isDark ? 'aria.themeToLight' : 'aria.themeToDark'));
+    if (themeToggle) {
+      themeToggle.setAttribute('aria-pressed', String(isDark));
+      themeToggle.setAttribute('aria-label', t(isDark ? 'aria.themeToLight' : 'aria.themeToDark'));
+    }
+    heroThemeButtons.forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-set-theme') === state.theme));
+    });
   }
 
   function updateReleasePill() {
@@ -448,6 +469,12 @@
     });
   }
 
+  heroThemeButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setTheme(btn.getAttribute('data-set-theme'), true);
+    });
+  });
+
   if (window.matchMedia) {
     var mq = window.matchMedia('(prefers-color-scheme: dark)');
     var onSchemeChange = function (e) {
@@ -477,8 +504,8 @@
   // Accessible Showcase Tabs with sliding indicator & height-stable directional switch
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab-btn[data-tab]'));
   var panels = {
-    themes: document.getElementById('panel-themes'),
     totp: document.getElementById('panel-totp'),
+    themes: document.getElementById('panel-themes'),
     workflow: document.getElementById('panel-workflow'),
     mobile: document.getElementById('panel-mobile'),
   };
@@ -624,9 +651,9 @@
   // Preload hidden showcase tab images on idle so switching feels instant
   function preloadShowcaseAssets() {
     var srcs = [
-      './assets/totp-showcase.webp',
-      './assets/features-workflow.webp',
-      './assets/mobile-showcase.webp',
+      './assets/themes-showcase.webp?v=6',
+      './assets/features-workflow.webp?v=6',
+      './assets/mobile-showcase.webp?v=6',
     ];
     srcs.forEach(function (src) {
       var img = new Image();
@@ -641,31 +668,91 @@
     setTimeout(preloadShowcaseAssets, 600);
   }
 
-  // Subtle click-to-zoom screenshot lightbox
+  // Click-to-zoom screenshot gallery lightbox with Prev/Next & keyboard navigation
   if (lightbox && lightboxImg && lightbox.showModal) {
+    var galleryItems = [
+      {
+        src: function () {
+          return state.theme === 'dark' ? './assets/hero-dark.webp?v=6' : './assets/hero-light.webp?v=6';
+        },
+        altKey: function () {
+          return state.theme === 'dark' ? 'hero.imgDarkAlt' : 'hero.imgLightAlt';
+        },
+        captionKey: 'hero.zoomCaption',
+      },
+      {
+        src: function () { return './assets/totp-showcase.webp?v=6'; },
+        altKey: function () { return 'showcase.alt.totp'; },
+        captionKey: 'showcase.cap.totp',
+      },
+      {
+        src: function () { return './assets/themes-showcase.webp?v=6'; },
+        altKey: function () { return 'showcase.alt.themes'; },
+        captionKey: 'showcase.cap.themes',
+      },
+      {
+        src: function () { return './assets/features-workflow.webp?v=6'; },
+        altKey: function () { return 'showcase.alt.workflow'; },
+        captionKey: 'showcase.cap.workflow',
+      },
+      {
+        src: function () { return './assets/mobile-showcase.webp?v=6'; },
+        altKey: function () { return 'showcase.alt.mobile'; },
+        captionKey: 'showcase.cap.mobile',
+      },
+    ];
+    var activeGalleryIndex = 0;
+
+    function renderGallerySlide(index) {
+      var total = galleryItems.length;
+      activeGalleryIndex = ((index % total) + total) % total;
+      var item = galleryItems[activeGalleryIndex];
+      lightboxImg.src = item.src();
+      lightboxImg.alt = t(item.altKey());
+      if (lightboxCaption) {
+        lightboxCaption.textContent = t(item.captionKey);
+      }
+      if (lightboxCounter) {
+        lightboxCounter.textContent = (activeGalleryIndex + 1) + ' / ' + total;
+      }
+    }
+
     var triggers = Array.prototype.slice.call(document.querySelectorAll('.zoom-trigger'));
     triggers.forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var imgs = Array.prototype.slice.call(btn.querySelectorAll('img'));
-        var chosen = imgs.find(function (img) {
-          return window.getComputedStyle(img).display !== 'none';
-        }) || imgs[0];
-        if (!chosen) return;
-        lightboxImg.src = chosen.currentSrc || chosen.getAttribute('src') || '';
-        lightboxImg.alt = chosen.getAttribute('alt') || '';
-        var capKey = btn.getAttribute('data-zoom-caption-key');
-        if (lightboxCaption) {
-          lightboxCaption.textContent = capKey ? t(capKey) : '';
-        }
+        var idxAttr = parseInt(btn.getAttribute('data-gallery-index') || '0', 10);
+        renderGallerySlide(isNaN(idxAttr) ? 0 : idxAttr);
         lightbox.showModal();
       });
     });
+
+    if (lightboxPrev) {
+      lightboxPrev.addEventListener('click', function () {
+        renderGallerySlide(activeGalleryIndex - 1);
+      });
+    }
+
+    if (lightboxNext) {
+      lightboxNext.addEventListener('click', function () {
+        renderGallerySlide(activeGalleryIndex + 1);
+      });
+    }
 
     if (lightboxClose) {
       lightboxClose.addEventListener('click', function () {
         lightbox.close();
       });
     }
+
+    lightbox.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        renderGallerySlide(activeGalleryIndex - 1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        renderGallerySlide(activeGalleryIndex + 1);
+      }
+    });
 
     lightbox.addEventListener('click', function (e) {
       if (e.target === lightbox) {
