@@ -183,6 +183,67 @@ jobs:
           cmake --build app/windows/tests/build --config Release
           ctest --test-dir app/windows/tests/build -C Release --output-on-failure
 
+  macos:
+    if: github.event_name != 'pull_request'
+    runs-on: [self-hosted, macOS, ARM64, keeva-apple]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify preinstalled macOS toolchain
+        run: |
+          set -euo pipefail
+          python3.12 -B - <<'PY'
+          from pathlib import Path
+          import re
+          import subprocess
+          import tomllib
+
+          expected = tomllib.loads(Path('rust-toolchain.toml').read_text(encoding='utf-8'))['toolchain']['channel']
+          actual_out = subprocess.check_output(['rustc', '--version'], text=True).strip()
+          match = re.search(r'rustc\s+([0-9]+\.[0-9]+\.[0-9]+)', actual_out)
+          if not match or match.group(1) != expected:
+              raise SystemExit(f'Expected rustc {expected} (from rust-toolchain.toml), found: {actual_out}')
+          print(f'Verified {actual_out}')
+          PY
+          cargo --version
+          cargo clippy --version
+          pod --version
+          xcodebuild -version
+
+      - name: Set up ephemeral Python venv for packaging tests
+        run: |
+          set -euo pipefail
+          VENV_DIR="$RUNNER_TEMP/keeva-venv"
+          rm -rf "$VENV_DIR"
+          python3.12 -m venv "$VENV_DIR"
+          "$VENV_DIR/bin/python" -m pip install --disable-pip-version-check --quiet Pillow
+          echo "$VENV_DIR/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .flutter-version
+          cache: true
+
+      - name: Run macOS installer tests
+        run: python3 -B -m unittest tools/tests/test_check_macos_installer.py
+
+      - name: Run macOS Rust clippy and tests
+        run: |
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+
+      - name: Prepare Flutter macOS ephemeral package
+        working-directory: app
+        run: flutter build macos --debug --config-only
+
+      - name: Run macOS Swift contract tests
+        run: make test-swift
+
+      - name: Clean up macOS ephemeral build files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keeva-venv" app/macos/Runner/Configs/LocalSigning.xcconfig
+
   android:
     runs-on: ubuntu-latest
     steps:

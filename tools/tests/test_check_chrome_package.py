@@ -88,9 +88,12 @@ class ChromePackageTests(unittest.TestCase):
         text = workflow.read_text(encoding='utf-8')
         for snippet in (
             "tags: ['v*']",
+            'workflow_dispatch:',
             'contents: write',
             'prepare:',
             'package-macos:',
+            '[self-hosted, macOS, ARM64, keeva-apple]',
+            'ORIG_DEFAULT_FILE',
             'package-windows:',
             'package-android:',
             'package-chrome:',
@@ -137,13 +140,14 @@ class ChromePackageTests(unittest.TestCase):
                     expected_channel,
                     f'{workflow.name}:{idx + 1} toolchain {match.group(1)} differs from rust-toolchain.toml ({expected_channel})',
                 )
-        self.assertEqual(found_total, 10, f'Expected 10 rust-toolchain steps across CI/Release, found {found_total}')
+        self.assertEqual(found_total, 9, f'Expected 9 rust-toolchain steps across CI/Release, found {found_total}')
 
-    def test_ci_workflow_covers_expected_jobs(self):
+    def test_ci_workflow_covers_all_four_platforms(self):
         ci_text = (REPO_ROOT / '.github' / 'workflows' / 'ci.yml').read_text(encoding='utf-8')
-        for job in ('checks:', 'windows:', 'linux:', 'android:', 'chrome:'):
+        for job in ('checks:', 'windows:', 'macos:', 'linux:', 'android:', 'chrome:'):
             self.assertIn(f'\n  {job}\n', ci_text, f'ci.yml missing platform job: {job}')
-        self.assertNotIn('\n  macos:\n', ci_text, 'ci.yml should not run a macos job')
+        self.assertIn('[self-hosted, macOS, ARM64, keeva-apple]', ci_text)
+        self.assertIn("if: github.event_name != 'pull_request'", ci_text)
 
 
 if __name__ == '__main__':
