@@ -3,7 +3,7 @@
     en: {
       title: 'Privacy Policy · Keeva',
       description:
-        'Privacy Policy for Keeva (tech.taicheng.keeva), a local-first KeePass KDBX 4.0 / 4.1 password manager across Android, macOS, Windows, and Chrome.',
+        'Privacy Policy for Keeva (tech.taicheng.keeva), a local-first KeePass KDBX 4.0 / 4.1 password manager across Android, macOS, Windows, Linux, and Chrome.',
       skip: 'Skip to content',
       navHome: 'Home',
       navFeatures: 'Features',
@@ -12,6 +12,7 @@
       back: 'Back to Keeva Home',
       footerCopy: 'Keeva · Source code licensed under Apache-2.0',
       footerHome: 'Home',
+      footerChangelog: 'Changelog',
       footerSecurity: 'Security',
       footerLicense: 'License',
       footerIssues: 'Issues',
@@ -23,7 +24,7 @@
     zh: {
       title: '隐私政策 · Keeva',
       description:
-        'Keeva（tech.taicheng.keeva）隐私政策：本地优先的 KeePass KDBX 4.0 / 4.1 密码管理器，覆盖 Android、macOS、Windows 与 Chrome 扩展。',
+        'Keeva（tech.taicheng.keeva）隐私政策：本地优先的 KeePass KDBX 4.0 / 4.1 密码管理器，覆盖 Android、macOS、Windows、Linux 与 Chrome 扩展。',
       skip: '跳转到正文',
       navHome: '首页',
       navFeatures: '特性',
@@ -32,6 +33,7 @@
       back: '返回 Keeva 首页',
       footerCopy: 'Keeva · 源代码采用 Apache-2.0 许可证开源',
       footerHome: '首页',
+      footerChangelog: '更新日志',
       footerSecurity: '安全报告',
       footerLicense: '许可证',
       footerIssues: '反馈问题',
@@ -87,6 +89,7 @@
     setText('back-label', dict.back);
     setText('footer-copy', dict.footerCopy);
     setText('footer-home', dict.footerHome);
+    setText('footer-changelog', dict.footerChangelog);
     setText('footer-security', dict.footerSecurity);
     setText('footer-license', dict.footerLicense);
     setText('footer-issues', dict.footerIssues);

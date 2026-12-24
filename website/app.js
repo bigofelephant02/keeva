@@ -2,116 +2,128 @@
   var REPO = 'iamdennisme/keeva';
   var RELEASES_URL = 'https://github.com/' + REPO + '/releases';
   var LATEST_API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
+  var TECH_DOCS_URL = {
+    zh: 'https://github.com/' + REPO + '/blob/main/docs/TECHNICAL.zh-CN.md',
+    en: 'https://github.com/' + REPO + '/blob/main/docs/TECHNICAL.md',
+  };
 
   var I18N = {
     zh: {
-      'meta.title': 'Keeva · 本地优先的跨平台 KeePass 密码管理器',
+      'meta.title': 'Keeva · 跨平台、本地缓存、个人掌控的 KeePass 密码管理器',
       'meta.description':
-        'Keeva 是一款本地优先、跨平台的 KeePass KDBX 4.0 / 4.1 密码管理器。采用零 unsafe Rust 核心与 Flutter 界面，支持 macOS、Windows、Android 与 Chrome 扩展。',
+        '跨平台、本地缓存优先的 KeePass 密码管理器。支持 macOS、Windows、Linux、Android 与 Chrome 扩展，内置独立 TOTP 验证码视图。',
       'a11y.skip': '跳转到正文',
+      'a11y.zoomPreview': '放大查看截图',
+      'a11y.closePreview': '关闭预览',
       'nav.features': '特性',
       'nav.showcase': '预览',
       'nav.security': '安全',
-      'nav.architecture': '架构',
       'nav.download': '下载',
       'nav.cta': '下载',
-      'hero.eyebrow': 'KDBX 4.0 & 4.1 · Rust 核心 · Apache-2.0',
+      'hero.pill.text': 'Linux 桌面端与独立 TOTP 视图',
       'hero.title': '你的密码库，只属于你。',
-      'hero.lead':
-        '本地优先、跨平台的 KeePass KDBX 4.0 与 4.1 密码管理器。共享零 unsafe Rust 核心与 Flutter 液态玻璃界面，在 macOS、Windows、Android 与 Chrome 间安全一致地管理凭据。',
+      'hero.lead': '跨平台、本地缓存优先的 KeePass 密码管理器，让个人凭据管理清爽顺手。',
       'hero.cta.download': '下载 Keeva',
-      'hero.cta.github': 'GitHub 源码',
+      'hero.cta.github': 'GitHub',
       'hero.cta.os.macos': '下载 macOS 版',
       'hero.cta.os.windows': '下载 Windows 版',
+      'hero.cta.os.linux': '下载 Linux 版',
       'hero.cta.os.android': '下载 Android 版',
-      'hero.plat.macos': 'macOS 15+',
-      'hero.plat.windows': 'Windows 11',
-      'hero.plat.android': 'Android 12+',
-      'hero.plat.chrome': 'Chrome 扩展',
       'hero.imgLightAlt': 'Keeva 浅色模式桌面端与 Android 移动端界面',
       'hero.imgDarkAlt': 'Keeva 深色模式桌面端与 Android 移动端界面',
-      'features.kicker': '核心能力',
-      'features.title': '为日常可靠而设计',
-      'features.subtitle': '完整兼容 KeePass 生态标准，兼顾本地掌控力、多端同步与原生交互体验。',
-      'feat.1.title': '标准 KDBX 无损编辑',
+      'hero.zoomCaption': '桌面端三栏工作区与 Android 移动端界面。',
+      'metrics.platforms.val': '5 端覆盖',
+      'metrics.platforms': 'macOS · Windows · Linux · Android · Chrome',
+      'metrics.cache.val': '本地缓存',
+      'metrics.cache': '断网照常查密码与验证码',
+      'metrics.own.val': '个人掌控',
+      'metrics.own': '标准 KDBX · 零账号零遥测',
+      'metrics.design.val': '现代界面',
+      'metrics.design': '六套液态玻璃深浅主题',
+      'features.kicker': '核心价值',
+      'features.title': '跨平台、本地优先，好看也好用',
+      'features.subtitle': '不绑定云端账号，也不妥协日常手感。',
+      'feat.1.title': '个人密码库，标准无损',
       'feat.1.desc':
-        '支持 KDBX 4.0 / 4.1 嵌套分组、多标签、中文拼音检索与历史版本。保存时保留未知字段、UUID 与自定义图标，无法保证无损往返时阻断写入。',
-      'feat.2.title': '本机与远端同步',
+        '完整读写标准 KDBX 4.0 与 4.1，保留分组、标签、拼音搜索、历史版本与自定义字段，随时迁往其他 KeePass 客户端。',
+      'feat.2.title': '本地优先，断网照常可用',
       'feat.2.desc':
-        '同一面板管理本机 .kdbx、WebDAV 与 Dropbox。全程强制 HTTPS 与冲突校验（ETag / rev），断网时自动回退至加密只读缓存。',
-      'feat.3.title': '硬件快速解锁',
-      'feat.3.desc':
-        '支持 XML v1/v2、二进制与 SHA-256 密钥文件及 .keyx 生成。接入 Touch ID、Android Keystore 生物识别与 Windows Hello / TPM。',
-      'feat.4.title': '自动填充与通行密钥',
+        '统一管理本机、WebDAV 与 Dropbox，自动防覆盖。远端库在本地保留加密只读缓存，断网也能查密码和看验证码。',
+      'feat.3.title': '液态玻璃，久看清爽',
+      'feat.3.desc': '六套深浅液态玻璃配色、标准材质与四套图标包，桌面与手机保持同一套秩序。',
+      'feat.4.title': '独立 TOTP 视图与密码生成',
       'feat.4.desc':
-        'Chrome 扩展通过 Rust/WASM Noise 本地加密配对并支持 WebAuthn 通行密钥；Android 集成 AutofillService 与 CredentialProviderService（Android 14+）。',
-      'feat.5.title': 'TOTP 与密码生成',
+        '侧边栏集中实时刷码、常用置顶与临期提醒，支持扫码即录和解锁直达。内置随机密码与易记短语生成。',
+      'feat.5.title': '快速解锁与桌面后台秒开',
       'feat.5.desc':
-        '兼容 RFC 6238 otpauth:// 与 KeePassXC otp 字段，支持屏幕、图片及网页扫码绑定；内置 CSPRNG 随机密码与易记短语生成器。',
-      'feat.6.title': '液态玻璃多主题',
-      'feat.6.desc':
-        '六套液态玻璃配色覆盖浅色与深色模式，提供标准材质与四套图标包切换，兼顾高对比度与跨端统一视觉节奏。',
+        '支持生物识别、系统钥匙串与密钥文件。桌面关窗后保持低内存解锁，从托盘或 Dock 点击即刻恢复。',
+      'feat.6.title': '自动填充与通行密钥',
+      'feat.6.desc': 'Chrome 扩展本地加密配对填充，Android 集成系统自动填充与通行密钥服务。',
       'showcase.kicker': '界面预览',
       'showcase.title': '通透秩序，一目了然',
-      'showcase.subtitle': '从桌面三栏工作区到移动端单手操作，围绕高频读取与安全编辑打磨细节。',
+      'showcase.subtitle': '点击截图可放大查看细节。',
+      'showcase.zoomHint': '放大查看',
       'showcase.tab.themes': '液态玻璃主题',
-      'showcase.tab.workflow': '高频安全工作流',
+      'showcase.tab.totp': '独立 TOTP 视图',
+      'showcase.tab.workflow': '核心工作流',
       'showcase.tab.mobile': 'Android 移动端',
       'showcase.alt.themes': 'Keeva 六套液态玻璃主题预览',
-      'showcase.alt.workflow': '硬件快速解锁、远端密码库浏览与密码生成器界面',
+      'showcase.alt.totp': 'Keeva 独立 TOTP 验证码视图预览',
+      'showcase.alt.workflow': '快速解锁、远端密码库浏览与密码生成器界面',
       'showcase.alt.mobile': 'Keeva Android 移动端界面预览',
-      'showcase.cap.themes':
-        '六套液态玻璃配色主题覆盖浅色与深色模式，并支持标准材质与四套图标包切换。',
-      'showcase.cap.workflow':
-        '硬件快速解锁与密钥文件、本机 / WebDAV / Dropbox 统一密码库浏览，以及内置 CSPRNG 密码生成器。',
-      'showcase.cap.mobile':
-        '响应式 Android 移动端界面，支持生物识别快速解锁、TOTP 验证码与通行密钥摘要。',
-      'security.kicker': '安全设计',
-      'security.title': '安全是架构前提，不是附加功能',
-      'security.subtitle': '每一次写入、解锁与回调都由 Rust 状态机强制校验，避免竞态与静默覆写。',
-      'sec.1.title': '写前核验，写后读回',
-      'sec.1.desc':
-        '保存前校验来源身份与内容哈希以阻断外部覆写；完成原子替换与刷盘后，Rust 重新读回并解密通过才报告成功，不确定结果触发核对而非盲目重试。',
-      'sec.2.title': '零残留内存清零',
-      'sec.2.desc':
-        '手动锁定、切库、空闲超时、系统锁屏或退出时，通过 Zeroizing 清零内存草稿与已解码秘密，并递增 epoch 与 generation 丢弃过期回调。',
-      'sec.3.title': '防截屏与剪贴板所有权',
-      'sec.3.desc':
-        '敏感剪贴板写入附带所有权令牌，定时清除只删除 Keeva 写入的内容；各端开启系统级防截屏与安全输入保护，阻止屏幕捕获。',
-      'sec.4.title': '零遥测、零追踪',
-      'sec.4.desc':
-        'Keeva 不包含任何遥测上报或第三方统计。诊断日志默认关闭，仅写本地文件，并按白名单对所有输出字段严格脱敏。',
-      'arch.kicker': '清晰分层',
-      'arch.title': '一套核心，四端原生',
-      'arch.subtitle': '依赖严格单向流动。核心业务不碰平台 API，原生宿主不持有密码库状态。',
-      'arch.ui.name': 'Flutter UI 呈现层',
-      'arch.ui.desc': '负责页面、导航与未提交输入，不包含业务规则或网络请求',
-      'arch.facade.name': 'Rust 门面与共享 HTTPS 层',
-      'arch.facade.desc': '唯一 FRB 绑定出口，后台线程经系统证书校验访问 WebDAV 与 Dropbox',
-      'arch.core.name': 'Rust 核心引擎',
-      'arch.core.desc': 'KDBX 4.0 / 4.1 编解码、业务规则、会话状态机与 epoch 撤销',
-      'arch.platform.name': '平台契约层',
-      'arch.platform.desc': '无状态原子能力与跨端合约测试，约束各端行为一致',
-      'arch.note': '全部远端密码库请求仅在 Rust 后台线程执行，URL、OAuth 令牌与密文缓冲区不跨越 Dart FFI。',
+      'showcase.cap.themes': '六套液态玻璃深浅配色，支持标准材质与四套图标包。',
+      'showcase.cap.totp': '桌面与移动端实时批量刷码、常用置顶与临期提醒。',
+      'showcase.cap.workflow': '快速解锁与密钥文件、远端库浏览与密码生成器。',
+      'showcase.cap.mobile': '生物识别解锁、条目详情与移动端列表。',
+      'whatsNew.kicker': 'v1.1.0',
+      'whatsNew.title': 'v1.1.0 更新重点',
+      'whatsNew.link': '完整更新日志',
+      'whatsNew.1.title': 'Linux 桌面端',
+      'whatsNew.1.desc': '支持钥匙串、屏幕扫码与 Chrome 填充，提供 .deb 和 .tar.gz。',
+      'whatsNew.2.title': '独立 TOTP 视图',
+      'whatsNew.2.desc': '实时批量刷码、置顶与临期提醒，可设为解锁后默认首页。',
+      'whatsNew.3.title': '后台保持解锁',
+      'whatsNew.3.desc': '桌面关窗低内存驻留，从托盘或 Dock 秒开，启动无闪屏。',
+      'whatsNew.4.title': '图标与兼容性',
+      'whatsNew.4.desc': '单色雕塑感 K 图标、居中库选择器，兼容至 Android 12。',
+      'security.kicker': '隐私与安全',
+      'security.title': '保存有核验，锁定即清理',
+      'security.subtitle': '不建后端、不传遥测，把控制权留在你的设备上。',
+      'sec.1.title': '防覆盖与写后核验',
+      'sec.1.desc': '保存前检查外部修改并保留草稿，写入后重新读回解密确认成功。',
+      'sec.2.title': '锁定即清理内存',
+      'sec.2.desc': '锁定、切库、锁屏、睡眠或退出时清理敏感数据并取消过期任务。',
+      'sec.3.title': '剪贴板与防截屏',
+      'sec.3.desc': '敏感复制内容定时清除，不误删后续剪贴板，支持平台开启防截屏保护。',
+      'sec.4.title': '零遥测、无服务器',
+      'sec.4.desc': '无账号、无统计上报、无开发者后端。可选诊断日志默认关闭且仅存本地。',
+      'sec.tech.pre': '技术架构与源码构建请见 ',
+      'sec.tech.link': '技术文档',
+      'sec.tech.post': '。',
       'dl.kicker': '获取 Keeva',
       'dl.title': '选择你的平台',
-      'dl.subtitle': '开源免费，安装包由 GitHub Actions 自动构建并附带 SHA-256 校验清单。',
+      'dl.subtitle': '开源免费，安装包附带 SHA-256 校验清单。',
       'dl.pill': 'GitHub Releases',
       'dl.pillLatest': '最新版本 {tag}',
-      'dl.recommended': '推荐',
-      'dl.macos.req': 'Apple 芯片 arm64 · macOS 15.0+',
+      'dl.changelog': '更新日志',
+      'dl.recommended': '当前系统',
+      'dl.macos.req': 'Apple 芯片 · macOS 15+',
       'dl.macos.btn': '下载 DMG',
-      'dl.windows.req': 'x64 · Windows 11 22H2+',
+      'dl.windows.req': 'Windows 11 (x64)',
       'dl.windows.btn': '下载安装包',
-      'dl.android.req': 'arm64-v8a · Android 12 / API 31+',
+      'dl.linux.req': 'Linux (x64) · .deb / .tar.gz',
+      'dl.linux.debBtn': '下载 .deb',
+      'dl.linux.tarBtn': '下载 .tar.gz',
+      'dl.android.req': 'Android 12+ (arm64)',
       'dl.android.btn': '下载 APK',
       'dl.chrome.name': 'Chrome 扩展',
-      'dl.chrome.req': '桌面版 Chrome · 本地 Noise 桥接',
+      'dl.chrome.req': 'Chrome 桌面浏览器',
       'dl.chrome.btn': '下载 ZIP',
-      'dl.note.pre': '下载后请使用发布页的 ',
-      'dl.note.post':
-        ' 核对文件完整性。Chrome 扩展解压后在 chrome://extensions 开启开发者模式并选择“加载已解压的扩展程序”，本地桥接需在同一台电脑安装 Keeva 桌面版。',
-      'footer.copy': 'Keeva · 源代码采用 Apache-2.0 许可证开源',
+      'dl.note.pre': '下载后请用发布页的 ',
+      'dl.note.post': ' 校验完整性。Chrome 扩展解压后在 chrome://extensions 加载，本地配对需安装 Keeva 桌面版。',
+      'footer.copy': 'Keeva · Apache-2.0 开源',
+      'footer.changelog': '更新日志',
+      'footer.techDocs': '技术文档',
       'footer.privacy': '隐私政策',
       'footer.security': '安全报告',
       'footer.license': '许可证',
@@ -121,119 +133,130 @@
       'aria.langSwitch': 'Switch to English',
     },
     en: {
-      'meta.title': 'Keeva · Local-first Cross-Platform KeePass Password Manager',
+      'meta.title': 'Keeva · Cross-Platform, Local-First KeePass Password Manager',
       'meta.description':
-        'Keeva is a local-first, cross-platform KeePass KDBX 4.0 / 4.1 password manager powered by a zero-unsafe Rust core and Flutter UI for macOS, Windows, Android, and Chrome.',
+        'A cross-platform, local-first KeePass password manager with offline cache, Liquid Glass themes, and a dedicated TOTP view across macOS, Windows, Linux, Android, and Chrome.',
       'a11y.skip': 'Skip to content',
+      'a11y.zoomPreview': 'Zoom preview image',
+      'a11y.closePreview': 'Close preview',
       'nav.features': 'Features',
       'nav.showcase': 'Preview',
       'nav.security': 'Security',
-      'nav.architecture': 'Architecture',
       'nav.download': 'Download',
       'nav.cta': 'Download',
-      'hero.eyebrow': 'KDBX 4.0 & 4.1 · Rust Core · Apache-2.0',
+      'hero.pill.text': 'Linux desktop and dedicated TOTP view',
       'hero.title': 'Your vault, entirely yours.',
       'hero.lead':
-        'A local-first, cross-platform KeePass KDBX 4.0 and 4.1 password manager. One zero-unsafe Rust core with a Liquid Glass Flutter interface across macOS, Windows, Android, and Chrome.',
+        'A cross-platform, local-first KeePass password manager built for daily clarity.',
       'hero.cta.download': 'Download Keeva',
-      'hero.cta.github': 'View on GitHub',
+      'hero.cta.github': 'GitHub',
       'hero.cta.os.macos': 'Download for macOS',
       'hero.cta.os.windows': 'Download for Windows',
+      'hero.cta.os.linux': 'Download for Linux',
       'hero.cta.os.android': 'Download for Android',
-      'hero.plat.macos': 'macOS 15+',
-      'hero.plat.windows': 'Windows 11',
-      'hero.plat.android': 'Android 12+',
-      'hero.plat.chrome': 'Chrome Extension',
       'hero.imgLightAlt': 'Keeva light mode desktop and Android interface',
       'hero.imgDarkAlt': 'Keeva dark mode desktop and Android interface',
-      'features.kicker': 'Capabilities',
-      'features.title': 'Built for daily reliability',
-      'features.subtitle':
-        'Full compatibility with the KeePass standard, combining local ownership, remote sync, and native ergonomics.',
-      'feat.1.title': 'Lossless KDBX 4.0 & 4.1',
+      'hero.zoomCaption': 'Three-pane desktop workspace and Android interface.',
+      'metrics.platforms.val': '5 platforms',
+      'metrics.platforms': 'macOS · Windows · Linux · Android · Chrome',
+      'metrics.cache.val': 'Offline cache',
+      'metrics.cache': 'Vaults & codes ready offline',
+      'metrics.own.val': 'You own it',
+      'metrics.own': 'Standard KDBX · zero telemetry',
+      'metrics.design.val': 'Modern UI',
+      'metrics.design': 'Six light & dark glass themes',
+      'features.kicker': 'Core value',
+      'features.title': 'Cross-platform, local-first, calm to use',
+      'features.subtitle': 'No account lock-in, no clutter.',
+      'feat.1.title': 'Personal vaults, standard and lossless',
       'feat.1.desc':
-        'Nested groups, multi-tag filters, Pinyin search, and entry version history. Unknown fields, UUIDs, and custom icons are preserved, blocking writes if lossless round-trip cannot be guaranteed.',
-      'feat.2.title': 'Local, WebDAV & Dropbox',
+        'Read and save KDBX 4.0 and 4.1 files with groups, tags, Pinyin search, version history, and custom fields intact.',
+      'feat.2.title': 'Local-first, ready offline',
       'feat.2.desc':
-        'Browse local .kdbx files alongside WebDAV and Dropbox in one picker. Strict HTTPS and conflict checks (ETag / rev), with encrypted read-only offline caching.',
-      'feat.3.title': 'Hardware Quick Unlock',
+        'Browse local files, WebDAV, and Dropbox with conflict checks. Verified remote vaults keep an encrypted read-only cache for offline use.',
+      'feat.3.title': 'Liquid Glass, easy on the eyes',
       'feat.3.desc':
-        'Supports XML v1/v2, binary, and SHA-256 keyfiles plus .keyx generation. Integrates Touch ID, Android Keystore biometrics, and Windows Hello / TPM.',
-      'feat.4.title': 'Autofill & Passkeys',
+        'Six light and dark Liquid Glass palettes, standard material, and four icon packs across desktop and mobile.',
+      'feat.4.title': 'Dedicated TOTP view and generator',
       'feat.4.desc':
-        'The Chrome extension pairs locally over Rust/WASM Noise encryption with WebAuthn passkey support. Android integrates AutofillService and CredentialProviderService (Android 14+).',
-      'feat.5.title': 'TOTP & Generator',
+        'Live batch codes, pinned favorites, expiry warnings, quick QR setup, and optional unlock landing. Includes password and passphrase generation.',
+      'feat.5.title': 'Quick unlock and instant resume',
       'feat.5.desc':
-        'Parses RFC 6238 otpauth:// URIs and KeePassXC otp fields via screen, image, or webpage QR scan, alongside a built-in CSPRNG password and passphrase generator.',
-      'feat.6.title': 'Liquid Glass Design',
+        'Use biometrics, system keyrings, or keyfiles. Closing the desktop window keeps your vault unlocked with low memory and restores from the tray or Dock.',
+      'feat.6.title': 'Autofill and passkeys',
       'feat.6.desc':
-        'Six Liquid Glass color palettes across light and dark modes, with selectable standard material and four icon packs built for clarity and contrast.',
+        'Local encrypted pairing for Chrome autofill and passkeys, plus Android Autofill and Credential Provider.',
       'showcase.kicker': 'Preview',
       'showcase.title': 'Calm clarity, every screen',
-      'showcase.subtitle':
-        'From the three-pane desktop workspace to one-handed mobile lookup, crafted around fast reading and safe editing.',
+      'showcase.subtitle': 'Click any preview to zoom in.',
+      'showcase.zoomHint': 'Zoom',
       'showcase.tab.themes': 'Liquid Glass Themes',
+      'showcase.tab.totp': 'TOTP Authenticator',
       'showcase.tab.workflow': 'Core Workflows',
       'showcase.tab.mobile': 'Android Mobile',
-      'showcase.alt.themes': 'Keeva six Liquid Glass themes showcase',
+      'showcase.alt.themes': 'Keeva six Liquid Glass themes preview',
+      'showcase.alt.totp': 'Keeva dedicated TOTP authenticator view preview',
       'showcase.alt.workflow': 'Quick unlock, remote vault browser, and password generator views',
-      'showcase.alt.mobile': 'Keeva Android mobile interface showcase',
+      'showcase.alt.mobile': 'Keeva Android mobile interface preview',
       'showcase.cap.themes':
-        'Six Liquid Glass color palettes across light and dark modes, with standard material and four icon packs.',
-      'showcase.cap.workflow':
-        'Hardware quick unlock with keyfiles, unified local, WebDAV, and Dropbox browsing, and the built-in CSPRNG password generator.',
-      'showcase.cap.mobile':
-        'Responsive Android interface with biometric quick unlock, TOTP codes, and passkey summaries.',
-      'security.kicker': 'Security',
-      'security.title': 'Security is the foundation, not a layer',
-      'security.subtitle':
-        'Every write, unlock, and callback is enforced by the Rust state machine to prevent races and silent overwrites.',
-      'sec.1.title': 'Verified Atomic Writes',
+        'Six light and dark Liquid Glass palettes with standard material and four icon packs.',
+      'showcase.cap.totp': 'Live batch codes, pinned favorites, and expiry warnings on desktop and mobile.',
+      'showcase.cap.workflow': 'Quick unlock with keyfiles, remote vault browser, and password generator.',
+      'showcase.cap.mobile': 'Biometric unlock, entry detail, and mobile vault list.',
+      'whatsNew.kicker': 'v1.1.0',
+      'whatsNew.title': "What's new in v1.1.0",
+      'whatsNew.link': 'Full changelog',
+      'whatsNew.1.title': 'Linux desktop',
+      'whatsNew.1.desc': 'System keyring, screen QR scan, Chrome autofill, .deb and .tar.gz.',
+      'whatsNew.2.title': 'Dedicated TOTP view',
+      'whatsNew.2.desc': 'Live batch codes, pins, expiry warnings, and optional unlock landing.',
+      'whatsNew.3.title': 'Background keep-unlocked',
+      'whatsNew.3.desc': 'Low-memory desktop residency, instant tray resume, flicker-free start.',
+      'whatsNew.4.title': 'Icon and compatibility',
+      'whatsNew.4.desc': 'Monochrome K icon, centered vault switcher, Android 12+ support.',
+      'security.kicker': 'Privacy & Safety',
+      'security.title': 'Verified saves, clean locks',
+      'security.subtitle': 'No backend, no tracking. Control stays on your device.',
+      'sec.1.title': 'Conflict checks and read-back',
       'sec.1.desc':
-        'Checks source identity and content hash before saving. After atomic replace and flush, Rust reads back and decrypts the vault before confirming success. Uncertain outcomes trigger verification instead of blind retries.',
-      'sec.2.title': 'Instant Zeroize & Revocation',
+        'Checks for external edits before saving and decrypts the file back to confirm success.',
+      'sec.2.title': 'Memory cleared on lock',
       'sec.2.desc':
-        'Locking, switching vaults, screen lock, sleep, or shutdown zeroizes drafts and decoded secrets via Zeroizing while incrementing epoch and generation to drop stale callbacks.',
-      'sec.3.title': 'Capture & Clipboard Defense',
+        'Locking, switching vaults, sleep, or quitting clears drafts and cancels stale tasks.',
+      'sec.3.title': 'Clipboard and screen defense',
       'sec.3.desc':
-        'Sensitive clipboard writes carry ownership tokens so timed clears only remove Keeva entries. Each OS enables native capture protection and secure input guards.',
-      'sec.4.title': 'Zero Telemetry',
+        'Sensitive clipboard items clear on a timer without erasing later copies. Supported systems block capture.',
+      'sec.4.title': 'Zero telemetry, no servers',
       'sec.4.desc':
-        'Keeva sends no telemetry or analytics. Diagnostic logs stay off by default, write only to local files, and redact every field outside an explicit allowlist.',
-      'arch.kicker': 'Architecture',
-      'arch.title': 'One core, four native hosts',
-      'arch.subtitle':
-        'Dependencies flow strictly in one direction. Core logic never calls OS APIs, and native hosts never own vault state.',
-      'arch.ui.name': 'Flutter UI Layer',
-      'arch.ui.desc': 'Owns presentation, navigation, and unsubmitted input with zero business or HTTP logic',
-      'arch.facade.name': 'Rust Facade & Shared HTTPS',
-      'arch.facade.desc': 'Single FRB boundary running WebDAV and Dropbox requests with OS TLS verification',
-      'arch.core.name': 'Rust Core Engine',
-      'arch.core.desc': 'KDBX 4.0 / 4.1 codec, business rules, session state machines, and epoch revocation',
-      'arch.platform.name': 'Platform Contract',
-      'arch.platform.desc': 'Stateless atomic capabilities verified by cross-platform contract tests',
-      'arch.note':
-        'All remote vault HTTPS traffic runs on Rust background workers. URLs, OAuth tokens, and secret buffers never cross Dart FFI.',
+        'No accounts, no tracking, no developer backend. Optional diagnostic logs stay off and local.',
+      'sec.tech.pre': 'For architecture and source builds, read the ',
+      'sec.tech.link': 'technical docs',
+      'sec.tech.post': '.',
       'dl.kicker': 'Get Keeva',
       'dl.title': 'Choose your platform',
-      'dl.subtitle':
-        'Free and open source. Releases are built by GitHub Actions with SHA-256 verification checksums.',
+      'dl.subtitle': 'Free and open source, with SHA-256 verification checksums.',
       'dl.pill': 'GitHub Releases',
       'dl.pillLatest': 'Latest {tag}',
-      'dl.recommended': 'Recommended',
-      'dl.macos.req': 'Apple Silicon arm64 · macOS 15.0+',
+      'dl.changelog': 'Changelog',
+      'dl.recommended': 'Your OS',
+      'dl.macos.req': 'Apple Silicon · macOS 15+',
       'dl.macos.btn': 'Download DMG',
-      'dl.windows.req': 'x64 · Windows 11 22H2+',
+      'dl.windows.req': 'Windows 11 (x64)',
       'dl.windows.btn': 'Download Installer',
-      'dl.android.req': 'arm64-v8a · Android 12 / API 31+',
+      'dl.linux.req': 'Linux (x64) · .deb / .tar.gz',
+      'dl.linux.debBtn': 'Download .deb',
+      'dl.linux.tarBtn': 'Download .tar.gz',
+      'dl.android.req': 'Android 12+ (arm64)',
       'dl.android.btn': 'Download APK',
       'dl.chrome.name': 'Chrome Extension',
-      'dl.chrome.req': 'Chrome Desktop · Local Noise Bridge',
+      'dl.chrome.req': 'Chrome Desktop browser',
       'dl.chrome.btn': 'Download ZIP',
       'dl.note.pre': 'Verify downloads against ',
       'dl.note.post':
-        ' on the release page. Extract the Chrome extension ZIP and load it unpacked in chrome://extensions with Developer mode enabled. The local bridge requires Keeva desktop on the same computer.',
-      'footer.copy': 'Keeva · Source code licensed under Apache-2.0',
+        '. Load the extracted Chrome extension in chrome://extensions; local pairing requires Keeva desktop.',
+      'footer.copy': 'Keeva · Apache-2.0 open source',
+      'footer.changelog': 'Changelog',
+      'footer.techDocs': 'Technical Docs',
       'footer.privacy': 'Privacy Policy',
       'footer.security': 'Security',
       'footer.license': 'License',
@@ -247,11 +270,23 @@
   var root = document.documentElement;
   var langToggle = document.getElementById('lang-toggle');
   var themeToggle = document.getElementById('theme-toggle');
+  var heroReleasePill = document.getElementById('hero-release-pill');
+  var heroReleaseTag = document.getElementById('hero-release-tag');
   var releasePill = document.getElementById('release-pill');
   var releasePillText = document.getElementById('release-pill-text');
   var heroDownloadBtn = document.getElementById('hero-download-btn');
   var heroDownloadLabel = document.getElementById('hero-download-label');
   var checksumsLink = document.getElementById('checksums-link');
+  var techDocsLink = document.getElementById('tech-docs-link');
+  var footerTechDocs = document.getElementById('footer-tech-docs');
+  var siteHeader = document.querySelector('.site-header');
+  var showcaseTabs = document.getElementById('showcase-tabs');
+  var tabIndicator = document.getElementById('tab-indicator');
+  var showcaseStage = document.getElementById('showcase-stage');
+  var lightbox = document.getElementById('lightbox');
+  var lightboxImg = document.getElementById('lightbox-img');
+  var lightboxCaption = document.getElementById('lightbox-caption');
+  var lightboxClose = document.getElementById('lightbox-close');
 
   var state = {
     lang: root.dataset.lang === 'en' ? 'en' : 'zh',
@@ -272,9 +307,25 @@
     } catch (_) {}
     var combined = (platform + ' ' + ua).toLowerCase();
     if (combined.indexOf('android') !== -1) return 'android';
+    if (
+      combined.indexOf('iphone') !== -1 ||
+      combined.indexOf('ipad') !== -1 ||
+      combined.indexOf('ipod') !== -1
+    ) {
+      return null;
+    }
     if (combined.indexOf('mac') !== -1) return 'macos';
     if (combined.indexOf('win') !== -1) return 'windows';
+    if (combined.indexOf('linux') !== -1 && combined.indexOf('cros') === -1) return 'linux';
     return null;
+  }
+
+  function formatSize(bytes) {
+    if (typeof bytes !== 'number' || !isFinite(bytes) || bytes <= 0) return '';
+    if (bytes >= 1024 * 1024) {
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
   }
 
   function t(key) {
@@ -290,6 +341,9 @@
   }
 
   function updateReleasePill() {
+    if (heroReleaseTag && state.latestTag) {
+      heroReleaseTag.textContent = state.latestTag;
+    }
     if (!releasePillText) return;
     if (state.latestTag) {
       releasePillText.textContent = t('dl.pillLatest').replace('{tag}', state.latestTag);
@@ -302,8 +356,9 @@
     if (!heroDownloadBtn || !heroDownloadLabel) return;
     var osKey = state.os ? 'hero.cta.os.' + state.os : 'hero.cta.download';
     heroDownloadLabel.textContent = t(osKey);
-    if (state.os && state.assets[state.os]) {
-      heroDownloadBtn.href = state.assets[state.os].url;
+    var assetKey = state.os === 'linux' ? 'linuxDeb' : state.os;
+    if (assetKey && state.assets[assetKey]) {
+      heroDownloadBtn.href = state.assets[assetKey].url;
       heroDownloadBtn.setAttribute('target', '_blank');
       heroDownloadBtn.setAttribute('rel', 'noopener noreferrer');
     } else {
@@ -342,6 +397,19 @@
       }
     }
 
+    var ariaNodes = document.querySelectorAll('[data-i18n-aria-label]');
+    for (var k = 0; k < ariaNodes.length; k++) {
+      var target = ariaNodes[k];
+      var ariaKey = target.getAttribute('data-i18n-aria-label');
+      if (ariaKey) {
+        target.setAttribute('aria-label', t(ariaKey));
+      }
+    }
+
+    var docsUrl = TECH_DOCS_URL[state.lang] || TECH_DOCS_URL.zh;
+    if (techDocsLink) techDocsLink.href = docsUrl;
+    if (footerTechDocs) footerTechDocs.href = docsUrl;
+
     if (langToggle) {
       langToggle.textContent = state.lang === 'zh' ? 'EN' : '中文';
       langToggle.setAttribute('aria-label', t('aria.langSwitch'));
@@ -350,6 +418,7 @@
     updateThemeButton();
     updateReleasePill();
     updateHeroDownload();
+    syncTabIndicator(true);
   }
 
   function setTheme(theme, persist) {
@@ -405,27 +474,111 @@
     }
   }
 
-  // Accessible Showcase Tabs
+  // Accessible Showcase Tabs with sliding indicator & height-stable directional switch
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab-btn[data-tab]'));
   var panels = {
     themes: document.getElementById('panel-themes'),
+    totp: document.getElementById('panel-totp'),
     workflow: document.getElementById('panel-workflow'),
     mobile: document.getElementById('panel-mobile'),
   };
+  var activeTabIndex = Math.max(
+    0,
+    tabs.findIndex(function (tab) {
+      return tab.getAttribute('aria-selected') === 'true';
+    })
+  );
+  var stageResetTimer = null;
+
+  function syncTabIndicator(instant) {
+    if (!showcaseTabs || !tabIndicator || !tabs.length) return;
+    var activeTab = tabs[activeTabIndex] || tabs[0];
+    if (!activeTab) return;
+    var width = activeTab.offsetWidth;
+    var height = activeTab.offsetHeight;
+    if (!width || !height) return;
+    var x = activeTab.offsetLeft;
+    var y = activeTab.offsetTop;
+
+    showcaseTabs.classList.add('has-indicator');
+    if (instant) {
+      tabIndicator.classList.add('is-instant');
+    } else {
+      tabIndicator.classList.remove('is-instant');
+    }
+    tabIndicator.style.width = width + 'px';
+    tabIndicator.style.height = height + 'px';
+    tabIndicator.style.transform = 'translate3d(' + x + 'px, ' + y + 'px, 0)';
+    tabIndicator.classList.add('is-ready');
+
+    if (instant) {
+      // Flush style before re-enabling transitions for subsequent clicks.
+      void tabIndicator.offsetWidth;
+      tabIndicator.classList.remove('is-instant');
+    }
+  }
 
   function selectTab(targetName, focusTab) {
+    var nextIndex = tabs.findIndex(function (tab) {
+      return tab.getAttribute('data-tab') === targetName;
+    });
+    if (nextIndex === -1) return;
+    var prevIndex = activeTabIndex;
+    var dir = nextIndex > prevIndex ? 'next' : 'prev';
+    activeTabIndex = nextIndex;
+
+    var fromHeight = showcaseStage ? showcaseStage.offsetHeight : 0;
+    if (showcaseStage && fromHeight && nextIndex !== prevIndex) {
+      if (stageResetTimer) {
+        clearTimeout(stageResetTimer);
+        stageResetTimer = null;
+      }
+      showcaseStage.style.height = fromHeight + 'px';
+    }
+
     for (var i = 0; i < tabs.length; i++) {
       var tab = tabs[i];
-      var active = tab.getAttribute('data-tab') === targetName;
+      var active = i === nextIndex;
       tab.setAttribute('aria-selected', String(active));
       tab.setAttribute('tabindex', active ? '0' : '-1');
       if (active && focusTab) {
         tab.focus();
       }
     }
+
     for (var key in panels) {
       if (Object.prototype.hasOwnProperty.call(panels, key) && panels[key]) {
-        panels[key].hidden = key !== targetName;
+        var panel = panels[key];
+        var show = key === targetName;
+        if (show) {
+          if (nextIndex !== prevIndex) {
+            panel.setAttribute('data-dir', dir);
+          } else {
+            panel.removeAttribute('data-dir');
+          }
+          panel.hidden = false;
+        } else {
+          panel.hidden = true;
+          panel.removeAttribute('data-dir');
+        }
+      }
+    }
+
+    syncTabIndicator(false);
+
+    if (showcaseStage && fromHeight && nextIndex !== prevIndex) {
+      var activePanel = panels[targetName];
+      var toHeight = activePanel ? activePanel.offsetHeight : 0;
+      if (toHeight) {
+        window.requestAnimationFrame(function () {
+          showcaseStage.style.height = toHeight + 'px';
+          stageResetTimer = setTimeout(function () {
+            showcaseStage.style.height = '';
+            stageResetTimer = null;
+          }, 280);
+        });
+      } else {
+        showcaseStage.style.height = '';
       }
     }
   }
@@ -445,6 +598,116 @@
       selectTab(tabs[nextIndex].getAttribute('data-tab'), true);
     });
   });
+
+  var resizeRaf = null;
+  window.addEventListener(
+    'resize',
+    function () {
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
+      resizeRaf = window.requestAnimationFrame(function () {
+        resizeRaf = null;
+        syncTabIndicator(true);
+      });
+    },
+    { passive: true }
+  );
+
+  // Subtle header elevation after scrolling past top edge
+  if (siteHeader) {
+    var syncHeaderScroll = function () {
+      siteHeader.classList.toggle('is-scrolled', (window.scrollY || 0) > 12);
+    };
+    window.addEventListener('scroll', syncHeaderScroll, { passive: true });
+    syncHeaderScroll();
+  }
+
+  // Preload hidden showcase tab images on idle so switching feels instant
+  function preloadShowcaseAssets() {
+    var srcs = [
+      './assets/totp-showcase.webp',
+      './assets/features-workflow.webp',
+      './assets/mobile-showcase.webp',
+    ];
+    srcs.forEach(function (src) {
+      var img = new Image();
+      img.decoding = 'async';
+      img.src = src;
+    });
+  }
+
+  if (window.requestIdleCallback) {
+    window.requestIdleCallback(preloadShowcaseAssets, { timeout: 1500 });
+  } else {
+    setTimeout(preloadShowcaseAssets, 600);
+  }
+
+  // Subtle click-to-zoom screenshot lightbox
+  if (lightbox && lightboxImg && lightbox.showModal) {
+    var triggers = Array.prototype.slice.call(document.querySelectorAll('.zoom-trigger'));
+    triggers.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var imgs = Array.prototype.slice.call(btn.querySelectorAll('img'));
+        var chosen = imgs.find(function (img) {
+          return window.getComputedStyle(img).display !== 'none';
+        }) || imgs[0];
+        if (!chosen) return;
+        lightboxImg.src = chosen.currentSrc || chosen.getAttribute('src') || '';
+        lightboxImg.alt = chosen.getAttribute('alt') || '';
+        var capKey = btn.getAttribute('data-zoom-caption-key');
+        if (lightboxCaption) {
+          lightboxCaption.textContent = capKey ? t(capKey) : '';
+        }
+        lightbox.showModal();
+      });
+    });
+
+    if (lightboxClose) {
+      lightboxClose.addEventListener('click', function () {
+        lightbox.close();
+      });
+    }
+
+    lightbox.addEventListener('click', function (e) {
+      if (e.target === lightbox) {
+        lightbox.close();
+      }
+    });
+  }
+
+  // Subtle scrollspy for top nav
+  if (window.IntersectionObserver) {
+    var navLinks = Array.prototype.slice.call(document.querySelectorAll('.site-nav .nav-link[data-nav]'));
+    var sections = navLinks
+      .map(function (link) {
+        return document.getElementById(link.getAttribute('data-nav'));
+      })
+      .filter(Boolean);
+
+    var setActiveNav = function (id) {
+      navLinks.forEach(function (link) {
+        if (link.getAttribute('data-nav') === id) {
+          link.setAttribute('aria-current', 'true');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      });
+    };
+
+    var observer = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            setActiveNav(entry.target.id);
+          }
+        });
+      },
+      { rootMargin: '-32% 0px -56% 0px', threshold: 0 }
+    );
+
+    sections.forEach(function (sec) {
+      observer.observe(sec);
+    });
+  }
 
   // Progressive enhancement: fetch latest GitHub Release assets
   function hydrateLatestRelease() {
@@ -469,12 +732,17 @@
         if (releasePill && release.html_url) {
           releasePill.href = release.html_url;
         }
+        if (heroReleasePill && release.html_url) {
+          heroReleasePill.href = release.html_url;
+        }
         updateReleasePill();
 
         var assetList = Array.isArray(release.assets) ? release.assets : [];
         var matchers = {
           macos: /-macos-arm64\.dmg$/,
           windows: /-x64-setup\.exe$/,
+          linuxDeb: /-linux-x64\.deb$/,
+          linuxTar: /-linux-x64\.tar\.gz$/,
           android: /-android-arm64\.apk$/,
           chrome: /-chrome-extension\.zip$/,
         };
@@ -486,19 +754,21 @@
             checksumsLink.href = asset.browser_download_url;
             continue;
           }
-          for (var plat in matchers) {
+          for (var key in matchers) {
             if (
-              Object.prototype.hasOwnProperty.call(matchers, plat) &&
-              matchers[plat].test(asset.name)
+              Object.prototype.hasOwnProperty.call(matchers, key) &&
+              matchers[key].test(asset.name)
             ) {
-              state.assets[plat] = {
+              var sizeLabel = formatSize(asset.size);
+              state.assets[key] = {
                 name: asset.name,
                 url: asset.browser_download_url,
+                size: sizeLabel,
               };
-              var btn = document.querySelector('[data-download="' + plat + '"]');
-              var lbl = document.querySelector('[data-asset-label="' + plat + '"]');
+              var btn = document.querySelector('[data-download="' + key + '"]');
+              var lbl = document.querySelector('[data-asset-label="' + key + '"]');
               if (btn) btn.href = asset.browser_download_url;
-              if (lbl) lbl.textContent = asset.name;
+              if (lbl) lbl.textContent = sizeLabel ? asset.name + ' · ' + sizeLabel : asset.name;
             }
           }
         }
@@ -506,7 +776,6 @@
       })
       .catch(function () {
         clearTimeout(timer);
-        // Keep clean GitHub Releases fallback links silently.
         if (releasePill) {
           releasePill.href = RELEASES_URL;
         }

@@ -317,11 +317,78 @@ const _orderedShowcaseEntries = [
   1, 0, 5, 2, 6, 4, 3,
 ];
 
+const _totpShowcaseEntries = [
+  BrowseEntryView(
+    id: 'github',
+    iconId: 30,
+    title: 'GitHub',
+    username: 'alex@dev.example',
+    groupId: 'dev',
+    groupName: '开发',
+    modifiedAt: 1794355200,
+    favorite: true,
+    recycled: false,
+    safeNote: false,
+    titleSection: 'G',
+    glyph: EntryGlyphKindView.terminal,
+    toneSlot: 0,
+    removeMenu: RemoveMenuKindView.moveToRecycle,
+  ),
+  BrowseEntryView(
+    id: 'cloudflare',
+    iconId: 0,
+    title: 'Cloudflare 控制台',
+    username: 'ops@atlas.example',
+    groupId: 'infra',
+    groupName: '基础设施',
+    modifiedAt: 1794268800,
+    favorite: true,
+    recycled: false,
+    safeNote: false,
+    titleSection: 'C',
+    glyph: EntryGlyphKindView.key,
+    toneSlot: 1,
+    removeMenu: RemoveMenuKindView.moveToRecycle,
+  ),
+  BrowseEntryView(
+    id: 'aws-console',
+    iconId: 23,
+    title: 'AWS 控制台',
+    username: 'admin@cloud.example',
+    groupId: 'infra',
+    groupName: '基础设施',
+    modifiedAt: 1794182400,
+    favorite: false,
+    recycled: false,
+    safeNote: false,
+    titleSection: 'A',
+    glyph: EntryGlyphKindView.terminal,
+    toneSlot: 2,
+    removeMenu: RemoveMenuKindView.moveToRecycle,
+  ),
+  BrowseEntryView(
+    id: 'npm-registry',
+    iconId: 19,
+    title: 'npm Registry',
+    groupId: 'dev',
+    groupName: '开发',
+    modifiedAt: 1794096000,
+    favorite: false,
+    recycled: false,
+    safeNote: false,
+    titleSection: 'N',
+    glyph: EntryGlyphKindView.key,
+    toneSlot: 0,
+    removeMenu: RemoveMenuKindView.moveToRecycle,
+  ),
+];
+
 class _ShowcaseWorkspaceApi extends CredentialsFixture {
   _ShowcaseWorkspaceApi(this._remote);
 
   final _ShowcaseRemoteApi _remote;
   int _genSerial = 0;
+  bool totpMode = false;
 
   @override
   List<ConnectionSummaryView> crateApiRemoteListConnections() =>
@@ -367,12 +434,14 @@ class _ShowcaseWorkspaceApi extends CredentialsFixture {
   @override
   WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) =>
       WorkspaceStartView(
-        totpEntries: 0,
+        totpEntries: _totpShowcaseEntries.length,
         session: 'showcase-session',
         groups: _showcaseGroups,
         recycleGroups: const [],
         tags: const ['开发', '通行密钥', '运维', '团队'],
-        scope: const BrowseScopeView(kind: ScopeKindView.all),
+        scope: totpMode
+            ? const BrowseScopeView(kind: ScopeKindView.totp)
+            : const BrowseScopeView(kind: ScopeKindView.all),
         writeRestriction: null,
         totalEntries: _showcaseEntries.length,
         favoriteEntries: 3,
@@ -386,18 +455,25 @@ class _ShowcaseWorkspaceApi extends CredentialsFixture {
     required BrowseOrderView order,
     required bool descending,
     String? selectedId,
-  }) => BrowsePageView(
-    totpEntries: 0,
-    inRecycle: false,
-    groups: const [],
-    entries: [for (final idx in _orderedShowcaseEntries) _showcaseEntries[idx]],
-    total: _showcaseEntries.length,
-    selectedMatches: selectedId != null,
-    totalEntries: _showcaseEntries.length,
-    favoriteEntries: 3,
-    showSections: true,
-    removeMenu: RemoveMenuKindView.moveToRecycle,
-  );
+  }) {
+    final isTotp = scope.kind == ScopeKindView.totp;
+    final list = isTotp
+        ? _totpShowcaseEntries
+        : [for (final idx in _orderedShowcaseEntries) _showcaseEntries[idx]];
+    return BrowsePageView(
+      totpEntries: _totpShowcaseEntries.length,
+      inRecycle: false,
+      groups: const [],
+      entries: list,
+      total: list.length,
+      selectedMatches:
+          selectedId != null && list.any((e) => e.id == selectedId),
+      totalEntries: _showcaseEntries.length,
+      favoriteEntries: 3,
+      showSections: !isTotp,
+      removeMenu: RemoveMenuKindView.moveToRecycle,
+    );
+  }
 
   @override
   EntryDetailView crateApiWorkspaceWorkspaceEntry({
@@ -432,14 +508,7 @@ class _ShowcaseWorkspaceApi extends CredentialsFixture {
             protected: false,
             value: 'https://github.example',
           ),
-          FieldViewDto(
-            key: 'Notes',
-            role: FieldRoleView.notes,
-            protected: false,
-            value: '已启用通行密钥与两步验证。',
-          ),
         ],
-        notes: '已启用通行密钥与两步验证。',
         tags: ['开发', '通行密钥'],
         passkey: PasskeySummaryView(
           rpId: 'github.example',
@@ -448,6 +517,55 @@ class _ShowcaseWorkspaceApi extends CredentialsFixture {
           credentialId: 'pk-demo-github-01',
         ),
         modifiedAt: 1794355200,
+      );
+    }
+    if (id == 'npm-registry') {
+      return const EntryDetailView(
+        totpOnly: true,
+        id: 'npm-registry',
+        fields: [
+          FieldViewDto(
+            key: 'Title',
+            role: FieldRoleView.title,
+            protected: false,
+            value: 'npm Registry',
+          ),
+        ],
+        tags: ['仅验证码'],
+        modifiedAt: 1794096000,
+      );
+    }
+    if (id == 'aws-console') {
+      return const EntryDetailView(
+        totpOnly: false,
+        id: 'aws-console',
+        fields: [
+          FieldViewDto(
+            key: 'Title',
+            role: FieldRoleView.title,
+            protected: false,
+            value: 'AWS 控制台',
+          ),
+          FieldViewDto(
+            key: 'UserName',
+            role: FieldRoleView.username,
+            protected: false,
+            value: 'admin@cloud.example',
+          ),
+          FieldViewDto(
+            key: 'Password',
+            role: FieldRoleView.password,
+            protected: true,
+          ),
+          FieldViewDto(
+            key: 'URL',
+            role: FieldRoleView.url,
+            protected: false,
+            value: 'https://aws.example',
+          ),
+        ],
+        tags: ['运维'],
+        modifiedAt: 1794182400,
       );
     }
     final row = _showcaseEntries.firstWhere(
@@ -490,20 +608,63 @@ class _ShowcaseWorkspaceApi extends CredentialsFixture {
     );
   }
 
+  TotpCodeView? _totpCodeFor(String id) {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    return switch (id) {
+      'github' => TotpCodeView(
+        digits: 8,
+        period: 30,
+        code: '48291304',
+        validUntilMs: PlatformInt64Util.from(nowMs + 19800),
+      ),
+      'cloudflare' => TotpCodeView(
+        digits: 6,
+        period: 30,
+        code: '917304',
+        validUntilMs: PlatformInt64Util.from(nowMs + 12800),
+      ),
+      'aws-console' => TotpCodeView(
+        digits: 6,
+        period: 30,
+        code: '205841',
+        validUntilMs: PlatformInt64Util.from(nowMs + 3800),
+      ),
+      'npm-registry' => TotpCodeView(
+        digits: 6,
+        period: 30,
+        code: '751028',
+        validUntilMs: PlatformInt64Util.from(nowMs + 24800),
+      ),
+      _ => null,
+    };
+  }
+
   @override
   TotpCodeView? crateApiTotpWorkspaceReadTotp({
     required String session,
     required String id,
-  }) => id == 'github'
-      ? TotpCodeView(
-          digits: 6,
-          period: 30,
-          code: '482619',
-          validUntilMs: PlatformInt64Util.from(
-            DateTime.now().millisecondsSinceEpoch + 19000,
-          ),
-        )
-      : null;
+  }) => totpMode
+      ? _totpCodeFor(id)
+      : (id == 'github'
+            ? TotpCodeView(
+                digits: 6,
+                period: 30,
+                code: '482619',
+                validUntilMs: PlatformInt64Util.from(
+                  DateTime.now().millisecondsSinceEpoch + 19000,
+                ),
+              )
+            : null);
+
+  @override
+  List<EntryTotpCodeView> crateApiTotpWorkspaceReadTotpCodes({
+    required String session,
+    required List<String> ids,
+  }) => [
+    for (final id in ids)
+      if (_totpCodeFor(id) case final code?)
+        EntryTotpCodeView(id: id, code: code),
+  ];
 
   @override
   GeneratorCandidateView crateApiGeneratorGeneratorGenerateRandom({
@@ -613,6 +774,7 @@ void main() {
   setUp(() {
     workspaceApi.resetCredentials();
     workspaceApi.workspaceWriteRestriction = null;
+    workspaceApi.totpMode = false;
     remoteApi.resetShowcaseRemote();
   });
 
@@ -660,7 +822,6 @@ void main() {
         ),
       );
       await tapWorkspace(t, 'entry-github');
-      await t.ensureVisible(workspaceKey('workspace-copy-totp'));
       await t.pumpAndSettle();
       await _capture(t, boundary, name);
       await _unmount(t);
@@ -899,6 +1060,42 @@ void main() {
     await tapRemote(t, 'connection-${_nextcloudWebdav.id}');
     await tapRemote(t, 'remote-entry-/团队');
     await _capture(t, remoteBoundary, 'remote-light');
+    await _unmount(t);
+  });
+
+  testWidgets('独立 TOTP 验证码视图预览（桌面与移动）', (t) async {
+    await t.runAsync(_loadFonts);
+    addTearDown(() {
+      t.binding.defaultBinaryMessenger.setMockStreamHandler(
+        const EventChannel('keeva/ui/events'),
+        null,
+      );
+    });
+    workspaceApi.totpMode = true;
+
+    final desktopBoundary = await mountWorkspace(
+      t,
+      workspaceApi,
+      size: const Size(1280, 800),
+      theme: _appearance(KColorStyle.ocean, Brightness.dark),
+    );
+    await tapWorkspace(t, 'entry-github');
+    await t.pumpAndSettle();
+    await _capture(t, desktopBoundary, 'totp-desktop-dark');
+    await _unmount(t);
+
+    final phoneBoundary = await mountWorkspace(
+      t,
+      workspaceApi,
+      size: const Size(390, 844),
+      inputPlatform: TargetPlatform.android,
+      theme: _appearance(
+        KColorStyle.ocean,
+        Brightness.light,
+        platform: TargetPlatform.android,
+      ),
+    );
+    await _capture(t, phoneBoundary, 'totp-phone-light');
     await _unmount(t);
   });
 }

@@ -6,7 +6,7 @@
     <title>Privacy Policy · Keeva</title>
     <meta
       name="description"
-      content="Privacy Policy for Keeva (tech.taicheng.keeva), a local-first KeePass KDBX 4.0 / 4.1 password manager across Android, macOS, Windows, and Chrome."
+      content="Privacy Policy for Keeva (tech.taicheng.keeva), a local-first KeePass KDBX 4.0 / 4.1 password manager across Android, macOS, Windows, Linux, and Chrome."
     />
     <meta name="color-scheme" content="light dark" />
     <link rel="canonical" href="https://keeva.taicheng.tech/privacy" />
@@ -19,8 +19,8 @@
     <meta property="og:type" content="website" />
     <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
-    <script src="./theme-init.js?v=2"></script>
-    <link rel="stylesheet" href="./styles.css?v=2" />
+    <script src="./theme-init.js?v=4"></script>
+    <link rel="stylesheet" href="./styles.css?v=4" />
   </head>
   <body>
     <a class="skip-link" href="#main" id="skip-link">Skip to content</a>
@@ -90,7 +90,7 @@
         <div id="policy-en">
           <header class="doc-hero">
             <h1 class="doc-title">Privacy Policy</h1>
-            <p class="doc-meta">Effective date: December 22, 2026 · App: Keeva (Android package <code>tech.taicheng.keeva</code>) · Developer: daicheng</p>
+            <p class="doc-meta">Effective date: December 24, 2026 · App: Keeva (Android package <code>tech.taicheng.keeva</code>) · Developer: daicheng</p>
           </header>
 
           <div class="doc-summary">
@@ -99,7 +99,7 @@
 
           <article class="glass-card doc-article">
             <h2>1. Scope &amp; Overview</h2>
-            <p>This Privacy Policy explains how <strong>Keeva</strong> (developed by <strong>daicheng</strong>) handles information across the Keeva Android app (<code>tech.taicheng.keeva</code>), macOS app, Windows app, Chrome extension, and this website (<code>https://keeva.taicheng.tech</code>).</p>
+            <p>This Privacy Policy explains how <strong>Keeva</strong> (developed by <strong>daicheng</strong>) handles information across the Keeva Android app (<code>tech.taicheng.keeva</code>), macOS app, Windows app, Linux app, Chrome extension, and this website (<code>https://keeva.taicheng.tech</code>).</p>
             <p>Keeva is a local-first, open-source KeePass KDBX 4.0 and 4.1 password manager licensed under Apache-2.0. The developer does <strong>not</strong> operate any backend server, cloud database, or telemetry service that receives your data.</p>
 
             <h2>2. Information We Do Not Collect</h2>
@@ -114,10 +114,10 @@
             <h2>3. Local Data Storage &amp; Security</h2>
             <p>Your vaults and credentials remain encrypted on your device or inside cloud storage accounts that you explicitly connect. Key local protections include:</p>
             <ul>
-              <li><strong>Hardware-backed quick unlock:</strong> Optional quick unlock uses OS-managed security APIs (Android Keystore biometrics, macOS Touch ID / Keychain, Windows Hello / TPM) to protect a local key wrapper. Keeva never accesses or stores biometric data.</li>
+              <li><strong>Hardware-backed &amp; OS secret storage:</strong> Optional quick unlock and stored remote credentials use OS-managed security APIs (Android Keystore biometrics, macOS Touch ID / Keychain, Windows Hello / TPM, and Linux Secret Service via <code>libsecret-1</code>). Keeva never accesses or stores biometric data.</li>
               <li><strong>Memory zeroization:</strong> Sensitive in-memory drafts and decoded secrets are cleared via <code>Zeroizing</code> when locking, switching vaults, sleeping, or exiting.</li>
-              <li><strong>Platform safeguards:</strong> On Android, release builds set <code>android:allowBackup="false"</code> and <code>FLAG_SECURE</code> to prevent automatic cloud backups and screen capture. On macOS and Windows, Keeva enables native secure input and capture protection.</li>
-              <li><strong>Clipboard protection:</strong> Sensitive clipboard writes carry ownership tokens so timed clearing removes only content written by Keeva.</li>
+              <li><strong>Platform safeguards:</strong> On Android, release builds set <code>android:allowBackup="false"</code> and <code>FLAG_SECURE</code> to prevent automatic cloud backups and screen capture. On macOS and Windows, Keeva enables native secure input and capture protection. On Linux, single-frame QR screen scanning runs exclusively on-device through XDG Desktop Portal only when explicitly triggered, and frames are never saved or uploaded.</li>
+              <li><strong>Clipboard protection:</strong> Sensitive clipboard writes carry ownership tokens so timed clearing removes only content written by Keeva, and Linux clipboard writes set <code>x-kde-passwordManagerHint</code>.</li>
             </ul>
 
             <h2>4. Dropbox Integration (Optional)</h2>
@@ -153,7 +153,7 @@
             <p><strong>Token storage &amp; revocation:</strong> OAuth tokens are stored locally using your operating system's secure storage and are used only to authenticate requests to Dropbox on your behalf. Keeva does not share Dropbox data with any third party. You can disconnect your account inside Keeva Settings or revoke Keeva's access at any time from your <a href="https://www.dropbox.com/account/connected_apps" target="_blank" rel="noopener noreferrer">Dropbox Connected Apps</a> page.</p>
 
             <h2>5. WebDAV Integration (Optional)</h2>
-            <p>If you configure a WebDAV server, Keeva connects directly to the server URL you enter. HTTPS is strictly enforced on every hop (including LAN addresses and redirects) using OS certificate validation, with strong <code>ETag</code> / <code>If-Match</code> conflict checks. Credentials are stored locally in OS secure storage. Verified remote vaults keep an encrypted local read-only cache for offline lookup.</p>
+            <p>If you configure a WebDAV server, Keeva connects directly to the server URL you enter. HTTPS is strictly enforced on every hop (including LAN addresses and redirects) using OS certificate validation, with strong or unquoted <code>ETag</code> / <code>If-Match</code> conflict checks. Credentials are stored locally in OS secure storage. Verified remote vaults keep an encrypted local read-only cache for offline lookup.</p>
 
             <h2>6. Android Permissions &amp; System Services</h2>
             <div class="doc-table-wrap">
@@ -186,7 +186,7 @@
             </div>
 
             <h2>7. Chrome Extension</h2>
-            <p>The Keeva Chrome extension communicates exclusively with your local Keeva desktop app over Chrome Native Messaging, protected by Rust/WASM Noise encryption. It performs read-only credential release and WebAuthn passkey prompts only when you interact with it, and never transmits vault data to any remote server.</p>
+            <p>The Keeva Chrome extension communicates exclusively with your local Keeva desktop app (macOS, Windows, or Linux) over Chrome Native Messaging and local IPC (Unix Domain Socket on macOS/Linux, Named Pipe on Windows), protected by Rust/WASM Noise encryption. It performs read-only credential release and WebAuthn passkey prompts only when you interact with it, and never transmits vault data to any remote server.</p>
 
             <h2>8. Diagnostic Logs &amp; This Website</h2>
             <ul>
@@ -216,7 +216,7 @@
         <div id="policy-zh" hidden>
           <header class="doc-hero">
             <h1 class="doc-title">隐私政策</h1>
-            <p class="doc-meta">生效日期：2026 年 12 月 22 日 · 应用：Keeva（Android 包名 <code>tech.taicheng.keeva</code>）· 开发者：daicheng</p>
+            <p class="doc-meta">生效日期：2026 年 12 月 24 日 · 应用：Keeva（Android 包名 <code>tech.taicheng.keeva</code>）· 开发者：daicheng</p>
           </header>
 
           <div class="doc-summary">
@@ -225,7 +225,7 @@
 
           <article class="glass-card doc-article">
             <h2>1. 适用范围与概述</h2>
-            <p>本隐私政策说明 <strong>Keeva</strong>（开发者：<strong>daicheng</strong>）在 Android 应用（<code>tech.taicheng.keeva</code>）、macOS 应用、Windows 应用、Chrome 扩展以及本官网（<code>https://keeva.taicheng.tech</code>）中的数据处理方式。</p>
+            <p>本隐私政策说明 <strong>Keeva</strong>（开发者：<strong>daicheng</strong>）在 Android 应用（<code>tech.taicheng.keeva</code>）、macOS 应用、Windows 应用、Linux 应用、Chrome 扩展以及本官网（<code>https://keeva.taicheng.tech</code>）中的数据处理方式。</p>
             <p>Keeva 是一款本地优先、以 Apache-2.0 许可证开源的 KeePass KDBX 4.0 与 4.1 密码管理器。开发者<strong>不运营</strong>任何接收用户数据的后端服务器、云数据库或遥测服务。</p>
 
             <h2>2. 我们不会收集的信息</h2>
@@ -240,10 +240,10 @@
             <h2>3. 本地数据存储与安全保护</h2>
             <p>你的密码库和凭据始终加密保存在本机或你主动连接的云存储账号中。主要本地安全措施包括：</p>
             <ul>
-              <li><strong>硬件快速解锁：</strong>可选的快速解锁通过操作系统安全能力（Android Keystore 生物识别、macOS Touch ID / 钥匙串、Windows Hello / TPM）保护本地密钥封装，Keeva 不会读取或保存任何生物识别数据。</li>
+              <li><strong>硬件快速解锁与系统凭据存储：</strong>可选的快速解锁与远端凭据保存通过操作系统安全能力（Android Keystore 生物识别、macOS Touch ID / 钥匙串、Windows Hello / TPM 与 Linux <code>libsecret-1</code> Secret Service）完成，Keeva 不会读取或保存任何生物识别数据。</li>
               <li><strong>内存清零：</strong>手动锁定、切库、系统锁屏、睡眠或退出时，会通过 <code>Zeroizing</code> 清零内存中的草稿与已解码秘密。</li>
-              <li><strong>系统级防护：</strong>Android Release 版本启用 <code>android:allowBackup="false"</code> 与 <code>FLAG_SECURE</code>，阻止自动云备份与截屏；macOS 与 Windows 端开启原生安全输入与防捕获保护。</li>
-              <li><strong>剪贴板所有权：</strong>敏感剪贴板写入附带所有权令牌，定时清除只删除 Keeva 写入的内容。</li>
+              <li><strong>系统级防护：</strong>Android Release 版本启用 <code>android:allowBackup="false"</code> 与 <code>FLAG_SECURE</code>，阻止自动云备份与截屏；macOS 与 Windows 端开启原生安全输入与防捕获保护；Linux 端仅在用户主动触发时通过 XDG Desktop Portal 执行单帧本地扫码，图像不会保存或上传。</li>
+              <li><strong>剪贴板所有权：</strong>敏感剪贴板写入附带所有权令牌，定时清除只删除 Keeva 写入的内容；Linux 端同时标记 <code>x-kde-passwordManagerHint</code>。</li>
             </ul>
 
             <h2>4. Dropbox 集成（可选）</h2>
@@ -279,7 +279,7 @@
             <p><strong>令牌存储与撤销授权：</strong>OAuth 令牌保存在操作系统安全存储中，仅用于代表你向 Dropbox 发起请求。Keeva 不会向任何第三方共享你的 Dropbox 数据。你可以随时在 Keeva 设置中断开连接，或在 <a href="https://www.dropbox.com/account/connected_apps" target="_blank" rel="noopener noreferrer">Dropbox 已关联应用</a> 页面撤销授权。</p>
 
             <h2>5. WebDAV 集成（可选）</h2>
-            <p>当你配置 WebDAV 服务器时，Keeva 直接连接你填写的服务器地址。全程强制 HTTPS（覆盖局域网地址与重定向）并通过操作系统证书校验，写入前校验强 <code>ETag</code> 与 <code>If-Match</code>。凭据保存在系统安全存储中，已验证的远端库会在本机保留加密只读缓存以供离线查阅。</p>
+            <p>当你配置 WebDAV 服务器时，Keeva 直接连接你填写的服务器地址。全程强制 HTTPS（覆盖局域网地址与重定向）并通过操作系统证书校验，写入前校验强/无引号 <code>ETag</code> 与 <code>If-Match</code>。凭据保存在系统安全存储中，已验证的远端库会在本机保留加密只读缓存以供离线查阅。</p>
 
             <h2>6. Android 权限与系统服务说明</h2>
             <div class="doc-table-wrap">
@@ -312,7 +312,7 @@
             </div>
 
             <h2>7. Chrome 扩展</h2>
-            <p>Keeva Chrome 扩展仅通过 Chrome Native Messaging 与你本机安装的 Keeva 桌面端通信，并使用 Rust/WASM Noise 协议加密。它仅在你交互时执行只读凭据填充或 WebAuthn 通行密钥提示，不会向任何远端服务器发送密码库数据。</p>
+            <p>Keeva Chrome 扩展仅通过 Chrome Native Messaging 与本机 IPC（macOS / Linux 使用 Unix Domain Socket，Windows 使用 Named Pipe）与你本机安装的 Keeva 桌面端通信，并使用 Rust/WASM Noise 协议加密。它仅在你交互时执行只读凭据填充或 WebAuthn 通行密钥提示，不会向任何远端服务器发送密码库数据。</p>
 
             <h2>8. 诊断日志与本网站</h2>
             <ul>
@@ -350,6 +350,7 @@
           <a href="./" id="footer-home">Home</a>
           <a href="https://github.com/iamdennisme/keeva" target="_blank" rel="noopener noreferrer">GitHub</a>
           <a href="https://github.com/iamdennisme/keeva/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a href="https://github.com/iamdennisme/keeva/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" id="footer-changelog">Changelog</a>
           <a href="https://github.com/iamdennisme/keeva/blob/main/.github/SECURITY.md" target="_blank" rel="noopener noreferrer" id="footer-security">Security</a>
           <a href="https://github.com/iamdennisme/keeva/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" id="footer-license">License</a>
           <a href="https://github.com/iamdennisme/keeva/issues" target="_blank" rel="noopener noreferrer" id="footer-issues">Issues</a>
@@ -357,6 +358,6 @@
       </div>
     </footer>
 
-    <script src="./privacy.js?v=2" defer></script>
+    <script src="./privacy.js?v=3" defer></script>
   </body>
 </html>

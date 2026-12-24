@@ -410,28 +410,28 @@ def _save_png(img: Image.Image, path: Path) -> None:
 
 
 def build_hero(raw_dir: Path, out_path: Path, *, dark: bool) -> None:
-    size = (2000, 1200)
+    size = (1600, 960)
     canvas = _dark_backdrop(size) if dark else _light_backdrop(size)
     desktop_name = "showcase-desktop-ocean-dark.png" if dark else "showcase-desktop-ocean-light.png"
     phone_name = "showcase-phone-reader-dark.png" if dark else "showcase-phone-reader-light.png"
 
-    desktop = _frame_macos_window(Image.open(raw_dir / desktop_name), 1500, radius=20, bar_height=34)
-    phone = _frame_android_phone(Image.open(raw_dir / phone_name), 318, bezel=11)
+    desktop = _frame_macos_window(Image.open(raw_dir / desktop_name), 1200, radius=16, bar_height=28)
+    phone = _frame_android_phone(Image.open(raw_dir / phone_name), 254, bezel=9)
 
-    gap = 28
+    gap = 22
     group_w = desktop.width + gap + phone.width
     dx = (size[0] - group_w) // 2
     dy = (size[1] - desktop.height) // 2 - 4
     px = dx + desktop.width + gap
-    py = dy + desktop.height - phone.height + 10
+    py = dy + desktop.height - phone.height + 8
 
     _paste_with_shadow(
         canvas,
         desktop,
         (dx, dy),
         shadow_alpha=165 if dark else 66,
-        blur=42,
-        offset_y=24,
+        blur=34,
+        offset_y=20,
         contact_alpha=85 if dark else 34,
     )
     _paste_with_shadow(
@@ -439,17 +439,17 @@ def build_hero(raw_dir: Path, out_path: Path, *, dark: bool) -> None:
         phone,
         (px, py),
         shadow_alpha=190 if dark else 88,
-        blur=38,
-        offset_y=22,
+        blur=30,
+        offset_y=18,
         contact_alpha=95 if dark else 42,
     )
     _save_png(canvas, out_path)
 
 
 def build_themes_showcase(raw_dir: Path, out_path: Path) -> None:
-    size = (2000, 1180)
+    size = (1600, 944)
     canvas = _dark_backdrop(size, accent="slate")
-    font = _font(FONT_MEDIUM, 20)
+    font = _font(FONT_MEDIUM, 16)
 
     items = [
         ("showcase-theme-ocean-light.png", "Ocean · Light", "#3b82f6"),
@@ -461,13 +461,13 @@ def build_themes_showcase(raw_dir: Path, out_path: Path) -> None:
     ]
 
     cols, rows = 3, 2
-    card_w = 588
-    gap_x = 46
-    gap_y = 48
-    label_gap = 18
-    label_h = 40
+    card_w = 470
+    gap_x = 36
+    gap_y = 38
+    label_gap = 14
+    label_h = 34
 
-    sample_win = _frame_macos_window(Image.open(raw_dir / items[0][0]), card_w, radius=14, bar_height=26)
+    sample_win = _frame_macos_window(Image.open(raw_dir / items[0][0]), card_w, radius=12, bar_height=22)
     cell_h = sample_win.height + label_gap + label_h
     total_w = cols * card_w + (cols - 1) * gap_x
     total_h = rows * cell_h + (rows - 1) * gap_y
@@ -477,10 +477,10 @@ def build_themes_showcase(raw_dir: Path, out_path: Path) -> None:
     for idx, (fname, label, dot_hex) in enumerate(items):
         row = idx // cols
         col = idx % cols
-        win = _frame_macos_window(Image.open(raw_dir / fname), card_w, radius=14, bar_height=26)
+        win = _frame_macos_window(Image.open(raw_dir / fname), card_w, radius=12, bar_height=22)
         x = start_x + col * (card_w + gap_x)
         y = start_y + row * (cell_h + gap_y)
-        _paste_with_shadow(canvas, win, (x, y), shadow_alpha=145, blur=26, offset_y=14, contact_alpha=72)
+        _paste_with_shadow(canvas, win, (x, y), shadow_alpha=145, blur=22, offset_y=12, contact_alpha=72)
         _draw_pill_label(
             canvas,
             label,
@@ -490,14 +490,16 @@ def build_themes_showcase(raw_dir: Path, out_path: Path) -> None:
             dot_color=_hex(dot_hex, 255),
             fill=(255, 255, 255, 20),
             outline=(255, 255, 255, 42),
+            pad_x=14,
+            pad_y=6,
         )
     _save_png(canvas, out_path)
 
 
 def build_features_workflow(raw_dir: Path, out_path: Path) -> None:
-    size = (2000, 860)
+    size = (1600, 688)
     canvas = _dark_backdrop(size, accent="slate")
-    font = _font(FONT_MEDIUM, 21)
+    font = _font(FONT_MEDIUM, 17)
 
     items = [
         ("showcase-unlock-dark.png", "Quick Unlock & Keyfiles", "#60a5fa"),
@@ -505,22 +507,22 @@ def build_features_workflow(raw_dir: Path, out_path: Path) -> None:
         ("showcase-generator-dark.png", "Password Generator", "#a78bfa"),
     ]
 
-    card_w = 594
-    gap_x = 42
-    label_gap = 28
-    label_h = 44
+    card_w = 475
+    gap_x = 34
+    label_gap = 22
+    label_h = 36
 
-    sample_win = _frame_macos_window(Image.open(raw_dir / items[0][0]), card_w, radius=16, bar_height=28)
+    sample_win = _frame_macos_window(Image.open(raw_dir / items[0][0]), card_w, radius=14, bar_height=24)
     total_w = 3 * card_w + 2 * gap_x
     total_h = sample_win.height + label_gap + label_h
     start_x = (size[0] - total_w) // 2
     start_y = (size[1] - total_h) // 2 - 4
 
     for idx, (fname, label, dot_hex) in enumerate(items):
-        win = _frame_macos_window(Image.open(raw_dir / fname), card_w, radius=16, bar_height=28)
+        win = _frame_macos_window(Image.open(raw_dir / fname), card_w, radius=14, bar_height=24)
         x = start_x + idx * (card_w + gap_x)
         y = start_y
-        _paste_with_shadow(canvas, win, (x, y), shadow_alpha=155, blur=30, offset_y=16, contact_alpha=78)
+        _paste_with_shadow(canvas, win, (x, y), shadow_alpha=155, blur=24, offset_y=14, contact_alpha=78)
         _draw_pill_label(
             canvas,
             label,
@@ -530,26 +532,28 @@ def build_features_workflow(raw_dir: Path, out_path: Path) -> None:
             dot_color=_hex(dot_hex, 255),
             fill=(255, 255, 255, 20),
             outline=(255, 255, 255, 44),
+            pad_x=15,
+            pad_y=7,
         )
     _save_png(canvas, out_path)
 
 
 def build_mobile_showcase(raw_dir: Path, out_path: Path) -> None:
-    size = (2000, 1040)
+    size = (1600, 832)
     canvas = _dark_backdrop(size, accent="mobile")
-    font = _font(FONT_MEDIUM, 20)
+    font = _font(FONT_MEDIUM, 16)
 
-    left = _frame_android_phone(Image.open(raw_dir / "showcase-phone-unlock-light.png"), 316, bezel=11)
-    center = _frame_android_phone(Image.open(raw_dir / "showcase-phone-reader-dark.png"), 354, bezel=12)
-    right = _frame_android_phone(Image.open(raw_dir / "showcase-phone-list-light.png"), 316, bezel=11)
+    left = _frame_android_phone(Image.open(raw_dir / "showcase-phone-unlock-light.png"), 252, bezel=9)
+    center = _frame_android_phone(Image.open(raw_dir / "showcase-phone-reader-dark.png"), 284, bezel=10)
+    right = _frame_android_phone(Image.open(raw_dir / "showcase-phone-list-light.png"), 252, bezel=9)
 
-    gap = 128
+    gap = 102
     total_w = left.width + center.width + right.width + gap * 2
     start_x = (size[0] - total_w) // 2
-    center_y = 76
-    side_y = 148
+    center_y = 60
+    side_y = 118
 
-    label_y = center_y + center.height + 30
+    label_y = center_y + center.height + 24
     positions = [
         (left, start_x, side_y, "Biometric Unlock", "#60a5fa"),
         (right, start_x + left.width + gap + center.width + gap, side_y, "Emerald · Light", "#34d399"),
@@ -563,8 +567,8 @@ def build_mobile_showcase(raw_dir: Path, out_path: Path) -> None:
             phone,
             (x, y),
             shadow_alpha=185 if is_center else 140,
-            blur=42 if is_center else 32,
-            offset_y=24 if is_center else 18,
+            blur=34 if is_center else 26,
+            offset_y=20 if is_center else 14,
             contact_alpha=92 if is_center else 68,
         )
         _draw_pill_label(
@@ -576,7 +580,81 @@ def build_mobile_showcase(raw_dir: Path, out_path: Path) -> None:
             dot_color=_hex(dot_hex, 255),
             fill=(255, 255, 255, 20),
             outline=(255, 255, 255, 42),
+            pad_x=15,
+            pad_y=6,
         )
+    _save_png(canvas, out_path)
+
+
+def build_totp_showcase(raw_dir: Path, out_path: Path) -> None:
+    size = (1600, 944)
+    canvas = _dark_backdrop(size, accent="slate")
+    font = _font(FONT_MEDIUM, 16)
+
+    desktop = _frame_macos_window(
+        Image.open(raw_dir / "showcase-totp-desktop-dark.png"),
+        1168,
+        radius=16,
+        bar_height=28,
+    )
+    phone = _frame_android_phone(
+        Image.open(raw_dir / "showcase-totp-phone-light.png"),
+        246,
+        bezel=9,
+    )
+
+    gap = 28
+    label_gap = 20
+    label_h = 34
+    group_w = desktop.width + gap + phone.width
+    dx = (size[0] - group_w) // 2
+    dy = (size[1] - (desktop.height + label_gap + label_h)) // 2 - 4
+    px = dx + desktop.width + gap
+    py = dy + desktop.height - phone.height + 6
+    label_y = dy + desktop.height + label_gap
+
+    _paste_with_shadow(
+        canvas,
+        desktop,
+        (dx, dy),
+        shadow_alpha=165,
+        blur=34,
+        offset_y=20,
+        contact_alpha=85,
+    )
+    _paste_with_shadow(
+        canvas,
+        phone,
+        (px, py),
+        shadow_alpha=190,
+        blur=30,
+        offset_y=18,
+        contact_alpha=95,
+    )
+    _draw_pill_label(
+        canvas,
+        "Dedicated TOTP View · Live Batch Codes",
+        dx + desktop.width // 2,
+        label_y,
+        font=font,
+        dot_color=_hex("#60a5fa", 255),
+        fill=(255, 255, 255, 20),
+        outline=(255, 255, 255, 42),
+        pad_x=15,
+        pad_y=6,
+    )
+    _draw_pill_label(
+        canvas,
+        "Mobile Authenticator",
+        px + phone.width // 2,
+        label_y,
+        font=font,
+        dot_color=_hex("#34d399", 255),
+        fill=(255, 255, 255, 20),
+        outline=(255, 255, 255, 42),
+        pad_x=15,
+        pad_y=6,
+    )
     _save_png(canvas, out_path)
 
 
@@ -590,7 +668,7 @@ def build_social_preview(raw_dir: Path, out_path: Path) -> None:
     mark = Image.open(BRAND_MARK).convert("RGBA").resize((mark_size, mark_size), Image.Resampling.LANCZOS)
     glow = Image.new("RGBA", (mark_size + 64, mark_size + 64), (0, 0, 0, 0))
     gdraw = ImageDraw.Draw(glow)
-    gdraw.ellipse((16, 16, mark_size + 48, mark_size + 48), fill=_hex("#3b82f6", 92))
+    gdraw.ellipse((16, 16, mark_size + 48, mark_size + 48), fill=_hex("#dbe4f3", 64))
     glow = glow.filter(ImageFilter.GaussianBlur(radius=22))
     canvas.alpha_composite(glow, (left_x - 32, 128 - 32))
     canvas.alpha_composite(mark, (left_x, 128))
@@ -599,6 +677,7 @@ def build_social_preview(raw_dir: Path, out_path: Path) -> None:
     title_font = _font(FONT_SEMIBOLD, 72)
     subtitle_font = _font(FONT_REGULAR, 24)
     badge_font = _font(FONT_MEDIUM, 16)
+    platform_font = _font(FONT_MEDIUM, 14)
 
     draw.text((left_x, 224), "Keeva", font=title_font, fill=(241, 246, 255, 255))
     draw.text(
@@ -614,9 +693,9 @@ def build_social_preview(raw_dir: Path, out_path: Path) -> None:
         fill=(186, 206, 238, 240),
     )
 
-    # Row 1: tech badges
+    # Row 1: product badges
     bx = left_x
-    for label in ("Rust Core", "Flutter UI", "Zero Unsafe"):
+    for label in ("Local-first", "Offline Cache", "Liquid Glass"):
         bx = _draw_left_pill(
             canvas,
             label,
@@ -630,17 +709,17 @@ def build_social_preview(raw_dir: Path, out_path: Path) -> None:
 
     # Row 2: platform badges
     bx = left_x
-    for label in ("macOS", "Windows", "Android", "Chrome"):
+    for label in ("macOS", "Windows", "Linux", "Android", "Chrome"):
         bx = _draw_left_pill(
             canvas,
             label,
             bx,
             452,
-            font=badge_font,
+            font=platform_font,
             fill=(255, 255, 255, 18),
             outline=(255, 255, 255, 52),
             text_color=(214, 226, 246, 240),
-        ) + 10
+        ) + 7
 
     # Right side: framed dark desktop workspace + matching dark mobile phone,
     # both cleanly inside the 1280x640 canvas with no mid-text overlap.
@@ -673,6 +752,7 @@ def main() -> None:
     build_hero(raw_dir, out_dir / "hero-light.png", dark=False)
     build_hero(raw_dir, out_dir / "hero-dark.png", dark=True)
     build_themes_showcase(raw_dir, out_dir / "themes-showcase.png")
+    build_totp_showcase(raw_dir, out_dir / "totp-showcase.png")
     build_features_workflow(raw_dir, out_dir / "features-workflow.png")
     build_mobile_showcase(raw_dir, out_dir / "mobile-showcase.png")
     build_social_preview(raw_dir, out_dir / "social-preview.png")
@@ -681,6 +761,7 @@ def main() -> None:
         "hero-light.png",
         "hero-dark.png",
         "themes-showcase.png",
+        "totp-showcase.png",
         "features-workflow.png",
         "mobile-showcase.png",
         "social-preview.png",

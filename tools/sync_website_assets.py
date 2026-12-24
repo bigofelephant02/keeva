@@ -13,9 +13,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "website" / "assets"
 
-MAX_SHOWCASE_WIDTH = 1600
-SHOWCASE_WEBP_QUALITY = 80
-OG_JPEG_QUALITY = 84
+MAX_SHOWCASE_WIDTH = 1440
+SHOWCASE_WEBP_QUALITY = 74
+OG_JPEG_QUALITY = 80
 MARK_SIZE = 128
 MARK_WEBP_QUALITY = 88
 
@@ -23,6 +23,7 @@ WEBP_SOURCES = (
     ("docs/screenshots/hero-light.png", "hero-light.webp"),
     ("docs/screenshots/hero-dark.png", "hero-dark.webp"),
     ("docs/screenshots/themes-showcase.png", "themes-showcase.webp"),
+    ("docs/screenshots/totp-showcase.png", "totp-showcase.webp"),
     ("docs/screenshots/features-workflow.png", "features-workflow.webp"),
     ("docs/screenshots/mobile-showcase.png", "mobile-showcase.webp"),
 )
