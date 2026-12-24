@@ -148,6 +148,11 @@ jobs:
           cargo --version
           pod --version
           xcodebuild -version
+          for tool in jq yq; do
+            if ! command -v "$tool" >/dev/null 2>&1; then
+              HOMEBREW_NO_AUTO_UPDATE=1 brew install "$tool"
+            fi
+          done
           rm -rf target/package .env app/macos/Runner/Configs/LocalSigning.xcconfig
 
       - name: Set up ephemeral Python venv

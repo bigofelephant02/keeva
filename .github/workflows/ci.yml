@@ -209,6 +209,11 @@ jobs:
           cargo clippy --version
           pod --version
           xcodebuild -version
+          for tool in jq yq; do
+            if ! command -v "$tool" >/dev/null 2>&1; then
+              HOMEBREW_NO_AUTO_UPDATE=1 brew install "$tool"
+            fi
+          done
 
       - name: Set up ephemeral Python venv for packaging tests
         run: |
