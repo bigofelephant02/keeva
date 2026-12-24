@@ -128,61 +128,53 @@ def _frame_macos_window(
     target_width: int,
     *,
     radius: int = 14,
-    bar_height: int = 0,
     draw_dots: bool = True,
 ) -> Image.Image:
-    """Wrap a real macOS window capture in a crisp hairline rounded frame."""
+    """Wrap a real macOS immersive-titlebar capture with overlaid traffic lights."""
     scale = target_width / raw.width
     content_h = round(raw.height * scale)
-    content = raw.convert("RGBA").resize((target_width, content_h), Image.Resampling.LANCZOS)
+    window = raw.convert("RGBA").resize((target_width, content_h), Image.Resampling.LANCZOS)
 
-    top_color = _sample_edge_color(content)
+    top_color = _sample_edge_color(window)
     dark = _is_dark(top_color)
     outer_rim = (255, 255, 255, 38) if dark else (15, 23, 42, 20)
     inner_rim = (255, 255, 255, 22) if dark else (255, 255, 255, 165)
 
-    total_h = content_h + bar_height
-    window = Image.new("RGBA", (target_width, total_h), (0, 0, 0, 0))
-    if bar_height > 0:
-        # Solid sidebar-tinted chrome strip only when explicitly requested.
-        chrome_bg = _sample_edge_color(content.crop((0, 0, max(20, target_width // 5), 6)))
-        window.paste(Image.new("RGBA", (target_width, bar_height), chrome_bg), (0, 0))
-    window.paste(content, (0, bar_height))
-
-    if draw_dots and bar_height > 0:
+    if draw_dots:
+        # Real macOS controlRects probed from WindowChromeMetrics (logical 1240x760 space).
         ss = 4
-        overlay = Image.new("RGBA", (target_width * ss, bar_height * ss), (0, 0, 0, 0))
+        overlay = Image.new("RGBA", (target_width * ss, content_h * ss), (0, 0, 0, 0))
         odraw = ImageDraw.Draw(overlay)
-        dot_d = max(8, round(bar_height * 0.42))
-        dot_gap = max(6, round(dot_d * 0.68))
-        left_pad = max(12, round(bar_height * 0.54))
-        cy = bar_height * ss // 2
-        r = dot_d * ss // 2
         dot_border = (0, 0, 0, 48) if dark else (0, 0, 0, 26)
-        for i, dot_hex in enumerate(("#FF5F56", "#FFBD2E", "#27C93F")):
-            cx = (left_pad + i * (dot_d + dot_gap)) * ss + r
-            odraw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=_hex(dot_hex), outline=dot_border, width=ss)
-        window.alpha_composite(overlay.resize((target_width, bar_height), Image.Resampling.LANCZOS), (0, 0))
+        dot_rects = ((9.0, 9.0, 14.0, 14.0), (32.0, 9.0, 14.0, 14.0), (55.0, 9.0, 14.0, 14.0))
+        stroke_w = max(1, round(ss * 0.65 * max(0.7, scale)))
+        for (lx, ly, lw, lh), dot_hex in zip(dot_rects, ("#FF5F56", "#FFBD2E", "#27C93F")):
+            x0 = round(lx * scale * ss)
+            y0 = round(ly * scale * ss)
+            x1 = round((lx + lw) * scale * ss)
+            y1 = round((ly + lh) * scale * ss)
+            odraw.ellipse((x0, y0, x1, y1), fill=_hex(dot_hex), outline=dot_border, width=stroke_w)
+        window.alpha_composite(overlay.resize((target_width, content_h), Image.Resampling.LANCZOS), (0, 0))
 
-    mask = _rounded_mask((target_width, total_h), radius)
-    clipped = Image.new("RGBA", (target_width, total_h), (0, 0, 0, 0))
+    mask = _rounded_mask((target_width, content_h), radius)
+    clipped = Image.new("RGBA", (target_width, content_h), (0, 0, 0, 0))
     clipped.paste(window, (0, 0), mask)
 
-    rim = Image.new("RGBA", (target_width * 2, total_h * 2), (0, 0, 0, 0))
+    rim = Image.new("RGBA", (target_width * 2, content_h * 2), (0, 0, 0, 0))
     rdraw = ImageDraw.Draw(rim)
     rdraw.rounded_rectangle(
-        (1, 1, target_width * 2 - 2, total_h * 2 - 2),
+        (1, 1, target_width * 2 - 2, content_h * 2 - 2),
         radius=radius * 2,
         outline=outer_rim,
         width=2,
     )
     rdraw.rounded_rectangle(
-        (3, 3, target_width * 2 - 4, total_h * 2 - 4),
+        (3, 3, target_width * 2 - 4, content_h * 2 - 4),
         radius=max(2, radius * 2 - 2),
         outline=inner_rim,
         width=1,
     )
-    clipped.alpha_composite(rim.resize((target_width, total_h), Image.Resampling.LANCZOS))
+    clipped.alpha_composite(rim.resize((target_width, content_h), Image.Resampling.LANCZOS))
     return clipped
 
 
@@ -351,7 +343,6 @@ def _fit_desktop_and_phone(
     pad_y: int = 56,
     gap: int = 24,
     bottom_reserve: int = 0,
-    bar_height: int = 24,
     bezel: int = 6,
 ) -> Tuple[Image.Image, Image.Image]:
     """Scale desktop window and phone frame proportionally to fit cleanly."""
@@ -361,9 +352,9 @@ def _fit_desktop_and_phone(
 
     # Target desktop width around 80% of available width; phone ~20%.
     d_w = round(avail_w * 0.80)
-    d_h = round(desktop_raw.height * (d_w / desktop_raw.width)) + bar_height
+    d_h = round(desktop_raw.height * (d_w / desktop_raw.width))
     if d_h > avail_h:
-        scale_h = (avail_h - bar_height) / desktop_raw.height
+        scale_h = avail_h / desktop_raw.height
         d_w = round(desktop_raw.width * scale_h)
         d_h = avail_h
 
@@ -373,7 +364,7 @@ def _fit_desktop_and_phone(
     if p_screen_w > max_p_w:
         p_screen_w = max_p_w
 
-    desktop = _frame_macos_window(desktop_raw, d_w, radius=14, bar_height=bar_height)
+    desktop = _frame_macos_window(desktop_raw, d_w, radius=14)
     phone = _frame_android_phone(phone_raw, p_screen_w, bezel=bezel)
     return desktop, phone
 
@@ -391,7 +382,6 @@ def build_hero(raw_dir: Path, out_path: Path, *, dark: bool) -> None:
         pad_x=64,
         pad_y=64,
         gap=26,
-        bar_height=24,
         bezel=6,
     )
     group_w = desktop.width + 26 + phone.width
@@ -439,15 +429,14 @@ def build_themes_showcase(raw_dir: Path, out_path: Path) -> None:
     pad_x, pad_y = 54, 48
     gap_x, gap_y = 32, 30
     label_gap, label_h = 12, 32
-    bar_h = 18
 
     raw0 = Image.open(raw_dir / items[0][0])
     max_card_w = (size[0] - pad_x * 2 - (cols - 1) * gap_x) // cols
     max_cell_h = (size[1] - pad_y * 2 - (rows - 1) * gap_y) // rows
     max_win_h = max_cell_h - label_gap - label_h
-    card_w = min(max_card_w, round(raw0.width * ((max_win_h - bar_h) / raw0.height)))
+    card_w = min(max_card_w, round(raw0.width * (max_win_h / raw0.height)))
 
-    sample_win = _frame_macos_window(raw0, card_w, radius=11, bar_height=bar_h)
+    sample_win = _frame_macos_window(raw0, card_w, radius=11)
     cell_h = sample_win.height + label_gap + label_h
     total_w = cols * card_w + (cols - 1) * gap_x
     total_h = rows * cell_h + (rows - 1) * gap_y
@@ -456,7 +445,7 @@ def build_themes_showcase(raw_dir: Path, out_path: Path) -> None:
 
     for idx, (fname, label, dot_hex) in enumerate(items):
         row, col = divmod(idx, cols)
-        win = _frame_macos_window(Image.open(raw_dir / fname), card_w, radius=11, bar_height=bar_h)
+        win = _frame_macos_window(Image.open(raw_dir / fname), card_w, radius=11)
         x = start_x + col * (card_w + gap_x)
         y = start_y + row * (cell_h + gap_y)
         _paste_with_shadow(canvas, win, (x, y), shadow_alpha=140, blur=22, offset_y=12, contact_alpha=68)
@@ -484,7 +473,6 @@ def build_totp_showcase(raw_dir: Path, out_path: Path) -> None:
         pad_y=56,
         gap=26,
         bottom_reserve=52,
-        bar_height=24,
         bezel=6,
     )
     label_gap = 18
@@ -531,21 +519,20 @@ def build_features_workflow(raw_dir: Path, out_path: Path) -> None:
     pad_x, pad_y = 52, 58
     gap_x = 30
     label_gap, label_h = 20, 34
-    bar_h = 20
 
     raw0 = Image.open(raw_dir / items[0][0])
     max_card_w = (size[0] - pad_x * 2 - 2 * gap_x) // 3
     max_win_h = size[1] - pad_y * 2 - label_gap - label_h
-    card_w = min(max_card_w, round(raw0.width * ((max_win_h - bar_h) / raw0.height)))
+    card_w = min(max_card_w, round(raw0.width * (max_win_h / raw0.height)))
 
-    sample_win = _frame_macos_window(raw0, card_w, radius=12, bar_height=bar_h)
+    sample_win = _frame_macos_window(raw0, card_w, radius=12)
     total_w = 3 * card_w + 2 * gap_x
     total_h = sample_win.height + label_gap + label_h
     start_x = (size[0] - total_w) // 2
     start_y = (size[1] - total_h) // 2
 
     for idx, (fname, label, dot_hex) in enumerate(items):
-        win = _frame_macos_window(Image.open(raw_dir / fname), card_w, radius=12, bar_height=bar_h)
+        win = _frame_macos_window(Image.open(raw_dir / fname), card_w, radius=12)
         x = start_x + idx * (card_w + gap_x)
         y = start_y
         _paste_with_shadow(canvas, win, (x, y), shadow_alpha=150, blur=24, offset_y=14, contact_alpha=72)
@@ -658,7 +645,6 @@ def build_social_preview(raw_dir: Path, out_path: Path) -> None:
         Image.open(raw_dir / "showcase-desktop-ocean-dark.png"),
         580,
         radius=12,
-        bar_height=18,
     )
     phone_raw = Image.open(raw_dir / "showcase-phone-reader-dark.png")
     phone = _frame_android_phone(phone_raw, round(phone_raw.width * (348 / phone_raw.height)), bezel=5)

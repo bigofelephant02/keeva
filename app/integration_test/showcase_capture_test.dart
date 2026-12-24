@@ -22,7 +22,8 @@ import 'package:keeva/src/rust/api/vault.dart';
 import 'package:keeva/src/rust/api/workspace.dart';
 import 'package:keeva/src/rust/frb_generated.dart';
 import 'package:keeva/theme/theme.dart';
-import 'package:keeva/ui/ui.dart' show KAmbientCanvas, KFocusVisibility;
+import 'package:keeva/ui/ui.dart'
+    show KAmbientCanvas, KFocusVisibility, KWindowChrome;
 import 'package:material_ui/material_ui.dart';
 
 import '../test/support/credentials_fixture.dart';
@@ -684,6 +685,27 @@ void main() {
               .toSet();
     bool want(String name) => onlySet == null || onlySet.contains(name);
 
+    var macosInsets = WindowInsets.zero;
+    if (!Platform.isAndroid) {
+      final probed = await t.runAsync(
+        () => const PlatformChannel().probeWindowInsets(),
+      );
+      macosInsets = probed != null && probed.extendsIntoTitlebar
+          ? probed
+          : const WindowInsets(
+              topInset: 28,
+              extendsIntoTitlebar: true,
+              controlRects: [
+                Rect.fromLTWH(12, 8, 12, 12),
+                Rect.fromLTWH(32, 8, 12, 12),
+                Rect.fromLTWH(52, 8, 12, 12),
+              ],
+            );
+      debugPrint(
+        '[shot] macOS insets: top=${macosInsets.topInset} controls=${macosInsets.controlRects}',
+      );
+    }
+
     EffectHost? activeHost;
     Future<void> unmount() async {
       FocusManager.instance.primaryFocus?.unfocus();
@@ -710,7 +732,12 @@ void main() {
         key: UniqueKey(),
         debugShowCheckedModeBanner: false,
         theme: realTheme(style, brightness),
-        builder: (context, child) => KFocusVisibility(child: child!),
+        builder: (context, child) {
+          final inner = KFocusVisibility(child: child!);
+          return Platform.isAndroid
+              ? inner
+              : KWindowChrome.host(insets: macosInsets, child: inner);
+        },
         home: AppShell(host: host, platform: platform),
       );
       await t.pumpWidget(shots.wrap(app));
@@ -840,7 +867,10 @@ void main() {
               key: UniqueKey(),
               debugShowCheckedModeBanner: false,
               theme: realTheme(KColorStyle.ocean, Brightness.light),
-              builder: (context, child) => KFocusVisibility(child: child!),
+              builder: (context, child) => KWindowChrome.host(
+                insets: macosInsets,
+                child: KFocusVisibility(child: child!),
+              ),
               home: Scaffold(
                 body: KAmbientCanvas(
                   child: SafeArea(
@@ -991,7 +1021,10 @@ void main() {
             key: UniqueKey(),
             debugShowCheckedModeBanner: false,
             theme: realTheme(KColorStyle.ocean, Brightness.dark),
-            builder: (context, child) => KFocusVisibility(child: child!),
+            builder: (context, child) => KWindowChrome.host(
+              insets: macosInsets,
+              child: KFocusVisibility(child: child!),
+            ),
             home: Scaffold(
               body: KAmbientCanvas(
                 child: SafeArea(
