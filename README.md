@@ -11,9 +11,9 @@
     <a href="https://keeva.taicheng.tech/">Website</a> ·
     <a href="#download">Download</a> ·
     <a href="CHANGELOG.md">Changelog</a> ·
-    <a href="docs/ARCHITECTURE.md">Architecture</a> ·
-    <a href="README.zh-CN.md">简体中文</a>
+    <a href="docs/ARCHITECTURE.md">Architecture</a>
   </p>
+  <p><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 </div>
 
 <picture>
@@ -90,6 +90,16 @@ Get the latest installers from [GitHub Releases](https://github.com/iamdennisme/
 - **Zero telemetry.** No accounts, no tracking, and no developer servers. Diagnostic logs stay off and local.
 
 Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for layer boundaries, security internals, and source build instructions.
+
+## Star History
+
+<a href="https://www.star-history.com/#iamdennisme/keeva&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=iamdennisme/keeva&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=iamdennisme/keeva&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=iamdennisme/keeva&type=Date" width="100%" />
+  </picture>
+</a>
 
 ## Community and license
 

@@ -11,9 +11,9 @@
     <a href="https://keeva.taicheng.tech/">官网</a> ·
     <a href="#下载">下载</a> ·
     <a href="CHANGELOG.md">更新日志</a> ·
-    <a href="docs/ARCHITECTURE.zh-CN.md">架构与构建</a> ·
-    <a href="README.md">English</a>
+    <a href="docs/ARCHITECTURE.zh-CN.md">架构与构建</a>
   </p>
+  <p><a href="README.md">English</a> · <strong>简体中文</strong></p>
 </div>
 
 <picture>
@@ -90,6 +90,16 @@
 - **零遥测。** 无账号、无追踪、无开发者后端；可选诊断日志默认关闭且仅存本地。
 
 分层架构、安全实现与源码构建见 [docs/ARCHITECTURE.zh-CN.md](docs/ARCHITECTURE.zh-CN.md)。
+
+## Star History
+
+<a href="https://www.star-history.com/#iamdennisme/keeva&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=iamdennisme/keeva&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=iamdennisme/keeva&type=Date" />
+    <img alt="Star 趋势图" src="https://api.star-history.com/svg?repos=iamdennisme/keeva&type=Date" width="100%" />
+  </picture>
+</a>
 
 ## 社区与许可证
 
